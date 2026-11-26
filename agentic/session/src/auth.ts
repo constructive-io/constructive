@@ -1,0 +1,391 @@
+import { auth } from '@constructive-io/sdk';
+import { ConfigStore } from 'appstash';
+
+import { AccountSession, clearSession, loadSession, saveSession } from './account-store';
+import { API_KEY_DAYS, buildCreateApiKeyInput, errorText, KeyRevocation, MintedApiKey, parseMintedKey, revokeKey } from './api-key';
+import { describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, SignInError, signInFailure, trackedFetch, withAuthTimeout } from './auth-error';
+import {
+  BackendConfig,
+  backendConflict,
+  backendFromEndpoints,
+  checkedEndpoint,
+  contextNameFor,
+  Endpoint,
+  EndpointError,
+  restoreBackend,
+  selectBackend,
+  writeBackend
+} from './backend-store';
+import { type ConstructiveEnv } from './env';
+import { Operation, type StepFailure, undoneText } from './operation';
+import { type PersonSession, resolveSession, type Session, sessionProblem } from './session';
+
+type AuthClient = ReturnType<typeof auth.createClient>;
+
+interface AuthRecord {
+  userId?: string | null;
+  accessToken?: string | null;
+  accessTokenExpiresAt?: string | null;
+  mfaRequired?: boolean | null;
+}
+
+const SELECT = {
+  result: {
+    select: { userId: true, accessToken: true, accessTokenExpiresAt: true, mfaRequired: true }
+  }
+} as const;
+
+const CREATE_KEY_SELECT = {
+  result: { select: { apiKey: true, keyId: true, expiresAt: true } }
+} as const;
+
+const REVOKE_KEY_SELECT = { result: true } as const;
+
+const NO_ISSUER = 'The session did not record the auth endpoint that issued it, so its key was not sent anywhere to be revoked; it stays valid until it expires.';
+
+/** Talks to one auth endpoint with one bearer; every call has the sign-in timeout. */
+function keyClient(endpoint: Endpoint, bearer: string) {
+  const client: AuthClient = auth.createClient({ endpoint, headers: { Authorization: `Bearer ${bearer}` }, fetch: trackedFetch(endpoint).fetch });
+  return {
+    async mint(): Promise<MintedApiKey> {
+      const request = client.mutation
+        .createApiKey({ input: buildCreateApiKeyInput({ days: API_KEY_DAYS }) }, { select: CREATE_KEY_SELECT })
+        .unwrap();
+      const data = (await withAuthTimeout(request, endpoint)) as { createApiKey?: { result?: MintedApiKey & { expiresAt?: string } } } | undefined;
+      return parseMintedKey(data?.createApiKey?.result);
+    },
+    async revoke(keyId: string): Promise<void> {
+      let data: { revokeApiKey?: { result?: unknown } } | undefined;
+      try {
+        data = (await withAuthTimeout(client.mutation.revokeApiKey({ input: { keyId } }, { select: REVOKE_KEY_SELECT }).unwrap(), endpoint)) as typeof data;
+      } catch (err) {
+        throw new Error(describeAuthError(err));
+      }
+      if (data?.revokeApiKey?.result !== true) throw new Error('the server did not confirm that the key was revoked');
+    }
+  };
+}
+
+/**
+ * Where a stored session's key is revoked: the auth endpoint that issued it, as recorded (`issuedFor`, else Desktop's
+ * `authEndpoint`), checked like any endpoint before a bearer goes there. A session that records only that endpoint
+ * still names its issuer, so its own token may go back there, though it is never used for anything else.
+ */
+function issuerOf(session: AccountSession): { kind: 'known'; endpoint: Endpoint } | { kind: 'unknown'; reason: string } {
+  const recorded = session.issuedFor?.authEndpoint ?? session.authEndpoint;
+  if (!recorded) return { kind: 'unknown', reason: NO_ISSUER };
+  try {
+    return { kind: 'known', endpoint: checkedEndpoint('auth', recorded) };
+  } catch (err) {
+    if (!(err instanceof EndpointError)) throw err;
+    return { kind: 'unknown', reason: `${err.message} So its key was not sent there to be revoked; it stays valid until it expires, unless you revoke it in the app.` };
+  }
+}
+
+/** Revoke a stored session's key at its issuer with the session's own bearer; never throws. */
+async function revokeStoredKey(session: AccountSession): Promise<KeyRevocation> {
+  if (!session.keyId) return { kind: 'absent' };
+  const issuer = issuerOf(session);
+  if (issuer.kind === 'unknown') return { kind: 'failed', keyId: session.keyId, reason: issuer.reason };
+  return revokeKey(session.keyId, keyClient(issuer.endpoint, session.apiKey ?? session.accessToken).revoke);
+}
+
+/**
+ * The stored bearer is the key: the password sign-in that made it is ended
+ * on the server once the key exists, so its token works nowhere.
+ */
+const withKey = (session: AccountSession, key: MintedApiKey): AccountSession => ({
+  ...session,
+  accessToken: key.apiKey,
+  accessTokenExpiresAt: key.apiKeyExpiresAt,
+  apiKey: key.apiKey,
+  keyId: key.keyId,
+  apiKeyExpiresAt: key.apiKeyExpiresAt
+});
+
+/** A person signed in with the password: a bearer session on the server until `endSignIn` ends it. */
+export interface PasswordSignIn {
+  userId: string;
+  email: string;
+  accessToken: string;
+  accessTokenExpiresAt?: string;
+}
+
+/** One password sign-in at `authEndpoint`, which writes nothing. Throws a `SignInError`. */
+export async function passwordSignIn(authEndpoint: Endpoint, email: string, password: string): Promise<PasswordSignIn> {
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail || !password) throw new SignInError('invalid-input', 'Email and password are required.');
+  const http = trackedFetch(authEndpoint);
+  const request = auth.createClient({ endpoint: authEndpoint, fetch: http.fetch }).mutation
+    .signIn({ input: { email: trimmedEmail, password } }, { select: SELECT })
+    .unwrap();
+
+  let record: AuthRecord | null | undefined;
+  try {
+    record = ((await withAuthTimeout(request, authEndpoint)) as { signIn?: { result?: AuthRecord | null } } | undefined)?.signIn?.result;
+  } catch (err) {
+    throw signInFailure(err, authEndpoint, http.status());
+  }
+  if (record?.mfaRequired) {
+    throw new SignInError('second-factor-required', `The account ${trimmedEmail} needs a second factor, which this sign-in does not support yet. Sign in through the app.`);
+  }
+  if (!record?.accessToken || !record.userId) {
+    throw new SignInError('invalid-credentials', `The server at ${authEndpoint} rejected the email or the password.`);
+  }
+  return {
+    userId: record.userId,
+    email: trimmedEmail,
+    accessToken: record.accessToken,
+    ...(record.accessTokenExpiresAt ? { accessTokenExpiresAt: record.accessTokenExpiresAt } : {})
+  };
+}
+
+/**
+ * End a password sign-in's session on the server, so no bearer session is
+ * left behind. Best effort: if the server cannot be reached, the session ends
+ * at its own expiry, and the caller's work stands.
+ */
+export async function endSignIn(authEndpoint: Endpoint, accessToken: string): Promise<void> {
+  const client = auth.createClient({ endpoint: authEndpoint, headers: { Authorization: `Bearer ${accessToken}` }, fetch: trackedFetch(authEndpoint).fetch });
+  await withAuthTimeout(client.mutation.signOut({ input: {} }, { select: { clientMutationId: true } }).unwrap(), authEndpoint).catch((): void => undefined);
+}
+
+/** The sign-in worked, but no key could be made, so nothing is stored. */
+function noKeyFailure(err: unknown, authEndpoint: string): SignInError {
+  const why = `The sign-in to ${authEndpoint} worked, but no API key could be made (${describeAuthError(err)}), so nothing was stored and the sign-in was ended.`;
+  if (isNetworkError(err)) return new SignInError('backend-unreachable', `${why} Retry the sign-in.`);
+  if (err instanceof RedirectRefusedError) return new SignInError('server-error', why, `HTTP_${err.status}`);
+  const code = errorCodes(err)[0];
+  if (code === 'API_KEY_LIMIT_REACHED') {
+    return new SignInError(
+      'refused',
+      `${why} The account holds as many live API keys as the backend allows: sign out of this backend first, which revokes the key this computer holds, or revoke a key you no longer use in the app, then sign in again.`,
+      code
+    );
+  }
+  if (code) return new SignInError('refused', `${why} Revoke an API key you no longer use in the app, or check that API keys are on, then sign in again.`, code);
+  return new SignInError('server-error', `${why} Retry later, or check the backend logs.`);
+}
+
+/** A sign-in that failed before its commit, in the caller's terms: the store is as it was, and `undone` says what was given back. */
+function signInFailed({ step, cause, undone }: StepFailure, authEndpoint: string, context: string): Error {
+  const tail = undoneText(undone);
+  const withTail = (message: string): string => (tail ? `${message} ${tail}` : message);
+  switch (step) {
+  case 'sign in':
+    return cause instanceof Error ? cause : new Error(errorText(cause));
+  case 'make an API key': {
+    const failure = noKeyFailure(cause, authEndpoint);
+    return new SignInError(failure.kind, withTail(failure.message), failure.code);
+  }
+  default:
+    return new Error(withTail(`Storing the sign-in under the context "${context}" failed (${errorText(cause)}), so nothing was stored. Check that the store can be written, then sign in again.`), { cause });
+  }
+}
+
+export interface SignInResult {
+  session: AccountSession;
+  context: string;
+  /** The key of the session this sign-in replaced, revoked once the new session is stored. */
+  previousKey: KeyRevocation;
+}
+
+/**
+ * Sign in to `backend` with email and password, and mint the person's 30-day API key inside the fresh step-up
+ * window, as one operation (`Operation`):
+ *
+ *   check the store -> sign in [undo: end it] -> make a key [undo: revoke it] -> store the endpoints [undo: put
+ *   the old ones back] -> choose the context [undo: choose the old one] -> COMMIT: store the session
+ *   -> revoke the replaced key -> end the password sign-in
+ *
+ * So it stores a new session with a new key, or changes nothing, and a key is revoked only after its replacement is
+ * stored. A context the session cannot be filed under is refused before anything is sent (`ContextInUseError`). A
+ * failed sign-in, or one that makes no key, throws a `SignInError`.
+ */
+export async function signIn({
+  store,
+  backend,
+  context = contextNameFor(backend),
+  email,
+  password
+}: {
+  store: ConfigStore;
+  backend: BackendConfig;
+  /** The context to file the session under. Default: `contextNameFor(backend)`. */
+  context?: string;
+  email: string;
+  password: string;
+}): Promise<SignInResult> {
+  const { authEndpoint } = backend;
+  const conflict = backendConflict(store, backend, context, { replacing: true });
+  if (conflict) throw conflict;
+  const previous = loadSession(store, context);
+  const op = new Operation((failure) => signInFailed(failure, authEndpoint, context));
+
+  const signedIn = await op.step('sign in', () => passwordSignIn(authEndpoint, email, password), {
+    run: (fresh) => endSignIn(authEndpoint, fresh.accessToken),
+    undone: '',
+    notUndone: () => ''
+  });
+  const issuer = keyClient(authEndpoint, signedIn.accessToken);
+  const minted = await op.step('make an API key', () => issuer.mint(), {
+    run: (key) => issuer.revoke(key.keyId),
+    undone: 'The new key was revoked again.',
+    notUndone: (key, reason) => `The new key ${key.keyId} could not be revoked (${reason}); revoke it in the app.`
+  });
+  const storedContext = store.loadContext(context);
+  await op.step('store the endpoints', () => writeBackend(store, backend, context), {
+    run: () => restoreBackend(store, context, storedContext),
+    undone: '',
+    notUndone: (_value, reason) => `The old endpoints of "${context}" could not be put back (${reason}); store them again.`
+  });
+  const settings = store.loadSettings();
+  await op.step('choose the context', () => selectBackend(store, context), {
+    run: () => store.saveSettings(settings),
+    undone: '',
+    notUndone: (_value, reason) => `The context chosen before could not be chosen again (${reason}); choose it again.`
+  });
+  const session = withKey({ ...signedIn, signedInAt: Date.now(), issuedFor: backend }, minted);
+  await op.commit('store the session', () => saveSession(store, session, context));
+
+  // The same account on the same auth plane revokes the replaced key with its new sign-in; anyone else with that key's own bearer.
+  let previousKey: KeyRevocation = { kind: 'absent' };
+  if (previous?.keyId) {
+    const sameAccount = previous.userId === signedIn.userId && (previous.issuedFor?.authEndpoint ?? previous.authEndpoint) === authEndpoint;
+    previousKey = sameAccount ? await revokeKey(previous.keyId, issuer.revoke) : await revokeStoredKey(previous);
+  }
+  await op.settle('end the password sign-in', () => endSignIn(authEndpoint, signedIn.accessToken), (): void => undefined);
+  return { session, context, previousKey };
+}
+
+/** Where a sign-in goes: a backend and the context to file it under (null: its default name), or why there is none. */
+export type SignInTarget =
+  | { kind: 'target'; backend: BackendConfig; context: string | null; from: 'api-endpoint' | 'environment' | 'context' }
+  /** No backend is chosen and none was given: ask for an api endpoint, or say to pass one. */
+  | { kind: 'no-backend' }
+  /** The session names a backend that cannot be used; `sessionProblem(session)` says why and what to do. */
+  | { kind: 'unusable'; session: Extract<PersonSession, { kind: 'incomplete-backend' | 'invalid-backend' | 'invalid-override' | 'conflict' }> };
+
+interface TargetOptions {
+  /** An api endpoint the person gave. */
+  api?: string;
+  /** The context to file the sign-in under: its backend is the target unless `api` names another. */
+  context?: string;
+  env?: ConstructiveEnv;
+  store?: ConfigStore;
+}
+
+/**
+ * The one choice of where a sign-in goes, for every binary. The backend the session resolves to (the environment's,
+ * else the context's) is the target with all its planes, also when `api` names its api endpoint. Another `api` is a
+ * new backend whose planes are derived (`backendFromEndpoints`, which throws `EndpointError`), filed under `context`.
+ */
+export function signInTarget(options: TargetOptions & { api: string }): Extract<SignInTarget, { kind: 'target' }>;
+export function signInTarget(options: TargetOptions): SignInTarget;
+export function signInTarget({ api, context, env, store }: TargetOptions): SignInTarget {
+  const state = resolveSession({ context, env, store });
+  switch (state.kind) {
+  case 'signed-in':
+  case 'signed-out':
+  case 'issuer-mismatch':
+    if (api === undefined || api.trim() === state.backend.apiEndpoint) {
+      return { kind: 'target', backend: state.backend, context: state.context, from: state.source === 'env' ? 'environment' : 'context' };
+    }
+    break;
+  case 'no-backend':
+    if (api === undefined) return { kind: 'no-backend' };
+    break;
+  case 'incomplete-backend':
+  case 'invalid-backend':
+  case 'invalid-override':
+  case 'conflict':
+    if (api === undefined) return { kind: 'unusable', session: state };
+    break;
+  default: {
+    const unknown: never = state;
+    throw new Error(`Unknown session state ${JSON.stringify(unknown)}.`);
+  }
+  }
+  return { kind: 'target', backend: backendFromEndpoints({ api }), context: context ?? null, from: 'api-endpoint' };
+}
+
+export type SignOutResult =
+  | { kind: 'not-signed-in'; context: string | null }
+  /** The session comes from the environment: nothing is stored to remove. */
+  | { kind: 'from-environment' }
+  | { kind: 'cleared'; context: string; key: KeyRevocation };
+
+/** The name of the agent whose session this is, usable or not, or null for a person's session. */
+function agentOf(session: Session): string | null {
+  if (session.kind === 'agent-unusable') return session.agent;
+  return session.kind === 'signed-in' && session.source === 'agent' ? session.agent.name : null;
+}
+
+/**
+ * Sign out of exactly the session `resolveSession` gave: clear what is stored under its context, then revoke its API
+ * key at the auth endpoint that issued it, with its own bearer. The session is cleared in every state, also when the
+ * context cannot be used, the issuer is not recorded or the revoke fails; `key` says what happened to the key, and a
+ * key that was not revoked stays valid until it ends. Throws the problem of an `invalid-override` or `conflict`
+ * session. Prints nothing.
+ */
+export async function signOut({ store, session }: { store: ConfigStore; session: PersonSession }): Promise<SignOutResult> {
+  if (session.kind === 'invalid-override' || session.kind === 'conflict') throw new Error(sessionProblem(session));
+  // An agent's session, usable or not, carries the person's context, so going on would revoke the person's key and
+  // clear their sign-in. The type refuses one; this refuses it from a caller the compiler did not check.
+  const agent = agentOf(session);
+  if (agent) {
+    throw new Error(
+      `signOut ends the person's sign-in, and this is the session of the agent "${agent}", so nothing was signed out. ` +
+        "Pass the person's session to sign them out, or remove the agent with removeAgent to end its key."
+    );
+  }
+  if (session.kind === 'signed-in' && session.source === 'env') return { kind: 'from-environment' };
+  // Only CONSTRUCTIVE_API_ENDPOINT, naming another backend than the stored one: nothing is signed in there.
+  if (session.kind === 'signed-out' && session.source === 'env') return { kind: 'not-signed-in', context: null };
+  const context = 'context' in session ? session.context : null;
+  if (!context || !store.getCredentials(context)) return { kind: 'not-signed-in', context };
+  const stored = loadSession(store, context);
+  clearSession(store, context);
+  return { kind: 'cleared', context, key: stored ? await revokeStoredKey(stored) : { kind: 'absent' } };
+}
+
+export type CredentialCheck =
+  | { kind: 'accepted' }
+  | { kind: 'rejected'; reason: string; code?: string }
+  | { kind: 'unchecked'; reason: string };
+
+/**
+ * Ask the backend once whether the credential of a signed-in session is
+ * accepted: `currentUser` at its auth endpoint, with the bearer the tools send
+ * (the API key, else the access token), within the sign-in timeout. Classified
+ * by facts only: no answer is `unchecked`; HTTP 401 or 403 is `rejected`;
+ * another non-2xx status is `unchecked`; `UNAUTHENTICATED` or `FORBIDDEN` is
+ * `rejected`, another error code `unchecked`; no user, or another user, is
+ * `rejected`. Never throws.
+ */
+export async function verifySession(session: Extract<Session, { kind: 'signed-in' }>): Promise<CredentialCheck> {
+  const { authEndpoint } = session.backend;
+  const bearer = session.account.key.kind === 'active' ? session.account.key.apiKey : session.account.accessToken;
+  const http = trackedFetch(authEndpoint);
+  const client = auth.createClient({ endpoint: authEndpoint, headers: { Authorization: `Bearer ${bearer}` }, fetch: http.fetch });
+  let result: Awaited<ReturnType<ReturnType<typeof client.query.currentUser>['execute']>>;
+  try {
+    result = await withAuthTimeout(client.query.currentUser({ select: { id: true } }).execute(), authEndpoint);
+  } catch (err) {
+    if (isNetworkError(err) || err instanceof RedirectRefusedError) return { kind: 'unchecked', reason: describeAuthError(err) };
+    return { kind: 'unchecked', reason: `The server at ${authEndpoint} gave an answer that could not be read (${describeAuthError(err)}).` };
+  }
+  const status = http.status();
+  if (status === 401 || status === 403) return { kind: 'rejected', reason: `The server at ${authEndpoint} rejected the credential (HTTP ${status}).`, code: `HTTP_${status}` };
+  if (status !== undefined && (status < 200 || status >= 300)) return { kind: 'unchecked', reason: `The server at ${authEndpoint} answered HTTP ${status}.` };
+  if (!result.ok) {
+    const codes = result.errors.map((error) => error.extensions?.code).filter((code): code is string => typeof code === 'string');
+    const rejected = codes.find((code) => code === 'UNAUTHENTICATED' || code === 'FORBIDDEN');
+    if (rejected) return { kind: 'rejected', reason: `The server at ${authEndpoint} rejected the credential (${rejected}).`, code: rejected };
+    return { kind: 'unchecked', reason: `The server at ${authEndpoint} could not check the credential (${codes.join(', ') || 'no error code'}).` };
+  }
+  const id = (result.data as { currentUser?: { id?: string } | null })?.currentUser?.id;
+  if (!id) return { kind: 'rejected', reason: `The server at ${authEndpoint} does not know the credential: it sees no signed-in user.` };
+  if (id !== session.account.userId) return { kind: 'rejected', reason: `The credential belongs to another user than the session (${session.account.userId}).` };
+  return { kind: 'accepted' };
+}

@@ -1,0 +1,304 @@
+import { deriveSubdomainEndpoint } from '@agentic-kit/db-tools';
+import { ConfigStore } from 'appstash';
+
+import { checkContextName, ContextNameError, currentContextName, loadSession } from './account-store';
+import { listAgentNames } from './agent-store';
+
+/** Every Constructive plane a binary talks to, one GraphQL endpoint each, as text: what a record on disk holds. */
+export interface BackendEndpoints {
+  apiEndpoint: string;
+  authEndpoint: string;
+  modulesEndpoint: string;
+  agentEndpoint: string;
+  computeEndpoint: string;
+}
+
+/**
+ * An endpoint that passed the endpoint check: an absolute https URL, or http on this machine, with no user name or
+ * password. The mark is a type only, so a value gets it from the check alone, through every copy of this package.
+ */
+export type Endpoint = string & { readonly __checkedEndpoint: true };
+
+/**
+ * A backend whose five endpoints passed the endpoint check. Only `backendFromEndpoints` and the readers of the store
+ * make one, so no request can go to an endpoint that was never checked.
+ */
+export type BackendConfig = { readonly [K in keyof BackendEndpoints]: Endpoint };
+
+export const PLANES = ['api', 'auth', 'modules', 'agent', 'compute'] as const;
+export type Plane = (typeof PLANES)[number];
+
+const KEY: Record<Plane, keyof BackendConfig> = {
+  api: 'apiEndpoint',
+  auth: 'authEndpoint',
+  modules: 'modulesEndpoint',
+  agent: 'agentEndpoint',
+  compute: 'computeEndpoint'
+};
+
+export function planeEndpoint(config: BackendEndpoints, plane: Plane): string {
+  return config[KEY[plane]];
+}
+
+/** The planes whose endpoints differ, compared exactly (no case or slash folding). */
+export function differingPlanes(a: BackendEndpoints, b: BackendEndpoints): Plane[] {
+  return PLANES.filter((plane) => planeEndpoint(a, plane) !== planeEndpoint(b, plane));
+}
+
+/**
+ * A stored context: complete, lacking planes (a context another app wrote;
+ * planes are never filled in), holding an endpoint that fails the endpoint
+ * check (`plane`, `problem`), or stored under a name that is not a valid
+ * context name (`reason`). No function sends anything to a context that is not
+ * complete.
+ */
+export type BackendContext =
+  | { name: string; current: boolean; status: 'complete'; backend: BackendConfig }
+  | { name: string; current: boolean; status: 'incomplete'; missing: Plane[]; apiEndpoint?: string }
+  | { name: string; current: boolean; status: 'invalid'; plane: Plane; problem: string }
+  | { name: string; current: boolean; status: 'invalid-name'; reason: string };
+
+export type EndpointProblem = 'not-a-url' | 'scheme' | 'insecure' | 'userinfo' | 'not-derivable';
+
+/**
+ * Whether `url` names this machine, where plain http never crosses a network: a host whose last label is localhost,
+ * an IPv4 address in 127/8, or ::1.
+ */
+export function isLoopback(url: URL): boolean {
+  const host = url.hostname;
+  return host.split('.').pop() === 'localhost' || /^127(\.\d{1,3}){3}$/.test(host) || host === '[::1]';
+}
+
+/** An endpoint that cannot name a backend. The message never shows userinfo. */
+export class EndpointError extends Error {
+  constructor(
+    readonly reason: EndpointProblem,
+    readonly plane: Plane,
+    message: string
+  ) {
+    super(message);
+    this.name = 'EndpointError';
+  }
+}
+
+function shown(endpoint: string): string {
+  try {
+    const url = new URL(endpoint);
+    url.username = '';
+    url.password = '';
+    return url.toString();
+  } catch {
+    return endpoint.replace(/\/\/[^/@]*@/, '//');
+  }
+}
+
+/** `raw` as an endpoint of `plane`, or the `EndpointError` that says why it cannot be one. */
+export function checkedEndpoint(plane: Plane, raw: string): Endpoint {
+  const endpoint = raw.trim();
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new EndpointError('not-a-url', plane, `The ${plane} endpoint "${shown(endpoint) || '(empty)'}" is not an absolute URL. Pass one such as https://${plane}.example.com/graphql.`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new EndpointError('scheme', plane, `The ${plane} endpoint ${shown(endpoint)} uses ${url.protocol}, but only http and https are supported. Pass an http or https URL.`);
+  }
+  if (url.protocol === 'http:' && !isLoopback(url)) {
+    throw new EndpointError(
+      'insecure',
+      plane,
+      `The ${plane} endpoint ${shown(endpoint)} uses plain http on a host that is not this machine, so the password and keys sent to it would cross the network unencrypted. Use its https URL; plain http is accepted only for localhost.`
+    );
+  }
+  if (url.username || url.password) {
+    throw new EndpointError('userinfo', plane, `The ${plane} endpoint ${shown(endpoint)} has a user name or password in it, which would go to every plane. Remove it; sign in with email and password instead.`);
+  }
+  return endpoint as Endpoint;
+}
+
+/** Five endpoints of a backend, each checked as given, none derived. Throws `EndpointError`. */
+export function checkedBackend(endpoints: BackendEndpoints): BackendConfig {
+  return Object.fromEntries(PLANES.map((plane) => [KEY[plane], checkedEndpoint(plane, endpoints[KEY[plane]] ?? '')])) as unknown as BackendConfig;
+}
+
+/**
+ * The planes share the api endpoint's host scheme only when the host is
+ * `api.<rest>` (api.example.com -> auth.example.com). Any other host would send
+ * the password to a host the user never named, so it must give every plane.
+ */
+function derivedEndpoint(api: Endpoint, plane: Plane): Endpoint {
+  const labels = new URL(api).hostname.split('.');
+  if (labels[0] !== 'api' || labels.length < 2 || labels.some((label) => label === '')) {
+    throw new EndpointError(
+      'not-derivable',
+      plane,
+      `Cannot derive the ${plane} endpoint from ${shown(api)}: the other planes are derived only from a host that starts with "api.". Give every plane endpoint explicitly (auth, modules, agent and compute).`
+    );
+  }
+  return deriveSubdomainEndpoint(api, plane) as Endpoint;
+}
+
+/**
+ * The backend that `api` names. A plane given explicitly is used as is; a
+ * missing one is derived from an `api.<rest>` host. Throws `EndpointError`.
+ */
+export function backendFromEndpoints(endpoints: { api: string } & Partial<Record<Exclude<Plane, 'api'>, string>>): BackendConfig {
+  const api = checkedEndpoint('api', endpoints.api ?? '');
+  const config: Record<string, Endpoint> = { apiEndpoint: api };
+  for (const plane of PLANES) {
+    if (plane === 'api') continue;
+    const given = endpoints[plane];
+    config[KEY[plane]] = given !== undefined ? checkedEndpoint(plane, given) : derivedEndpoint(api, plane);
+  }
+  return config as unknown as BackendConfig;
+}
+
+/**
+ * A backend is a named context in the shared store, named after the api
+ * endpoint's host without a leading `api.` (https://api.example.com/graphql ->
+ * example.com), a port joined by a dash (example.com-8443). Credentials hang
+ * off the context, so each backend keeps an independent session.
+ */
+export function contextNameFor(config: BackendEndpoints): string {
+  const { host, hostname } = new URL(config.apiEndpoint);
+  const labels = hostname.split('.');
+  const raw = labels[0] === 'api' && labels.length >= 2 ? host.slice('api.'.length) : host;
+  const name = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]+/g, '-')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
+    .slice(0, 100)
+    .replace(/[^a-z0-9]+$/, '');
+  return checkContextName(name || 'backend');
+}
+
+type Targets = Record<string, { endpoint: string }> | undefined;
+
+/** A stored context under a valid name: complete or lacking planes. */
+export type NamedBackendContext = Exclude<BackendContext, { status: 'invalid-name' }>;
+
+/** A stored context read back: its endpoints pass the same check as new ones, or it is `incomplete` or `invalid`. */
+function fromTargets(name: string, current: boolean, targets: Targets): NamedBackendContext {
+  const missing = PLANES.filter((plane) => !targets?.[plane]?.endpoint);
+  if (missing.length > 0) {
+    const apiEndpoint = targets?.api?.endpoint;
+    return { name, current, status: 'incomplete', missing, ...(apiEndpoint ? { apiEndpoint } : {}) };
+  }
+  try {
+    const endpoints = Object.fromEntries(PLANES.map((plane) => [KEY[plane], targets[plane].endpoint])) as unknown as BackendEndpoints;
+    return { name, current, status: 'complete', backend: checkedBackend(endpoints) };
+  } catch (err) {
+    if (!(err instanceof EndpointError)) throw err;
+    return { name, current, status: 'invalid', plane: err.plane, problem: err.message };
+  }
+}
+
+/** One stored context, or null when there is none with that name. */
+export function readBackend(store: ConfigStore, name: string): NamedBackendContext | null {
+  const ctx = store.loadContext(checkContextName(name));
+  return ctx ? fromTargets(name, name === currentContextName(store), ctx.targets) : null;
+}
+
+/** Every stored context. One with a name that does not pass the check is listed as `invalid-name` and stops nothing. */
+export function listBackends(store: ConfigStore): BackendContext[] {
+  const current = store.loadSettings().currentContext;
+  return store.listContexts().map((ctx) => {
+    const name = String(ctx.name);
+    try {
+      checkContextName(name);
+    } catch (err) {
+      if (!(err instanceof ContextNameError)) throw err;
+      return { name, current: name === current, status: 'invalid-name', reason: err.message };
+    }
+    return fromTargets(name, name === current, ctx.targets);
+  });
+}
+
+/** Storing other endpoints under the context, or removing it, would drop the session filed there while its API key stays valid. */
+export class ContextInUseError extends Error {
+  constructor(
+    readonly context: string,
+    readonly action: 'store' | 'remove' | 'agents',
+    readonly agents: string[] = []
+  ) {
+    super(
+      action === 'store'
+        ? `The context "${context}" holds a session that was not issued for these endpoints, or credentials another tool stored, so storing them would drop it while its key stays valid. Sign out of "${context}" first, which revokes that key, or store the backend under another name.`
+        : action === 'agents'
+          ? `The context "${context}" has agents set up with its endpoints (${agents.join(', ')}), and their keys work only there, so its endpoints cannot change. Remove those agents first (agent remove), or store the backend under another name.`
+          : agents.length
+            ? `The context "${context}" has agents (${agents.join(', ')}) whose keys stay valid after it is gone, with no entry left to remove them by, so it was not removed. Remove those agents first (agent remove), which ends their keys.`
+            : `The context "${context}" holds a session, so removing it would drop the session while its API key stays valid. Sign out of "${context}" first, which revokes that key.`
+    );
+    this.name = 'ContextInUseError';
+  }
+}
+
+/**
+ * Why `config` cannot be stored under `name` now, or null. Credentials filed there must be a session this package
+ * wrote, issued for these endpoints; `replacing` takes any session of its own, which a sign-in revokes and replaces.
+ * A context whose agents were set up with its endpoints keeps them. The name is checked first, then the agents, then
+ * the session: removing an agent needs that sign-in, so the agents must go first.
+ */
+export function backendConflict(store: ConfigStore, config: BackendConfig, name: string, { replacing = false } = {}): ContextInUseError | null {
+  checkContextName(name);
+  const stored = readBackend(store, name);
+  const agents = stored ? listAgentNames(store, name) : [];
+  if (agents.length && (stored.status !== 'complete' || differingPlanes(stored.backend, config).length > 0)) return new ContextInUseError(name, 'agents', agents);
+  if (store.getCredentials(name)) {
+    const session = loadSession(store, name);
+    if (!session || (!replacing && (!session.issuedFor || differingPlanes(session.issuedFor, config).length > 0))) return new ContextInUseError(name, 'store');
+  }
+  return null;
+}
+
+/**
+ * Store the endpoints as a context (default name: `contextNameFor`), keeping
+ * its current choice and the session filed under that name, which must have
+ * been issued for exactly these five endpoints. Throws `ContextInUseError`
+ * when it was not, or cannot be shown to be (sign out of that context first),
+ * and when agents of the context were set up with other endpoints.
+ */
+export function addBackend(store: ConfigStore, config: BackendConfig, name: string = contextNameFor(config)): { name: string } {
+  const conflict = backendConflict(store, config, name);
+  if (conflict) throw conflict;
+  writeBackend(store, config, name);
+  return { name };
+}
+
+/** The context as stored, to put back with `restoreBackend`; null when there is none. */
+export type StoredContext = ReturnType<ConfigStore['loadContext']>;
+
+/** Write the endpoints under `name` with no check of what is filed there: for a caller that checked with `backendConflict`. */
+export function writeBackend(store: ConfigStore, config: BackendConfig, name: string): void {
+  const targets = Object.fromEntries(PLANES.map((plane) => [plane, { endpoint: config[KEY[plane]] }]));
+  store.createContext(checkContextName(name), { endpoint: config.apiEndpoint, targets });
+}
+
+/** Put back a context `writeBackend` replaced: its old endpoints, or no context when there was none. */
+export function restoreBackend(store: ConfigStore, name: string, previous: StoredContext): void {
+  if (previous) store.createContext(checkContextName(name), { endpoint: previous.endpoint, targets: previous.targets });
+  else store.deleteContext(checkContextName(name));
+}
+
+export function selectBackend(store: ConfigStore, name: string): void {
+  if (!store.setCurrentContext(checkContextName(name))) {
+    const known = store.listContexts().map((ctx) => ctx.name);
+    throw new Error(
+      `No backend context named "${name}". Known contexts: ${known.join(', ') || '(none)'}. Add the backend first.`
+    );
+  }
+}
+
+/**
+ * Delete a context. Throws `ContextInUseError` while agents are stored under it (`removeAgent` first, which needs the
+ * sign-in), then while a session is filed under it (`signOut` first, which revokes its key).
+ */
+export function removeBackend(store: ConfigStore, name: string): boolean {
+  const agents = listAgentNames(store, checkContextName(name));
+  if (agents.length) throw new ContextInUseError(name, 'remove', agents);
+  if (store.getCredentials(name)) throw new ContextInUseError(name, 'remove');
+  return store.deleteContext(name);
+}
