@@ -67,17 +67,18 @@ export function jsonSchemaOf(schema: z.ZodType, io: 'input' | 'output'): JSONSch
 }
 
 export const LAYER_INPUT = z.object({
-  json: z.boolean().optional().describe('Print one JSON envelope on stdout (same as --format json)'),
-  format: z.enum(['text', 'json']).optional().describe('Output format; the default is text on a terminal, else json'),
-  fields: z.string().optional().describe('Keep only these comma-separated paths of data, for example id,owner.name'),
-  input: z.string().optional().describe('The whole input as JSON, @file.json, or - for stdin; flags override its keys'),
-  dry_run: z.boolean().optional().describe('Show the plan of a change and change nothing'),
-  yes: z.boolean().optional().meta({ description: 'Approve the plan of a change without a prompt', 'x-short': 'y' }),
-  no_input: z.boolean().optional().describe('Never prompt; a missing value fails with missing-input'),
-  tty: z.boolean().optional().describe('Pass false to never prompt (same as --no-input)'),
-  schema: z.boolean().optional().describe('Print the input and output JSON Schema of the command'),
-  llms: z.boolean().optional().describe('Print a Markdown command index for agents; with --json, the full manifest'),
-  cwd: z.string().optional().meta({ description: 'Run as if started in this directory', 'x-carry': true }),
+  json: z.boolean().optional().describe('Same as --format json'),
+  format: z.enum(['text', 'json']).optional().describe('Default: text on a terminal, json otherwise'),
+  fields: z.string().optional().describe('Keep only these paths of data, for example id,owner.name'),
+  input: z.string().optional().describe('The whole input: JSON, @file.json, or - for stdin'),
+  dry_run: z.boolean().optional().describe('Show the plan; change nothing'),
+  yes: z.boolean().optional().meta({ description: 'Approve the plan without a prompt', 'x-short': 'y' }),
+  approve: z.string().optional().describe('Apply only the plan with this id, from --dry-run or exit 3'),
+  no_input: z.boolean().optional().describe('Never prompt'),
+  tty: z.boolean().optional().describe('false: never prompt'),
+  schema: z.boolean().optional().describe("Print the command's JSON Schema"),
+  llms: z.boolean().optional().describe('Print the command index for agents (with --json, the manifest)'),
+  cwd: z.string().optional().meta({ description: 'Run as if in this directory', 'x-carry': true }),
   version: z.boolean().optional().describe('Print the version'),
   help: z.boolean().optional().meta({ description: 'Show help', 'x-short': 'h' })
 });
@@ -91,6 +92,7 @@ export interface LayerFlags {
   input?: string;
   dryRun: boolean;
   yes: boolean;
+  approve?: string;
   noInput: boolean;
   tty: boolean;
   schema: boolean;
@@ -264,7 +266,8 @@ function flagNamed(name: string, table: FlagTable): { def: FlagDef; negated: boo
 const isKnownFlag = (word: string, table: FlagTable): boolean =>
   word.startsWith('--') && flagNamed(word.slice(2).split('=')[0], table) !== undefined;
 
-export function tokenize(argv: readonly string[], table: FlagTable): Token[] {
+/** `breaks`: the indexes of words that did not follow the word before them in the typed argv (a command word sat between). */
+export function tokenize(argv: readonly string[], table: FlagTable, breaks: ReadonlySet<number> = new Set()): Token[] {
   const tokens: Token[] = [];
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
@@ -289,7 +292,8 @@ export function tokenize(argv: readonly string[], table: FlagTable): Token[] {
     const name = equals === -1 ? arg.slice(2) : arg.slice(2, equals);
     const inline = equals === -1 ? undefined : arg.slice(equals + 1);
     const def = table.lookup.get(name);
-    const next = argv[index + 1];
+    // A word the command name stood before belongs to the command, so no flag before the name takes it as its value.
+    const next = breaks.has(index + 1) ? undefined : argv[index + 1];
     const inlineIndex = inline === undefined ? undefined : index;
     if (def?.kind.kind === 'boolean') {
       // Only a literal true/false is a boolean's value, so `--yes tasks` keeps `tasks` as a positional.
@@ -387,7 +391,7 @@ function parseJson(text: string, label: string): unknown {
     const position = /position (\d+)/.exec((error as Error).message)?.[1];
     throw invalidInput(
       `${label} is not valid JSON${position ? ` (the error is at character ${position})` : ''}.`,
-      `Pass valid JSON, or a file with ${label} @file.json.`,
+      `Pass JSON, or a file with ${label} @file.json. Text needs JSON quotes: ${label} '"text"'.`,
       label
     );
   }
@@ -453,6 +457,7 @@ export function readLayerFlags(tokens: Token[], cwd: string, lenient = false): L
     input: values.input as string | undefined,
     dryRun: values.dry_run === true,
     yes: values.yes === true,
+    approve: values.approve as string | undefined,
     noInput: values.no_input === true,
     tty: values.tty !== false,
     schema: values.schema === true,
@@ -483,16 +488,33 @@ function acceptsNull(schema: JSONSchema | undefined): boolean {
 const isAbsentNull = (value: unknown, schema: JSONSchema | undefined, required: boolean): boolean =>
   value === null && !required && schema !== undefined && !acceptsNull(schema);
 
-/** `value` with each null that means "not given" removed, in nested objects and list items. */
+/** `schema` and the object schemas of its union branches (anyOf, oneOf, allOf), nested ones included. */
+function objectBranches(schema: JSONSchema): JSONSchema[] {
+  const branches = [schema.anyOf, schema.oneOf, schema.allOf].flatMap((list) => (Array.isArray(list) ? list.filter(isPlainObject) : []));
+  return [schema, ...branches.flatMap(objectBranches)];
+}
+
+/**
+ * `value` with each null that means "not given" removed, in nested objects and list items. A key is looked up in the
+ * object's properties and in those of its union branches; a null stays when any branch requires the key or takes null.
+ */
 function withoutAbsentNulls(value: unknown, schema: JSONSchema | undefined): unknown {
   if (!isPlainObject(schema)) return value;
   if (Array.isArray(value)) return schema.items ? value.map((item) => withoutAbsentNulls(item, schema.items)) : value;
   if (!isPlainObject(value)) return value;
-  const required = new Set(schema.required ?? []);
-  const additional = typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined;
+  // A branch whose constant keys (a discriminator) disagree with the value is not the one that applies.
+  const record = value;
+  const branches = objectBranches(schema).filter((branch) =>
+    Object.entries(branch.properties ?? {}).every(([key, child]) => !isPlainObject(child) || !('const' in child) || !(key in record) || record[key] === child.const)
+  );
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]): Array<[string, unknown]> => {
-    const child = own(schema.properties, key) ?? additional;
-    return isAbsentNull(item, child, required.has(key)) ? [] : [[key, withoutAbsentNulls(item, child)]];
+    const declaring = branches.flatMap((branch) => {
+      const additional = typeof branch.additionalProperties === 'object' ? branch.additionalProperties : undefined;
+      const child = own(branch.properties, key) ?? additional;
+      return child ? [{ child, required: (branch.required ?? []).includes(key) }] : [];
+    });
+    const absent = declaring.length > 0 && declaring.every(({ child, required }) => isAbsentNull(item, child, required));
+    return absent ? [] : [[key, withoutAbsentNulls(item, declaring[0]?.child)]];
   }));
 }
 
@@ -510,6 +532,20 @@ function schemaAt(schema: JSONSchema | undefined, path: readonly PropertyKey[]):
     secret ||= isSecret(node);
   }
   return { node, secret };
+}
+
+/** How many keys of `path` lead to its first secret node (the whole path when none is secret). */
+function secretDepth(schema: JSONSchema | undefined, path: readonly PropertyKey[]): number {
+  let node = schema;
+  if (isSecret(node)) return 0;
+  for (let depth = 0; depth < path.length; depth++) {
+    if (!isPlainObject(node)) return path.length;
+    const key = path[depth];
+    const additional = typeof node.additionalProperties === 'object' ? node.additionalProperties : undefined;
+    node = typeof key === 'number' ? node.items : own(node.properties, String(key)) ?? additional;
+    if (isSecret(node)) return depth + 1;
+  }
+  return path.length;
 }
 
 function valueAt(value: unknown, path: readonly PropertyKey[]): unknown {
@@ -539,9 +575,10 @@ interface Problem {
  * enum value when one is close. It never quotes the value, and inside a secret node it names no key and no value at all.
  */
 function problemOf(issue: z.core.$ZodIssue, value: unknown, schema: JSONSchema, display: (path: readonly PropertyKey[]) => string): Problem {
-  const at = display(issue.path);
   const { node, secret } = schemaAt(schema, issue.path);
-  if (secret) return { at, message: 'a value under it does not match its schema' };
+  // Under a secret node the path stops at that node: the keys inside a secret value can be secret too.
+  if (secret) return { at: display(issue.path.slice(0, secretDepth(schema, issue.path))), message: 'a value under it does not match its schema' };
+  const at = display(issue.path);
   switch (issue.code) {
   case 'unrecognized_keys': {
     const [key] = issue.keys;
@@ -778,6 +815,27 @@ export const redactText = (text: string, patterns: string[]): string =>
   patterns.reduce((result, pattern) => result.split(pattern).join(REDACTED), text);
 
 /** JSON text with its secret nodes as ***; text that does not parse is *** whole when the schema holds a secret. */
+/**
+ * `input` with each top-level key of the --input text that --input accepts under another spelling (`apiKey` for
+ * `api_key`) added under that spelling, so the redaction finds every key the parse maps to a secret.
+ */
+function inputSchemaForText(text: string, input: JSONSchema | undefined, table: FlagTable): JSONSchema | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return input;
+  }
+  if (!isPlainObject(parsed) || !isPlainObject(input)) return input;
+  const properties: Record<string, JSONSchema> = { ...input.properties };
+  for (const key of Object.keys(parsed)) {
+    const def = table.lookup.get(key);
+    const schema = def && def.scope === 'input' ? own(input.properties, def.property) : undefined;
+    if (schema && !own(properties, key)) properties[key] = schema;
+  }
+  return { ...input, properties };
+}
+
 function redactJsonText(text: string, schema: JSONSchema | undefined): string {
   let parsed: unknown;
   try {
@@ -902,7 +960,7 @@ export function commandLine(
       if (valueAt === undefined || typeof token.value !== 'string') continue;
       const isInput = token.def.scope === 'layer' && token.def.property === 'input';
       const keep = isInput && (token.value === '-' || token.value.startsWith('@'));
-      const value = keep ? token.value : isInput ? redactJsonText(token.value, input) : redactWord(token.value, token.def);
+      const value = keep ? token.value : isInput ? redactJsonText(token.value, inputSchemaForText(token.value, input, table)) : redactWord(token.value, token.def);
       if (value === token.value) continue;
       const inline = valueAt === at;
       const flagText = inline ? words[at].slice(0, words[at].indexOf('=')) : undefined;

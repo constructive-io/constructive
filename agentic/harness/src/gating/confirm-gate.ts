@@ -22,19 +22,13 @@ export type GateResult = { block: true; reason: string; failure?: ToolFailure } 
 
 const approvedTables = new Map<string, Extract<PlanTarget, { kind: 'database' }>>();
 
-/**
- * Remember the table, or the rows, a person approved for a call, so the tool acts only on what the card named
- * (`takeApprovedTable`). Every approval path calls it once the call is approved: this gate, and a host that asks
- * through its own approval channel. A host that lets the person leave tables of a records delete out passes the
- * target with only the tables they kept ticked in `rows`.
- */
-export function rememberApprovedTable(toolCallId: string, cwd: string, target: PlanTarget): void {
+/** Keeps the table target a person approved for one call, for 60 seconds, until the tool takes it with takeApprovedTable. */
+export function recordApprovedTable(toolCallId: string, cwd: string, target: PlanTarget): void {
   if (target.kind !== 'database' || (!target.table && !target.rows)) return;
   const key = JSON.stringify([cwd, toolCallId]);
-  const approved = structuredClone(target);
-  approvedTables.set(key, approved);
+  approvedTables.set(key, target);
   setTimeout(() => {
-    if (approvedTables.get(key) === approved) approvedTables.delete(key);
+    if (approvedTables.get(key) === target) approvedTables.delete(key);
   }, 60_000).unref();
 }
 
@@ -112,7 +106,7 @@ export function createConfirmGate(options: ConfirmGateOptions): ConfirmGate {
         };
       }
 
-      const target = structuredClone(prompt.target);
+      const shown = structuredClone(prompt.target);
       const approved = await host.confirmTool(
         event.toolCallId,
         prompt.title,
@@ -124,7 +118,7 @@ export function createConfirmGate(options: ConfirmGateOptions): ConfirmGate {
         declineGuard.recordDecline(event.toolName, input);
         return { block: true, reason: buildDeclineReason(event.toolName) };
       }
-      rememberApprovedTable(event.toolCallId, cwd, target);
+      recordApprovedTable(event.toolCallId, cwd, shown);
       // An approved mutation changes state, so earlier declines may no longer
       // describe the same effect (e.g. a create_template preview derives from
       // the blueprint, not the input) — let them re-prompt with fresh eyes.

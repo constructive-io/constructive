@@ -2,8 +2,11 @@ import { z } from 'zod';
 
 import { createCli } from '../src';
 
-// With FIXTURE_TTY=1 the piped stdin and stdout pass for a terminal, so the layer prompts; no pty library is needed.
-const tty = process.env.FIXTURE_TTY === '1';
+// With --fixture-tty first, the piped stdin and stdout pass for a terminal, so the layer prompts; no pty library is
+// needed. The flag is the fixture's own, so it is taken off before the CLI reads the arguments.
+const args = process.argv.slice(2);
+const tty = args[0] === '--fixture-tty';
+const argv = tty ? args.slice(1) : args;
 if (tty) {
   Object.assign(process.stdin, { isTTY: true });
   Object.assign(process.stdout, { isTTY: true });
@@ -68,6 +71,6 @@ const cli = createCli({
   ]
 });
 
-cli.run(process.argv.slice(2), tty ? { stdin: process.stdin } : {}).then((code) => {
+cli.run(argv, tty ? { stdin: process.stdin } : {}).then((code) => {
   process.exitCode = code;
 });
