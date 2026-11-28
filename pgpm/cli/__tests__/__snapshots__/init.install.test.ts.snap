@@ -132,7 +132,7 @@ exports[`cmds:install - with initialized workspace and module installs a module 
 comment = 'my-module extension'
 default_version = '0.0.1'
 module_pathname = '$libdir/my-module'
-requires = 'launchql-base32,pgpm-verify,plpgsql,uuid-ossp'
+requires = 'uuid-ossp,plpgsql,pgpm-verify,launchql-base32'
 relocatable = false
 superuser = false
 "
@@ -293,7 +293,7 @@ exports[`cmds:install - with initialized workspace and module installs two modul
 comment = 'my-module extension'
 default_version = '0.0.1'
 module_pathname = '$libdir/my-module'
-requires = 'launchql-base32,launchql-utils,pgpm-verify,plpgsql,uuid-ossp'
+requires = 'uuid-ossp,plpgsql,pgpm-verify,launchql-base32,launchql-utils'
 relocatable = false
 superuser = false
 "
