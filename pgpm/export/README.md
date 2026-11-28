@@ -59,6 +59,7 @@ $$;
 
 Do not grant `anon` automatic inheritance from `anonymous`. Install the app
 dependencies, then deploy the app package with `pgpm deploy --database postgres`
-(or explicitly name the target database if it differs). The export generates
+from its module directory, or pass `--package <app-package>` from the workspace
+root. Explicitly name the target database if it differs. The export generates
 the signup sync migration; wire the PostgREST pre-request hook separately as
 described in the `@pgpm/supabase` README.
