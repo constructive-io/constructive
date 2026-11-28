@@ -232,7 +232,10 @@ jobs:
   # =========================================================================
   pg-tests:
     needs: build
-    runs-on: ubuntu-latest
+    # Keep pg-core on Luxor 4c (140s vs 244s on ubuntu-latest) so it stays
+    # under the ~200s unit-tests (agentic) critical path; lighter shards run
+    # free on public GitHub-hosted ubuntu-latest (86-162s).
+    runs-on: ${{ matrix.batch == 'pg-core' && 'luxor-ubuntu-medium-4c-8g' || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -340,7 +343,10 @@ jobs:
   # =========================================================================
   integration-tests:
     needs: build
-    runs-on: ubuntu-latest
+    # Keep integration-graphql on Luxor 4c (142s vs 366s on ubuntu-latest) so
+    # it stays under the ~200s unit-tests (agentic) critical path;
+    # integration-uploads runs free on public GitHub-hosted ubuntu-latest (~105s).
+    runs-on: ${{ matrix.batch == 'integration-graphql' && 'luxor-ubuntu-medium-4c-8g' || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
