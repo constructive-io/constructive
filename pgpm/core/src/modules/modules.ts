@@ -19,6 +19,7 @@ export const PGPM_MODULE_MAP: Record<string, string> = {
   'pgpm-jwt-claims': '@pgpm/jwt-claims',
   'pgpm-stamps': '@pgpm/stamps',
   'pgpm-supabase': '@pgpm/supabase',
+  'pgpm-pg18-shim': '@pgpm/pg18-shim',
   'pgpm-totp': '@pgpm/totp',
   'pgpm-types': '@pgpm/types',
   'pgpm-utils': '@pgpm/utils',

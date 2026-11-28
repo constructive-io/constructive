@@ -168,10 +168,13 @@ describe('application export dependencies', () => {
   it('uses persisted requirements and adds pg_textsearch only for a BM25 index', async () => {
     const gin = row('CREATE INDEX bm25 ON public.docs USING gin (search_tsv);');
     const bm25 = row('CREATE INDEX docs_idx ON public.docs USING bm25 (body);');
-    const requirements = await getDatabaseExportExtensions([gin], ['pgpm-supabase', 'pgpm-supabase', 'pg_textsearch']);
+    const requirements = await getDatabaseExportExtensions([gin], ['pgpm-supabase', 'pgpm-supabase', 'pg_textsearch', 'pgpm-pg18-shim']);
+    expect(requirements[0]).toBe('pgpm-pg18-shim');
     expect(requirements.filter(dep => dep === 'pgpm-supabase')).toHaveLength(1);
     expect(requirements).not.toContain('pg_textsearch');
-    expect(await getDatabaseExportExtensions([bm25], [])).toContain('pg_textsearch');
+    const bm25Requirements = await getDatabaseExportExtensions([bm25], []);
+    expect(bm25Requirements).toContain('pg_textsearch');
+    expect(bm25Requirements[0]).toBe('pg_textsearch');
   });
 
   it('adds a reversible signup change only to the package that creates the users table', async () => {

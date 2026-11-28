@@ -47,18 +47,23 @@ export const DB_REQUIRED_EXTENSIONS = [
 ] as const;
 
 const SUPABASE_EXTENSION = 'pgpm-supabase';
+const PG18_SHIM_EXTENSION = 'pgpm-pg18-shim';
 const SYNC_TRIGGER = 'supabase_sync_users';
 
 export const getDatabaseExportExtensions = async (
   rows: PgpmRow[],
   exportRequires: readonly string[]
 ): Promise<string[]> => {
-  const extensions = new Set<string>([...DB_REQUIRED_EXTENSIONS, ...exportRequires.filter(ext => ext !== 'pg_textsearch')]);
+  const extensions = new Set<string>([
+    ...exportRequires.filter(ext => ext === PG18_SHIM_EXTENSION),
+    ...DB_REQUIRED_EXTENSIONS,
+    ...exportRequires.filter(ext => ext !== 'pg_textsearch')
+  ]);
   if (rows.some(row => /\bbm25\b/i.test(row.content))) {
     await loadModule();
     if (rows.some(row => /\bbm25\b/i.test(row.content) &&
         parseSqlProgram(row.content).statements.some(({ stmt }) => stmt.IndexStmt?.accessMethod === 'bm25'))) {
-      extensions.add('pg_textsearch');
+      return ['pg_textsearch', ...extensions];
     }
   }
   return [...extensions];
@@ -537,9 +542,12 @@ const syncControlRequires = (
   const match = content.match(/^requires\s*=\s*'([^']*)'\s*$/m);
   const existing = match ? match[1].split(',').map((s) => s.trim()).filter(Boolean) : [];
   const retained = syncDatabaseRequirements
-    ? existing.filter(ext => ext !== 'pg_textsearch' && ext !== SUPABASE_EXTENSION)
+    ? existing.filter(ext => ext !== 'pg_textsearch' && ext !== SUPABASE_EXTENSION && ext !== PG18_SHIM_EXTENSION)
     : existing;
-  const merged = [...new Set([...retained, ...extensions])];
+  const merged = [...new Set([
+    ...(syncDatabaseRequirements ? extensions.filter(ext => ext === 'pg_textsearch' || ext === PG18_SHIM_EXTENSION) : []),
+    ...retained, ...extensions
+  ])];
   if (merged.join(',') === existing.join(',')) return;
 
   const requiresLine = `requires = '${merged.join(',')}'`;
