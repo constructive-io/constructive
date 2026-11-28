@@ -60,13 +60,27 @@ describe('client retry classification', () => {
 
   it.each([
     ['no Retry-After', {}],
-    ['an unreadable Retry-After', { 'Retry-After': 'soon' }]
+    ['an unreadable Retry-After', { 'Retry-After': 'soon' }],
+    ['fractional seconds', { 'Retry-After': '1.5' }],
+    ['negative seconds', { 'Retry-After': '-1' }],
+    ['non-finite seconds', { 'Retry-After': '9'.repeat(400) }],
+    ['non-finite milliseconds', { 'Retry-After': '9'.repeat(307) }],
+    ['a non-HTTP date', { 'Retry-After': '12/31/2099' }],
+    ['an obsolete HTTP date', { 'Retry-After': 'Sunday, 06-Nov-94 08:49:37 GMT' }],
+    ['a five-digit year', { 'Retry-After': new Date(Date.UTC(10_000, 0, 1)).toUTCString() }],
+    ['the wrong weekday', { 'Retry-After': 'Mon, 06 Nov 1994 08:49:37 GMT' }],
+    ['an impossible date', { 'Retry-After': 'Wed, 30 Feb 1994 08:49:37 GMT' }]
   ])('leaves the wait undefined for a response with %s', async (_label, headers) => {
     respondWith(429, concurrencyRefusal, headers);
     const error = await failure();
 
     expect(isRetryable(error)).toBe(true);
     expect(retryAfterMs(error)).toBeUndefined();
+  });
+
+  it.each(['0', 'Sun, 06 Nov 1994 08:49:37 GMT', 'Mon, 01 Jan 0001 00:00:00 GMT'])('does not delay a retry for %s', async (value) => {
+    respondWith(429, concurrencyRefusal, { 'Retry-After': value });
+    expect(retryAfterMs(await failure())).toBe(0);
   });
 
   it('does not treat a rejected operation as retryable', async () => {

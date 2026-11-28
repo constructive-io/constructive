@@ -128,15 +128,22 @@ export async function execute<TDocument extends ExecutableDocument>(
 }
 
 /**
- * Seconds from a `Retry-After` header, which holds either a number of seconds
- * or an HTTP date. Undefined when the header is absent or unreadable.
+ * Seconds from a `Retry-After` header: delay-seconds or an IMF-fixdate.
  */
 function parseRetryAfter(value: string | null, now: number = Date.now()): number | undefined {
   if (value === null) return undefined;
   const trimmed = value.trim();
-  if (/^\d+$/.test(trimmed)) return Number(trimmed);
-  const at = Date.parse(trimmed);
-  return Number.isNaN(at) ? undefined : Math.max(Math.ceil((at - now) / 1000), 0);
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds * 1000) ? seconds : undefined;
+  }
+  const match = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) GMT$/.exec(trimmed);
+  if (!match) return undefined;
+  const [, day, monthName, year, time] = match;
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(monthName) + 1;
+  const date = new Date(`${year}-${String(month).padStart(2, '0')}-${day}T${time}Z`);
+  if (!Number.isFinite(date.getTime()) || date.toUTCString() !== trimmed) return undefined;
+  return Math.max(Math.ceil((date.getTime() - now) / 1000), 0);
 }
 
 async function handleHttpError(response: Response): Promise<ConstructiveError> {
