@@ -31,13 +31,13 @@ constructive access explain tasks
 constructive schema show
 ```
 
-A script or an agent runs the same path without a terminal. The password comes from stdin, and a database change needs `--yes` (or `-y`): without it the command stops with exit 3 and puts the plan in `error.details.plan`, so the agent can show it to the person first.
+A script or an agent runs the same path without a terminal. The password comes from stdin. A database change stops with exit 3, the plan in `error.details.plan` and its id in `error.details.planId`, so the agent can show the plan to the person first. Once they approve, the agent runs the next step, `--approve <id>`, which applies that plan and no other. A script that shows no plan to anyone gives `--yes` (or `-y`).
 
 ```bash
 printf %s "$PASSWORD" | constructive login --api-endpoint https://api.example.com/graphql --email you@example.com --password-stdin
-constructive db create my-app            # exit 3, the plan, and meta.next: "constructive db create my-app --yes"
-constructive db create my-app --yes      # provisioning can take a few minutes
-constructive table add tasks --field title:text:required --node DataDirectOwner --rule "$OWNER_ONLY_RULE" --yes
+constructive db create my-app                       # exit 3, the plan, and meta.next: "constructive db create my-app --approve <id>"
+constructive db create my-app --approve 4f1c2a9e0b7d  # applies that plan; provisioning can take a few minutes
+constructive table add tasks --field title:text:required --node DataDirectOwner --rule "$OWNER_ONLY_RULE" --yes  # a script: any plan
 constructive status                      # what is signed in, where, the server's version, and which database this directory uses
 ```
 
@@ -45,7 +45,7 @@ constructive status                      # what is signed in, where, the server'
 
 ## Commands
 
-Each command has one effect: `read` changes nothing, `write` changes something, and `destructive` can lose data. A change to a database (every `db`, `table`, `field`, `relation`, `blueprint`, `access`, `entity-type` and `template` change, `db use` and `api mutate`) shows its plan and needs `--yes`, or a yes on a terminal, and `--dry-run` shows the plan alone; so do `agent add`, `agent renew`, `agent grant`, `agent remove` and `setup agent`. `login`, `logout`, `agent revoke` and the `context` commands change at once: they change only the person's own sign-in or stored contexts, or narrow what an agent may do, so they have no plan and refuse `--dry-run`. `codegen` takes its own flags, and `mcp` starts at once too; the host asks the person before each change made through it. The command layer runs the approval of every other change, so none can skip it. `context remove` signs out of the context's stored session first, as `logout` does.
+Each command has one effect: `read` changes nothing, `write` changes something, and `destructive` can lose data. A change to a database (every `db`, `table`, `field`, `relation`, `blueprint`, `access`, `entity-type` and `template` change, `db use` and `api mutate`) shows its plan and needs `--approve <id>`, `--yes`, or a yes on a terminal, and `--dry-run` shows the plan alone; so do `agent add`, `agent renew`, `agent grant`, `agent remove` and `setup agent`. `login`, `logout`, `agent revoke` and the `context` commands change at once: they change only the person's own sign-in or stored contexts, or narrow what an agent may do, so they have no plan and refuse `--dry-run`. `codegen` takes its own flags, and `mcp` starts at once too; the host asks the person before each change made through it. The command layer runs the approval of every other change, so none can skip it. `context remove` signs out of the context's stored session first, as `logout` does.
 
 | Group | Read | Write | Destructive |
 | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ The facts that belong to no one command are help topics, which the CLI prints an
 | Topic | What it covers |
 | --- | --- |
 | `constructive help output` | the text and the JSON envelope, `--fields`, `meta.next`, and prompts |
-| `constructive help approval` | plans, `--dry-run`, `--yes`, exit 3, and the commands that change at once |
+| `constructive help approval` | plans and their ids, `--dry-run`, `--approve`, `--yes`, exit 3, and the commands that change at once |
 | `constructive help exit-codes` | the exit codes, and what the code of each failure means |
 | `constructive help agents` | an agent's own key, `--as`, `setup agent` and the MCP server |
 | `constructive help rules` | the one shape of an access rule, and `access types` |
@@ -92,7 +92,7 @@ The access of a table is its row security rules and its grants. A rule has one s
 
 ## Sign-in, contexts and the environment
 
-A backend is a named context in the shared Constructive stash, which the `agent` CLI and the desktop app read too. `context add <api-endpoint>` stores one, and keeps the session stored under its name; a context that holds a session other endpoints issued is left as it is (`context-in-use`, exit 1), with the steps `logout --context <name>`, which revokes its key, and the same `context add` again. `context remove <name>` signs out of the context first; while agents of the person are filed under it, it removes nothing (`context-in-use`, exit 1), with the steps `agent remove <agent> --context <name>` for each, which ends its key, and the same `context remove` again. When the api host starts with `api.`, the other planes are derived from it (`api.example.com` gives `auth.example.com`, `modules.example.com`, …); any other host must give every plane with `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint` and `--compute-endpoint`. `login` signs in with email and password, makes an API key that lasts 30 days, stores it under the context, ends the password sign-in, and makes the context the active one. Sign in again before the key ends: `whoami` and `status` warn when it ends within a week. The password comes from a prompt, or from stdin with `--password-stdin`; it is never a flag value. `--context <name>` runs one command against another stored context. A context name has lower-case letters, digits, `.`, `-` and `_`. `context list` shows a context that another program stored under another name with `invalidName`, and names the directory to remove its file from, since no command acts on it.
+A backend is a named context in the shared Constructive stash, which the `agent` CLI and the desktop app read too. `context add <api-endpoint>` stores one, and keeps the session stored under its name; a context whose agents were set up with its endpoints, or that holds a session other endpoints issued, is left as it is (`context-in-use`, exit 1), with the steps `agent remove <agent> --context <name>` for each agent first, while you are signed in, then `logout --context <name>`, which revokes its key, and the same `context add` again. `login` to other endpoints under that name gives the same steps. `context remove <name>` signs out of the context first; while agents of the person are filed under it, it removes nothing (`context-in-use`, exit 1), with the steps `agent remove <agent> --context <name>` for each, which ends its key, and the same `context remove` again. When the api host starts with `api.`, the other planes are derived from it (`api.example.com` gives `auth.example.com`, `modules.example.com`, …); any other host must give every plane with `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint` and `--compute-endpoint`. `login` signs in with email and password, makes an API key that lasts 30 days, stores it under the context, ends the password sign-in, and makes the context the active one. Sign in again before the key ends: `whoami` and `status` warn when it ends within a week. The password comes from a prompt, or from stdin with `--password-stdin`; it is never a flag value. `--context <name>` runs one command against another stored context. A context name has lower-case letters, digits, `.`, `-` and `_`. `context list` gives each context its `status`: `complete`, `incomplete` (with the `missing` planes and the `repair` step), `invalid` (with the `plane` that cannot be used, such as plain http to another machine, and the `repair` step), or `invalid-name` for a context another program stored under another name, with the directory to remove its file from, since no command acts on it.
 
 When a context's endpoints change, `status` names each plane that differs, and a new `login` replaces the session. The environment variables that take the place of the store, for CI and isolated runs, are in `constructive help environment`, and the files of the store are in `constructive help files`.
 
@@ -154,6 +154,7 @@ A failed database command has the code of the tool behind it. `meta.next` starts
 | `backend-unreachable` | `status` |
 | `limit-reached` | `db list` |
 | `invalid-input` | the same command with `--schema` |
+| `plan-changed`, `not-approved` | the same command with `--dry-run`: what it acts on changed after the plan was approved, so the person sees the new plan and its `--approve <id>` step |
 | `db-suspended`, `database-unavailable`, `schema-unresolved`, `binding-live`, `binding-changed`, `binding-not-saved`, `reprovision-not-allowed`, `provision-stuck` | `db status` |
 | `env-write-failed` | `db use <name-or-id>` |
 | `app-missing` | `codegen --endpoint <app-endpoint> --orm --output <project>/codegen`: the project has no app, so `db codegen` cannot write its SDK, and this generates an ORM client from the database's API instead |

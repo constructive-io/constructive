@@ -1,4 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type ReadCommand } from '@agentic-kit/command';
+import { alignColumns } from '@agentic-kit/harness';
 import {
   addBackend,
   type BackendContext,
@@ -26,32 +27,59 @@ import type { CliCode } from '../errors';
 import { CLI_NAME, KEY_TEXT, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
 
 /**
- * A stored context as the commands show it. `missing` and `repair` are present exactly when the context lacks a
- * plane; `invalidName` is present when it is stored under a name no command acts on, which has no repair.
+ * A stored context as the commands show it, in the state its endpoints put it in: complete, lacking planes
+ * (`missing`), holding an endpoint that cannot be used (`plane`, `problem`), or stored under a name no command acts
+ * on (`reason`). `repair` is the step that makes an incomplete or invalid one usable; an invalid name has none.
  */
-export interface ContextRow {
-  name: string;
-  current: boolean;
-  complete: boolean;
-  apiEndpoint?: string;
-  missing?: Plane[];
-  repair?: NextStep;
-  invalidName?: string;
+export type ContextRow =
+  | { name: string; current: boolean; status: 'complete'; apiEndpoint: string }
+  | { name: string; current: boolean; status: 'incomplete'; apiEndpoint?: string; missing: Plane[]; repair: NextStep }
+  | { name: string; current: boolean; status: 'invalid'; plane: Plane; problem: string; repair: NextStep }
+  | { name: string; current: boolean; status: 'invalid-name'; reason: string };
+
+/** What keeps the context from being used, in a few words for the table and in a sentence for a warning; null when nothing does. */
+function rowProblem(row: ContextRow): { short: string; sentence: string } | null {
+  switch (row.status) {
+  case 'complete':
+    return null;
+  case 'incomplete':
+    return { short: `missing: ${row.missing.join(', ')}`, sentence: `lacks the ${planeList(row.missing)}` };
+  case 'invalid':
+    return { short: `invalid: ${row.plane}`, sentence: `cannot be used: ${row.problem}` };
+  case 'invalid-name':
+    return { short: 'invalid name', sentence: `is stored under a name no command acts on: ${row.reason}` };
+  default: {
+    const unknown: never = row;
+    throw new Error(`Unknown context row ${JSON.stringify(unknown)}.`);
+  }
+  }
+}
+
+/** The contexts as a table: `*` marks the active one, and one that cannot be used says why. */
+function contextsText(rows: ContextRow[]): string {
+  if (!rows.length) return 'No contexts yet.';
+  return alignColumns([
+    ['', 'NAME', 'API ENDPOINT', ''],
+    ...rows.map((row) => [row.current ? '*' : '', row.name, 'apiEndpoint' in row ? row.apiEndpoint ?? '' : '', rowProblem(row)?.short ?? ''])
+  ]).join('\n');
 }
 
 function toRow(store: ConfigStore, context: BackendContext, next: NextBuilder): ContextRow {
-  if (context.status === 'complete') {
-    return { name: context.name, current: context.current, complete: true, apiEndpoint: context.backend.apiEndpoint };
+  const { name, current } = context;
+  switch (context.status) {
+  case 'complete':
+    return { name, current, status: 'complete', apiEndpoint: context.backend.apiEndpoint };
+  case 'incomplete':
+    return { name, current, status: 'incomplete', ...(context.apiEndpoint ? { apiEndpoint: context.apiEndpoint } : {}), missing: context.missing, repair: repairStep(store, name, next) };
+  case 'invalid':
+    return { name, current, status: 'invalid', plane: context.plane, problem: context.problem, repair: repairStep(store, name, next, context.plane) };
+  case 'invalid-name':
+    return { name, current, status: 'invalid-name', reason: context.reason };
+  default: {
+    const unknown: never = context;
+    throw new Error(`Unknown context ${JSON.stringify(unknown)}.`);
   }
-  if (context.status === 'invalid-name') return { name: context.name, current: context.current, complete: false, invalidName: context.reason };
-  return {
-    name: context.name,
-    current: context.current,
-    complete: false,
-    ...(context.apiEndpoint ? { apiEndpoint: context.apiEndpoint } : {}),
-    missing: context.missing,
-    repair: repairStep(store, context.name, next)
-  };
+  }
 }
 
 export function contextRow(store: ConfigStore, name: string, next: NextBuilder): ContextRow {
@@ -81,7 +109,7 @@ function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): 
 
 /** What to do with a context once it is chosen: repair it, sign in, or check the project. */
 function nextFor(store: ConfigStore, row: ContextRow, ctx: CommandContext): NextStep[] {
-  if (row.repair) return [row.repair];
+  if (row.status === 'incomplete' || row.status === 'invalid') return [row.repair];
   if (!store.getCredentials(row.name)) return [ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in')];
   return [ctx.next(['status'], 'Check the account and the project')];
 }
@@ -92,8 +120,8 @@ const contextList: ReadCommand<InputSchema, ContextRow[]> = {
   name: 'context list',
   summary: 'List the backend contexts',
   description:
-    'Every backend this machine knows, from the shared Constructive stash. A context that lacks a plane is incomplete: missing names the planes, and repair is the command that fixes it. ' +
-    'A context stored under a name that is not a valid one (another program wrote it) shows invalidName with the reason; no command acts on it, and the warning names its file to remove by hand.',
+    'Every backend this machine knows, from the shared Constructive stash, with its status. An incomplete context names the planes it lacks (missing); an invalid one names the endpoint that cannot be used (plane, problem); repair is the command that fixes either. ' +
+    'A context stored under a name that is not a valid one (another program wrote it) is invalid-name with the reason; no command acts on it, and the warning names its file to remove by hand.',
   effect: 'read',
   run(_input, ctx) {
     personOnly(ctx, 'context list');
@@ -101,12 +129,12 @@ const contextList: ReadCommand<InputSchema, ContextRow[]> = {
     const rows = listBackends(store).map((context) => toRow(store, context, builder(ctx)));
     const contexts = path.join(stashDirectories(ctx.env).find((directory) => path.basename(directory) === 'config'), 'contexts');
     const warnings = rows.flatMap((row) => {
-      if (row.invalidName) {
-        return [`The context "${row.name}" is stored under a name no command acts on: ${row.invalidName} To drop it, remove its file from ${contexts} by hand.`];
-      }
-      return row.complete ? [] : [`The context "${row.name}" lacks the ${planeList(row.missing)}. Run: ${row.repair.command}`];
+      const problem = rowProblem(row);
+      if (!problem) return [];
+      const fix = row.status === 'invalid-name' ? `To drop it, remove its file from ${contexts} by hand.` : `Run: ${'repair' in row ? row.repair.command : ''}`;
+      return [`The context "${row.name}" ${problem.sentence} ${fix}`];
     });
-    return { data: rows, warnings: warnings.length ? warnings : undefined };
+    return { data: rows, text: contextsText(rows), warnings: warnings.length ? warnings : undefined };
   }
 };
 
@@ -122,8 +150,25 @@ const ContextAddInput = z.object({
   compute_endpoint: PLANE_INPUT('compute')
 });
 
-/** A context add over a session other endpoints issued: nothing is stored; sign out of it first, then add again. */
-function contextInUse(error: ContextInUseError, ctx: CommandContext): CliError {
+/** The steps that remove each agent of a context, as the person: removing one needs the sign-in, so they come first. */
+const agentRemoveSteps = (context: string, agents: string[], ctx: CommandContext) =>
+  agents.map((agent) => ctx.next(['agent', 'remove', agent, '--context', context], `Remove the agent "${agent}": its principal goes, and with it its key`, { drop: ['--context'] }));
+
+/**
+ * New endpoints for a context that holds what they would drop, so nothing is stored: its agents, which work only with
+ * its endpoints, are removed first, while the person is signed in; then a session other endpoints issued is signed
+ * out of. `then` says what the same command does once that is done.
+ */
+export function contextInUse(error: ContextInUseError, ctx: CommandContext, then: string): CliError {
+  if (error.agents.length) {
+    return new CliError<CliCode>({
+      code: 'context-in-use',
+      message: error.message,
+      hint: 'Remove each agent first, while you are signed in, which ends its key; then run the same command again. Or pass another --name.',
+      next: [...agentRemoveSteps(error.context, error.agents, ctx), ctx.followUp([], { why: then })],
+      details: { context: error.context, agents: error.agents }
+    });
+  }
   return new CliError<CliCode>({
     code: 'context-in-use',
     message: error.message,
@@ -131,7 +176,7 @@ function contextInUse(error: ContextInUseError, ctx: CommandContext): CliError {
     hint: `Sign out of "${error.context}" first, which revokes its key, then run the same command again; or pass another --name.`,
     next: [
       ctx.next(['logout', '--context', error.context], `Sign out of "${error.context}": its key is revoked, and its session goes`),
-      ctx.followUp([], { why: 'Then store the endpoints again' })
+      ctx.followUp([], { why: then })
     ],
     details: { context: error.context }
   });
@@ -139,7 +184,7 @@ function contextInUse(error: ContextInUseError, ctx: CommandContext): CliError {
 
 const contextAdd: ImmediateCommand<typeof ContextAddInput, ContextRow> = {
   name: 'context add',
-  summary: 'Add a backend context from its endpoints',
+  summary: 'Add a backend context',
   description:
     'Stores the backend under the name of its domain (api.example.com is "example.com"), or under --name. ' +
     'The auth, modules, agent and compute endpoints are derived from an api endpoint whose host starts with "api."; for any other host, give each with its flag. ' +
@@ -183,19 +228,19 @@ const contextAdd: ImmediateCommand<typeof ContextAddInput, ContextRow> = {
     try {
       added = addBackend(store, backend, input.name === undefined ? undefined : checkedName(input.name, '--name'));
     } catch (error) {
-      if (error instanceof ContextInUseError) throw contextInUse(error, ctx);
+      if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then store the endpoints again');
       if (!(error instanceof ContextNameError)) throw error;
       throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, hint: 'Pass a name for the context with --name.', exitCode: ExitCode.usage, details: { flag: '--name' } });
     }
     const row = contextRow(store, added.name, builder(ctx));
     const next = row.current ? nextFor(store, row, ctx) : [ctx.next(['context', 'use', row.name], 'Make it the active context')];
-    return { data: row, text: `Added the context "${row.name}" for ${row.apiEndpoint}.`, next };
+    return { data: row, text: `Added context ${row.name} (${backend.apiEndpoint}).`, next };
   }
 };
 
 const contextUse: ImmediateCommand<typeof NAME_INPUT, ContextRow> = {
   name: 'context use',
-  summary: 'Make a backend context the active one',
+  summary: 'Switch the active context',
   effect: 'write',
   immediate: true,
   input: NAME_INPUT,
@@ -210,7 +255,7 @@ const contextUse: ImmediateCommand<typeof NAME_INPUT, ContextRow> = {
     const row = contextRow(store, name, builder(ctx));
     return {
       data: row,
-      text: row.complete ? `"${name}" is the active context.` : `"${name}" is the active context, but it lacks the ${planeList(row.missing)}.`,
+      text: rowProblem(row) ? `${name} is now the active context, but it ${rowProblem(row).sentence}.` : `${name} is now the active context.`,
       next: nextFor(store, row, ctx)
     };
   }
@@ -234,17 +279,14 @@ function agentsInContext(context: string, agents: string[], ctx: CommandContext)
     code: 'context-in-use',
     message: `The context "${context}" holds ${agents.length === 1 ? 'an agent' : `${agents.length} agents`} of the person (${agents.join(', ')}), whose keys stay valid after the context is gone, so nothing was removed.`,
     hint: 'Remove each agent first, which ends its key, then run the same command again.',
-    next: [
-      ...agents.map((agent) => ctx.next(['agent', 'remove', agent, '--context', context], `Remove the agent "${agent}": its principal goes, and with it its key`, { drop: ['--context'] })),
-      ctx.followUp([], { why: 'Then remove the context' })
-    ],
+    next: [...agentRemoveSteps(context, agents, ctx), ctx.followUp([], { why: 'Then remove the context' })],
     details: { context, agents }
   });
 }
 
 const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
   name: 'context remove',
-  summary: 'Remove a backend context, after signing out of its stored session',
+  summary: 'Sign out of a context and remove it',
   description:
     'Signs out of the session stored under the context first, as logout does (its API key is revoked at the backend that issued it), then deletes the context and the session. ' +
     'While agents of the person are filed under the context, it removes nothing (context-in-use), and the steps remove each agent first.',

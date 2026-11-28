@@ -123,9 +123,9 @@ describe('the registry', () => {
     }
   });
 
-  it('names in the root notes every change with no plan, as the manifest marks it, and the agent setup', () => {
+  it('names in the root notes every change with no plan that refuses --dry-run, as the manifest marks it, and the agent setup', () => {
     const manifest = createConstructiveCli().manifest();
-    const none = manifest.commands.filter((command) => command.effect !== 'read' && (command.immediate || command.passthrough || command.stdout === 'reserved')).map((command) => command.name);
+    const none = manifest.commands.filter((command) => command.effect !== 'read' && !command.passthrough && (command.immediate || command.stdout === 'reserved')).map((command) => command.name);
     const listed = manifest.notes.map((note) => /^These have no plan, so they change at once and refuse --dry-run: ([^.]+)\./.exec(note)?.[1]).find(Boolean);
     expect(listed?.split(', ')).toEqual(none);
     for (const words of ['"constructive setup agent"', '--as <name>', '"constructive mcp"']) {
@@ -242,7 +242,7 @@ describe('context names and the steps built from them', () => {
     const { code, json } = await run(['context', 'list']);
     expect(code).toBe(0);
     const row = json.data.find((entry: { name: string }) => entry.name === 'PROD');
-    expect(row).toEqual({ name: 'PROD', current: false, complete: false, invalidName: expect.stringContaining('lower-case letters') });
+    expect(row).toEqual({ name: 'PROD', current: false, status: 'invalid-name', reason: expect.stringContaining('lower-case letters') });
     expect(json.meta.warnings).toEqual([expect.stringContaining(`remove its file from ${contexts} by hand`)]);
     expect((json.meta.next ?? []).flatMap((step: { argv: string[] }) => step.argv)).not.toContain('PROD');
   });
@@ -255,10 +255,10 @@ describe('context names and the steps built from them', () => {
     expect(status.json.meta.next[0]).toMatchObject({ argv: ['constructive', '--context', 'team.ctx', 'login', '--email', '<email>', '--password-stdin'], placeholders: ['<email>'] });
     expect((await run(['context', 'use', 'team.ctx'])).json.meta.next[0].argv).toEqual(['constructive', 'login', '--email', '<email>', '--password-stdin']);
 
-    openStore(stash).createContext('half.test', { endpoint: 'http://api.half.test/graphql', targets: { api: { endpoint: 'http://api.half.test/graphql' } } });
+    openStore(stash).createContext('half.test', { endpoint: 'https://api.half.test/graphql', targets: { api: { endpoint: 'https://api.half.test/graphql' } } });
     const list = await run(['context', 'list']);
     const half = list.json.data.find((row: { name: string }) => row.name === 'half.test');
-    expect(half.repair.argv).toEqual(['constructive', 'context', 'add', 'http://api.half.test/graphql', '--name', 'half.test']);
+    expect(half.repair.argv).toEqual(['constructive', 'context', 'add', 'https://api.half.test/graphql', '--name', 'half.test']);
   });
 });
 
@@ -330,7 +330,7 @@ describe('status, whoami and contexts', () => {
 
     const added = await run(['context', 'add', 'http://api.localhost/graphql']);
     expect(added.code).toBe(0);
-    expect(added.json.data).toMatchObject({ name: 'localhost', current: false, complete: true, apiEndpoint: 'http://api.localhost/graphql' });
+    expect(added.json.data).toMatchObject({ name: 'localhost', current: false, status: 'complete', apiEndpoint: 'http://api.localhost/graphql' });
     expect(added.json.meta.next[0].command).toBe('constructive context use localhost');
 
     expect((await run(['context', 'use', 'localhost'])).json.data).toMatchObject({ name: 'localhost', current: true });
@@ -352,15 +352,15 @@ describe('status, whoami and contexts', () => {
   it('shows a context that lacks a plane as incomplete, with the command that repairs it', async () => {
     const store = openStore(stash);
     store.createContext('broken.test', {
-      endpoint: 'http://api.broken.test/graphql',
-      targets: { api: { endpoint: 'http://api.broken.test/graphql' } }
+      endpoint: 'https://api.broken.test/graphql',
+      targets: { api: { endpoint: 'https://api.broken.test/graphql' } }
     });
     store.setCurrentContext('broken.test');
 
-    const repair = 'constructive context add http://api.broken.test/graphql --name broken.test';
+    const repair = 'constructive context add https://api.broken.test/graphql --name broken.test';
     const list = await run(['context', 'list']);
     expect(list.json.data).toEqual([
-      { name: 'broken.test', current: true, complete: false, apiEndpoint: 'http://api.broken.test/graphql', missing: ['auth', 'modules', 'agent', 'compute'], repair: expect.objectContaining({ command: repair }) }
+      { name: 'broken.test', current: true, status: 'incomplete', apiEndpoint: 'https://api.broken.test/graphql', missing: ['auth', 'modules', 'agent', 'compute'], repair: expect.objectContaining({ command: repair }) }
     ]);
 
     const status = await run(['status']);
@@ -397,7 +397,7 @@ describe('status, whoami and contexts', () => {
     expect((await run(refused.json.meta.next[0].argv.slice(1))).code).toBe(0);
     expect(openStore(stash).getCredentials('localnet')).toBeNull();
     expect((await run(repair.split(' ').slice(1))).code).toBe(0);
-    expect((await run(['context', 'list'])).json.data).toEqual([expect.objectContaining({ name: 'localnet', complete: true })]);
+    expect((await run(['context', 'list'])).json.data).toEqual([expect.objectContaining({ name: 'localnet', status: 'complete' })]);
   });
 
   it('adds a backend whose host cannot derive the planes only when every plane is given', async () => {
@@ -409,7 +409,7 @@ describe('status, whoami and contexts', () => {
     const planes = ['--auth-endpoint', '--modules-endpoint', '--agent-endpoint', '--compute-endpoint'].flatMap((flag, i) => [flag, `http://127.0.0.1:300${i + 1}/graphql`]);
     const added = await run(['context', 'add', api, '--name', 'dev', ...planes]);
     expect(added.code).toBe(0);
-    expect(added.json.data).toMatchObject({ name: 'dev', complete: true, apiEndpoint: api });
+    expect(added.json.data).toMatchObject({ name: 'dev', status: 'complete', apiEndpoint: api });
     expect((await run(['status', '--context', 'dev'])).json.data.backend).toMatchObject({ authEndpoint: 'http://127.0.0.1:3001/graphql', computeEndpoint: 'http://127.0.0.1:3004/graphql' });
   });
 
@@ -435,16 +435,16 @@ describe('status, whoami and contexts', () => {
         'a version and a commit',
         (res) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ name: '@constructive-io/graphql-server', version: '5.36.13', commit: '0123abc' })),
         { status: 'known', name: '@constructive-io/graphql-server', version: '5.36.13', commit: '0123abc' },
-        /^Server: @constructive-io\/graphql-server 5\.36\.13, commit 0123abc$/m
+        /^server +@constructive-io\/graphql-server 5\.36\.13 \(commit 0123abc\)$/m
       ],
       [
         'no commit',
         (res) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ name: '@constructive-io/graphql-server', version: '5.36.13', commit: null })),
         { status: 'known', commit: null },
-        /^Server: @constructive-io\/graphql-server 5\.36\.13, no commit recorded$/m
+        /^server +@constructive-io\/graphql-server 5\.36\.13$/m
       ],
-      ['a 404 from a server older than the route', (res) => res.writeHead(404).end('Not Found'), { status: 'unknown', reason: 'no-version-route' }, /^Server: version unknown: the server has no \/version/m],
-      ['a page that is not the version', (res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>'), { status: 'unknown', reason: 'bad-answer' }, /^Server: version unknown: /m]
+      ['a 404 from a server older than the route', (res) => res.writeHead(404).end('Not Found'), { status: 'unknown', reason: 'no-version-route' }, /^server +version unknown \(no \/version route\)$/m],
+      ['a page that is not the version', (res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>'), { status: 'unknown', reason: 'bad-answer' }, /^server +version unknown \(/m]
     ])('shows the version GET /version answers, and never fails on it: %s', async (_what, answer, server, line) => {
       const requests: string[] = [];
       const backend = http.createServer((req, res) => {
@@ -481,7 +481,7 @@ describe('status, whoami and contexts', () => {
         const status = await run(['status', '--format', 'text']);
         expect(status.code).toBe(0);
         expect(Date.now() - started).toBeLessThan(2000);
-        expect(status.out).toMatch(/^Server: version unknown: no answer from .*\/version within 0\.1 s\.$/m);
+        expect(status.out).toMatch(/^server +version unknown \(no answer within 0\.1 s\)$/m);
       } finally {
         backend.closeAllConnections();
         await new Promise((resolve) => backend.close(resolve));
@@ -596,6 +596,26 @@ describe('login', () => {
     }
   });
 
+  it('signs in with the planes CONSTRUCTIVE_* names when --api-endpoint is the one CONSTRUCTIVE_API_ENDPOINT names', async () => {
+    const auth = await fakeAuth(signedIn);
+    const saved = { api: process.env.CONSTRUCTIVE_API_ENDPOINT, auth: process.env.CONSTRUCTIVE_AUTH_ENDPOINT };
+    const api = `http://api.localhost:${auth.port}/graphql`;
+    const authPlane = `http://127.0.0.1:${auth.port}/graphql`;
+    process.env.CONSTRUCTIVE_API_ENDPOINT = api;
+    process.env.CONSTRUCTIVE_AUTH_ENDPOINT = authPlane;
+    try {
+      expect((await run(['login', '--api-endpoint', api, '--email', 'dev@example.com', '--password-stdin'], 'pw')).code).toBe(0);
+      const store = openStore(stash);
+      expect(store.getCredentials(store.getCurrentContext()?.name)).toMatchObject({ authEndpoint: authPlane });
+    } finally {
+      for (const [name, value] of [['CONSTRUCTIVE_API_ENDPOINT', saved.api], ['CONSTRUCTIVE_AUTH_ENDPOINT', saved.auth]] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      await auth.close();
+    }
+  });
+
   it('files the session under --context when --api-endpoint names the backend', async () => {
     const auth = await fakeAuth(signedIn);
     try {
@@ -655,7 +675,7 @@ describe('login', () => {
       expect(code).toBe(0);
       expect(json.data.projectAgent).toEqual({ name: 'helper' });
       expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1))).toEqual([['whoami', '--as', 'helper']]);
-      expect((await run(['whoami', '--format', 'text'])).out).toContain('but this run acts as the person, with the person\'s rights');
+      expect((await run(['whoami', '--format', 'text'])).out).toContain('but this run acts as you. Add --as');
     } finally {
       await auth.close();
     }
@@ -751,12 +771,12 @@ describe('tool commands', () => {
     storeSignedIn(store);
   });
 
-  it('stops a change with approval-required and the plan when there is no terminal and no --yes', async () => {
+  it('stops a change with approval-required, the plan and its --approve step when there is no terminal and no approval', async () => {
     const { code, json } = await run(['db', 'create', 'shop']);
     expect(code).toBe(3);
     expect(json.error.code).toBe('approval-required');
     expect(json.error.details.plan).toMatchObject({ title: expect.any(String), message: expect.stringContaining('shop') });
-    expect(json.meta.next).toEqual([expect.objectContaining({ command: 'constructive db create shop --yes' })]);
+    expect(json.meta.next).toEqual([expect.objectContaining({ command: `constructive db create shop --approve ${json.error.details.planId}` })]);
   });
 
   it('shows the plan and changes nothing with --dry-run', async () => {
@@ -768,7 +788,7 @@ describe('tool commands', () => {
   it('stops db recreate for approval like any other change', async () => {
     const { code, json } = await run(['db', 'recreate', 'shop']);
     expect(code).toBe(3);
-    expect(json.meta.next).toEqual([expect.objectContaining({ command: 'constructive db recreate shop --yes' })]);
+    expect(json.meta.next).toEqual([expect.objectContaining({ command: `constructive db recreate shop --approve ${json.error.details.planId}` })]);
   });
 
   it('names commands, not tools, in the help of a tool command', async () => {

@@ -317,12 +317,26 @@ describe('the plan of api mutate', () => {
     fs.writeFileSync(path.join(project, 'vars.json'), '{"id":"db-42"}');
     const document = 'mutation ($id: UUID!) { deleteDatabase(input: {id: $id}) { clientMutationId } }';
     const fromFile = await planOf([document, '--variables', '@vars.json']);
-    expect(fromFile.variables).toEqual({ from: 'file', names: ['id'] });
+    expect(fromFile.variables).toMatchObject({ from: 'file', names: ['id'] });
     expect(fromFile.message).not.toContain('db-42');
 
     const { json } = await run(['api', 'mutate', document, '--variables', '-', '--dry-run'], '{"id":"db-42"}');
-    expect(json.data.plan.variables).toEqual({ from: 'stdin', names: ['id'] });
+    expect(json.data.plan.variables).toMatchObject({ from: 'stdin', names: ['id'] });
     expect(json.data.plan.message).not.toContain('db-42');
+  });
+
+  it('applies an approval only to the values the file or stdin gave when the plan was shown', async () => {
+    const document = 'mutation ($id: UUID!) { deleteDatabase(input: {id: $id}) { clientMutationId } }';
+    fs.writeFileSync(path.join(project, 'vars.json'), '{"id":"db-42"}');
+    const fromFile = await run(['api', 'mutate', document, '--variables', '@vars.json', '--dry-run']);
+    fs.writeFileSync(path.join(project, 'vars.json'), '{"id":"db-43"}');
+    const fileChanged = await run(['api', 'mutate', document, '--variables', '@vars.json', '--approve', fromFile.json.data.planId]);
+    expect(fileChanged.json.error.code).toBe('plan-changed');
+
+    const fromStdin = await run(['api', 'mutate', document, '--variables', '-', '--dry-run'], '{"id":"db-42"}');
+    const stdinChanged = await run(['api', 'mutate', document, '--variables', '-', '--approve', fromStdin.json.data.planId], '{"id":"db-43"}');
+    expect(stdinChanged.json.error.code).toBe('plan-changed');
+    expect(seen).toEqual([]);
   });
 
   it('plans only the operation that --operation-name picks', async () => {

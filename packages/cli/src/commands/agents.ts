@@ -1,5 +1,7 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { alignColumns } from '@agentic-kit/harness';
 import {
+  type AgentDetails,
   AgentError,
   type AgentInfo,
   type AgentRemoval,
@@ -20,7 +22,9 @@ import {
   activeAccount,
   CLI_NAME,
   controlPlane,
+  dayOf,
   openPersonSession,
+  openStoredPersonSession,
   PASSWORD_STDIN,
   passwordNeeds,
   passwordWords,
@@ -32,26 +36,30 @@ import {
   signInFailed
 } from '../session';
 
+/** What an agent may do, as the value of a `may` line. */
+export const mayWords = (schemaChanges: boolean): string =>
+  schemaChanges ? 'read and change the schema' : 'read the schema and the access; no schema changes';
+
+/** What an agent may do, in two or three words, for a one-line result. */
+const mayLabel = (schemaChanges: boolean): string => (schemaChanges ? 'may change the schema' : 'read only');
+
 /**
- * What an agent may do, as the grant reads: schema changes cover every change of the schema, deletes and access rules
+ * What a grant of schema changes lets the agent do. It covers every change of the schema, deletes and access rules
  * among them, so the person never approves less than the agent gets.
  */
-export const mayWords = (schemaChanges: boolean): string =>
-  schemaChanges
-    ? 'may read and change the schema: add, change and delete tables, fields and relations (a delete also deletes the data in it), and replace the rules of who may read and write each table'
-    : 'may read the schema and the access, and may not change the schema';
+export const SCHEMA_CHANGES_SCOPE = 'It can add, change and delete tables, fields, relations and rules. A delete loses data.';
 
 /** The flag that grants schema changes, in the words of the grant. */
-export const SCHEMA_CHANGES_FLAG = 'Let it change the schema: tables, fields and relations, deletes among them, and the rules of who may read and write each table';
-
-/** How the CLI uses an agent's key. */
-const KEY_USE = 'The CLI uses the key to get a short-lived token, keeps that token, and uses it again until it ends.';
+export const SCHEMA_CHANGES_FLAG = 'Let it change the schema: tables, fields, relations and rules, deletes among them';
 
 /** What holding an agent's key allows: the backend accepts the key itself on requests, as the agent. */
-const KEY_HOLDER = `Whoever holds the key can act as the agent until the key ends, the person renews it, or "${CLI_NAME} agent remove" deletes the agent.`;
+const KEY_HOLDER = 'Whoever holds the key acts as the agent until the key ends or the agent is removed.';
 
-/** The agent's key, as the backend treats it. */
-const AGENT_KEY_WORDS = `The agent has its own key, which lasts 30 days. ${KEY_USE} ${KEY_HOLDER}`;
+/** What a plan that makes a key for an agent needs from the person. */
+export const PASSWORD_WORDS = 'your password once (prompt, or --password-stdin)';
+
+/** Lines of `[key, value]` pairs, aligned, under a change line of a plan. */
+export const planPairs = (rows: string[][]): string[] => alignColumns(rows).map((line) => `    ${line}`);
 
 export type Owner = { userId: string; email?: string };
 
@@ -66,6 +74,7 @@ const AGENT_ERRORS: { [kind in AgentError['kind']]: { code: CliCode; exit: numbe
   'name-taken': { code: 'name-taken', exit: ExitCode.failure, list: true },
   'not-found': { code: 'not-found', exit: ExitCode.failure, list: true },
   'unreadable-record': { code: 'failed', exit: ExitCode.failure, list: true },
+  'issuer-mismatch': { code: 'agent-unusable', exit: ExitCode.failure, list: true },
   refused: { code: 'permission-denied', exit: ExitCode.failure },
   'backend-unreachable': { code: 'backend-unreachable', exit: ExitCode.failure },
   'server-error': { code: 'failed', exit: ExitCode.failure }
@@ -95,18 +104,17 @@ export function owner(session: Session): Owner {
   return account ? { userId: account.userId, ...(account.email ? { email: account.email } : {}) } : { userId: controlPlane(session).userId };
 }
 
-function infoText(info: AgentInfo, who: Owner): string {
-  if ('unreadable' in info) return `The agent "${info.name}" cannot be used: ${info.problem}`;
-  const scope = info.organization ? ` within the organization ${info.organization}` : '';
-  return `The agent "${info.name}" of ${ownerWords(who)}${scope} ${mayWords(info.schemaChanges)}. Its key lasts until ${info.keyExpiresAt}. ${KEY_USE} ${KEY_HOLDER}`;
-}
+const scopeWords = (organization: string | null | undefined): string => (organization ? `, organization ${organization}` : '');
+
+/** The organization an agent is held to, after its name in a plan. */
+export const heldTo = (organization: string | undefined): string => (organization ? ` (organization ${organization})` : '');
 
 /** The person's password for a new key of an agent, which a fresh sign-in makes. */
 export const agentPassword = (ctx: CommandContext, stdin: boolean | undefined, command: string, who: Owner): Promise<string> =>
   readPassword(ctx, { stdin, command, prompt: `Password of ${ownerWords(who)}`, cause: "A key for the agent needs a fresh sign-in with the person's password." });
 
-/** The sentence of a plan that makes a key for an agent. */
-export const PASSWORD_LINE = 'It needs your password for a fresh sign-in, from a prompt on a terminal or from stdin with --password-stdin; the sign-in is ended when the key is made.';
+/** The agents filed under the session's stored context; none for a sign-in from the environment, which has no stored context. */
+export const agentsOf = (session: Session): AgentInfo[] => (session.context ? listAgents({ store: session.store, context: session.context }) : []);
 
 const agentName = z.string().describe('The name of the agent, as agent list shows it');
 
@@ -119,11 +127,11 @@ const AddInput = z.object({
 
 const agentAdd: ChangeCommand<typeof AddInput, unknown, Planned & { session: Session; who: Owner }> = {
   name: 'agent add',
-  summary: 'Add an agent of the signed-in person: its own credential, which may not change the schema unless allowed',
+  summary: 'Add an agent with its own key',
   description:
-    'Creates a principal of the person on the backend, held to --organization when one is given, without the person\'s admin flag, and stores its key beside the person\'s session. ' +
-    `${AGENT_KEY_WORDS} By default the agent may read the schema and the access, and may not change the schema. ` +
-    'A fresh sign-in makes the key, so it needs the person\'s password. Use the agent with --as <name>.',
+    'Creates a principal of yours on the backend (held to --organization when one is given, never an admin), with its own 30-day key stored beside your session. ' +
+    `By default it may read the schema and the access, and may not change the schema. ${KEY_HOLDER} ` +
+    'The key needs a fresh sign-in, so it asks for your password. Use the agent with --as <name>.',
   effect: 'write',
   input: AddInput,
   positionals: ['name'],
@@ -138,20 +146,25 @@ const agentAdd: ChangeCommand<typeof AddInput, unknown, Planned & { session: Ses
     } catch (error) {
       throw new CliError<CliCode>({ code: 'invalid-input', message: (error as Error).message, exitCode: ExitCode.usage, details: { flag: 'name' } });
     }
-    const session = openPersonSession(ctx);
+    const session = openStoredPersonSession(ctx, 'agent add');
     const plane = controlPlane(session);
-    if (listAgents({ store: session.store, ...(session.context ? { context: session.context } : {}) }).some((info) => info.name === input.name)) {
+    if (agentsOf(session).some((info) => info.name === input.name)) {
       throw new CliError<CliCode>({ code: 'name-taken', message: `There is already an agent named "${input.name}" under this context.`, next: [ctx.next(['agent', 'list'], 'See the agents of this context')] });
     }
     const who = owner(session);
     const schemaChanges = input.allow_schema_changes === true;
-    const scope = input.organization ? `, held to the organization ${input.organization}` : '';
     return {
       plan: {
-        title: 'Add the agent?',
-        message:
-          `Add the agent "${input.name}" for ${ownerWords(who)}${scope}: a principal of the person on the backend, with its own key for 30 days stored beside the person's session, ` +
-          `which acts for them until it is removed or its key ends. ${KEY_HOLDER} It ${mayWords(schemaChanges)}. ${PASSWORD_LINE}`,
+        title: `Add agent ${input.name}`,
+        message: [
+          `+ agent ${input.name}${heldTo(input.organization)}`,
+          ...planPairs([
+            ['may', mayWords(schemaChanges)],
+            ['key', '30 days, in your store; whoever holds it acts as the agent'],
+            ['needs', PASSWORD_WORDS]
+          ]),
+          ...(schemaChanges ? [`! ${SCHEMA_CHANGES_SCOPE}`] : [])
+        ].join('\n'),
         target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
       ...passwordNeeds(input.password_stdin),
@@ -176,7 +189,9 @@ const agentAdd: ChangeCommand<typeof AddInput, unknown, Planned & { session: Ses
     }
     return {
       data: { ...info, owner: who },
-      text: `Added the agent. ${infoText(info, who)}`,
+      text: info.state === 'unreadable'
+        ? `Added agent ${input.name}, but its entry cannot be read: ${info.problem}`
+        : `Added agent ${info.name} (${mayLabel(info.schemaChanges)}${scopeWords(info.organization)}). Key ends ${dayOf(info.keyExpiresAt)}.`,
       next: [
         ctx.next(['whoami', '--as', input.name], 'Check the agent: who it is, and what it may do'),
         ctx.next(['mcp', '--as', input.name], 'Serve the tools to an agent host as this agent')
@@ -187,14 +202,19 @@ const agentAdd: ChangeCommand<typeof AddInput, unknown, Planned & { session: Ses
 
 const agentList: ReadCommand<InputSchema, AgentInfo[]> = {
   name: 'agent list',
-  summary: 'List the agents of the person under the context, with what each may do and when its key ends',
+  summary: 'List your agents',
   effect: 'read',
   run(_input, ctx) {
     personOnly(ctx, 'agent list');
     const session = openPersonSession(ctx);
-    const agents = listAgents({ store: session.store, ...(session.context ? { context: session.context } : {}) });
+    const agents = agentsOf(session);
+    const rows = agents.map((info) =>
+      info.state === 'unreadable'
+        ? [info.name, info.state, '', '']
+        : [info.name, info.state, info.schemaChanges ? 'yes' : 'no', dayOf(info.keyExpiresAt)]);
+    const problems = agents.flatMap((info) => (info.state === 'unreadable' ? [`! ${info.name}: ${info.problem}`] : []));
     const text = agents.length
-      ? agents.map((info) => ('unreadable' in info ? `${info.name}  cannot be used: ${info.problem}` : `${info.name}  ${info.state}  ${mayWords(info.schemaChanges)}; key ends ${info.keyExpiresAt}`)).join('\n')
+      ? [...alignColumns([['NAME', 'STATE', 'SCHEMA CHANGES', 'KEY ENDS'], ...rows]), ...problems].join('\n')
       : 'No agents under this context.';
     return { data: agents, text, next: agents.length ? [] : [ctx.next(['agent', 'add', { placeholder: 'name' }], 'Add one')] };
   }
@@ -202,8 +222,28 @@ const agentList: ReadCommand<InputSchema, AgentInfo[]> = {
 
 
 /** The agent of the person named `name` under the session's context, or the not-found error that names agent list. */
+/** Why a command cannot change an agent in each state, or null where it can; every state is named. */
+const UNCHANGEABLE: Record<AgentInfo['state'], string | null> = {
+  ready: null,
+  'set-up-again': null,
+  'issuer-mismatch': 'was set up for another backend than this context names',
+  unreadable: 'has a stored entry that cannot be read'
+};
+
+/** An agent whose entry cannot be read, or that another backend issued, is not changed: the steps remove it and add it again. */
+function refuseUnusable(known: AgentInfo, name: string, why: string, ctx: CommandContext): asserts known is AgentDetails & { state: 'ready' | 'set-up-again' } {
+  const problem = UNCHANGEABLE[known.state];
+  if (!problem) return;
+  throw new CliError<CliCode>({
+    code: 'agent-unusable',
+    message: `The agent "${name}" ${problem}, so ${why}.`,
+    hint: 'Remove it, then add it again.',
+    next: [ctx.next(['agent', 'remove', name], 'Remove it first'), ctx.next(['agent', 'add', name, ...passwordWords(ctx.interactive)], 'Then add it again')]
+  });
+}
+
 function knownAgent(session: Session, name: string, ctx: CommandContext): AgentInfo {
-  const known = listAgents({ store: session.store, ...(session.context ? { context: session.context } : {}) }).find((info) => info.name === name);
+  const known = agentsOf(session).find((info) => info.name === name);
   if (known) return known;
   throw new CliError<CliCode>({ code: 'not-found', message: `There is no agent named "${name}" under this context.`, next: [ctx.next(['agent', 'list'], 'See the agents of this context')] });
 }
@@ -229,9 +269,10 @@ async function changeScope(session: Session, name: string, verb: 'grant' | 'revo
   } catch (error) {
     agentError(error, ctx);
   }
+  const changed = verb === 'grant' ? 'may now change the schema' : 'may no longer change the schema';
   return {
     data: info,
-    text: infoText(info, owner(session)),
+    text: info.state === 'unreadable' ? `${name}: ${info.problem}` : `${name} ${changed}.`,
     next: verb === 'grant' ? [ctx.next(['setup', 'agent', name], 'In the project of the agent: see which host entries can now serve the change tools')] : []
   };
 }
@@ -239,9 +280,9 @@ async function changeScope(session: Session, name: string, verb: 'grant' | 'revo
 const GrantInput = scopeInput('grant');
 
 // A grant widens what the agent may do on the backend, so the person approves its plan.
-const agentGrant: ChangeCommand<typeof GrantInput, unknown, Planned & { session: Session }> = {
+const agentGrant: ChangeCommand<typeof GrantInput, unknown, Planned & { session: Session; granted?: AgentInfo }> = {
   name: 'agent grant',
-  summary: 'Let an agent change the schema, after its plan is approved',
+  summary: 'Let an agent change the schema',
   effect: 'write',
   input: GrantInput,
   positionals: ['name'],
@@ -249,22 +290,33 @@ const agentGrant: ChangeCommand<typeof GrantInput, unknown, Planned & { session:
   plan(input, ctx) {
     personOnly(ctx, 'agent grant');
     checkScope(input, 'grant');
-    const session = openPersonSession(ctx);
-    knownAgent(session, input.name, ctx);
+    const session = openStoredPersonSession(ctx, 'agent grant');
+    const info = knownAgent(session, input.name, ctx);
+    refuseUnusable(info, input.name, 'its grant cannot change here', ctx);
     const plane = controlPlane(session);
-    const who = owner(session);
+    const target = { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) } as const;
+    if (info.schemaChanges) {
+      return {
+        plan: { title: `Agent ${input.name} may change the schema already`, message: `= ${input.name}  may change the schema already; nothing changes`, target },
+        session,
+        granted: info
+      };
+    }
     return {
       plan: {
-        title: 'Let the agent change the schema?',
-        message:
-          `Let the agent "${input.name}" of ${ownerWords(who)} change the schema: after this it ${mayWords(true)}. ` +
-          `The backend applies it to every host that runs the agent with --as. An MCP entry with --read-only still serves only the tools that read, until that flag is taken out of it.`,
-        target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
+        title: `Let agent ${input.name} change the schema`,
+        message: [
+          `~ ${input.name}  read only -> may change the schema`,
+          `! ${SCHEMA_CHANGES_SCOPE}`,
+          'Every host that runs it with --as gets this. An MCP entry with --read-only still only reads.'
+        ].join('\n'),
+        target
       },
       session
     };
   },
-  apply: (input, { session }, ctx) => changeScope(session, input.name, 'grant', ctx)
+  apply: (input, { session, granted }, ctx) =>
+    granted ? { data: granted, text: `${input.name} may change the schema already; nothing changed.` } : changeScope(session, input.name, 'grant', ctx)
 };
 
 const RevokeInput = scopeInput('revoke');
@@ -281,7 +333,7 @@ const agentRevoke: ImmediateCommand<typeof RevokeInput> = {
   run(input, ctx) {
     personOnly(ctx, 'agent revoke');
     checkScope(input, 'revoke');
-    return changeScope(openPersonSession(ctx), input.name, 'revoke', ctx);
+    return changeScope(openStoredPersonSession(ctx, 'agent revoke'), input.name, 'revoke', ctx);
   }
 };
 
@@ -290,35 +342,32 @@ const RenewInput = z.object({ name: agentName, ...PASSWORD_STDIN });
 // A new key for the same principal: it widens nothing, but it revokes the old key and makes a secret, so the person approves it.
 const agentRenew: ChangeCommand<typeof RenewInput, unknown, Planned & { session: Session; who: Owner }> = {
   name: 'agent renew',
-  summary: 'Give an agent a new key that lasts 30 days, for the same principal, so it keeps what it may do',
+  summary: 'Give an agent a new 30-day key',
   description:
-    'Makes a new key for the agent\'s principal with a fresh sign-in of the person, stores it, and revokes the old key, which ends every access token minted with it. ' +
-    'Run it before or after the key ends; the agent keeps its name, its principal and its grants. It needs the person\'s password.',
+    'Makes a new key for the same principal with a fresh sign-in, and revokes the old key and every access token minted with it. ' +
+    'The agent keeps its name and its grants. Run it before or after the key ends. It asks for your password.',
   effect: 'write',
   input: RenewInput,
   positionals: ['name'],
   examples: [{ command: `${CLI_NAME} agent renew helper --dry-run` }],
   plan(input, ctx) {
     personOnly(ctx, 'agent renew');
-    const session = openPersonSession(ctx);
+    const session = openStoredPersonSession(ctx, 'agent renew');
     const plane = controlPlane(session);
     const known = knownAgent(session, input.name, ctx);
-    if ('unreadable' in known || known.state === 'issuer-mismatch') {
-      throw new CliError<CliCode>({
-        code: 'agent-unusable',
-        message: `The agent "${input.name}" ${'unreadable' in known ? 'has a stored entry that cannot be read' : 'was set up for another backend than this context names'}, so a new key would not make it usable.`,
-        hint: 'Remove it, then add it again.',
-        next: [ctx.next(['agent', 'remove', input.name], 'Remove it first'), ctx.next(['agent', 'add', input.name, ...passwordWords(ctx.interactive)], 'Then add it again')]
-      });
-    }
+    refuseUnusable(known, input.name, 'a new key would not make it usable', ctx);
     const who = owner(session);
-    const ends = known.state === 'set-up-again' ? `Its key ended ${known.keyExpiresAt}.` : `Its key ends ${known.keyExpiresAt}.`;
     return {
       plan: {
-        title: 'Renew the key of the agent?',
-        message:
-          `Give the agent "${input.name}" of ${ownerWords(who)} a new key that lasts 30 days, for the same principal, so it still ${mayWords(known.schemaChanges)}. ${ends} ` +
-          `The old key is revoked, which ends every access token minted with it. ${PASSWORD_LINE}`,
+        title: `Renew the key of agent ${input.name}`,
+        message: [
+          `~ ${input.name}  new 30-day key; the old key and its tokens end now`,
+          ...planPairs([
+            ['key', `the current one ${known.state === 'set-up-again' ? 'ended' : 'ends'} ${dayOf(known.keyExpiresAt)}`],
+            ['may', `${mayWords(known.schemaChanges)} (unchanged)`],
+            ['needs', PASSWORD_WORDS]
+          ])
+        ].join('\n'),
         target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
       ...passwordNeeds(input.password_stdin),
@@ -337,7 +386,9 @@ const agentRenew: ChangeCommand<typeof RenewInput, unknown, Planned & { session:
     const warning = revocationWarning(renewal.previousKey, `the agent "${input.name}"`);
     return {
       data: { ...renewal, owner: who },
-      text: `Renewed the key of the agent. ${infoText(renewal.agent, who)}`,
+      text: renewal.agent.state === 'unreadable'
+        ? `Renewed the key of agent ${input.name}, but its entry cannot be read: ${renewal.agent.problem}`
+        : `Renewed the key of agent ${input.name}. It ends ${dayOf(renewal.agent.keyExpiresAt)}.`,
       ...(warning ? { warnings: [warning] } : {}),
       next: [ctx.next(['whoami', '--as', input.name], 'Check the agent with its new key')]
     };
@@ -345,30 +396,42 @@ const agentRenew: ChangeCommand<typeof RenewInput, unknown, Planned & { session:
 };
 
 const REMOVAL_TEXT: { [kind in AgentRemoval['kind']]: (name: string) => string } = {
-  removed: (name) => `Removed the agent "${name}": its principal is deleted, so its key and every access token of it have ended, and its entry is gone.`,
-  'already-gone': (name) => `The backend no longer had the agent "${name}", so only its entry was removed.`,
-  'entry-removed': (name) => `The entry of the agent "${name}" could not be read, so only the entry was removed; its principal may still exist on the backend.`
+  removed: (name) => `Removed agent ${name}. Its key and tokens have ended.`,
+  'already-gone': (name) => `The backend no longer had agent ${name}, so only its entry was removed.`,
+  'entry-removed': (name) => `Removed only the entry of agent ${name}: its principal was not deleted.`,
+  'entry-left': (name) => `Removed agent ${name}: its key and tokens have ended, but its entry here could not be removed.`
+};
+
+/** What removing an agent ends, by its state: only the backend that issued its key can delete its principal, and only a readable record names it. */
+const deleted = (name: string) => [`- agent ${name}  its principal is deleted, so its key and tokens end now`, '! A host that runs it with --as stops working.'];
+const REMOVAL_PLAN: { [state in AgentInfo['state']]: (name: string) => string[] } = {
+  ready: deleted,
+  'set-up-again': deleted,
+  'issuer-mismatch': (name) => [
+    `- agent ${name}  only its entry goes: another backend issued its key, which works there until it ends`,
+    `! To end the key now, delete the principal "${name}" in the app of that backend.`
+  ],
+  unreadable: (name) => [`- agent ${name}  only its entry goes: its record cannot be read, so its principal is not deleted`, `! To end its key, delete the principal "${name}" in the app.`]
 };
 
 const RemoveInput = z.object({ name: agentName });
 
 const agentRemove: ChangeCommand<typeof RemoveInput, unknown, Planned & { session: Session }> = {
   name: 'agent remove',
-  summary: 'Remove an agent: its principal on the backend, which ends every credential of it, and its stored entry',
+  summary: 'Remove an agent and end its key',
   effect: 'destructive',
   input: RemoveInput,
   positionals: ['name'],
   examples: [{ command: `${CLI_NAME} agent remove helper --dry-run` }],
   plan(input, ctx) {
     personOnly(ctx, 'agent remove');
-    const session = openPersonSession(ctx);
+    const session = openStoredPersonSession(ctx, 'agent remove');
     const plane = controlPlane(session);
-    knownAgent(session, input.name, ctx);
-    const who = owner(session);
+    const agent = knownAgent(session, input.name, ctx);
     return {
       plan: {
-        title: 'Remove the agent?',
-        message: `Delete the agent "${input.name}" of ${ownerWords(who)}: its principal on the backend is deleted, which ends its key and every access token of it at once, and its stored entry is removed. A host that runs it with --as stops working.`,
+        title: `Remove agent ${input.name}`,
+        message: REMOVAL_PLAN[agent.state](input.name).join('\n'),
         target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
       session
@@ -381,6 +444,15 @@ const agentRemove: ChangeCommand<typeof RemoveInput, unknown, Planned & { sessio
     } catch (error) {
       agentError(error, ctx);
     }
+    if (removal.kind === 'entry-left') {
+      return {
+        data: removal,
+        text: REMOVAL_TEXT[removal.kind](input.name),
+        warnings: [removal.problem],
+        next: [ctx.next(['agent', 'remove', input.name, '--yes'], 'Remove the entry that is left')]
+      };
+    }
+    if (removal.kind === 'entry-removed') return { data: removal, text: REMOVAL_TEXT[removal.kind](input.name), warnings: [removal.problem] };
     return { data: removal, text: REMOVAL_TEXT[removal.kind](input.name) };
   }
 };

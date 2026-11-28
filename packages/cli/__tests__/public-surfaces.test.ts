@@ -32,7 +32,8 @@ const DENY: ReadonlyArray<[string, RegExp]> = [
   ['review wording', /\bspike\b|\bdefect|known[- ](?:limit|issue)|workaround|\breview-[a-z]*\d|\bgate \d\b|\bwave[ -]?\d\b|\bTODO\b|\bFIXME\b/i],
   ['a private schema', /[a-z0-9]_private\b/],
   // The backend's own schemas, which its API does not expose, and a table or column named by its SQL path.
-  ['a backend schema', /\bmetaschema_(?!public\b)\w+|\bmetaschema_public\.\w+|\binflection_db\b|\bast_helpers\b|\brls_check\b/],
+  ['a backend schema', /\bmetaschema_(?!public\b)\w+|\bmetaschema_public\.\w+|\bmetaschema\.\w+|\binfra_public\.\w+|\binflection_db\b|\bast_helpers\b|\brls_check\b/],
+  ['a seed procedure', /\b\w+_seed_data\b/],
   ['the rule parser', /rls_parser/],
   ['a trigger', /\b\w+_tg\b/],
   // A SQLSTATE is five characters, its class first (23 integrity, 42 syntax or access, P0 PL/pgSQL, …).
@@ -65,6 +66,12 @@ const ALLOWED: ReadonlyArray<{ what: string; surface: RegExp; text: RegExp; why:
     surface: /^agentic\/cli\/(?:esm\/)?db-tools\.(?:js|d\.ts)$/,
     text: /constructive-db-tools\.js/,
     why: 'the file the agent CLI writes its db tools extension to; the name is of the tools, not of a repository'
+  },
+  {
+    what: 'the merkle store options of the graph module',
+    surface: /^packages\/node-type-registry\/(?:esm\/)?module-presets\/dependencies\.js$/,
+    text: /private_schema_name: 'compute_private'/,
+    why: 'a module option the provisioning input takes: the schema the graph module asks its merkle store to use'
   },
   {
     what: 'the refused-ticket pattern',

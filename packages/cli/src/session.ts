@@ -22,7 +22,6 @@ import {
   type PersonSession,
   type Plane,
   PLANES,
-  type PreviousKey,
   type ResolvedAgentSession,
   resolveSession,
   sessionProblem,
@@ -86,6 +85,7 @@ const TROUBLE: Record<AgentUnusableReason, AgentTrouble> = {
   'not-found': 'set-up-again',
   'issuer-mismatch': 'set-up-again',
   'set-up-again': 'renew',
+  unreadable: 'set-up-again',
   'mint-failed': 'retry'
 };
 
@@ -228,7 +228,8 @@ export function openPersonSession(ctx: CommandContext): PersonSessionHandle {
   }
   return {
     store,
-    context: named ?? store.getCurrentContext()?.name ?? null,
+    // The context the session was resolved from: none for a sign-in from the environment.
+    context: state.context,
     namedContext: named,
     env,
     state,
@@ -236,6 +237,24 @@ export function openPersonSession(ctx: CommandContext): PersonSessionHandle {
     agent: null,
     interactive: ctx.interactive
   };
+}
+
+/**
+ * The person's stored sign-in, which agents are filed under, for the commands that add, change or set up an agent. A
+ * sign-in from the environment has no stored context, so such a command stops in its plan, before anything is approved.
+ */
+export function openStoredPersonSession(ctx: CommandContext, command: string): PersonSessionHandle {
+  const session = openPersonSession(ctx);
+  const { state } = session;
+  if ((state.kind === 'signed-in' || state.kind === 'signed-out') && state.source === 'env') {
+    throw new CliError<CliCode>({
+      code: 'not-a-person',
+      message: `${CLI_NAME} ${command} files the agent under the person's stored sign-in, and this run signs in from the environment (the CONSTRUCTIVE_* variables), so there is no stored context to file it under.`,
+      hint: 'Unset the CONSTRUCTIVE_* credential and endpoint variables, sign in with login, then retry.',
+      exitCode: ExitCode.usage
+    });
+  }
+  return session;
 }
 
 const PLANE_FLAG: Record<Exclude<Plane, 'api'>, string> = {
@@ -246,15 +265,16 @@ const PLANE_FLAG: Record<Exclude<Plane, 'api'>, string> = {
 };
 
 /**
- * The step that makes an incomplete context usable: `context add` under the
- * same name, keeping every plane it has, and a placeholder for each plane the
- * api host cannot derive. Without a stored api endpoint, removing it is the
- * only fix.
+ * The step that makes an incomplete or invalid context usable: `context add` under the same name, keeping every plane
+ * it has but the `invalid` one, and a placeholder for that plane and for each plane the api host cannot derive.
+ * Without a stored api endpoint, removing it is the only fix.
  */
-export function repairStep(store: ConfigStore, name: string, next: NextBuilder): NextStep {
+export function repairStep(store: ConfigStore, name: string, next: NextBuilder, invalid?: Plane): NextStep {
   const targets = store.loadContext(name)?.targets;
   const api = targets?.api?.endpoint;
   if (!api) return next(['context', 'remove', name], 'The context has no api endpoint to repair it from');
+  const why = invalid ? `The ${invalid} endpoint of the context cannot be used; this rewrites every plane` : 'The context lacks a plane; this rewrites them all';
+  if (invalid === 'api') return next(['context', 'add', placeholder('url'), '--name', name], why);
   let derived: BackendConfig | null = null;
   try {
     derived = backendFromEndpoints({ api });
@@ -262,23 +282,24 @@ export function repairStep(store: ConfigStore, name: string, next: NextBuilder):
     derived = null;
   }
   const flags = PLANES.filter((plane): plane is Exclude<Plane, 'api'> => plane !== 'api').flatMap((plane): NextWord[] => {
+    if (plane === invalid) return [PLANE_FLAG[plane], placeholder('url')];
     const derivedValue = derived?.[`${plane}Endpoint` as keyof BackendConfig];
     const stored = targets?.[plane]?.endpoint;
     if (stored && stored !== derivedValue) return [PLANE_FLAG[plane], stored];
     return !stored && !derivedValue ? [PLANE_FLAG[plane], placeholder('url')] : [];
   });
-  return next(['context', 'add', api, '--name', name, ...flags], 'The context lacks a plane; this rewrites them all');
+  return next(['context', 'add', api, '--name', name, ...flags], why);
 }
 
 /** What happened to the API key of a removed session, in words. */
 export const KEY_TEXT: Record<KeyRevocation['kind'], string> = {
-  revoked: 'the API key was revoked',
+  revoked: 'the API key is revoked',
   absent: 'it had no API key',
   failed: 'the API key could not be revoked'
 };
 
 /** The warning for a key that could not be revoked: it stays valid until it expires. */
-export function revocationWarning(key: KeyRevocation | PreviousKey, whose: string): string | undefined {
+export function revocationWarning(key: KeyRevocation, whose: string): string | undefined {
   return key.kind === 'failed' ? `The API key ${key.keyId} of ${whose} could not be revoked (${key.reason}), so it stays valid until it expires.` : undefined;
 }
 
@@ -295,13 +316,23 @@ function incompleteBackendError(session: Session, context: string, missing: read
   });
 }
 
+function invalidBackendError(session: Session, context: string, plane: Plane, problem: string): CliError {
+  return new CliError<CliCode>({
+    code: 'invalid-backend',
+    message: `The backend context "${context}" cannot be used, so nothing was sent to it: ${problem}`,
+    hint: `Store the context again with a usable ${plane} endpoint.`,
+    next: [repairStep(session.store, context, session.next, plane)]
+  });
+}
+
 /**
  * Points the database tools at the session's context, so a tool acts on the
  * same backend and account as the command. Fails with `incomplete-backend`
- * when the context lacks a plane.
+ * when the context lacks a plane, and `invalid-backend` when one cannot be used.
  */
 export function bindTools(session: Session): void {
   if (session.state.kind === 'incomplete-backend') throw incompleteBackendError(session, session.state.context, session.state.missing);
+  if (session.state.kind === 'invalid-backend') throw invalidBackendError(session, session.state.context, session.state.plane, session.state.problem);
   configureTools(session);
 }
 
@@ -397,6 +428,8 @@ export function signInSteps(session: Session): NextStep[] {
   switch (state.kind) {
   case 'incomplete-backend':
     return [repairStep(session.store, state.context, session.next)];
+  case 'invalid-backend':
+    return [repairStep(session.store, state.context, session.next, state.plane)];
   case 'no-backend':
     return [LOGIN_TO_BACKEND(session.next, session.interactive)];
   case 'issuer-mismatch':
@@ -491,9 +524,11 @@ export const newTokenWords = (agent: string): string =>
   `The backend refused the access token of the agent "${agent}", so a new one was minted; the change was not made again by itself.`;
 
 function renewedChangeError(ctx: CommandContext, error: CliError): CliError {
-  const why = ctx.yes
-    ? 'Run it again with the new token: it keeps --yes, as given, so it makes the change without stopping at its plan'
-    : 'Run it again with the new token: it makes its plan again and stops there without --yes';
+  const why = ctx.approve !== undefined
+    ? 'Run it again with the new token: it keeps --approve, so it makes the change only while its plan is the same'
+    : ctx.yes
+      ? 'Run it again with the new token: it keeps --yes, as given, so it makes the change without stopping at its plan'
+      : 'Run it again with the new token: it makes its plan again and stops there until it is approved';
   return new CliError<CliCode>({
     code: 'signed-out',
     message: `${error.message} ${newTokenWords(String(ctx.globals.as))}`,
@@ -523,7 +558,7 @@ export async function retryRejectedAgent<T>(ctx: CommandContext, again: boolean,
   const step = await agentStep(ctx, { again, run: () => settle(run), refused: signedOut });
   switch (step.kind) {
   case 'done':
-    if ('error' in step.outcome) throw step.outcome.error;
+    if ('error' in step.outcome) throw again ? step.outcome.error : await agentRefusal(ctx, step.outcome.error);
     return step.outcome.value;
   case 'not-run-again':
     throw renewedChangeError(ctx, step.refused.error);
@@ -532,9 +567,31 @@ export async function retryRejectedAgent<T>(ctx: CommandContext, again: boolean,
   }
 }
 
+/**
+ * A change the backend refused under --as, from an agent that may not change the schema: the error says that is the
+ * cause, and gives the person the grant. Any other error stays as it is.
+ */
+async function agentRefusal(ctx: CommandContext, error: unknown): Promise<unknown> {
+  if (ctx.globals.as === undefined || !isCliError(error) || error.code !== 'permission-denied') return error;
+  const { state } = await openSession(ctx);
+  if (state.kind !== 'signed-in' || state.source !== 'agent' || state.agent.schemaChanges) return error;
+  const { name } = state.agent;
+  return new CliError<CliCode>({
+    code: 'permission-denied',
+    message: error.message,
+    cause: `The agent ${name} may not change the schema.`,
+    hint: `The person can allow it: ${CLI_NAME} agent grant ${name} --schema-changes`,
+    retryable: error.retryable,
+    exitCode: error.exitCode,
+    details: error.details,
+    next: [ctx.next(['agent', 'grant', name, '--schema-changes'], 'Let the agent change the schema, as the person', AS_PERSON), ...(error.next ?? [])]
+  });
+}
+
 export function signedOutError(session: Session): CliError {
   const { state } = session;
   if (state.kind === 'incomplete-backend') return incompleteBackendError(session, state.context, state.missing);
+  if (state.kind === 'invalid-backend') return invalidBackendError(session, state.context, state.plane, state.problem);
   if (state.kind === 'agent-unusable') return agentUnusableError(session, state);
   const problem = sessionProblem(state);
   const where = state.kind === 'signed-out' && state.source === 'env'
@@ -543,7 +600,6 @@ export function signedOutError(session: Session): CliError {
   return new CliError<CliCode>({
     code: 'signed-out',
     message: problem ?? `No one is signed in${where}.`,
-    hint: SIGN_IN_HINT,
     next: signInSteps(session),
     exitCode: ExitCode.signInRequired
   });
@@ -567,6 +623,7 @@ export function controlPlane(session: Session): ControlPlane {
     };
   case 'signed-out':
   case 'incomplete-backend':
+  case 'invalid-backend':
   case 'issuer-mismatch':
   case 'agent-unusable':
     throw signedOutError(session);
@@ -741,6 +798,9 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'ticket-lost': steps(),
   'rate-limited': steps(),
   unverified: steps(),
+  // The tool made its plan again at apply and it is not the approved one: the dry run shows the new plan and its step.
+  'not-approved': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the plan again', drop: ['yes', 'approve'] })],
+  'plan-changed': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the new plan to the person', drop: ['yes', 'approve'] })],
   failed: steps()
 };
 
@@ -770,20 +830,30 @@ export function databaseNext(state: DatabaseState, session: Session): NextStep[]
   }
 }
 
+/** An ISO timestamp as its UTC date, for text: `2026-12-27`. JSON keeps the full value. */
+export const dayOf = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? iso : new Date(iso).toISOString().slice(0, 10));
+
+/** An ISO timestamp as its UTC time of day, for text: `02:03 UTC`. */
+export const clockOf = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? iso : `${new Date(iso).toISOString().slice(11, 16)} UTC`);
+
+/** A database as text: its name and the first eight hex digits of its id; the full id stays in JSON and in lists. */
+export const databaseLabel = (name: string | null | undefined, id: string): string => (name ? `${name} (${id.slice(0, 8)})` : id);
+
+/** The bound database as the value of a `database` line. */
 export function databaseText(state: DatabaseState): string {
   switch (state.status) {
   case 'unbound':
-    return 'This directory is not bound to a database.';
+    return 'not bound to this directory';
   case 'invalid':
-    return "The DATABASE_ID in this directory's .env is not a database id, so the directory is bound to no database, and the value is not shown. Fix the line or remove it, then bind the directory again.";
+    return 'DATABASE_ID in .env is not a database id, so it is not shown. Fix or remove the line, then bind again.';
   case 'found':
-    return `Bound to the database "${state.name ?? '?'}" (ID ${state.databaseId}), which is live.`;
+    return `${databaseLabel(state.name, state.databaseId)}, live`;
   case 'suspended':
-    return `Bound to the database "${state.name ?? '?'}" (ID ${state.databaseId}), which is suspended since ${state.suspendedAt}${state.suspendedReason ? ` (${state.suspendedReason})` : ''}. Its data is kept.`;
+    return `${databaseLabel(state.name, state.databaseId)}, suspended since ${dayOf(state.suspendedAt)}${state.suspendedReason ? ` (${state.suspendedReason})` : ''}. Its data is kept.`;
   case 'missing':
-    return `Bound to the database ${state.databaseId}, but it no longer exists on this backend, or this account lost access to it.`;
+    return `${state.databaseId}, gone: it no longer exists on this backend, or this account lost access to it`;
   case 'unreachable':
-    return `Bound to the database ${state.databaseId}, but its state is unknown: ${state.detail}`;
+    return `${state.databaseId}, state unknown: ${state.detail}`;
   default: {
     const unknown: never = state;
     throw new Error(`Unknown database state ${JSON.stringify(unknown)}.`);
@@ -855,7 +925,10 @@ export async function readPassword(ctx: CommandContext, { stdin, command, prompt
 }
 
 /** The flag of every command that needs the person's password. */
-export const PASSWORD_STDIN = { password_stdin: z.boolean().optional().describe("Read the person's password from stdin; on a terminal it is asked for") };
+// It only says how the password arrives, so the step that adds it still applies the plan the person approved.
+export const PASSWORD_STDIN = {
+  password_stdin: z.boolean().optional().meta({ description: "Read the person's password from stdin; on a terminal it is asked for", 'x-delivery': true })
+};
 
 /** The words a step to a command that needs the person's password adds on a run that cannot prompt, where only stdin can give it. */
 export const passwordWords = (interactive: boolean): string[] => (interactive ? [] : ['--password-stdin']);

@@ -1,5 +1,6 @@
 import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, type Planned, type ReadCommand } from '@agentic-kit/command';
 import type { ConfirmPrompt } from '@agentic-kit/harness';
+import { createHash } from 'crypto';
 import { type FragmentDefinitionNode, type GraphQLError, Kind, type OperationDefinitionNode, parse, print, type SelectionNode } from 'graphql';
 import { z } from 'zod';
 
@@ -112,8 +113,13 @@ const callText = (field: RootField): string =>
 const describeOperation = (operation: Operation): string =>
   `${operation.type}${operation.name ? ` ${operation.name}` : ''} (${operation.fields.map(fieldText).join(', ') || 'no fields'})`;
 
-/** The variables of a plan: their names, and their values only when they were given as text on the command line. */
-type PlanVariables = { from: 'text'; names: string[]; values: Record<string, unknown> } | { from: 'file' | 'stdin'; names: string[] };
+/**
+ * The variables of a plan: their names, and their values only when they were given as text on the command line. The
+ * values a file or stdin gives stay out of the plan, so its digest of them is what ties an approval to those values.
+ */
+type PlanVariables = { from: 'text'; names: string[]; values: Record<string, unknown> } | { from: 'file' | 'stdin'; names: string[]; digest: string };
+
+const digestOf = (values: Record<string, unknown>): string => createHash('sha256').update(JSON.stringify(values)).digest('hex');
 
 /** The plan of `api mutate`, as data: what runs, where, with which credential, and with which variables. */
 interface MutationPlan extends ConfirmPrompt {
@@ -136,7 +142,7 @@ function planOf(operation: Operation, target: Target, request: ReadRequest): Mut
     ? undefined
     : request.variablesFrom === 'text'
       ? { from: 'text', names, values: given }
-      : { from: request.variablesFrom === 'stdin' ? 'stdin' : 'file', names };
+      : { from: request.variablesFrom === 'stdin' ? 'stdin' : 'file', names, digest: digestOf(given) };
   const what = `${operation.type}${operation.name ? ` ${operation.name}` : ''}`;
   const signedIn = target.credential.kind === 'session';
   const lines = [
@@ -212,7 +218,7 @@ const shown = (data: unknown, target: Target, warnings: string[] = []) => ({
 
 const apiQuery: ReadCommand<typeof DOCUMENT_INPUT, unknown> = {
   name: 'api query',
-  summary: 'Run a GraphQL query on a plane of the backend',
+  summary: 'Run a GraphQL query',
   description:
     'Sends a GraphQL query to a plane of the session backend (api by default) with the session credential, and prints its data. ' +
     'A query only reads, so it runs at once; a mutation or a subscription runs with api mutate.',
@@ -236,7 +242,7 @@ type MutationPlanned = Planned & Awaited<ReturnType<typeof request>>;
 
 const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> = {
   name: 'api mutate',
-  summary: 'Run a GraphQL mutation on a plane of the backend, after approval',
+  summary: 'Run a GraphQL mutation',
   description:
     'Sends a GraphQL document with a mutation or a subscription to a plane of the session backend, with the session credential. ' +
     'It is a change: without --yes it stops with the plan (the endpoint, the account, each root field with its arguments, and the variables) until a person approves it.',
