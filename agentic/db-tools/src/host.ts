@@ -28,6 +28,8 @@ export type HostAccount = {
 
 export type HostBackendConfig = {
   apiEndpoint?: string;
+  /** The auth plane, when the host knows it; without it, it is derived only from an `api.` host. */
+  authEndpoint?: string;
   modulesEndpoint?: string;
   agentEndpoint?: string;
   computeEndpoint?: string;

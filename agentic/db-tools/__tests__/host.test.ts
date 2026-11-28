@@ -6,6 +6,8 @@ import constructiveDbTools, {
   getHost,
   toolSchema
 } from '../src';
+import { resolveOrgName } from '../src/context';
+import { type FakeBackend, startFakeBackend } from './fake-backend';
 
 describe('host configuration', () => {
   it('getHost throws before configureHost', () => {
@@ -84,5 +86,33 @@ describe('constructiveDbTools', () => {
       expect(typeof tool.execute).toBe('function');
       expect(tool.parameters).toBeDefined();
     }
+  });
+});
+
+describe('resolveOrgName', () => {
+  let backend: FakeBackend;
+  beforeEach(async () => {
+    backend = await startFakeBackend(() => ({ data: { users: { nodes: [{ displayName: 'Acme', username: 'acme' }] } } }));
+  });
+  afterEach(async () => {
+    await backend.close();
+  });
+
+  it('asks the auth endpoint the host names', async () => {
+    configureHost({
+      account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: backend.endpoint('graphql.localhost'), authEndpoint: backend.endpoint('identity.localhost') }),
+    });
+    expect(await resolveOrgName('owner-1')).toBe('Acme');
+    expect(backend.requests.map((request) => request.host.split(':')[0])).toEqual(['identity.localhost']);
+  });
+
+  it('sends the bearer nowhere when the host names no auth endpoint and the api host gives none to derive', async () => {
+    configureHost({
+      account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: backend.endpoint('graphql.localhost') }),
+    });
+    expect(await resolveOrgName('owner-1')).toBeUndefined();
+    expect(backend.requests).toEqual([]);
   });
 });

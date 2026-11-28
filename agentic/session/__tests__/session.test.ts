@@ -283,7 +283,7 @@ describe('sessionToolsHost', () => {
   };
 
   const hostConfig = (backend: BackendConfig) => ({
-    apiEndpoint: backend.apiEndpoint, modulesEndpoint: backend.modulesEndpoint, agentEndpoint: backend.agentEndpoint, computeEndpoint: backend.computeEndpoint
+    apiEndpoint: backend.apiEndpoint, authEndpoint: backend.authEndpoint, modulesEndpoint: backend.modulesEndpoint, agentEndpoint: backend.agentEndpoint, computeEndpoint: backend.computeEndpoint
   });
 
   it.each<[string, () => NodeJS.ProcessEnv, unknown, unknown]>([
@@ -353,7 +353,7 @@ describe('sessionToolsHost', () => {
     const host = sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home } });
     expect(host.account()).toEqual({ userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', apiKey: 'stored-key' });
     expect(host.backendConfig()).toEqual({
-      apiEndpoint: REMOTE.apiEndpoint, modulesEndpoint: REMOTE.modulesEndpoint, agentEndpoint: REMOTE.agentEndpoint, computeEndpoint: REMOTE.computeEndpoint
+      apiEndpoint: REMOTE.apiEndpoint, authEndpoint: REMOTE.authEndpoint, modulesEndpoint: REMOTE.modulesEndpoint, agentEndpoint: REMOTE.agentEndpoint, computeEndpoint: REMOTE.computeEndpoint
     });
 
     const elsewhere = sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home, CONSTRUCTIVE_API_ENDPOINT: OTHER } });

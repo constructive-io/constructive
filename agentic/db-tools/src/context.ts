@@ -412,15 +412,26 @@ export function deriveSubdomainEndpoint(baseEndpoint: string, firstLabel: string
 // binding health never depends on it. Authenticates with the account bearer
 // against the app-configured auth endpoint (the platform rejects per-database
 // keys, and the bearer never goes to a .env-pinned endpoint).
+// The bearer goes only to an auth plane the host names, or to the one an `api.` host implies (api.x -> auth.x):
+// any other host would be a guess.
+function derivedAuthEndpoint(apiEndpoint: string | undefined): string | undefined {
+  if (!apiEndpoint) return undefined;
+  try {
+    if (new URL(apiEndpoint).hostname.split('.')[0] !== 'api') return undefined;
+  } catch {
+    return undefined;
+  }
+  return deriveSubdomainEndpoint(apiEndpoint, 'auth') || undefined;
+}
+
 export async function resolveOrgName(ownerId: string): Promise<string | undefined> {
   try {
     const host = getHost();
     const account = await host.account();
     const bearer = account?.apiKey ?? account?.accessToken;
     if (!bearer) return undefined;
-    const apiEndpoint = host.backendConfig()?.apiEndpoint;
-    if (!apiEndpoint) return undefined;
-    const authEndpoint = deriveSubdomainEndpoint(apiEndpoint, 'auth');
+    const config = host.backendConfig();
+    const authEndpoint = config?.authEndpoint ?? derivedAuthEndpoint(config?.apiEndpoint);
     if (!authEndpoint) return undefined;
     const client = auth.createClient({
       endpoint: authEndpoint,

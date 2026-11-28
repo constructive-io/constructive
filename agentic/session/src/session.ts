@@ -359,6 +359,7 @@ export function hostAccount(session: Extract<Session, { kind: 'signed-in' }>): H
 export function hostBackendConfig(backend: BackendConfig): HostBackendConfig {
   return {
     apiEndpoint: backend.apiEndpoint,
+    authEndpoint: backend.authEndpoint,
     modulesEndpoint: backend.modulesEndpoint,
     agentEndpoint: backend.agentEndpoint,
     computeEndpoint: backend.computeEndpoint
