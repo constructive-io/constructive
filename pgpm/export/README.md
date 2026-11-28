@@ -33,3 +33,32 @@ Export tools for extracting database migrations from existing PostgreSQL databas
 ```typescript
 import { exportMigrations, exportGraphQL, GraphQLClient } from '@pgpmjs/export';
 ```
+
+### Deploying an `auth:supabase` export
+
+Run the app export against the Supabase database as its `postgres` role, not
+`supabase_admin`. Do not run `pgpm admin-users bootstrap`: Supabase manages its
+own roles, including `anon`, `authenticator` and `authenticated`.
+
+Before applying the migrations, create only the missing Constructive roles
+required by the export. For a standard membership export:
+
+```sql
+DO $$
+DECLARE
+  role_name text;
+BEGIN
+  FOREACH role_name IN ARRAY ARRAY['anonymous', 'administrator', 'authenticated_client'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+      EXECUTE format('CREATE ROLE %I NOLOGIN', role_name);
+    END IF;
+  END LOOP;
+END;
+$$;
+```
+
+Do not grant `anon` automatic inheritance from `anonymous`. Install the app
+dependencies, then deploy the app package with `pgpm deploy --database postgres`
+(or explicitly name the target database if it differs). The export generates
+the signup sync migration; wire the PostgREST pre-request hook separately as
+described in the `@pgpm/supabase` README.

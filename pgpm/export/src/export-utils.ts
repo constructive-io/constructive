@@ -1,4 +1,5 @@
-import { getMissingInstallableModules, parseAuthor,PgpmPackage } from '@pgpmjs/core';
+import { getMissingInstallableModules, parseAuthor, PgpmPackage, PgpmRow } from '@pgpmjs/core';
+import { loadModule, parseSqlProgram } from '@pgpmjs/transform';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { sync as glob } from 'glob';
 import { toSnakeCase } from 'inflekt';
@@ -24,7 +25,6 @@ export const DB_REQUIRED_EXTENSIONS = [
   'pgcrypto',
   'btree_gin',
   'btree_gist',
-  'pg_textsearch',
   'pg_trgm',
   'postgis',
   'hstore',
@@ -45,6 +45,89 @@ export const DB_REQUIRED_EXTENSIONS = [
   'pgpm-ltree-helpers',
   'pgpm-partman'
 ] as const;
+
+const SUPABASE_EXTENSION = 'pgpm-supabase';
+const SYNC_TRIGGER = 'supabase_sync_users';
+
+export const getDatabaseExportExtensions = async (
+  rows: PgpmRow[],
+  exportRequires: readonly string[]
+): Promise<string[]> => {
+  const extensions = new Set<string>([...DB_REQUIRED_EXTENSIONS, ...exportRequires.filter(ext => ext !== 'pg_textsearch')]);
+  if (rows.some(row => /\bbm25\b/i.test(row.content))) {
+    await loadModule();
+    if (rows.some(row => /\bbm25\b/i.test(row.content) &&
+        parseSqlProgram(row.content).statements.some(({ stmt }) => stmt.IndexStmt?.accessMethod === 'bm25'))) {
+      extensions.add('pg_textsearch');
+    }
+  }
+  return [...extensions];
+};
+
+const quoteIdentifier = (value: string): string => '"' + value.replace(/"/g, '""') + '"';
+const quoteString = (value: string): string => "'" + value.replace(/'/g, "''") + "'";
+
+export const addSupabaseSyncChange = async (
+  packages: { rows: PgpmRow[] }[],
+  extensions: readonly string[],
+  schemas: Schema[]
+): Promise<void> => {
+  if (!extensions.includes(SUPABASE_EXTENSION)) return;
+
+  const usersSchemas = new Set(schemas.filter(schema => schema.name === 'users_public').map(schema => schema.schema_name));
+  await loadModule();
+  let target: { rows: PgpmRow[]; table: PgpmRow; schema: string } | undefined;
+  for (const { rows } of packages) {
+    for (const row of rows) {
+      if (!/\bCREATE\b/i.test(row.content) || !/\busers\b/i.test(row.content)) continue;
+      for (const { stmt } of parseSqlProgram(row.content).statements) {
+        const relation = stmt.CreateStmt?.relation;
+        if (relation?.relname !== 'users' || !usersSchemas.has(relation.schemaname)) continue;
+        if (target) throw new Error('Supabase export found more than one Constructive users table.');
+        target = { rows, table: row, schema: relation.schemaname };
+      }
+    }
+  }
+  if (!target) throw new Error('Supabase export requires the Constructive users table.');
+
+  const qualified = quoteString(quoteIdentifier(target.schema) + '.users');
+  const isTarget = `t.tgfoid = 'supabase_integration.tg_sync_users()'::regprocedure
+        AND t.tgargs = convert_to(
+          format('%I.%I', ${quoteString(target.schema)}, 'users'), current_setting('server_encoding')
+        ) || decode('00', 'hex')`;
+  const trigger = `FROM pg_trigger AS t
+      WHERE t.tgrelid = 'auth.users'::regclass AND t.tgname = '${SYNC_TRIGGER}'`;
+
+  target.rows.push({
+    name: 'Register Supabase signup sync',
+    deploy: `schemas/${target.schema}/tables/users/triggers/${SYNC_TRIGGER}`,
+    deps: [target.table.deploy, `${SUPABASE_EXTENSION}:schemas/supabase_integration/procedures/sync_users`],
+    content: `DO $supabase$
+BEGIN
+  LOCK TABLE auth.users IN SHARE ROW EXCLUSIVE MODE;
+  IF EXISTS (SELECT 1 ${trigger} AND NOT (${isTarget})) THEN
+    RAISE EXCEPTION 'Supabase signup sync is already registered for another target';
+  END IF;
+  PERFORM supabase_integration.sync_users(${qualified}::regclass);
+END;
+$supabase$;`,
+    verify: `DO $supabase$
+BEGIN
+  IF NOT EXISTS (SELECT 1 ${trigger} AND ${isTarget}) THEN
+    RAISE EXCEPTION 'Supabase signup sync trigger is missing or points at a different users table';
+  END IF;
+END;
+$supabase$;`,
+    revert: `DO $supabase$
+BEGIN
+  LOCK TABLE auth.users IN SHARE ROW EXCLUSIVE MODE;
+  IF EXISTS (SELECT 1 ${trigger} AND ${isTarget}) THEN
+    DROP TRIGGER ${SYNC_TRIGGER} ON auth.users;
+  END IF;
+END;
+$supabase$;`,
+  });
+};
 
 /**
  * Map PostgreSQL data types to FieldType values.
@@ -318,6 +401,7 @@ export interface PreparePackageOptions {
   name: string;
   description: string;
   extensions: string[];
+  syncDatabaseRequirements?: boolean;
   prompter?: Inquirerer;
   /** Repository name for module scaffolding. Defaults to module name if not provided. */
   repoName?: string;
@@ -440,15 +524,23 @@ export const makeReplacer = ({ schemas, name, schemaPrefix }: MakeReplacerOption
  * Ensures the module's control file `requires` line contains every requested
  * extension, preserving any extras already listed.
  */
-const syncControlRequires = (pgpmDir: string, name: string, extensions: string[]): void => {
+const syncControlRequires = (
+  pgpmDir: string,
+  name: string,
+  extensions: string[],
+  syncDatabaseRequirements: boolean
+): void => {
   const controlPath = path.join(pgpmDir, `${name}.control`);
   if (!existsSync(controlPath)) return;
 
   const content = readFileSync(controlPath, 'utf-8');
   const match = content.match(/^requires\s*=\s*'([^']*)'\s*$/m);
   const existing = match ? match[1].split(',').map((s) => s.trim()).filter(Boolean) : [];
-  const merged = [...existing, ...extensions.filter((ext) => !existing.includes(ext))];
-  if (merged.length === existing.length) return;
+  const retained = syncDatabaseRequirements
+    ? existing.filter(ext => ext !== 'pg_textsearch' && ext !== SUPABASE_EXTENSION)
+    : existing;
+  const merged = [...new Set([...retained, ...extensions])];
+  if (merged.join(',') === existing.join(',')) return;
 
   const requiresLine = `requires = '${merged.join(',')}'`;
   const updated = match
@@ -470,6 +562,7 @@ export const preparePackage = async ({
   name,
   description,
   extensions,
+  syncDatabaseRequirements = false,
   prompter,
   repoName,
   username
@@ -529,7 +622,7 @@ export const preparePackage = async ({
 
       // Re-exports over an existing package skip initModule, so sync the
       // control file's requires with the requested extensions.
-      syncControlRequires(pgpmDir, name, extensions);
+      syncControlRequires(pgpmDir, name, extensions, syncDatabaseRequirements);
     }
   } finally {
     process.chdir(curDir);

@@ -11,7 +11,9 @@ import { join } from 'path';
 import path from 'path';
 
 import {
+  addSupabaseSyncChange,
   DB_REQUIRED_EXTENSIONS,
+  getDatabaseExportExtensions,
   makeReplacer,
   META_COMMON_FOOTER,
   META_COMMON_HEADER,
@@ -157,6 +159,37 @@ describe('Shared constants', () => {
   it('META_COMMON_FOOTER should reset session_replication_role', () => {
     expect(META_COMMON_FOOTER).toContain('session_replication_role');
     expect(META_COMMON_FOOTER).toContain('DEFAULT');
+  });
+});
+
+describe('application export dependencies', () => {
+  const row = (content: string, deploy = 'sql/example') => ({ content, deploy });
+
+  it('uses persisted requirements and adds pg_textsearch only for a BM25 index', async () => {
+    const gin = row('CREATE INDEX bm25 ON public.docs USING gin (search_tsv);');
+    const bm25 = row('CREATE INDEX docs_idx ON public.docs USING bm25 (body);');
+    const requirements = await getDatabaseExportExtensions([gin], ['pgpm-supabase', 'pgpm-supabase', 'pg_textsearch']);
+    expect(requirements.filter(dep => dep === 'pgpm-supabase')).toHaveLength(1);
+    expect(requirements).not.toContain('pg_textsearch');
+    expect(await getDatabaseExportExtensions([bm25], [])).toContain('pg_textsearch');
+  });
+
+  it('adds a reversible signup change only to the package that creates the users table', async () => {
+    const users = row('CREATE TABLE "app-abc-users-public".users (id uuid PRIMARY KEY);', 'users/table');
+    const unrelated = [row('CREATE TABLE public.users (id uuid PRIMARY KEY);')];
+    const application = [users];
+    const schemas = [{ schema_name: 'app-abc-users-public', name: 'users_public' }];
+    await addSupabaseSyncChange([{ rows: unrelated }, { rows: application }], ['pgpm-supabase'], schemas);
+    expect(unrelated).toHaveLength(1);
+    expect(application).toHaveLength(2);
+    expect(application[1]).toMatchObject({
+      deps: [users.deploy, 'pgpm-supabase:schemas/supabase_integration/procedures/sync_users'],
+      content: expect.stringContaining('sync_users(\'"app-abc-users-public".users\'::regclass)'),
+      verify: expect.stringContaining('supabase_sync_users'),
+      revert: expect.stringContaining('DROP TRIGGER supabase_sync_users ON auth.users'),
+    });
+    const { replacer } = makeReplacer({ schemas, name: 'my_app' });
+    expect(replacer(application[1].content)).toContain('sync_users(\'"my_app_users_public".users\'::regclass)');
   });
 });
 
