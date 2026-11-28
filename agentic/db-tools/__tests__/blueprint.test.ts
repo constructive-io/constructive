@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { constructiveDbTools } from '../src';
 import { expandBlueprintDefaults } from '../src/blueprint/blueprint-defaults';
+import { blueprintProblems } from '../src/blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault, toFieldType } from '../src/blueprint/field-type';
 import { configureHost } from '../src/host';
 import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend } from './fake-backend';
@@ -26,6 +27,24 @@ describe('field-type conversions', () => {
 type Expanded = { tables: Array<Record<string, unknown>> } & Record<string, unknown>;
 const expand = (definition: Record<string, unknown>) => expandBlueprintDefaults(definition) as Expanded;
 const nodeTypes = (nodes: unknown) => (nodes as Array<string | { $type: string }>).map((node) => (typeof node === 'string' ? node : node.$type));
+
+describe('blueprintProblems', () => {
+  it('passes a node that leaves out a parameter the backend does not need', () => {
+    const definition = {
+      tables: [
+        {
+          table_name: 'notes',
+          fields: [{ name: 'body', type: { name: 'text' } }],
+          nodes: [
+            { $type: 'SearchBm25', data: { field_name: 'body' } },
+            { $type: 'DataMemberOwner', data: { entity_type: 'org' } }
+          ]
+        }
+      ]
+    };
+    expect(blueprintProblems(definition)).toEqual([]);
+  });
+});
 
 describe('expandBlueprintDefaults', () => {
   it('derives nodes, default grants and rule defaults for a bare table, and gives each field the backend form', () => {
