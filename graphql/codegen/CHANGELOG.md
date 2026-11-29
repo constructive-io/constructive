@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.26.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.26.0...@constructive-io/graphql-codegen@5.26.1) (2026-11-29)
+
+### Bug Fixes
+
+- **graphql-query:** retry admission-control refusals and keep Retry-After ([#2102](https://github.com/constructive-io/constructive/issues/2102)) ([dbbe86f](https://github.com/constructive-io/constructive/commit/dbbe86fc45cafa41046ccff1ca746742097f91aa))
+
 # [5.26.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.25.53...@constructive-io/graphql-codegen@5.26.0) (2026-11-28)
 
 ### Bug Fixes

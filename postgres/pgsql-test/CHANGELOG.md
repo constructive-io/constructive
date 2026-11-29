@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.21.1](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.0...pgsql-test@5.21.1) (2026-11-29)
+
+### Bug Fixes
+
+- **pgsql-test:** keep a lost connection from ending the test process ([#2101](https://github.com/constructive-io/constructive/issues/2101)) ([c26e191](https://github.com/constructive-io/constructive/commit/c26e19187408ecd81a642cd23f35205500500351)), closes [#2085](https://github.com/constructive-io/constructive/issues/2085)
+
 # [5.21.0](https://github.com/constructive-io/constructive/compare/pgsql-test@5.20.20...pgsql-test@5.21.0) (2026-11-28)
 
 **Note:** Version bump only for package pgsql-test

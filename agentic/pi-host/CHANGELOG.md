@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.8.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.8.0...@agentic-kit/pi-host@0.8.1) (2026-11-29)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
 # [0.8.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.7.55...@agentic-kit/pi-host@0.8.0) (2026-11-28)
 
 - feat(agentic)!: the tools layer: plain words and closed schemas in the registry, one rule shape and one effect per tool ([ef140ab](https://github.com/constructive-io/constructive/commit/ef140ab545a0693079de7804e6601a745d004f61))
