@@ -32,7 +32,7 @@ import type { IncomingMessage } from 'http';
 import { isGraphqlObservabilityEnabled } from '../diagnostics/observability';
 import errorPage404Message from '../errors/404-message';
 import { HandlerCreationError } from '../errors/api-errors';
-import { isDatabaseUnavailableError } from '../errors/database-availability';
+import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithGraphQLError } from '../errors/graphql-response';
 import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
 import { CaptchaPlugin } from '../plugins/captcha-plugin';
@@ -103,9 +103,13 @@ export function getBuildSlotStats(): { active: number; queued: number } {
   return { active: buildSlots.activeFor(BUILD_SLOTS), queued: buildSlots.queuedFor(BUILD_SLOTS) };
 }
 
-/** A retryable refusal: the build could not start, or the database was unreachable. */
-const isBuildUnavailable = (error: unknown): error is ConstructiveError =>
-  error instanceof ConstructiveError && error.code === 'SCHEMA_BUILD_UNAVAILABLE';
+/**
+ * The retryable refusals this middleware answers with 503: a build that could
+ * not get a slot, and a build that could not reach the database.
+ */
+const RETRYABLE_REFUSALS = new Set(['SCHEMA_BUILD_UNAVAILABLE', 'SERVICE_UNAVAILABLE']);
+const isRetryableRefusal = (error: unknown): error is ConstructiveError =>
+  error instanceof ConstructiveError && RETRYABLE_REFUSALS.has(error.code);
 
 /**
  * Seconds for a `Retry-After` header: the configured wait, from one second to
@@ -503,7 +507,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         if (error instanceof ServiceInvalidatedError) throw error;
         // Retrying a build that could not start, or could not reach the
         // database, only adds load to what refused it: answer every waiter.
-        if (isBuildUnavailable(error)) throw error;
+        if (isRetryableRefusal(error)) throw error;
         log.warn(`${label} Coalesced request failed for PostGraphile[${key}], retrying`, error);
         // Fall through to Phase C to retry creation
       }
@@ -607,8 +611,9 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         // the request has to change for a later attempt to succeed, so every
         // request waiting on this build is told to retry instead of rebuilding.
         if (isDatabaseUnavailableError(error)) {
-          log.error(`${label} PostGraphile[${key}] build could not reach the database:`, error);
-          throw errors.SCHEMA_BUILD_UNAVAILABLE();
+          const cause = error instanceof Error ? error.message : String(error);
+          log.warn(`${label} PostGraphile[${key}] build could not reach the database: ${cause}`);
+          throw errors.SERVICE_UNAVAILABLE();
         }
         throw error;
       } finally {
@@ -622,7 +627,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
       log.info(`${label} Cached PostGraphile v5 handler key=${key} databaseId=${databaseLabel}`);
       return instance;
     } catch (error) {
-      if (error instanceof ServiceInvalidatedError || isBuildUnavailable(error)) throw error;
+      if (error instanceof ServiceInvalidatedError || isRetryableRefusal(error)) throw error;
       log.error(`${label} Failed to create PostGraphile[${key}]:`, error);
       const cause = error instanceof Error ? error.message : String(error);
       throw handlerFailure(cause, { cacheKey: key, cause });
@@ -688,10 +693,17 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
     } catch (error) {
       // As with admission control, a 200 would hide a refusal that clients,
       // proxies and load balancers have to act on: answer 503 with a retry hint.
-      if (isBuildUnavailable(error) && !res.headersSent) {
+      if (isRetryableRefusal(error) && !res.headersSent) {
+        // The queue turns over within its wait; the database is expected back
+        // sooner, as the error handler tells clients for every other route.
+        const retryAfter =
+          error.code === 'SERVICE_UNAVAILABLE'
+            ? String(DATABASE_RETRY_AFTER_SECONDS)
+            : retryAfterSeconds(buildLimits.queueWaitMs);
         respondWithGraphQLError(res, error, {
           status: 503,
-          headers: { 'Retry-After': retryAfterSeconds(buildLimits.queueWaitMs) }
+          headers: { 'Retry-After': retryAfter },
+          requestId: req.requestId
         });
         return;
       }

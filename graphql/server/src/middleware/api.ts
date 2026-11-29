@@ -14,6 +14,7 @@ import { getPgPool } from 'pg-cache';
 
 import errorPage50x from '../errors/50x';
 import errorPage404Message from '../errors/404-message';
+import { isDatabaseUnavailableError } from '../errors/database-availability';
 import { ApiConfigResult, ApiError, ApiOptions, ApiStructure, AuthSettings, DatabaseSettings, PubkeyChallengeSettings, RlsModule, WebauthnSettings } from '../types';
 import { validateApiRoles } from './api-roles';
 import { generationOf } from './cache-generation';
@@ -518,6 +519,13 @@ export const createApiMiddleware = (opts: ApiOptions) => {
       log.debug(`Resolved API: databaseId=${apiConfig.databaseId}, schemas=[${apiConfig.schema?.join(', ')}]`);
       next();
     } catch (error: unknown) {
+      // The database could not be reached: the error handler answers that as
+      // a retryable 503, the same way for every route.
+      if (isDatabaseUnavailableError(error)) {
+        next(error);
+        return;
+      }
+
       const err = error as Error & { code?: string };
 
       if (err.code === 'NO_VALID_SCHEMAS') {

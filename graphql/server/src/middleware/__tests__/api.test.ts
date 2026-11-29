@@ -10,12 +10,12 @@ jest.mock('@constructive-io/express-context', () => ({
 }));
 
 import { svcCache } from '@pgpmjs/server-utils';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { Pool } from 'pg';
 import { getPgPool } from 'pg-cache';
 
 import type { ApiOptions } from '../../types';
-import { getApiConfig, getSvcKey } from '../api';
+import { createApiMiddleware, getApiConfig, getSvcKey } from '../api';
 import { evictAllServiceKeys } from '../cache-generation';
 
 const mockGetPgPool = getPgPool as jest.MockedFunction<typeof getPgPool>;
@@ -278,4 +278,27 @@ describe('API resolution across listener recovery', () => {
       expect(validations).toBe(2);
     }
   );
+});
+
+describe('api middleware when the database cannot be reached', () => {
+  beforeEach(() => {
+    svcCache.clear();
+    jest.clearAllMocks();
+  });
+
+  it('hands the error to the error handler instead of answering 500 itself', async () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' });
+    mockGetPgPool.mockReturnValue({ query: jest.fn().mockRejectedValue(refused) } as unknown as Pool);
+    const res = { status: jest.fn().mockReturnThis(), send: jest.fn() };
+    const next = jest.fn();
+
+    await createApiMiddleware(createPrivateOptions())(
+      createRequest({ host: 'admin.localhost', 'X-Database-Id': 'db-123', 'X-Api-Name': 'customer-api' }),
+      res as unknown as Response,
+      next
+    );
+
+    expect(next).toHaveBeenCalledWith(refused);
+    expect(res.status).not.toHaveBeenCalled();
+  });
 });

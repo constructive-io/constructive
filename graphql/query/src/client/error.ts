@@ -60,6 +60,11 @@ const RETRYABLE_CODES = new Set([
   // Admission control refused the request because its API had too many
   // requests in flight (HTTP 429 with Retry-After).
   'CONCURRENCY_LIMIT_REACHED',
+  // The API's schema could not be built yet: every build slot was busy
+  // (HTTP 503 with Retry-After).
+  'SCHEMA_BUILD_UNAVAILABLE',
+  // The server could not reach its database (HTTP 503 with Retry-After).
+  'SERVICE_UNAVAILABLE',
 ]);
 
 /** Whether an error is safe to retry (network/timeout/rate-limit/capacity). */

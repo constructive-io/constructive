@@ -652,6 +652,12 @@ export const registry = {
     http: 503,
     message: "This API's schema cannot be prepared right now. Please retry in a moment."
   }),
+  SERVICE_UNAVAILABLE: defineError({
+    code: 'SERVICE_UNAVAILABLE',
+    class: 'public',
+    http: 503,
+    message: 'The service is temporarily unavailable. Please retry in a moment.'
+  }),
   INTROSPECTION_DISABLED: defineError({
     code: 'INTROSPECTION_DISABLED',
     class: 'public',
