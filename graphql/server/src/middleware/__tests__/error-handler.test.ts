@@ -141,6 +141,16 @@ describe('database unavailable', () => {
     expect(Logger.prototype.error).not.toHaveBeenCalled();
   });
 
+  it('answers /graphql/ the same way as /graphql', async () => {
+    const res = await failingApp(() => new Error('Connection terminated unexpectedly'))
+      .post('/graphql/')
+      .type('json')
+      .send(validJson);
+
+    expect(res.status).toBe(503);
+    expect(res.body.errors[0].extensions).toEqual(expect.objectContaining({ code: 'SERVICE_UNAVAILABLE' }));
+  });
+
   it('answers other routes with the JSON envelope and the same retry hint', async () => {
     const res = await failingApp(() => withCode('connect ECONNREFUSED 127.0.0.1:5432', 'ECONNREFUSED'))
       .get('/v1/threads')

@@ -10,7 +10,7 @@ import errorPage50x from '../errors/50x';
 import errorPage404Message from '../errors/404-message';
 import { isApiError } from '../errors/api-errors';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
-import { respondWithGraphQLError } from '../errors/graphql-response';
+import { isGraphQLPath, respondWithGraphQLError } from '../errors/graphql-response';
 
 const log = new Logger('error-handler');
 
@@ -106,9 +106,9 @@ const sendResponse = (
   { statusCode, code, message, bodyError, unavailableError }: ErrorResponse
 ): void => {
   if (unavailableError) res.set('Retry-After', String(DATABASE_RETRY_AFTER_SECONDS));
-  if (bodyError && req.path === '/graphql') {
+  if (bodyError && isGraphQLPath(req)) {
     respondWithGraphQLError(res, bodyError, { status: statusCode });
-  } else if (unavailableError && req.path === '/graphql') {
+  } else if (unavailableError && isGraphQLPath(req)) {
     respondWithGraphQLError(res, unavailableError, { status: statusCode, requestId: req.requestId });
   } else if (wantsJson(req)) {
     res.status(statusCode).json({ error: { code, message, requestId: req.requestId } });

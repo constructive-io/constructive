@@ -58,6 +58,13 @@ export function respondWithGraphQLError(
 }
 
 /**
+ * Whether the request is for the GraphQL endpoint. Express routes `/graphql/`
+ * to the same handlers as `/graphql`, and `req.path` keeps the trailing slash.
+ */
+export const isGraphQLPath = (req: Request): boolean =>
+  req.path === '/graphql' || req.path === '/graphql/';
+
+/**
  * Send a {@link ConstructiveError} from middleware that runs ahead of every
  * route, in the shape the route's callers read.
  *
@@ -73,7 +80,7 @@ export function respondWithError(
   error: ConstructiveError,
   init: GraphQLErrorResponseInit = {}
 ): void {
-  if (req.path === '/graphql') {
+  if (isGraphQLPath(req)) {
     respondWithGraphQLError(res, error, init);
     return;
   }

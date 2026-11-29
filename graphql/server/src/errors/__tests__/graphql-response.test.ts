@@ -1,7 +1,7 @@
 import { errors } from '@constructive-io/errors';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
-import { respondWithGraphQLError } from '../graphql-response';
+import { isGraphQLPath, respondWithGraphQLError } from '../graphql-response';
 
 const createMockResponse = () => {
   const json = jest.fn();
@@ -52,5 +52,16 @@ describe('respondWithGraphQLError', () => {
     const [payload] = json.mock.calls[0];
     expect(payload.errors[0].message).toContain('boom');
     expect(payload.errors[0].extensions.class).toBe('internal');
+  });
+});
+
+describe('isGraphQLPath', () => {
+  it.each([
+    ['/graphql', true],
+    ['/graphql/', true],
+    ['/graphiql', false],
+    ['/v1/threads', false]
+  ])('treats %s as the GraphQL endpoint: %s', (path, expected) => {
+    expect(isGraphQLPath({ path } as Request)).toBe(expected);
   });
 });
