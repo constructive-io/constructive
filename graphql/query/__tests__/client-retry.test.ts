@@ -83,6 +83,22 @@ describe('client retry classification', () => {
     expect(retryAfterMs(await failure())).toBe(0);
   });
 
+  it.each([
+    ['SCHEMA_BUILD_UNAVAILABLE', "This API's schema cannot be prepared right now. Please retry in a moment.", '30'],
+    ['SERVICE_UNAVAILABLE', 'The service is temporarily unavailable. Please retry in a moment.', '5']
+  ])('treats a %s refusal as retryable and keeps its Retry-After', async (code, message, retryAfter) => {
+    respondWith(
+      503,
+      { errors: [{ message, extensions: { code, class: 'public', http: 503, requestId: 'request-1' } }] },
+      { 'Retry-After': retryAfter }
+    );
+    const error = await failure();
+
+    expect((error as ConstructiveError).code).toBe(code);
+    expect(isRetryable(error)).toBe(true);
+    expect(retryAfterMs(error)).toBe(Number(retryAfter) * 1000);
+  });
+
   it('does not treat a rejected operation as retryable', async () => {
     respondWith(200, {
       errors: [{ message: 'Cannot query field "nope" on type "Query".', extensions: { code: 'GRAPHQL_VALIDATION_FAILED' } }]
