@@ -139,6 +139,7 @@ export const ADDED_FIELDS: Record<string, AddedField[] | 'unknown'> = {
     }
   ],
   DataEntityMembership: [{ name: { param: 'entity_field_name' }, type: 'uuid', required: true, default: null }],
+  DataFileRef: [],
   DataForceCurrentUser: [],
   DataGenerated: [
     {

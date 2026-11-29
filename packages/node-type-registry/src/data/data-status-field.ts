@@ -22,8 +22,9 @@ export const DataStatusField: NodeTypeDefinition = {
         default: { name: 'text' }
       },
       default_value: {
-        type: 'string',
-        description: 'Default value expression (e.g., active)'
+        type: 'object',
+        description: 'Default value as a FieldDefault object (e.g., { value: "active" })',
+        'x-codegen-type': 'FieldDefault'
       },
       is_required: {
         type: 'boolean',

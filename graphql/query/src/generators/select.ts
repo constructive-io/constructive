@@ -174,7 +174,7 @@ export function generateIntrospectionSchema(
       properties: {
         input: {
           name: 'input',
-          type: toUpdateInputTypeName(modelName),
+          type: toUpdateInputTypeName(modelName, table),
           isNotNull: true,
           isArray: false,
           isArrayNotNull: false,
@@ -201,25 +201,28 @@ export function generateIntrospectionSchema(
       properties: {
         input: {
           name: 'input',
-          type: toDeleteInputTypeName(modelName),
+          type: toDeleteInputTypeName(modelName, table),
           isNotNull: true,
           isArray: false,
           isArrayNotNull: false,
-          properties: {
-            id: {
-              name: 'id',
-              type: 'UUID',
-              isNotNull: true,
-              isArray: false,
-              isArrayNotNull: false,
-            },
-          },
+          properties: primaryKeyProperties(table),
         },
       },
     } as MutationDefinition;
   }
 
   return schema;
+}
+
+function primaryKeyProperties(table: Table) {
+  const keys = table.constraints?.primaryKey?.[0]?.fields ?? [];
+  const fields = keys.length > 0 ? keys : [{ name: 'id', type: { gqlType: 'UUID', isArray: false } }];
+  return Object.fromEntries(
+    fields.map((field) => [
+      field.name,
+      { name: field.name, type: field.type.gqlType, isNotNull: true, isArray: field.type.isArray, isArrayNotNull: false },
+    ]),
+  );
 }
 
 /**

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createConfirmGate, createConstructiveGatePolicy, type GateHost, type PlanTarget } from '@agentic-kit/harness';
+import { createConfirmGate, createConstructiveGatePolicy, type GateHost, type PlanTarget, rememberApprovedTable } from '@agentic-kit/harness';
 
 import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
@@ -102,7 +102,7 @@ describe('a gated call never runs unasked', () => {
 
 // What the named things are: the table "posts" (on the control plane and on the app's API) and the template "Blog".
 function namedAnswer({ host, query }: SeenRequest): GraphQLAnswer {
-  if (host.startsWith('api-mydb.')) return { data: { _meta: { tables: [{ name: 'Post', query: { all: 'posts' }, inflection: { tableType: 'Post' }, fields: [] }] } } };
+  if (host.startsWith('api-mydb.')) return { data: { _meta: { tables: [{ name: 'Post', query: { all: 'posts' }, inflection: { tableType: 'Post' }, fields: [{ name: 'title', columnName: 'title', type: { gqlType: 'String', isArray: false } }] }] } } };
   if (/blueprintTemplates/.test(query)) return { data: { blueprintTemplates: { nodes: [{ id: 'tpl-1', displayName: 'Blog', definition: {} }] } } };
   if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
   if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [] } } };
@@ -164,6 +164,25 @@ describe('the plan names what the call acts on', () => {
     expect(blocked).toBeUndefined();
     expect(result.failure?.message).toBe(replaced ? 'The current table and project do not match the approved delete target.' : undefined);
     expect(backend.requests.some(({ query }) => /mutation/.test(query))).toBe(!replaced);
+  });
+
+  it('deletes the table a host approved through its own approval channel', async () => {
+    await backend.close();
+    backend = await startFakeBackend(({ query }) => {
+      if (/mutation/.test(query)) return { data: { deleteTable: { table: { id: 'original' } } } };
+      if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: 'original' }] } } };
+      return projectAnswer(query, 'ME') ?? { data: {} };
+    });
+    const tool = constructiveDbTools.find(({ name }) => name === 'delete_table')!;
+    const event = { toolName: tool.name, toolCallId: 'delete-2', input: { table_name: 'posts' } };
+    const decision = await createConstructiveGatePolicy(constructiveGateDeps()).resolvePrompt(event, cwd);
+    if (decision.kind !== 'ask') throw new Error('expected a card');
+    rememberApprovedTable(event.toolCallId, cwd, decision.prompt.target);
+
+    const result = await tool.execute(event.input, { cwd, toolCallId: event.toolCallId });
+
+    expect(result.failure).toBeUndefined();
+    expect(backend.requests.some(({ query }) => /mutation/.test(query))).toBe(true);
   });
 
   it('plans saved template access using the schema where each table will be created', async () => {

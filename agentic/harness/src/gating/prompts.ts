@@ -248,12 +248,15 @@ function describeCall(
     const name = str(input, 'templateName') ?? '?';
     return { title: `Delete template ${name}`, message: [`- template ${name}`, UNDONE].join('\n') };
   }
-  case 'add_records': {
+  case 'add_records':
+  case 'update_records': {
     const rows = recordRows(input);
     const tableName = str(input, 'table_name') ?? '?';
+    const count = plural(rows.length, 'row');
+    const [title, line] = toolName === 'add_records' ? [`Add ${count} to`, `+ ${count} into`] : [`Change ${count} in`, `~ ${count} in`];
     return {
-      title: `Add ${plural(rows.length, 'row')} to ${tableName}`,
-      message: [`+ ${plural(rows.length, 'row')} into ${tableName}`, ...under(rows.length ? rowLines(rows) : [])].join('\n'),
+      title: `${title} ${tableName}`,
+      message: [`${line} ${tableName}`, ...under(rows.length ? rowLines(rows) : [])].join('\n'),
       preview: rows.length > 0 ? { kind: 'records', tableName, rows } : undefined,
     };
   }

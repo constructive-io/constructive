@@ -133,7 +133,7 @@ export function buildPostGraphileUpdate(
 > {
   const mutationName = toUpdateMutationName(table.name, table);
   const singularName = toCamelCaseSingular(table.name, table);
-  const inputTypeName = toUpdateInputTypeName(table.name);
+  const inputTypeName = toUpdateInputTypeName(table.name, table);
 
   // Create the variable definition for $input
   const variableDefinitions: VariableDefinitionNode[] = [
@@ -209,7 +209,7 @@ export function buildPostGraphileDelete(
   { input: { id: string | number } }
 > {
   const mutationName = toDeleteMutationName(table.name, table);
-  const inputTypeName = toDeleteInputTypeName(table.name);
+  const inputTypeName = toDeleteInputTypeName(table.name, table);
 
   // Create the variable definition for $input
   const variableDefinitions: VariableDefinitionNode[] = [
