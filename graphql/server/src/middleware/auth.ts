@@ -7,6 +7,7 @@ import { PgpmOptions } from '@pgpmjs/types';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import pgQueryContext from 'pg-query-context';
 
+import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithError } from '../errors/graphql-response';
 
 const log = new Logger('auth');
@@ -41,7 +42,7 @@ export const getBearerToken = (req: Request): string | undefined => {
 export const authenticateRequest = async (
   req: Request,
   opts: PgpmOptions
-): Promise<{ error: ConstructiveError; status?: number } | undefined> => {
+): Promise<{ error: ConstructiveError; status?: number; headers?: Record<string, string> } | undefined> => {
   const api = req.api;
   log.info(`[auth] middleware called, api=${api ? 'present' : 'missing'}`);
   if (!api) {
@@ -129,6 +130,19 @@ export const authenticateRequest = async (
         token = result.rows[0];
         log.info(`[auth] Auth success: role=${token.role}, user_id=${token.user_id}`);
       } catch (e: any) {
+        if (isDatabaseUnavailableError(e)) {
+          log.warn({
+            event: 'database_unavailable',
+            cause: e.message,
+            causeCode: (e as { code?: unknown }).code,
+            requestId: req.requestId
+          });
+          return {
+            error: errors.SERVICE_UNAVAILABLE(),
+            status: 503,
+            headers: { 'Retry-After': String(DATABASE_RETRY_AFTER_SECONDS) }
+          };
+        }
         log.error('[auth] Auth error:', e.message);
         return { error: errors.INTERNAL_FAILURE({
           details: isDev() ? e.message : 'authentication failed',
@@ -163,7 +177,11 @@ export const createAuthenticateMiddleware = (opts: PgpmOptions): RequestHandler 
     }
     const failure = await authenticateRequest(req, opts);
     if (failure) {
-      respondWithError(req, res, failure.error, { status: failure.status });
+      respondWithError(req, res, failure.error, {
+        status: failure.status,
+        headers: failure.headers,
+        requestId: req.requestId
+      });
       return;
     }
     next();

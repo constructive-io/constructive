@@ -671,6 +671,11 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
           try {
             resolved = await getApiConfig(opts as ApiOptions, req);
           } catch (resolveError) {
+            if (isDatabaseUnavailableError(resolveError)) {
+              const cause = resolveError instanceof Error ? resolveError.message : String(resolveError);
+              log.warn(`${label} Resolving service ${key} again could not reach the database: ${cause}`);
+              throw errors.SERVICE_UNAVAILABLE();
+            }
             log.error(`${label} Resolving service ${key} again failed`, resolveError);
             throw handlerFailure('the service could not be resolved again', { cacheKey: key });
           }
