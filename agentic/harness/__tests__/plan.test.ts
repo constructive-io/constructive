@@ -73,6 +73,16 @@ describe('the rows of add_records', () => {
   });
 });
 
+describe('the rows of update_records', () => {
+  it('names the rows it changes, and shows them as records', () => {
+    const records = [{ id: '@deals[0]', data_room_id: 'r1' }];
+    const prompt = buildConfirmPrompt('update_records', { table_name: 'deals', records }, { target: TARGET });
+    expect(prompt.title).toBe('Change 1 row in deals');
+    expect(prompt.message).toMatch(/^~ 1 row in deals\n {4}id\s+data_room_id\n {4}@deals\[0\]\s+r1/);
+    expect(prompt.preview).toEqual({ kind: 'records', tableName: 'deals', rows: records });
+  });
+});
+
 describe('the tables of create_template', () => {
   it('lists the tables the template takes under the change, one line each', async () => {
     const policy = createConstructiveGatePolicy({
