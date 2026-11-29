@@ -26,6 +26,7 @@ RUN pnpm fetch
 # Copy full repo and install from local store + build
 COPY . .
 RUN set -eux; \
+    test ! -e .git; \
     CI=true pnpm install --frozen-lockfile --offline; \
     pnpm run build
 
