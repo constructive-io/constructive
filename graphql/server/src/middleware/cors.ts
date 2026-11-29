@@ -31,6 +31,7 @@ export const cors = (fallbackOrigin?: string): RequestHandler => {
     corsPlugin({
       origin: (origin, callback) => callback(null, isAllowed(origin, req)),
       credentials: true,
+      exposedHeaders: ['Retry-After'],
       optionsSuccessStatus: 200
     })(req, res, next);
 };

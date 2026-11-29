@@ -127,7 +127,41 @@ export async function execute<TDocument extends ExecutableDocument>(
   }
 }
 
+/**
+ * Seconds from a `Retry-After` header: delay-seconds or an IMF-fixdate.
+ */
+function parseRetryAfter(value: string | null, now: number = Date.now()): number | undefined {
+  if (value === null) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds * 1000) ? seconds : undefined;
+  }
+  const match = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) GMT$/.exec(trimmed);
+  if (!match) return undefined;
+  const [, day, monthName, year, time] = match;
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(monthName) + 1;
+  const date = new Date(`${year}-${String(month).padStart(2, '0')}-${day}T${time}Z`);
+  if (!Number.isFinite(date.getTime()) || date.toUTCString() !== trimmed) return undefined;
+  return Math.max(Math.ceil((date.getTime() - now) / 1000), 0);
+}
+
 async function handleHttpError(response: Response): Promise<ConstructiveError> {
+  const error = await errorForResponse(response);
+  // A refusal the server expects to clear says when to try again; keep that
+  // with the error so callers can wait it out (see `retryAfterMs`).
+  const retryAfterSeconds = parseRetryAfter(response.headers.get('Retry-After'));
+  if (retryAfterSeconds === undefined) return error;
+  return new ConstructiveError({
+    code: error.code,
+    message: error.message,
+    errorClass: error.errorClass,
+    http: error.http,
+    context: { ...error.context, retryAfterSeconds },
+  });
+}
+
+async function errorForResponse(response: Response): Promise<ConstructiveError> {
   const { status, statusText } = response;
 
   if (status === 401) {
