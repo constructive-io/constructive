@@ -42,7 +42,7 @@ export const getBearerToken = (req: Request): string | undefined => {
 export const authenticateRequest = async (
   req: Request,
   opts: PgpmOptions
-): Promise<{ error: ConstructiveError; status?: number; headers?: Record<string, string> } | undefined> => {
+): Promise<{ error: ConstructiveError; status?: number; headers?: Record<string, string>; requestId?: string } | undefined> => {
   const api = req.api;
   log.info(`[auth] middleware called, api=${api ? 'present' : 'missing'}`);
   if (!api) {
@@ -140,7 +140,8 @@ export const authenticateRequest = async (
           return {
             error: errors.SERVICE_UNAVAILABLE(),
             status: 503,
-            headers: { 'Retry-After': String(DATABASE_RETRY_AFTER_SECONDS) }
+            headers: { 'Retry-After': String(DATABASE_RETRY_AFTER_SECONDS) },
+            requestId: req.requestId
           };
         }
         log.error('[auth] Auth error:', e.message);
@@ -180,7 +181,7 @@ export const createAuthenticateMiddleware = (opts: PgpmOptions): RequestHandler 
       respondWithError(req, res, failure.error, {
         status: failure.status,
         headers: failure.headers,
-        requestId: req.requestId
+        requestId: failure.requestId
       });
       return;
     }
