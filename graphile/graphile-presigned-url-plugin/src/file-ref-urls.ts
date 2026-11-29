@@ -298,7 +298,9 @@ export function createFileRefUrlsPlugin(options: PresignedUrlPluginOptions): Gra
           // Attribute fields may be added after this hook runs, so `fields` alone
           // cannot tell whether `<column>Url` is already some column's name.
           const attributeFields = new Set(
-            Object.keys(pgCodec.attributes).map((attributeName) => (inflection as any).attribute({ attributeName, codec: pgCodec })),
+            Object.keys(pgCodec.attributes)
+              .filter((attributeName) => (build as any).behavior.pgCodecAttributeMatches([pgCodec, attributeName], 'attribute:select'))
+              .map((attributeName) => (inflection as any).attribute({ attributeName, codec: pgCodec })),
           );
           const taken = (name: string) => !!fields[name] || attributeFields.has(name);
 
