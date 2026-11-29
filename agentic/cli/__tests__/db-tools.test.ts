@@ -56,8 +56,10 @@ describe('materializeDbTools', () => {
     });
     expect(registered).toContain('provision_database');
     expect(registered).not.toContain('add_records');
+    expect(registered).not.toContain('update_records');
     expect(registered).not.toContain('create_api_key');
-    const expected = constructiveDbTools.map((tool) => tool.name).filter((name) => name !== 'add_records' && name !== 'create_api_key');
+    const excluded = ['add_records', 'update_records', 'create_api_key'];
+    const expected = constructiveDbTools.map((tool) => tool.name).filter((name) => !excluded.includes(name));
     expect(registered.sort()).toEqual(expected.sort());
   });
 

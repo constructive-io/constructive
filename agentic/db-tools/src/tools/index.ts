@@ -40,6 +40,7 @@ import {
   templateReady,
   updateTemplateTool,
 } from './templates';
+import { updateRecordsReady, updateRecordsTool } from './update-records';
 
 /**
  * The Constructive database tools, in registration order.
@@ -66,6 +67,7 @@ export const constructiveDbTools: readonly AnyHarnessTool[] = [
   updateTemplateTool,
   deleteTemplateTool,
   addRecordsTool,
+  updateRecordsTool,
   listEntityTypesTool,
   createEntityTypeTool,
   deleteEntityTypeTool,
@@ -171,6 +173,7 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [updateTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
   [deleteTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
   [addRecordsTool.name, targeting(addRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
+  [updateRecordsTool.name, targeting(updateRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
   [listEntityTypesTool.name, onDatabase(project)],
   [createEntityTypeTool.name, onDatabase(createEntityTypeReady)],
   [deleteEntityTypeTool.name, onDatabase(deleteEntityTypeReady)],

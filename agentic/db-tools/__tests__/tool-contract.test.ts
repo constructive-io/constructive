@@ -57,6 +57,7 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['update_template', { templateName: 'CRM', patch: { description: 'Contacts' } }, 'write'],
   ['delete_template', { templateName: 'CRM' }, 'destructive'],
   ['add_records', { table_name: 'posts', records: [{ title: 'Hello' }] }, 'write'],
+  ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'write'],
   ['list_entity_types', {}, 'read'],
   ['create_entity_type', { name: 'team' }, 'write'],
   ['delete_entity_type', { entity_type_id: UUID }, 'destructive'],
@@ -103,6 +104,7 @@ describe('the Constructive gate policy', () => {
     'update_template',
     'delete_template',
     'add_records',
+    'update_records',
     'create_entity_type',
     'delete_entity_type',
     'create_api_key',
@@ -272,6 +274,7 @@ describe('tool failures without a network', () => {
     ['no .env', 'create_entity_type', { name: '  ' }, 'invalid-input'],
     ['no .env', 'create_api_key', { key_name: '   ' }, 'invalid-input'],
     ['no .env', 'add_records', { table_name: 'posts', records: [] }, 'invalid-input'],
+    ['no .env', 'update_records', { table_name: 'posts', records: [] }, 'invalid-input'],
   ];
 
   it.each(ROWS)('%s: %s %j fails with %s', async (scenario, name, params, code) => {

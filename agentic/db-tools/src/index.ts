@@ -152,6 +152,7 @@ export {
   type ProvisionOverlay,
   resolveProvisionModules,
 } from './provision-database/resolve';
+export { type RecordsDetails } from './records/rows';
 export {
   accessOf,
   type ColumnDefault,
@@ -170,7 +171,7 @@ export { accessState, asWritten, grantWords, planRule, ruleWords, type WrittenRu
 export { toolSchema } from './tool-schema';
 export { describePolicyTypeTool, explainAccessTool, type ExplainedRule, type ExplainedTable, setAccessTool } from './tools/access';
 export { type AddPoliciesDetails, addPoliciesTool } from './tools/add-policies';
-export { type AddRecordsDetails, addRecordsTool } from './tools/add-records';
+export { addRecordsTool } from './tools/add-records';
 export { type AddRelationDetails, addRelationTool } from './tools/add-relation';
 export { type CreateApiKeyDetails, createApiKeyTool } from './tools/create-api-key';
 export { type DescribeSchemaDetails, describeSchemaTool } from './tools/describe-schema';

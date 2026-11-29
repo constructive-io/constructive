@@ -56,6 +56,7 @@ const DATA_ROWS: Array<[string, string[] | 'unknown']> = [
   ['DataDenormalized', 'unknown'],
   ['DataDirectOwner', ['owner_id uuid not null']],
   ['DataEntityMembership', ['entity_id uuid not null']],
+  ['DataFileRef', []],
   ['DataForceCurrentUser', []],
   ['DataGenerated', 'unknown'],
   ['DataHistory', []],

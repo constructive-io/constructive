@@ -1,0 +1,194 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { configureHost, type ToolsHost } from '../src/host';
+import { recordAsFields } from '../src/records/rows';
+import { addRecordsTool } from '../src/tools/add-records';
+import { updateRecordsTool } from '../src/tools/update-records';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend } from './fake-backend';
+
+const DEAL = '019a1d47-0000-7000-8000-000000000001';
+const ROOM = '019a1d47-0000-7000-8000-000000000002';
+
+const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
+  name,
+  columnName,
+  isNotNull: false,
+  hasDefault: false,
+  type: { gqlType: name === 'id' || name.endsWith('Id') ? 'UUID' : 'String', isArray: false },
+  ...extra,
+});
+
+// The app's own API: deals link to data rooms through deal.data_room_id (dataRoomId in GraphQL).
+const TABLES = [
+  {
+    name: 'Deal',
+    tableName: 'deals',
+    query: { all: 'deals', one: 'deal', create: 'createDeal', update: 'updateDeal', delete: 'deleteDeal' },
+    inflection: { tableType: 'Deal', createInputType: 'CreateDealInput', patchType: 'DealPatch' },
+    fields: [
+      field('id', 'id', { isPrimaryKey: true, hasDefault: true }),
+      field('name', 'name'),
+      field('stage', 'stage'),
+      field('dataRoomId', 'data_room_id'),
+      field('updatedAt', 'updated_at', { isWritableOnUpdate: false }),
+    ],
+  },
+  {
+    name: 'DataRoom',
+    tableName: 'data_rooms',
+    query: { all: 'dataRooms', one: 'dataRoom', create: 'createDataRoom', update: 'updateDataRoom', delete: 'deleteDataRoom' },
+    inflection: { tableType: 'DataRoom', createInputType: 'CreateDataRoomInput', patchType: 'DataRoomPatch' },
+    fields: [field('id', 'id', { isPrimaryKey: true, hasDefault: true }), field('name', 'name'), field('dealId', 'deal_id')],
+  },
+  {
+    name: 'Parcel',
+    tableName: 'parcels',
+    query: { all: 'parcels', one: 'parcel', create: 'createParcel', update: 'updateParcelByCode', delete: 'deleteParcelByCode' },
+    inflection: { tableType: 'Parcel', createInputType: 'CreateParcelInput', patchType: 'ParcelPatch' },
+    fields: [field('code', 'code', { isPrimaryKey: true }), field('status', 'status')],
+  },
+];
+
+// The input type each update mutation takes on the server.
+const UPDATE_INPUT: Record<string, string> = { updateDeal: 'UpdateDealInput', updateParcelByCode: 'UpdateParcelByCodeInput' };
+
+function appBackend(query: string, variables: Record<string, unknown>): GraphQLAnswer {
+  if (/DbToolsMeta/.test(query)) return { data: { _meta: { tables: TABLES } } };
+  const update = query.match(/\$input: (\w+)!.*?(update\w+)\(input/s);
+  if (update && UPDATE_INPUT[update[2]] !== update[1]) {
+    return { data: null, errors: [{ message: `Variable "$input" of type "${update[1]}!" used in position expecting type "${UPDATE_INPUT[update[2]]}!".` }] };
+  }
+  const input = variables.input as Record<string, Record<string, unknown> & { id?: string }>;
+  if (/updateDeal\(/.test(query)) return { data: { updateDeal: { deal: { id: input.id, ...input.dealPatch } } } };
+  if (/updateParcelByCode\(/.test(query)) return { data: { updateParcelByCode: { parcel: { code: input.code, ...input.parcelPatch } } } };
+  if (/createDataRoom\(/.test(query)) return { data: { createDataRoom: { dataRoom: { id: ROOM, ...input.dataRoom } } } };
+  return { data: {} };
+}
+
+let cwd: string;
+let backend: FakeBackend;
+
+const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
+  account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
+  backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
+  previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),
+  ...extra,
+});
+
+beforeEach(async () => {
+  cwd = mkdtempSync(path.join(os.tmpdir(), 'db-records-'));
+  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  backend = await startFakeBackend(({ host: to, query, variables }) =>
+    projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : { data: {} }),
+  );
+  configureHost(host());
+});
+afterEach(async () => {
+  rmSync(cwd, { recursive: true, force: true });
+  await backend.close();
+});
+
+const writes = () => backend.requests.filter((request) => /^mutation/.test(request.query.trim())).map((request) => request.variables.input);
+const update = (records: Record<string, unknown>[]) => updateRecordsTool.execute({ table_name: 'deals', records }, { cwd });
+
+describe('update_records', () => {
+  it('sets columns by their column names, on the row its primary key names', async () => {
+    const result = await update([{ id: DEAL, data_room_id: ROOM, stage: 'diligence' }]);
+
+    expect(result.failure).toBeUndefined();
+    expect(writes()).toEqual([{ id: DEAL, dealPatch: { dataRoomId: ROOM, stage: 'diligence' } }]);
+    expect(result.details).toMatchObject({ success: true, updatedCount: 1, rows: [{ id: DEAL, dataRoomId: ROOM, stage: 'diligence' }] });
+  });
+
+  it.each<[Record<string, unknown>, string]>([
+    [{ data_room_id: ROOM }, 'Row 0 names no row: give its "id".'],
+    [{ id: DEAL }, 'Row 0 sets no column besides "id".'],
+    [{ id: DEAL, updated_at: '2026-11-29T00:00:00Z' }, 'Row 0 sets "updated_at", which the app API does not let anyone change.'],
+  ])('refuses %j before it changes any row', async (record, message) => {
+    const result = await update([record]);
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message });
+    expect(writes()).toEqual([]);
+  });
+
+  it('names a row, and points a column, at sample rows the host seeded, in any case', async () => {
+    configureHost(host({ seededRows: async () => ({ deals: [DEAL], DataRooms: [ROOM] }) }));
+
+    const result = await update([{ id: '@Deals[0]', data_room_id: '@data_rooms[0]' }]);
+
+    expect(result.failure).toBeUndefined();
+    expect(writes()).toEqual([{ id: DEAL, dealPatch: { dataRoomId: ROOM } }]);
+  });
+
+  it.each<[string, unknown]>([
+    ['an id', DEAL],
+    ['a sample row', '@deals[0]'],
+  ])('takes the field name over the column name when both give a value, when the column name gives %s', async (_, other) => {
+    configureHost(host({ seededRows: async () => ({ deals: [DEAL] }) }));
+
+    const result = await update([{ id: DEAL, dataRoomId: ROOM, data_room_id: other }]);
+
+    expect(result.failure).toBeUndefined();
+    expect(writes()).toEqual([{ id: DEAL, dealPatch: { dataRoomId: ROOM } }]);
+  });
+
+  it('refuses a sample row that was not seeded, on a host that seeds rows and on one that does not', async () => {
+    for (const extra of [{ seededRows: async () => ({ deals: [DEAL] }) }, {}]) {
+      configureHost(host(extra));
+      const result = await update([{ id: '@deals[3]', stage: 'won' }]);
+      expect(result.failure).toMatchObject({ code: 'invalid-input', message: 'Row 0 names "@deals[3]", but no sample row was seeded there: use the row\'s id.' });
+    }
+    expect(writes()).toEqual([]);
+  });
+
+  it('updates a table whose primary key is not id, with the input type its update mutation takes', async () => {
+    const result = await updateRecordsTool.execute({ table_name: 'parcels', records: [{ code: 'P-7', status: 'sold' }] }, { cwd });
+
+    expect(result.failure).toBeUndefined();
+    expect(writes()).toEqual([{ code: 'P-7', parcelPatch: { status: 'sold' } }]);
+  });
+
+  it.each([null, ''])('clears a column given as %j', async (value) => {
+    await update([{ id: DEAL, data_room_id: value }]);
+
+    expect(writes()).toEqual([{ id: DEAL, dealPatch: { dataRoomId: null } }]);
+  });
+});
+
+describe('add_records', () => {
+  const add = (records: Record<string, unknown>[]) => addRecordsTool.execute({ table_name: 'data_rooms', records }, { cwd });
+
+  it('points a new row at a seeded row by its column name, and gives the new rows\' keys so a later call can name them', async () => {
+    configureHost(host({ seededRows: async () => ({ deals: [DEAL] }) }));
+
+    const result = await add([{ name: 'Arcadia room', deal_id: '@deals[0]' }]);
+
+    expect(writes()).toEqual([{ dataRoom: { name: 'Arcadia room', dealId: DEAL } }]);
+    expect(result.content[0]).toEqual({ type: 'text', text: `Inserted 1 row(s) into data_rooms.\nThe new rows' id values, in insert order: "${ROOM}".` });
+  });
+
+  it('keeps a value given under one name when the other name for the same column is empty', async () => {
+    await add([{ name: 'Arcadia', dealId: DEAL, deal_id: null }]);
+
+    expect(writes()).toEqual([{ dataRoom: { name: 'Arcadia', dealId: DEAL } }]);
+  });
+
+  it('refuses a name that is no column of the table before it inserts any row, and names the nearest column', async () => {
+    const result = await add([{ name: 'Arcadia' }, { name: 'Beacon', deals_id: DEAL }]);
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: 'Row 1 names "deals_id", which is not a column of data_rooms: use "deal_id".' });
+    expect(writes()).toEqual([]);
+  });
+});
+
+describe('recordAsFields', () => {
+  it('maps a column whose field name is also an inherited object property', () => {
+    const table = { name: 'Note', fields: [field('id', 'id', { isPrimaryKey: true }), field('toString', 'to_string')] };
+
+    const result = recordAsFields(table as never, 'notes', 0, { to_string: 'kept' }, new Map(), true);
+
+    expect(result).toEqual({ kind: 'ok', value: { toString: 'kept' } });
+  });
+});

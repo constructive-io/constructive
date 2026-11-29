@@ -197,6 +197,12 @@ export interface ToolsHost {
    * the call fails with `binding-not-saved`.
    */
   persistBinding?(binding: ProjectBinding): Promise<void>;
+  /**
+   * The ids of the sample rows the host seeded into the project's database, by table name, in seed order (null for
+   * a row that did not land). A record value "@<table>[<index>]" in add_records or update_records names one of them.
+   * A host that seeds no rows leaves it out, and such a value then fails.
+   */
+  seededRows?(cwd: string): Promise<Readonly<Record<string, readonly (string | null)[]>> | null>;
 }
 
 export const DEFAULT_DATA_TOKEN_SKEW_MS = 30_000;

@@ -16,6 +16,7 @@ export const META_QUERY = `
     _meta {
       tables {
         name
+        tableName
         query { all one create update delete }
         inflection {
           allRows
@@ -33,8 +34,11 @@ export const META_QUERY = `
         }
         fields {
           name
+          columnName
           isNotNull
           hasDefault
+          isPrimaryKey
+          isWritableOnUpdate
           type {
             gqlType
             isArray
@@ -61,10 +65,13 @@ type RawType = {
   hasDefault?: boolean | null;
 };
 
-type RawField = {
+export type RawField = {
   name: string;
+  columnName?: string | null;
   isNotNull?: boolean | null;
   hasDefault?: boolean | null;
+  isPrimaryKey?: boolean | null;
+  isWritableOnUpdate?: boolean | null;
   type: RawType;
 };
 
@@ -80,6 +87,8 @@ type RawQuery = {
 
 export type RawMetaTable = {
   name: string;
+  /** The SQL name; `name` is the GraphQL type. */
+  tableName?: string | null;
   query?: RawQuery | null;
   inflection?: RawInflection | null;
   fields?: (RawField | null)[] | null;
@@ -182,23 +191,27 @@ function getTableLookupVariants(value: string | null | undefined): string[] {
 
 // Resolve a user-supplied table name (snake_case singular or plural) against the
 // PascalCase-singular `_meta` table names, tolerating pluralization differences.
+// Every table's GraphQL names are indexed before any SQL name, so a GraphQL name always finds its own table.
 export function findMetaTable(tables: RawMetaTable[], requested: string): RawMetaTable | undefined {
   const index = new Map<string, RawMetaTable>();
+  const add = (table: RawMetaTable, keys: (string | null | undefined)[]) => {
+    for (const key of keys) {
+      for (const variant of getTableLookupVariants(key)) {
+        if (!index.has(variant)) index.set(variant, table);
+      }
+    }
+  };
   for (const table of tables) {
-    const keys = [
+    add(table, [
       table.name,
       table.query?.all,
       table.query?.one,
       table.inflection?.tableType,
       table.inflection?.tableFieldName,
       table.inflection?.allRows,
-    ];
-    for (const key of keys) {
-      for (const variant of getTableLookupVariants(key)) {
-        if (!index.has(variant)) index.set(variant, table);
-      }
-    }
+    ]);
   }
+  for (const table of tables) add(table, [table.tableName]);
   for (const variant of getTableLookupVariants(requested)) {
     const match = index.get(variant);
     if (match) return match;
