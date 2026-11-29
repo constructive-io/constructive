@@ -295,6 +295,13 @@ export function createFileRefUrlsPlugin(options: PresignedUrlPluginOptions): Gra
           const FileVersionType = build.getTypeByName('FileVersion') as any;
           if (!FileVersionType) return fields;
 
+          // Attribute fields may be added after this hook runs, so `fields` alone
+          // cannot tell whether `<column>Url` is already some column's name.
+          const attributeFields = new Set(
+            Object.keys(pgCodec.attributes).map((attributeName) => (inflection as any).attribute({ attributeName, codec: pgCodec })),
+          );
+          const taken = (name: string) => !!fields[name] || attributeFields.has(name);
+
           const added: Record<string, unknown> = {};
           for (const [attributeName, attribute] of Object.entries(pgCodec.attributes as Record<string, any>)) {
             const kind = fileRefColumnKind(attribute.codec, domains);
@@ -304,7 +311,7 @@ export function createFileRefUrlsPlugin(options: PresignedUrlPluginOptions): Gra
             const base = (inflection as any).attribute({ attributeName, codec: pgCodec });
             const urlField = `${base}Url`;
             const versionsField = `${base}Versions`;
-            if (fields[urlField] || fields[versionsField]) {
+            if (taken(urlField) || taken(versionsField)) {
               log.warn(`${pgCodec.name}.${attributeName}: ${urlField}/${versionsField} already exist; not adding file URL fields`);
               continue;
             }

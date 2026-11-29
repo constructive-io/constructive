@@ -36,3 +36,16 @@ GRANT USAGE, SELECT ON SEQUENCE upload_columns.albums_id_seq TO administrator, a
 
 -- A column holding a list of uploads.
 ALTER TABLE upload_columns.albums ADD COLUMN papers public.upload[];
+
+-- An image column beside a column already named `<column>_url` (planning#2609):
+-- the attribute keeps `coverImageUrl`, the image column gets no URL fields.
+CREATE TABLE upload_columns.books (
+  id serial PRIMARY KEY,
+  cover_image_url text,
+  cover_image public.image
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON upload_columns.books TO administrator, authenticated, anonymous;
+GRANT USAGE, SELECT ON SEQUENCE upload_columns.books_id_seq TO administrator, authenticated, anonymous;
+
+INSERT INTO upload_columns.books (cover_image_url) VALUES ('https://example.com/cover.png');

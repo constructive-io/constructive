@@ -134,6 +134,12 @@ describe('file-reference column URLs', () => {
     if (teardown) await teardown();
   });
 
+  it('leaves an existing <column>_url column alone and adds no URL fields that would collide with it (planning#2609)', async () => {
+    const data = await ask(alice, `{ books { nodes { coverImageUrl coverImage } } __type(name: "Book") { fields { name } } }`);
+    expect(data.books.nodes).toEqual([{ coverImageUrl: 'https://example.com/cover.png', coverImage: null }]);
+    expect(data.__type.fields.map((f: { name: string }) => f.name)).not.toContain('coverImageVersions');
+  });
+
   it('gives the narrowest version covering the width, else the source', async () => {
     const id = await addFile('pick/photo.png');
     const small = version('derived/pick/photo.png/small-0a1b2c3d.webp', 'small', 320);
