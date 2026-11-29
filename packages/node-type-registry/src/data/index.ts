@@ -10,6 +10,7 @@ export { DataCompositeField } from './data-composite-field';
 export { DataDenormalized } from './data-denormalized';
 export { DataDirectOwner } from './data-direct-owner';
 export { DataEntityMembership } from './data-entity-membership';
+export { DataFileRef } from './data-file-ref';
 export { DataForceCurrentUser } from './data-force-current-user';
 export { DataGenerated } from './data-generated';
 export { DataHistory } from './data-history';

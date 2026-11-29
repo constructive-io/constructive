@@ -50,6 +50,28 @@ describe('the blueprint definition JSON Schema', () => {
     expect(errors(table({ policies: [{ ...TEAM, privileges: ['select', 'update'], with_check: check }] }))).toContain('/tables/0/policies/0/privileges/0 must match pattern "^[Uu][Pp][Dd][Aa][Tt][Ee]$"');
   });
 
+  test('a DataFileRef node binds a file column to a storage module and a bucket', () => {
+    const nodes = (...refs: Record<string, unknown>[]) => table({ nodes: refs.map((data) => ({ $type: 'DataFileRef', data })) });
+    expect(
+      errors(
+        nodes(
+          { field: 'logo', storage: { scope: 'org' }, bucket: 'org-files', is_public: false },
+          { field: 'contract', storage: { scope: 'properties' }, bucket: 'properties-files', is_public: false },
+          { field: 'attachment', storage: { scope: 'app' } },
+          { field: 'avatar', storage: { scope: 'app', key: 'vault' }, bucket_tags: ['images'], is_public: true, enforce_fk: false },
+          { field: 'photo' }
+        )
+      )
+    ).toEqual([]);
+    expect(errors(nodes({ storage: { scope: 'org' } }))).toContain('/tables/0/nodes/0/data must have required property \'field\'');
+  });
+
+  test('a DataStatusField default is a FieldDefault, as the backend reads it', () => {
+    const status = (data: Record<string, unknown>) => table({ nodes: [{ $type: 'DataStatusField', data }] });
+    expect(errors(status({ field_name: 'status', allowed_values: ['open', 'full'], is_required: false, default_value: { value: 'open' } }))).toEqual([]);
+    expect(errors(status({ field_name: 'status', default_value: 'open' }))).toContain('/tables/0/nodes/0/data/default_value must be object');
+  });
+
   test('a check constraint names one of the backend\'s check types', () => {
     expect(errors(table({ check_constraints: [{ $type: 'CheckOwnedRelation', name: 'x', data: { column: 'a' } }] }))).toContain(
       '/tables/0/check_constraints/0/$type must be equal to one of the allowed values'
