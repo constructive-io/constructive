@@ -80,3 +80,39 @@ describe('validateCustomKey', () => {
     expect(validateCustomKey('docs/versions/v1.versions.txt')).toBeNull();
   });
 });
+
+describe('validateCustomKey for site routes', () => {
+  it.each([
+    '.well-known/security.txt',
+    '.well-known/acme-challenge/x',
+    'docs/v1.2.html',
+  ])('accepts %s', (key) => {
+    expect(validateCustomKey(key, { siteRoute: true })).toBeNull();
+  });
+
+  it.each([
+    '.git/config',
+    'a/.env',
+    '.well-known/.env',
+    'a/.well-known/x',
+    '.well-known/./x',
+    '.well-known/../x',
+    '.well-known',
+    '.well-known/',
+    '.well-known//x',
+    '.well-known-extra/x',
+    '.well-known/%2e/x',
+  ])('rejects %s', (key) => {
+    expect(validateCustomKey(key, { siteRoute: true })).toMatch(/^INVALID_KEY:/);
+  });
+
+  it('counts the .well-known/ prefix toward the full key length', () => {
+    expect(validateCustomKey(`.well-known/${'a'.repeat(1012)}`, { siteRoute: true })).toBeNull();
+    expect(validateCustomKey(`.well-known/${'a'.repeat(1013)}`, { siteRoute: true })).toMatch(/INVALID_KEY_LENGTH/);
+  });
+
+  it('leaves generic custom keys unchanged', () => {
+    expect(validateCustomKey('.well-known/security.txt')).toMatch(/^INVALID_KEY:/);
+    expect(validateCustomKey('a/.env')).toBeNull();
+  });
+});

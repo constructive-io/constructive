@@ -153,3 +153,16 @@ describe('custom-key upload of changed bytes', () => {
     expect(queries).toHaveLength(1);
   });
 });
+
+describe('site route upload', () => {
+  it('records a root .well-known route without using it as the physical key', async () => {
+    const { txClient, queries } = fakeTx('a'.repeat(64));
+    const logicalKey = '.well-known/security.txt';
+    const result = await processSingleFile(options, txClient, storageConfig(), 'db', bucket, s3, {
+      contentHash: 'b'.repeat(64), contentType: 'text/plain', size: 16, filename: 'security.txt', key: logicalKey,
+    }, { release: false, checkOnly: false });
+
+    expect(result).toMatchObject({ key: NEW_KEY, logicalKey, uploadUrl: 'https://s3.example.com/put' });
+    expect(queries[1].values).toContain(logicalKey);
+  });
+});
