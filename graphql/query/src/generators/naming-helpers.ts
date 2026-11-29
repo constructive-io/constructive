@@ -7,7 +7,7 @@
  *
  * Back-ported from Dashboard's `packages/data/src/query-generator.ts`.
  */
-import { pluralize,toCamelCase, toConstantCase } from 'inflekt';
+import { pluralize,toCamelCase, toConstantCase, ucFirst } from 'inflekt';
 
 import type { Table } from '../types/schema';
 
@@ -143,12 +143,19 @@ export function toCreateInputTypeName(
   );
 }
 
-export function toUpdateInputTypeName(tableName: string): string {
-  return `Update${tableName}Input`;
+// PostGraphile names a mutation's input type after the mutation: updateParcelByCode takes UpdateParcelByCodeInput.
+export function toUpdateInputTypeName(
+  tableName: string,
+  table?: Table | null,
+): string {
+  return `${ucFirst(toUpdateMutationName(tableName, table))}Input`;
 }
 
-export function toDeleteInputTypeName(tableName: string): string {
-  return `Delete${tableName}Input`;
+export function toDeleteInputTypeName(
+  tableName: string,
+  table?: Table | null,
+): string {
+  return `${ucFirst(toDeleteMutationName(tableName, table))}Input`;
 }
 
 export function toFilterTypeName(
