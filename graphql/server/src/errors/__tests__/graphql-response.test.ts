@@ -25,6 +25,17 @@ describe('respondWithGraphQLError', () => {
     });
   });
 
+  it('carries the request id when one is given', () => {
+    const { res, json } = createMockResponse();
+
+    respondWithGraphQLError(res, errors.UNAUTHENTICATED(), { requestId: 'request-1' });
+
+    expect(json.mock.calls[0][0].errors[0].extensions).toMatchObject({
+      code: 'UNAUTHENTICATED',
+      requestId: 'request-1'
+    });
+  });
+
   it('responds 200 per the GraphQL-over-HTTP convention', () => {
     const { res } = createMockResponse();
 

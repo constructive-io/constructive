@@ -9,6 +9,7 @@ import type { ErrorRequestHandler, NextFunction, Request, Response } from 'expre
 import errorPage50x from '../errors/50x';
 import errorPage404Message from '../errors/404-message';
 import { isApiError } from '../errors/api-errors';
+import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithGraphQLError } from '../errors/graphql-response';
 
 const log = new Logger('error-handler');
@@ -26,6 +27,8 @@ interface ErrorResponse {
   message: string;
   logLevel: 'warn' | 'error';
   bodyError?: ConstructiveError;
+  /** The database could not be reached: answered as a retryable 503. */
+  unavailableError?: ConstructiveError;
 }
 
 interface BodyParserError extends Error {
@@ -78,8 +81,18 @@ const categorizeError = (err: Error): ErrorResponse => {
   if (bodyError) {
     return { statusCode: bodyError.http, code: bodyError.code, message: bodyError.message, logLevel: 'warn', bodyError };
   }
-  if (err.message?.includes('ECONNREFUSED') || err.message?.includes('connection terminated')) {
-    return { statusCode: 503, code: 'SERVICE_UNAVAILABLE', message: err.message, logLevel: 'error' };
+  // The database could not be reached, or dropped the connection. Nothing about
+  // the request has to change for a retry to succeed, so it is answered as a
+  // retryable 503 with the registered message, never the driver's text.
+  if (isDatabaseUnavailableError(err) || /ECONNREFUSED|connection terminated/i.test(err.message ?? '')) {
+    const unavailableError = errors.SERVICE_UNAVAILABLE();
+    return {
+      statusCode: unavailableError.http,
+      code: unavailableError.code,
+      message: unavailableError.message,
+      logLevel: 'warn',
+      unavailableError
+    };
   }
   if (err.message?.includes('timeout') || err.message?.includes('ETIMEDOUT')) {
     return { statusCode: 504, code: 'GATEWAY_TIMEOUT', message: err.message, logLevel: 'error' };
@@ -87,9 +100,16 @@ const categorizeError = (err: Error): ErrorResponse => {
   return { statusCode: 500, code: 'INTERNAL_ERROR', message: err.message, logLevel: 'error' };
 };
 
-const sendResponse = (req: Request, res: Response, { statusCode, code, message, bodyError }: ErrorResponse): void => {
+const sendResponse = (
+  req: Request,
+  res: Response,
+  { statusCode, code, message, bodyError, unavailableError }: ErrorResponse
+): void => {
+  if (unavailableError) res.set('Retry-After', String(DATABASE_RETRY_AFTER_SECONDS));
   if (bodyError && req.path === '/graphql') {
     respondWithGraphQLError(res, bodyError, { status: statusCode });
+  } else if (unavailableError && req.path === '/graphql') {
+    respondWithGraphQLError(res, unavailableError, { status: statusCode, requestId: req.requestId });
   } else if (wantsJson(req)) {
     res.status(statusCode).json({ error: { code, message, requestId: req.requestId } });
   } else {
@@ -98,7 +118,7 @@ const sendResponse = (req: Request, res: Response, { statusCode, code, message, 
 };
 
 const logError = (err: Error, req: Request, response: ErrorResponse): void => {
-  const { statusCode, code, message, logLevel: level, bodyError } = response;
+  const { statusCode, code, message, logLevel: level, bodyError, unavailableError } = response;
   const context = {
     requestId: req.requestId,
     path: req.path,
@@ -109,7 +129,18 @@ const logError = (err: Error, req: Request, response: ErrorResponse): void => {
     clientIp: req.clientIp,
   };
 
-  if (bodyError || isApiError(err)) {
+  if (unavailableError) {
+    // One line per request while the database is down. The driver's own text
+    // stays in the log; its stack would only repeat the driver's internals.
+    log[level]({
+      event: 'database_unavailable',
+      code,
+      statusCode,
+      cause: err.message,
+      causeCode: (err as Error & { code?: unknown }).code,
+      ...context
+    });
+  } else if (bodyError || isApiError(err)) {
     log[level]({ event: bodyError ? 'request_body_error' : 'api_error', code, statusCode, message, ...context });
   } else {
     log[level]({ event: 'unexpected_error', name: err.name, message: err.message, stack: err.stack, ...context });

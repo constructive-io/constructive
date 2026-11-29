@@ -290,7 +290,16 @@ describe('graphile handler build limits', () => {
     builds[0].fail(refused);
     await Promise.all(requests);
 
-    for (const { captured } of responses) expectRefused(captured, '30');
+    for (const { captured } of responses) {
+      expect(captured.status).toBe(503);
+      expect(captured.headers['Retry-After']).toBe('5');
+      expect(captured.body?.errors).toEqual([
+        {
+          message: 'The service is temporarily unavailable. Please retry in a moment.',
+          extensions: { code: 'SERVICE_UNAVAILABLE', class: 'public', http: 503, requestId: 'request-a' }
+        }
+      ]);
+    }
     // The waiter did not start a second build against the same database.
     expect(builds).toHaveLength(1);
     expect(next).not.toHaveBeenCalled();

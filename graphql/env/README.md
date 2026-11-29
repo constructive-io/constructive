@@ -100,8 +100,9 @@ A request whose API has no cached handler waits for a build slot. When the
 queue is full or the wait expires, the request is refused with HTTP 503, a
 `Retry-After` header (the queue wait in seconds, at most 60) and the
 `SCHEMA_BUILD_UNAVAILABLE` error code, so clients and load balancers can retry. A build that cannot reach the database is
-answered the same way. Invalid values fail option resolution with the variable
-name.
+answered like any other request the database cannot serve: HTTP 503,
+`Retry-After: 5` and the `SERVICE_UNAVAILABLE` error code. Invalid values fail
+option resolution with the variable name.
 
 ### Grafast Explain
 - `GRAPHILE_EXPLAIN` - Allow clients to request Grafast plan/SQL output via the `x-graphql-explain` header (off unless set)

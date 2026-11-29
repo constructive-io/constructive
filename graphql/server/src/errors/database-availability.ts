@@ -38,6 +38,14 @@ const UNAVAILABLE_MESSAGES = [
   'Client has encountered a connection error and is not queryable'
 ];
 
+/**
+ * Seconds a client is asked to wait (`Retry-After`) when the database could
+ * not be reached. A restarted or killed PostgreSQL accepted connections again
+ * within about four seconds in local tests; a longer failover is covered by
+ * the client retrying again.
+ */
+export const DATABASE_RETRY_AFTER_SECONDS = 5;
+
 /** How far to follow `cause` and `AggregateError` members. */
 const MAX_DEPTH = 5;
 
