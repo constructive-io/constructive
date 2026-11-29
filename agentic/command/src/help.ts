@@ -1,7 +1,7 @@
 import { alignColumns } from '@agentic-kit/harness';
 
-import { FlagDef, FlagKind, flagKind, FlagTable, isSecret, kebabCase, LAYER_FLAGS, orList } from './input';
-import type { CliConfig, CliManifest, CommandDefinition, CommandExample, CommandManifest, Effect, HelpTopic, JSONSchema, ReferenceSection } from './types';
+import { FlagDef, FlagKind, flagKind, FlagTable, kebabCase, LAYER_FLAGS, orList } from './input';
+import type { CliConfig, CliManifest, CommandDefinition, CommandManifest, Effect, HelpTopic, JSONSchema, ReferenceSection } from './types';
 
 /** What help and the manifest show of a command: its input and output as JSON Schema, made once from zod. */
 export interface Shown {
@@ -13,7 +13,7 @@ export interface Shown {
 export type ShownOf = (command: CommandDefinition) => Shown;
 
 /** What help shows of a flag: a FlagDef has it, and so does each property of an input schema in the manifest. */
-type ShownFlag = Pick<FlagDef, 'property' | 'flag' | 'schema' | 'kind' | 'required' | 'secret'>;
+type ShownFlag = Pick<FlagDef, 'property' | 'flag' | 'schema' | 'kind' | 'required'>;
 
 /** What tells the kinds of command apart, the same on a definition and on its manifest entry. */
 interface KindFacts {
@@ -37,8 +37,7 @@ function flagsOfSchema(schema: JSONSchema | undefined): ShownFlag[] {
     flag: kebabCase(property),
     schema: json,
     kind: flagKind(json),
-    required: required.has(property),
-    secret: isSecret(json)
+    required: required.has(property)
   }));
 }
 
@@ -86,7 +85,7 @@ function flagRow(def: ShownFlag, positionals: readonly string[]): [string, strin
   if (argument >= 0 && takesRest(def, positionals)) facts.push(argument === 0 ? 'or the arguments' : `or arguments ${argument + 1} and on`);
   else if (argument >= 0) facts.push(`or argument ${argument + 1}`);
   if (def.kind.kind === 'list') facts.push('repeatable');
-  if (def.schema.default !== undefined && !def.secret) facts.push(`default: ${JSON.stringify(def.schema.default)}`);
+  if (def.schema.default !== undefined) facts.push(`default: ${JSON.stringify(def.schema.default)}`);
   const description = [def.schema.description, facts.length ? `(${facts.join(', ')})` : ''].filter(Boolean).join(' ');
   const short = def.schema['x-short'];
   return [`${short ? `-${short}, ` : ''}--${def.flag}${placeholder(def.kind)}`, description];
@@ -122,34 +121,6 @@ const commandRows = (commands: CommandDefinition[]): string[] =>
   alignColumns(commands.map((command) => [command.name, command.summary, effectColumn(command)])).map((line) => `  ${line}`);
 
 const EFFECT_LEGEND = '"write" and "destructive" commands show a plan and ask first; "at once" commands change without one.';
-
-function redactExample(example: CommandExample, table: FlagTable): CommandExample {
-  let command = example.command;
-  for (const [spelling, def] of table.lookup) {
-    if (!def.secret) continue;
-    const escaped = spelling.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    command = command.replace(new RegExp(`(--${escaped})(=|\\s+)('[^']*'|"[^"]*"|\\S+)`, 'g'), '$1$2<secret>');
-  }
-  return { ...example, command };
-}
-
-/** A copy of the schema without the default or examples of any secret node. */
-function publicSchema(schema: JSONSchema | undefined): JSONSchema | undefined {
-  if (!schema) return undefined;
-  const copy: JSONSchema = { ...schema };
-  if (isSecret(schema)) {
-    delete copy.default;
-    delete copy.examples;
-  }
-  if (schema.properties) {
-    copy.properties = Object.fromEntries(Object.entries(schema.properties).map(([key, value]) => [key, publicSchema(value)]));
-  }
-  if (schema.items) copy.items = publicSchema(schema.items);
-  for (const keyword of ['anyOf', 'oneOf', 'allOf'] as const) {
-    if (schema[keyword]) copy[keyword] = schema[keyword].map(publicSchema);
-  }
-  return copy;
-}
 
 export function rootHelp(config: CliConfig, table: FlagTable): string {
   const lines = [`${config.name} ${config.version}`];
@@ -204,7 +175,7 @@ export function commandHelp(config: CliConfig, command: CommandDefinition, { tab
   lines.push('', `Global flags: ${config.name} --help`);
   if (command.examples?.length) {
     lines.push('', 'Examples:');
-    for (const example of command.examples.map((item) => redactExample(item, table))) {
+    for (const example of command.examples) {
       lines.push(`  ${example.command}`);
       if (example.description) lines.push(`      ${example.description}`);
     }
@@ -223,7 +194,7 @@ export function commandSchema(command: CommandDefinition, shown: Shown) {
     summary: command.summary,
     effect: command.effect,
     positionals: positionalsOf(command),
-    input: publicSchema(shown.input),
+    input: shown.input,
     output: shown.output
   };
 }
@@ -231,8 +202,8 @@ export function commandSchema(command: CommandDefinition, shown: Shown) {
 export function llmsIndex(config: CliConfig, shownOf: ShownOf): string {
   const lines = [`# ${config.name}`, ''];
   if (config.description) lines.push(config.description, '');
-  const passthrough = visible(config).filter((command) => 'passthrough' in command).map((command) => `\`${config.name} ${command.name}\``);
-  const own = passthrough.length ? ` (but ${orList(passthrough, 'and')}, which take their own flags and print their own output)` : '';
+  const ownOutput = visible(config).filter((command) => 'passthrough' in command || 'serve' in command).map((command) => `\`${config.name} ${command.name}\``);
+  const own = ownOutput.length ? ` (but ${orList(ownOutput, 'and')}, which print their own output)` : '';
   lines.push(
     `Version ${config.version}. Run \`${config.name} <command> --schema\` for the JSON Schema of a command's input, and of its output when it declares one, ` +
       `and \`${config.name} --llms --json\` for the full manifest. When stdout is not a terminal, a command${own} prints one JSON envelope: ` +
@@ -256,11 +227,11 @@ export function buildManifest(config: CliConfig, globals: JSONSchema | undefined
     version: config.version,
     description: config.description,
     notes: config.notes ?? [],
-    globals: publicSchema({
+    globals: {
       type: 'object',
       properties: { ...globals?.properties, ...LAYER_FLAGS.properties },
       ...(globals?.required?.length ? { required: globals.required } : {})
-    }),
+    },
     commands: visible(config).map((command) => {
       const shown = shownOf(command);
       return {
@@ -269,9 +240,9 @@ export function buildManifest(config: CliConfig, globals: JSONSchema | undefined
         description: command.description,
         effect: command.effect,
         positionals: positionalsOf(command),
-        input: publicSchema(shown.input),
+        input: shown.input,
         output: shown.output,
-        examples: (command.examples ?? []).map((example) => redactExample(example, shown.table)),
+        examples: command.examples ?? [],
         notes: command.notes ?? [],
         ...('passthrough' in command ? { passthrough: true as const } : {}),
         ...('immediate' in command ? { immediate: true as const } : {}),

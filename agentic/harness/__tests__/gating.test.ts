@@ -673,18 +673,17 @@ describe('the approval of one call', () => {
     }
   });
 
-  it('leaves out each part of the input the schema marks x-secret or x-delivery, and nothing else', () => {
+  it('leaves out each part of the input the schema marks x-delivery, and nothing else', () => {
     const schema = {
       type: 'object',
       properties: {
         name: { type: 'string' },
-        password: { type: 'string', 'x-secret': true },
         password_stdin: { type: 'boolean', 'x-delivery': true },
-        nested: { type: 'object', properties: { token: { type: 'string', 'x-secret': true }, size: { type: 'number' } } }
+        nested: { type: 'object', properties: { from_stdin: { type: 'boolean', 'x-delivery': true }, size: { type: 'number' } } }
       }
     };
     const idOf = (input: Record<string, unknown>) => approvalId({ action: 'login', input, schema, cwd: CWD, plan: plan('+ session') });
-    expect(idOf({ name: 'n', password: 'first-secret', password_stdin: true, nested: { token: 'a', size: 1 } })).toBe(idOf({ name: 'n', nested: { size: 1 } }));
+    expect(idOf({ name: 'n', password_stdin: true, nested: { from_stdin: true, size: 1 } })).toBe(idOf({ name: 'n', nested: { size: 1 } }));
     expect(idOf({ name: 'm' })).not.toBe(idOf({ name: 'n' }));
     expect(idOf({ name: 'n', nested: { size: 2 } })).not.toBe(idOf({ name: 'n', nested: { size: 1 } }));
   });

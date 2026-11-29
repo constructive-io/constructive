@@ -395,6 +395,24 @@ describe('a call a tool suggests', () => {
   });
 });
 
+describe('the inputs a binding requires', () => {
+  it('come from the input schema, so building the CLI runs no transform of a tool parameter', () => {
+    let made = 0;
+    const tagTool = defineHarnessTool({
+      name: 'tag_thing',
+      label: 'Tag thing',
+      description: 'Tag a thing.',
+      parameters: z.object({ name: z.string(), tag: z.string().optional().transform((tag) => tag ?? `tag-${++made}`) }),
+      effect: 'read',
+      async execute() {
+        return { content: [{ type: 'text', text: 'Tagged.' }], details: {} };
+      }
+    });
+    createCli({ name: 'demo', version: '1.0.0', commands: toCliCommands([toolCommand(tagTool, { name: 'thing tag' })], { gate }) });
+    expect(made).toBe(0);
+  });
+});
+
 describe('a tool bound to two commands', () => {
   const changeTool = defineHarnessTool({
     name: 'change_thing',

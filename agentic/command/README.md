@@ -18,31 +18,47 @@ createCli({
   version,
   globals: z.object({ context: z.string().optional().meta({ description: 'The backend context to use', 'x-carry': true }) }),
   commands
-}).run();
+})
+  .run()
+  .then((code) => {
+    process.exitCode = code;
+  });
 ```
 
 ## Five kinds of command
 
 - **A read** (`effect: 'read'`, `run(input, ctx)`): the layer runs it at once. `--dry-run` and `--yes` mean nothing to it, and it refuses `--approve`, since it has no plan.
-- **A change** (`effect: 'write' | 'destructive'`, `plan(input, ctx)` and `apply(input, planned, ctx)`): the layer calls `plan`, then decides from the run alone. Every plan has an id (`approvalId` of `@agentic-kit/harness`): a hash of the command, its input and global flags without their `x-secret` and `x-delivery` parts, the directory and the plan. `--dry-run` returns `{ applied: false, plan, planId }` with the same command and `--approve <id>` as the next step. `--approve <id>` applies the change only while the new plan has that id; otherwise it stops with `plan-changed`, exit 3 and the new plan. `--yes` or `-y` approves any plan, for a script that shows no plan to anyone. A terminal shows the plan and asks; a no is `cancelled`, exit 1. Anything else (no terminal, `--no-input`, `CI`) stops with `approval-required`, exit 3, the plan in `error.details.plan`, its id in `error.details.planId` and the `--approve <id>` step. `apply` runs only after one of those approvals. `--approve` goes with neither `--yes` nor `--dry-run`. `plan` returns `{ plan: ConfirmPrompt, needs?: string[], ...state }`: the layer prints only `plan`, and hands the whole value to `apply`, so a change applies exactly what was approved. `needs` are the flags that the run that applies the plan must add when it has no terminal (`--password-stdin` for a password that a terminal would ask for): on a run with no terminal, the layer adds them to the `--approve` step after `--dry-run` and after exit 3. Mark such an input `x-delivery`, so the step that adds it still applies the approved plan. A `plan` that throws stops the run with its error, under `--dry-run` too.
+- **A change** (`effect: 'write' | 'destructive'`, `plan(input, ctx)` and `apply(input, planned, ctx)`): the layer calls `plan`, then decides from the run alone. Every plan has an id (`approvalId` of `@agentic-kit/harness`): a hash of the command, its input and global flags without their `x-delivery` parts, the directory and the plan. `--dry-run` returns `{ applied: false, plan, planId }` with the same command and `--approve <id>` as the next step. `--approve <id>` applies the change only while the new plan has that id; otherwise it stops with `plan-changed`, exit 3 and the new plan. `--yes` or `-y` approves any plan, for a script that shows no plan to anyone. A terminal shows the plan and asks; a no is `cancelled`, exit 1. Anything else (no terminal, `--no-input`, `CI`) stops with `approval-required`, exit 3, the plan in `error.details.plan`, its id in `error.details.planId` and the `--approve <id>` step. `apply` runs only after one of those approvals. `--approve` goes with neither `--yes` nor `--dry-run`. `plan` returns `{ plan: ConfirmPrompt, needs?: string[], ...state }`: the layer prints only `plan`, and hands the whole value to `apply`, so a change applies exactly what was approved. `needs` are the flags that the run that applies the plan must add when it has no terminal (`--password-stdin` for a password that a terminal would ask for): on a run with no terminal, the layer adds them to the `--approve` step after `--dry-run` and after exit 3. Mark such an input `x-delivery`, so the step that adds it still applies the approved plan. A `plan` that throws stops the run with its error, under `--dry-run` too.
 - **A change that runs at once** (`effect: 'write'`, `immediate: true`, `run(input, ctx)`): a change the person makes to their own local session (sign in, sign out, choose a context), or one that only narrows access. It runs as it is, with no `--yes` and no prompt, and refuses `--dry-run` (`dry-run-unsupported`) and `--approve`. A CLI keeps the list of these short and fixed.
 - **A server** (`stdout: 'reserved'`, `serve(input, ctx)`): it speaks a protocol on stdin and stdout, and its client approves each change made through it, so the layer refuses `--dry-run` (`dry-run-unsupported`), and `--yes` and `--approve` (`invalid-input`). Its results, errors and warnings go to stderr. `effect` is the strongest effect its client can reach.
 - **A passthrough** (`passthrough(argv, ctx)`): it keeps its own flags, so it gets every word after the command path, parsed by `parseArgv`, and the layer reads none of them.
 
 `createCli` checks the kind of every command at start-up: a change with a `run` and no `immediate: true`, or without `plan` and `apply`, is a definition error, and only a write can run at once, so no change skips the approval by accident.
 
+Which approval flags each kind takes is one table, so every kind names every flag:
+
+| Kind | `--dry-run` | `--yes` | `--approve <id>` |
+| --- | --- | --- | --- |
+| read | means nothing | means nothing | refused |
+| change | shows the plan | approves any plan | applies that plan only |
+| at once | refused | means nothing | refused |
+| server | refused | refused | refused |
+| passthrough | its own flag | its own flag | its own flag |
+
+A run has two phases: it reads its input (flags, `--input`, stdin, prompts), then it runs the command. SIGINT in the first phase stops the run before the command starts; in the second it aborts `ctx.signal`, waits up to 2 s for the command to settle, and reports `interrupted`, exit 130, either way. A change interrupted while it was planned is never applied.
+
 ## The input
 
 - Each property of the zod object is a flag, in kebab-case, snake_case or camelCase. `--no-<flag>` sets a boolean to false. An unknown flag is `unknown-flag`, exit 2, with the nearest flags.
 - Values are coerced by the JSON Schema type of the property: string, number, integer, boolean and enum. A list of scalars takes a repeated flag or a JSON array. Anything else takes JSON text or `@path`. `--input <json|@path|->` gives the whole input, and flags override its keys.
 - `positionals` name the properties that the arguments fill, in order. When the last one is a list, it takes every argument left.
-- Missing required input is asked for on a terminal (an enum as a list, a boolean as a confirm, `x-secret` as a password), and is `missing-input`, exit 2, anywhere else. The layer never reads stdin for a run that cannot prompt.
-- The one null rule: `null` for an optional key reads as "not given" where the key's schema does not take null, at any depth. Then zod parses the input once. A failure is `invalid-input`, exit 2: it names the flag (or `--input`, or the argument) and the path in it, the nearest allowed key or enum value, and lists every issue in `error.details.issues`. It never quotes a value.
-- `.meta({ 'x-secret': true })` marks a secret: it is never echoed in an error, a next step, `ctx.invocation` or the manifest, and what a command writes (its data, its text and its errors) is searched for it. `.meta({ 'x-delivery': true })` marks an input that only says how a secret arrives, which an approval leaves out. `.meta({ 'x-carry': true })` on a global flag makes every next step repeat it.
+- Missing required input is asked for on a terminal (an enum as a list, a boolean as a confirm), and is `missing-input`, exit 2, anywhere else. The layer never reads stdin for a run that cannot prompt.
+- The one null rule: `null` for an optional key reads as "not given" where the key's schema does not take null, at any depth, in objects and in list items alike, with the union branch that applies. Then zod parses the input once. A failure is `invalid-input`, exit 2: it names the flag (or `--input`, or the argument) and the path in it, the nearest allowed key or enum value, and lists every issue in `error.details.issues`. It never quotes a value.
+- A secret is never a flag or an `--input` value: argv shows in the process list and in the shell history. A command reads it from stdin, behind a boolean flag marked `.meta({ 'x-delivery': true })`, as `--password-stdin` does; an approval leaves that flag out. `createCli` refuses a schema that marks anything `x-secret`. `.meta({ 'x-carry': true })` on a global flag makes every next step repeat it.
 
 ## Output and exit codes
 
-- On a terminal, text with a `Next:` block; otherwise, or with `--json`, one envelope: `{ "ok": true, "data", "meta": { "command", "next", "warnings" } }` or `{ "ok": false, "error": { "code", "message", "cause", "hint", "retryable", "details" }, "meta": { "command", "next" } }`. `--fields a,b.c` keeps only those paths of `data`.
+- On a terminal, text with a `Next:` block; otherwise, or with `--json`, one envelope: `{ "ok": true, "data", "meta": { "command", "next", "warnings" } }` or `{ "ok": false, "error": { "code", "message", "cause", "hint", "retryable", "details" }, "meta": { "command", "next" } }`. `--fields a,b.c` keeps only those paths of `data`; a path that matches nothing fails a read (exit 2) and warns after a change, also when its parent is kept whole beside it.
 - Exit codes (`ExitCode`): 0 done, 1 failed, 2 usage, 3 approval required, 4 sign in first, 130 interrupted. A `CliError` keeps its own exit code, also across two copies of the package (`isCliError`).
 - `--help` and `-h`, `<command> --schema` (`{ name, summary, effect, positionals, input, output }`), `--llms` and `--llms --json` come from the registry.
 - A next step is `{ command, argv, placeholders?, why }`: `ctx.next(words, why)`, `ctx.nextFor(command, input, why)` and `ctx.followUp(flags, { why, drop, command })` build them.

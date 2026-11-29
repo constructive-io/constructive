@@ -38,7 +38,6 @@ export interface FlagDef {
   check: z.ZodType;
   kind: FlagKind;
   scope: FlagScope;
-  secret: boolean;
   required: boolean;
 }
 
@@ -104,7 +103,7 @@ export interface LayerFlags {
 
 const builtByLayer = new WeakSet<object>();
 
-/** An error whose text the layer wrote, so it never holds a secret and is never searched for one. */
+/** An error the layer wrote itself, as opposed to one a command threw. */
 export function layerError(init: CliErrorInit<CommandErrorCode>): CliError<CommandErrorCode> {
   const error = new CliError(init);
   builtByLayer.add(error);
@@ -202,6 +201,27 @@ export interface FlagSource {
   json?: JSONSchema;
 }
 
+/** The path of the first node under `schema` marked x-secret, or undefined. */
+function secretMark(schema: JSONSchema | undefined, path: string): string | undefined {
+  if (!isPlainObject(schema)) return undefined;
+  if (schema['x-secret'] !== undefined) return path;
+  const additional = typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined;
+  const branches = [...(schema.anyOf ?? []), ...(schema.oneOf ?? []), ...(schema.allOf ?? [])];
+  const slots = Array.isArray(schema.prefixItems) ? (schema.prefixItems as JSONSchema[]) : [];
+  const children: Array<[string, JSONSchema | undefined]> = [
+    ...Object.entries(schema.properties ?? {}).map(([key, child]): [string, JSONSchema] => [`${path}.${key}`, child]),
+    ...slots.map((slot, index): [string, JSONSchema] => [`${path}[${index}]`, slot]),
+    [`${path}[]`, schema.items],
+    [`${path}.*`, additional],
+    ...branches.map((branch): [string, JSONSchema] => [path, branch])
+  ];
+  for (const [childPath, child] of children) {
+    const found = secretMark(child, childPath);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /** Throws a plain Error on a definition mistake: these are bugs in the CLI, not in the user's argv. */
 export function buildFlagTable(owner: string, sources: FlagSource[]): FlagTable {
   const flags: FlagDef[] = [];
@@ -217,6 +237,13 @@ export function buildFlagTable(owner: string, sources: FlagSource[]): FlagTable 
       if (words(property).length === 0) {
         throw new Error(`${owner}: the property "${property}" has no letters or digits to spell a flag with. Rename it.`);
       }
+      const marked = secretMark(propertySchema, property);
+      if (marked) {
+        throw new Error(
+          `${owner}: "${marked}" is marked x-secret, but a secret is never a flag or an --input value: argv shows in the process list and in the shell history. ` +
+            'Read the secret from stdin behind a boolean flag marked x-delivery, as --password-stdin does, and remove the x-secret mark.'
+        );
+      }
       const def: FlagDef = {
         property,
         flag: kebabCase(property),
@@ -224,7 +251,6 @@ export function buildFlagTable(owner: string, sources: FlagSource[]): FlagTable 
         check: schema.shape[property] as z.ZodType,
         kind: flagKind(propertySchema),
         scope,
-        secret: isSecret(propertySchema),
         required: required.has(property)
       };
       for (const spelling of spellings(property)) {
@@ -262,9 +288,6 @@ function flagNamed(name: string, table: FlagTable): { def: FlagDef; negated: boo
   const negated = name.startsWith('no-') ? table.lookup.get(name.slice(3)) : undefined;
   return negated?.kind.kind === 'boolean' ? { def: negated, negated: true } : undefined;
 }
-
-const isKnownFlag = (word: string, table: FlagTable): boolean =>
-  word.startsWith('--') && flagNamed(word.slice(2).split('=')[0], table) !== undefined;
 
 /** `breaks`: the indexes of words that did not follow the word before them in the typed argv (a command word sat between). */
 export function tokenize(argv: readonly string[], table: FlagTable, breaks: ReadonlySet<number> = new Set()): Token[] {
@@ -304,9 +327,7 @@ export function tokenize(argv: readonly string[], table: FlagTable, breaks: Read
         tokens.push({ kind: 'flag', def, value: inline ?? true, index, valueIndex: inlineIndex });
       }
     } else if (def) {
-      // A secret may start with --, so after a secret flag only a known flag or the separator means "no value".
-      const nextIsValue = next !== undefined && (!next.startsWith('--') || (def.secret && next !== '--' && !isKnownFlag(next, table)));
-      if (inline === undefined && nextIsValue) {
+      if (inline === undefined && next !== undefined && !next.startsWith('--')) {
         tokens.push({ kind: 'flag', def, value: next, index, valueIndex: index + 1 });
         index++;
       } else {
@@ -331,23 +352,22 @@ export function requestedFormat(tokens: Token[]): 'text' | 'json' | undefined {
   return format;
 }
 
-const shown = (secret: boolean, raw: string): string => (secret ? '' : `, got ${JSON.stringify(raw)}`);
+const shown = (raw: string): string => `, got ${JSON.stringify(raw)}`;
 
 const DECIMAL = /^-?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 const INTEGER_LITERAL = /^-?\d+$/;
 
-/** `secret` says whether the raw value may be quoted back in an error. */
-function coerceScalar(def: FlagDef, kind: ScalarKind, raw: string, label: string, secret: boolean): unknown {
+function coerceScalar(def: FlagDef, kind: ScalarKind, raw: string, label: string): unknown {
   switch (kind.kind) {
   case 'boolean':
     if (raw === 'true' || raw === 'false') return raw === 'true';
-    throw invalidInput(`${label} takes true or false${shown(secret, raw)}.`, `Pass ${label} alone for true, or --no-${def.flag} for false.`, label);
+    throw invalidInput(`${label} takes true or false${shown(raw)}.`, `Pass ${label} alone for true, or --no-${def.flag} for false.`, label);
   case 'enum': {
     const index = kind.values.findIndex((value) => String(value) === raw);
     if (index !== -1) return kind.values[index];
-    const near = secret ? [] : closest(raw, kind.values.map(String));
+    const near = closest(raw, kind.values.map(String));
     throw invalidInput(
-      `${label} must be one of ${kind.values.map(String).join(', ')}${shown(secret, raw)}.`,
+      `${label} must be one of ${kind.values.map(String).join(', ')}${shown(raw)}.`,
       near.length ? `Did you mean ${orList(near.map((value) => `"${value}"`))}?` : 'Pass one of the listed values.',
       label
     );
@@ -357,12 +377,12 @@ function coerceScalar(def: FlagDef, kind: ScalarKind, raw: string, label: string
     const value = Number(raw);
     const expected = kind.type === 'integer' ? 'an integer' : 'a number';
     if (!DECIMAL.test(raw) || !Number.isFinite(value) || (kind.type === 'integer' && !Number.isInteger(value))) {
-      throw invalidInput(`${label} must be ${expected} in decimal notation${shown(secret, raw)}.`, `Pass ${label} as ${expected}, for example 42.`, label);
+      throw invalidInput(`${label} must be ${expected} in decimal notation${shown(raw)}.`, `Pass ${label} as ${expected}, for example 42.`, label);
     }
     // Past 2^53 an integer silently changes value, so it is refused rather than rounded.
     if ((kind.type === 'integer' || INTEGER_LITERAL.test(raw)) && !Number.isSafeInteger(value)) {
       throw invalidInput(
-        `${label} is outside the safe integer range of ±${Number.MAX_SAFE_INTEGER}${shown(secret, raw)}.`,
+        `${label} is outside the safe integer range of ±${Number.MAX_SAFE_INTEGER}${shown(raw)}.`,
         'Pass a smaller value, or pass it as a string if the schema takes one.',
         label
       );
@@ -387,7 +407,7 @@ function parseJson(text: string, label: string): unknown {
   try {
     return JSON.parse(text);
   } catch (error) {
-    // The engine's message can quote the input, and the input may hold a secret, so only the position is kept.
+    // The engine's message can quote the input at length, so only the position is kept.
     const position = /position (\d+)/.exec((error as Error).message)?.[1];
     throw invalidInput(
       `${label} is not valid JSON${position ? ` (the error is at character ${position})` : ''}.`,
@@ -405,7 +425,7 @@ export function coerceFlag(def: FlagDef, raws: RawValue[], label: string, cwd: s
   }
   if (kind.kind === 'boolean') {
     const [raw] = raws;
-    return typeof raw === 'boolean' ? raw : coerceScalar(def, kind, raw, label, def.secret);
+    return typeof raw === 'boolean' ? raw : coerceScalar(def, kind, raw, label);
   }
   if (raws.some((raw) => typeof raw !== 'string')) {
     throw invalidInput(`${label} needs a value.`, `Pass it as ${label} <value> or ${label}=<value>.`, label);
@@ -414,11 +434,10 @@ export function coerceFlag(def: FlagDef, raws: RawValue[], label: string, cwd: s
   switch (kind.kind) {
   case 'scalar':
   case 'enum':
-    return coerceScalar(def, kind, values[0], label, def.secret);
+    return coerceScalar(def, kind, values[0], label);
   case 'list': {
-    const secret = def.secret || isSecret(def.schema.items);
     return values.flatMap((raw) => {
-      if (!raw.trimStart().startsWith('[')) return [coerceScalar(def, kind.item, raw, label, secret)];
+      if (!raw.trimStart().startsWith('[')) return [coerceScalar(def, kind.item, raw, label)];
       const parsed = parseJson(raw, label);
       if (!Array.isArray(parsed)) throw invalidInput(`${label} is not valid: a JSON value of it must be an array.`, `Pass ${label} once per item, or one JSON array.`, label);
       return parsed;
@@ -488,23 +507,27 @@ function acceptsNull(schema: JSONSchema | undefined): boolean {
 const isAbsentNull = (value: unknown, schema: JSONSchema | undefined, required: boolean): boolean =>
   value === null && !required && schema !== undefined && !acceptsNull(schema);
 
-/** `schema` and the object schemas of its union branches (anyOf, oneOf, allOf), nested ones included. */
-function objectBranches(schema: JSONSchema): JSONSchema[] {
+/** `schema` and the schemas of its union branches (anyOf, oneOf, allOf), nested ones included. */
+function branchesOf(schema: JSONSchema): JSONSchema[] {
   const branches = [schema.anyOf, schema.oneOf, schema.allOf].flatMap((list) => (Array.isArray(list) ? list.filter(isPlainObject) : []));
-  return [schema, ...branches.flatMap(objectBranches)];
+  return [schema, ...branches.flatMap(branchesOf)];
 }
 
 /**
- * `value` with each null that means "not given" removed, in nested objects and list items. A key is looked up in the
- * object's properties and in those of its union branches; a null stays when any branch requires the key or takes null.
+ * `value` with each null that means "not given" removed, in nested objects and list items. The schema that applies
+ * is looked up the same way for both: in the schema and in its union branches. A key's null stays when any branch
+ * that applies requires the key or takes null.
  */
 function withoutAbsentNulls(value: unknown, schema: JSONSchema | undefined): unknown {
   if (!isPlainObject(schema)) return value;
-  if (Array.isArray(value)) return schema.items ? value.map((item) => withoutAbsentNulls(item, schema.items)) : value;
+  if (Array.isArray(value)) {
+    const items = branchesOf(schema).find((branch) => isPlainObject(branch.items))?.items;
+    return items ? value.map((item) => withoutAbsentNulls(item, items)) : value;
+  }
   if (!isPlainObject(value)) return value;
   // A branch whose constant keys (a discriminator) disagree with the value is not the one that applies.
   const record = value;
-  const branches = objectBranches(schema).filter((branch) =>
+  const branches = branchesOf(schema).filter((branch) =>
     Object.entries(branch.properties ?? {}).every(([key, child]) => !isPlainObject(child) || !('const' in child) || !(key in record) || record[key] === child.const)
   );
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]): Array<[string, unknown]> => {
@@ -521,31 +544,15 @@ function withoutAbsentNulls(value: unknown, schema: JSONSchema | undefined): unk
 const pathText = (path: readonly PropertyKey[]): string =>
   path.reduce<string>((text, key) => (typeof key === 'number' ? `${text}[${key}]` : text ? `${text}.${String(key)}` : String(key)), '');
 
-/** The JSON Schema at `path` under `schema`, through properties, items and additionalProperties, and whether a node on the way is secret. */
-function schemaAt(schema: JSONSchema | undefined, path: readonly PropertyKey[]): { node: JSONSchema | undefined; secret: boolean } {
+/** The JSON Schema at `path` under `schema`, through properties, items and additionalProperties. */
+function schemaAt(schema: JSONSchema | undefined, path: readonly PropertyKey[]): JSONSchema | undefined {
   let node = schema;
-  let secret = isSecret(node);
   for (const key of path) {
-    if (!isPlainObject(node)) return { node: undefined, secret };
+    if (!isPlainObject(node)) return undefined;
     const additional = typeof node.additionalProperties === 'object' ? node.additionalProperties : undefined;
     node = typeof key === 'number' ? node.items : own(node.properties, String(key)) ?? additional;
-    secret ||= isSecret(node);
   }
-  return { node, secret };
-}
-
-/** How many keys of `path` lead to its first secret node (the whole path when none is secret). */
-function secretDepth(schema: JSONSchema | undefined, path: readonly PropertyKey[]): number {
-  let node = schema;
-  if (isSecret(node)) return 0;
-  for (let depth = 0; depth < path.length; depth++) {
-    if (!isPlainObject(node)) return path.length;
-    const key = path[depth];
-    const additional = typeof node.additionalProperties === 'object' ? node.additionalProperties : undefined;
-    node = typeof key === 'number' ? node.items : own(node.properties, String(key)) ?? additional;
-    if (isSecret(node)) return depth + 1;
-  }
-  return path.length;
+  return node;
 }
 
 function valueAt(value: unknown, path: readonly PropertyKey[]): unknown {
@@ -572,12 +579,10 @@ interface Problem {
 
 /**
  * A zod issue in words: where (`display` writes a path as the reader names it), what, and the nearest allowed key or
- * enum value when one is close. It never quotes the value, and inside a secret node it names no key and no value at all.
+ * enum value when one is close. It never quotes the value.
  */
 function problemOf(issue: z.core.$ZodIssue, value: unknown, schema: JSONSchema, display: (path: readonly PropertyKey[]) => string): Problem {
-  const { node, secret } = schemaAt(schema, issue.path);
-  // Under a secret node the path stops at that node: the keys inside a secret value can be secret too.
-  if (secret) return { at: display(issue.path.slice(0, secretDepth(schema, issue.path))), message: 'a value under it does not match its schema' };
+  const node = schemaAt(schema, issue.path);
   const at = display(issue.path);
   switch (issue.code) {
   case 'unrecognized_keys': {
@@ -726,8 +731,6 @@ export async function readInput(request: InputRequest): Promise<{ values: Record
   return { values, labels, missing };
 }
 
-export const REDACTED = '***';
-const MIN_SEARCH_LENGTH = 8;
 const SHELL_SAFE = /^[\w@%+=:,./-]+$/;
 
 // A leading = is quoted too: zsh (the macOS default shell) expands `=name` to the path of a command `name`.
@@ -747,120 +750,6 @@ export function nextStep(cliName: string, words: readonly NextWord[], why: strin
   return placeholders.length ? { command, argv, placeholders, why } : { command, argv, why };
 }
 
-function containsSecret(schema: JSONSchema | undefined): boolean {
-  if (!isPlainObject(schema)) return false;
-  if (schema['x-secret'] === true) return true;
-  const additional = typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined;
-  const children = [...Object.values(schema.properties ?? {}), schema.items, additional, ...(schema.anyOf ?? []), ...(schema.oneOf ?? []), ...(schema.allOf ?? [])];
-  return children.some(containsSecret);
-}
-
-/** A node is secret when it is marked, or when it is a union with a secret in any branch (the branch a value took is unknown). */
-export function isSecret(schema: JSONSchema | undefined): boolean {
-  if (!isPlainObject(schema)) return false;
-  return schema['x-secret'] === true || [schema.anyOf, schema.oneOf, schema.allOf].some((branches) => branches?.some(containsSecret) ?? false);
-}
-
-function collectLeaves(value: unknown, into: string[]): void {
-  if (typeof value === 'string') into.push(value);
-  else if (typeof value === 'number') into.push(String(value));
-  else if (Array.isArray(value)) value.forEach((item) => collectLeaves(item, into));
-  else if (isPlainObject(value)) Object.values(value).forEach((item) => collectLeaves(item, into));
-}
-
-export interface SplitSecrets {
-  /** The value with every x-secret node replaced by ***. */
-  redacted: unknown;
-  /** Every string and number under an x-secret node. */
-  secrets: string[];
-  found: boolean;
-}
-
-/** The one walk of a value with its schema that decides what is secret. Nothing else adds to `secrets`. */
-export function splitSecrets(value: unknown, schema: JSONSchema | undefined): SplitSecrets {
-  const secrets: string[] = [];
-  let found = false;
-  const walk = (node: unknown, nodeSchema: JSONSchema | undefined): unknown => {
-    if (node === undefined || !nodeSchema) return node;
-    if (isSecret(nodeSchema)) {
-      found = true;
-      collectLeaves(node, secrets);
-      return REDACTED;
-    }
-    if (Array.isArray(node)) return node.map((item) => walk(item, nodeSchema.items));
-    if (!isPlainObject(node)) return node;
-    const additional = typeof nodeSchema.additionalProperties === 'object' ? nodeSchema.additionalProperties : undefined;
-    return Object.fromEntries(Object.entries(node).map(([key, item]) => [key, walk(item, own(nodeSchema.properties, key) ?? additional)]));
-  };
-  const redacted = walk(value, schema);
-  return { redacted, secrets, found };
-}
-
-/**
- * Patterns for text the layer did not write, such as a message a command throws: each secret of 8 or more
- * characters, raw, JSON-escaped and shell-quoted, longest first. A shorter secret would match ordinary words.
- */
-export function searchPatterns(secrets: string[]): string[] {
-  const patterns = new Set<string>();
-  for (const secret of secrets) {
-    if (secret.length < MIN_SEARCH_LENGTH) continue;
-    patterns.add(secret);
-    patterns.add(JSON.stringify(secret).slice(1, -1));
-    patterns.add(shellQuote(secret));
-  }
-  return [...patterns].sort((a, b) => b.length - a.length);
-}
-
-export const redactText = (text: string, patterns: string[]): string =>
-  patterns.reduce((result, pattern) => result.split(pattern).join(REDACTED), text);
-
-/** JSON text with its secret nodes as ***; text that does not parse is *** whole when the schema holds a secret. */
-/**
- * `input` with each top-level key of the --input text that --input accepts under another spelling (`apiKey` for
- * `api_key`) added under that spelling, so the redaction finds every key the parse maps to a secret.
- */
-function inputSchemaForText(text: string, input: JSONSchema | undefined, table: FlagTable): JSONSchema | undefined {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return input;
-  }
-  if (!isPlainObject(parsed) || !isPlainObject(input)) return input;
-  const properties: Record<string, JSONSchema> = { ...input.properties };
-  for (const key of Object.keys(parsed)) {
-    const def = table.lookup.get(key);
-    const schema = def && def.scope === 'input' ? own(input.properties, def.property) : undefined;
-    if (schema && !own(properties, key)) properties[key] = schema;
-  }
-  return { ...input, properties };
-}
-
-function redactJsonText(text: string, schema: JSONSchema | undefined): string {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return containsSecret(schema) ? REDACTED : text;
-  }
-  const split = splitSecrets(parsed, schema);
-  return split.found ? JSON.stringify(split.redacted) : text;
-}
-
-/** One argv word that holds a value of `def`, with its secrets replaced where they sit. */
-function redactWord(word: string, def: FlagDef): string {
-  if (def.secret) return REDACTED;
-  switch (def.kind.kind) {
-  case 'list':
-    if (word.trimStart().startsWith('[')) return redactJsonText(word, def.schema);
-    return isSecret(def.schema.items) ? REDACTED : word;
-  case 'json':
-    return word.startsWith('@') ? word : redactJsonText(word, def.schema);
-  default:
-    return word;
-  }
-}
-
 /** Builds a next step of one run: the CLI name, the run's carried flags but those named in `drop`, then `words`. */
 export type StepBuilder = (words: readonly NextWord[], why: string, options?: StepOptions) => NextStep;
 
@@ -875,8 +764,8 @@ const isCarried = (def: FlagDef): boolean => def.scope !== 'input' && def.schema
 
 /**
  * The step builder of one run. It repeats each flag of the run marked x-carry right after the CLI name, in argv
- * order, as typed, with a secret value as a placeholder named after its flag; a step leaves out the carried flags
- * named in `drop`. `table` is the one the run was parsed with, and `argvIndex` maps a token index back to argv.
+ * order, as typed; a step leaves out the carried flags named in `drop`. `table` is the one the run was parsed with,
+ * and `argvIndex` maps a token index back to argv.
  */
 export function stepBuilder(
   cliName: string,
@@ -889,11 +778,8 @@ export function stepBuilder(
     if (token.kind !== 'flag' || !isCarried(token.def)) return [];
     const at = argvIndex(token.index);
     const valueAt = token.valueIndex === undefined ? undefined : argvIndex(token.valueIndex);
-    const secret = typeof token.value === 'string' && redactWord(token.value, token.def) !== token.value;
-    const placeholder = { placeholder: token.def.flag };
-    if (valueAt === undefined) return [{ def: token.def, words: [argv[at]] }];
-    if (valueAt === at) return [{ def: token.def, words: secret ? [argv[at].slice(0, argv[at].indexOf('=')), placeholder] : [argv[at]] }];
-    return [{ def: token.def, words: [argv[at], secret ? placeholder : argv[valueAt]] }];
+    if (valueAt === undefined || valueAt === at) return [{ def: token.def, words: [argv[at]] }];
+    return [{ def: token.def, words: [argv[at], argv[valueAt]] }];
   });
   // A one-value flag given twice failed this run; repeating both values would fail the step too, and keeping one
   // would choose for the person. The step names the flag once, with a placeholder for the value they choose.
@@ -921,9 +807,8 @@ export interface CommandLine {
 }
 
 /**
- * The command line as given, secrets as *** and words shell-quoted where needed, plus next steps built from it.
- * `tokens` come from the argv without the command path, whose argv indexes are `path`; `argvIndex` maps a token
- * index back to argv. `input` is the command's input JSON Schema, for the secrets of --input.
+ * The command line as given, words shell-quoted where needed, plus next steps built from it. `tokens` come from the
+ * argv without the command path, whose argv indexes are `path`; `argvIndex` maps a token index back to argv.
  */
 export function commandLine(
   cliName: string,
@@ -932,48 +817,20 @@ export function commandLine(
   path: readonly number[],
   argvIndex: (tokenIndex: number) => number,
   tokens: Token[],
-  positionals: readonly string[],
-  input: JSONSchema | undefined,
   table: FlagTable
 ): CommandLine {
   const words = [...argv];
   const flagWords: Array<{ def: FlagDef; at: number[] }> = [];
-  // A redacted word, by argv index: the placeholder a follow-up shows, and the flag spelling of an inline `--x=v`.
-  const secrets = new Map<number, { placeholder: string; inlineFlag?: string }>();
   let separator: number | undefined;
-  let slot = 0;
   for (const token of tokens) {
     if (token.kind === 'separator') {
       separator = argvIndex(token.index);
-    } else if (token.kind === 'positional') {
-      const def = positionalAt(positionals, table, slot++);
-      const at = argvIndex(token.index);
-      if (!def) continue;
-      const value = redactWord(token.value, def);
-      if (value === token.value) continue;
-      words[at] = value;
-      secrets.set(at, { placeholder: def.flag });
     } else if (token.kind === 'flag') {
       const at = argvIndex(token.index);
       const valueAt = token.valueIndex === undefined ? undefined : argvIndex(token.valueIndex);
       flagWords.push({ def: token.def, at: valueAt === undefined || valueAt === at ? [at] : [at, valueAt] });
-      if (valueAt === undefined || typeof token.value !== 'string') continue;
-      const isInput = token.def.scope === 'layer' && token.def.property === 'input';
-      const keep = isInput && (token.value === '-' || token.value.startsWith('@'));
-      const value = keep ? token.value : isInput ? redactJsonText(token.value, inputSchemaForText(token.value, input, table)) : redactWord(token.value, token.def);
-      if (value === token.value) continue;
-      const inline = valueAt === at;
-      const flagText = inline ? words[at].slice(0, words[at].indexOf('=')) : undefined;
-      words[valueAt] = inline ? `${flagText}=${value}` : value;
-      secrets.set(valueAt, { placeholder: token.def.flag, inlineFlag: flagText });
     }
   }
-  // One argv word as a next step shows it: a redacted secret is a placeholder, and an inline `--x=secret` two words.
-  const stepWords = (index: number): NextWord[] => {
-    const secret = secrets.get(index);
-    if (!secret) return [words[index]];
-    return secret.inlineFlag ? [secret.inlineFlag, { placeholder: secret.placeholder }] : [{ placeholder: secret.placeholder }];
-  };
   return {
     invocation: quoteCommand(cliName, words),
     followUp(flags, { why, drop = [], command: newPath }) {
@@ -993,7 +850,7 @@ export function commandLine(
           else if (index === path[0]) out.push(...newPath.split(' '));
           continue;
         }
-        out.push(...stepWords(index));
+        out.push(words[index]);
       }
       return nextStep(cliName, out, why);
     }
@@ -1031,8 +888,8 @@ const flagWordsOf = (def: FlagDef, word: string): string[] =>
  * The words after a command path that make the parser read `input` back: positionals as bare words in their
  * declared order while each can stand alone, then flags in the order of `input`. A list is repeated flags unless an
  * item would read as JSON (or it is empty), and then one JSON word. A value that no flag can carry (null for a
- * scalar flag) goes into one --input word, which the parser reads before the flags. A secret or a
- * `{ placeholder }` value becomes a placeholder word. Throws for a key or a value the command's schema refuses.
+ * scalar flag) goes into one --input word, which the parser reads before the flags. A `{ placeholder }` value
+ * becomes a placeholder word. Throws for a key or a value the command's schema refuses.
  */
 export function inputWords(positionals: readonly string[], table: FlagTable, input: Record<string, unknown>, usage: string): NextWord[] {
   const inputs = table.flags.filter((def) => def.scope === 'input');
@@ -1051,25 +908,18 @@ export function inputWords(positionals: readonly string[], table: FlagTable, inp
     }
     if (isAbsentNull(raw, def.schema, def.required)) continue;
     const value = withoutAbsentNulls(raw, def.schema);
-    const problem = def.secret ? undefined : checkOne(def, value);
+    const problem = checkOne(def, value);
     if (problem) throw new Error(`nextFor cannot pass the input to "${usage}": ${problem}`);
     defs.set(key, def);
     entries.push([key, value]);
   }
-  const placeholderFor = (def: FlagDef, value: unknown): NextWord | undefined => {
-    if (isPlaceholder(value)) return value;
-    if (def.secret || ((def.kind.kind === 'json' || def.kind.kind === 'list') && splitSecrets(value, def.schema).found)) {
-      return { placeholder: def.flag };
-    }
-    return undefined;
-  };
 
   const words: NextWord[] = [];
   const asPositional = new Set<string>();
   for (const name of positionals) {
     if (!defs.has(name)) break;
     const value = entries.find(([key]) => key === name)[1];
-    const placeholder = placeholderFor(defs.get(name), value);
+    const placeholder = isPlaceholder(value) ? value : undefined;
     const word = placeholder ? undefined : valueWord(defs.get(name), value);
     if (!placeholder && (word === undefined || !standsAlone(word))) break;
     words.push(placeholder ?? word);
@@ -1080,9 +930,8 @@ export function inputWords(positionals: readonly string[], table: FlagTable, inp
   for (const [key, value] of entries) {
     if (asPositional.has(key)) continue;
     const def = defs.get(key);
-    const placeholder = placeholderFor(def, value);
-    if (placeholder) {
-      words.push(flagName(def.property), placeholder);
+    if (isPlaceholder(value)) {
+      words.push(flagName(def.property), value);
     } else if (value === null && def.kind.kind !== 'json') {
       inputOnly[key] = value;
     } else if (def.kind.kind === 'boolean') {
@@ -1116,7 +965,7 @@ function questionFor(def: FlagDef, cwd: string): Question {
         return { success: false, reason: (error as Error).message };
       }
     };
-    return def.secret ? { ...base, type: 'password', validate } : { ...base, type: 'text', validate };
+    return { ...base, type: 'text', validate };
   }
   }
 }

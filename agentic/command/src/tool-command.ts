@@ -15,6 +15,7 @@ import {
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 
+import { jsonSchemaOf } from './input';
 import {
   type ChangeCommand,
   CliError,
@@ -99,9 +100,8 @@ const inputOf = (options: ToolCommandOptions<any, any, any>, tool: AnyHarnessToo
 
 const propertiesOf = (schema: InputSchema): string[] => Object.keys(schema.shape);
 
-/** The properties whose schema takes no undefined: not optional, and with no default. */
-const requiredOf = (schema: InputSchema): string[] =>
-  Object.entries(schema.shape).filter(([, property]) => !(property as z.ZodType).safeParse(undefined).success).map(([key]) => key);
+/** The properties the input JSON Schema requires, as the flag table reads them; no value is parsed, so no transform runs. */
+const requiredOf = (schema: InputSchema): string[] => [...(jsonSchemaOf(schema, 'input').required ?? [])];
 
 const pathText = (path: readonly PropertyKey[]): string =>
   path.reduce<string>((text, key) => (typeof key === 'number' ? `${text}[${key}]` : text ? `${text}.${String(key)}` : String(key)), '');

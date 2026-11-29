@@ -21,8 +21,6 @@ export interface JSONSchema {
   anyOf?: JSONSchema[];
   oneOf?: JSONSchema[];
   allOf?: JSONSchema[];
-  /** Set with `.meta({ 'x-secret': true })`: the value is never echoed. */
-  'x-secret'?: boolean;
   /**
    * Set with `.meta({ 'x-delivery': true })` on an input that only says how a secret arrives, such as
    * `password_stdin`: an approval of a plan leaves it out, so the step that adds it still applies that plan.
@@ -73,19 +71,19 @@ export interface CommandExample {
 
 export interface CommandContext {
   cliName: string;
-  /** The command line as given, shell-quoted, with each secret value as ***. For display. */
+  /** The command line as given, shell-quoted. For display. */
   invocation: string;
   /**
    * The current command line as a next step: `flags` inserted before a `--` separator, each flag named in `drop`
-   * removed, and the command path replaced by `command` when given. Each secret becomes a placeholder.
+   * removed, and the command path replaced by `command` when given.
    */
   followUp(flags: string[], options: FollowUpOptions): NextStep;
-  /** A next step that runs another command: the CLI name, then `words`. It does no redaction, so never pass a secret. */
+  /** A next step that runs another command: the CLI name, then `words`. */
   next(words: readonly NextWord[], why: string, options?: StepOptions): NextStep;
   /**
    * A next step that runs the command `command` (a command path of this CLI) with `input` as its input, written with
-   * that command's flags so the parser reads `input` back. A `{ placeholder }` value and every secret become
-   * placeholder words. Throws for an unknown command, or a key or a value its input schema refuses.
+   * that command's flags so the parser reads `input` back. A `{ placeholder }` value becomes a placeholder word.
+   * Throws for an unknown command, or a key or a value its input schema refuses.
    */
   nextFor(command: string, input: Record<string, unknown>, why: string, options?: StepOptions): NextStep;
   cwd: string;

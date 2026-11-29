@@ -24,12 +24,10 @@ export interface PlanData {
   planId: string;
 }
 
-/** The run a plan was made for besides its input: the global flags, and the JSON Schema of both, which marks their secrets. */
+/** The run a plan was made for besides its input: the global flags, and the JSON Schema of both, which marks what only says how a secret arrives. */
 export interface PlanRun {
   globals: Record<string, unknown>;
   schema: { input?: object; globals?: object };
-  /** The text with the run's secrets replaced: a plan shown on stderr or in a prompt is outside the output envelope. */
-  hide: (text: string) => string;
 }
 
 async function confirmed(ctx: CommandContext, shown: string): Promise<boolean> {
@@ -47,7 +45,7 @@ export async function runChange(
 ): Promise<CommandResult<unknown>> {
   const planned = await command.plan(input, ctx);
   const { plan } = planned;
-  // The id binds the command, its input and global flags (but no x-secret or x-delivery part), the directory and the plan.
+  // The id binds the command, its input and global flags (but no x-delivery part), the directory and the plan.
   const planId = approvalId({
     action: command.name,
     input: { input, globals: run.globals },
@@ -59,7 +57,7 @@ export async function runChange(
   const approve = [...needs, '--approve', planId];
   // A flag the step adds replaces the value the run gave it (--from-stdin=false), so the step names it once.
   const replaced = needs.map((flag) => flag.replace(/^--/, '').split('=')[0]);
-  const shown = (): string => run.hide(renderPlan(plan));
+  const shown = (): string => renderPlan(plan);
   // A change interrupted while it was planned is not applied: the interrupt is reported whatever the plan was.
   const apply = (): Promise<CommandResult<unknown>> | CommandResult<unknown> => {
     if (ctx.signal?.aborted) throw layerError({ code: 'interrupted', message: 'The command was interrupted (SIGINT). Nothing changed.', exitCode: ExitCode.interrupted });
@@ -67,7 +65,6 @@ export async function runChange(
   };
   const stop = (code: CommandErrorCode, message: string): CliError<CommandErrorCode> => {
     if (ctx.format === 'text') ctx.stderr.write(`${shown()}\n\n`);
-    // The command wrote the plan, so the error is not the layer's own text: it is searched for secrets like any other.
     return new CliError<CommandErrorCode>({
       code,
       message,

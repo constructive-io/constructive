@@ -14,10 +14,10 @@ type Schema = {
   allOf?: Schema[];
 };
 
-// A value an approval leaves out: a secret, which no plan shows, or one that only says how a secret arrives
-// (`--password-stdin`), which a run without a terminal adds to the approved command.
+// A value an approval leaves out: one that only says how a secret arrives (`--password-stdin`), which a run without a
+// terminal adds to the approved command.
 const unbound = (schema: Schema | undefined): boolean =>
-  !!schema && (schema['x-secret'] === true || schema['x-delivery'] === true || [schema.anyOf, schema.oneOf, schema.allOf].some((branches) => branches?.some(unbound) ?? false));
+  !!schema && (schema['x-delivery'] === true || [schema.anyOf, schema.oneOf, schema.allOf].some((branches) => branches?.some(unbound) ?? false));
 
 // The value with its keys sorted and its unbound parts left out, so the same call always reads the same.
 function bound(value: unknown, schema: Schema | undefined): unknown {
@@ -34,13 +34,13 @@ function bound(value: unknown, schema: Schema | undefined): unknown {
   );
 }
 
-/** One call a person approves: the tool or command, its input (with its JSON Schema, when the input can hold a secret), the directory it acts in, and the plan they saw. */
+/** One call a person approves: the tool or command, its input (with its JSON Schema, which marks what only says how a secret arrives), the directory it acts in, and the plan they saw. */
 export type ApprovedCall = { action: string; input: unknown; schema?: object; cwd: string; plan: ConfirmPrompt };
 
 /**
  * The id of one approval. The same call with the same plan has the same id, and a change to the action, the input,
  * the directory or the plan gives another, so an approval of one plan cannot apply another. The input parts its
- * schema marks `x-secret` or `x-delivery` are left out.
+ * schema marks `x-delivery` are left out.
  */
 export function approvalId({ action, input, schema, cwd, plan }: ApprovedCall): string {
   const call = { action, input: bound(input, schema as Schema | undefined), cwd, plan: bound(plan, undefined) };

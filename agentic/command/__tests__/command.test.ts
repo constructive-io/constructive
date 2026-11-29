@@ -90,10 +90,9 @@ const tableAdd: CommandDefinition = {
     force: z.boolean().optional().describe('Replace an existing table'),
     tags: z.array(z.string()).optional(),
     columns: z.array(z.strictObject({ name: z.string() })).optional(),
-    meta: z.record(z.string(), z.unknown()).optional(),
-    password: z.string().default('default-secret').meta({ 'x-secret': true, description: 'Database password' })
+    meta: z.record(z.string(), z.unknown()).optional()
   }),
-  examples: [{ command: 'demo table add users --password s3cret-example', description: 'Add users' }],
+  examples: [{ command: 'demo table add users --kind audit', description: 'Add users' }],
   notes: ['Run demo table list afterwards.'],
   run: record
 };
@@ -173,15 +172,13 @@ const cli = createCli({
       effect: 'read',
       input: z.object({
         email: z.string().describe('Email'),
-        password: z.string().meta({ 'x-secret': true, description: 'Password' }),
-        pin: z.number().int().optional().meta({ 'x-secret': true })
+        org: z.string().describe('Organization')
       }),
       run: (input, ctx) => {
         throw new CliError({
           code: 'signed-out',
-          message: `Sign-in failed for ${input.email} with ${input.password}.`,
-          next: [ctx.next(['login', '--email', String(input.email), '--password', String(input.password)], 'Sign in again')],
-          details: { tried: input.password }
+          message: `Sign-in failed for ${input.email}.`,
+          next: [ctx.next(['login', '--email', String(input.email), '--org', String(input.org)], 'Sign in again')]
         });
       }
     },
@@ -223,10 +220,6 @@ const cli = createCli({
       positionals: ['label'],
       input: z.object({
         label: z.string(),
-        pin: z.number().int().optional().meta({ 'x-secret': true }),
-        tokens: z.array(z.string()).optional().meta({ 'x-secret': true }),
-        keys: z.array(z.string().meta({ 'x-secret': true })).optional(),
-        creds: z.strictObject({ secret: z.string().optional().meta({ 'x-secret': true }), user: z.string().optional() }).optional(),
         fail: z.boolean().optional()
       }),
       plan: (input: Record<string, unknown>, ctx: CommandContext) => {
@@ -235,7 +228,7 @@ const cli = createCli({
       },
       apply: (input: Record<string, unknown>, _planned, ctx: CommandContext) => {
         if (input.fail) throw new Error(`vault failed: ${JSON.stringify(input)}`);
-        return { data: { stored: true }, next: [ctx.next(['vault', String(input.label), '--creds', JSON.stringify(input.creds ?? {})], 'Store it again')] };
+        return { data: { stored: true }, next: [ctx.next(['vault', String(input.label)], 'Store it again')] };
       }
     },
     {
@@ -294,8 +287,8 @@ const cli = createCli({
           permissive: z.boolean().optional(),
           data: z.strictObject({ entity_field: z.string().optional(), membership_type: z.number().int().optional() }).optional()
         })).optional(),
-        mode: z.enum(['alpha', 'beta']).optional().meta({ 'x-secret': true }),
-        vault: z.strictObject({ tier: z.enum(['gold', 'silver']).optional() }).optional().meta({ 'x-secret': true })
+        mode: z.enum(['alpha', 'beta']).optional(),
+        vault: z.strictObject({ tier: z.enum(['gold', 'silver']).optional() }).optional()
       }),
       run: record
     },
@@ -332,9 +325,7 @@ const cli = createCli({
         meta: z.record(z.string(), z.unknown()).optional(),
         columns: z.array(z.record(z.string(), z.unknown())).optional(),
         anything: z.unknown().optional(),
-        nullable: z.string().nullable().optional(),
-        password: z.string().optional().meta({ 'x-secret': true }),
-        creds: z.object({ secret: z.string().optional().meta({ 'x-secret': true }), user: z.string().optional() }).optional()
+        nullable: z.string().nullable().optional()
       }),
       run: record
     },
@@ -423,7 +414,7 @@ describe('flags and values', () => {
     [['--columns', '[{"name":"id"}]'], { columns: [{ name: 'id' }] }],
     [['--columns', '@columns.json'], { columns: [{ name: 'id' }] }],
     [['--meta', '{"a":[1]}'], { meta: { a: [1] } }],
-    [[], { rowCount: 0, password: 'default-secret' }]
+    [[], { rowCount: 0 }]
   ])('%j is coerced by the schema', async (flags, expected) => {
     const result = await exec(cli, ['table', 'add', 't', ...flags]);
     expect(result.code).toBe(0);
@@ -529,7 +520,7 @@ describe('missing input', () => {
     expect(result.code).toBe(ExitCode.usage);
     const { error, meta } = result.json();
     expect(error.code).toBe('missing-input');
-    expect(error.details.missing).toEqual(['--email', '--password']);
+    expect(error.details.missing).toEqual(['--email', '--org']);
     expect(error.cause).toContain(reason);
     expect(meta.next).toEqual([{ command: 'demo login --schema', argv: ['demo', 'login', '--schema'], why: 'See every input property' }]);
   });
@@ -634,30 +625,6 @@ describe('output', () => {
   });
 });
 
-describe('secrets', () => {
-  it.each([
-    [['--email', 'a@b.c', '--password', 'hunter2-flag']],
-    [['--input', '{"email":"a@b.c","password":"hunter2-json"}']]
-  ])('%j never echoes an x-secret value in an error or a next command', async (flags) => {
-    const result = await exec(cli, ['login', ...flags, '--json']);
-    expect(result.stdout).not.toContain('hunter2');
-    const { error, meta } = result.json();
-    expect(error.message).toBe('Sign-in failed for a@b.c with ***.');
-    expect(meta.next).toEqual([{
-      command: 'demo login --email a@b.c --password ***',
-      argv: ['demo', 'login', '--email', 'a@b.c', '--password', '***'],
-      why: 'Sign in again'
-    }]);
-    expect(error.details).toEqual({ tried: '***' });
-  });
-
-  it('does not quote a secret value that fails coercion', async () => {
-    const result = await exec(cli, ['login', '--email', 'a', '--password', 'p', '--pin', 'hunter2-pin', '--json']);
-    expect(result.json().error.code).toBe('invalid-input');
-    expect(result.stdout).not.toContain('hunter2');
-  });
-});
-
 describe('help, --schema and --llms', () => {
   it.each([[['--help']], [['-h']], [[]]])('%j prints the root help, which points agents to --llms', async (argv) => {
     const result = await exec(cli, argv);
@@ -679,25 +646,21 @@ describe('help, --schema and --llms', () => {
     expect(help).toMatch(/--row-count <integer> +Rows to seed \(default: 0\)/);
     expect(help).toMatch(/--kind <plain\|audit> +Kind of table/);
     expect(help).toMatch(/--tags <string>\.\.\. +\(repeatable\)/);
-    expect(help).toContain('demo table add users --password <secret>\n      Add users');
+    expect(help).toContain('demo table add users --kind audit\n      Add users');
     expect(help).toContain('Notes:\n  - Run demo table list afterwards.');
     expect(help).not.toContain('default-secret');
     expect(help).not.toContain('s3cret-example');
   });
 
-  it('prints the command schema, made from zod, without secret defaults', async () => {
+  it('prints the command schema, made from zod', async () => {
     const result = await exec(cli, ['table', 'add', '--schema']);
     const schema = result.json();
     expect(Object.keys(schema)).toEqual(['name', 'summary', 'effect', 'positionals', 'input']);
     expect(schema).toMatchObject({ name: 'table add', effect: 'read', positionals: ['table_name'] });
     expect(schema.input.properties.rowCount.default).toBe(0);
-    expect(schema.input.properties.password).toEqual({ type: 'string', 'x-secret': true, description: 'Database password' });
     const expected = z.toJSONSchema(tableAdd.input, { io: 'input' }) as Record<string, unknown>;
     delete expected.$schema;
-    expect({ ...schema.input, properties: { ...schema.input.properties, password: undefined } }).toEqual({
-      ...expected,
-      properties: { ...(expected.properties as object), password: undefined }
-    });
+    expect(schema.input).toEqual(expected);
   });
 
   it('prints a Markdown index with --llms', async () => {
@@ -715,8 +678,7 @@ describe('help, --schema and --llms', () => {
     expect(manifest.commands.map((command: { name: string }) => command.name)).toEqual(['table add', 'table list', 'status', 'setup', 'login', 'deploy', 'bump', 'server', 'help']);
     const add = manifest.commands[0];
     expect(Object.keys(add)).toEqual(['name', 'summary', 'effect', 'positionals', 'input', 'examples', 'notes']);
-    expect(add.examples).toEqual([{ command: 'demo table add users --password <secret>', description: 'Add users' }]);
-    expect(add.input.properties.password.default).toBeUndefined();
+    expect(add.examples).toEqual([{ command: 'demo table add users --kind audit', description: 'Add users' }]);
     expect(manifest.commands[6]).toMatchObject({ name: 'bump', effect: 'write', immediate: true });
     expect(manifest.commands[7]).toMatchObject({ name: 'server', effect: 'write', passthrough: true });
     expect(Object.keys(manifest.globals.properties)).toEqual(expect.arrayContaining(['context', 'json', 'input', 'no_input']));
@@ -803,7 +765,7 @@ describe('help topics and the help command', () => {
     expect(reference).toContain('`demo table add <table-name> [flags]`');
     expect(reference).toMatch(/- `--table-name <string>`: Name of the table \(required, or argument 1\)\n/);
     expect(reference).toContain('- `-y, --yes`: Approve the plan without a prompt\n');
-    expect(reference).toContain('demo table add users --password <secret>');
+    expect(reference).toContain('demo table add users --kind audit');
     expect(reference).toContain('- Pass --json for machine output.\n');
     expect(reference).not.toContain('default-secret');
     expect(reference).not.toContain('s3cret-example');
@@ -826,9 +788,6 @@ describe('ctx.invocation', () => {
     [['table', 'add', 'users', '--row-count', '5', '--json'], 'demo table add users --row-count 5 --json'],
     [['--json', 'table', 'add', 'users'], 'demo --json table add users'],
     [['table', 'add', "it's here", '--meta', '{"a": 1}', '--tags', '', '--json'], `demo table add 'it'\\''s here' --meta '{"a": 1}' --tags '' --json`],
-    [['table', 'add', 't', '--password', 'hunter2', '--json'], "demo table add t --password '***' --json"],
-    [['table', 'add', 't', '--password=hunter2', '--json'], "demo table add t '--password=***' --json"],
-    [['table', 'add', '--input', '{"table_name":"t","password":"hunter2"}', '--json'], `demo table add --input '{"table_name":"t","password":"***"}' --json`],
     [['table', 'add', '--input', '{ "table_name": "t" }', '--json'], `demo table add --input '{ "table_name": "t" }' --json`],
     [['server', 'extra', '--port', '5555'], 'demo server extra --port 5555']
   ])('%j is %s', async (argv, invocation) => {
@@ -861,87 +820,6 @@ describe('passthrough commands', () => {
     const result = await exec(cli, argv);
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('');
-  });
-});
-
-describe('secrets come from the schema', () => {
-  it.each([
-    [['vault', 'l', '--creds', '{"secret":"NESTED-SECRET-9","user":"u"}'], `demo vault l --creds '{"secret":"***","user":"u"}'`],
-    [['vault', 'l', '--keys', '["KEY-AAAA-1111","KEY-BBBB-2222"]'], `demo vault l --keys '["***","***"]'`],
-    [
-      ['vault', '--input', '{"label":"l","tokens":["TOKEN-ONE-111"],"pin":4242,"creds":{"secret":"NESTED-SECRET-9"}}'],
-      `demo vault --input '{"label":"l","tokens":"***","pin":"***","creds":{"secret":"***"}}'`
-    ]
-  ])('%j replaces nested, numeric and list secrets in ctx.invocation', async (argv, invocation) => {
-    const result = await exec(cli, [...argv, '--yes', '--json']);
-    expect(result.code).toBe(0);
-    expect(seen[seen.length - 1].ctx.invocation).toBe(`${invocation} --yes --json`);
-  });
-
-  it('keeps nested and list secrets out of an error, a plan stop and a next command', async () => {
-    const failed = await exec(cli, ['vault', 'l', '--creds', '{"secret":"NESTED-SECRET-9"}', '--tokens', 'TOKEN-ONE-111', '--fail', '--yes', '--json']);
-    expect(failed.json().error.code).toBe('failed');
-    expect(failed.stdout).not.toMatch(/NESTED-SECRET-9|TOKEN-ONE-111/);
-    const stopped = await exec(cli, ['vault', 'l', '--creds', '{"secret":"NESTED-SECRET-9"}', '--json']);
-    expect(stopped.code).toBe(ExitCode.approvalRequired);
-    expect(stopped.json().meta.next[0].argv).toEqual(['demo', 'vault', 'l', '--creds', '<creds>', '--json', '--approve', stopped.json().error.details.planId]);
-    expect(stopped.stdout).not.toContain('NESTED-SECRET-9');
-    const ok = await exec(cli, ['vault', 'l', '--creds', '{"secret":"NESTED-SECRET-9","user":"u"}', '--yes', '--json']);
-    expect(ok.json().meta.next).toEqual([{
-      command: `demo vault l --creds '{"secret":"***","user":"u"}'`,
-      argv: ['demo', 'vault', 'l', '--creds', '{"secret":"***","user":"u"}'],
-      why: 'Store it again'
-    }]);
-  });
-
-  it('keeps a secret out of what a command writes on success too: the plan of --dry-run, as data and as text', async () => {
-    const careless: ChangeCommand<z.ZodObject<{ key: z.ZodString }>> = {
-      name: 'rotate',
-      summary: 'Rotate the key',
-      effect: 'write',
-      input: z.object({ key: z.string().meta({ 'x-secret': true, description: 'The new key' }) }),
-      // A plan that quotes its input, as a careless command might.
-      plan: ({ key }) => ({ plan: planOf(`the key ${key}`) }),
-      apply: () => ({ data: {} })
-    };
-    const small = createCli({ name: 'demo', version: '1.0.0', commands: [careless] });
-    const json = await exec(small, ['rotate', '--key', 'SECRET-KEY-VALUE-1', '--dry-run', '--json']);
-    const text = await exec(small, ['rotate', '--key', 'SECRET-KEY-VALUE-1', '--dry-run', '--format', 'text']);
-    expect(json.code).toBe(0);
-    expect(json.stdout + text.stdout + text.stderr).not.toContain('SECRET-KEY-VALUE-1');
-  });
-
-  it('never uses a short secret as a search pattern, so other text stays intact', async () => {
-    const result = await exec(cli, ['login', '--email', 'a@b.c', '--password', 'e', '--json']);
-    expect(result.json().error.message).toBe('Sign-in failed for a@b.c with e.');
-    expect(result.json().meta.next[0].argv).toEqual(['demo', 'login', '--email', 'a@b.c', '--password', 'e']);
-  });
-
-  const leaky = createCli({
-    name: 'x',
-    version: '1',
-    commands: [{
-      name: 'go',
-      summary: 'Go',
-      effect: 'read',
-      input: z.object({ password: z.string().optional().meta({ 'x-secret': true }) }),
-      run: ({ password }, ctx) => {
-        throw new CliError({ code: 'denied', message: `denied ${JSON.stringify({ password })}`, next: [ctx.next(['go', '--password', String(password)], 'Retry')] });
-      }
-    }]
-  });
-
-  it.each(['p"a\\ss\nx-long-secret', "it's a long secret"])('redacts the raw, JSON-escaped and shell-quoted forms of %j', async (password) => {
-    const result = await exec(leaky, ['go', '--input', '-', '--json'], { stdin: JSON.stringify({ password }) });
-    const { error, meta } = result.json();
-    expect(error.message).toBe('denied {"password":"***"}');
-    expect(meta.next).toEqual([{ command: 'x go --password ***', argv: ['x', 'go', '--password', '***'], why: 'Retry' }]);
-  });
-
-  it('takes a value that starts with -- after a secret flag and never echoes it', async () => {
-    const result = await exec(cli, ['login', '--email', 'a@b.c', '--password', '--hunter2-long', '--json']);
-    expect(result.json().error.code).toBe('signed-out');
-    expect(result.stdout).not.toContain('hunter2');
   });
 });
 
@@ -1140,13 +1018,13 @@ describe('ctx.nextFor', () => {
     });
   });
 
-  it('turns a placeholder value and every secret into a placeholder word', async () => {
+  it('turns a placeholder value into a placeholder word', async () => {
     const ctx = await contextOf();
-    const step = ctx.nextFor('shape', { name: { placeholder: 'name' }, password: 'hunter2-long', creds: { secret: 'NESTED-SECRET-9', user: 'u' } }, 'Shape it');
+    const step = ctx.nextFor('shape', { name: { placeholder: 'name' }, count: 3 }, 'Shape it');
     expect(step).toEqual({
-      command: 'demo shape <name> --password <password> --creds <creds>',
-      argv: ['demo', 'shape', '<name>', '--password', '<password>', '--creds', '<creds>'],
-      placeholders: ['<name>', '<password>', '<creds>'],
+      command: 'demo shape <name> --count 3',
+      argv: ['demo', 'shape', '<name>', '--count', '3'],
+      placeholders: ['<name>'],
       why: 'Shape it'
     });
   });
@@ -1236,17 +1114,6 @@ describe('a key or a value the schema does not allow', () => {
     const result = await exec(cli, ['table', 'add', 't', '--kind', 'audt', '--json']);
     expect(result.json().error.hint).toBe('Did you mean "audit"?');
     expect(result.json().meta.next[0].argv).toEqual(['demo', 'table', 'add', '--schema']);
-  });
-
-  it.each([
-    [['--mode', 'alhpa'], 'alhpa'],
-    [['--vault', '{"tier":"gld"}'], 'gld'],
-    [['--vault', '{"tierr":"gold"}'], 'tierr']
-  ])('names nothing from a secret value: %j', async (flags, typed) => {
-    const result = await exec(cli, ['policy', ...flags, '--json']);
-    expect(result.json().error.code).toBe('invalid-input');
-    expect(result.stdout).not.toContain(typed);
-    expect(result.stdout).not.toMatch(/Did you mean/);
   });
 });
 
@@ -1394,16 +1261,6 @@ describe('ctx.followUp', () => {
     expect(step).toEqual({ command, argv: command.split(' '), why: 'Apply it' });
   });
 
-  it('turns each secret into a named placeholder, because an agent must not run ***', async () => {
-    expect((await exec(cli, ['vault', 'l', '--pin', '4242', '--creds={"secret":"NESTED-SECRET-9"}', '--yes'])).code).toBe(0);
-    expect(seen[seen.length - 1].ctx.followUp([], { why: 'Apply it' })).toEqual({
-      command: 'demo vault l --pin <pin> --creds <creds> --yes',
-      argv: ['demo', 'vault', 'l', '--pin', '<pin>', '--creds', '<creds>', '--yes'],
-      placeholders: ['<pin>', '<creds>'],
-      why: 'Apply it'
-    });
-  });
-
   it.each([
     [{ drop: ['--bogus'] }, '--bogus'],
     [{ command: 'no such' }, 'no such']
@@ -1513,21 +1370,22 @@ describe('the approval of a change', () => {
       expect(applied).toEqual(['keyed']);
     });
 
-    it('binds the input a plan does not show, but not a secret', async () => {
-      const rotate: ChangeCommand<z.ZodObject<{ key: z.ZodString; label: z.ZodString }>> = {
+    it('binds the input a plan does not show', async () => {
+      const rotate: ChangeCommand<z.ZodObject<{ key_name: z.ZodString; label: z.ZodString }>> = {
         name: 'rotate',
         summary: 'Rotate the key',
         effect: 'write',
-        input: z.object({ key: z.string().meta({ 'x-secret': true, description: 'The new key' }), label: z.string().describe('The label of the key') }),
+        input: z.object({ key_name: z.string().describe('The key to rotate'), label: z.string().describe('The label of the new key') }),
         plan: () => ({ plan: planOf('the key') }),
         apply: () => ({ data: {} })
       };
       const small = createCli({ name: 'demo', version: '1.0.0', commands: [rotate] });
-      const idFor = async (key: string, label: string) => (await exec(small, ['rotate', '--key', key, '--label', label, '--json'])).json().error.details.planId;
-      const first = await idFor('first-secret-value', 'ci');
+      const idFor = async (key: string, label: string) => (await exec(small, ['rotate', '--key-name', key, '--label', label, '--json'])).json().error.details.planId;
+      const first = await idFor('deploy-key', 'ci');
       expect(first).toMatch(/^[0-9a-f]{12}$/);
-      expect(await idFor('second-secret-value', 'ci')).toBe(first);
-      expect(await idFor('first-secret-value', 'deploy')).not.toBe(first);
+      expect(await idFor('deploy-key', 'ci')).toBe(first);
+      expect(await idFor('other-key', 'ci')).not.toBe(first);
+      expect(await idFor('deploy-key', 'deploy')).not.toBe(first);
     });
 
     it('binds the global flags and the directory of the run', async () => {
@@ -1744,25 +1602,6 @@ describe('the fixes of the second review', () => {
     input: z.object({ word: z.string().describe('The word') }),
     run: (input) => ({ data: { word: input.word } })
   };
-  const rotate: CommandDefinition = {
-    name: 'rotate',
-    summary: 'Rotate the password',
-    effect: 'write',
-    input: z.object({ password: z.string().meta({ 'x-secret': true, description: 'The new password' }) }),
-    plan: ({ password }) => ({ plan: { title: 'Rotate?', message: `Rotate to ${password}.`, target: { kind: 'workspace', cwd: dir } } }),
-    apply: () => {
-      ran.push('rotate');
-      return { data: { rotated: true } };
-    }
-  } as CommandDefinition;
-  const connect: CommandDefinition = {
-    name: 'connect',
-    summary: 'Connect',
-    effect: 'write',
-    input: z.object({ api_key: z.string().meta({ 'x-secret': true, description: 'The key' }) }),
-    plan: () => ({ plan: planOf('the connection') }),
-    apply: () => ({ data: { connected: true } })
-  } as CommandDefinition;
   const slow: CommandDefinition = {
     name: 'slow',
     summary: 'Plan slowly',
@@ -1785,19 +1624,10 @@ describe('the fixes of the second review', () => {
     input: z.object({ spec: z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), limit: z.number().optional() }), z.object({ kind: z.literal('b') })]) }),
     run: (input) => ({ data: input })
   };
-  const review = createCli({ name: 'demo', version: '1.0.0', commands: [stamp, say, rotate, connect, slow, spec] });
+  const review = createCli({ name: 'demo', version: '1.0.0', commands: [stamp, say, slow, spec] });
 
   it('gives a Date in the data as its JSON text', async () => {
     expect((await exec(review, ['stamp', '--json'])).json().data).toEqual({ createdAt: '1970-01-01T00:00:00.000Z' });
-  });
-
-  it('shows no secret of a plan on stderr, when it stops for approval and when it asks', async () => {
-    const stopped = await exec(review, ['rotate', '--password', 'hunter2-secret', '--format', 'text']);
-    expect(stopped.code).toBe(3);
-    expect(stopped.stderr).not.toContain('hunter2-secret');
-    const asked = await exec(review, ['rotate', '--password', 'hunter2-secret'], { tty: true, answers: [['Apply?', 'n\n']] });
-    expect(asked.stderr).toContain('Rotate to');
-    expect(asked.stderr).not.toContain('hunter2-secret');
   });
 
   it('applies no change that was interrupted while it was planned', async () => {
@@ -1818,12 +1648,6 @@ describe('the fixes of the second review', () => {
     expect(argv.filter((word) => word.startsWith('--from-stdin'))).toEqual(['--from-stdin']);
   });
 
-  it('puts no secret into the next step when --input names its key by another spelling', async () => {
-    const result = await exec(review, ['connect', '--input', '{"apiKey":"abc"}', '--json']);
-    expect(result.code).toBe(3);
-    expect(JSON.stringify(result.json().meta.next)).not.toContain('abc');
-  });
-
   it('keeps the required global flags in the manifest', () => {
     const strict = createCli({ name: 'strict', version: '1.0.0', globals: z.object({ context: z.string().describe('Backend') }), commands: [say] });
     expect(strict.manifest().globals.required).toEqual(['context']);
@@ -1837,13 +1661,6 @@ describe('the fixes of the second review', () => {
 });
 
 describe('the fixes of the third review', () => {
-  const pinned: CommandDefinition = {
-    name: 'pinned',
-    summary: 'Echo a pin',
-    effect: 'read',
-    input: z.object({ pin: z.number().meta({ 'x-secret': true, description: 'The pin' }) }),
-    run: (input) => ({ data: { pin: input.pin } })
-  };
   const tagged: CommandDefinition = {
     name: 'tagged',
     summary: 'Read a tagged spec',
@@ -1851,30 +1668,100 @@ describe('the fixes of the third review', () => {
     input: z.object({ spec: z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), limit: z.number().optional() }), z.object({ kind: z.literal('b'), limit: z.number() })]) }),
     run: (input) => ({ data: input })
   };
-  const vault: CommandDefinition = {
-    name: 'vault',
-    summary: 'Store secrets',
-    effect: 'read',
-    input: z.object({ secrets: z.record(z.string(), z.number()).meta({ 'x-secret': true, description: 'Named secrets' }) }),
-    run: () => ({ data: {} })
-  };
-  const third = createCli({ name: 'demo', version: '1.0.0', commands: [pinned, tagged, vault] });
-
-  it('prints no secret that a command returns as a number', async () => {
-    const result = await exec(third, ['pinned', '--pin', '12345678', '--json']);
-    expect(result.code).toBe(0);
-    expect(result.stdout).not.toContain('12345678');
-  });
+  const third = createCli({ name: 'demo', version: '1.0.0', commands: [tagged] });
 
   it('reads null as not given by the union branch the discriminator picks', async () => {
     const result = await exec(third, ['tagged', '--input', '{"spec":{"kind":"a","limit":null}}', '--json']);
     expect(result.code).toBe(0);
     expect(result.json().data).toEqual({ spec: { kind: 'a' } });
   });
+});
 
-  it('names no key inside a secret value when that value does not match its schema', async () => {
-    const result = await exec(third, ['vault', '--input', '{"secrets":{"AWS_TOKEN_XYZ":"not a number"}}', '--json']);
+describe('the redesign: explicit rules where the run decides', () => {
+  it('refuses a secret in a slot of a tuple too', () => {
+    const pair: CommandDefinition = {
+      name: 'pair',
+      summary: 'Take a pair',
+      effect: 'read',
+      input: z.object({ pair: z.tuple([z.string(), z.string().meta({ 'x-secret': true })]) }),
+      run: () => ({ data: {} })
+    };
+    expect(() => createCli({ name: 'demo', version: '1.0.0', commands: [pair] })).toThrow('"pair[1]" is marked x-secret');
+  });
+
+  it('names a server among the commands that print their own output in --llms', async () => {
+    const serve = { name: 'serve', summary: 'Speak a protocol on stdout', effect: 'write', stdout: 'reserved', serve: async () => ({ data: {} }) } as CommandDefinition;
+    const result = await exec(createCli({ name: 'demo', version: '1.0.0', commands: [serve] }), ['--llms']);
+    expect(result.stdout).toMatch(/but `demo serve`[^)]*print their own output/);
+  });
+
+  it('refuses a schema that marks a secret, since a secret is never a flag or an --input value', () => {
+    const login: CommandDefinition = {
+      name: 'login',
+      summary: 'Sign in',
+      effect: 'read',
+      input: z.object({ creds: z.object({ password: z.string().meta({ 'x-secret': true }) }) }),
+      run: () => ({ data: {} })
+    };
+    expect(() => createCli({ name: 'demo', version: '1.0.0', commands: [login] })).toThrow('"creds.password" is marked x-secret');
+  });
+
+  it('reads null as not given in the items of a list that is one branch of a union', async () => {
+    const listed: CommandDefinition = {
+      name: 'listed',
+      summary: 'Read a list or nothing',
+      effect: 'read',
+      input: z.object({ rules: z.union([z.array(z.object({ limit: z.number().optional() })), z.null()]) }),
+      run: (input) => ({ data: input })
+    };
+    const result = await exec(createCli({ name: 'demo', version: '1.0.0', commands: [listed] }), ['listed', '--input', '{"rules":[{"limit":null}]}', '--json']);
+    expect(result.code).toBe(0);
+    expect(result.json().data).toEqual({ rules: [{}] });
+  });
+
+  it('refuses a --fields path under a parent that is kept whole when that path matches nothing', async () => {
+    const result = await exec(cli, ['status', '--fields', 'owner,owner.nope', '--json']);
     expect(result.code).toBe(2);
-    expect(result.stdout).not.toContain('AWS_TOKEN_XYZ');
+    expect(result.json().error.details.unmatched).toEqual(['owner.nope']);
+    expect((await exec(cli, ['status', '--fields', 'owner,owner.id', '--json'])).code).toBe(0);
+  });
+
+  it('reports exit 130 when a command is interrupted in its first synchronous step', async () => {
+    const eager: CommandDefinition = {
+      name: 'eager',
+      summary: 'Stop at once',
+      effect: 'read',
+      passthrough: async () => {
+        process.emit('SIGINT');
+        return { data: { ran: true } };
+      }
+    };
+    const result = await exec(createCli({ name: 'demo', version: '1.0.0', commands: [eager] }), ['eager']);
+    expect(result.code).toBe(ExitCode.interrupted);
+  });
+
+  it('never runs a command that was interrupted while it read its input', async () => {
+    const ran: string[] = [];
+    const later: CommandDefinition = {
+      name: 'later',
+      summary: 'Run after the input',
+      effect: 'read',
+      input: z.object({ name: z.string().optional() }),
+      run: () => {
+        ran.push('later');
+        return { data: {} };
+      }
+    };
+    const stdin = new PassThrough();
+    const out = capture();
+    const err = capture();
+    const run = createCli({ name: 'demo', version: '1.0.0', commands: [later] }).run(['later', '--input', '-', '--json'], { stdin, stdout: out.stream, stderr: err.stream, env: {}, cwd: dir });
+    setImmediate(() => {
+      process.emit('SIGINT');
+      setImmediate(() => stdin.end('{}'));
+    });
+    expect(await run).toBe(ExitCode.interrupted);
+    await new Promise((settle) => setTimeout(settle, 20));
+    expect(ran).toEqual([]);
   });
 });

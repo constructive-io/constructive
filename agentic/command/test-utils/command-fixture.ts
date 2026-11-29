@@ -62,11 +62,11 @@ const cli = createCli({
       }
     },
     {
-      name: 'secret',
-      summary: 'Ask for a secret',
+      name: 'ask',
+      summary: 'Ask for a city',
       effect: 'read',
-      input: z.object({ password: z.string().meta({ 'x-secret': true, description: 'Password' }) }),
-      run: () => ({ data: { signedIn: true } })
+      input: z.object({ city: z.string().describe('City') }),
+      run: () => ({ data: { asked: true } })
     }
   ]
 });

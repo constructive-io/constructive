@@ -105,7 +105,7 @@ describe('the command layer in a child process', () => {
 
   it.each([
     ['approve', 'Apply?'],
-    ['secret', 'Password']
+    ['ask', 'City']
   ])('cancels "%s" with exit 130 when Ctrl-C is pressed at the prompt', async (command, prompt) => {
     const exit = await runFixture([command], { stdin: 'open', tty: true, onStderr: answer(prompt, '\u0003') });
     expect(exit.code).toBe(130);
@@ -118,7 +118,7 @@ describe('the command layer in a child process', () => {
   it.each([
     ['approve', 'Ctrl-D', 'Apply?', '\u0004'],
     ['approve', 'a closed stdin', 'Apply?', ''],
-    ['secret', 'Ctrl-D', 'Password', '\u0004']
+    ['ask', 'Ctrl-D', 'City', '\u0004']
   ])('cancels "%s" with exit 1 when %s ends the input at the prompt', async (command, _end, prompt, keys) => {
     const exit = await runFixture([command], { stdin: 'open', tty: true, onStderr: answer(prompt, keys, { keepOpen: keys !== '' }) });
     expect(exit.code).toBe(1);

@@ -31,12 +31,8 @@ import {
   readInput,
   readLayerFlags,
   readScope,
-  REDACTED,
-  redactText,
   requestedFormat,
   type Scope,
-  searchPatterns,
-  splitSecrets,
   type StepBuilder,
   stepBuilder,
   type Token,
@@ -189,7 +185,10 @@ function pick(data: unknown, paths: string[], matched: Set<string>, prefix = '')
     if (!Object.hasOwn(data, head)) continue;
     if (tails.includes('')) {
       picked.push([head, data[head]]);
-      tails.forEach((tail) => matched.add(prefix + (tail ? `${head}.${tail}` : head)));
+      matched.add(prefix + head);
+      // The parent is kept whole, and each path below it that was asked for beside it must still exist.
+      const children = tails.filter(Boolean);
+      if (children.length) pick(data[head], children, matched, `${prefix}${head}.`);
     } else {
       picked.push([head, pick(data[head], tails, matched, `${prefix}${head}.`)]);
     }
@@ -238,8 +237,6 @@ const nextBlock = (next: NextStep[]): string =>
  * go to stdout. Results and errors go to `results`: stdout, or stderr for a command whose stdout is reserved.
  */
 class Output {
-  private patterns: string[] = [];
-
   constructor(
     readonly format: Format,
     private readonly stdout: Writable,
@@ -248,11 +245,6 @@ class Output {
     private readonly debug: boolean,
     private readonly command: string | undefined
   ) {}
-
-  /** The secrets that text written by the command (not by the layer) is searched for. */
-  useSecrets(secrets: string[]): void {
-    this.patterns = searchPatterns(secrets);
-  }
 
   print(text: string): number {
     this.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
@@ -271,15 +263,12 @@ class Output {
     this.emit(JSON.stringify(value, null, 2));
   }
 
-  /**
-   * A --fields path that matches nothing fails a read; after a change it is only a warning, since the change ran.
-   * What the command wrote is searched for the run's secrets, as an error it throws is.
-   */
+  /** A --fields path that matches nothing fails a read; after a change it is only a warning, since the change ran. */
   success(result: CommandResult, fields: string[] | undefined, effect: Effect): number {
     const matched = new Set<string>();
-    const data = this.redactDeep(fields ? pick(result.data ?? null, fields, matched) : result.data ?? null);
+    const data = fields ? pick(result.data ?? null, fields, matched) : result.data ?? null;
     const unmatched = fields?.filter((field) => !matched.has(field)) ?? [];
-    const warnings = (result.warnings ?? []).map((warning) => this.redact(warning));
+    const warnings = [...(result.warnings ?? [])];
     if (unmatched.length) {
       const { message, keys } = unmatchedFields(unmatched, this.command, result.data ?? null);
       if (effect === 'read') {
@@ -287,12 +276,12 @@ class Output {
       }
       warnings.push(`${message} ${keys}`);
     }
-    const next = this.steps(result.next);
+    const next = result.next?.length ? result.next : undefined;
     if (this.format === 'json') {
       this.emitJson({ ok: true, data, meta: { command: this.command, next, warnings: warnings.length ? warnings : undefined } });
       return ExitCode.ok;
     }
-    const body = !fields && result.text !== undefined ? this.redact(result.text) : renderData(data);
+    const body = !fields && result.text !== undefined ? result.text : renderData(data);
     if (body) this.emit(body);
     if (next) this.emit(nextBlock(next));
     for (const warning of warnings) this.stderr.write(`Warning: ${warning}\n`);
@@ -300,9 +289,7 @@ class Output {
   }
 
   error(thrown: unknown): number {
-    const search = !isLayerError(thrown);
-    const redact = (text: string): string => (search ? this.redact(text) : text);
-    const stack = !isCliError(thrown) && this.debug && thrown instanceof Error ? redact(thrown.stack ?? '') : undefined;
+    const stack = !isCliError(thrown) && this.debug && thrown instanceof Error ? thrown.stack ?? '' : undefined;
     const error = isCliError(thrown)
       ? thrown
       : new CliError<CommandErrorCode>({
@@ -311,14 +298,12 @@ class Output {
         hint: this.debug ? undefined : 'Rerun with DEBUG=1 to see the stack trace.',
         details: stack ? { stack } : undefined
       });
-    const message = redact(error.message);
-    const cause = error.cause === undefined ? undefined : redact(error.cause);
-    const hint = error.hint === undefined ? undefined : redact(error.hint);
-    const next = search ? this.steps(error.next) : error.next;
+    const { message, cause, hint } = error;
+    const next = error.next?.length ? error.next : undefined;
     if (this.format === 'json') {
       this.emitJson({
         ok: false,
-        error: { code: error.code, message, cause, hint, retryable: error.retryable, details: search ? this.redactDeep(error.details) : error.details },
+        error: { code: error.code, message, cause, hint, retryable: error.retryable, details: error.details },
         meta: { command: this.command, next }
       });
       return error.exitCode;
@@ -330,40 +315,6 @@ class Output {
     if (stack) lines.push(stack);
     this.stderr.write(`${lines.join('\n')}\n`);
     return error.exitCode;
-  }
-
-  private steps(next: NextStep[] | undefined): NextStep[] | undefined {
-    if (!next?.length) return undefined;
-    return next.map((step) => ({
-      command: this.redact(step.command),
-      argv: step.argv?.map((word) => this.redact(word)),
-      placeholders: step.placeholders,
-      why: this.redact(step.why)
-    }));
-  }
-
-  private redact(text: string): string {
-    return redactText(text, this.patterns);
-  }
-
-  /** `text` with the run's secrets replaced, for what a command shows outside the output envelope (a plan on stderr). */
-  hide(text: string): string {
-    return this.redact(text);
-  }
-
-  private redactDeep(value: unknown): unknown {
-    if (typeof value === 'string') return this.redact(value);
-    // A secret given as a number comes back as one: it is hidden when its text is a secret of the run.
-    if ((typeof value === 'number' || typeof value === 'bigint') && this.patterns.includes(String(value))) return REDACTED;
-    if (Array.isArray(value)) return value.map((item) => this.redactDeep(item));
-    // A Date (or any value with toJSON) prints as its JSON form, so that form is what is searched.
-    if (value !== null && typeof value === 'object' && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
-      return this.redactDeep((value as { toJSON(): unknown }).toJSON());
-    }
-    if (isPlainObject(value)) {
-      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, this.redactDeep(item)]));
-    }
-    return value;
   }
 }
 
@@ -412,44 +363,55 @@ function missingInput(scope: Scope, missing: FlagDef[], blocker: string): CliErr
   });
 }
 
-/** A command that changes at once has no plan to show, so it has no dry run. */
-function rejectDryRun(layer: LayerFlags, scope: Scope, why: string): void {
-  if (!layer.dryRun) return;
-  throw usageError('dry-run-unsupported', `"${scope.usage}" has no dry run: ${why}.`, {
-    hint: 'Run it without --dry-run.',
-    next: [helpStep(scope, 'See what the command changes')],
-    details: { flag: '--dry-run' }
-  });
-}
+type ApprovalFlag = 'dryRun' | 'yes' | 'approve';
 
-/** --approve <id> applies one plan, so it needs a plan, and it does not go with --yes or --dry-run. */
-function rejectApprove(layer: LayerFlags, scope: Scope, why?: string): void {
-  if (layer.approve === undefined) return;
-  const beside = layer.yes ? '--yes' : layer.dryRun ? '--dry-run' : undefined;
-  if (!why && !beside) return;
-  throw usageError(
-    'invalid-input',
-    why ? `--approve does not apply to "${scope.usage}": ${why}.` : `--approve and ${beside} do not go together: --approve applies one plan, and ${beside === '--yes' ? '--yes applies any plan' : '--dry-run applies none'}.`,
-    {
-      hint: why ? 'Run it without --approve.' : `Give --approve <id> alone, or ${beside} alone.`,
+/**
+ * What each kind of command does with the layer's approval flags: why it refuses one, or null where it takes it.
+ * Every kind names every flag, so a new kind or flag cannot be left out. A passthrough command owns its flags.
+ */
+const APPROVAL_FLAGS: Record<Exclude<Kind, 'passthrough'>, Record<ApprovalFlag, string | null>> = {
+  read: { dryRun: null, yes: null, approve: 'it only reads, so it has no plan to approve' },
+  change: { dryRun: null, yes: null, approve: null },
+  immediate: { dryRun: 'it changes at once', yes: null, approve: 'it changes at once, with no plan to approve' },
+  serve: { dryRun: 'it serves a protocol, and its client approves each change', yes: 'its client approves each change', approve: 'its client approves each change' }
+};
+
+/** Refuses an approval flag the kind does not take, and --approve beside --yes or --dry-run: --approve applies one plan. */
+function rejectApprovalFlags(kind: Exclude<Kind, 'passthrough'>, layer: LayerFlags, scope: Scope): void {
+  const refused = APPROVAL_FLAGS[kind];
+  if (layer.dryRun && refused.dryRun) {
+    throw usageError('dry-run-unsupported', `"${scope.usage}" has no dry run: ${refused.dryRun}.`, {
+      hint: 'Run it without --dry-run.',
       next: [helpStep(scope, 'See what the command changes')],
-      details: { flag: '--approve' }
+      details: { flag: '--dry-run' }
+    });
+  }
+  if (layer.approve !== undefined) {
+    const beside = layer.yes ? '--yes' : layer.dryRun ? '--dry-run' : undefined;
+    if (refused.approve || beside) {
+      throw usageError(
+        'invalid-input',
+        refused.approve
+          ? `--approve does not apply to "${scope.usage}": ${refused.approve}.`
+          : `--approve and ${beside} do not go together: --approve applies one plan, and ${beside === '--yes' ? '--yes applies any plan' : '--dry-run applies none'}.`,
+        {
+          hint: refused.approve ? 'Run it without --approve.' : `Give --approve <id> alone, or ${beside} alone.`,
+          next: [helpStep(scope, 'See what the command changes')],
+          details: { flag: '--approve' }
+        }
+      );
     }
-  );
-}
-
-/** A command that serves a protocol has no plan of the layer's, so it takes neither --dry-run nor --yes. */
-function rejectApprovalFlags(layer: LayerFlags, scope: Scope): void {
-  rejectDryRun(layer, scope, 'it serves a protocol, and its client approves each change');
-  rejectApprove(layer, scope, 'its client approves each change');
-  if (layer.yes) {
-    throw usageError('invalid-input', `--yes does not apply to "${scope.usage}": its client approves each change.`, {
+  }
+  if (layer.yes && refused.yes) {
+    throw usageError('invalid-input', `--yes does not apply to "${scope.usage}": ${refused.yes}.`, {
       hint: 'Run it without --yes.',
       next: [helpStep(scope, 'See what the command serves')],
       details: { flag: '--yes' }
     });
   }
 }
+
+const interrupted = (message: string): CliError<CommandErrorCode> => layerError({ code: 'interrupted', message, exitCode: ExitCode.interrupted });
 
 /** A usage error of a command that names no next step gets the step every such error has: the command's --schema. */
 function withSchemaStep(error: unknown, scope: Scope): unknown {
@@ -460,15 +422,16 @@ function withSchemaStep(error: unknown, scope: Scope): unknown {
 
 /**
  * Runs `work` to the end, or until SIGINT: then it aborts the signal, waits up to SETTLE_LIMIT_MS for `work` to
- * settle, and fails with `interrupted` whatever `work` did after the abort.
+ * settle, and fails with `interrupted` whatever `work` did after the abort. The abort is watched before `work`
+ * starts, so an interrupt in its first synchronous step counts too.
  */
 async function untilInterrupted<T>(controller: AbortController, work: () => Promise<T>): Promise<T> {
   const onSigint = (): void => controller.abort();
   process.on('SIGINT', onSigint);
+  const aborted = new Promise<false>((resolve) => controller.signal.addEventListener('abort', () => resolve(false), { once: true }));
   try {
     const task = work();
     const settled = task.then(() => true, () => true);
-    const aborted = new Promise<false>((resolve) => controller.signal.addEventListener('abort', () => resolve(false), { once: true }));
     if (await Promise.race([settled, aborted])) return await task;
     let timer: ReturnType<typeof setTimeout>;
     const limit = new Promise<false>((resolve) => {
@@ -662,13 +625,7 @@ export function createCli(definition: CliConfig): Cli {
       if (layer.version) return output.print(config.version);
       if (layer.llms) return layer.format === 'json' ? output.json(manifest()) : output.print(llmsIndex(config, shownOf));
       if (layer.schema) return output.json(commandSchema(command, shownOf(command)));
-      if (kind === 'serve') rejectApprovalFlags(layer, scope);
-      if (kind === 'immediate') {
-        rejectDryRun(layer, scope, 'it changes at once');
-        rejectApprove(layer, scope, 'it changes at once, with no plan to approve');
-      }
-      if (kind === 'change') rejectApprove(layer, scope);
-      if (kind === 'read') rejectApprove(layer, scope, 'it only reads, so it has no plan to approve');
+      rejectApprovalFlags(kind, layer, scope);
     }
 
     const cwd = layer.cwd ? resolvePath(io.cwd, layer.cwd) : io.cwd;
@@ -753,10 +710,11 @@ export function createCli(definition: CliConfig): Cli {
       return parseInput(schema, inputJson, answered, labels, `Run "${usage} --schema" to see the input.`);
     };
 
+    // A run reads its input, then runs the command: an interrupt while it reads stops it before the command starts.
     const runIt = async (): Promise<CommandResult | undefined> => {
       if (kind === 'passthrough') return (command as PassthroughCommand).passthrough(parseArgv(['', '', ...rest]), ctx);
       const input = await readValues();
-      output.useSecrets([...splitSecrets(input, inputJson).secrets, ...splitSecrets(globals, globalsJson).secrets]);
+      if (controller.signal.aborted) throw interrupted('The command was interrupted (SIGINT) while it read its input. Nothing ran.');
       switch (kind) {
       case 'read':
       case 'immediate':
@@ -764,7 +722,7 @@ export function createCli(definition: CliConfig): Cli {
       case 'serve':
         return (command as { serve(input: unknown, ctx: CommandContext): Promise<CommandResult> }).serve(input, ctx);
       case 'change':
-        return runChange(command as ChangeCommand, input, ctx, layer.dryRun, { globals, schema: { input: inputJson, globals: globalsJson }, hide: (text) => output.hide(text) });
+        return runChange(command as ChangeCommand, input, ctx, layer.dryRun, { globals, schema: { input: inputJson, globals: globalsJson } });
       }
     };
 
@@ -805,8 +763,7 @@ export function createCli(definition: CliConfig): Cli {
       case 'command': {
         const { command: resolved } = resolution;
         const path = [...resolution.path].sort((a, b) => a - b);
-        const { input } = shownOf(resolved);
-        const line = commandLine(config.name, `${config.name} ${resolved.name}`, argv, path, (index) => restIndexes[index], tokens, positionalsOf(resolved), input, table);
+        const line = commandLine(config.name, `${config.name} ${resolved.name}`, argv, path, (index) => restIndexes[index], tokens, table);
         try {
           return await runCommand(resolved, tokens, rest, line, step, output, { ...io, stdout, stderr, env, cwd });
         } catch (error) {
