@@ -689,7 +689,7 @@ export async function processSingleFile(
     if (!siteUpload && !bucket.allow_custom_keys) {
       throw uploadInputError('CUSTOM_KEY_NOT_ALLOWED', 'bucket does not allow custom keys');
     }
-    const keyError = validateCustomKey(customKey);
+    const keyError = validateCustomKey(customKey, { siteRoute: siteUpload?.release === false });
     if (keyError) {
       const [code, message] = keyError.split(': ', 2);
       throw uploadInputError(code, message);

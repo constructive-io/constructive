@@ -7,6 +7,7 @@
  */
 
 const MAX_CUSTOM_KEY_LENGTH = 1024;
+const WELL_KNOWN_PREFIX = '.well-known/';
 
 /**
  * The key alphabet. A leading underscore is legal — a static export puts its
@@ -20,12 +21,13 @@ const MAX_CUSTOM_KEY_LENGTH = 1024;
  * of the three is percent-encoded in a URL path, so the key a browser asks for
  * is the key that was stored.
  */
-const CUSTOM_KEY_REGEX = /^[a-zA-Z0-9_][a-zA-Z0-9_.\-/!$@]*$/;
+const CUSTOM_KEY_START = /^[a-zA-Z0-9_]/;
+const CUSTOM_KEY_REGEX = /^[a-zA-Z0-9_.\-/!$@]+$/;
 
 /**
  * Returns an error string describing why `key` is unusable, or null if it is fine.
  */
-export function validateCustomKey(key: string): string | null {
+export function validateCustomKey(key: string, { siteRoute = false } = {}): string | null {
   if (key.length === 0 || key.length > MAX_CUSTOM_KEY_LENGTH) {
     return 'INVALID_KEY_LENGTH: must be 1-1024 characters';
   }
@@ -42,7 +44,13 @@ export function validateCustomKey(key: string): string | null {
   if (key.includes('.versions/')) {
     return 'INVALID_KEY: ".versions/" is reserved for a file\'s rendered versions';
   }
-  if (!CUSTOM_KEY_REGEX.test(key)) {
+  const wellKnown = siteRoute && key.startsWith(WELL_KNOWN_PREFIX);
+  const path = wellKnown ? key.slice(WELL_KNOWN_PREFIX.length) : key;
+  if (siteRoute && path.split('/').some((segment) => segment.startsWith('.'))) {
+    return 'INVALID_KEY: dot path segments not allowed outside the root .well-known/ directory';
+  }
+  const validStart = wellKnown ? path.length > 0 && !path.startsWith('/') : CUSTOM_KEY_START.test(key);
+  if (!validStart || !CUSTOM_KEY_REGEX.test(key)) {
     return 'INVALID_KEY: must start with alphanumeric or underscore and contain only alphanumeric, dots, hyphens, underscores, slashes, and ! $ @';
   }
   return null;
