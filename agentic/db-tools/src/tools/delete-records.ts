@@ -189,10 +189,14 @@ export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecor
     const approved = ctx.toolCallId ? takeApprovedTable(ctx.toolCallId, ctx.cwd) : undefined;
     const fail = (failure: ToolFailure) => recordsFailed<DeleteRecordsDetails>(failure, { deletedCount: 0, tables: [] });
     if (!approved?.rows) {
+      // The same checks as the gate, so a call that cannot run fails the same way; a call that can still deletes
+      // nothing, because only an approved target says which rows the person saw and kept.
       const ready = await deleteRecordsReady(params, ctx.cwd);
       if (ready.kind === 'failed') return fail(ready.failure);
-      const planned = plannedRows(ready.value.tables, ready.value.selection.tables);
-      return planned.kind === 'failed' ? fail(planned.failure) : deleteRows(ready.value, planned.value, []);
+      return fail({
+        code: 'failed',
+        message: 'This delete has no approval (it may have expired), so nothing was deleted. Ask again to see the rows and approve them.',
+      });
     }
 
     const ready = await appReady(ctx.cwd, 'deleted');

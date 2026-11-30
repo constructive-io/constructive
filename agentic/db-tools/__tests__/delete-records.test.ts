@@ -256,6 +256,15 @@ describe('delete_records resolution', () => {
 });
 
 describe('delete_records', () => {
+  it('deletes nothing without an approved target, as when the approval expired', async () => {
+    const result = await deleteRecordsTool.execute({ tables: [{ table_name: 'contacts', all: true }] }, { cwd, toolCallId: 'tc-expired' });
+
+    expect(result.failure).toMatchObject({
+      message: 'This delete has no approval (it may have expired), so nothing was deleted. Ask again to see the rows and approve them.',
+    });
+    expect(rows.contacts.map((row) => row.id)).toEqual(['c1', 'c2']);
+  });
+
   it('deletes from the table the card named, when another table goes by that name on the app API', async () => {
     // people's API collection is called contacts; contacts' own collection is called contactRows.
     TABLES.unshift(appTable('Person', 'people', 'contacts', [field('name', 'name')]));
