@@ -110,6 +110,29 @@ process.on('SIGTERM', async () => {
 });
 ```
 
+### Pool Settings
+
+Pools created by `getPgPool` take these settings from `pool` in the config
+passed to it, then from the environment:
+
+| Setting | Environment variable | Default |
+|---|---|---|
+| `max` | `PG_POOL_MAX` | `5` |
+| `idleTimeoutMillis` | `PG_POOL_IDLE_TIMEOUT_MS` | `30000` |
+| `connectionTimeoutMillis` | `PG_POOL_CONNECTION_TIMEOUT_MS` | `5000` |
+| `keepAliveInitialDelayMillis` | `PG_POOL_KEEPALIVE_INITIAL_DELAY_MS` | `10000` |
+| `queryTimeoutMillis` | `PG_POOL_QUERY_TIMEOUT_MS` | `0` (no limit) |
+
+TCP keepalive is always on, so a connection whose server vanished without
+closing it fails about 20 seconds after it went quiet instead of never.
+
+`queryTimeoutMillis` bounds how long a query may wait for PostgreSQL. When it
+passes, the query fails and its connection is closed rather than returned to
+the pool, so the next caller gets a fresh connection. It catches connections
+that went silent; it is not a statement timeout, so keep it above the longest
+statement the pool may run. The GraphQL server sets it to just above the
+highest `statement_timeout` a request can have.
+
 ## API Reference
 
 ### pgCache

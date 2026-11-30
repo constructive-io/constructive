@@ -45,6 +45,7 @@ import { createRequestProtectionMiddleware } from './middleware/request-protecti
 import { createStandingMiddleware } from './middleware/standing';
 import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
+import { withQueryDeadline } from './query-deadline';
 import { createPlatformRefusalRecorder, installRefusalRecorder } from './refusals/recorder';
 
 const log = new Logger('server');
@@ -97,7 +98,9 @@ class Server {
   private refusalRecorder: RefusalRecorder | null = null;
 
   constructor(opts: ConstructiveOptions) {
-    this.opts = getEnvOptions(opts);
+    // Every database pool the server and its middleware open comes from
+    // these options, so each one gets the query deadline.
+    this.opts = withQueryDeadline(getEnvOptions(opts));
     const effectiveOpts = this.opts;
     const observabilityRequested = isGraphqlObservabilityRequested();
     const observabilityEnabled = isGraphqlObservabilityEnabled(effectiveOpts.server?.host);

@@ -1,4 +1,4 @@
-import type { ApiOptions,GraphileOptions } from '@constructive-io/graphql-types';
+import type { ApiOptions,ConstructiveOptions,GraphileOptions } from '@constructive-io/graphql-types';
 import type { DocumentNode, GraphQLError } from 'graphql';
 import type { Server } from 'http';
 import type { PgTestClient } from 'pgsql-test/test-client';
@@ -44,6 +44,12 @@ export interface ServerOptions {
    * ```
    */
   api?: Partial<ApiOptions>;
+  /**
+   * Overrides for the server's own database connection only (the seed and
+   * the `pg`/`db` clients keep connecting directly): for example a host and
+   * port to put a proxy in between, or pool settings.
+   */
+  pg?: ConstructiveOptions['pg'];
 }
 
 /**
