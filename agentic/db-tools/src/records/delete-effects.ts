@@ -6,7 +6,7 @@ import { buildSelect, toCamelCasePlural } from '@constructive-io/graphql-query/g
 
 import { failureFromError, failureFromErrors, type Result } from '../failure';
 import { type ModelForeignKey, readSchemaModel, type SchemaModel } from '../schema-model';
-import { cleanTable, type RawMetaTable } from './meta';
+import { cleanTable, type RawField, type RawMetaTable } from './meta';
 import { type AppReady, columnOf, fieldNamed, isSuspended, primaryKeyOf, UNAVAILABLE } from './rows';
 
 /** The most rows one call deletes, over all its tables, and the most rows its effects read. */
@@ -55,7 +55,8 @@ const EFFECTS: Partial<Record<ModelForeignKey['onDelete'], Effect>> = { cascade:
  * Rows of `child` that point at rows of `parent` the delete removes and that the delete does not select: what happens
  * to them, by which columns, how many there are, and how many of the parent rows they point at. `upTo` is set when
  * there were more than the read could take: then the count is at most that many. `unfollowed` is set when the rows go
- * and other rows point at them, but `child` has no single-column key to follow them by.
+ * and other rows point at them, but `child` has no single-column key to follow them by. `uncounted` is set when the
+ * rows cannot be read on the app API, or the values the key points at cannot be read from the deleted rows.
  */
 export type DeleteEffect = {
   parent: string;
@@ -66,6 +67,7 @@ export type DeleteEffect = {
   parents: number;
   upTo?: number;
   unfollowed?: true;
+  uncounted?: true;
 };
 
 export const rowsOf = (effect: DeleteEffect): string => {
@@ -80,6 +82,7 @@ export const pointOf = (effect: DeleteEffect): string => (one(effect) ? 'points'
 
 /** One plain line for the card. */
 export function effectLine(effect: DeleteEffect): string {
+  if (effect.uncounted) return `Deleting ${effect.parent} may also change the ${effect.child} rows that point at them (not counted).`;
   const point = pointOf(effect);
   switch (effect.effect) {
   case 'cascade': {
@@ -122,6 +125,40 @@ type Key = string | number;
 const isKey = (value: unknown): value is Key => typeof value === 'string' || typeof value === 'number';
 
 /**
+ * The child field the key sets, and the values it has on the rows that point at the deleted parent rows: their keys,
+ * or for a key on another unique column, that column read from them. Null when the key cannot be read that way.
+ */
+async function linkValues(
+  ready: AppReady,
+  parent: { name: string; table: RawMetaTable; key: RawField },
+  keys: readonly Key[],
+  fk: ModelForeignKey,
+  childTable: RawMetaTable,
+): Promise<Result<{ field: RawField; values: unknown[] } | null>> {
+  const at = fk.targetColumns.indexOf(columnOf(parent.key));
+  if (at >= 0) {
+    const field = fieldNamed(childTable, fk.columns[at]);
+    return { kind: 'ok', value: field ? { field, values: [...keys] } : null };
+  }
+  const target = fk.targetColumns.length === 1 ? fieldNamed(parent.table, fk.targetColumns[0]) : undefined;
+  const field = fieldNamed(childTable, fk.columns[0]);
+  if (!target || !field) return { kind: 'ok', value: null };
+  const read = await readRows(ready, parent, { [parent.key.name]: { in: keys } }, [target.name], keys.length + 1);
+  if (read.kind === 'failed') return read;
+  return { kind: 'ok', value: { field, values: read.value.nodes.map((node) => node[target.name]).filter((value) => value !== null && value !== undefined) } };
+}
+
+type Found = { effect: DeleteEffect; rows: Set<Key>; keyless: number; parents: Set<Key>; columns: Set<string>; uncounted?: true };
+
+const entryOf = (parent: string, child: string, effect: Effect): Found => ({
+  effect: { parent, child, effect, columns: [], rows: 0, parents: 0 },
+  rows: new Set<Key>(),
+  keyless: 0,
+  parents: new Set<Key>(),
+  columns: new Set<string>(),
+});
+
+/**
  * The schema model, and what deleting the selected rows does to the rows that point at them and are not selected, and
  * through a cascade to the rows that point at those, each row followed once, over at most 500 rows read: one
  * effect for each table, kind of effect and table it points at, with the union of the columns. A search chunk table the
@@ -141,7 +178,7 @@ export async function deleteEffects(
   const tables = new Map(ready.tables.map((table) => [sqlName(table), table]));
   const going = new Map(selected.map(({ tableName, keys }) => [tableName, new Set(keys)]));
   const queue = selected.map(({ tableName, keys }) => ({ parent: tableName, keys: [...keys] }));
-  const found = new Map<string, { effect: DeleteEffect; rows: Set<Key>; keyless: number; parents: Set<Key>; columns: Set<string> }>();
+  const found = new Map<string, Found>();
   const pointedAt = (table: string) => model.tables.some((other) => !chunks.has(other.id) && other.foreignKeys.some((fk) => fk.targetTable === table));
   let budget = MAX_DELETED_ROWS;
 
@@ -152,16 +189,22 @@ export async function deleteEffects(
     if (!parentKey) continue;
     for (const child of model.tables.filter((table) => !chunks.has(table.id))) {
       const childTable = tables.get(child.name);
-      if (!childTable) continue;
       // Without a single-column key the rows are counted, but they cannot be told apart or followed further.
-      const childKey = primaryKeyOf(childTable);
+      const childKey = childTable && primaryKeyOf(childTable);
       for (const fk of child.foreignKeys.filter((key) => key.targetTable === parent)) {
         const effect = EFFECTS[fk.onDelete];
-        const at = fk.targetColumns.indexOf(columnOf(parentKey));
-        const field = at < 0 ? undefined : fieldNamed(childTable, fk.columns[at]);
-        if (!effect || !field) continue;
+        if (!effect) continue;
+        const id = JSON.stringify([parent, child.name, effect]);
+        const link = childTable ? await linkValues(ready, { name: parent, table: parentTable, key: parentKey }, keys, fk, childTable) : undefined;
+        if (link?.kind === 'failed') return link;
+        if (!childTable || !link?.value) {
+          found.set(id, { ...(found.get(id) ?? entryOf(parent, child.name, effect)), uncounted: true });
+          continue;
+        }
+        const { field, values } = link.value;
+        if (values.length === 0) continue;
         const select = childKey ? [childKey.name, field.name] : [field.name];
-        const read = await readRows(ready, { name: child.name, table: childTable }, { [field.name]: { in: keys } }, select, budget + 1);
+        const read = await readRows(ready, { name: child.name, table: childTable }, { [field.name]: { in: values } }, select, budget + 1);
         if (read.kind === 'failed') return read;
         budget = Math.max(0, budget - read.value.nodes.length);
         const own = going.get(child.name);
@@ -169,14 +212,7 @@ export async function deleteEffects(
         const truncated = childKey !== undefined && read.value.total > read.value.nodes.length;
         if (outside.length === 0 && !truncated) continue;
 
-        const id = JSON.stringify([parent, child.name, effect]);
-        const entry = found.get(id) ?? {
-          effect: { parent, child: child.name, effect, columns: [], rows: 0, parents: 0 },
-          rows: new Set<Key>(),
-          keyless: 0,
-          parents: new Set<Key>(),
-          columns: new Set<string>(),
-        };
+        const entry = found.get(id) ?? entryOf(parent, child.name, effect);
         found.set(id, entry);
         (fk.deleteSetColumns ?? fk.columns).forEach((column) => entry.columns.add(column));
         for (const node of outside) {
@@ -202,6 +238,12 @@ export async function deleteEffects(
       }
     }
   }
-  const effects = [...found.values()].map(({ effect, rows, keyless, parents, columns }) => ({ ...effect, columns: [...columns], rows: rows.size + keyless, parents: parents.size }));
+  const effects = [...found.values()].map(({ effect, rows, keyless, parents, columns, uncounted }) => ({
+    ...effect,
+    columns: [...columns],
+    rows: rows.size + keyless,
+    parents: parents.size,
+    ...(uncounted ? { uncounted } : {}),
+  }));
   return { kind: 'ok', value: { model, effects } };
 }

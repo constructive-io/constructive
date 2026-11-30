@@ -192,6 +192,19 @@ describe('delete_records resolution', () => {
     });
   });
 
+  it('counts the rows whose key points at a unique column of the deleted rows that is not their primary key', async () => {
+    TABLES.find((table) => table.tableName === 'companies')!.fields.push(field('code', 'code'));
+    TABLES.find((table) => table.tableName === 'contacts')!.fields.push(field('companyCode', 'company_code'));
+    rows.companies = [{ id: 'k1', name: 'Acme', code: 'ACME' }];
+    rows.contacts = [{ id: 'c1', name: 'Ada', companyCode: 'ACME' }, { id: 'c2', name: 'Bo', companyCode: 'OTHER' }];
+    MODEL.fields.push({ id: 'f-code', name: 'code', tableId: 't-companies' }, { id: 'f-company-code', name: 'company_code', tableId: 't-contacts' });
+    MODEL.foreignKeyConstraints = [{ ...fk('t-contacts', 'c', ['f-company-code']), refFieldIds: ['f-code'] }];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', rows: ['k1'] }]));
+
+    expect(preview).toMatchObject({ effects: ['Also deletes 1 contacts row that points at the companies you delete.'] });
+  });
+
   it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {
     configureHost(host({ seededRows: async () => ({ deals: ['d1', 'd2', null], companies: [] }) }));
     rows.deals = [{ id: 'd1', name: 'Arcadia' }, { id: 'd3', name: 'Added by hand' }];
