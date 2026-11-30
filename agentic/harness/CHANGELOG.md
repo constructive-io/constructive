@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.21.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.20.0...@agentic-kit/harness@0.21.0) (2026-11-30)
+
+### Features
+
+- **db-tools:** delete_records deletes the exact rows a person approves ([#2116](https://github.com/constructive-io/constructive/issues/2116)) ([13d8b34](https://github.com/constructive-io/constructive/commit/13d8b349afd9d1de91dbb762101ac491e3d2a0cf))
+
 # [0.20.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.19.0...@agentic-kit/harness@0.20.0) (2026-11-30)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.15.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.14.0...@agentic-kit/db-tools@0.15.0) (2026-11-30)
+
+### Features
+
+- **db-tools:** delete_records deletes the exact rows a person approves ([#2116](https://github.com/constructive-io/constructive/issues/2116)) ([13d8b34](https://github.com/constructive-io/constructive/commit/13d8b349afd9d1de91dbb762101ac491e3d2a0cf))
+
 # [0.14.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.13.1...@agentic-kit/db-tools@0.14.0) (2026-11-30)
 
 ### Features
