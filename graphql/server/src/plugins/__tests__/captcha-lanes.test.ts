@@ -15,14 +15,14 @@ import { readFileSync } from 'fs';
 import { DocumentNode, ExecutionResult, Kind, ObjectTypeDefinitionNode,parse } from 'graphql';
 import { join } from 'path';
 
-import { verifyCaptchaToken } from '../captcha/providers';
-import { CAPTCHA_PROTECTED_FIELDS, CaptchaPlugin, protectedMutationFields } from './captcha-plugin';
+import { verifyCaptchaToken } from '../../captcha/providers';
+import { CAPTCHA_PROTECTED_FIELDS, CaptchaPlugin, protectedMutationFields } from '../captcha-plugin';
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
 const SIGN_UP = parse('mutation { signUp { result { accessToken } } }');
 
-const schemaPath = join(__dirname, '..', '..', '..', '..', 'sdk', 'constructive-sdk', 'schemas', 'auth.graphql');
+const schemaPath = join(__dirname, '..', '..', '..', '..', '..', 'sdk', 'constructive-sdk', 'schemas', 'auth.graphql');
 
 const schemaMutationFields = (): string[] => {
   const mutation = parse(readFileSync(schemaPath, 'utf8')).definitions.find(
