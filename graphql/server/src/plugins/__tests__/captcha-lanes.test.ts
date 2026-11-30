@@ -1,16 +1,8 @@
-/**
- * The captcha gate, the way grafserv and the verification service see it.
- *
- * The lane set is read against the auth schema the server exposes: a gated
- * name must be a `Mutation` field, and the fields it stops and lets through
- * are the ones their input decides. A field that takes an address or a phone
- * sends something to it, so it is gated. A field that takes a mailed token or
- * a texted code spends what the user already holds, so it is not.
- *
- * The gate itself is called with the document and the request grafserv hands
- * it. Turnstile's siteverify service is replaced at `fetch`, the server's
- * only way to it, and every outbound request is recorded whatever its host.
- */
+/** The captcha gate, the way grafserv and the verification service see it. */
+
+// A gate is taken from the preset the GraphQL middleware builds. The handler
+// cache, the schema introspection and the API middleware are replaced, so
+// that build reads no database and creates no handler.
 const mockCacheGet = jest.fn();
 const mockCacheGraphileInstance = jest.fn();
 const mockCreateGraphileInstance = jest.fn();
@@ -115,7 +107,6 @@ type Execute = (
   event: { args: { document: DocumentNode; operationName?: string; requestContext: object } }
 ) => Promise<ExecutionResult>;
 
-/** One answer from Turnstile's siteverify service. */
 const siteverifyAnswer = (success: boolean, hostname = 'example.com'): Promise<Response> =>
   Promise.resolve(
     new Response(
@@ -126,7 +117,6 @@ const siteverifyAnswer = (success: boolean, hostname = 'example.com'): Promise<R
     )
   );
 
-/** One sign-up through a gate as grafserv calls it: what came back and whether the mutation ran. */
 const gate = async (
   plugin: GraphileConfig.Plugin,
   { enableCaptcha = true, token, document = SIGN_UP }: GateCall = {}
@@ -150,12 +140,6 @@ const gate = async (
   };
 };
 
-/**
- * The gate the GraphQL middleware builds for a server resolved to `options`:
- * the `CaptchaPlugin` in the preset it hands the handler it creates. The
- * handler cache and the schema introspection are replaced, so the build
- * reads no database.
- */
 const gateBuiltFor = async (options: ConstructiveOptions): Promise<GraphileConfig.Plugin> => {
   mockCreateGraphileInstance.mockClear();
   const request = {
@@ -172,9 +156,7 @@ const gateBuiltFor = async (options: ConstructiveOptions): Promise<GraphileConfi
 
 describe('the captcha gate', () => {
   let outbound: Outbound[];
-  /** The verifier's answer for one token, until a test replaces it. */
   let siteverify: (token: string | null) => Promise<Response>;
-  /** Gates for three servers, the way the middleware builds them. */
   let withSecret: GraphileConfig.Plugin;
   let withoutSecret: GraphileConfig.Plugin;
   let expectingLaunchql: GraphileConfig.Plugin;

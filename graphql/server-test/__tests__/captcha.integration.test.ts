@@ -1,14 +1,6 @@
 /**
- * The captcha gate through the real server: with `enable_captcha` on, a
- * mutation that creates an account or makes the server send an email or an
- * SMS runs only for a request carrying a token the verifier accepts. A
- * mutation that spends a mailed token or a texted code, and sign-in, need no
- * token. What is gated is the mutation field that executes, so the
- * operation's name, a field alias, a fragment, the other operations in the
- * document and the request's content type do not change the answer.
- *
- * The Turnstile siteverify service is replaced at `fetch`, the server's only
- * way to it.
+ * The captcha gate through the real server. The Turnstile siteverify service
+ * is replaced at `fetch`, the server's only way to it.
  */
 
 import { Server } from '@constructive-io/graphql-server';
@@ -50,10 +42,6 @@ const GATED: Array<[field: string, selection: string, recorded: string]> = [
   ['sendVerificationEmail', 'sendVerificationEmail(input: { email: "user@example.com" }) { result }', 'send_verification_email']
 ];
 
-/**
- * The mutations that spend a mailed token or a texted code, and the one that
- * sends a code only for a challenge token.
- */
 const NOT_GATED: Array<[field: string, selection: string, recorded: string]> = [
   ['signUpMagicLink', 'signUpMagicLink(input: { token: "t" }) { result }', 'sign_up_magic_link'],
   ['signUpSms', 'signUpSms(input: { phone: "+15555550100", code: "123456" }) { result }', 'sign_up_sms'],
@@ -64,16 +52,13 @@ const NOT_GATED: Array<[field: string, selection: string, recorded: string]> = [
 const codes = (res: supertest.Response): string[] => 
   (res.body?.errors ?? []).map((e: { extensions?: { code?: string } }) => e.extensions?.code);
 
-/** The captcha environment a server starts under, as a deployment sets it. */
 type CaptchaEnvironment = { CAPTCHA_SECRET_KEY?: string; CAPTCHA_EXPECTED_HOSTNAMES?: string };
 
-/** The server the tests send requests to, and the database it serves. */
 let request: supertest.Agent;
 let pg: PgTestClient;
 let fetchSpy: jest.SpyInstance;
 let verifications: Array<{ secret: string | null; response: string | null }>;
 let verifierDown: boolean;
-/** The hostname the verifier reports for the next token. */
 let reportedHostname: string;
 const saved: CaptchaEnvironment = {
   CAPTCHA_SECRET_KEY: process.env.CAPTCHA_SECRET_KEY,
@@ -88,7 +73,7 @@ const setEnvironment = (values: CaptchaEnvironment): void => {
   }
 };
 
-/** Replaces Turnstile's siteverify at `fetch`. The verifier accepts exactly one token, once, as the real service does. */
+/** The verifier accepts exactly one token, once, as the real service does. */
 const stubVerifier = (): jest.SpyInstance => {
   const spent = new Set<string>();
   return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -112,7 +97,8 @@ const stubVerifier = (): jest.SpyInstance => {
 /**
  * A server on a fresh database, started under the captcha environment given.
  * A server resolves its settings when it starts, so the environment is set
- * first and stays until the next server starts.
+ * first and stays until the next server starts. From then until the next
+ * start, `request` and `pg` are that server's.
  */
 const startServer = async (env: CaptchaEnvironment): Promise<void> => {
   // The service and the handler caches are keyed by host, so a new server on

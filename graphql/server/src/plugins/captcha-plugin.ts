@@ -13,7 +13,6 @@ import { CaptchaRefusal, verifyCaptchaToken } from '../captcha/providers';
 
 const log = new Logger('captcha');
 
-/** Header the client sends the captcha token in. */
 const CAPTCHA_HEADER = 'x-captcha-token';
 
 /**
@@ -31,10 +30,6 @@ export const CAPTCHA_PROTECTED_FIELDS: ReadonlySet<string> = new Set([
   'sendVerificationEmail'
 ]);
 
-/**
- * What the server log says about a refused token. The client gets the same
- * code for every reason, so the log is where an operator tells them apart.
- */
 const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn' | 'debug'; message: string }> = {
   'missing-secret': {
     level: 'error',
