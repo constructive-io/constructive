@@ -1,13 +1,3 @@
-/**
- * The challenge page through the real server, as the desktop app gets it.
- *
- * The server's route cache holds the API each host resolves to, so a test
- * seeds that cache and no database is reached. The pg port refuses every
- * connection, so a request that tried the database would fail loudly.
- *
- * The page's script runs here with a stand-in for the browser, so what is
- * tested is the text the server sends.
- */
 import { runInNewContext } from 'node:vm';
 
 import { svcCache } from '@pgpmjs/server-utils';
@@ -125,6 +115,7 @@ describe('the challenge page', () => {
   });
 
   beforeEach(() => {
+    // Port 1 refuses every connection, so a request that tried the database would fail loudly.
     server = new Server({ pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' } });
     app = (server as unknown as { app: Express }).app;
     route(REALM_ON, { enableCaptcha: true, captchaSiteKey: SITE_KEY });

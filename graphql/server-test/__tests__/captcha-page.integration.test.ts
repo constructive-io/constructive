@@ -1,14 +1,3 @@
-/**
- * The challenge page through the real server, a real database and the routing
- * that resolves a host to its realm: 200 with the site key of that realm when
- * the check is on, and 404 when it is off or the realm has no site key.
- *
- * A realm's captcha settings live in its database, and this suite has one
- * database. So the realm is moved from one state to the next the way an
- * operator would change it, and the server is told to drop what it cached
- * for the realm, as it is on a schema change.
- */
-
 import { Server } from '@constructive-io/graphql-server';
 import path from 'path';
 import type { PgTestClient } from 'pgsql-test/test-client';

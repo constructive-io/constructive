@@ -16,18 +16,9 @@ const PAGE_HEADERS = {
 } as const;
 
 /**
- * The script of the page, served from `/captcha.js`. It is a separate
- * response and never inline, so the policy needs no allowance for inline
- * scripts. It lives here as text because the package build compiles
- * TypeScript only, so a script file of its own would never reach `dist`,
- * the only tree a consumer of this package runs.
- *
- * It renders the widget with the site key the page carries and hands the
- * first solved token to the app through a navigation to
- * `constructive://captcha?token=...`, which the desktop app's main process
- * is built to intercept. One page load hands off once. The app closes the
- * window on it, and a token the server refuses gets a fresh window, so the
- * page then shows a done line and removes the widget instead of resetting it.
+ * The script of the page, served from `/captcha.js`. It is a constant and not
+ * a file of its own, because the package build compiles TypeScript only, so a
+ * `.js` beside the sources would never reach `dist`.
  */
 const SCRIPT = `(() => {
   'use strict';
@@ -117,7 +108,6 @@ const notFound = (res: Response): void => {
   res.set('Cache-Control', 'no-store').status(404).end();
 };
 
-/** GET /captcha: the page the desktop app opens to solve the check. */
 export const challengePage: RequestHandler = (req, res) => {
   const siteKey = siteKeyOf(req);
   if (!siteKey) {
@@ -128,7 +118,6 @@ export const challengePage: RequestHandler = (req, res) => {
   res.type('html').send(renderPage(siteKey));
 };
 
-/** GET /captcha.js: the script of that page, served from this origin. */
 export const challengeScript: RequestHandler = (req, res) => {
   if (!siteKeyOf(req)) {
     notFound(res);

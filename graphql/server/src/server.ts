@@ -175,9 +175,8 @@ class Server {
     app.use(corsForRoutedApi);
     app.use(api);
     app.use(corsForRoutedApi);
-    // The page the desktop app opens to solve the bot check. It sits after
-    // routing, which resolves the realm the host belongs to, and before
-    // authentication, because its user has no account yet.
+    // After routing, which resolves the realm the host belongs to, and before
+    // authentication, because the user of this page has no account yet.
     app.get('/captcha', challengePage);
     app.get('/captcha.js', challengeScript);
     app.use((req, res, next) => isWebSocketUpgrade(req) ? next() : authenticate(req, res, next));
