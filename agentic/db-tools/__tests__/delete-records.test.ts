@@ -266,6 +266,24 @@ describe('delete_records', () => {
     expect(rows.contacts.map((row) => row.id)).toEqual(['c1', 'c2']);
   });
 
+  it('deletes nothing when there are too many related rows to check that a table the person kept stays untouched', async () => {
+    MODEL.foreignKeyConstraints = [fk('t-contacts', 'c'), fk('t-notes', 'c', ['f-contact'], 't-contacts')];
+    rows.contacts = Array.from({ length: 502 }, (_, index) => ({ id: `c${index}`, name: `Contact ${index}`, companyId: 'k1' }));
+    rows.notes = [{ id: 'n1', body: 'Call back', contactId: 'c0' }];
+    const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'notes', all: true as const }];
+    const { target } = ready(await precondition(tables));
+    if (target.kind !== 'database') throw new Error('not a database target');
+    rememberApprovedTable('tc-1', cwd, { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'companies') });
+
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+
+    expect(result.failure).toMatchObject({
+      code: 'conflict',
+      message: 'Nothing was deleted: there are too many related rows to check that notes stays untouched. Delete in smaller steps, or tick notes.',
+    });
+    expect(rows.companies.map((row) => row.id)).toEqual(['k1']);
+  });
+
   it('deletes only the rows of the approved target, and leaves a table the person unticked alone', async () => {
     const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'contacts', all: true as const }];
     const { target } = ready(await precondition(tables));

@@ -112,6 +112,31 @@ export function linksOf(names: readonly string[], model: SchemaModel): DeleteRec
   return [...links.values()];
 }
 
+/** Every table whose rows point at rows of `table`, directly or through other tables. */
+function pointingAt(table: string, model: SchemaModel): Set<string> {
+  const reached = new Set<string>();
+  const queue = [table];
+  while (queue.length > 0) {
+    const parent = queue.shift()!;
+    for (const child of model.tables.filter((other) => other.foreignKeys.some((fk) => fk.targetTable === parent))) {
+      if (reached.has(child.name)) continue;
+      reached.add(child.name);
+      queue.push(child.name);
+    }
+  }
+  return reached;
+}
+
+/**
+ * The tables an effect may change that it does not count: its own table when its rows were not counted, and when its
+ * rows go and were not all followed, every table whose rows point at them.
+ */
+export function tablesNotChecked(effect: DeleteEffect, model: SchemaModel): string[] {
+  const own = effect.uncounted ? [effect.child] : [];
+  const further: Iterable<string> = effect.effect === 'cascade' && (effect.uncounted || effect.upTo || effect.unfollowed) ? pointingAt(effect.child, model) : [];
+  return [...new Set([...own, ...further])];
+}
+
 /** The ids of the search chunk tables the backend keeps for the database's tables (`embedding_chunks`). */
 async function chunkTableIds({ api, databaseId }: AppReady['context']): Promise<Set<string>> {
   const data = await api.embeddingChunk

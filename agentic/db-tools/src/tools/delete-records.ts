@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { DESCRIBE_SCHEMA, failureFromErrors, noRowsChanged, type Result } from '../failure';
 import { answerText, type GraphQLError, thrownText } from '../graphql-http';
 import { databaseTarget } from '../ready';
-import { type DeleteEffect, deleteEffects, pointOf, rowsOf, sqlName } from '../records/delete-effects';
+import { type DeleteEffect, deleteEffects, pointOf, rowsOf, sqlName, tablesNotChecked } from '../records/delete-effects';
 import { type DeleteRecordsReady, deleteRecordsReady } from '../records/delete-selection';
 import { cleanTable, findMetaTable, type RawMetaTable } from '../records/meta';
 import { type AppReady, appReady, isSuspended, primaryKeyOf, recordsFailed, UNAVAILABLE } from '../records/rows';
@@ -166,6 +166,15 @@ function keptReached(effect: DeleteEffect): string {
   return `You kept ${child}, but ${rowsOf(effect)} ${pointOf(effect)} at ${parent} you'd delete, and ${what}. Approve again with ${child} ticked, or keep ${parent} too.`;
 }
 
+/** Why the check could not rule out that the approved rows reach `table`, which the person kept, and what to do. */
+function keptNotChecked(effect: DeleteEffect, table: string): string {
+  if (effect.upTo) return `Nothing was deleted: there are too many related rows to check that ${table} stays untouched. Delete in smaller steps, or tick ${table}.`;
+  const why = effect.uncounted
+    ? `the ${effect.child} rows that point at ${effect.parent} can't be counted`
+    : `the rows that point at the ${effect.child} rows it deletes can't be followed`;
+  return `Nothing was deleted: ${why}, so it can't check that ${table} stays untouched. Tick ${table}, or keep ${effect.parent} too.`;
+}
+
 export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecordsDetails> = {
   name: 'delete_records',
   label: 'Delete records',
@@ -204,8 +213,14 @@ export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecor
     if (kept.length > 0) {
       const found = await deleteEffects(ready.value, approved.rows);
       if (found.kind === 'failed') return fail(found.failure);
-      const reached = found.value.effects.find((effect) => kept.includes(effect.child));
+      const { effects, model } = found.value;
+      const reached = effects.find((effect) => !effect.uncounted && kept.includes(effect.child));
       if (reached) return fail({ code: 'conflict', message: keptReached(reached) });
+      // An effect the check could not count or follow may still reach a kept table, so it counts as reaching it.
+      for (const effect of effects) {
+        const table = tablesNotChecked(effect, model).find((name) => kept.includes(name));
+        if (table) return fail({ code: 'conflict', message: keptNotChecked(effect, table) });
+      }
     }
     return deleteRows(ready.value, planned.value, kept);
   },
