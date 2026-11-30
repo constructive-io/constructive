@@ -5,7 +5,7 @@ import { type DeleteRecordsTable, listed, nearestName } from '@agentic-kit/harne
 import { buildSelect, toCamelCasePlural } from '@constructive-io/graphql-query/generators';
 
 import { DESCRIBE_SCHEMA, explainAccessCall, failureFromError, failureFromErrors, type Result } from '../failure';
-import { readSchemaModel, type SchemaModel } from '../schema-model';
+import { type ModelForeignKey, readSchemaModel, type SchemaModel } from '../schema-model';
 import { cleanTable, findMetaTable, type RawField, type RawMetaTable } from './meta';
 import {
   type AppReady,
@@ -138,22 +138,47 @@ function childrenFirst<T extends { tableName: string }>(tables: readonly T[], mo
   return ordered;
 }
 
-/** What deleting the rows does to rows of the tables the call does not list, from their foreign keys. */
-function effectsOf(names: readonly string[], model: SchemaModel): string[] {
+type Effect = 'cascade' | 'set_null' | 'restrict';
+
+const EFFECTS: Partial<Record<ModelForeignKey['onDelete'], Effect>> = { cascade: 'cascade', set_null: 'set_null', restrict: 'restrict', no_action: 'restrict' };
+
+const effectLine = (parent: string, child: string, effect: Effect, columns: readonly string[]): string =>
+  effect === 'cascade'
+    ? `Deleting ${parent} also deletes the ${child} rows that point at them.`
+    : effect === 'set_null'
+      ? `Deleting ${parent} clears ${listed(columns)} on the ${child} rows that point at them.`
+      : `A ${parent} row that a ${child} row points at can't be deleted while that row is there.`;
+
+/**
+ * What deleting the rows does to rows of the tables the call does not list, from their foreign keys: one line for
+ * each table, kind of effect and table it points at. A search chunk table the backend keeps is left out, because its
+ * rows always go with their parent row.
+ */
+function effectsOf(names: readonly string[], model: SchemaModel, chunkTableIds: ReadonlySet<string>): string[] {
   const named = new Set(names);
-  const effects = new Set<string>();
+  const children = model.tables.filter((table) => !named.has(table.name) && !chunkTableIds.has(table.id));
+  const effects = new Map<string, { parent: string; child: string; effect: Effect; columns: Set<string> }>();
   for (const parent of names) {
-    for (const child of model.tables.filter((table) => !named.has(table.name))) {
+    for (const child of children) {
       for (const fk of child.foreignKeys.filter((key) => key.targetTable === parent)) {
-        if (fk.onDelete === 'cascade') effects.add(`Deleting ${parent} also deletes the ${child.name} rows that point at them.`);
-        else if (fk.onDelete === 'set_null') effects.add(`Deleting ${parent} clears ${listed(fk.columns)} on the ${child.name} rows that point at them.`);
-        else if (fk.onDelete === 'restrict' || fk.onDelete === 'no_action') {
-          effects.add(`A ${parent} row that a ${child.name} row points at can't be deleted while that row is there.`);
-        }
+        const effect = EFFECTS[fk.onDelete];
+        if (!effect) continue;
+        const key = JSON.stringify([parent, child.name, effect]);
+        const found = effects.get(key) ?? { parent, child: child.name, effect, columns: new Set<string>() };
+        fk.columns.forEach((column) => found.columns.add(column));
+        effects.set(key, found);
       }
     }
   }
-  return [...effects];
+  return [...effects.values()].map(({ parent, child, effect, columns }) => effectLine(parent, child, effect, [...columns]));
+}
+
+/** The ids of the search chunk tables the backend keeps for the database's tables (`embedding_chunks`). */
+async function chunkTableIds({ api, databaseId }: AppReady['context']): Promise<Set<string>> {
+  const data = await api.embeddingChunk
+    .findMany({ select: { chunksTableId: true }, where: { databaseId: { equalTo: databaseId } } })
+    .unwrap();
+  return new Set((data.embeddingChunks?.nodes ?? []).flatMap((node) => (node?.chunksTableId ? [node.chunksTableId] : [])));
 }
 
 /** Every table the input names on the app API, once each, with a key the API deletes by. */
@@ -242,11 +267,13 @@ export async function deleteRecordsReady(params: { tables: DeleteTableInput[] },
   if (tables.length === 0) return { kind: 'failed', failure: { code: 'not-found', message: notes.join(' ') } };
 
   let model: SchemaModel;
+  let chunks: Set<string>;
   try {
-    model = await readSchemaModel(ready.value.context);
+    [model, chunks] = await Promise.all([readSchemaModel(ready.value.context), chunkTableIds(ready.value.context)]);
   } catch (err) {
     return { kind: 'failed', failure: failureFromError(err, 'Failed to read the foreign keys of the project database') };
   }
   const ordered = childrenFirst(tables, model);
-  return { kind: 'ok', value: { ...ready.value, selection: { tables: ordered, effects: effectsOf(ordered.map((table) => table.tableName), model) }, notes } };
+  const effects = effectsOf(ordered.map((table) => table.tableName), model, chunks);
+  return { kind: 'ok', value: { ...ready.value, selection: { tables: ordered, effects }, notes } };
 }

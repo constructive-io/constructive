@@ -33,17 +33,24 @@ const TABLES = [
 ];
 
 // The metaschema, as the account reads it: a contact keeps its company (restrict), and a note goes with it (cascade).
-const fk = (tableId: string, deleteAction: string) => ({ id: `fk-${tableId}`, tableId, fieldIds: ['f-company'], refTableId: 't-companies', refFieldIds: ['f-id'], deleteAction, updateAction: 'a' });
-const MODEL: Record<string, unknown[]> = {
+const fk = (tableId: string, deleteAction: string, fieldIds = ['f-company']) =>
+  ({ id: `fk-${tableId}-${fieldIds.join('-')}`, tableId, fieldIds, refTableId: 't-companies', refFieldIds: ['f-id'], deleteAction, updateAction: 'a' });
+const BASE_MODEL: Record<string, unknown[]> = {
   databases: [{ id: DATABASE_ID, hash: 'h' }],
   tables: ['companies', 'contacts', 'notes', 'deals'].map((name) => ({ id: `t-${name}`, name, category: 'APP' })),
-  fields: [{ id: 'f-company', name: 'company_id', tableId: 't-contacts' }, { id: 'f-id', name: 'id', tableId: 't-companies' }],
+  fields: [
+    { id: 'f-company', name: 'company_id', tableId: 't-contacts' },
+    { id: 'f-entity', name: 'entity_id', tableId: 't-contacts' },
+    { id: 'f-id', name: 'id', tableId: 't-companies' },
+  ],
   primaryKeyConstraints: [],
   uniqueConstraints: [],
   checkConstraints: [],
   foreignKeyConstraints: [fk('t-contacts', 'r'), fk('t-notes', 'c')],
   policies: [],
+  embeddingChunks: [],
 };
+let MODEL: Record<string, unknown[]>;
 
 let rows: Record<string, Record<string, unknown>[]>;
 
@@ -81,6 +88,7 @@ const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
 });
 
 beforeEach(async () => {
+  MODEL = structuredClone(BASE_MODEL);
   rows = {
     companies: [{ id: 'k1', name: 'Acme' }],
     contacts: [{ id: 'c1', name: 'Ada', companyId: 'k1' }, { id: 'c2', name: 'Bo', companyId: 'k1' }],
@@ -120,6 +128,24 @@ describe('delete_records resolution', () => {
       tables: [{ tableName: 'contacts', count: 2 }, { tableName: 'companies', count: 1 }],
       effects: ['Deleting companies also deletes the notes rows that point at them.'],
     });
+  });
+
+  it('says nothing about a search chunk table the backend keeps for a listed table', async () => {
+    MODEL.tables.push({ id: 't-companies_chunks', name: 'companies_chunks', category: 'APP' });
+    MODEL.foreignKeyConstraints.push(fk('t-companies_chunks', 'c'));
+    MODEL.embeddingChunks = [{ id: 'ec-1', tableId: 't-companies', chunksTableId: 't-companies_chunks' }];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }]));
+
+    expect(preview).toMatchObject({ effects: ['Deleting companies also deletes the notes rows that point at them.'] });
+  });
+
+  it('gives one line for each table, kind of effect and table it points at, with every column the keys clear', async () => {
+    MODEL.foreignKeyConstraints = [fk('t-contacts', 'n'), fk('t-contacts', 'n', ['f-company', 'f-entity'])];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', all: true }]));
+
+    expect(preview).toMatchObject({ effects: ['Deleting companies clears company_id and entity_id on the contacts rows that point at them.'] });
   });
 
   it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {
