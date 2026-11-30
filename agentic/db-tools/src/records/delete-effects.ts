@@ -93,7 +93,8 @@ type Key = string | number;
 const isKey = (value: unknown): value is Key => typeof value === 'string' || typeof value === 'number';
 
 /**
- * The schema model, and what deleting the selected rows does to the rows that point at them and are not selected: one
+ * The schema model, and what deleting the selected rows does to the rows that point at them and are not selected, and
+ * through a cascade to the rows that point at those, each row followed once, over at most 500 rows read: one
  * effect for each table, kind of effect and table it points at, with the union of the columns. A search chunk table the
  * backend keeps is left out, because its rows always go with their parent row. A table with no rows there gives none.
  */
@@ -144,7 +145,16 @@ export async function deleteEffects(
           if (isKey(node[childKey.name])) entry.rows.add(node[childKey.name] as Key);
           if (isKey(node[field.name])) entry.parents.add(node[field.name] as Key);
         }
-        if (truncated) entry.effect.upTo = Math.max(entry.effect.upTo ?? 0, read.value.total);
+        if (truncated) {
+          // Past the read limit the count is only an upper bound, so this branch stops here.
+          entry.effect.upTo = Math.max(entry.effect.upTo ?? 0, read.value.total);
+          continue;
+        }
+        if (effect !== 'cascade') continue;
+        // The cascaded rows go too, so the rows that point at them are followed once each.
+        const cascaded = outside.map((node) => node[childKey.name]).filter(isKey);
+        going.set(child.name, new Set([...(own ?? []), ...cascaded]));
+        queue.push({ parent: child.name, keys: cascaded });
       }
     }
   }

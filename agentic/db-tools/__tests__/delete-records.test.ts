@@ -33,14 +33,15 @@ const BASE_TABLES = [
 ];
 
 // The metaschema, as the account reads it: a contact keeps its company (restrict), and a note goes with it (cascade).
-const fk = (tableId: string, deleteAction: string, fieldIds = ['f-company']) =>
-  ({ id: `fk-${tableId}-${fieldIds.join('-')}`, tableId, fieldIds, refTableId: 't-companies', refFieldIds: ['f-id'], deleteAction, updateAction: 'a' });
+const fk = (tableId: string, deleteAction: string, fieldIds = ['f-company'], refTableId = 't-companies') =>
+  ({ id: `fk-${tableId}-${fieldIds.join('-')}`, tableId, fieldIds, refTableId, refFieldIds: ['f-id'], deleteAction, updateAction: 'a' });
 const BASE_MODEL: Record<string, unknown[]> = {
   databases: [{ id: DATABASE_ID, hash: 'h' }],
   tables: ['companies', 'contacts', 'notes', 'deals'].map((name) => ({ id: `t-${name}`, name, category: 'APP' })),
   fields: [
     { id: 'f-company', name: 'company_id', tableId: 't-contacts' },
     { id: 'f-entity', name: 'entity_id', tableId: 't-contacts' },
+    { id: 'f-contact', name: 'contact_id', tableId: 't-notes' },
     { id: 'f-id', name: 'id', tableId: 't-companies' },
   ],
   primaryKeyConstraints: [],
@@ -159,6 +160,17 @@ describe('delete_records resolution', () => {
     const { preview } = ready(await precondition([{ table_name: 'companies', rows: ['k1'] }, { table_name: 'contacts', rows: ['c1'] }]));
 
     expect(preview).toMatchObject({ effects: ['Also deletes 1 contacts row that points at the companies you delete.'] });
+  });
+
+  it('follows a cascade through a table the call does not name', async () => {
+    MODEL.foreignKeyConstraints = [fk('t-contacts', 'c'), fk('t-notes', 'c', ['f-contact'], 't-contacts')];
+    rows.notes = [{ id: 'n1', body: 'Call back', contactId: 'c1' }];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', all: true }]));
+
+    expect(preview).toMatchObject({
+      effects: ['Also deletes 2 contacts rows that point at the companies you delete.', 'Also deletes 1 notes row that points at the contacts you delete.'],
+    });
   });
 
   it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {
