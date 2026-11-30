@@ -29,9 +29,12 @@ export type DeleteRecordsTable = {
   rows: Record<string, unknown>[];
 };
 
+/** A foreign key between two tables of a records delete: the rows of `child` point at rows of `parent`. */
+export type DeleteRecordsLink = { parent: string; child: string; effect: 'cascade' | 'set_null' | 'restrict' };
+
 export type ConfirmPreview =
   | { kind: 'records'; tableName: string; rows: Record<string, unknown>[] }
-  | { kind: 'delete-records'; tables: DeleteRecordsTable[]; effects: string[] }
+  | { kind: 'delete-records'; tables: DeleteRecordsTable[]; effects: string[]; links: DeleteRecordsLink[] }
   | { kind: 'blueprint'; tables: ConfirmPreviewTable[] }
   | { kind: 'template'; displayName: string; blueprintName?: string; tables: ConfirmPreviewTable[] }
   | { kind: 'policies'; tableName: string; policies: string[] }

@@ -123,7 +123,7 @@ const ready = (readiness: GateReadiness) => {
 };
 
 describe('delete_records resolution', () => {
-  it('orders the tables so a row goes before the rows it points at, and counts what it does to rows the call leaves out', async () => {
+  it('orders the tables so a row goes before the rows it points at, names the keys between them, and counts what it does to rows the call leaves out', async () => {
     rows.notes = [{ id: 'n1', body: 'Call back', companyId: 'k1' }];
     const { target, preview } = ready(await precondition([{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }]));
 
@@ -132,6 +132,7 @@ describe('delete_records resolution', () => {
       kind: 'delete-records',
       tables: [{ tableName: 'contacts', count: 2 }, { tableName: 'companies', count: 1 }],
       effects: ['Also deletes 1 notes row that points at the companies you delete.'],
+      links: [{ parent: 'companies', child: 'contacts', effect: 'restrict' }],
     });
   });
 

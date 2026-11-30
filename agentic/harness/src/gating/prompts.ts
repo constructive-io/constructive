@@ -262,7 +262,7 @@ function describeCall(
     };
   }
   case 'delete_records': {
-    const preview = resolvedPreview?.kind === 'delete-records' ? resolvedPreview : { kind: 'delete-records' as const, tables: [], effects: [] };
+    const preview = resolvedPreview?.kind === 'delete-records' ? resolvedPreview : { kind: 'delete-records' as const, tables: [], effects: [], links: [] };
     const { tables, effects } = preview;
     const count = plural(tables.reduce((sum, table) => sum + table.count, 0), 'row');
     return {

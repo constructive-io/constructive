@@ -1,11 +1,11 @@
 // The rows a records delete removes, resolved once from the call's input as the person signed in to the app: the
 // gate's precondition and the tool both use `deleteRecordsReady`, so the card and the delete cannot disagree.
 
-import { type DeleteRecordsTable, listed, nearestName } from '@agentic-kit/harness';
+import { type DeleteRecordsLink, type DeleteRecordsTable, listed, nearestName } from '@agentic-kit/harness';
 
 import { DESCRIBE_SCHEMA, explainAccessCall, type Result } from '../failure';
 import type { SchemaModel } from '../schema-model';
-import { deleteEffects, effectLine, MAX_DELETED_ROWS, readRows, sqlName } from './delete-effects';
+import { deleteEffects, effectLine, linksOf, MAX_DELETED_ROWS, readRows, sqlName } from './delete-effects';
 import { findMetaTable, type RawField, type RawMetaTable } from './meta';
 import { type AppReady, appReady, fieldNamed, fieldsOf, invalid, isRowRef, notAColumn, primaryKeyOf, type SeededIds, seededIds, seededValue, tableKey } from './rows';
 
@@ -19,7 +19,7 @@ export type DeleteTableInput = {
 
 const SELECTORS = ['rows', 'where', 'sample', 'all'] as const;
 
-export type DeleteSelection = { tables: DeleteRecordsTable[]; effects: string[] };
+export type DeleteSelection = { tables: DeleteRecordsTable[]; effects: string[]; links: DeleteRecordsLink[] };
 
 export type DeleteRecordsReady = AppReady & {
   selection: DeleteSelection;
@@ -179,6 +179,8 @@ export async function deleteRecordsReady(params: { tables: DeleteTableInput[] },
 
   const found = await deleteEffects(ready.value, tables);
   if (found.kind === 'failed') return found;
-  const ordered = childrenFirst(tables, found.value.model);
-  return { kind: 'ok', value: { ...ready.value, selection: { tables: ordered, effects: found.value.effects.map(effectLine) }, notes } };
+  const { model, effects } = found.value;
+  const ordered = childrenFirst(tables, model);
+  const links = linksOf(ordered.map((table) => table.tableName), model);
+  return { kind: 'ok', value: { ...ready.value, selection: { tables: ordered, effects: effects.map(effectLine), links }, notes } };
 }

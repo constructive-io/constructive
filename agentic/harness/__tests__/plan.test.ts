@@ -1,5 +1,5 @@
 import { createConstructiveGatePolicy } from '../src/gating/constructive-policy';
-import { type ConfirmPreviewTable, type PlanTarget, renderPlan } from '../src/gating/preview';
+import { type ConfirmPreview, type ConfirmPreviewTable, type PlanTarget, renderPlan } from '../src/gating/preview';
 import { buildConfirmPrompt } from '../src/gating/prompts';
 
 const API = 'http://api.localhost:3000/graphql';
@@ -91,6 +91,7 @@ describe('the rows of delete_records', () => {
       kind: 'delete-records' as const,
       tables: [table('contacts', ['c1', 'c2']), table('companies', ['k1'])],
       effects: ['Deleting companies also deletes the notes rows that point at them.'],
+      links: [{ parent: 'companies', child: 'contacts', effect: 'restrict' as const }],
     };
     const policy = createConstructiveGatePolicy({
       effectOf: () => 'write',
@@ -116,7 +117,7 @@ describe('the rows of delete_records', () => {
   });
 
   it('names the one table in the title', () => {
-    const preview = { kind: 'delete-records' as const, tables: [table('deals', ['d1', 'd2'])], effects: [] as string[] };
+    const preview: ConfirmPreview = { kind: 'delete-records', tables: [table('deals', ['d1', 'd2'])], effects: [], links: [] };
     expect(buildConfirmPrompt('delete_records', {}, { target: TARGET, preview }).title).toBe('Delete 2 rows from deals');
   });
 });

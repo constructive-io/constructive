@@ -1,7 +1,7 @@
 // What a records delete does to rows it does not select, counted on the app API as the person signed in to the app:
 // the rows that point at the deleted rows, by the foreign keys the schema model reads.
 
-import { listed } from '@agentic-kit/harness';
+import { type DeleteRecordsLink, listed } from '@agentic-kit/harness';
 import { buildSelect, toCamelCasePlural } from '@constructive-io/graphql-query/generators';
 
 import { failureFromError, failureFromErrors, type Result } from '../failure';
@@ -81,6 +81,20 @@ export function effectLine(effect: DeleteEffect): string {
     return `${parents} can't be deleted while ${rowsOf(effect)} ${point} at ${effect.parents === 1 && !effect.upTo ? 'it' : 'them'}.`;
   }
   }
+}
+
+/** The foreign keys between the tables a delete names, one for each child, parent and effect, for the card to warn with. */
+export function linksOf(names: readonly string[], model: SchemaModel): DeleteRecordsLink[] {
+  const named = new Set(names);
+  const links = new Map<string, DeleteRecordsLink>();
+  for (const child of model.tables.filter((table) => named.has(table.name))) {
+    for (const fk of child.foreignKeys) {
+      const effect = EFFECTS[fk.onDelete];
+      if (!effect || fk.targetTable === child.name || !named.has(fk.targetTable)) continue;
+      links.set(JSON.stringify([fk.targetTable, child.name, effect]), { parent: fk.targetTable, child: child.name, effect });
+    }
+  }
+  return [...links.values()];
 }
 
 /** The ids of the search chunk tables the backend keeps for the database's tables (`embedding_chunks`). */
