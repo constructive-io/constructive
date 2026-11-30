@@ -214,6 +214,7 @@ describe('no plan for a change that cannot work', () => {
     ['add_relation', { source_table: 'no_such_table', target_table: 'users', field_name: 'owner_id' }, 'not-found', 'Table "no_such_table" not found'],
     ['add_records', { table_name: 'no_such_table', records: [{ title: 'x' }] }, 'not-found', 'Table "no_such_table" was not found in the app database'],
     ['update_records', { table_name: 'no_such_table', records: [{ id: 'x', title: 'x' }] }, 'not-found', 'Table "no_such_table" was not found in the app database'],
+    ['delete_records', { tables: [{ table_name: 'no_such_table', all: true }] }, 'not-found', 'Table "no_such_table" was not found in the app database'],
     [
       'provision_blueprint',
       {
