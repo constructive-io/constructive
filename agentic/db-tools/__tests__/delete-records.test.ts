@@ -122,14 +122,15 @@ const ready = (readiness: GateReadiness) => {
 };
 
 describe('delete_records resolution', () => {
-  it('orders the tables so a row goes before the rows it points at, and names what it does to tables the call leaves out', async () => {
+  it('orders the tables so a row goes before the rows it points at, and counts what it does to rows the call leaves out', async () => {
+    rows.notes = [{ id: 'n1', body: 'Call back', companyId: 'k1' }];
     const { target, preview } = ready(await precondition([{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }]));
 
     expect(target).toMatchObject({ rows: [{ tableName: 'contacts', keys: ['c1', 'c2'] }, { tableName: 'companies', keys: ['k1'] }] });
     expect(preview).toMatchObject({
       kind: 'delete-records',
       tables: [{ tableName: 'contacts', count: 2 }, { tableName: 'companies', count: 1 }],
-      effects: ['Deleting companies also deletes the notes rows that point at them.'],
+      effects: ['Also deletes 1 notes row that points at the companies you delete.'],
     });
   });
 
@@ -137,10 +138,11 @@ describe('delete_records resolution', () => {
     MODEL.tables.push({ id: 't-companies_chunks', name: 'companies_chunks', category: 'APP' });
     MODEL.foreignKeyConstraints.push(fk('t-companies_chunks', 'c'));
     MODEL.embeddingChunks = [{ id: 'ec-1', tableId: 't-companies', chunksTableId: 't-companies_chunks' }];
+    rows.notes = [{ id: 'n1', body: 'Call back', companyId: 'k1' }];
 
     const { preview } = ready(await precondition([{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }]));
 
-    expect(preview).toMatchObject({ effects: ['Deleting companies also deletes the notes rows that point at them.'] });
+    expect(preview).toMatchObject({ effects: ['Also deletes 1 notes row that points at the companies you delete.'] });
   });
 
   it('gives one line for each table, kind of effect and table it points at, with every column the keys clear', async () => {
@@ -148,7 +150,15 @@ describe('delete_records resolution', () => {
 
     const { preview } = ready(await precondition([{ table_name: 'companies', all: true }]));
 
-    expect(preview).toMatchObject({ effects: ['Deleting companies clears company_id and entity_id on the contacts rows that point at them.'] });
+    expect(preview).toMatchObject({ effects: ['Clears company_id and entity_id on 2 contacts rows that point at the companies you delete.'] });
+  });
+
+  it('counts the rows of a named table that point at the rows it deletes but are not selected', async () => {
+    MODEL.foreignKeyConstraints = [fk('t-contacts', 'c')];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', rows: ['k1'] }, { table_name: 'contacts', rows: ['c1'] }]));
+
+    expect(preview).toMatchObject({ effects: ['Also deletes 1 contacts row that points at the companies you delete.'] });
   });
 
   it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {

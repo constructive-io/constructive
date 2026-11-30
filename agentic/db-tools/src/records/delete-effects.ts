@@ -1,0 +1,153 @@
+// What a records delete does to rows it does not select, counted on the app API as the person signed in to the app:
+// the rows that point at the deleted rows, by the foreign keys the schema model reads.
+
+import { listed } from '@agentic-kit/harness';
+import { buildSelect, toCamelCasePlural } from '@constructive-io/graphql-query/generators';
+
+import { failureFromError, failureFromErrors, type Result } from '../failure';
+import { type ModelForeignKey, readSchemaModel, type SchemaModel } from '../schema-model';
+import { cleanTable, type RawMetaTable } from './meta';
+import { type AppReady, columnOf, fieldNamed, isSuspended, primaryKeyOf, UNAVAILABLE } from './rows';
+
+/** The most rows one call deletes, over all its tables, and the most rows its effects read. */
+export const MAX_DELETED_ROWS = 500;
+
+/** The SQL name of an app table, as the person and the schema model name it. */
+export const sqlName = (table: RawMetaTable): string => table.tableName ?? table.name;
+
+type Connection = { totalCount?: number | null; nodes?: (Record<string, unknown> | null)[] };
+
+export type Read = { total: number; nodes: Record<string, unknown>[] };
+
+/** The first rows the filter selects, with the given fields, and how many it selects in all. */
+export async function readRows(
+  ready: AppReady,
+  { name, table }: { name: string; table: RawMetaTable },
+  filter: Record<string, unknown> | undefined,
+  select: string[],
+  first: number,
+): Promise<Result<Read>> {
+  const clean = cleanTable(table);
+  const variables = { first, ...(filter ? { where: filter } : {}) };
+  const query = buildSelect(clean, ready.tables.map(cleanTable), { ...variables, fieldSelection: { select } }).toString();
+  const action = `Failed to read the rows of ${name}`;
+  try {
+    const result = await ready.adapter.execute<Record<string, Connection | null>>(query, variables);
+    if (!result.ok) {
+      const failure = isSuspended(result.errors)
+        ? { code: 'database-unavailable' as const, message: `${UNAVAILABLE} No rows were deleted.` }
+        : failureFromErrors(result.errors, action, { rows: { table: name } });
+      return { kind: 'failed', failure };
+    }
+    const connection = result.data?.[toCamelCasePlural(clean.name, clean)];
+    const nodes = (connection?.nodes ?? []).filter((node): node is Record<string, unknown> => Boolean(node));
+    return { kind: 'ok', value: { total: connection?.totalCount ?? nodes.length, nodes } };
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, action) };
+  }
+}
+
+export type Effect = 'cascade' | 'set_null' | 'restrict';
+
+const EFFECTS: Partial<Record<ModelForeignKey['onDelete'], Effect>> = { cascade: 'cascade', set_null: 'set_null', restrict: 'restrict', no_action: 'restrict' };
+
+/**
+ * Rows of `child` that point at rows of `parent` the delete removes and that the delete does not select: what happens
+ * to them, by which columns, how many there are, and how many of the parent rows they point at. `upTo` is set when
+ * there were more than the read could take: then the count is at most that many.
+ */
+export type DeleteEffect = { parent: string; child: string; effect: Effect; columns: string[]; rows: number; parents: number; upTo?: number };
+
+const rowsOf = (effect: DeleteEffect): string => {
+  const count = effect.upTo ?? effect.rows;
+  return `${effect.upTo ? 'up to ' : ''}${count} ${effect.child} row${count === 1 ? '' : 's'}`;
+};
+
+const one = (effect: DeleteEffect) => !effect.upTo && effect.rows === 1;
+
+/** One plain line for the card. */
+export function effectLine(effect: DeleteEffect): string {
+  const point = one(effect) ? 'points' : 'point';
+  switch (effect.effect) {
+  case 'cascade':
+    return `Also deletes ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete.`;
+  case 'set_null':
+    return `Clears ${listed(effect.columns)} on ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete.`;
+  case 'restrict': {
+    const parents = effect.upTo ? `Some ${effect.parent} rows` : `${effect.parents} ${effect.parent} row${effect.parents === 1 ? '' : 's'}`;
+    return `${parents} can't be deleted while ${rowsOf(effect)} ${point} at ${effect.parents === 1 && !effect.upTo ? 'it' : 'them'}.`;
+  }
+  }
+}
+
+/** The ids of the search chunk tables the backend keeps for the database's tables (`embedding_chunks`). */
+async function chunkTableIds({ api, databaseId }: AppReady['context']): Promise<Set<string>> {
+  const data = await api.embeddingChunk
+    .findMany({ select: { chunksTableId: true }, where: { databaseId: { equalTo: databaseId } } })
+    .unwrap();
+  return new Set((data.embeddingChunks?.nodes ?? []).flatMap((node) => (node?.chunksTableId ? [node.chunksTableId] : [])));
+}
+
+type Key = string | number;
+
+const isKey = (value: unknown): value is Key => typeof value === 'string' || typeof value === 'number';
+
+/**
+ * The schema model, and what deleting the selected rows does to the rows that point at them and are not selected: one
+ * effect for each table, kind of effect and table it points at, with the union of the columns. A search chunk table the
+ * backend keeps is left out, because its rows always go with their parent row. A table with no rows there gives none.
+ */
+export async function deleteEffects(
+  ready: AppReady,
+  selected: ReadonlyArray<{ tableName: string; keys: readonly Key[] }>,
+): Promise<Result<{ model: SchemaModel; effects: DeleteEffect[] }>> {
+  let model: SchemaModel;
+  let chunks: Set<string>;
+  try {
+    [model, chunks] = await Promise.all([readSchemaModel(ready.context), chunkTableIds(ready.context)]);
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the foreign keys of the project database') };
+  }
+  const tables = new Map(ready.tables.map((table) => [sqlName(table), table]));
+  const going = new Map(selected.map(({ tableName, keys }) => [tableName, new Set(keys)]));
+  const queue = selected.map(({ tableName, keys }) => ({ parent: tableName, keys: [...keys] }));
+  const found = new Map<string, { effect: DeleteEffect; rows: Set<Key>; parents: Set<Key>; columns: Set<string> }>();
+  let budget = MAX_DELETED_ROWS;
+
+  while (queue.length > 0) {
+    const { parent, keys } = queue.shift()!;
+    const parentTable = tables.get(parent);
+    const parentKey = parentTable && primaryKeyOf(parentTable);
+    if (!parentKey) continue;
+    for (const child of model.tables.filter((table) => !chunks.has(table.id))) {
+      const childTable = tables.get(child.name);
+      const childKey = childTable && primaryKeyOf(childTable);
+      if (!childTable || !childKey) continue;
+      for (const fk of child.foreignKeys.filter((key) => key.targetTable === parent)) {
+        const effect = EFFECTS[fk.onDelete];
+        const at = fk.targetColumns.indexOf(columnOf(parentKey));
+        const field = at < 0 ? undefined : fieldNamed(childTable, fk.columns[at]);
+        if (!effect || !field) continue;
+        const read = await readRows(ready, { name: child.name, table: childTable }, { [field.name]: { in: keys } }, [childKey.name, field.name], budget + 1);
+        if (read.kind === 'failed') return read;
+        budget = Math.max(0, budget - read.value.nodes.length);
+        const own = going.get(child.name);
+        const outside = read.value.nodes.filter((node) => !own?.has(node[childKey.name] as Key));
+        const truncated = read.value.total > read.value.nodes.length;
+        if (outside.length === 0 && !truncated) continue;
+
+        const id = JSON.stringify([parent, child.name, effect]);
+        const entry = found.get(id) ?? { effect: { parent, child: child.name, effect, columns: [], rows: 0, parents: 0 }, rows: new Set<Key>(), parents: new Set<Key>(), columns: new Set<string>() };
+        found.set(id, entry);
+        fk.columns.forEach((column) => entry.columns.add(column));
+        for (const node of outside) {
+          if (isKey(node[childKey.name])) entry.rows.add(node[childKey.name] as Key);
+          if (isKey(node[field.name])) entry.parents.add(node[field.name] as Key);
+        }
+        if (truncated) entry.effect.upTo = Math.max(entry.effect.upTo ?? 0, read.value.total);
+      }
+    }
+  }
+  const effects = [...found.values()].map(({ effect, rows, parents, columns }) => ({ ...effect, columns: [...columns], rows: rows.size, parents: parents.size }));
+  return { kind: 'ok', value: { model, effects } };
+}

@@ -2,30 +2,12 @@
 // gate's precondition and the tool both use `deleteRecordsReady`, so the card and the delete cannot disagree.
 
 import { type DeleteRecordsTable, listed, nearestName } from '@agentic-kit/harness';
-import { buildSelect, toCamelCasePlural } from '@constructive-io/graphql-query/generators';
 
-import { DESCRIBE_SCHEMA, explainAccessCall, failureFromError, failureFromErrors, type Result } from '../failure';
-import { type ModelForeignKey, readSchemaModel, type SchemaModel } from '../schema-model';
-import { cleanTable, findMetaTable, type RawField, type RawMetaTable } from './meta';
-import {
-  type AppReady,
-  appReady,
-  fieldNamed,
-  fieldsOf,
-  invalid,
-  isRowRef,
-  isSuspended,
-  notAColumn,
-  primaryKeyOf,
-  type SeededIds,
-  seededIds,
-  seededValue,
-  tableKey,
-  UNAVAILABLE,
-} from './rows';
-
-/** The most rows one call deletes, over all its tables. */
-export const MAX_DELETED_ROWS = 500;
+import { DESCRIBE_SCHEMA, explainAccessCall, type Result } from '../failure';
+import type { SchemaModel } from '../schema-model';
+import { deleteEffects, effectLine, MAX_DELETED_ROWS, readRows, sqlName } from './delete-effects';
+import { findMetaTable, type RawField, type RawMetaTable } from './meta';
+import { type AppReady, appReady, fieldNamed, fieldsOf, invalid, isRowRef, notAColumn, primaryKeyOf, type SeededIds, seededIds, seededValue, tableKey } from './rows';
 
 export type DeleteTableInput = {
   table_name: string;
@@ -44,9 +26,6 @@ export type DeleteRecordsReady = AppReady & {
   /** A table the input names that has no rows to delete, one sentence each. */
   notes: string[];
 };
-
-/** The SQL name of an app table, as the person and the schema model name it. */
-export const sqlName = (table: RawMetaTable): string => table.tableName ?? table.name;
 
 type Picked = { input: DeleteTableInput; table: RawMetaTable; name: string; key: RawField };
 
@@ -95,34 +74,6 @@ function readableFields(table: RawMetaTable, key: RawField): RawField[] {
     .slice(0, 3);
 }
 
-type Read = { total: number; nodes: Record<string, unknown>[] };
-
-type Connection = { totalCount?: number | null; nodes?: (Record<string, unknown> | null)[] };
-
-/** The rows the filter selects, up to one more than a call deletes, with the key and the readable columns. */
-async function readRows(ready: AppReady, { name, key, table }: Picked, filter: Record<string, unknown> | undefined): Promise<Result<Read>> {
-  const clean = cleanTable(table);
-  const select = [key.name, ...readableFields(table, key).map((field) => field.name)];
-  const first = MAX_DELETED_ROWS + 1;
-  const variables = { first, ...(filter ? { where: filter } : {}) };
-  const query = buildSelect(clean, ready.tables.map(cleanTable), { ...variables, fieldSelection: { select } }).toString();
-  const action = `Failed to read the rows of ${name}`;
-  try {
-    const result = await ready.adapter.execute<Record<string, Connection | null>>(query, variables);
-    if (!result.ok) {
-      const failure = isSuspended(result.errors)
-        ? { code: 'database-unavailable' as const, message: `${UNAVAILABLE} No rows were deleted.` }
-        : failureFromErrors(result.errors, action, { rows: { table: name } });
-      return { kind: 'failed', failure };
-    }
-    const connection = result.data?.[toCamelCasePlural(clean.name, clean)];
-    const nodes = (connection?.nodes ?? []).filter((node): node is Record<string, unknown> => Boolean(node));
-    return { kind: 'ok', value: { total: connection?.totalCount ?? nodes.length, nodes } };
-  } catch (err) {
-    return { kind: 'failed', failure: failureFromError(err, action) };
-  }
-}
-
 /** The tables in an order that deletes a row before the rows it points at: each table before the listed tables it points at. */
 function childrenFirst<T extends { tableName: string }>(tables: readonly T[], model: SchemaModel): T[] {
   const pointsAt = new Map(model.tables.map((table) => [table.name, new Set(table.foreignKeys.map((fk) => fk.targetTable))]));
@@ -136,49 +87,6 @@ function childrenFirst<T extends { tableName: string }>(tables: readonly T[], mo
     left.splice(left.indexOf(next), 1);
   }
   return ordered;
-}
-
-type Effect = 'cascade' | 'set_null' | 'restrict';
-
-const EFFECTS: Partial<Record<ModelForeignKey['onDelete'], Effect>> = { cascade: 'cascade', set_null: 'set_null', restrict: 'restrict', no_action: 'restrict' };
-
-const effectLine = (parent: string, child: string, effect: Effect, columns: readonly string[]): string =>
-  effect === 'cascade'
-    ? `Deleting ${parent} also deletes the ${child} rows that point at them.`
-    : effect === 'set_null'
-      ? `Deleting ${parent} clears ${listed(columns)} on the ${child} rows that point at them.`
-      : `A ${parent} row that a ${child} row points at can't be deleted while that row is there.`;
-
-/**
- * What deleting the rows does to rows of the tables the call does not list, from their foreign keys: one line for
- * each table, kind of effect and table it points at. A search chunk table the backend keeps is left out, because its
- * rows always go with their parent row.
- */
-function effectsOf(names: readonly string[], model: SchemaModel, chunkTableIds: ReadonlySet<string>): string[] {
-  const named = new Set(names);
-  const children = model.tables.filter((table) => !named.has(table.name) && !chunkTableIds.has(table.id));
-  const effects = new Map<string, { parent: string; child: string; effect: Effect; columns: Set<string> }>();
-  for (const parent of names) {
-    for (const child of children) {
-      for (const fk of child.foreignKeys.filter((key) => key.targetTable === parent)) {
-        const effect = EFFECTS[fk.onDelete];
-        if (!effect) continue;
-        const key = JSON.stringify([parent, child.name, effect]);
-        const found = effects.get(key) ?? { parent, child: child.name, effect, columns: new Set<string>() };
-        fk.columns.forEach((column) => found.columns.add(column));
-        effects.set(key, found);
-      }
-    }
-  }
-  return [...effects.values()].map(({ parent, child, effect, columns }) => effectLine(parent, child, effect, [...columns]));
-}
-
-/** The ids of the search chunk tables the backend keeps for the database's tables (`embedding_chunks`). */
-async function chunkTableIds({ api, databaseId }: AppReady['context']): Promise<Set<string>> {
-  const data = await api.embeddingChunk
-    .findMany({ select: { chunksTableId: true }, where: { databaseId: { equalTo: databaseId } } })
-    .unwrap();
-  return new Set((data.embeddingChunks?.nodes ?? []).flatMap((node) => (node?.chunksTableId ? [node.chunksTableId] : [])));
 }
 
 /** Every table the input names on the app API, once each, with a key the API deletes by. */
@@ -223,7 +131,7 @@ function pickTables(tables: RawMetaTable[], inputs: readonly DeleteTableInput[])
  * What a records delete checks before it deletes anything, and the exact rows it deletes: one selector for each
  * table, the project, an app sign-in, each table on the app's API with a key and a delete, the rows each selector
  * names that are there (no more than 500 in all), the order that deletes a row before the rows it points at, and
- * what the delete does to rows of other tables.
+ * what the delete does to the rows it does not select.
  */
 export async function deleteRecordsReady(params: { tables: DeleteTableInput[] }, cwd: string): Promise<Result<DeleteRecordsReady>> {
   for (const input of params.tables) {
@@ -249,7 +157,10 @@ export async function deleteRecordsReady(params: { tables: DeleteTableInput[] },
   for (const pick of picked.value) {
     const filter = filterOf(pick, seeded.value);
     if (filter.kind === 'failed') return filter;
-    const read = filter.value === null ? ({ kind: 'ok', value: { total: 0, nodes: [] } } as const) : await readRows(ready.value, pick, filter.value);
+    const select = [pick.key.name, ...readableFields(pick.table, pick.key).map((field) => field.name)];
+    const read = filter.value === null
+      ? ({ kind: 'ok', value: { total: 0, nodes: [] } } as const)
+      : await readRows(ready.value, pick, filter.value, select, MAX_DELETED_ROWS + 1);
     if (read.kind === 'failed') return read;
     total += read.value.total;
     const keys = read.value.nodes.map((node) => node[pick.key.name]).filter((key): key is string | number => typeof key === 'string' || typeof key === 'number');
@@ -266,14 +177,8 @@ export async function deleteRecordsReady(params: { tables: DeleteTableInput[] },
   }
   if (tables.length === 0) return { kind: 'failed', failure: { code: 'not-found', message: notes.join(' ') } };
 
-  let model: SchemaModel;
-  let chunks: Set<string>;
-  try {
-    [model, chunks] = await Promise.all([readSchemaModel(ready.value.context), chunkTableIds(ready.value.context)]);
-  } catch (err) {
-    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the foreign keys of the project database') };
-  }
-  const ordered = childrenFirst(tables, model);
-  const effects = effectsOf(ordered.map((table) => table.tableName), model, chunks);
-  return { kind: 'ok', value: { ...ready.value, selection: { tables: ordered, effects }, notes } };
+  const found = await deleteEffects(ready.value, tables);
+  if (found.kind === 'failed') return found;
+  const ordered = childrenFirst(tables, found.value.model);
+  return { kind: 'ok', value: { ...ready.value, selection: { tables: ordered, effects: found.value.effects.map(effectLine) }, notes } };
 }
