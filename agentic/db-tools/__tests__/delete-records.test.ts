@@ -165,7 +165,7 @@ describe('delete_records', () => {
     expect(rows.companies.map((row) => row.id)).toEqual(['k1']);
     expect(result.details).toEqual({
       success: true,
-      message: 'Deleted 2 rows from contacts. The person kept companies: nothing there was deleted.',
+      message: 'Deleted 2 rows from contacts. Nothing was deleted from companies: the person unticked it, or it had no rows to delete.',
       deletedCount: 2,
       tables: [{ tableName: 'contacts', deleted: 2, failed: [] }, { tableName: 'companies', deleted: 0, kept: true, failed: [] }],
     });

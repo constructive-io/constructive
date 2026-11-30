@@ -132,7 +132,7 @@ async function deleteRows({ adapter, tables }: AppReady, planned: readonly Plann
     done.length ? `Deleted ${listed(done.map((result, index) => `${index === 0 ? plural(result.deleted, 'row') : result.deleted} from ${result.tableName}`))}.` : '',
     ...results.filter((result) => result.failed.length > 0).map(({ tableName, failed: [first, ...rest] }) =>
       `${plural(rest.length + 1, 'row')} of ${tableName} ${rest.length ? 'were' : 'was'} not deleted (${first.key}: ${first.message}).`),
-    kept.length ? `The person kept ${listed(kept)}: nothing there was deleted.` : '',
+    kept.length ? `Nothing was deleted from ${listed(kept)}: the person unticked ${kept.length === 1 ? 'it, or it' : 'them, or they'} had no rows to delete.` : '',
   ].filter(Boolean).join(' ');
 
   const failed = (failure: ToolFailure) => recordsFailed<DeleteRecordsDetails>(failure, details);
@@ -183,7 +183,7 @@ export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecor
     }
     const planned = plannedRows(ready.value.tables, approved.rows);
     if (planned.kind === 'failed') return fail(planned.failure);
-    // A table of the input that the approved rows leave out is one the person kept.
+    // A table of the input that the approved rows leave out was unticked, or had no rows when the card was built.
     const approvedTables = new Set(planned.value.map((entry) => entry.table));
     const kept = params.tables
       .map((input) => findMetaTable(ready.value.tables, input.table_name))
