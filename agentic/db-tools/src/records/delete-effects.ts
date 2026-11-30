@@ -228,10 +228,13 @@ export async function deleteEffects(
       const childTable = tables.get(child.name);
       // Without a single-column key the rows are counted, but they cannot be told apart or followed further.
       const childKey = childTable && primaryKeyOf(childTable);
-      for (const fk of child.foreignKeys.filter((key) => key.targetTable === parent)) {
+      const toParent = child.foreignKeys.filter((key) => key.targetTable === parent);
+      // Rows without a key cannot be told apart, so two keys to the parent could count one row twice.
+      const countable = childTable && (childKey || toParent.length === 1);
+      for (const fk of toParent) {
         const effect = EFFECTS[fk.onDelete];
         const id = JSON.stringify([parent, child.name, effect]);
-        const link = childTable ? await linkValues(ready, { name: parent, table: parentTable, key: parentKey }, keys, fk, childTable) : undefined;
+        const link = countable ? await linkValues(ready, { name: parent, table: parentTable, key: parentKey }, keys, fk, childTable) : undefined;
         if (link?.kind === 'failed') return link;
         if (!childTable || !link?.value) {
           found.set(id, { ...(found.get(id) ?? entryOf(parent, child.name, effect)), uncounted: true });
@@ -256,8 +259,7 @@ export async function deleteEffects(
           if (isKey(node[field.name])) entry.parents.add(node[field.name] as Key);
         }
         if (!childKey) {
-          // The total is exact; two keys between the same tables count the same rows, so the larger count stands.
-          entry.keyless = Math.max(entry.keyless, read.value.total);
+          entry.keyless += read.value.total;
           if (effect === 'cascade' && pointedAt(child.name)) entry.effect.unfollowed = true;
           continue;
         }

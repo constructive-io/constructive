@@ -213,6 +213,21 @@ describe('delete_records resolution', () => {
     expect(preview).toMatchObject({ effects: ['Sets company_id to its default on 2 contacts rows that point at the companies you delete.'] });
   });
 
+  it('does not count a table with no single-column key that has two keys to the deleted table', async () => {
+    TABLES.push({
+      ...appTable('Pairing', 'pairings', 'pairings', []),
+      fields: [field('sourceId', 'source_id', { isPrimaryKey: true }), field('targetId', 'target_id', { isPrimaryKey: true })],
+    });
+    rows.pairings = [{ sourceId: 'k1', targetId: 'k9' }, { sourceId: 'k9', targetId: 'k1' }];
+    MODEL.tables.push({ id: 't-pairings', name: 'pairings', category: 'APP' });
+    MODEL.fields.push({ id: 'f-source', name: 'source_id', tableId: 't-pairings' }, { id: 'f-target', name: 'target_id', tableId: 't-pairings' });
+    MODEL.foreignKeyConstraints = [fk('t-pairings', 'c', ['f-source']), fk('t-pairings', 'c', ['f-target'])];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', all: true }]));
+
+    expect(preview).toMatchObject({ effects: ['Deleting companies may also change the pairings rows that point at them (not counted).'] });
+  });
+
   it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {
     configureHost(host({ seededRows: async () => ({ deals: ['d1', 'd2', null], companies: [] }) }));
     rows.deals = [{ id: 'd1', name: 'Arcadia' }, { id: 'd3', name: 'Added by hand' }];
