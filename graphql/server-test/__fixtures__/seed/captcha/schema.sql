@@ -1,6 +1,10 @@
 -- Captcha fixture: the tenant's auth settings with `enable_captcha` on, and
--- stand-ins for the sign-up and password-reset mutations. Each stand-in
--- records its call, so a suite can tell a refused request from one that ran.
+-- stand-ins for the auth mutations. Each stand-in takes what the real
+-- procedure takes, because that input is what decides whether the server
+-- gate stops the field: an address or a phone makes the server send
+-- something, a mailed token or a texted code spends what the user already
+-- holds. Each records its call, so a suite can tell a refused request from
+-- one that ran.
 --
 -- Compose after auth-cookie/schema.sql (which provides sign_in / sign_up).
 
@@ -45,22 +49,13 @@ CREATE TABLE "simple-pets-auth-private".gated_calls (
 GRANT SELECT, INSERT, DELETE ON "simple-pets-auth-private".gated_calls TO administrator, authenticated, anonymous;
 GRANT USAGE ON SEQUENCE "simple-pets-auth-private".gated_calls_id_seq TO administrator, authenticated, anonymous;
 
+-- Gated: they create an account or make the server send a message.
+-- sign_up replaces the auth-cookie stand-in so that it records its call.
+
 CREATE OR REPLACE FUNCTION "simple-pets-public".sign_up(email text, password text)
 RETURNS "simple-pets-public".auth_token AS $$
   INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('sign_up');
   SELECT ROW('session-token')::"simple-pets-public".auth_token;
-$$ LANGUAGE sql VOLATILE;
-
-CREATE FUNCTION "simple-pets-public".sign_up_magic_link(email text)
-RETURNS boolean AS $$
-  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('sign_up_magic_link');
-  SELECT true;
-$$ LANGUAGE sql VOLATILE;
-
-CREATE FUNCTION "simple-pets-public".sign_up_sms(phone text)
-RETURNS boolean AS $$
-  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('sign_up_sms');
-  SELECT true;
 $$ LANGUAGE sql VOLATILE;
 
 CREATE FUNCTION "simple-pets-public".forgot_password(email text)
@@ -69,9 +64,50 @@ RETURNS boolean AS $$
   SELECT true;
 $$ LANGUAGE sql VOLATILE;
 
+CREATE FUNCTION "simple-pets-public".request_magic_link(email text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('request_magic_link');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
+CREATE FUNCTION "simple-pets-public".send_sms_otp(phone text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('send_sms_otp');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
+CREATE FUNCTION "simple-pets-public".send_verification_email(email text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('send_verification_email');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
+-- Not gated: they spend a token or a code the user already holds.
+
+CREATE FUNCTION "simple-pets-public".sign_up_magic_link(token text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('sign_up_magic_link');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
+CREATE FUNCTION "simple-pets-public".sign_up_sms(phone text, code text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('sign_up_sms');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
 CREATE FUNCTION "simple-pets-public".reset_password(reset_token text, new_password text)
 RETURNS boolean AS $$
   INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('reset_password');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
+-- Not gated: it sends a code, but only for the challenge token a correct
+-- password issued. sign_in, also not gated, is the auth-cookie stand-in and
+-- records nothing.
+CREATE FUNCTION "simple-pets-public".send_mfa_challenge_code(mfa_challenge_token text, mfa_method text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('send_mfa_challenge_code');
   SELECT true;
 $$ LANGUAGE sql VOLATILE;
 

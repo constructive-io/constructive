@@ -16,19 +16,18 @@ const RECAPTCHA_VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify';
 const CAPTCHA_HEADER = 'x-captcha-token';
 
 /**
- * Mutation fields that need a verified CAPTCHA token when the tenant's
- * `enable_captcha` is on: the sign-up and password-reset endpoints.
+ * Mutation fields that need a verified captcha token when the tenant's
+ * `enable_captcha` is on: the ones an anonymous caller can use to create an
+ * account or to make the server send an email or an SMS. A field that spends
+ * a mailed token or a texted code is not listed, and neither is sign-in or
+ * the MFA lanes.
  */
-const CAPTCHA_PROTECTED_FIELDS = new Set([
+export const CAPTCHA_PROTECTED_FIELDS: ReadonlySet<string> = new Set([
   'signUp',
-  'signUpMagicLink',
-  'signUpSms',
   'forgotPassword',
-  'resetPassword',
-  // Names the gate has always listed; no current schema exposes them.
-  'signUpWithMagicLink',
-  'signUpWithSms',
-  'requestPasswordReset'
+  'requestMagicLink',
+  'sendSmsOtp',
+  'sendVerificationEmail'
 ]);
 
 interface RecaptchaResponse {
@@ -98,9 +97,9 @@ const getExpressRequest = (
 ): Request | undefined => (requestContext as { expressv4?: { req?: Request } })?.expressv4?.req;
 
 /**
- * CaptchaPlugin — with the tenant's `enable_captcha` on, a sign-up or
- * password-reset mutation executes only for a request whose
- * `X-Captcha-Token` the reCAPTCHA service accepts.
+ * CaptchaPlugin — with the tenant's `enable_captcha` on, a mutation in
+ * `CAPTCHA_PROTECTED_FIELDS` executes only for a request whose
+ * `X-Captcha-Token` the verification service accepts.
  *
  * The check wraps grafast's `execute`, so it sees the document grafserv
  * parsed and the operation about to run. An Express middleware in front of
@@ -113,7 +112,7 @@ const getExpressRequest = (
 export const CaptchaPlugin: GraphileConfig.Plugin = {
   name: 'CaptchaPlugin',
   version: '0.0.0',
-  description: 'Requires a verified CAPTCHA token for sign-up and password-reset mutations when the tenant enables it.',
+  description: 'Requires a verified CAPTCHA token for the mutations that create an account or send a message when the tenant enables it.',
 
   grafast: {
     middleware: {

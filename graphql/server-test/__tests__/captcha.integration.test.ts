@@ -1,9 +1,11 @@
 /**
  * The captcha gate through the real server: with `enable_captcha` on, a
- * sign-up or password-reset mutation runs only for a request carrying a token
- * the verifier accepts. What is gated is the mutation field that executes, so
- * the operation's name, a field alias, a fragment, the other operations in
- * the document and the request's content type do not change the answer.
+ * mutation that creates an account or makes the server send an email or an
+ * SMS runs only for a request carrying a token the verifier accepts. A
+ * mutation that spends a mailed token or a texted code, and sign-in, need no
+ * token. What is gated is the mutation field that executes, so the
+ * operation's name, a field alias, a fragment, the other operations in the
+ * document and the request's content type do not change the answer.
  *
  * The reCAPTCHA service is replaced at `fetch`, the server's only way to it.
  */
@@ -40,10 +42,21 @@ const SIGN_IN = 'mutation SignIn { signIn(input: { email: "user@example.com", pa
 /** Every gated mutation, with the name its stand-in records when it runs. */
 const GATED: Array<[field: string, selection: string, recorded: string]> = [
   ['signUp', SIGN_UP_FIELD, 'sign_up'],
-  ['signUpMagicLink', 'signUpMagicLink(input: { email: "new@example.com" }) { result }', 'sign_up_magic_link'],
-  ['signUpSms', 'signUpSms(input: { phone: "+15555550100" }) { result }', 'sign_up_sms'],
   ['forgotPassword', 'forgotPassword(input: { email: "user@example.com" }) { result }', 'forgot_password'],
-  ['resetPassword', 'resetPassword(input: { resetToken: "t", newPassword: "password" }) { result }', 'reset_password']
+  ['requestMagicLink', 'requestMagicLink(input: { email: "new@example.com" }) { result }', 'request_magic_link'],
+  ['sendSmsOtp', 'sendSmsOtp(input: { phone: "+15555550100" }) { result }', 'send_sms_otp'],
+  ['sendVerificationEmail', 'sendVerificationEmail(input: { email: "user@example.com" }) { result }', 'send_verification_email']
+];
+
+/**
+ * The mutations that spend a mailed token or a texted code, and the one that
+ * sends a code only for a challenge token.
+ */
+const NOT_GATED: Array<[field: string, selection: string, recorded: string]> = [
+  ['signUpMagicLink', 'signUpMagicLink(input: { token: "t" }) { result }', 'sign_up_magic_link'],
+  ['signUpSms', 'signUpSms(input: { phone: "+15555550100", code: "123456" }) { result }', 'sign_up_sms'],
+  ['resetPassword', 'resetPassword(input: { resetToken: "t", newPassword: "password" }) { result }', 'reset_password'],
+  ['sendMfaChallengeCode', 'sendMfaChallengeCode(input: { mfaChallengeToken: "t", mfaMethod: "email" }) { result }', 'send_mfa_challenge_code']
 ];
 
 const codes = (res: supertest.Response): string[] => 
@@ -152,6 +165,16 @@ describe('captcha gate', () => {
       expect(res.body.errors).toBeUndefined();
       expect(await gatedCalls()).toEqual([recorded]);
       expect(verifications).toEqual([{ secret: SECRET, response: token }]);
+    });
+  });
+
+  describe.each(NOT_GATED)('%s is not gated', (_field, selection, recorded) => {
+    it('runs without a token', async () => {
+      const res = await post(`mutation { ${selection} }`);
+
+      expect(res.body.errors).toBeUndefined();
+      expect(await gatedCalls()).toEqual([recorded]);
+      expect(verifications).toEqual([]);
     });
   });
 
