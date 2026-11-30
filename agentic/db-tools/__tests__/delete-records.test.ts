@@ -175,6 +175,23 @@ describe('delete_records resolution', () => {
     });
   });
 
+  it('counts the rows of a table with no single-column key, and says the rows that point at those are not counted', async () => {
+    TABLES.push({
+      ...appTable('Membership', 'memberships', 'memberships', []),
+      fields: [field('companyId', 'company_id', { isPrimaryKey: true }), field('userId', 'user_id', { isPrimaryKey: true })],
+    });
+    rows.memberships = [{ companyId: 'k1', userId: 'u1' }, { companyId: 'k1', userId: 'u2' }];
+    MODEL.tables.push({ id: 't-memberships', name: 'memberships', category: 'APP' }, { id: 't-membership_logs', name: 'membership_logs', category: 'APP' });
+    MODEL.fields.push({ id: 'f-member-company', name: 'company_id', tableId: 't-memberships' });
+    MODEL.foreignKeyConstraints = [fk('t-memberships', 'c', ['f-member-company']), { ...fk('t-membership_logs', 'c', []), refTableId: 't-memberships' }];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', all: true }]));
+
+    expect(preview).toMatchObject({
+      effects: ['Also deletes 2 memberships rows that point at the companies you delete, and the rows that point at those go too, not counted.'],
+    });
+  });
+
   it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {
     configureHost(host({ seededRows: async () => ({ deals: ['d1', 'd2', null], companies: [] }) }));
     rows.deals = [{ id: 'd1', name: 'Arcadia' }, { id: 'd3', name: 'Added by hand' }];

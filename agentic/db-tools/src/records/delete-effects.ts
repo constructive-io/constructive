@@ -54,9 +54,19 @@ const EFFECTS: Partial<Record<ModelForeignKey['onDelete'], Effect>> = { cascade:
 /**
  * Rows of `child` that point at rows of `parent` the delete removes and that the delete does not select: what happens
  * to them, by which columns, how many there are, and how many of the parent rows they point at. `upTo` is set when
- * there were more than the read could take: then the count is at most that many.
+ * there were more than the read could take: then the count is at most that many. `unfollowed` is set when the rows go
+ * and other rows point at them, but `child` has no single-column key to follow them by.
  */
-export type DeleteEffect = { parent: string; child: string; effect: Effect; columns: string[]; rows: number; parents: number; upTo?: number };
+export type DeleteEffect = {
+  parent: string;
+  child: string;
+  effect: Effect;
+  columns: string[];
+  rows: number;
+  parents: number;
+  upTo?: number;
+  unfollowed?: true;
+};
 
 export const rowsOf = (effect: DeleteEffect): string => {
   const count = effect.upTo ?? effect.rows;
@@ -72,8 +82,10 @@ export const pointOf = (effect: DeleteEffect): string => (one(effect) ? 'points'
 export function effectLine(effect: DeleteEffect): string {
   const point = pointOf(effect);
   switch (effect.effect) {
-  case 'cascade':
-    return `Also deletes ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete.`;
+  case 'cascade': {
+    const further = effect.unfollowed ? ', and the rows that point at those go too, not counted' : '';
+    return `Also deletes ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete${further}.`;
+  }
   case 'set_null':
     return `Clears ${listed(effect.columns)} on ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete.`;
   case 'restrict': {
@@ -129,7 +141,8 @@ export async function deleteEffects(
   const tables = new Map(ready.tables.map((table) => [sqlName(table), table]));
   const going = new Map(selected.map(({ tableName, keys }) => [tableName, new Set(keys)]));
   const queue = selected.map(({ tableName, keys }) => ({ parent: tableName, keys: [...keys] }));
-  const found = new Map<string, { effect: DeleteEffect; rows: Set<Key>; parents: Set<Key>; columns: Set<string> }>();
+  const found = new Map<string, { effect: DeleteEffect; rows: Set<Key>; keyless: number; parents: Set<Key>; columns: Set<string> }>();
+  const pointedAt = (table: string) => model.tables.some((other) => !chunks.has(other.id) && other.foreignKeys.some((fk) => fk.targetTable === table));
   let budget = MAX_DELETED_ROWS;
 
   while (queue.length > 0) {
@@ -139,28 +152,42 @@ export async function deleteEffects(
     if (!parentKey) continue;
     for (const child of model.tables.filter((table) => !chunks.has(table.id))) {
       const childTable = tables.get(child.name);
-      const childKey = childTable && primaryKeyOf(childTable);
-      if (!childTable || !childKey) continue;
+      if (!childTable) continue;
+      // Without a single-column key the rows are counted, but they cannot be told apart or followed further.
+      const childKey = primaryKeyOf(childTable);
       for (const fk of child.foreignKeys.filter((key) => key.targetTable === parent)) {
         const effect = EFFECTS[fk.onDelete];
         const at = fk.targetColumns.indexOf(columnOf(parentKey));
         const field = at < 0 ? undefined : fieldNamed(childTable, fk.columns[at]);
         if (!effect || !field) continue;
-        const read = await readRows(ready, { name: child.name, table: childTable }, { [field.name]: { in: keys } }, [childKey.name, field.name], budget + 1);
+        const select = childKey ? [childKey.name, field.name] : [field.name];
+        const read = await readRows(ready, { name: child.name, table: childTable }, { [field.name]: { in: keys } }, select, budget + 1);
         if (read.kind === 'failed') return read;
         budget = Math.max(0, budget - read.value.nodes.length);
         const own = going.get(child.name);
-        const outside = read.value.nodes.filter((node) => !own?.has(node[childKey.name] as Key));
-        const truncated = read.value.total > read.value.nodes.length;
+        const outside = childKey ? read.value.nodes.filter((node) => !own?.has(node[childKey.name] as Key)) : read.value.nodes;
+        const truncated = childKey !== undefined && read.value.total > read.value.nodes.length;
         if (outside.length === 0 && !truncated) continue;
 
         const id = JSON.stringify([parent, child.name, effect]);
-        const entry = found.get(id) ?? { effect: { parent, child: child.name, effect, columns: [], rows: 0, parents: 0 }, rows: new Set<Key>(), parents: new Set<Key>(), columns: new Set<string>() };
+        const entry = found.get(id) ?? {
+          effect: { parent, child: child.name, effect, columns: [], rows: 0, parents: 0 },
+          rows: new Set<Key>(),
+          keyless: 0,
+          parents: new Set<Key>(),
+          columns: new Set<string>(),
+        };
         found.set(id, entry);
         (fk.deleteSetColumns ?? fk.columns).forEach((column) => entry.columns.add(column));
         for (const node of outside) {
-          if (isKey(node[childKey.name])) entry.rows.add(node[childKey.name] as Key);
+          if (childKey && isKey(node[childKey.name])) entry.rows.add(node[childKey.name] as Key);
           if (isKey(node[field.name])) entry.parents.add(node[field.name] as Key);
+        }
+        if (!childKey) {
+          // The total is exact; two keys between the same tables count the same rows, so the larger count stands.
+          entry.keyless = Math.max(entry.keyless, read.value.total);
+          if (effect === 'cascade' && pointedAt(child.name)) entry.effect.unfollowed = true;
+          continue;
         }
         if (truncated) {
           // Past the read limit the count is only an upper bound, so this branch stops here.
@@ -175,6 +202,6 @@ export async function deleteEffects(
       }
     }
   }
-  const effects = [...found.values()].map(({ effect, rows, parents, columns }) => ({ ...effect, columns: [...columns], rows: rows.size, parents: parents.size }));
+  const effects = [...found.values()].map(({ effect, rows, keyless, parents, columns }) => ({ ...effect, columns: [...columns], rows: rows.size + keyless, parents: parents.size }));
   return { kind: 'ok', value: { model, effects } };
 }
