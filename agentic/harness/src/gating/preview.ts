@@ -19,8 +19,19 @@ export type ConfirmPreviewTable = {
   relationCount: number;
 };
 
+/** One table of a records delete, as the gate resolved it: the exact rows, children before the tables they point at. */
+export type DeleteRecordsTable = {
+  tableName: string;
+  keyName: string;
+  keys: Array<string | number>;
+  count: number;
+  /** For the card: the key and up to 3 readable columns, at most 5 rows. */
+  rows: Record<string, unknown>[];
+};
+
 export type ConfirmPreview =
   | { kind: 'records'; tableName: string; rows: Record<string, unknown>[] }
+  | { kind: 'delete-records'; tables: DeleteRecordsTable[]; effects: string[] }
   | { kind: 'blueprint'; tables: ConfirmPreviewTable[] }
   | { kind: 'template'; displayName: string; blueprintName?: string; tables: ConfirmPreviewTable[] }
   | { kind: 'policies'; tableName: string; policies: string[] }
@@ -42,6 +53,7 @@ export type PlanAccount = { userId: string; email?: string; agent?: PlanAgent };
  *
  * - `database`: a change to the bound database. `appUserId` is set when the
  *   change is made as the person signed in to the app (rows), not as the account.
+ *   `rows` names the exact rows a records delete removes, by table.
  * - `account`: a change that no bound database receives: a new database
  *   (`replaces` names the one the directory leaves), or the account's templates.
  * - `no-credential`: a request to an endpoint with no one signed in, so it
@@ -50,7 +62,8 @@ export type PlanAccount = { userId: string; email?: string; agent?: PlanAgent };
  *   backend (a host's own policy that gates a shell command).
  */
 export type PlanTarget =
-  | { kind: 'database'; database: PlanDatabase; apiEndpoint: string; account: PlanAccount; appUserId?: string; table?: { id: string; schemaId: string } }
+  | { kind: 'database'; database: PlanDatabase; apiEndpoint: string; account: PlanAccount; appUserId?: string;
+      table?: { id: string; schemaId: string }; rows?: Array<{ tableName: string; keys: Array<string | number> }> }
   | { kind: 'account'; apiEndpoint: string; account: PlanAccount; replaces?: PlanDatabase }
   | { kind: 'no-credential'; endpoint: string }
   | { kind: 'workspace'; cwd: string };

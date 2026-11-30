@@ -23,11 +23,13 @@ export type GateResult = { block: true; reason: string; failure?: ToolFailure } 
 const approvedTables = new Map<string, Extract<PlanTarget, { kind: 'database' }>>();
 
 /**
- * Remember the table a person approved for a call, so the tool acts only on that table (`takeApprovedTable`). Every
- * approval path calls it once the call is approved: this gate, and a host that asks through its own approval channel.
+ * Remember the table, or the rows, a person approved for a call, so the tool acts only on what the card named
+ * (`takeApprovedTable`). Every approval path calls it once the call is approved: this gate, and a host that asks
+ * through its own approval channel. A host that lets the person leave tables of a records delete out passes the
+ * target with only the tables they kept ticked in `rows`.
  */
 export function rememberApprovedTable(toolCallId: string, cwd: string, target: PlanTarget): void {
-  if (target.kind !== 'database' || !target.table) return;
+  if (target.kind !== 'database' || (!target.table && !target.rows)) return;
   const key = JSON.stringify([cwd, toolCallId]);
   const approved = structuredClone(target);
   approvedTables.set(key, approved);

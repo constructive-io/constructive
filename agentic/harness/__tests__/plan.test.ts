@@ -83,6 +83,44 @@ describe('the rows of update_records', () => {
   });
 });
 
+describe('the rows of delete_records', () => {
+  const table = (tableName: string, keys: string[]) => ({ tableName, keyName: 'id', keys, count: keys.length, rows: keys.map((id) => ({ id })) });
+
+  it('counts the rows of each table in the order it resolved, then each effect, from the preview the precondition built', async () => {
+    const preview = {
+      kind: 'delete-records' as const,
+      tables: [table('contacts', ['c1', 'c2']), table('companies', ['k1'])],
+      effects: ['Deleting companies also deletes the notes rows that point at them.'],
+    };
+    const policy = createConstructiveGatePolicy({
+      effectOf: () => 'write',
+      precondition: async () => ({ kind: 'ready', target: TARGET, preview, notes: ['deals has no sample rows left.'] }),
+      resolveTemplatePreview: async () => undefined,
+    });
+    const input = { tables: [{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }, { table_name: 'deals', sample: true }] };
+    const decision = await policy.resolvePrompt({ toolName: 'delete_records', toolCallId: 'tc-1', input }, '/tmp/project');
+    expect(decision).toEqual({
+      kind: 'ask',
+      prompt: expect.objectContaining({
+        title: 'Delete 3 rows from 2 tables',
+        message: [
+          '- 2 rows from contacts',
+          '- 1 row from companies',
+          '! Deleting companies also deletes the notes rows that point at them.',
+          '! This cannot be undone.',
+          'Note: deals has no sample rows left.',
+        ].join('\n'),
+        preview,
+      }),
+    });
+  });
+
+  it('names the one table in the title', () => {
+    const preview = { kind: 'delete-records' as const, tables: [table('deals', ['d1', 'd2'])], effects: [] as string[] };
+    expect(buildConfirmPrompt('delete_records', {}, { target: TARGET, preview }).title).toBe('Delete 2 rows from deals');
+  });
+});
+
 describe('the tables of create_template', () => {
   it('lists the tables the template takes under the change, one line each', async () => {
     const policy = createConstructiveGatePolicy({
