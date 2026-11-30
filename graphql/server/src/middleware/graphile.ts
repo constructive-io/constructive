@@ -224,6 +224,7 @@ const buildPreset = (
     ],
     plugins: [
       ...(configuredPreset.plugins ?? []),
+      ...introspection.plugins,
       AuthCookiePlugin,
       RequestProtectionPlugin,
       createCaptchaPlugin(serverOptions.captcha),
