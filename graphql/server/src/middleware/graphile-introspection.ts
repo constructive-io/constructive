@@ -7,8 +7,8 @@ import { IdleReleasingPgSubscriber } from './pg-subscriber';
 
 export interface IntrospectionWiring {
   pgService: GraphileConfig.PgServiceConfiguration;
-  /** Value for `preset.gather.pgMultipassIntrospection`. */
-  pgMultipassIntrospection: boolean;
+  /** Value for `preset.gather.pgMultipassIntrospection`; the server always uses multipass. */
+  pgMultipassIntrospection: true;
 }
 
 type ResolvedCallerPreset = GraphileConfig.ResolvedPreset | undefined;
@@ -31,9 +31,11 @@ export const resolveCallerPreset = (
 /**
  * Every server handler uses PostGraphile's multipass introspection, which
  * fetches only the catalog entries reachable from the API's schemas. Upstream
- * leaves it off by default; single-pass introspection reads the whole
- * database into each cached handler, so the server turns it on unless the
- * caller explicitly sets `gather.pgMultipassIntrospection: false`.
+ * leaves it off by default, and single-pass introspection reads the whole
+ * database into each cached handler, so the server always turns it on and
+ * rejects `gather.pgMultipassIntrospection: false`. Comparisons with
+ * whole-database introspection belong outside the server (graphile-schema,
+ * the perf harness).
  */
 export const makeIntrospectionWiring = (
   pool: Pool,
@@ -41,6 +43,17 @@ export const makeIntrospectionWiring = (
   graphileOptions: GraphileOptions | undefined,
   introspectionRole?: string
 ): IntrospectionWiring => {
+  const configured = resolveCallerPreset(graphileOptions)?.gather?.pgMultipassIntrospection;
+
+  if (configured !== undefined && typeof configured !== 'boolean') {
+    throw new Error('gather.pgMultipassIntrospection must be a boolean');
+  }
+  if (configured === false) {
+    throw new Error(
+      'Multipass introspection cannot be disabled for the server: whole-database introspection retains the entire catalog in every cached handler'
+    );
+  }
+
   const pgSettingsForIntrospection = introspectionRole ? { role: introspectionRole } : undefined;
   const pgSubscriber = new IdleReleasingPgSubscriber(pool);
   const pgService = makePgService({ pool, schemas, pgSettingsForIntrospection, pgSubscriber });
@@ -49,14 +62,9 @@ export const makeIntrospectionWiring = (
     pgSubscriber.release();
     await release?.();
   };
-  const configured = resolveCallerPreset(graphileOptions)?.gather?.pgMultipassIntrospection;
-
-  if (configured !== undefined && typeof configured !== 'boolean') {
-    throw new Error('gather.pgMultipassIntrospection must be a boolean');
-  }
 
   return {
     pgService,
-    pgMultipassIntrospection: configured ?? true
+    pgMultipassIntrospection: true
   };
 };
