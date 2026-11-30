@@ -11,6 +11,7 @@
  * way to it.
  */
 
+import { Server } from '@constructive-io/graphql-server';
 import path from 'path';
 import type { PgTestClient } from 'pgsql-test';
 import type supertest from 'supertest';
@@ -63,102 +64,128 @@ const NOT_GATED: Array<[field: string, selection: string, recorded: string]> = [
 const codes = (res: supertest.Response): string[] => 
   (res.body?.errors ?? []).map((e: { extensions?: { code?: string } }) => e.extensions?.code);
 
-describe('captcha gate', () => {
-  let request: supertest.Agent;
-  let pg: PgTestClient;
-  let teardown: () => Promise<void>;
-  let fetchSpy: jest.SpyInstance;
-  let verifications: Array<{ secret: string | null; response: string | null }>;
-  let verifierDown: boolean;
-  /** The hostname the verifier reports for the next token. */
-  let reportedHostname: string;
-  const savedSecret = process.env.CAPTCHA_SECRET_KEY;
-  const savedHostnames = process.env.CAPTCHA_EXPECTED_HOSTNAMES;
+/** The captcha environment a server starts under, as a deployment sets it. */
+type CaptchaEnvironment = { CAPTCHA_SECRET_KEY?: string; CAPTCHA_EXPECTED_HOSTNAMES?: string };
 
-  const post = (query: string, headers: Record<string, string> = {}, operationName?: string) => {
-    let req = request.post('/graphql').set('Host', HOST);
-    for (const [name, value] of Object.entries(headers)) {
-      req = req.set(name, value);
-    }
-    return req.send({ query, operationName });
-  };
+/** The server the tests send requests to, and the database it serves. */
+let request: supertest.Agent;
+let pg: PgTestClient;
+let fetchSpy: jest.SpyInstance;
+let verifications: Array<{ secret: string | null; response: string | null }>;
+let verifierDown: boolean;
+/** The hostname the verifier reports for the next token. */
+let reportedHostname: string;
+const saved: CaptchaEnvironment = {
+  CAPTCHA_SECRET_KEY: process.env.CAPTCHA_SECRET_KEY,
+  CAPTCHA_EXPECTED_HOSTNAMES: process.env.CAPTCHA_EXPECTED_HOSTNAMES
+};
+const teardowns: Array<() => Promise<void>> = [];
 
-  const gatedCalls = async (): Promise<string[]> => {
-    const { rows } = await pg.query<{ name: string }>(
-      'SELECT name FROM "simple-pets-auth-private".gated_calls ORDER BY id'
+const setEnvironment = (values: CaptchaEnvironment): void => {
+  for (const [name, value] of Object.entries(values)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+};
+
+/** Replaces Turnstile's siteverify at `fetch`. The verifier accepts exactly one token, once, as the real service does. */
+const stubVerifier = (): jest.SpyInstance => {
+  const spent = new Set<string>();
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url !== VERIFY_URL) throw new Error(`unexpected outbound request to ${url}`);
+    if (verifierDown) throw new Error('connect ECONNREFUSED');
+    const params = new URLSearchParams(String(init?.body));
+    const response = params.get('response');
+    verifications.push({ secret: params.get('secret'), response });
+    const success = params.get('secret') === SECRET && response?.startsWith('good') && !spent.has(response);
+    if (success) spent.add(response);
+    return new Response(
+      JSON.stringify(
+        success ? { success: true, hostname: reportedHostname } : { success: false, 'error-codes': ['invalid-input-response'] }
+      ),
+      { status: 200, headers: { 'content-type': 'application/json' } }
     );
-    return rows.map((row) => row.name);
-  };
-
-  /**
-   * grafserv gives a refusal status 200 only to a client that accepts
-   * `application/json`, which is what the SDK sends. Any other `Accept`, or
-   * none, gets 400. `post` sends none unless a test sets it, so 400 is the
-   * default here. The code is in the body either way.
-   */
-  const expectRefused = async (res: supertest.Response, code = 'CAPTCHA_REQUIRED', status = 400) => {
-    expect(res.status).toBe(status);
-    expect(codes(res)).toEqual([code]);
-    expect(res.body.data ?? null).toBeNull();
-    expect(await gatedCalls()).toEqual([]);
-  };
-
-  beforeAll(async () => {
-    ({ request, pg, teardown } = await getConnections(
-      {
-        schemas,
-        authRole: 'anonymous',
-        server: { useRouting: true, api: { isPublic: true, metaSchemas } }
-      },
-      [
-        seed.pgpm(pgpmWorkspace),
-        seed.sqlfile([
-          path.join(sharedSeedRoot, 'app-schemas', 'simple-pets', 'schema.sql'),
-          path.join(sharedSeedRoot, 'scoped', 'test-data.sql'),
-          path.join(localSeeds, 'auth-cookie', 'schema.sql'),
-          path.join(localSeeds, 'captcha', 'schema.sql')
-        ])
-      ]
-    ));
-
-    // The verifier accepts exactly one token, once, as the real service does,
-    // and reports the hostname the challenge ran on.
-    const spent = new Set<string>();
-    fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (url !== VERIFY_URL) throw new Error(`unexpected outbound request to ${url}`);
-      if (verifierDown) throw new Error('connect ECONNREFUSED');
-      const params = new URLSearchParams(String(init?.body));
-      const response = params.get('response');
-      verifications.push({ secret: params.get('secret'), response });
-      const success = params.get('secret') === SECRET && response?.startsWith('good') && !spent.has(response);
-      if (success) spent.add(response);
-      return new Response(
-        JSON.stringify(
-          success ? { success: true, hostname: reportedHostname } : { success: false, 'error-codes': ['invalid-input-response'] }
-        ),
-        { status: 200, headers: { 'content-type': 'application/json' } }
-      );
-    });
   });
+};
 
-  afterAll(async () => {
-    fetchSpy?.mockRestore();
-    if (savedSecret === undefined) delete process.env.CAPTCHA_SECRET_KEY;
-    else process.env.CAPTCHA_SECRET_KEY = savedSecret;
-    if (savedHostnames === undefined) delete process.env.CAPTCHA_EXPECTED_HOSTNAMES;
-    else process.env.CAPTCHA_EXPECTED_HOSTNAMES = savedHostnames;
+/**
+ * A server on a fresh database, started under the captcha environment given.
+ * A server resolves its settings when it starts, so the environment is set
+ * first and stays until the next server starts.
+ */
+const startServer = async (env: CaptchaEnvironment): Promise<void> => {
+  // The service and the handler caches are keyed by host, so a new server on
+  // this host would answer with the previous server's database and gate.
+  await Server.closeCaches();
+  fetchSpy?.mockRestore();
+  setEnvironment(env);
+  const suite = await getConnections(
+    {
+      schemas,
+      authRole: 'anonymous',
+      server: { useRouting: true, api: { isPublic: true, metaSchemas } }
+    },
+    [
+      seed.pgpm(pgpmWorkspace),
+      seed.sqlfile([
+        path.join(sharedSeedRoot, 'app-schemas', 'simple-pets', 'schema.sql'),
+        path.join(sharedSeedRoot, 'scoped', 'test-data.sql'),
+        path.join(localSeeds, 'auth-cookie', 'schema.sql'),
+        path.join(localSeeds, 'captcha', 'schema.sql')
+      ])
+    ]
+  );
+  ({ request, pg } = suite);
+  teardowns.push(suite.teardown);
+  fetchSpy = stubVerifier();
+};
+
+const post = (query: string, headers: Record<string, string> = {}, operationName?: string) => {
+  let req = request.post('/graphql').set('Host', HOST);
+  for (const [name, value] of Object.entries(headers)) {
+    req = req.set(name, value);
+  }
+  return req.send({ query, operationName });
+};
+
+const gatedCalls = async (): Promise<string[]> => {
+  const { rows } = await pg.query<{ name: string }>(
+    'SELECT name FROM "simple-pets-auth-private".gated_calls ORDER BY id'
+  );
+  return rows.map((row) => row.name);
+};
+
+/**
+ * grafserv gives a refusal status 200 only to a client that accepts
+ * `application/json`, which is what the SDK sends. Any other `Accept`, or
+ * none, gets 400. `post` sends none unless a test sets it, so 400 is the
+ * default here. The code is in the body either way.
+ */
+const expectRefused = async (res: supertest.Response, code = 'CAPTCHA_REQUIRED', status = 400) => {
+  expect(res.status).toBe(status);
+  expect(codes(res)).toEqual([code]);
+  expect(res.body.data ?? null).toBeNull();
+  expect(await gatedCalls()).toEqual([]);
+};
+
+beforeEach(async () => {
+  verifications = [];
+  verifierDown = false;
+  reportedHostname = 'example.com';
+  await pg.query('DELETE FROM "simple-pets-auth-private".gated_calls');
+});
+
+afterAll(async () => {
+  fetchSpy?.mockRestore();
+  setEnvironment(saved);
+  for (const teardown of teardowns) {
     await teardown();
-  });
+  }
+});
 
-  beforeEach(async () => {
-    process.env.CAPTCHA_SECRET_KEY = SECRET;
-    verifications = [];
-    verifierDown = false;
-    reportedHostname = 'example.com';
-    delete process.env.CAPTCHA_EXPECTED_HOSTNAMES;
-    await pg.query('DELETE FROM "simple-pets-auth-private".gated_calls');
-  });
+describe('captcha gate on a server with a verification secret', () => {
+  beforeAll(() => startServer({ CAPTCHA_SECRET_KEY: SECRET }));
 
   it('serves this host with the tenant auth settings that turn captcha on', async () => {
     const res = await post(SIGN_IN);
@@ -287,34 +314,6 @@ describe('captcha gate', () => {
     await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-unreachable' }), 'CAPTCHA_FAILED');
   });
 
-  it('refuses when the server has no verification secret', async () => {
-    delete process.env.CAPTCHA_SECRET_KEY;
-
-    await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-no-secret' }), 'CAPTCHA_FAILED');
-    expect(verifications).toEqual([]);
-  });
-
-  describe('with CAPTCHA_EXPECTED_HOSTNAMES=launchql.dev', () => {
-    beforeEach(() => {
-      process.env.CAPTCHA_EXPECTED_HOSTNAMES = 'launchql.dev';
-    });
-
-    it('refuses a token the verifier reports from another hostname', async () => {
-      const res = await post(SIGN_UP, { [TOKEN]: 'good-other-host' });
-
-      await expectRefused(res, 'CAPTCHA_FAILED');
-      expect(verifications).toEqual([{ secret: SECRET, response: 'good-other-host' }]);
-    });
-
-    it('runs for a token the verifier reports from a subdomain of it', async () => {
-      reportedHostname = 'auth.launchql.dev';
-      const res = await post(SIGN_UP, { [TOKEN]: 'good-subdomain' });
-
-      expect(res.body.errors).toBeUndefined();
-      expect(await gatedCalls()).toEqual(['sign_up']);
-    });
-  });
-
   it('refuses one token spent on two gated fields', async () => {
     const res = await post(`mutation { a: ${SIGN_UP_FIELD} b: ${SIGN_UP_FIELD} }`, { [TOKEN]: 'good-twice' });
 
@@ -368,5 +367,33 @@ describe('captcha gate', () => {
       expect(res.body.data.signIn.result.accessToken).toBe('session-token');
       expect(await gatedCalls()).toEqual([]);
     });
+  });
+});
+
+describe('captcha gate on a server with no verification secret', () => {
+  beforeAll(() => startServer({}));
+
+  it('refuses a token the verifier would accept, without calling the verifier', async () => {
+    await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-no-secret' }), 'CAPTCHA_FAILED');
+    expect(verifications).toEqual([]);
+  });
+});
+
+describe('captcha gate on a server that expects launchql.dev', () => {
+  beforeAll(() => startServer({ CAPTCHA_SECRET_KEY: SECRET, CAPTCHA_EXPECTED_HOSTNAMES: 'launchql.dev' }));
+
+  it('refuses a token the verifier reports from another hostname', async () => {
+    const res = await post(SIGN_UP, { [TOKEN]: 'good-other-host' });
+
+    await expectRefused(res, 'CAPTCHA_FAILED');
+    expect(verifications).toEqual([{ secret: SECRET, response: 'good-other-host' }]);
+  });
+
+  it('runs for a token the verifier reports from a subdomain of it', async () => {
+    reportedHostname = 'auth.launchql.dev';
+    const res = await post(SIGN_UP, { [TOKEN]: 'good-subdomain' });
+
+    expect(res.body.errors).toBeUndefined();
+    expect(await gatedCalls()).toEqual(['sign_up']);
   });
 });

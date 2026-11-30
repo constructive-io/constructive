@@ -2,7 +2,7 @@ import '../middleware/types'; // for Request type
 
 import type { ConstructiveError } from '@constructive-io/errors';
 import { errors } from '@constructive-io/errors';
-import { getEnvOptions } from '@constructive-io/graphql-env';
+import type { CaptchaOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import type { Request } from 'express';
 import type { GraphileConfig } from 'graphile-config';
@@ -97,10 +97,6 @@ const getExpressRequest = (
 ): Request | undefined => (requestContext as { expressv4?: { req?: Request } })?.expressv4?.req;
 
 /**
- * CaptchaPlugin — with the tenant's `enable_captcha` on, a mutation in
- * `CAPTCHA_PROTECTED_FIELDS` executes only for a request whose
- * `X-Captcha-Token` Cloudflare Turnstile accepts.
- *
  * The check wraps grafast's `execute`, so it sees the document grafserv
  * parsed and the operation about to run. An Express middleware in front of
  * grafserv cannot do this: grafserv reads the request body itself, so
@@ -109,7 +105,7 @@ const getExpressRequest = (
  * operation's result rather than thrown: grafserv reports a throw from here
  * as a bare message, without the error's code.
  */
-export const CaptchaPlugin: GraphileConfig.Plugin = {
+export const createCaptchaPlugin = (settings?: CaptchaOptions): GraphileConfig.Plugin => ({
   name: 'CaptchaPlugin',
   version: '0.0.0',
   description: 'Requires a verified CAPTCHA token for the mutations that create an account or send a message when the tenant enables it.',
@@ -127,9 +123,7 @@ export const CaptchaPlugin: GraphileConfig.Plugin = {
             // A token is good for one action, so it cannot cover several.
             if (!token || fields.length > 1) return refuse(errors.CAPTCHA_REQUIRED());
 
-            // The settings are read here and not when the server starts, so a
-            // request that carries no token never pays for the lookup.
-            const verdict = await verifyCaptchaToken(token, getEnvOptions().captcha);
+            const verdict = await verifyCaptchaToken(token, settings);
             if (verdict.outcome === 'refused') {
               const { level, message } = REFUSAL_LOG[verdict.reason];
               log[level](`[captcha] ${message}${verdict.detail ? `: ${verdict.detail}` : ''}`);
@@ -144,4 +138,4 @@ export const CaptchaPlugin: GraphileConfig.Plugin = {
       }
     }
   }
-};
+});

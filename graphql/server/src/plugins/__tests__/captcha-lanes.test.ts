@@ -11,12 +11,58 @@
  * it. Turnstile's siteverify service is replaced at `fetch`, the server's
  * only way to it, and every outbound request is recorded whatever its host.
  */
+const mockCacheGet = jest.fn();
+const mockCacheGraphileInstance = jest.fn();
+const mockCreateGraphileInstance = jest.fn();
+const mockMakeIntrospectionWiring = jest.fn();
+const mockCreateGrafastCacheLimitsPreset = jest.fn();
+
+jest.mock('graphile-cache', () => ({
+  cacheGraphileInstance: mockCacheGraphileInstance,
+  createGraphileInstance: mockCreateGraphileInstance,
+  disposeUncachedEntry: jest.requireActual('graphile-cache').disposeUncachedEntry,
+  graphileCache: {
+    get: mockCacheGet,
+    delete: jest.fn(),
+    clear: jest.fn()
+  }
+}));
+
+jest.mock('@pgpmjs/server-utils', () => ({
+  svcCache: { delete: jest.fn(), clear: jest.fn() }
+}));
+
+jest.mock('graphile-settings', () => ({
+  createConstructivePreset: jest.fn(() => ({})),
+  createGrafastCacheLimitsPreset: mockCreateGrafastCacheLimitsPreset
+}));
+
+jest.mock('../../middleware/graphile-introspection', () => ({
+  makeIntrospectionWiring: mockMakeIntrospectionWiring
+}));
+
+jest.mock('../../middleware/api', () => ({
+  getApiConfig: jest.fn(),
+  isApiError: (result: { errorHtml?: unknown } | null | undefined) =>
+    !!result && typeof result.errorHtml === 'string'
+}));
+
+jest.mock('@constructive-io/graphql-env', () => ({
+  ...jest.requireActual('@constructive-io/graphql-env'),
+  getEnvOptions: jest.fn(jest.requireActual('@constructive-io/graphql-env').getEnvOptions)
+}));
+
+import * as graphqlEnv from '@constructive-io/graphql-env';
+import type { ConstructiveOptions } from '@constructive-io/graphql-types';
+import type { Request, Response as ExpressResponse } from 'express';
 import { readFileSync } from 'fs';
-import { DocumentNode, ExecutionResult, Kind, ObjectTypeDefinitionNode,parse } from 'graphql';
+import type { GraphileConfig } from 'graphile-config';
+import { DocumentNode, ExecutionResult, Kind, ObjectTypeDefinitionNode, parse } from 'graphql';
 import { join } from 'path';
 
 import { verifyCaptchaToken } from '../../captcha/providers';
-import { CAPTCHA_PROTECTED_FIELDS, CaptchaPlugin, protectedMutationFields } from '../captcha-plugin';
+import { graphile } from '../../middleware/graphile';
+import { CAPTCHA_PROTECTED_FIELDS, protectedMutationFields } from '../captcha-plugin';
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
@@ -69,8 +115,6 @@ type Execute = (
   event: { args: { document: DocumentNode; operationName?: string; requestContext: object } }
 ) => Promise<ExecutionResult>;
 
-const execute = CaptchaPlugin.grafast.middleware.execute as Execute;
-
 /** One answer from Turnstile's siteverify service. */
 const siteverifyAnswer = (success: boolean, hostname = 'example.com'): Promise<Response> =>
   Promise.resolve(
@@ -82,14 +126,17 @@ const siteverifyAnswer = (success: boolean, hostname = 'example.com'): Promise<R
     )
   );
 
-/** One sign-up through the gate as grafserv calls it: what came back and whether the mutation ran. */
-const gate = async ({ enableCaptcha = true, token, document = SIGN_UP }: GateCall = {}) => {
+/** One sign-up through a gate as grafserv calls it: what came back and whether the mutation ran. */
+const gate = async (
+  plugin: GraphileConfig.Plugin,
+  { enableCaptcha = true, token, document = SIGN_UP }: GateCall = {}
+) => {
   let executed: ExecutionResult | undefined;
   const req = {
     get: (name: string) => (name === 'x-captcha-token' ? token : undefined),
     api: { authSettings: { enableCaptcha } }
   };
-  const result = await execute(
+  const result = await (plugin.grafast.middleware.execute as Execute)(
     async () => {
       executed = { data: { signUp: { result: { accessToken: 'session-token' } } } };
       return executed;
@@ -103,17 +150,42 @@ const gate = async ({ enableCaptcha = true, token, document = SIGN_UP }: GateCal
   };
 };
 
+/**
+ * The gate the GraphQL middleware builds for a server resolved to `options`:
+ * the `CaptchaPlugin` in the preset it hands the handler it creates. The
+ * handler cache and the schema introspection are replaced, so the build
+ * reads no database.
+ */
+const gateBuiltFor = async (options: ConstructiveOptions): Promise<GraphileConfig.Plugin> => {
+  mockCreateGraphileInstance.mockClear();
+  const request = {
+    requestId: 'request-id',
+    svc_key: 'service-key',
+    api: { tenantPool: {}, anonRole: 'anonymous', roleName: 'authenticated', schema: ['app_public'] },
+    get: (): undefined => undefined
+  } as unknown as Request;
+  await graphile(options)(request, { headersSent: false } as unknown as ExpressResponse, jest.fn());
+
+  const { preset } = mockCreateGraphileInstance.mock.calls[0][0];
+  return preset.plugins.find((plugin: GraphileConfig.Plugin) => plugin.name === 'CaptchaPlugin');
+};
+
 describe('the captcha gate', () => {
   let outbound: Outbound[];
   /** The verifier's answer for one token, until a test replaces it. */
   let siteverify: (token: string | null) => Promise<Response>;
-  const saved = {
-    secret: process.env.CAPTCHA_SECRET_KEY,
-    oldSecret: process.env.RECAPTCHA_SECRET_KEY,
-    hostnames: process.env.CAPTCHA_EXPECTED_HOSTNAMES
-  };
+  /** Gates for three servers, the way the middleware builds them. */
+  let withSecret: GraphileConfig.Plugin;
+  let withoutSecret: GraphileConfig.Plugin;
+  let expectingLaunchql: GraphileConfig.Plugin;
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    mockCacheGet.mockReturnValue(undefined);
+    mockCacheGraphileInstance.mockResolvedValue(undefined);
+    mockCreateGraphileInstance.mockResolvedValue({ handler: jest.fn() });
+    mockMakeIntrospectionWiring.mockReturnValue({ presets: [], pgService: {} });
+    mockCreateGrafastCacheLimitsPreset.mockReturnValue({});
+
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const params = new URLSearchParams(String(init?.body));
@@ -121,41 +193,36 @@ describe('the captcha gate', () => {
       if (url !== SITEVERIFY_URL) throw new Error(`unexpected outbound request to ${url}`);
       return siteverify(params.get('response'));
     });
+
+    withSecret = await gateBuiltFor({ captcha: { secretKey: SECRET } });
+    withoutSecret = await gateBuiltFor({});
+    expectingLaunchql = await gateBuiltFor({
+      captcha: { secretKey: SECRET, expectedHostnames: ['launchql.dev'] }
+    });
   });
 
   afterAll(() => {
     jest.restoreAllMocks();
-    for (const [name, value] of Object.entries({
-      CAPTCHA_SECRET_KEY: saved.secret,
-      RECAPTCHA_SECRET_KEY: saved.oldSecret,
-      CAPTCHA_EXPECTED_HOSTNAMES: saved.hostnames
-    })) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
   });
 
   beforeEach(() => {
-    process.env.CAPTCHA_SECRET_KEY = SECRET;
-    delete process.env.RECAPTCHA_SECRET_KEY;
-    delete process.env.CAPTCHA_EXPECTED_HOSTNAMES;
     outbound = [];
     siteverify = async (token) => siteverifyAnswer(token?.startsWith('good') ?? false);
   });
 
   describe('with one sign-up', () => {
     it('refuses without a token, before it calls the verifier', async () => {
-      expect(await gate()).toEqual({ codes: ['CAPTCHA_REQUIRED'], ran: false });
+      expect(await gate(withSecret)).toEqual({ codes: ['CAPTCHA_REQUIRED'], ran: false });
       expect(outbound).toEqual([]);
     });
 
     it('lets the mutation run for a token the verifier accepts', async () => {
-      expect(await gate({ token: 'good-token' })).toEqual({ codes: [], ran: true });
+      expect(await gate(withSecret, { token: 'good-token' })).toEqual({ codes: [], ran: true });
       expect(outbound).toEqual([{ url: SITEVERIFY_URL, secret: SECRET, response: 'good-token' }]);
     });
 
     it('refuses a token the verifier rejects', async () => {
-      expect(await gate({ token: 'bad-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+      expect(await gate(withSecret, { token: 'bad-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
       expect(outbound).toEqual([{ url: SITEVERIFY_URL, secret: SECRET, response: 'bad-token' }]);
     });
 
@@ -164,45 +231,38 @@ describe('the captcha gate', () => {
         throw new Error('connect ECONNREFUSED');
       };
 
-      expect(await gate({ token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+      expect(await gate(withSecret, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
       expect(outbound).toHaveLength(1);
     });
 
-    it('refuses when CAPTCHA_SECRET_KEY is not set, without calling the verifier', async () => {
-      delete process.env.CAPTCHA_SECRET_KEY;
-
-      expect(await gate({ token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+    it('refuses when the server has no secret, without calling the verifier', async () => {
+      expect(await gate(withoutSecret, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
       expect(outbound).toEqual([]);
     });
 
-    it('no longer takes its secret from RECAPTCHA_SECRET_KEY', async () => {
-      delete process.env.CAPTCHA_SECRET_KEY;
-      process.env.RECAPTCHA_SECRET_KEY = 'old-secret';
+    it('refuses every token on a server that still sets only RECAPTCHA_SECRET_KEY', async () => {
+      const plugin = await gateBuiltFor({ captcha: graphqlEnv.getGraphQLEnvVars({ RECAPTCHA_SECRET_KEY: 'old-secret' }).captcha });
 
-      expect(await gate({ token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+      expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
       expect(outbound).toEqual([]);
     });
 
     it('skips the check when the tenant has it off', async () => {
-      expect(await gate({ enableCaptcha: false })).toEqual({ codes: [], ran: true });
+      expect(await gate(withSecret, { enableCaptcha: false })).toEqual({ codes: [], ran: true });
       expect(outbound).toEqual([]);
     });
 
-    describe('with CAPTCHA_EXPECTED_HOSTNAMES=launchql.dev', () => {
-      beforeEach(() => {
-        process.env.CAPTCHA_EXPECTED_HOSTNAMES = 'launchql.dev';
-      });
-
+    describe('on a server that expects launchql.dev', () => {
       it('refuses a token the verifier reports from another hostname', async () => {
         siteverify = async () => siteverifyAnswer(true, 'example.com');
 
-        expect(await gate({ token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(await gate(expectingLaunchql, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
       });
 
       it('lets the mutation run for a token the verifier reports from a subdomain', async () => {
         siteverify = async () => siteverifyAnswer(true, 'auth.launchql.dev');
 
-        expect(await gate({ token: 'good-token' })).toEqual({ codes: [], ran: true });
+        expect(await gate(expectingLaunchql, { token: 'good-token' })).toEqual({ codes: [], ran: true });
       });
     });
   });
@@ -213,7 +273,7 @@ describe('the captcha gate', () => {
         'mutation { signUp { result { accessToken } } ...F } fragment F on Mutation { signUp { result { accessToken } } }'
       );
 
-      expect(await gate({ token: 'good-token', document })).toEqual({ codes: [], ran: true });
+      expect(await gate(withSecret, { token: 'good-token', document })).toEqual({ codes: [], ran: true });
       expect(outbound).toHaveLength(1);
     });
 
@@ -222,8 +282,25 @@ describe('the captcha gate', () => {
         'mutation { a: signUp { result { accessToken } } b: signUp { result { accessToken } } }'
       );
 
-      expect(await gate({ token: 'good-token', document })).toEqual({ codes: ['CAPTCHA_REQUIRED'], ran: false });
+      expect(await gate(withSecret, { token: 'good-token', document })).toEqual({ codes: ['CAPTCHA_REQUIRED'], ran: false });
       expect(outbound).toEqual([]);
+    });
+  });
+
+  describe('how the server hands the gate its settings', () => {
+    it('builds the gate with the captcha settings a caller passes as a server option', async () => {
+      const plugin = await gateBuiltFor({ captcha: { secretKey: 'caller-secret' } });
+
+      expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: [], ran: true });
+      expect(outbound).toEqual([{ url: SITEVERIFY_URL, secret: 'caller-secret', response: 'good-token' }]);
+    });
+
+    it('reads nothing from the environment while it handles a request', async () => {
+      const readOptions = jest.mocked(graphqlEnv.getEnvOptions);
+      const readsBefore = readOptions.mock.calls.length;
+
+      expect(await gate(withSecret, { token: 'good-token' })).toEqual({ codes: [], ran: true });
+      expect(readOptions.mock.calls.length).toBe(readsBefore);
     });
   });
 
