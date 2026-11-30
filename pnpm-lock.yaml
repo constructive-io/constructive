@@ -484,6 +484,25 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/cli/dist
 
+  examples/semantic-graph:
+    dependencies:
+      '@constructive-io/semantic-graph':
+        specifier: workspace:^
+        version: link:../../postgres/semantic-graph/dist
+      pg:
+        specifier: ^8.21.0
+        version: 8.21.0
+      pg-query-context:
+        specifier: workspace:^
+        version: link:../../postgres/pg-query-context/dist
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.20.4
+        version: 8.20.4
+      pgsql-test:
+        specifier: workspace:^
+        version: link:../../postgres/pgsql-test/dist
+
   examples/site-deploy-ssg:
     dependencies:
       '@constructive-io/site-deploy':
@@ -3976,6 +3995,13 @@ importers:
       pgsql-test:
         specifier: workspace:^
         version: link:../pgsql-test/dist
+    publishDirectory: dist
+
+  postgres/semantic-graph:
+    devDependencies:
+      makage:
+        specifier: ^0.8.0
+        version: 0.8.0
     publishDirectory: dist
 
   postgres/supabase-test:
