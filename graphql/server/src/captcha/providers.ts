@@ -8,7 +8,13 @@ const SITEVERIFY_TIMEOUT_MS = 5000;
  * Why the server refused a token. The client gets one code for all of them,
  * `CAPTCHA_FAILED`. The reason tells the server log which one it was.
  */
-export type CaptchaRefusal = 'missing-secret' | 'unreachable' | 'malformed' | 'rejected' | 'hostname';
+export type CaptchaRefusal =
+  | 'missing-secret'
+  | 'unreachable'
+  | 'malformed'
+  | 'rejected'
+  | 'hostname'
+  | 'hostname-list';
 
 /** The `detail` of a refusal goes into the server log, so it must never hold the secret or the token. */
 export type CaptchaVerdict =
@@ -18,16 +24,25 @@ export type CaptchaVerdict =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-/** An entry covers itself and its subdomains, the rule Cloudflare applies to a widget's hostnames. */
-const hostnameAllowed = (hostname: string, expected: readonly string[]): boolean => {
+const isHostname = (entry: unknown): entry is string => typeof entry === 'string' && entry.trim() !== '';
+
+/**
+ * An entry covers itself and its subdomains, because that is the rule
+ * Cloudflare applies to a widget's hostnames. No list means any host. A list
+ * the server cannot read refuses every host, so it is never honoured in part.
+ */
+const hostnameRefusal = (hostname: string, expected: unknown): CaptchaVerdict | undefined => {
+  if (expected == null || (Array.isArray(expected) && expected.length === 0)) return undefined;
+  if (!Array.isArray(expected) || !expected.every(isHostname)) {
+    return { outcome: 'refused', reason: 'hostname-list' };
+  }
   const host = hostname.toLowerCase();
-  return expected.some((entry) => {
-    const name = entry.trim().toLowerCase();
-    return name !== '' && (host === name || host.endsWith(`.${name}`));
-  });
+  const names = expected.map((entry) => entry.trim().toLowerCase());
+  if (names.some((name) => host === name || host.endsWith(`.${name}`))) return undefined;
+  return { outcome: 'refused', reason: 'hostname', ...(hostname && { detail: hostname }) };
 };
 
-const readSiteverifyAnswer = (body: unknown, expectedHostnames?: readonly string[]): CaptchaVerdict => {
+const readSiteverifyAnswer = (body: unknown, settings?: CaptchaOptions): CaptchaVerdict => {
   if (!isRecord(body) || typeof body.success !== 'boolean') {
     return { outcome: 'refused', reason: 'malformed' };
   }
@@ -39,13 +54,8 @@ const readSiteverifyAnswer = (body: unknown, expectedHostnames?: readonly string
       ...(Array.isArray(codes) && { detail: codes.filter((code) => typeof code === 'string').join(', ') })
     };
   }
-  // Turnstile reports the full host the challenge ran on. With a list
-  // configured, an answer that names no host cannot be trusted either.
   const hostname = typeof body.hostname === 'string' ? body.hostname : '';
-  if (expectedHostnames?.length && !hostnameAllowed(hostname, expectedHostnames)) {
-    return { outcome: 'refused', reason: 'hostname', ...(hostname && { detail: hostname }) };
-  }
-  return { outcome: 'accepted' };
+  return hostnameRefusal(hostname, settings?.expectedHostnames) ?? { outcome: 'accepted' };
 };
 
 /** Fails closed: every failure, a throw included, comes back as a refused verdict. */
@@ -66,12 +76,11 @@ export const verifyCaptchaToken = async (token: string, settings?: CaptchaOption
   }
   if (!res.ok) return { outcome: 'refused', reason: 'unreachable', detail: `HTTP ${res.status}` };
 
-  let body: unknown;
   try {
-    body = await res.json();
+    const body: unknown = await res.json();
+    return readSiteverifyAnswer(body, settings);
   } catch {
     // The timeout also covers reading the answer.
     return { outcome: 'refused', reason: signal.aborted ? 'unreachable' : 'malformed' };
   }
-  return readSiteverifyAnswer(body, settings?.expectedHostnames);
 };

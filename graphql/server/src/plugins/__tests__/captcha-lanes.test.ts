@@ -246,6 +246,14 @@ describe('the captcha gate', () => {
 
         expect(await gate(expectingLaunchql, { token: 'good-token' })).toEqual({ codes: [], ran: true });
       });
+
+      it('answers with the code, and not a thrown message, when the list holds an entry that is not a string', async () => {
+        const plugin = await gateBuiltFor({
+          captcha: { secretKey: SECRET, expectedHostnames: ['launchql.dev', 42] as unknown as string[] }
+        });
+
+        expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+      });
     });
   });
 
@@ -322,11 +330,26 @@ describe('the captcha gate', () => {
       expect(await check()).toEqual({ outcome: 'refused', reason: 'malformed' });
     });
 
+    it('refuses, instead of throwing, when the answer cannot be read after it arrived', async () => {
+      siteverify = async () =>
+        ({
+          ok: true,
+          json: async () =>
+            Object.defineProperty({}, 'success', {
+              get() {
+                throw new Error('unreadable field');
+              }
+            })
+        }) as Response;
+
+      expect(await check()).toEqual({ outcome: 'refused', reason: 'malformed' });
+    });
+
     describe('with a list of expected hostnames', () => {
-      const reportedFrom = async (hostname: string, expectedHostnames: string[]) => {
+      const reportedFrom = async (hostname: string, expectedHostnames: unknown) => {
         siteverify = async () => siteverifyAnswer(true, hostname);
 
-        return verifyCaptchaToken('good-token', { secretKey: SECRET, expectedHostnames });
+        return verifyCaptchaToken('good-token', { secretKey: SECRET, expectedHostnames: expectedHostnames as string[] });
       };
 
       it.each([
@@ -342,22 +365,62 @@ describe('the captcha gate', () => {
       it.each([
         ['example.com', ['launchql.dev']],
         ['evillaunchql.dev', ['launchql.dev']],
+        ['launchql.dev.attacker.example', ['launchql.dev']],
         ['launchql.dev', ['auth.launchql.dev']]
       ])('refuses a token the verifier reports from %s when the list is %j', async (hostname, list) => {
         expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'refused', reason: 'hostname', detail: hostname });
       });
 
-      it.each([[['launchql.dev']], [['']]])(
-        'refuses a token whose answer reports no hostname when the list is %j',
-        async (list) => {
-          siteverify = async () => new Response('{"success":true}', { status: 200 });
+      it.each([
+        ['auth.launchql.dev.', ['launchql.dev']],
+        ['launchql.dev.', ['launchql.dev']],
+        ['auth.launchql.dev', ['launchql.dev.']],
+        ['launchql.dev', ['launchql.dev.']]
+      ])('refuses %s when the list is %j, because the rule compares names as written', async (hostname, list) => {
+        expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'refused', reason: 'hostname', detail: hostname });
+      });
 
-          expect(await verifyCaptchaToken('good-token', { secretKey: SECRET, expectedHostnames: list })).toEqual({
-            outcome: 'refused',
-            reason: 'hostname'
-          });
-        }
-      );
+      it.each([
+        ['launchql.dev.', ['launchql.dev.']],
+        ['auth.launchql.dev.', ['launchql.dev.']]
+      ])('accepts %s when the list is %j, the same trailing dot on both sides', async (hostname, list) => {
+        expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'accepted' });
+      });
+
+      it('accepts a token from any host when the list is empty, which means no hostname rule by design', async () => {
+        expect(await reportedFrom('example.com', [])).toEqual({ outcome: 'accepted' });
+      });
+
+      it.each([
+        ['is empty', ['launchql.dev', '']],
+        ['is blank', ['launchql.dev', ' ']],
+        ['is not a string', ['launchql.dev', 42]]
+      ])('refuses a token from a host an entry covers when another entry %s', async (_case, expectedHostnames) => {
+        expect(await reportedFrom('auth.launchql.dev', expectedHostnames)).toEqual({
+          outcome: 'refused',
+          reason: 'hostname-list'
+        });
+      });
+
+      it.each([
+        ['its only entry is empty', ['']],
+        ['it is one hostname and not a list', 'launchql.dev'],
+        ['it is a number', 5]
+      ])('refuses a token from any host when the list is not a list of hostnames because %s', async (_case, expectedHostnames) => {
+        expect(await reportedFrom('auth.launchql.dev', expectedHostnames)).toEqual({
+          outcome: 'refused',
+          reason: 'hostname-list'
+        });
+      });
+
+      it('refuses a token whose answer reports no hostname when the list is ["launchql.dev"]', async () => {
+        siteverify = async () => new Response('{"success":true}', { status: 200 });
+
+        expect(await verifyCaptchaToken('good-token', { secretKey: SECRET, expectedHostnames: ['launchql.dev'] })).toEqual({
+          outcome: 'refused',
+          reason: 'hostname'
+        });
+      });
     });
   });
 });

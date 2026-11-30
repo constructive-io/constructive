@@ -41,6 +41,10 @@ const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn' | 'debug'; m
     level: 'warn',
     message: 'the token comes from a hostname outside CAPTCHA_EXPECTED_HOSTNAMES; refusing the request'
   },
+  'hostname-list': {
+    level: 'error',
+    message: 'CAPTCHA_EXPECTED_HOSTNAMES is not a list of non-empty hostnames; refusing every token'
+  },
   rejected: { level: 'debug', message: 'verification failed' }
 };
 
