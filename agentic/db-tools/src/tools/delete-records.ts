@@ -67,7 +67,7 @@ type Planned = { tableName: string; table: RawMetaTable; keyName: string; keys: 
 function plannedRows(tables: RawMetaTable[], rows: ReadonlyArray<{ tableName: string; keys: Array<string | number> }>): Result<Planned[]> {
   const planned: Planned[] = [];
   for (const { tableName, keys } of rows) {
-    const table = findMetaTable(tables, tableName);
+    const table = tables.find((candidate) => sqlName(candidate) === tableName);
     const key = table && primaryKeyOf(table);
     if (!table || !key || !table.query?.delete) {
       return {

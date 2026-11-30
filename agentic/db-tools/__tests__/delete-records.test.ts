@@ -25,10 +25,10 @@ const appTable = (name: string, tableName: string, all: string, fields: ReturnTy
 });
 
 // The app's own API: contacts and notes point at companies.
-const TABLES = [
+const BASE_TABLES = [
   appTable('Company', 'companies', 'companies', [field('name', 'name')]),
   appTable('Contact', 'contacts', 'contacts', [field('name', 'name'), field('companyId', 'company_id')]),
-  appTable('Note', 'notes', 'notes', [field('body', 'body'), field('companyId', 'company_id')]),
+  appTable('Note', 'notes', 'notes', [field('body', 'body'), field('companyId', 'company_id'), field('contactId', 'contact_id')]),
   appTable('Deal', 'deals', 'deals', [field('name', 'name'), field('stage', 'stage')]),
 ];
 
@@ -52,6 +52,7 @@ const BASE_MODEL: Record<string, unknown[]> = {
 };
 let MODEL: Record<string, unknown[]>;
 
+let TABLES: typeof BASE_TABLES;
 let rows: Record<string, Record<string, unknown>[]>;
 
 const rootField = (query: string) => query.match(/\{\s*(\w+)/)?.[1] ?? '';
@@ -89,11 +90,13 @@ const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
 
 beforeEach(async () => {
   MODEL = structuredClone(BASE_MODEL);
+  TABLES = structuredClone(BASE_TABLES);
   rows = {
     companies: [{ id: 'k1', name: 'Acme' }],
     contacts: [{ id: 'c1', name: 'Ada', companyId: 'k1' }, { id: 'c2', name: 'Bo', companyId: 'k1' }],
     notes: [],
     deals: [],
+    people: [],
   };
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-delete-records-'));
   writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
@@ -176,6 +179,22 @@ describe('delete_records resolution', () => {
 });
 
 describe('delete_records', () => {
+  it('deletes from the table the card named, when another table goes by that name on the app API', async () => {
+    // people's API collection is called contacts; contacts' own collection is called contactRows.
+    TABLES.unshift(appTable('Person', 'people', 'contacts', [field('name', 'name')]));
+    TABLES.find((table) => table.tableName === 'contacts')!.query.all = 'contactRows';
+    rows.people = [{ id: 'c1', name: 'Same key, other table' }];
+    const tables = [{ table_name: 'contact_rows', all: true as const }];
+    const { target } = ready(await precondition(tables));
+    rememberApprovedTable('tc-1', cwd, target);
+
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+
+    expect(result.failure).toBeUndefined();
+    expect(rows.contacts).toEqual([]);
+    expect(rows.people.map((row) => row.id)).toEqual(['c1']);
+  });
+
   it('deletes only the rows of the approved target, and leaves a table the person unticked alone', async () => {
     const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'contacts', all: true as const }];
     const { target } = ready(await precondition(tables));
