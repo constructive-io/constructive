@@ -236,6 +236,24 @@ describe('Server.close', () => {
     expect(closeCaches).toHaveBeenCalledTimes(1);
     expect(httpServer.listening).toBe(false);
   });
+
+  it('still closes the caches when releasing the server fails, then rethrows', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+    const recorder = (server as unknown as { refusalRecorder: { stop(): Promise<void> } }).refusalRecorder;
+    jest.spyOn(recorder, 'stop').mockRejectedValue(new Error('recorder stop failed'));
+    const closeCaches = jest.spyOn(Server, 'closeCaches').mockResolvedValue(undefined);
+
+    await expect(server.close({ closeCaches: true })).rejects.toThrow('recorder stop failed');
+    await expect(server.close({ closeCaches: true })).rejects.toThrow('recorder stop failed');
+
+    expect(closeCaches).toHaveBeenCalledTimes(2);
+    httpServer.close();
+  });
 });
 
 describe('stopOnSignals', () => {

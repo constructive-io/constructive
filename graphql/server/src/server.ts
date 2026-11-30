@@ -443,10 +443,19 @@ class Server {
     // process-wide caches cannot overtake the release of this server's own
     // listener, recorder and HTTP server.
     if (!this.closing) this.closing = this.releaseResources();
-    await this.closing;
+    let failed = false;
+    let failure: unknown;
+    try {
+      await this.closing;
+    } catch (error) {
+      failed = true;
+      failure = error;
+    }
+    // Attempt cache and pool cleanup even when releasing the server failed.
     if (closeCaches) {
       await Server.closeCaches({ closePools: true });
     }
+    if (failed) throw failure;
   }
 
   private async releaseResources(): Promise<void> {

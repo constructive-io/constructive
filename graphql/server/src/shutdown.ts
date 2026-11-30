@@ -155,7 +155,8 @@ export interface StopOnSignalsOptions {
  * SIGTERM, which would fail requests during the delay and the drain; the
  * shutdown closes the pools itself once they are idle. It ends with the
  * process-wide caches and pools, so install it for the only server in a
- * process, as `GraphQLServer()` does.
+ * process, as `GraphQLServer()` does. Removing the handlers does not give
+ * pg-cache its own SIGTERM handling back; the caller then closes the pools.
  */
 export const stopOnSignals = (
   server: ShutdownTarget,
