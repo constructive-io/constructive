@@ -38,11 +38,15 @@ const SCRIPT = `(() => {
 
   const mount = document.getElementById('captcha');
   const notice = document.getElementById('notice');
+  const retry = document.getElementById('retry');
   const turnstile = window.turnstile;
 
   if (!turnstile) {
     notice.hidden = false;
     notice.textContent = RETRY_LINE;
+    // A reload comes from the user alone, so a network that stays down makes no loop.
+    retry.hidden = false;
+    retry.addEventListener('click', () => window.location.reload());
     return;
   }
 
@@ -92,6 +96,7 @@ const renderPage = (siteKey: string): string => `<!doctype html>
 <p id="prompt">Complete the check to continue.</p>
 <div id="captcha" data-sitekey="${attribute(siteKey)}"></div>
 <p id="notice" role="status" hidden></p>
+<button id="retry" type="button" hidden>Retry</button>
 </main>
 </body>
 </html>

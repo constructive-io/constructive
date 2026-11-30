@@ -55,24 +55,39 @@ const fakeTurnstile = (): Turnstile => {
 type ScriptEffects = {
   turnstile: Turnstile;
   navigatedTo: string[];
+  reloads: () => number;
   notice: { hidden: boolean; textContent: string };
   prompt: { hidden: boolean };
+  retry: { hidden: boolean; click: () => void };
   widgetOptions: () => Record<string, (...args: unknown[]) => void>;
 };
 
 /** Runs the served script against a stand-in page and browser. `turnstile` is null when its script did not load. */
 const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()): ScriptEffects => {
   const navigatedTo: string[] = [];
+  let reloaded = 0;
   const notice = { hidden: true, textContent: '' };
+  const clickListeners: Array<() => void> = [];
+  const retry = {
+    hidden: true,
+    addEventListener: (type: string, listener: () => void) => {
+      if (type === 'click') clickListeners.push(listener);
+    },
+    click: () => clickListeners.forEach((listener) => listener())
+  };
   const elements: Record<string, object> = {
     captcha: { getAttribute: (name: string) => (name === 'data-sitekey' ? SITE_KEY : null) },
     notice,
-    prompt: { hidden: false }
+    prompt: { hidden: false },
+    retry
   };
   const window: Record<string, unknown> = {
     location: {
       set href(url: string) {
         navigatedTo.push(url);
+      },
+      reload: () => {
+        reloaded += 1;
       }
     }
   };
@@ -85,8 +100,10 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
   return {
     turnstile: turnstile ?? fakeTurnstile(),
     navigatedTo,
+    reloads: () => reloaded,
     notice,
     prompt: elements.prompt as { hidden: boolean },
+    retry: retry as { hidden: boolean; click: () => void },
     widgetOptions: () => turnstile.render.mock.calls[0][1]
   };
 };
@@ -192,6 +209,12 @@ describe('the challenge page', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/^text\/javascript/);
     expect(res.text).toContain('turnstile.render');
+  });
+
+  it('carries a Retry control, hidden until the script shows it', async () => {
+    const res = await get('/captcha');
+
+    expect(res.text).toContain('<button id="retry" type="button" hidden>Retry</button>');
   });
 
   describe.each([
@@ -304,13 +327,37 @@ describe('the challenge page', () => {
       }
     });
 
-    it('shows a retry line and sends nothing when the Turnstile script did not load', () => {
-      const { turnstile, navigatedTo, notice } = runScript(script, null);
+    it('shows a retry line with a Retry control when the Turnstile script did not load', () => {
+      const { turnstile, navigatedTo, reloads, notice, retry } = runScript(script, null);
 
       expect(turnstile.render).not.toHaveBeenCalled();
       expect(notice.hidden).toBe(false);
       expect(notice.textContent).not.toBe('');
       expect(navigatedTo).toEqual([]);
+      expect(retry.hidden).toBe(false);
+      expect(reloads()).toBe(0);
+    });
+
+    it('reloads the page when the user clicks Retry, and never by itself', () => {
+      jest.useFakeTimers();
+      try {
+        const { reloads, retry } = runScript(script, null);
+        jest.advanceTimersByTime(30_000);
+
+        expect(reloads()).toBe(0);
+
+        retry.click();
+
+        expect(reloads()).toBe(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('keeps Retry hidden while the widget can render', () => {
+      const { retry } = runScript(script);
+
+      expect(retry.hidden).toBe(true);
     });
   });
 });
