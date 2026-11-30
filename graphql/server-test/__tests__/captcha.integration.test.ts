@@ -90,7 +90,14 @@ describe('captcha gate', () => {
     return rows.map((row) => row.name);
   };
 
-  const expectRefused = async (res: supertest.Response, code = 'CAPTCHA_REQUIRED') => {
+  /**
+   * grafserv gives a refusal status 200 only to a client that accepts
+   * `application/json`, which is what the SDK sends. Any other `Accept`, or
+   * none, gets 400. `post` sends none unless a test sets it, so 400 is the
+   * default here. The code is in the body either way.
+   */
+  const expectRefused = async (res: supertest.Response, code = 'CAPTCHA_REQUIRED', status = 400) => {
+    expect(res.status).toBe(status);
     expect(codes(res)).toEqual([code]);
     expect(res.body.data ?? null).toBeNull();
     expect(await gatedCalls()).toEqual([]);
@@ -186,6 +193,20 @@ describe('captcha gate', () => {
       expect(res.body.errors).toBeUndefined();
       expect(await gatedCalls()).toEqual([recorded]);
       expect(verifications).toEqual([]);
+    });
+  });
+
+  describe('the HTTP status of a refusal', () => {
+    it('is 400 when the client sends no Accept header', async () => {
+      await expectRefused(await post(SIGN_UP), 'CAPTCHA_REQUIRED', 400);
+    });
+
+    it('is 200 when the client accepts application/json', async () => {
+      await expectRefused(await post(SIGN_UP, { Accept: 'application/json' }), 'CAPTCHA_REQUIRED', 200);
+    });
+
+    it('is also 200 for a refused token, so the client learns that the token failed', async () => {
+      await expectRefused(await post(SIGN_UP, { Accept: 'application/json', [TOKEN]: 'bad-token' }), 'CAPTCHA_FAILED', 200);
     });
   });
 
