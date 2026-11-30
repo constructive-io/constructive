@@ -80,7 +80,8 @@ describe('graphile preset grafserv.graphiql wiring', () => {
     });
     mockMakeIntrospectionWiring.mockReset().mockReturnValue({
       pgService: {},
-      pgMultipassIntrospection: true
+      pgMultipassIntrospection: true,
+      plugins: []
     });
     mockCreateGrafastCacheLimitsPreset.mockReset().mockReturnValue({});
   });
