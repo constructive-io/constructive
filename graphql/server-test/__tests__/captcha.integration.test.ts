@@ -7,7 +7,8 @@
  * operation's name, a field alias, a fragment, the other operations in the
  * document and the request's content type do not change the answer.
  *
- * The reCAPTCHA service is replaced at `fetch`, the server's only way to it.
+ * The Turnstile siteverify service is replaced at `fetch`, the server's only
+ * way to it.
  */
 
 import path from 'path';
@@ -31,7 +32,7 @@ const metaSchemas = [
 ];
 
 const HOST = 'app.test.constructive.io';
-const VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify';
+const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
 const TOKEN = 'X-Captcha-Token';
 
@@ -69,7 +70,7 @@ describe('captcha gate', () => {
   let fetchSpy: jest.SpyInstance;
   let verifications: Array<{ secret: string | null; response: string | null }>;
   let verifierDown: boolean;
-  const savedSecret = process.env.RECAPTCHA_SECRET_KEY;
+  const savedSecret = process.env.CAPTCHA_SECRET_KEY;
 
   const post = (query: string, headers: Record<string, string> = {}, operationName?: string) => {
     let req = request.post('/graphql').set('Host', HOST);
@@ -110,7 +111,8 @@ describe('captcha gate', () => {
       ]
     ));
 
-    // The verifier accepts exactly one token, once, as the real service does.
+    // The verifier accepts exactly one token, once, as the real service does,
+    // and reports the hostname the challenge ran on.
     const spent = new Set<string>();
     fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -122,7 +124,9 @@ describe('captcha gate', () => {
       const success = params.get('secret') === SECRET && response?.startsWith('good') && !spent.has(response);
       if (success) spent.add(response);
       return new Response(
-        JSON.stringify(success ? { success: true } : { success: false, 'error-codes': ['invalid-input-response'] }),
+        JSON.stringify(
+          success ? { success: true, hostname: 'example.com' } : { success: false, 'error-codes': ['invalid-input-response'] }
+        ),
         { status: 200, headers: { 'content-type': 'application/json' } }
       );
     });
@@ -130,13 +134,13 @@ describe('captcha gate', () => {
 
   afterAll(async () => {
     fetchSpy?.mockRestore();
-    if (savedSecret === undefined) delete process.env.RECAPTCHA_SECRET_KEY;
-    else process.env.RECAPTCHA_SECRET_KEY = savedSecret;
+    if (savedSecret === undefined) delete process.env.CAPTCHA_SECRET_KEY;
+    else process.env.CAPTCHA_SECRET_KEY = savedSecret;
     await teardown();
   });
 
   beforeEach(async () => {
-    process.env.RECAPTCHA_SECRET_KEY = SECRET;
+    process.env.CAPTCHA_SECRET_KEY = SECRET;
     verifications = [];
     verifierDown = false;
     await pg.query('DELETE FROM "simple-pets-auth-private".gated_calls');
@@ -256,7 +260,7 @@ describe('captcha gate', () => {
   });
 
   it('refuses when the server has no verification secret', async () => {
-    delete process.env.RECAPTCHA_SECRET_KEY;
+    delete process.env.CAPTCHA_SECRET_KEY;
 
     await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-no-secret' }), 'CAPTCHA_FAILED');
     expect(verifications).toEqual([]);
