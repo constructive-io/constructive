@@ -3,14 +3,20 @@ import type { Pool } from 'pg';
 
 jest.mock('graphile-settings', () => {
   const { makePgService } = jest.requireActual('postgraphile/adaptors/pg');
-  return { makePgService };
+  return { makePgService: jest.fn(makePgService) };
 });
+
+import { makePgService } from 'graphile-settings';
 
 import { makeIntrospectionWiring } from '../graphile-introspection';
 
 const pool = {} as Pool;
 
 describe('Graphile introspection wiring', () => {
+  beforeEach(() => {
+    jest.mocked(makePgService).mockClear();
+  });
+
   it('turns on multipass introspection by default', () => {
     const wiring = makeIntrospectionWiring(pool, ['tenant_a'], undefined);
 
@@ -22,29 +28,40 @@ describe('Graphile introspection wiring', () => {
     expect(wiring.pgService.pgSettingsForIntrospection).toBeUndefined();
   });
 
-  it('keeps an explicit opt-out', () => {
+  it('accepts an explicit true', () => {
     const wiring = makeIntrospectionWiring(pool, ['tenant_a'], {
-      preset: {
-        gather: {
-          pgMultipassIntrospection: false
-        }
-      }
+      preset: { gather: { pgMultipassIntrospection: true } }
     });
 
-    expect(wiring.pgMultipassIntrospection).toBe(false);
+    expect(wiring.pgMultipassIntrospection).toBe(true);
   });
 
-  it('uses nested preset precedence for the configured value', () => {
-    const nestedPreset: GraphileConfig.Preset = {
+  it('rejects disabling multipass introspection before creating a service', () => {
+    expect(() =>
+      makeIntrospectionWiring(pool, ['tenant_a'], {
+        preset: { gather: { pgMultipassIntrospection: false } }
+      })
+    ).toThrow('Multipass introspection cannot be disabled for the server');
+    expect(makePgService).not.toHaveBeenCalled();
+  });
+
+  it('validates the value that wins nested preset precedence', () => {
+    const disabledLast: GraphileConfig.Preset = {
       extends: [{ gather: { pgMultipassIntrospection: true } }],
       gather: { pgMultipassIntrospection: false }
     };
+    expect(() =>
+      makeIntrospectionWiring(pool, ['tenant_a'], { extends: [disabledLast] })
+    ).toThrow('Multipass introspection cannot be disabled for the server');
 
-    const wiring = makeIntrospectionWiring(pool, ['tenant_a'], {
-      extends: [nestedPreset]
-    });
-
-    expect(wiring.pgMultipassIntrospection).toBe(false);
+    const enabledLast: GraphileConfig.Preset = {
+      extends: [{ gather: { pgMultipassIntrospection: false } }],
+      gather: { pgMultipassIntrospection: true }
+    };
+    expect(
+      makeIntrospectionWiring(pool, ['tenant_a'], { extends: [enabledLast] })
+        .pgMultipassIntrospection
+    ).toBe(true);
   });
 
   it.each([['yes'], [1], [{ main: true }]])('rejects a non-boolean value %p', (value: unknown) => {
