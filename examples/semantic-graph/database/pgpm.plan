@@ -1,0 +1,6 @@
+%syntax-version=1.0.0
+%project=semantic-crm
+%uri=https://github.com/constructive-io/constructive
+
+crm_graph 2026-11-30T17:35:00Z Devin <devin@cognition.ai> # CRM source tables, grants, and semantic projections
+demo_records [crm_graph] 2026-11-30T17:35:01Z Devin <devin@cognition.ai> # Synthetic CRM records and viewer permissions
