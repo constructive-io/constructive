@@ -70,7 +70,10 @@ describe('captcha gate', () => {
   let fetchSpy: jest.SpyInstance;
   let verifications: Array<{ secret: string | null; response: string | null }>;
   let verifierDown: boolean;
+  /** The hostname the verifier reports for the next token. */
+  let reportedHostname: string;
   const savedSecret = process.env.CAPTCHA_SECRET_KEY;
+  const savedHostnames = process.env.CAPTCHA_EXPECTED_HOSTNAMES;
 
   const post = (query: string, headers: Record<string, string> = {}, operationName?: string) => {
     let req = request.post('/graphql').set('Host', HOST);
@@ -125,7 +128,7 @@ describe('captcha gate', () => {
       if (success) spent.add(response);
       return new Response(
         JSON.stringify(
-          success ? { success: true, hostname: 'example.com' } : { success: false, 'error-codes': ['invalid-input-response'] }
+          success ? { success: true, hostname: reportedHostname } : { success: false, 'error-codes': ['invalid-input-response'] }
         ),
         { status: 200, headers: { 'content-type': 'application/json' } }
       );
@@ -136,6 +139,8 @@ describe('captcha gate', () => {
     fetchSpy?.mockRestore();
     if (savedSecret === undefined) delete process.env.CAPTCHA_SECRET_KEY;
     else process.env.CAPTCHA_SECRET_KEY = savedSecret;
+    if (savedHostnames === undefined) delete process.env.CAPTCHA_EXPECTED_HOSTNAMES;
+    else process.env.CAPTCHA_EXPECTED_HOSTNAMES = savedHostnames;
     await teardown();
   });
 
@@ -143,6 +148,8 @@ describe('captcha gate', () => {
     process.env.CAPTCHA_SECRET_KEY = SECRET;
     verifications = [];
     verifierDown = false;
+    reportedHostname = 'example.com';
+    delete process.env.CAPTCHA_EXPECTED_HOSTNAMES;
     await pg.query('DELETE FROM "simple-pets-auth-private".gated_calls');
   });
 
@@ -264,6 +271,27 @@ describe('captcha gate', () => {
 
     await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-no-secret' }), 'CAPTCHA_FAILED');
     expect(verifications).toEqual([]);
+  });
+
+  describe('with CAPTCHA_EXPECTED_HOSTNAMES=launchql.dev', () => {
+    beforeEach(() => {
+      process.env.CAPTCHA_EXPECTED_HOSTNAMES = 'launchql.dev';
+    });
+
+    it('refuses a token the verifier reports from another hostname', async () => {
+      const res = await post(SIGN_UP, { [TOKEN]: 'good-other-host' });
+
+      await expectRefused(res, 'CAPTCHA_FAILED');
+      expect(verifications).toEqual([{ secret: SECRET, response: 'good-other-host' }]);
+    });
+
+    it('runs for a token the verifier reports from a subdomain of it', async () => {
+      reportedHostname = 'auth.launchql.dev';
+      const res = await post(SIGN_UP, { [TOKEN]: 'good-subdomain' });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(await gatedCalls()).toEqual(['sign_up']);
+    });
   });
 
   it('refuses one token spent on two gated fields', async () => {

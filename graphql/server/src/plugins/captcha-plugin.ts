@@ -35,13 +35,17 @@ export const CAPTCHA_PROTECTED_FIELDS: ReadonlySet<string> = new Set([
  * What the server log says about a refused token. The client gets the same
  * code for every reason, so the log is where an operator tells them apart.
  */
-const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'debug'; message: string }> = {
+const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn' | 'debug'; message: string }> = {
   'missing-secret': {
     level: 'error',
     message: 'enable_captcha is true but CAPTCHA_SECRET_KEY is not set; refusing the request'
   },
   unreachable: { level: 'error', message: 'could not reach the Turnstile siteverify service; refusing the request' },
   malformed: { level: 'error', message: 'could not read the Turnstile siteverify answer; refusing the request' },
+  hostname: {
+    level: 'warn',
+    message: 'the token comes from a hostname outside CAPTCHA_EXPECTED_HOSTNAMES; refusing the request'
+  },
   rejected: { level: 'debug', message: 'verification failed' }
 };
 
