@@ -8,7 +8,7 @@ jest.mock('graphile-settings', () => {
 
 import { makePgService } from 'graphile-settings';
 
-import { makeIntrospectionWiring } from '../graphile-introspection';
+import { makeIntrospectedSchemasPlugin, makeIntrospectionWiring } from '../graphile-introspection';
 
 const pool = {} as Pool;
 
@@ -93,6 +93,11 @@ describe('Graphile introspection wiring', () => {
     ).toThrow('gather.pgMultipassIntrospection must be a boolean');
   });
 
+  it('includes a plugin that checks the introspected schemas', () => {
+    const wiring = makeIntrospectionWiring(pool, ['tenant_a'], undefined);
+    expect(wiring.plugins.map((plugin) => plugin.name)).toEqual(['IntrospectedSchemasPlugin']);
+  });
+
   it('preserves the configured introspection role', () => {
     const wiring = makeIntrospectionWiring(
       pool,
@@ -103,5 +108,45 @@ describe('Graphile introspection wiring', () => {
     expect(wiring.pgService.pgSettingsForIntrospection).toEqual({
       role: 'tenant_introspector'
     });
+  });
+});
+
+describe('IntrospectedSchemasPlugin', () => {
+  type IntrospectionEvent = {
+    serviceName: string;
+    introspection: { namespaces: { nspname: string }[] };
+  };
+  const runHook = (schemas: string[], event: IntrospectionEvent): void => {
+    const hook = makeIntrospectedSchemasPlugin('main', schemas).gather?.hooks
+      ?.pgIntrospection_introspection as unknown as (info: unknown, event: IntrospectionEvent) => void;
+    hook({}, event);
+  };
+  const namespaces = (...names: string[]) => names.map((nspname) => ({ nspname }));
+
+  it('accepts a result that contains every API schema', () => {
+    expect(() =>
+      runHook(['tenant_a', 'tenant_b'], {
+        serviceName: 'main',
+        introspection: { namespaces: namespaces('tenant_a', 'tenant_b', 'pg_catalog') }
+      })
+    ).not.toThrow();
+  });
+
+  it('fails the build when an API schema is missing from the result', () => {
+    expect(() =>
+      runHook(['tenant_a', 'tenant_b', 'tenant_c'], {
+        serviceName: 'main',
+        introspection: { namespaces: namespaces('tenant_a') }
+      })
+    ).toThrow('Introspection did not return API schema(s): tenant_b, tenant_c');
+  });
+
+  it('ignores other services', () => {
+    expect(() =>
+      runHook(['tenant_a'], {
+        serviceName: 'secondary',
+        introspection: { namespaces: [] }
+      })
+    ).not.toThrow();
   });
 });

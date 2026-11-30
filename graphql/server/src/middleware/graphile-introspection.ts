@@ -9,6 +9,8 @@ export interface IntrospectionWiring {
   pgService: GraphileConfig.PgServiceConfiguration;
   /** Value for `preset.gather.pgMultipassIntrospection`; the server always uses multipass. */
   pgMultipassIntrospection: true;
+  /** Plugins the handler preset must include. */
+  plugins: GraphileConfig.Plugin[];
 }
 
 type ResolvedCallerPreset = GraphileConfig.ResolvedPreset | undefined;
@@ -31,6 +33,37 @@ const assertExposableSchemas = (schemas: string[]): void => {
     }
   }
 };
+
+/**
+ * Fails the build when introspection did not return every API schema, instead
+ * of caching a schema that silently lacks it. Multipass returns the namespace
+ * of every exposed schema, including empty ones, so a missing namespace means
+ * the schema does not exist or the introspection result is incomplete.
+ */
+export const makeIntrospectedSchemasPlugin = (
+  serviceName: string,
+  schemas: readonly string[]
+): GraphileConfig.Plugin => ({
+  name: 'IntrospectedSchemasPlugin',
+  version: '1.0.0',
+  description: 'Fails the build when introspection did not return every API schema',
+  gather: {
+    hooks: {
+      pgIntrospection_introspection(_info, event) {
+        if (event.serviceName !== serviceName) return;
+        const returned = new Set(
+          event.introspection.namespaces.map((namespace) => namespace.nspname)
+        );
+        const missing = schemas.filter((schema) => !returned.has(schema));
+        if (missing.length > 0) {
+          throw new Error(
+            `Introspection did not return API schema(s): ${missing.join(', ')}`
+          );
+        }
+      }
+    }
+  }
+});
 
 /**
  * Resolve caller-provided Graphile configuration with the same `extends`
@@ -85,6 +118,7 @@ export const makeIntrospectionWiring = (
 
   return {
     pgService,
-    pgMultipassIntrospection: true
+    pgMultipassIntrospection: true,
+    plugins: [makeIntrospectedSchemasPlugin(pgService.name ?? 'main', schemas)]
   };
 };
