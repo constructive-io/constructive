@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { DESCRIBE_SCHEMA, failureFromErrors, noRowsChanged, type Result } from '../failure';
 import { answerText, type GraphQLError, thrownText } from '../graphql-http';
 import { databaseTarget } from '../ready';
-import { sqlName } from '../records/delete-effects';
+import { type DeleteEffect, deleteEffects, pointOf, rowsOf, sqlName } from '../records/delete-effects';
 import { type DeleteRecordsReady, deleteRecordsReady } from '../records/delete-selection';
 import { cleanTable, findMetaTable, type RawMetaTable } from '../records/meta';
 import { type AppReady, appReady, isSuspended, primaryKeyOf, recordsFailed, UNAVAILABLE } from '../records/rows';
@@ -155,6 +155,17 @@ async function deleteRows({ adapter, tables }: AppReady, planned: readonly Plann
   return { content: [{ type: 'text', text: message }], details: { success: true, message, ...details } };
 }
 
+/** Why the approved rows cannot go while the person keeps the table that `effect` reaches, and what to do instead. */
+function keptReached(effect: DeleteEffect): string {
+  const { parent, child } = effect;
+  const what = effect.effect === 'cascade'
+    ? `deleting ${parent} deletes them too`
+    : effect.effect === 'set_null'
+      ? `deleting ${parent} clears ${listed(effect.columns)} on them`
+      : `${parent} rows can't be deleted while they're there`;
+  return `You kept ${child}, but ${rowsOf(effect)} ${pointOf(effect)} at ${parent} you'd delete, and ${what}. Approve again with ${child} ticked, or keep ${parent} too.`;
+}
+
 export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecordsDetails> = {
   name: 'delete_records',
   label: 'Delete records',
@@ -190,6 +201,12 @@ export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecor
       .map((input) => findMetaTable(ready.value.tables, input.table_name))
       .filter((table): table is RawMetaTable => Boolean(table) && !approvedTables.has(table!))
       .map(sqlName);
+    if (kept.length > 0) {
+      const found = await deleteEffects(ready.value, approved.rows);
+      if (found.kind === 'failed') return fail(found.failure);
+      const reached = found.value.effects.find((effect) => kept.includes(effect.child));
+      if (reached) return fail({ code: 'conflict', message: keptReached(reached) });
+    }
     return deleteRows(ready.value, planned.value, kept);
   },
 };

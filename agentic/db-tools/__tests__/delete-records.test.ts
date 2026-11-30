@@ -217,6 +217,23 @@ describe('delete_records', () => {
     expect(rows.people.map((row) => row.id)).toEqual(['c1']);
   });
 
+  it('deletes nothing when the rows it would delete reach rows of a table the person kept', async () => {
+    MODEL.foreignKeyConstraints = [fk('t-contacts', 'c')];
+    const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'contacts', all: true as const }];
+    const { target } = ready(await precondition(tables));
+    if (target.kind !== 'database') throw new Error('not a database target');
+    rememberApprovedTable('tc-1', cwd, { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'companies') });
+
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+
+    expect(result.failure).toMatchObject({
+      code: 'conflict',
+      message: "You kept contacts, but 2 contacts rows point at companies you'd delete, and deleting companies deletes them too. Approve again with contacts ticked, or keep companies too.",
+    });
+    expect(rows.companies.map((row) => row.id)).toEqual(['k1']);
+    expect(rows.contacts.map((row) => row.id)).toEqual(['c1', 'c2']);
+  });
+
   it('deletes only the rows of the approved target, and leaves a table the person unticked alone', async () => {
     const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'contacts', all: true as const }];
     const { target } = ready(await precondition(tables));

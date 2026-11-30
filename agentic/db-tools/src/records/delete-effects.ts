@@ -58,16 +58,19 @@ const EFFECTS: Partial<Record<ModelForeignKey['onDelete'], Effect>> = { cascade:
  */
 export type DeleteEffect = { parent: string; child: string; effect: Effect; columns: string[]; rows: number; parents: number; upTo?: number };
 
-const rowsOf = (effect: DeleteEffect): string => {
+export const rowsOf = (effect: DeleteEffect): string => {
   const count = effect.upTo ?? effect.rows;
   return `${effect.upTo ? 'up to ' : ''}${count} ${effect.child} row${count === 1 ? '' : 's'}`;
 };
 
 const one = (effect: DeleteEffect) => !effect.upTo && effect.rows === 1;
 
+/** "points" for one row, "point" for more. */
+export const pointOf = (effect: DeleteEffect): string => (one(effect) ? 'points' : 'point');
+
 /** One plain line for the card. */
 export function effectLine(effect: DeleteEffect): string {
-  const point = one(effect) ? 'points' : 'point';
+  const point = pointOf(effect);
   switch (effect.effect) {
   case 'cascade':
     return `Also deletes ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete.`;
