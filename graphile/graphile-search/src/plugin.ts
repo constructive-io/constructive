@@ -475,7 +475,7 @@ export function createUnifiedSearchPlugin(
     return names;
   }
 
-  function getSearchOrderByRequirements(codec: PgCodecWithAttributes, build: GraphileBuild.Build) {
+  function getSearchOrderByRequirements(codec: PgCodecWithAttributes, build: GraphileBuild.ScopedBuild<never>) {
     const { inflection } = build;
     const requiredFilters = new Map<string, string[]>();
     const anySearchFilter = new Set<string>();

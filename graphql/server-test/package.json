@@ -43,15 +43,15 @@
     "agentic-server": "workspace:^",
     "appstash": "^0.8.0",
     "gql-ast": "workspace:^",
-    "grafast": "1.1.2",
+    "grafast": "1.3.0-aardvark.next-20261126000638",
     "graphile-cache": "workspace:^",
     "graphile-llm": "workspace:^",
-    "graphile-utils": "5.0.3",
+    "graphile-utils": "5.2.0-aardvark.next-20261126000638",
     "graphql-ws": "^6.0.8",
     "inquirerer": "^4.9.8",
     "makage": "^0.8.0",
     "nested-obj": "^0.2.3",
-    "postgraphile": "5.1.4",
+    "postgraphile": "5.3.0-aardvark.next-20261126000638",
     "ws": "^8.21.3"
   },
   "dependencies": {

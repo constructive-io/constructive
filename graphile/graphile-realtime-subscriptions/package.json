@@ -44,13 +44,13 @@
     "@pgsql/quotes": "^18.2.6"
   },
   "peerDependencies": {
-    "grafast": "^1.1.2",
-    "graphile-build": "^5.1.1",
-    "graphile-build-pg": "^5.1.3",
-    "graphile-config": "^1.1.0",
-    "graphile-utils": "^5.0.3",
+    "grafast": "^1.3.0-aardvark.next-20261126000638",
+    "graphile-build": "^5.2.1-aardvark.next-20261126000638",
+    "graphile-build-pg": "^5.3.0-aardvark.next-20261126000638",
+    "graphile-config": "^1.1.2",
+    "graphile-utils": "^5.2.0-aardvark.next-20261126000638",
     "graphql": "^16.9.0",
-    "postgraphile": "^5.1.3"
+    "postgraphile": "^5.3.0-aardvark.next-20261126000638"
   },
   "devDependencies": {
     "@types/node": "^22.19.11",

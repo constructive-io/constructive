@@ -1,5 +1,4 @@
 import type { GraphileConfig } from 'graphile-config';
-import { ScopedIntrospectionPreset } from 'graphile-scoped-introspection';
 import type { Pool } from 'pg';
 
 jest.mock('graphile-settings', () => {
@@ -12,11 +11,10 @@ import { makeIntrospectionWiring } from '../graphile-introspection';
 const pool = {} as Pool;
 
 describe('Graphile introspection wiring', () => {
-  it('scopes introspection to the API schemas by default', () => {
+  it('turns on multipass introspection by default', () => {
     const wiring = makeIntrospectionWiring(pool, ['tenant_a'], undefined);
 
-    expect(wiring.presets).toEqual([ScopedIntrospectionPreset]);
-    expect(wiring.pgScopedIntrospection).toEqual({ main: true });
+    expect(wiring.pgMultipassIntrospection).toBe(true);
     expect(wiring.pgService).toMatchObject({
       name: 'main',
       schemas: ['tenant_a']
@@ -24,68 +22,41 @@ describe('Graphile introspection wiring', () => {
     expect(wiring.pgService.pgSettingsForIntrospection).toBeUndefined();
   });
 
-  it('keeps configured scoped options for main and other services', () => {
-    const main = {
-      catalogTypes: 'dependency-closure' as const,
-      capabilityExtensions: ['pg_trgm']
-    };
+  it('keeps an explicit opt-out', () => {
     const wiring = makeIntrospectionWiring(pool, ['tenant_a'], {
       preset: {
         gather: {
-          pgScopedIntrospection: { main, secondary: false }
+          pgMultipassIntrospection: false
         }
       }
     });
 
-    expect(wiring.presets).toEqual([ScopedIntrospectionPreset]);
-    expect(wiring.pgScopedIntrospection).toEqual({ main, secondary: false });
+    expect(wiring.pgMultipassIntrospection).toBe(false);
   });
 
-  it('uses nested preset precedence for the configured options', () => {
+  it('uses nested preset precedence for the configured value', () => {
     const nestedPreset: GraphileConfig.Preset = {
-      extends: [
-        {
-          gather: {
-            pgScopedIntrospection: { main: { catalogTypes: 'all' } }
-          }
-        }
-      ],
-      gather: {
-        pgScopedIntrospection: { main: { catalogTypes: 'dependency-closure' } }
-      }
+      extends: [{ gather: { pgMultipassIntrospection: true } }],
+      gather: { pgMultipassIntrospection: false }
     };
 
     const wiring = makeIntrospectionWiring(pool, ['tenant_a'], {
       extends: [nestedPreset]
     });
 
-    expect(wiring.pgScopedIntrospection).toEqual({
-      main: { catalogTypes: 'dependency-closure' }
-    });
+    expect(wiring.pgMultipassIntrospection).toBe(false);
   });
 
-  it('rejects disabling scoped introspection for main', () => {
+  it.each([['yes'], [1], [{ main: true }]])('rejects a non-boolean value %p', (value: unknown) => {
     expect(() =>
       makeIntrospectionWiring(pool, ['tenant_a'], {
         preset: {
           gather: {
-            pgScopedIntrospection: { main: false }
+            pgMultipassIntrospection: value as never
           }
         }
       })
-    ).toThrow("Schema-scoped introspection cannot be disabled for the server's 'main' service");
-  });
-
-  it.each([[[]], [null]])('rejects a malformed gather map %p', (value: unknown) => {
-    expect(() =>
-      makeIntrospectionWiring(pool, ['tenant_a'], {
-        preset: {
-          gather: {
-            pgScopedIntrospection: value as never
-          }
-        }
-      })
-    ).toThrow('pgScopedIntrospection must be an object keyed by PostgreSQL service name');
+    ).toThrow('gather.pgMultipassIntrospection must be a boolean');
   });
 
   it('preserves the configured introspection role', () => {

@@ -3,8 +3,8 @@ import { buildSchema, type GraphQLSchema } from 'graphql';
 import { makePgService } from 'postgraphile/adaptors/pg';
 import { execute } from 'postgraphile/grafast';
 
+import { runMultipassIntrospectionWorker } from '../src/multipass-introspection-worker';
 import { WORKER_RESULT_PREFIX } from '../src/process';
-import { runScopedIntrospectionWorker as runWorker } from '../src/scoped-introspection-worker';
 import type { WorkerResult } from '../src/types';
 
 jest.mock('graphile-build', () => ({
@@ -13,9 +13,6 @@ jest.mock('graphile-build', () => ({
 }));
 
 jest.mock('graphile-build-pg', () => ({ defaultPreset: {} }));
-jest.mock('graphile-scoped-introspection', () => ({
-  ScopedIntrospectionPreset: { plugins: [] },
-}));
 jest.mock('postgraphile/@dataplan/pg', () => ({
   withPgClientFromPgService: jest.fn(),
 }));
@@ -24,10 +21,6 @@ jest.mock('postgraphile/grafast', () => ({ execute: jest.fn() }));
 jest.mock('postgraphile/adaptors/pg', () => ({
   makePgService: jest.fn(),
 }));
-
-const loadScopedPreset = jest.fn(async () => ({ plugins: [] }));
-const runScopedIntrospectionWorker = (args: readonly string[]) =>
-  runWorker(args, loadScopedPreset);
 
 const mockedMakeSchema = jest.mocked(makeSchema);
 const mockedMakePgService = jest.mocked(makePgService);
@@ -61,7 +54,7 @@ const readResult = (write: jest.Mock): WorkerResult => {
   ) as WorkerResult;
 };
 
-describe('scoped comparison worker lifecycle', () => {
+describe('multipass comparison worker lifecycle', () => {
   let originalExitCode: typeof process.exitCode;
   let originalGcDescriptor: PropertyDescriptor | undefined;
   let output: jest.Mock;
@@ -111,7 +104,7 @@ describe('scoped comparison worker lifecycle', () => {
         })
     );
 
-    const running = runScopedIntrospectionWorker(
+    const running = runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -128,7 +121,7 @@ describe('scoped comparison worker lifecycle', () => {
   });
 
   test('reports one successful result after releasing the service', async () => {
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -144,7 +137,7 @@ describe('scoped comparison worker lifecycle', () => {
   test('reports a release failure once', async () => {
     service.release.mockRejectedValue(new Error('release failed'));
 
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -158,7 +151,7 @@ describe('scoped comparison worker lifecycle', () => {
   test('reports a measurement failure after cleanup', async () => {
     mockedMakeSchema.mockRejectedValue(new Error('measurement failed'));
 
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -177,7 +170,7 @@ describe('scoped comparison worker lifecycle', () => {
       new Error(`release failed: ${databaseUrl}`)
     );
 
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -200,7 +193,7 @@ describe('scoped comparison worker lifecycle', () => {
       throw failure;
     });
 
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -222,7 +215,7 @@ describe('scoped comparison worker lifecycle', () => {
     });
 
     await expect(
-      runScopedIntrospectionWorker(
+      runMultipassIntrospectionWorker(
         workerArgs({ mode: 'stock', schemas: ['public'] })
       )
     ).resolves.toBeUndefined();
@@ -244,7 +237,7 @@ describe('scoped comparison worker lifecycle', () => {
       throw hostile;
     });
 
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -258,7 +251,7 @@ describe('scoped comparison worker lifecycle', () => {
   test('preserves a falsy cleanup rejection', async () => {
     service.release.mockRejectedValue(false);
 
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -276,7 +269,7 @@ describe('scoped comparison worker lifecycle', () => {
       new Error(`could not release ${databaseUrl}`)
     );
 
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
 
@@ -290,7 +283,7 @@ describe('scoped comparison worker lifecycle', () => {
   });
 
   test('validates config before allocating a service', async () => {
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: [] })
     );
 
@@ -298,12 +291,12 @@ describe('scoped comparison worker lifecycle', () => {
     expect(output).toHaveBeenCalledTimes(1);
     expect(readResult(output)).toMatchObject({
       status: 'error',
-      error: 'scoped introspection worker requires a non-empty schemas array',
+      error: 'multipass introspection worker requires a non-empty schemas array',
     });
   });
-  test('enables scoped defaults only through the named gather configuration', async () => {
-    await runScopedIntrospectionWorker(
-      workerArgs({ mode: 'scoped', schemas: ['public'] })
+  test('enables multipass introspection through the gather option', async () => {
+    await runMultipassIntrospectionWorker(
+      workerArgs({ mode: 'multipass', schemas: ['public'] })
     );
     expect(mockedMakePgService).toHaveBeenCalledWith({
       name: 'main',
@@ -313,25 +306,26 @@ describe('scoped comparison worker lifecycle', () => {
     });
     expect(mockedMakeSchema).toHaveBeenCalledWith(
       expect.objectContaining({
-        gather: { pgScopedIntrospection: { main: true } },
+        gather: { pgMultipassIntrospection: true },
       })
     );
     expect(readResult(output).status).toBe('ok');
   });
 
-  test('stock does not enable the scoped gather option', async () => {
-    await runScopedIntrospectionWorker(
+  test('stock turns multipass introspection off', async () => {
+    await runMultipassIntrospectionWorker(
       workerArgs({ mode: 'stock', schemas: ['public'] })
     );
-    expect(mockedMakeSchema.mock.calls[0][0]).not.toHaveProperty('gather');
-    expect(loadScopedPreset).not.toHaveBeenCalled();
+    expect(mockedMakeSchema.mock.calls[0][0]).toMatchObject({
+      gather: { pgMultipassIntrospection: false },
+    });
   });
 
   test('rejects incorrect data from the configured runtime query', async () => {
     jest.mocked(execute).mockResolvedValue({ data: { account: null } });
-    await runScopedIntrospectionWorker(
+    await runMultipassIntrospectionWorker(
       workerArgs({
-        mode: 'scoped',
+        mode: 'multipass',
         schemas: ['public'],
         runtimeCheck: {
           query: '{ account { id } }',

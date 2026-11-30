@@ -517,7 +517,7 @@ columns.`,
                       ) => {
                         if (
                           !build.behavior.pgCodecAttributeMatches(
-                            [resource.codec, attributeName],
+                            [resource.codec as PgCodecWithAttributes, attributeName],
                             'attribute:havingBy'
                           )
                         ) {
