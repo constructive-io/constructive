@@ -9,6 +9,7 @@ import {
 import deepmerge from 'deepmerge';
 import { PgConfig } from 'pg-env';
 
+import { CaptchaOptions } from './captcha';
 import {
   apiDefaults,
   ApiOptions,
@@ -58,6 +59,8 @@ export interface ConstructiveOptions extends PgpmOptions, ConstructiveGraphQLOpt
   llm?: LlmOptions;
   /** SMS provider configuration */
   sms?: SmsOptions;
+  /** Verification of a captcha token with Cloudflare Turnstile */
+  captcha?: CaptchaOptions;
 }
 
 /**

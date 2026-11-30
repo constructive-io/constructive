@@ -1,4 +1,4 @@
-import type { CaptchaOptions } from '@constructive-io/graphql-env';
+import type { CaptchaOptions } from '@constructive-io/graphql-types';
 
 const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 

@@ -1,5 +1,3 @@
-import '@constructive-io/graphql-types';
-
 /**
  * What the server needs to verify a captcha token with Cloudflare Turnstile.
  */
@@ -15,11 +13,4 @@ export interface CaptchaOptions {
    * the list is empty the server accepts a token from any hostname.
    */
   expectedHostnames?: string[];
-}
-
-declare module '@constructive-io/graphql-types' {
-  interface ConstructiveOptions {
-    /** Verification of a captcha token with Cloudflare Turnstile. */
-    captcha?: CaptchaOptions;
-  }
 }
