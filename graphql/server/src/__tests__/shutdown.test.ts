@@ -3,6 +3,7 @@ import { EventEmitter, once } from 'events';
 import { graphileCache } from 'graphile-cache';
 import http from 'http';
 import type { AddressInfo } from 'net';
+import { disableCloseOnSignal } from 'pg-cache';
 import { PassThrough } from 'stream';
 
 import { Server } from '../server';
@@ -11,6 +12,11 @@ import {
   resolveShutdownTimings,
   stopOnSignals
 } from '../shutdown';
+
+jest.mock('pg-cache', () => ({
+  ...jest.requireActual('pg-cache'),
+  disableCloseOnSignal: jest.fn()
+}));
 
 interface Reply {
   status?: number;
@@ -292,6 +298,26 @@ describe('stopOnSignals', () => {
       stopOnSignals({ shutdown: pending }, { timings: { delayMs: 0, graceMs: 2_147_483_647 }, signals, exit })
     ).toThrow('server.shutdown.delayMs + server.shutdown.graceMs + 5000 ms of cleanup must be at most 2147483647 ms');
     expect(signals.listenerCount('SIGTERM')).toBe(0);
+  });
+
+  it('takes over pg-cache\'s SIGTERM handling when it installs on the process', () => {
+    jest.mocked(disableCloseOnSignal).mockClear();
+    const before = process.listenerCount('SIGTERM');
+    const remove = stopOnSignals({ shutdown: pending }, { timings, exit });
+    try {
+      expect(disableCloseOnSignal).toHaveBeenCalledTimes(1);
+      expect(process.listenerCount('SIGTERM')).toBe(before + 1);
+    } finally {
+      remove();
+    }
+    expect(process.listenerCount('SIGTERM')).toBe(before);
+  });
+
+  it('leaves pg-cache alone with another signal source', () => {
+    jest.mocked(disableCloseOnSignal).mockClear();
+    stopOnSignals({ shutdown: pending }, { timings, signals, exit });
+
+    expect(disableCloseOnSignal).not.toHaveBeenCalled();
   });
 
   it('removes its handlers', () => {

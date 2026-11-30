@@ -12,7 +12,7 @@ import express, { Express, NextFunction, Request, RequestHandler, Response } fro
 import { closeAllCaches,graphileCache } from 'graphile-cache';
 import type { Server as HttpServer } from 'http';
 import { Notification, Pool, PoolClient } from 'pg';
-import { disableCloseOnSignal, getPgPool } from 'pg-cache';
+import { getPgPool } from 'pg-cache';
 import type { Duplex } from 'stream';
 
 import { createAgenticRouter } from './agentic';
@@ -81,9 +81,8 @@ export const GraphQLServer = (rawOpts: ConstructiveOptions | PgpmOptions = {}) =
   const app = new Server(opts);
   app.addEventListener();
   app.listen();
-  // pg-cache would end every pool on SIGTERM while requests still use them;
-  // the shutdown below closes the pools after the requests have drained.
-  disableCloseOnSignal();
+  // Drains requests on SIGTERM/SIGINT and closes the pools after them,
+  // instead of pg-cache closing them under the requests.
   stopOnSignals(app, { timings });
 };
 

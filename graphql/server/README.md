@@ -208,13 +208,15 @@ Both timings can also be set as `server.shutdown.delayMs` and
 `server.shutdown.graceMs` in the options or config file; `getEnvOptions()`
 validates them.
 
-pg-cache ends every pool when the process receives SIGTERM. `GraphQLServer()`
-turns that off with `disableCloseOnSignal()` and closes the pools itself once
-requests have drained. When embedding `Server` directly, call
-`server.shutdown(resolveShutdownTimings(opts.server?.shutdown))`, or
-`stopOnSignals(server, { timings })` to install the same signal handling. The
-shutdown ends with the process-wide Graphile caches and pools, so it is meant
-for the only server in a process.
+pg-cache ends every pool when the process receives SIGTERM. `stopOnSignals()`,
+which `GraphQLServer()` uses, turns that off with pg-cache's
+`disableCloseOnSignal()` and closes the pools itself once requests have
+drained. When embedding `Server` directly, install the same handling with
+`stopOnSignals(server, { timings: opts.server?.shutdown })`, or call
+`server.shutdown(resolveShutdownTimings(opts.server?.shutdown))` from your own
+handler after calling `disableCloseOnSignal()`. The shutdown ends with the
+process-wide Graphile caches and pools, so it is meant for the only server in
+a process.
 
 ## Testing
 

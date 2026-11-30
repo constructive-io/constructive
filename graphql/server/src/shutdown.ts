@@ -3,6 +3,7 @@ import type { ServerShutdownOptions } from '@constructive-io/graphql-types';
 import { SERVER_SHUTDOWN_CLEANUP_MS, serverShutdownDefaults } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'http';
+import { disableCloseOnSignal } from 'pg-cache';
 import type { Duplex } from 'stream';
 
 const log = new Logger('server');
@@ -150,14 +151,18 @@ export interface StopOnSignalsOptions {
  * 1 when that fails, when it takes longer than delay + grace + cleanup, or
  * when a second signal arrives. Returns a function that removes the handlers.
  *
- * The shutdown ends with the process-wide caches and pools, so install this
- * for the only server in a process, as `GraphQLServer()` does.
+ * On the real process it also stops pg-cache from ending every pool on
+ * SIGTERM, which would fail requests during the delay and the drain; the
+ * shutdown closes the pools itself once they are idle. It ends with the
+ * process-wide caches and pools, so install it for the only server in a
+ * process, as `GraphQLServer()` does.
  */
 export const stopOnSignals = (
   server: ShutdownTarget,
   { signals = process, exit = (code: number) => process.exit(code), ...opts }: StopOnSignalsOptions = {}
 ): (() => void) => {
   const timings = resolveShutdownTimings(opts.timings);
+  if (signals === process) disableCloseOnSignal();
   let stopping = false;
 
   const onSignal = (signal: ShutdownSignal): void => {
