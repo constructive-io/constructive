@@ -7,6 +7,7 @@
  */
 
 import path from 'path';
+import type { PgTestClient } from 'pgsql-test';
 import type supertest from 'supertest';
 
 import { getConnections, seed } from '../src';
@@ -17,6 +18,7 @@ const sharedSeedRoot = path.join(__dirname, '..', '..', '..', '__fixtures__', 's
 const bm25SeedRoot = path.join(__dirname, '..', '__fixtures__', 'seed', 'bm25-seed');
 
 describe('BM25 search — server integration', () => {
+  let db: PgTestClient;
   let request: supertest.Agent;
   let teardown: () => Promise<void>;
 
@@ -24,7 +26,7 @@ describe('BM25 search — server integration', () => {
     request.post('/graphql').send({ query, variables });
 
   beforeAll(async () => {
-    ({ request, teardown } = await getConnections(
+    ({ db, request, teardown } = await getConnections(
       {
         schemas: ['bm25_public'],
         authRole: 'anonymous',
@@ -40,6 +42,14 @@ describe('BM25 search — server integration', () => {
         ])
       ]
     ));
+  });
+
+  beforeEach(async () => {
+    await db.beforeEach();
+  });
+
+  afterEach(async () => {
+    await db.afterEach();
   });
 
   afterAll(async () => {
@@ -76,5 +86,8 @@ describe('BM25 search — server integration', () => {
     for (const node of nodes) {
       expect(node.bodyBm25Score).toBeLessThan(0);
     }
+    // BODY_BM25_SCORE_ASC: the best match (most negative score) comes first.
+    const scores = nodes.map((node) => node.bodyBm25Score);
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
   });
 });
