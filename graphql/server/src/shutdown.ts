@@ -1,3 +1,6 @@
+import { normalizeServerShutdown } from '@constructive-io/graphql-env';
+import type { ServerShutdownOptions } from '@constructive-io/graphql-types';
+import { SERVER_SHUTDOWN_CLEANUP_MS, serverShutdownDefaults } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'http';
 import type { Duplex } from 'stream';
@@ -8,55 +11,24 @@ const log = new Logger('server');
 export const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 export type ShutdownSignal = (typeof SHUTDOWN_SIGNALS)[number];
 
-/** Time allowed for releasing the listener, handlers and pools after requests drain. */
-export const SHUTDOWN_CLEANUP_MS = 5000;
-
 /** How long force-closed connections may take to report closed. */
 const FORCED_CLOSE_WAIT_MS = 1000;
 
-// setTimeout fires at once for longer delays, so a larger value would not wait.
-const MAX_TIMER_MS = 2_147_483_647;
-
-export interface ShutdownTimings {
-  /**
-   * How long the server keeps serving after SIGTERM before it refuses new
-   * connections, so that load balancers stop routing to it first.
-   */
-  delayMs: number;
-  /** How long in-flight requests may run once new connections are refused. */
-  graceMs: number;
-}
+/**
+ * `delayMs`: how long the server keeps serving after SIGTERM, so that load
+ * balancers stop routing to it first. `graceMs`: how long in-flight requests
+ * may run once new connections are refused.
+ */
+export type ShutdownTimings = Required<ServerShutdownOptions>;
 
 /**
- * 5 s + 15 s + cleanup (5 s) stays within Kubernetes' default 30 s
- * termination grace period.
+ * Complete the configured `server.shutdown` (from `getEnvOptions()`, which
+ * reads `GRAPHQL_SHUTDOWN_DELAY_MS` and `GRAPHQL_SHUTDOWN_GRACE_MS`) with the
+ * defaults, and reject timings the shutdown deadline could not honour.
  */
-export const DEFAULT_SHUTDOWN_TIMINGS: Readonly<ShutdownTimings> = Object.freeze({
-  delayMs: 5000,
-  graceMs: 15000
-});
-
-const parseTiming = (value: string | undefined, name: string, fallback: number): number => {
-  if (value === undefined || value.trim() === '') return fallback;
-  const ms = Number(value);
-  if (!Number.isSafeInteger(ms) || ms < 0 || ms > MAX_TIMER_MS) {
-    throw new Error(`${name} must be an integer from 0 to ${MAX_TIMER_MS}`);
-  }
-  return ms;
-};
-
-/** Shutdown timings from `GRAPHQL_SHUTDOWN_DELAY_MS` and `GRAPHQL_SHUTDOWN_GRACE_MS`. */
-export const getShutdownTimings = (env: NodeJS.ProcessEnv = process.env): ShutdownTimings => ({
-  delayMs: parseTiming(
-    env.GRAPHQL_SHUTDOWN_DELAY_MS,
-    'GRAPHQL_SHUTDOWN_DELAY_MS',
-    DEFAULT_SHUTDOWN_TIMINGS.delayMs
-  ),
-  graceMs: parseTiming(
-    env.GRAPHQL_SHUTDOWN_GRACE_MS,
-    'GRAPHQL_SHUTDOWN_GRACE_MS',
-    DEFAULT_SHUTDOWN_TIMINGS.graceMs
-  )
+export const resolveShutdownTimings = (shutdown?: ServerShutdownOptions): ShutdownTimings => ({
+  ...serverShutdownDefaults,
+  ...normalizeServerShutdown(shutdown)
 });
 
 export interface DrainResult {
@@ -162,7 +134,8 @@ export interface SignalSource {
 }
 
 export interface StopOnSignalsOptions {
-  timings: ShutdownTimings;
+  /** Missing values take the defaults; invalid ones throw here, before any signal. */
+  timings?: ServerShutdownOptions;
   /** Defaults to `process`. */
   signals?: SignalSource;
   /** Defaults to `process.exit`. */
@@ -176,11 +149,15 @@ export interface StopOnSignalsOptions {
  * process exits 0 once the server has drained and released its resources, and
  * 1 when that fails, when it takes longer than delay + grace + cleanup, or
  * when a second signal arrives. Returns a function that removes the handlers.
+ *
+ * The shutdown ends with the process-wide caches and pools, so install this
+ * for the only server in a process, as `GraphQLServer()` does.
  */
 export const stopOnSignals = (
   server: ShutdownTarget,
-  { timings, signals = process, exit = (code: number) => process.exit(code) }: StopOnSignalsOptions
+  { signals = process, exit = (code: number) => process.exit(code), ...opts }: StopOnSignalsOptions = {}
 ): (() => void) => {
+  const timings = resolveShutdownTimings(opts.timings);
   let stopping = false;
 
   const onSignal = (signal: ShutdownSignal): void => {
@@ -191,7 +168,7 @@ export const stopOnSignals = (
     }
     stopping = true;
     const delayMs = signal === 'SIGTERM' ? timings.delayMs : 0;
-    const limitMs = delayMs + timings.graceMs + SHUTDOWN_CLEANUP_MS;
+    const limitMs = delayMs + timings.graceMs + SERVER_SHUTDOWN_CLEANUP_MS;
     log.info(
       `Received ${signal}; serving for ${delayMs} ms, then refusing new connections ` +
         `and waiting up to ${timings.graceMs} ms for in-flight requests`

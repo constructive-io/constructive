@@ -35,6 +35,13 @@ export {
   LlmEmbedderOptions,
   LlmOptions} from './llm';
 
+// Export server types
+export {
+  ConstructiveServerOptions,
+  SERVER_SHUTDOWN_CLEANUP_MS,
+  serverShutdownDefaults,
+  ServerShutdownOptions} from './server';
+
 // Export SMS types
 export {
   DevSmsOptions,

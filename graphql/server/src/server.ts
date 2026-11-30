@@ -47,7 +47,7 @@ import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
 import { createPlatformRefusalRecorder, installRefusalRecorder } from './refusals/recorder';
 import type { ShutdownTimings } from './shutdown';
-import { getShutdownTimings, refuseUpgrade, RequestDrain, stopOnSignals } from './shutdown';
+import { refuseUpgrade, RequestDrain, resolveShutdownTimings, stopOnSignals } from './shutdown';
 
 const log = new Logger('server');
 const LISTENER_RETRY_MS = 5000;
@@ -77,7 +77,7 @@ const LISTENER_HEARTBEAT_MS = 30000;
  */
 export const GraphQLServer = (rawOpts: ConstructiveOptions | PgpmOptions = {}) => {
   const opts = getEnvOptions(rawOpts);
-  const timings = getShutdownTimings();
+  const timings = resolveShutdownTimings(opts.server?.shutdown);
   const app = new Server(opts);
   app.addEventListener();
   app.listen();

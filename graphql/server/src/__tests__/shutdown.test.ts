@@ -7,10 +7,8 @@ import { PassThrough } from 'stream';
 
 import { Server } from '../server';
 import {
-  DEFAULT_SHUTDOWN_TIMINGS,
-  getShutdownTimings,
   RequestDrain,
-  SHUTDOWN_CLEANUP_MS,
+  resolveShutdownTimings,
   stopOnSignals
 } from '../shutdown';
 
@@ -36,23 +34,25 @@ const get = (port: number, path: string, agent: http.Agent): Promise<Reply> =>
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-describe('getShutdownTimings', () => {
+describe('resolveShutdownTimings', () => {
   it('defaults to a 5 s delay and a 15 s grace period', () => {
-    expect(getShutdownTimings({})).toEqual({ delayMs: 5000, graceMs: 15000 });
-    expect(getShutdownTimings({})).toEqual(DEFAULT_SHUTDOWN_TIMINGS);
+    expect(resolveShutdownTimings()).toEqual({ delayMs: 5000, graceMs: 15000 });
   });
 
-  it('reads GRAPHQL_SHUTDOWN_DELAY_MS and GRAPHQL_SHUTDOWN_GRACE_MS', () => {
-    expect(getShutdownTimings({
-      GRAPHQL_SHUTDOWN_DELAY_MS: '0',
-      GRAPHQL_SHUTDOWN_GRACE_MS: '25000'
-    })).toEqual({ delayMs: 0, graceMs: 25000 });
-    expect(getShutdownTimings({ GRAPHQL_SHUTDOWN_DELAY_MS: ' ' })).toEqual(DEFAULT_SHUTDOWN_TIMINGS);
+  it('keeps configured values and fills in the rest', () => {
+    expect(resolveShutdownTimings({ delayMs: 0 })).toEqual({ delayMs: 0, graceMs: 15000 });
+    expect(resolveShutdownTimings({ delayMs: 1000, graceMs: 25000 })).toEqual({
+      delayMs: 1000,
+      graceMs: 25000
+    });
   });
 
-  it.each(['-1', '1.5', 'soon', '2147483648'])('rejects %p', value => {
-    expect(() => getShutdownTimings({ GRAPHQL_SHUTDOWN_GRACE_MS: value })).toThrow(
-      'GRAPHQL_SHUTDOWN_GRACE_MS must be an integer from 0 to 2147483647'
+  it('rejects timings the shutdown deadline cannot wait for', () => {
+    expect(() => resolveShutdownTimings({ graceMs: -1 })).toThrow(
+      'server.shutdown.graceMs must be an integer from 0 to 2147483647'
+    );
+    expect(() => resolveShutdownTimings({ delayMs: 0, graceMs: 2_147_483_647 })).toThrow(
+      'server.shutdown.delayMs + server.shutdown.graceMs + 5000 ms of cleanup must be at most 2147483647 ms'
     );
   });
 });
@@ -280,11 +280,18 @@ describe('stopOnSignals', () => {
     stopOnSignals({ shutdown: pending }, { timings, signals, exit });
 
     signals.emit('SIGTERM');
-    jest.advanceTimersByTime(5000 + 15000 + SHUTDOWN_CLEANUP_MS - 1);
+    jest.advanceTimersByTime(5000 + 15000 + 5000 - 1);
     expect(exit).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
 
     expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('rejects timings it could not honour before any signal arrives', () => {
+    expect(() =>
+      stopOnSignals({ shutdown: pending }, { timings: { delayMs: 0, graceMs: 2_147_483_647 }, signals, exit })
+    ).toThrow('server.shutdown.delayMs + server.shutdown.graceMs + 5000 ms of cleanup must be at most 2147483647 ms');
+    expect(signals.listenerCount('SIGTERM')).toBe(0);
   });
 
   it('removes its handlers', () => {

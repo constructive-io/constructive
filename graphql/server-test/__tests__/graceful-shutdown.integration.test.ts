@@ -108,6 +108,7 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 describe('SIGTERM to the production server process', () => {
   let pg: PgTestClient;
+  let db: PgTestClient;
   let teardown: () => Promise<void>;
   let login: { user: string; password: string } | undefined;
   let child: ChildProcess | undefined;
@@ -131,7 +132,7 @@ describe('SIGTERM to the production server process', () => {
   };
 
   beforeAll(async () => {
-    ({ pg, teardown } = await getConnections(
+    ({ pg, db, teardown } = await getConnections(
       {
         schemas: SCHEMAS,
         authRole: 'anonymous',
@@ -149,6 +150,12 @@ describe('SIGTERM to the production server process', () => {
     ));
     login = await createServerLogin(pg);
   });
+
+  // The seed above is committed, so the child process sees it. `pg` stays in
+  // autocommit: inside a transaction pg_stat_activity would be a snapshot and
+  // never show the probe the child starts.
+  beforeEach(() => db.beforeEach());
+  afterEach(() => db.afterEach());
 
   afterAll(async () => {
     if (child && child.exitCode === null && child.signalCode === null) {

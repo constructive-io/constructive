@@ -204,11 +204,17 @@ if a second signal arrives. With the defaults the shutdown fits in Kubernetes'
 default 30-second termination grace period. If you raise either value, raise
 `terminationGracePeriodSeconds` as well.
 
+Both timings can also be set as `server.shutdown.delayMs` and
+`server.shutdown.graceMs` in the options or config file; `getEnvOptions()`
+validates them.
+
 pg-cache ends every pool when the process receives SIGTERM. `GraphQLServer()`
 turns that off with `disableCloseOnSignal()` and closes the pools itself once
 requests have drained. When embedding `Server` directly, call
-`server.shutdown({ delayMs, graceMs })`, or `stopOnSignals(server, { timings })`
-to install the same signal handling.
+`server.shutdown(resolveShutdownTimings(opts.server?.shutdown))`, or
+`stopOnSignals(server, { timings })` to install the same signal handling. The
+shutdown ends with the process-wide Graphile caches and pools, so it is meant
+for the only server in a process.
 
 ## Testing
 
