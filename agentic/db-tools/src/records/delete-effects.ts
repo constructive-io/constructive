@@ -47,9 +47,15 @@ export async function readRows(
   }
 }
 
-export type Effect = 'cascade' | 'set_null' | 'restrict';
+export type Effect = 'cascade' | 'set_null' | 'set_default' | 'restrict';
 
-const EFFECTS: Partial<Record<ModelForeignKey['onDelete'], Effect>> = { cascade: 'cascade', set_null: 'set_null', restrict: 'restrict', no_action: 'restrict' };
+const EFFECTS: Record<ModelForeignKey['onDelete'], Effect> = {
+  cascade: 'cascade',
+  set_null: 'set_null',
+  set_default: 'set_default',
+  restrict: 'restrict',
+  no_action: 'restrict',
+};
 
 /**
  * Rows of `child` that point at rows of `parent` the delete removes and that the delete does not select: what happens
@@ -91,6 +97,10 @@ export function effectLine(effect: DeleteEffect): string {
   }
   case 'set_null':
     return `Clears ${listed(effect.columns)} on ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete.`;
+  case 'set_default': {
+    const defaults = effect.columns.length === 1 ? 'its default' : 'their defaults';
+    return `Sets ${listed(effect.columns)} to ${defaults} on ${rowsOf(effect)} that ${point} at the ${effect.parent} you delete.`;
+  }
   case 'restrict': {
     const parents = effect.upTo ? `Some ${effect.parent} rows` : `${effect.parents} ${effect.parent} row${effect.parents === 1 ? '' : 's'}`;
     return `${parents} can't be deleted while ${rowsOf(effect)} ${point} at ${effect.parents === 1 && !effect.upTo ? 'it' : 'them'}.`;
@@ -105,8 +115,10 @@ export function linksOf(names: readonly string[], model: SchemaModel): DeleteRec
   for (const child of model.tables.filter((table) => named.has(table.name))) {
     for (const fk of child.foreignKeys) {
       const effect = EFFECTS[fk.onDelete];
-      if (!effect || fk.targetTable === child.name || !named.has(fk.targetTable)) continue;
-      links.set(JSON.stringify([fk.targetTable, child.name, effect]), { parent: fk.targetTable, child: child.name, effect });
+      if (fk.targetTable === child.name || !named.has(fk.targetTable)) continue;
+      // A set-default key loses its link the way a set-null key does, which is what the card warns about.
+      const link = effect === 'set_default' ? 'set_null' : effect;
+      links.set(JSON.stringify([fk.targetTable, child.name, link]), { parent: fk.targetTable, child: child.name, effect: link });
     }
   }
   return [...links.values()];
@@ -218,7 +230,6 @@ export async function deleteEffects(
       const childKey = childTable && primaryKeyOf(childTable);
       for (const fk of child.foreignKeys.filter((key) => key.targetTable === parent)) {
         const effect = EFFECTS[fk.onDelete];
-        if (!effect) continue;
         const id = JSON.stringify([parent, child.name, effect]);
         const link = childTable ? await linkValues(ready, { name: parent, table: parentTable, key: parentKey }, keys, fk, childTable) : undefined;
         if (link?.kind === 'failed') return link;

@@ -205,6 +205,14 @@ describe('delete_records resolution', () => {
     expect(preview).toMatchObject({ effects: ['Also deletes 1 contacts row that points at the companies you delete.'] });
   });
 
+  it('counts the rows a set-default key changes', async () => {
+    MODEL.foreignKeyConstraints = [fk('t-contacts', 'd')];
+
+    const { preview } = ready(await precondition([{ table_name: 'companies', all: true }]));
+
+    expect(preview).toMatchObject({ effects: ['Sets company_id to its default on 2 contacts rows that point at the companies you delete.'] });
+  });
+
   it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {
     configureHost(host({ seededRows: async () => ({ deals: ['d1', 'd2', null], companies: [] }) }));
     rows.deals = [{ id: 'd1', name: 'Arcadia' }, { id: 'd3', name: 'Added by hand' }];

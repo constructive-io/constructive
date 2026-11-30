@@ -162,7 +162,9 @@ function keptReached(effect: DeleteEffect): string {
     ? `deleting ${parent} deletes them too`
     : effect.effect === 'set_null'
       ? `deleting ${parent} clears ${listed(effect.columns)} on them`
-      : `${parent} rows can't be deleted while they're there`;
+      : effect.effect === 'set_default'
+        ? `deleting ${parent} sets ${listed(effect.columns)} to ${effect.columns.length === 1 ? 'its default' : 'their defaults'} on them`
+        : `${parent} rows can't be deleted while they're there`;
   return `You kept ${child}, but ${rowsOf(effect)} ${pointOf(effect)} at ${parent} you'd delete, and ${what}. Approve again with ${child} ticked, or keep ${parent} too.`;
 }
 
