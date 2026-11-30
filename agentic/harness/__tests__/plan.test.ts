@@ -1,5 +1,5 @@
 import { createConstructiveGatePolicy } from '../src/gating/constructive-policy';
-import { type ConfirmPreviewTable, type PlanTarget, renderPlan } from '../src/gating/preview';
+import { type ConfirmPreview, type ConfirmPreviewTable, type PlanTarget, renderPlan } from '../src/gating/preview';
 import { buildConfirmPrompt } from '../src/gating/prompts';
 
 const API = 'http://api.localhost:3000/graphql';
@@ -80,6 +80,45 @@ describe('the rows of update_records', () => {
     expect(prompt.title).toBe('Change 1 row in deals');
     expect(prompt.message).toMatch(/^~ 1 row in deals\n {4}id\s+data_room_id\n {4}@deals\[0\]\s+r1/);
     expect(prompt.preview).toEqual({ kind: 'records', tableName: 'deals', rows: records });
+  });
+});
+
+describe('the rows of delete_records', () => {
+  const table = (tableName: string, keys: string[]) => ({ tableName, keyName: 'id', keys, count: keys.length, rows: keys.map((id) => ({ id })) });
+
+  it('counts the rows of each table in the order it resolved, then each effect, from the preview the precondition built', async () => {
+    const preview = {
+      kind: 'delete-records' as const,
+      tables: [table('contacts', ['c1', 'c2']), table('companies', ['k1'])],
+      effects: ['Deleting companies also deletes the notes rows that point at them.'],
+      links: [{ parent: 'companies', child: 'contacts', effect: 'restrict' as const }],
+    };
+    const policy = createConstructiveGatePolicy({
+      effectOf: () => 'write',
+      precondition: async () => ({ kind: 'ready', target: TARGET, preview, notes: ['deals has no sample rows left.'] }),
+      resolveTemplatePreview: async () => undefined,
+    });
+    const input = { tables: [{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }, { table_name: 'deals', sample: true }] };
+    const decision = await policy.resolvePrompt({ toolName: 'delete_records', toolCallId: 'tc-1', input }, '/tmp/project');
+    expect(decision).toEqual({
+      kind: 'ask',
+      prompt: expect.objectContaining({
+        title: 'Delete 3 rows from 2 tables',
+        message: [
+          '- 2 rows from contacts',
+          '- 1 row from companies',
+          '! Deleting companies also deletes the notes rows that point at them.',
+          '! This cannot be undone.',
+          'Note: deals has no sample rows left.',
+        ].join('\n'),
+        preview,
+      }),
+    });
+  });
+
+  it('names the one table in the title', () => {
+    const preview: ConfirmPreview = { kind: 'delete-records', tables: [table('deals', ['d1', 'd2'])], effects: [], links: [] };
+    expect(buildConfirmPrompt('delete_records', {}, { target: TARGET, preview }).title).toBe('Delete 2 rows from deals');
   });
 });
 

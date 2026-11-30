@@ -58,6 +58,8 @@ export type ModelForeignKey = {
   targetCategory: ObjectCategory | null;
   targetColumns: string[];
   onDelete: FkAction;
+  /** The columns a delete of the target row sets to null or their default, when the key names only some of its own. */
+  deleteSetColumns?: string[];
   onUpdate: FkAction;
 };
 
@@ -311,6 +313,7 @@ export async function readSchemaModel(context: ProjectContext): Promise<SchemaMo
           refTableId: true,
           refFieldIds: true,
           deleteAction: true,
+          deleteSetFieldIds: true,
           updateAction: true,
         },
         where: inApp,
@@ -433,6 +436,7 @@ export async function readSchemaModel(context: ProjectContext): Promise<SchemaMo
           targetCategory: target?.category ?? null,
           targetColumns: names(fk.refFieldIds),
           onDelete: fkAction(fk.deleteAction),
+          ...(fk.deleteSetFieldIds?.length ? { deleteSetColumns: names(fk.deleteSetFieldIds) } : {}),
           onUpdate: fkAction(fk.updateAction),
         };
       }),

@@ -7,11 +7,12 @@ import { buildConfirmPrompt } from './prompts';
 /**
  * What the precondition step resolved: why the call cannot run, or what it acts
  * on, for a call that creates or changes the access of a table, that access,
- * and what the plan must say that the input does not.
+ * what the plan must say that the input does not, and the card's preview when
+ * only the precondition can build it (the rows a delete removes).
  */
 export type GateReadiness =
   | { kind: 'blocked'; failure: ToolFailure }
-  | { kind: 'ready'; target: PlanTarget; access?: PlanTableAccess[]; notes?: string[] };
+  | { kind: 'ready'; target: PlanTarget; access?: PlanTableAccess[]; notes?: string[]; preview?: ConfirmPreview };
 
 /**
  * Host capabilities the Constructive database policy needs. These are
@@ -64,7 +65,12 @@ export function createConstructiveGatePolicy(deps: ConstructiveGateDeps): GatePo
       const ready = await deps.precondition(event.toolName, input, cwd);
       if (ready.kind === 'blocked') return { kind: 'blocked', failure: ready.failure };
 
-      const prompt = buildConfirmPrompt(event.toolName, input, { target: ready.target, access: ready.access, notes: ready.notes });
+      const prompt = buildConfirmPrompt(event.toolName, input, {
+        target: ready.target,
+        access: ready.access,
+        notes: ready.notes,
+        preview: ready.preview,
+      });
       if (event.toolName === 'create_template') {
         const blueprintName =
           typeof input?.blueprintName === 'string' ? input.blueprintName : undefined;

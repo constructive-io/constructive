@@ -1,4 +1,4 @@
-import type { ConfirmPreviewField, ConfirmPreviewTable, ConfirmPrompt, PlanTableAccess, PlanTarget } from './preview';
+import type { ConfirmPreview, ConfirmPreviewField, ConfirmPreviewTable, ConfirmPrompt, PlanTableAccess, PlanTarget } from './preview';
 import { databaseWords, newTableFieldLines, planAccessLines, rowLines } from './preview';
 
 // A default as the input gives it: SQL text, or a constant number or boolean; undefined for none (null removes one).
@@ -128,9 +128,9 @@ const UNDONE = '! This cannot be undone.';
 export function buildConfirmPrompt(
   toolName: string,
   input: Record<string, unknown> | undefined,
-  resolved: { target: PlanTarget; access?: PlanTableAccess[]; notes?: string[] },
+  resolved: { target: PlanTarget; access?: PlanTableAccess[]; notes?: string[]; preview?: ConfirmPreview },
 ): ConfirmPrompt {
-  const call = describeCall(toolName, input, resolved.access, resolved.target);
+  const call = describeCall(toolName, input, resolved.access, resolved.target, resolved.preview);
   const notes = resolved.notes ?? [];
   return {
     ...call,
@@ -146,6 +146,7 @@ function describeCall(
   input: Record<string, unknown> | undefined,
   access: PlanTableAccess[] | undefined,
   target: PlanTarget,
+  resolvedPreview: ConfirmPreview | undefined,
 ): Omit<ConfirmPrompt, 'target'> {
   switch (toolName) {
   case 'provision_database': {
@@ -258,6 +259,20 @@ function describeCall(
       title: `${title} ${tableName}`,
       message: [`${line} ${tableName}`, ...under(rows.length ? rowLines(rows) : [])].join('\n'),
       preview: rows.length > 0 ? { kind: 'records', tableName, rows } : undefined,
+    };
+  }
+  case 'delete_records': {
+    const preview = resolvedPreview?.kind === 'delete-records' ? resolvedPreview : { kind: 'delete-records' as const, tables: [], effects: [], links: [] };
+    const { tables, effects } = preview;
+    const count = plural(tables.reduce((sum, table) => sum + table.count, 0), 'row');
+    return {
+      title: tables.length === 1 ? `Delete ${count} from ${tables[0].tableName}` : `Delete ${count} from ${plural(tables.length, 'table')}`,
+      message: [
+        ...tables.map((table) => `- ${plural(table.count, 'row')} from ${table.tableName}`),
+        ...effects.map((effect) => `! ${effect}`),
+        UNDONE,
+      ].join('\n'),
+      preview,
     };
   }
   case 'create_entity_type': {

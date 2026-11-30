@@ -36,7 +36,7 @@ module.exports = createDbTools({
   account: resolveAccount,
   backendConfig: resolveBackendConfig,
   signInHint: 'Run \`agent login\` to sign in.'
-}, { excludeTools: ['add_records', 'update_records', 'create_api_key'] });
+}, { excludeTools: ['add_records', 'update_records', 'delete_records', 'create_api_key'] });
 `;
 }
 
