@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.24.0](https://github.com/constructive-io/constructive/compare/node-type-registry@1.23.0...node-type-registry@1.24.0) (2026-11-30)
+
+### Features
+
+- **db-tools:** one records layer with update_records, and a registry that matches the backend ([#2107](https://github.com/constructive-io/constructive/issues/2107)) ([11fd23d](https://github.com/constructive-io/constructive/commit/11fd23d0398db9f4a15af9826cd6e7bbf1dc218b))
+
 # [1.23.0](https://github.com/constructive-io/constructive/compare/node-type-registry@1.22.12...node-type-registry@1.23.0) (2026-11-28)
 
 - feat(agentic)!: the tools layer: plain words and closed schemas in the registry, one rule shape and one effect per tool ([ef140ab](https://github.com/constructive-io/constructive/commit/ef140ab545a0693079de7804e6601a745d004f61))

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.20.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.19.0...@agentic-kit/harness@0.20.0) (2026-11-30)
+
+### Features
+
+- **db-tools:** one records layer with update_records, and a registry that matches the backend ([#2107](https://github.com/constructive-io/constructive/issues/2107)) ([11fd23d](https://github.com/constructive-io/constructive/commit/11fd23d0398db9f4a15af9826cd6e7bbf1dc218b))
+
 # [0.19.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.18.3...@agentic-kit/harness@0.19.0) (2026-11-28)
 
 ### Bug Fixes

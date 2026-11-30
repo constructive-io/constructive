@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.37.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.1...@constructive-io/graphql-server@5.37.2) (2026-11-30)
+
+### Bug Fixes
+
+- **graphql-server,graphql-query:** answer database outages with a retryable 503 ([#2108](https://github.com/constructive-io/constructive/issues/2108)) ([9d94953](https://github.com/constructive-io/constructive/commit/9d94953cf220622e18fa4b9b6e344be3015fee70))
+- **graphql-server:** answer database outages in auth middleware with retryable 503 ([#2109](https://github.com/constructive-io/constructive/issues/2109)) ([9295b58](https://github.com/constructive-io/constructive/commit/9295b585c7616a2e6924c1f082a114cd13e83d48))
+
 ## [5.37.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.0...@constructive-io/graphql-server@5.37.1) (2026-11-29)
 
 ### Bug Fixes

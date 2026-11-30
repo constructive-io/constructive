@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.30.1](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.30.0...graphile-presigned-url-plugin@1.30.1) (2026-11-30)
+
+### Bug Fixes
+
+- **presigned-url:** allow root .well-known site routes ([#2110](https://github.com/constructive-io/constructive/issues/2110)) ([c254452](https://github.com/constructive-io/constructive/commit/c2544520cee34fdbc0cd70e134c83906b22b1cc5))
+- **presigned-url:** skip file URL fields that collide with a column's name (planning[#2609](https://github.com/constructive-io/constructive/issues/2609)) ([#2111](https://github.com/constructive-io/constructive/issues/2111)) ([154af4b](https://github.com/constructive-io/constructive/commit/154af4b468b4f082e07bd67cde22c1f09a29f7ec))
+
 # [1.30.0](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.29.3...graphile-presigned-url-plugin@1.30.0) (2026-11-28)
 
 **Note:** Version bump only for package graphile-presigned-url-plugin

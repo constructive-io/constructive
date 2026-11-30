@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.14.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.13.1...@agentic-kit/db-tools@0.14.0) (2026-11-30)
+
+### Features
+
+- **db-tools:** one records layer with update_records, and a registry that matches the backend ([#2107](https://github.com/constructive-io/constructive/issues/2107)) ([11fd23d](https://github.com/constructive-io/constructive/commit/11fd23d0398db9f4a15af9826cd6e7bbf1dc218b))
+
 ## [0.13.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.13.0...@agentic-kit/db-tools@0.13.1) (2026-11-29)
 
 **Note:** Version bump only for package @agentic-kit/db-tools

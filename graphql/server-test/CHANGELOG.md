@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.44.2](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.44.1...graphql-server-test@3.44.2) (2026-11-30)
+
+### Bug Fixes
+
+- **presigned-url:** skip file URL fields that collide with a column's name (planning[#2609](https://github.com/constructive-io/constructive/issues/2609)) ([#2111](https://github.com/constructive-io/constructive/issues/2111)) ([154af4b](https://github.com/constructive-io/constructive/commit/154af4b468b4f082e07bd67cde22c1f09a29f7ec))
+
 ## [3.44.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.44.0...graphql-server-test@3.44.1) (2026-11-29)
 
 **Note:** Version bump only for package graphql-server-test
