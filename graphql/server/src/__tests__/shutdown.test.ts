@@ -204,6 +204,40 @@ describe('Server.shutdown', () => {
   });
 });
 
+describe('Server.close', () => {
+  afterEach(() => {
+    svcCache.clear();
+    graphileCache.clear();
+    jest.restoreAllMocks();
+  });
+
+  it('makes a concurrent close wait for the first one before it closes the caches', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+    const order: string[] = [];
+    const recorder = (server as unknown as { refusalRecorder: { stop(): Promise<void> } }).refusalRecorder;
+    const stopRecorder = recorder.stop.bind(recorder);
+    jest.spyOn(recorder, 'stop').mockImplementation(async () => {
+      await sleep(50);
+      await stopRecorder();
+      order.push('server resources released');
+    });
+    const closeCaches = jest.spyOn(Server, 'closeCaches').mockImplementation(async () => {
+      order.push('caches closed');
+    });
+
+    await Promise.all([server.close(), server.close({ closeCaches: true })]);
+
+    expect(order).toEqual(['server resources released', 'caches closed']);
+    expect(closeCaches).toHaveBeenCalledTimes(1);
+    expect(httpServer.listening).toBe(false);
+  });
+});
+
 describe('stopOnSignals', () => {
   const timings = { delayMs: 5000, graceMs: 15000 };
   let signals: EventEmitter;

@@ -96,7 +96,7 @@ class Server {
   private listenerConnecting = false;
   private listenerAttempt = 0;
   private shuttingDown = false;
-  private closed = false;
+  private closing: Promise<void> | null = null;
   private httpServer: HttpServer | null = null;
   private requestDrain: RequestDrain | null = null;
   private webSockets = new Set<Duplex>();
@@ -439,13 +439,17 @@ class Server {
 
   async close(opts: { closeCaches?: boolean } = {}): Promise<void> {
     const { closeCaches = false } = opts;
-    if (this.closed) {
-      if (closeCaches) {
-        await Server.closeCaches({ closePools: true });
-      }
-      return;
+    // Concurrent callers share one teardown, so a later request to close the
+    // process-wide caches cannot overtake the release of this server's own
+    // listener, recorder and HTTP server.
+    if (!this.closing) this.closing = this.releaseResources();
+    await this.closing;
+    if (closeCaches) {
+      await Server.closeCaches({ closePools: true });
     }
-    this.closed = true;
+  }
+
+  private async releaseResources(): Promise<void> {
     this.shuttingDown = true;
     await this.removeEventListener();
     if (this.refusalRecorder) {
@@ -462,9 +466,6 @@ class Server {
       await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
     }
     await closeDebugDatabasePools();
-    if (closeCaches) {
-      await Server.closeCaches({ closePools: true });
-    }
   }
 
   static async closeCaches(opts: { closePools?: boolean } = {}): Promise<void> {
