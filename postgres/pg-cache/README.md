@@ -100,11 +100,18 @@ const service = svcCache.get('my-service');
 
 ### Graceful Shutdown
 
-```typescript
-import { close, teardownPgPools } from 'pg-cache';
+By default pg-cache closes every cached pool when the process receives
+SIGTERM. A process that keeps serving requests after SIGTERM, such as an HTTP
+server that drains them first, turns that off with `disableCloseOnSignal()`
+and closes the pools itself once nothing uses them:
 
-// In your shutdown handler
+```typescript
+import { close, disableCloseOnSignal } from 'pg-cache';
+
+disableCloseOnSignal();
+
 process.on('SIGTERM', async () => {
+  await stopAcceptingAndDrainRequests(); // your server's own drain
   await close(); // or teardownPgPools()
   process.exit(0);
 });
@@ -134,6 +141,11 @@ A general-purpose LRU cache for services and objects.
 ### close() / teardownPgPools()
 
 Gracefully close all cached pools and wait for disposal.
+
+### disableCloseOnSignal()
+
+Stop closing all cached pools on SIGTERM. Call it once, at startup, in a
+process that runs its own shutdown and calls `close()` after it.
 
 ## Integration with Other Packages
 

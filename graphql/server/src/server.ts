@@ -12,7 +12,7 @@ import express, { Express, NextFunction, Request, RequestHandler, Response } fro
 import { closeAllCaches,graphileCache } from 'graphile-cache';
 import type { Server as HttpServer } from 'http';
 import { Notification, Pool, PoolClient } from 'pg';
-import { getPgPool } from 'pg-cache';
+import { disableCloseOnSignal, getPgPool } from 'pg-cache';
 import type { Duplex } from 'stream';
 
 import { createAgenticRouter } from './agentic';
@@ -46,6 +46,8 @@ import { createStandingMiddleware } from './middleware/standing';
 import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
 import { createPlatformRefusalRecorder, installRefusalRecorder } from './refusals/recorder';
+import type { ShutdownTimings } from './shutdown';
+import { getShutdownTimings, refuseUpgrade, RequestDrain, stopOnSignals } from './shutdown';
 
 const log = new Logger('server');
 const LISTENER_RETRY_MS = 5000;
@@ -75,9 +77,14 @@ const LISTENER_HEARTBEAT_MS = 30000;
  */
 export const GraphQLServer = (rawOpts: ConstructiveOptions | PgpmOptions = {}) => {
   const opts = getEnvOptions(rawOpts);
+  const timings = getShutdownTimings();
   const app = new Server(opts);
   app.addEventListener();
   app.listen();
+  // pg-cache would end every pool on SIGTERM while requests still use them;
+  // the shutdown below closes the pools after the requests have drained.
+  disableCloseOnSignal();
+  stopOnSignals(app, { timings });
 };
 
 class Server {
@@ -92,6 +99,7 @@ class Server {
   private shuttingDown = false;
   private closed = false;
   private httpServer: HttpServer | null = null;
+  private requestDrain: RequestDrain | null = null;
   private webSockets = new Set<Duplex>();
   private debugSampler: DebugSamplerHandle | null = null;
   private refusalRecorder: RefusalRecorder | null = null;
@@ -260,7 +268,12 @@ class Server {
       log.info(`listening at http://${server?.host}:${server?.port}`)
     );
 
+    const requestDrain = new RequestDrain(httpServer, this.webSockets);
     httpServer.on('upgrade', (req, socket, head) => {
+      if (requestDrain.isDraining) {
+        refuseUpgrade(socket);
+        return;
+      }
       this.webSockets.add(socket);
       socket.once('close', () => this.webSockets.delete(socket));
       routeWebSocketUpgrade(this.app, req, socket, head);
@@ -276,7 +289,28 @@ class Server {
     });
 
     this.httpServer = httpServer;
+    this.requestDrain = requestDrain;
     return httpServer;
+  }
+
+  /**
+   * Stop the way a deployment expects: keep serving for `delayMs` while load
+   * balancers may still route here, then refuse new connections and let
+   * in-flight requests finish for up to `graceMs`, and only then release the
+   * schema listener, Graphile handlers and pools. `GraphQLServer()` calls this
+   * on SIGTERM and SIGINT.
+   */
+  async shutdown({ delayMs, graceMs }: ShutdownTimings): Promise<void> {
+    if (delayMs > 0) {
+      await new Promise<void>(resolve => setTimeout(resolve, delayMs));
+    }
+    if (this.requestDrain) {
+      const { abandoned } = await this.requestDrain.drain(graceMs);
+      if (abandoned > 0) {
+        log.warn(`Closed the connections of ${abandoned} request(s) still running after ${graceMs} ms`);
+      }
+    }
+    await this.close({ closeCaches: true });
   }
 
   async flush(databaseId: string): Promise<void> {

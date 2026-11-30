@@ -4,8 +4,9 @@ export {
   hasPgPoolFactory,
   registerPgPoolFactory
 } from './driver';
-export { 
+export {
   close,
+  disableCloseOnSignal,
   getPgCacheConfig,
   pgCache, 
   PgPoolCacheManager, 

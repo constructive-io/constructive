@@ -179,6 +179,36 @@ Configuration is merged from defaults, config files, and env vars via `@construc
 | `GRAPHQL_DEBUG_SAMPLER_ENABLED` | Enables periodic NDJSON sampling when observability is on | `true`                                   |
 | `GRAPHQL_DEBUG_SAMPLER_INTERVAL_MS` | Sampler interval in milliseconds | `10000`                                                       |
 | `GRAPHQL_DEBUG_SAMPLER_DIR`    | Override output directory for sampler logs | `graphql/server/logs`                                     |
+| `GRAPHQL_SHUTDOWN_DELAY_MS`    | After SIGTERM, how long the server keeps serving before it refuses new connections | `5000`                   |
+| `GRAPHQL_SHUTDOWN_GRACE_MS`    | How long in-flight requests may run once new connections are refused | `15000`                                 |
+
+## Shutdown
+
+`GraphQLServer()` handles SIGTERM (sent by Kubernetes and Docker) and SIGINT
+(Ctrl-C):
+
+1. After SIGTERM it keeps serving for `GRAPHQL_SHUTDOWN_DELAY_MS`, because a
+   load balancer can still route new connections to the instance until it
+   notices the instance is stopping. SIGINT skips this step.
+2. It stops accepting connections, closes WebSockets (clients reconnect to
+   another instance) and idle keep-alive connections, and answers further
+   requests on open connections with `Connection: close`.
+3. In-flight requests get up to `GRAPHQL_SHUTDOWN_GRACE_MS` to finish. After
+   that their connections are closed.
+4. It then stops the schema listener and releases the Graphile handlers and
+   PostgreSQL pools, and exits with code 0.
+
+The process exits with code 1 if releasing resources fails, if the whole
+shutdown takes longer than the delay plus the grace period plus 5 seconds, or
+if a second signal arrives. With the defaults the shutdown fits in Kubernetes'
+default 30-second termination grace period. If you raise either value, raise
+`terminationGracePeriodSeconds` as well.
+
+pg-cache ends every pool when the process receives SIGTERM. `GraphQLServer()`
+turns that off with `disableCloseOnSignal()` and closes the pools itself once
+requests have drained. When embedding `Server` directly, call
+`server.shutdown({ delayMs, graceMs })`, or `stopOnSignals(server, { timings })`
+to install the same signal handling.
 
 ## Testing
 
