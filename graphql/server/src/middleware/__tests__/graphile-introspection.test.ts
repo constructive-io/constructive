@@ -64,6 +64,23 @@ describe('Graphile introspection wiring', () => {
     ).toBe(true);
   });
 
+  it.each([
+    ['pg_catalog', "Cannot expose system schema 'pg_catalog'"],
+    ['pg_toast', "Cannot expose system schema 'pg_toast'"],
+    ['information_schema', "Cannot expose system schema 'information_schema'"],
+    ['', 'API schemas must be non-empty strings'],
+    ['tenant\0a', 'API schemas must not contain NUL bytes']
+  ])('rejects exposing %p before creating a service', (schema, message) => {
+    expect(() => makeIntrospectionWiring(pool, ['tenant_a', schema], undefined)).toThrow(message);
+    expect(makePgService).not.toHaveBeenCalled();
+  });
+
+  it('accepts user schemas whose names only start like system schemas', () => {
+    expect(() =>
+      makeIntrospectionWiring(pool, ['pgpm_migrate', 'information_schema_copy'], undefined)
+    ).not.toThrow();
+  });
+
   it.each([['yes'], [1], [{ main: true }]])('rejects a non-boolean value %p', (value: unknown) => {
     expect(() =>
       makeIntrospectionWiring(pool, ['tenant_a'], {
