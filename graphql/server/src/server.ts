@@ -458,23 +458,43 @@ class Server {
     if (failed) throw failure;
   }
 
+  /**
+   * Release what this server owns. Every step is attempted even when an
+   * earlier one fails, so the HTTP listener is closed before the caches and
+   * pools are; failures are reported together at the end.
+   */
   private async releaseResources(): Promise<void> {
     this.shuttingDown = true;
-    await this.removeEventListener();
-    if (this.refusalRecorder) {
+    const failures: unknown[] = [];
+    const attempt = async (step: () => Promise<void> | void): Promise<void> => {
+      try {
+        await step();
+      } catch (error) {
+        failures.push(error);
+      }
+    };
+    await attempt(() => this.removeEventListener());
+    await attempt(async () => {
+      const recorder = this.refusalRecorder;
+      if (!recorder) return;
       installRefusalRecorder(null);
-      await this.refusalRecorder.stop();
       this.refusalRecorder = null;
-    }
-    if (this.debugSampler) {
-      await this.debugSampler.stop();
+      await recorder.stop();
+    });
+    await attempt(async () => {
+      const sampler = this.debugSampler;
+      if (!sampler) return;
       this.debugSampler = null;
-    }
-    if (this.httpServer?.listening) {
+      await sampler.stop();
+    });
+    await attempt(async () => {
+      if (!this.httpServer?.listening) return;
       for (const socket of this.webSockets) socket.destroy();
       await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
-    }
-    await closeDebugDatabasePools();
+    });
+    await attempt(() => closeDebugDatabasePools());
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, 'Server cleanup failed');
   }
 
   static async closeCaches(opts: { closePools?: boolean } = {}): Promise<void> {

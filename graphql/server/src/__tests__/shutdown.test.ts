@@ -237,7 +237,7 @@ describe('Server.close', () => {
     expect(httpServer.listening).toBe(false);
   });
 
-  it('still closes the caches when releasing the server fails, then rethrows', async () => {
+  it('finishes releasing the server and closes the caches when a step fails, then rethrows', async () => {
     const server = new Server({
       pg: { database: 'shutdown_test' },
       server: { host: '127.0.0.1', port: 0 }
@@ -246,13 +246,17 @@ describe('Server.close', () => {
     await once(httpServer, 'listening');
     const recorder = (server as unknown as { refusalRecorder: { stop(): Promise<void> } }).refusalRecorder;
     jest.spyOn(recorder, 'stop').mockRejectedValue(new Error('recorder stop failed'));
-    const closeCaches = jest.spyOn(Server, 'closeCaches').mockResolvedValue(undefined);
+    const listeningWhenCachesClosed: boolean[] = [];
+    const closeCaches = jest.spyOn(Server, 'closeCaches').mockImplementation(async () => {
+      listeningWhenCachesClosed.push(httpServer.listening);
+    });
 
     await expect(server.close({ closeCaches: true })).rejects.toThrow('recorder stop failed');
     await expect(server.close({ closeCaches: true })).rejects.toThrow('recorder stop failed');
 
+    // The listener closed despite the failed step, before the caches.
+    expect(listeningWhenCachesClosed).toEqual([false, false]);
     expect(closeCaches).toHaveBeenCalledTimes(2);
-    httpServer.close();
   });
 });
 
