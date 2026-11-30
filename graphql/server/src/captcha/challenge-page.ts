@@ -22,17 +22,19 @@ const PAGE_HEADERS = {
  * TypeScript only, so a script file of its own would never reach `dist`,
  * the only tree a consumer of this package runs.
  *
- * It renders the widget with the site key the page carries and hands each
- * solved token to the app through a navigation to
+ * It renders the widget with the site key the page carries and hands the
+ * first solved token to the app through a navigation to
  * `constructive://captcha?token=...`, which the desktop app's main process
- * is built to intercept. It then resets the widget, so the next gated call
- * has a fresh token to solve for.
+ * is built to intercept. One page load hands off once. The app closes the
+ * window on it, and a token the server refuses gets a fresh window, so the
+ * page then shows a done line and removes the widget instead of resetting it.
  */
 const SCRIPT = `(() => {
   'use strict';
 
   const RETRY_AFTER_ERROR_MS = 2000;
   const RETRY_LINE = 'The check could not finish. Wait a moment, then try again.';
+  const DONE_LINE = 'Check complete. You can close this window.';
 
   const mount = document.getElementById('captcha');
   const notice = document.getElementById('notice');
@@ -44,18 +46,27 @@ const SCRIPT = `(() => {
     return;
   }
 
+  let handedOff = false;
   const widget = turnstile.render(mount, {
     sitekey: mount.getAttribute('data-sitekey'),
     callback: (token) => {
-      notice.hidden = true;
+      // A reset here starts another challenge, and a page left open solves
+      // again and again. Nothing needs a second token from one page load.
+      if (handedOff) return;
+      handedOff = true;
       window.location.href = 'constructive://captcha?token=' + encodeURIComponent(token);
-      turnstile.reset(widget);
+      document.getElementById('prompt').hidden = true;
+      notice.hidden = false;
+      notice.textContent = DONE_LINE;
+      turnstile.remove(widget);
     },
     'error-callback': () => {
       notice.hidden = false;
       notice.textContent = RETRY_LINE;
       // A pause, so a network that stays down does not turn the retry into a tight loop.
-      setTimeout(() => turnstile.reset(widget), RETRY_AFTER_ERROR_MS);
+      setTimeout(() => {
+        if (!handedOff) turnstile.reset(widget);
+      }, RETRY_AFTER_ERROR_MS);
     }
   });
 })();
@@ -78,7 +89,7 @@ const renderPage = (siteKey: string): string => `<!doctype html>
 <body>
 <main>
 <h1>Security check</h1>
-<p>Complete the check to continue.</p>
+<p id="prompt">Complete the check to continue.</p>
 <div id="captcha" data-sitekey="${attribute(siteKey)}"></div>
 <p id="notice" role="status" hidden></p>
 </main>

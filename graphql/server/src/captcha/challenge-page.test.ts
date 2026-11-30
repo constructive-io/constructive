@@ -43,10 +43,10 @@ const route = (host: string, authSettings: AuthSettings): void => {
 
 const get = (path: string, host = REALM_ON) => request(app).get(path).set('Host', host);
 
-type Turnstile = { render: jest.Mock; reset: jest.Mock };
+type Turnstile = { render: jest.Mock; reset: jest.Mock; remove: jest.Mock };
 
 const fakeTurnstile = (): Turnstile => {
-  const turnstile = { render: jest.fn(), reset: jest.fn() };
+  const turnstile = { render: jest.fn(), reset: jest.fn(), remove: jest.fn() };
   turnstile.render.mockReturnValue('widget-id');
   return turnstile;
 };
@@ -56,6 +56,7 @@ type ScriptEffects = {
   turnstile: Turnstile;
   navigatedTo: string[];
   notice: { hidden: boolean; textContent: string };
+  prompt: { hidden: boolean };
   widgetOptions: () => Record<string, (...args: unknown[]) => void>;
 };
 
@@ -65,7 +66,8 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
   const notice = { hidden: true, textContent: '' };
   const elements: Record<string, object> = {
     captcha: { getAttribute: (name: string) => (name === 'data-sitekey' ? SITE_KEY : null) },
-    notice
+    notice,
+    prompt: { hidden: false }
   };
   const window: Record<string, unknown> = {
     location: {
@@ -84,6 +86,7 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
     turnstile: turnstile ?? fakeTurnstile(),
     navigatedTo,
     notice,
+    prompt: elements.prompt as { hidden: boolean },
     widgetOptions: () => turnstile.render.mock.calls[0][1]
   };
 };
@@ -232,26 +235,34 @@ describe('the challenge page', () => {
       expect(navigatedTo).toEqual([]);
     });
 
-    it('hands a solved token to the app as a URL, then resets the widget', () => {
-      const { turnstile, navigatedTo, widgetOptions } = runScript(script);
+    it('hands a solved token to the app as a URL, then shows a done line in place of the instruction and removes the widget', () => {
+      const { turnstile, navigatedTo, notice, prompt, widgetOptions } = runScript(script);
 
       widgetOptions().callback(TOKEN);
 
       expect(navigatedTo).toEqual([`constructive://captcha?token=${encodeURIComponent(TOKEN)}`]);
-      expect(turnstile.reset).toHaveBeenCalledTimes(1);
-      expect(turnstile.reset).toHaveBeenCalledWith('widget-id');
+      expect(notice.hidden).toBe(false);
+      expect(notice.textContent).not.toBe('');
+      expect(prompt.hidden).toBe(true);
+      expect(turnstile.reset).not.toHaveBeenCalled();
+      expect(turnstile.remove).toHaveBeenCalledTimes(1);
+      expect(turnstile.remove).toHaveBeenCalledWith('widget-id');
     });
 
-    it('hands back a second token after a second solve, because the widget was reset', () => {
-      const { navigatedTo, widgetOptions } = runScript(script);
+    it('hands off exactly once: a page left 30 seconds after one solve schedules nothing and ignores a second token', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, navigatedTo, widgetOptions } = runScript(script);
 
-      widgetOptions().callback('first-token');
-      widgetOptions().callback('second-token');
+        widgetOptions().callback('first-token');
+        jest.advanceTimersByTime(30_000);
+        widgetOptions().callback('second-token');
 
-      expect(navigatedTo).toEqual([
-        'constructive://captcha?token=first-token',
-        'constructive://captcha?token=second-token'
-      ]);
+        expect(navigatedTo).toEqual(['constructive://captcha?token=first-token']);
+        expect(turnstile.reset).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('shows a retry line, waits, and then resets the widget when the widget reports an error', () => {
@@ -270,6 +281,24 @@ describe('the challenge page', () => {
 
         expect(turnstile.reset).toHaveBeenCalledTimes(1);
         expect(turnstile.reset).toHaveBeenCalledWith('widget-id');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('does not reset a widget it already removed when a retry succeeds before the pause ends', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, navigatedTo, notice, widgetOptions } = runScript(script);
+
+        widgetOptions()['error-callback']('600010');
+        widgetOptions().callback(TOKEN);
+        jest.advanceTimersByTime(5000);
+
+        expect(navigatedTo).toHaveLength(1);
+        expect(turnstile.remove).toHaveBeenCalledWith('widget-id');
+        expect(turnstile.reset).not.toHaveBeenCalled();
+        expect(notice.textContent).not.toBe('The check could not finish. Wait a moment, then try again.');
       } finally {
         jest.useRealTimers();
       }
