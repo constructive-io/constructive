@@ -55,10 +55,13 @@ const refuse = (error: ConstructiveError): ExecutionResult => ({
 });
 
 /**
- * The protected root fields of the mutation that will execute: the operation
- * `operationName` selects, with its fragments followed. An alias, the
- * operation's own name and the document's other operations play no part.
- * `@skip`/`@include` are not evaluated, so a conditional field counts.
+ * The protected root fields of the mutation that will execute, one entry per
+ * field: the operation `operationName` selects, with its fragments followed.
+ * An alias, the operation's own name and the document's other operations play
+ * no part. Selections that share a response key are one field, as GraphQL runs
+ * them: a sign-up written directly and again in a fragment is one sign-up,
+ * while two aliases are two. `@skip`/`@include` are not evaluated, so a
+ * conditional field counts.
  */
 export const protectedMutationFields = (
   document: DocumentNode,
@@ -67,12 +70,13 @@ export const protectedMutationFields = (
   const operation = getOperationAST(document, operationName);
   if (operation?.operation !== 'mutation') return [];
 
-  const found: string[] = [];
+  const fields = new Map<string, string>();
   const seenFragments = new Set<string>();
   const walk = (selectionSet: SelectionSetNode): void => {
     for (const selection of selectionSet.selections) {
       if (selection.kind === Kind.FIELD) {
-        if (CAPTCHA_PROTECTED_FIELDS.has(selection.name.value)) found.push(selection.name.value);
+        const { name, alias } = selection;
+        if (CAPTCHA_PROTECTED_FIELDS.has(name.value)) fields.set(alias?.value ?? name.value, name.value);
       } else if (selection.kind === Kind.INLINE_FRAGMENT) {
         walk(selection.selectionSet);
       } else if (!seenFragments.has(selection.name.value)) {
@@ -85,7 +89,7 @@ export const protectedMutationFields = (
     }
   };
   walk(operation.selectionSet);
-  return found;
+  return [...fields.values()];
 };
 
 const getExpressRequest = (

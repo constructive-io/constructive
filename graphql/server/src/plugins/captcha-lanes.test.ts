@@ -57,7 +57,7 @@ describe('the fields the gate stops', () => {
 
 type Outbound = { url: string; secret: string | null; response: string | null };
 
-type GateCall = { enableCaptcha?: boolean; token?: string };
+type GateCall = { enableCaptcha?: boolean; token?: string; document?: DocumentNode };
 
 /**
  * The plugin's `execute` hook, typed by what this test hands it: a plain
@@ -83,7 +83,7 @@ const siteverifyAnswer = (success: boolean, hostname = 'example.com'): Promise<R
   );
 
 /** One sign-up through the gate as grafserv calls it: what came back and whether the mutation ran. */
-const gate = async ({ enableCaptcha = true, token }: GateCall = {}) => {
+const gate = async ({ enableCaptcha = true, token, document = SIGN_UP }: GateCall = {}) => {
   let executed: ExecutionResult | undefined;
   const req = {
     get: (name: string) => (name === 'x-captcha-token' ? token : undefined),
@@ -94,7 +94,7 @@ const gate = async ({ enableCaptcha = true, token }: GateCall = {}) => {
       executed = { data: { signUp: { result: { accessToken: 'session-token' } } } };
       return executed;
     },
-    { args: { document: SIGN_UP, requestContext: { expressv4: { req } } } }
+    { args: { document, requestContext: { expressv4: { req } } } }
   );
 
   return {
@@ -204,6 +204,26 @@ describe('the captcha gate', () => {
 
         expect(await gate({ token: 'good-token' })).toEqual({ codes: [], ran: true });
       });
+    });
+  });
+
+  describe('with a document that selects sign-up more than once', () => {
+    it('lets one token cover a sign-up selected directly and in a fragment, which GraphQL runs once', async () => {
+      const document = parse(
+        'mutation { signUp { result { accessToken } } ...F } fragment F on Mutation { signUp { result { accessToken } } }'
+      );
+
+      expect(await gate({ token: 'good-token', document })).toEqual({ codes: [], ran: true });
+      expect(outbound).toHaveLength(1);
+    });
+
+    it('refuses one token for two sign-ups under aliases, which GraphQL runs twice', async () => {
+      const document = parse(
+        'mutation { a: signUp { result { accessToken } } b: signUp { result { accessToken } } }'
+      );
+
+      expect(await gate({ token: 'good-token', document })).toEqual({ codes: ['CAPTCHA_REQUIRED'], ran: false });
+      expect(outbound).toEqual([]);
     });
   });
 

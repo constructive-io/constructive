@@ -321,6 +321,16 @@ describe('captcha gate', () => {
     await expectRefused(res);
   });
 
+  it('accepts one token for a sign-up the document selects twice, which runs once', async () => {
+    const res = await post(`mutation { ${SIGN_UP_FIELD} ...F } fragment F on Mutation { ${SIGN_UP_FIELD} }`, {
+      [TOKEN]: 'good-twice-selected'
+    });
+
+    expect(res.body.errors).toBeUndefined();
+    expect(await gatedCalls()).toEqual(['sign_up']);
+    expect(verifications).toEqual([{ secret: SECRET, response: 'good-twice-selected' }]);
+  });
+
   it('refuses a token the verifier has already accepted', async () => {
     const first = await post(SIGN_UP, { [TOKEN]: 'good-replayed' });
     expect(first.body.errors).toBeUndefined();
