@@ -157,7 +157,7 @@ export async function deleteEffects(
         const id = JSON.stringify([parent, child.name, effect]);
         const entry = found.get(id) ?? { effect: { parent, child: child.name, effect, columns: [], rows: 0, parents: 0 }, rows: new Set<Key>(), parents: new Set<Key>(), columns: new Set<string>() };
         found.set(id, entry);
-        fk.columns.forEach((column) => entry.columns.add(column));
+        (fk.deleteSetColumns ?? fk.columns).forEach((column) => entry.columns.add(column));
         for (const node of outside) {
           if (isKey(node[childKey.name])) entry.rows.add(node[childKey.name] as Key);
           if (isKey(node[field.name])) entry.parents.add(node[field.name] as Key);

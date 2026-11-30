@@ -147,12 +147,13 @@ describe('delete_records resolution', () => {
     expect(preview).toMatchObject({ effects: ['Also deletes 1 notes row that points at the companies you delete.'] });
   });
 
-  it('gives one line for each table, kind of effect and table it points at, with every column the keys clear', async () => {
-    MODEL.foreignKeyConstraints = [fk('t-contacts', 'n'), fk('t-contacts', 'n', ['f-company', 'f-entity'])];
+  it('gives one line for each table, kind of effect and table it points at, with only the columns the keys clear', async () => {
+    // The backend's scoped key: (company_id, entity_id) references companies, and a delete sets only company_id to null.
+    MODEL.foreignKeyConstraints = [fk('t-contacts', 'n'), { ...fk('t-contacts', 'n', ['f-company', 'f-entity']), deleteSetFieldIds: ['f-company'] }];
 
     const { preview } = ready(await precondition([{ table_name: 'companies', all: true }]));
 
-    expect(preview).toMatchObject({ effects: ['Clears company_id and entity_id on 2 contacts rows that point at the companies you delete.'] });
+    expect(preview).toMatchObject({ effects: ['Clears company_id on 2 contacts rows that point at the companies you delete.'] });
   });
 
   it('counts the rows of a named table that point at the rows it deletes but are not selected', async () => {
