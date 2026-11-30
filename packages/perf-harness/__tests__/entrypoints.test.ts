@@ -31,8 +31,8 @@ describe('built package entry points', () => {
       '--eval',
       `const assert = require('node:assert/strict');
        const library = require(${JSON.stringify(entry)});
-       const scoped = require(${JSON.stringify(resolve(artifactRoot, 'benchmarks/scoped-introspection/run.js'))});
-       assert.equal(typeof scoped.main, 'function');
+       const multipass = require(${JSON.stringify(resolve(artifactRoot, 'benchmarks/multipass-introspection/run.js'))});
+       assert.equal(typeof multipass.main, 'function');
        assert.equal(typeof library.runBenchmarkSuite, 'function');
        assert.equal(typeof library.prepareFixture, 'function');`,
     ]);
@@ -53,8 +53,8 @@ describe('built package entry points', () => {
       ],
       `import assert from 'node:assert/strict';
        import * as library from ${JSON.stringify(entry)};
-       import * as scoped from ${JSON.stringify(pathToFileURL(resolve(artifactRoot, 'esm/benchmarks/scoped-introspection/run.js')).href)};
-       assert.equal(typeof scoped.main, 'function');
+       import * as multipass from ${JSON.stringify(pathToFileURL(resolve(artifactRoot, 'esm/benchmarks/multipass-introspection/run.js')).href)};
+       assert.equal(typeof multipass.main, 'function');
        assert.equal(typeof require, 'undefined');
        assert.equal(typeof module, 'undefined');
        assert.equal(typeof library.runBenchmarkSuite, 'function');
@@ -118,14 +118,14 @@ describe('built package entry points', () => {
     expect(result.stderr).toContain('--database-url is required');
   });
 
-  test('shows scoped introspection help without opening a database', () => {
+  test('shows multipass introspection help without opening a database', () => {
     const result = node([
-      resolve(artifactRoot, 'benchmarks/scoped-introspection/run.js'),
+      resolve(artifactRoot, 'benchmarks/multipass-introspection/run.js'),
       '--help',
     ]);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('Usage: scoped:introspection [--output DIRECTORY]');
+    expect(result.stdout).toContain('Usage: multipass:introspection [--output DIRECTORY]');
     expect(result.stderr).toBe('');
   });
 
@@ -133,9 +133,9 @@ describe('built package entry points', () => {
     [['--output'], 'expected --name value'],
     [['--output', ''], '--output must be a non-empty directory'],
     [['--unknown', 'value'], "unsupported argument '--unknown'"],
-  ])('rejects invalid scoped introspection arguments %j', (args, message) => {
+  ])('rejects invalid multipass introspection arguments %j', (args, message) => {
     const result = node([
-      resolve(artifactRoot, 'benchmarks/scoped-introspection/run.js'),
+      resolve(artifactRoot, 'benchmarks/multipass-introspection/run.js'),
       ...args,
     ]);
     expect(result.error).toBeUndefined();
@@ -143,13 +143,13 @@ describe('built package entry points', () => {
     expect(result.stderr).toContain(message);
   });
 
-  test('rejects a file as the scoped output directory before opening a database', async () => {
-    const directory = await mkdtemp(resolve(tmpdir(), 'cperf-scoped-entry-'));
+  test('rejects a file as the multipass output directory before opening a database', async () => {
+    const directory = await mkdtemp(resolve(tmpdir(), 'cperf-multipass-entry-'));
     const output = resolve(directory, 'existing-file');
     try {
       await writeFile(output, 'preserve me');
       const result = node([
-        resolve(artifactRoot, 'benchmarks/scoped-introspection/run.js'),
+        resolve(artifactRoot, 'benchmarks/multipass-introspection/run.js'),
         '--output', output,
       ]);
       expect(result.error).toBeUndefined();

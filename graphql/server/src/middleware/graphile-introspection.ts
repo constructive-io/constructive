@@ -1,21 +1,15 @@
-import type {
-  GraphileOptions,
-  PgScopedIntrospectionConfig
-} from '@constructive-io/graphql-types';
+import type { GraphileOptions } from '@constructive-io/graphql-types';
 import { type GraphileConfig, resolvePreset } from 'graphile-config';
-import { ScopedIntrospectionPreset } from 'graphile-scoped-introspection';
 import { makePgService } from 'graphile-settings';
 import type { Pool } from 'pg';
 
 import { IdleReleasingPgSubscriber } from './pg-subscriber';
 
 export interface IntrospectionWiring {
-  presets: GraphileConfig.Preset[];
   pgService: GraphileConfig.PgServiceConfiguration;
-  pgScopedIntrospection: PgScopedIntrospectionConfig;
+  /** Value for `preset.gather.pgMultipassIntrospection`. */
+  pgMultipassIntrospection: boolean;
 }
-
-const SERVICE_NAME = 'main';
 
 type ResolvedCallerPreset = GraphileConfig.ResolvedPreset | undefined;
 
@@ -34,14 +28,12 @@ export const resolveCallerPreset = (
   return presets.length > 0 ? resolvePreset({ extends: presets }) : undefined;
 };
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
 /**
- * Every server handler introspects only its API's schemas and their dependency
- * closure. Stock introspection reads the whole database into each cached
- * handler, so it is not an option here: `main: false` is rejected. Caller
- * options for `main` (catalog policy, capability extensions) are kept.
+ * Every server handler uses PostGraphile's multipass introspection, which
+ * fetches only the catalog entries reachable from the API's schemas. Upstream
+ * leaves it off by default; single-pass introspection reads the whole
+ * database into each cached handler, so the server turns it on unless the
+ * caller explicitly sets `gather.pgMultipassIntrospection: false`.
  */
 export const makeIntrospectionWiring = (
   pool: Pool,
@@ -57,25 +49,14 @@ export const makeIntrospectionWiring = (
     pgSubscriber.release();
     await release?.();
   };
-  const configured = resolveCallerPreset(graphileOptions)?.gather?.pgScopedIntrospection;
+  const configured = resolveCallerPreset(graphileOptions)?.gather?.pgMultipassIntrospection;
 
-  if (configured !== undefined && !isPlainObject(configured)) {
-    throw new Error(
-      'pgScopedIntrospection must be an object keyed by PostgreSQL service name'
-    );
-  }
-  if (configured?.[SERVICE_NAME] === false) {
-    throw new Error(
-      `Schema-scoped introspection cannot be disabled for the server's '${SERVICE_NAME}' service: stock introspection retains the whole database in every cached handler`
-    );
+  if (configured !== undefined && typeof configured !== 'boolean') {
+    throw new Error('gather.pgMultipassIntrospection must be a boolean');
   }
 
   return {
-    presets: [ScopedIntrospectionPreset],
     pgService,
-    pgScopedIntrospection: {
-      ...configured,
-      [SERVICE_NAME]: configured?.[SERVICE_NAME] ?? true
-    }
+    pgMultipassIntrospection: configured ?? true
   };
 };

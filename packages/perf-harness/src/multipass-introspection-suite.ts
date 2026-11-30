@@ -1,15 +1,15 @@
 import type { BenchmarkSuiteDefinition, JsonValue } from './types';
 
-export interface ScopedIntrospectionSuiteOptions {
+export interface MultipassIntrospectionSuiteOptions {
   schemas: string[];
   runtimeCheck?: { query: string; expectedData: JsonValue };
 }
 
-/** Register the stock/scoped cases without teaching the core runner their names. */
-export const makeScopedIntrospectionSuite = (
-  options: ScopedIntrospectionSuiteOptions
+/** Register the stock/multipass cases without teaching the core runner their names. */
+export const makeMultipassIntrospectionSuite = (
+  options: MultipassIntrospectionSuiteOptions
 ): BenchmarkSuiteDefinition => ({
-  name: 'scoped-introspection',
+  name: 'multipass-introspection',
   cases: [
     {
       name: 'stock',
@@ -21,9 +21,9 @@ export const makeScopedIntrospectionSuite = (
       expectedSchemaGroup: 'introspection-equivalence',
     },
     {
-      name: 'scoped',
+      name: 'multipass',
       workerConfig: {
-        mode: 'scoped',
+        mode: 'multipass',
         schemas: options.schemas,
         ...(options.runtimeCheck ? { runtimeCheck: options.runtimeCheck } : {}),
       },

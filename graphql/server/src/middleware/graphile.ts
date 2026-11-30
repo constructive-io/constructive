@@ -218,7 +218,6 @@ const buildPreset = (
       ...(platform ? [FunctionFromSourcePreset] : []),
       ...(graphileOptions?.extends ?? []),
       ...(configuredPreset.extends ?? []),
-      ...introspection.presets,
       ...(Object.keys(grafastCachePreset).length > 0
         ? [grafastCachePreset]
         : [])
@@ -305,7 +304,7 @@ const buildPreset = (
     pgServices: [introspection.pgService],
     gather: {
       ...configuredPreset.gather,
-      pgScopedIntrospection: introspection.pgScopedIntrospection
+      pgMultipassIntrospection: introspection.pgMultipassIntrospection
     },
     grafserv: {
       websockets: databaseSettings?.enableRealtime === true,

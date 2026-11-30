@@ -25,7 +25,7 @@ const gc = runInNewContext('gc') as () => void;
 
 const MiB = 1024 * 1024;
 // Whole-database introspection of this fixture retains ~51 MiB per handler;
-// schema-scoped introspection retains ~6 MiB.
+// multipass introspection retains ~4 MiB.
 const MAX_HANDLER_HEAP_BYTES = 25 * MiB;
 
 const sharedSeedRoot = path.join(__dirname, '..', '..', '..', '__fixtures__', 'seed');
