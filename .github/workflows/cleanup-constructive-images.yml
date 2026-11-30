@@ -1,0 +1,55 @@
+name: Clean up historical Constructive images
+
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry to clean up
+        type: choice
+        required: true
+        options: [ghcr, dockerhub]
+      candidates:
+        description: 'Audited JSON array of version IDs or tags and their expected digests (at most 100)'
+        type: string
+        required: true
+      apply:
+        description: 'Delete the validated batch; unchecked only previews it'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup-constructive-images
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.repository == 'constructive-io/constructive' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preview or delete GHCR versions
+        if: inputs.registry == 'ghcr'
+        env:
+          REGISTRY: ghcr
+          CANDIDATES: ${{ inputs.candidates }}
+          APPLY: ${{ inputs.apply }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/cleanup-constructive-images.py
+      - name: Preview or delete Docker Hub tags
+        if: inputs.registry == 'dockerhub'
+        env:
+          REGISTRY: dockerhub
+          CANDIDATES: ${{ inputs.candidates }}
+          APPLY: ${{ inputs.apply }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: python3 .github/scripts/cleanup-constructive-images.py
