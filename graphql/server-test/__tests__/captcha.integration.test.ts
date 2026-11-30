@@ -66,8 +66,11 @@ const saved: CaptchaEnvironment = {
 };
 const teardowns: Array<() => Promise<void>> = [];
 
+const CAPTCHA_VARIABLES = ['CAPTCHA_SECRET_KEY', 'CAPTCHA_EXPECTED_HOSTNAMES'] as const;
+
 const setEnvironment = (values: CaptchaEnvironment): void => {
-  for (const [name, value] of Object.entries(values)) {
+  for (const name of CAPTCHA_VARIABLES) {
+    const value = values[name];
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
@@ -95,10 +98,11 @@ const stubVerifier = (): jest.SpyInstance => {
 };
 
 /**
- * A server on a fresh database, started under the captcha environment given.
- * A server resolves its settings when it starts, so the environment is set
- * first and stays until the next server starts. From then until the next
- * start, `request` and `pg` are that server's.
+ * A server on a fresh database, started with both captcha variables set to
+ * the values given and unset where they are left out. A server resolves its
+ * settings when it starts, so the environment is set first and stays until
+ * the next server starts. From then until the next start, `request` and `pg`
+ * are that server's.
  */
 const startServer = async (env: CaptchaEnvironment): Promise<void> => {
   // The service and the handler caches are keyed by host, so a new server on
