@@ -96,9 +96,8 @@ def cleanup(registry, candidates, apply):
             "identifier": os.environ["DOCKERHUB_USERNAME"],
             "secret": os.environ["DOCKERHUB_TOKEN"],
         })["access_token"]
-        # This is the exact tag endpoint used by Docker's hub-tool.
-        base = "/v2/repositories/constructiveio/constructive/tags"
-        paths = {ref: f"{base}/{ref}/" for ref in planned}
+        base = "/v2/namespaces/constructiveio/repositories/constructive/tags"
+        paths = {ref: f"{base}/{ref}" for ref in planned}
     if not token:
         raise ValueError("Missing registry credential")
 
