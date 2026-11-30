@@ -1,8 +1,3 @@
-/** The captcha gate, the way grafserv and the verification service see it. */
-
-// A gate is taken from the preset the GraphQL middleware builds. The handler
-// cache, the schema introspection and the API middleware are replaced, so
-// that build reads no database and creates no handler.
 const mockCacheGet = jest.fn();
 const mockCacheGraphileInstance = jest.fn();
 const mockCreateGraphileInstance = jest.fn();

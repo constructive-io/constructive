@@ -1,9 +1,6 @@
--- Captcha fixture: the tenant's auth settings with `enable_captcha` on, and
--- stand-ins for the auth mutations. Each stand-in takes what the real
--- procedure takes. Each records its call, so a suite can tell a refused
--- request from one that ran.
---
--- Compose after auth-cookie/schema.sql (which provides sign_in / sign_up).
+-- Compose after auth-cookie/schema.sql, which provides sign_in and sign_up.
+-- Every stand-in records its call in gated_calls, so a suite can tell a
+-- refused request from one that ran.
 
 CREATE TABLE "simple-pets-auth-private".app_settings_auth (
   cookie_secure boolean NOT NULL DEFAULT false,
@@ -46,7 +43,6 @@ CREATE TABLE "simple-pets-auth-private".gated_calls (
 GRANT SELECT, INSERT, DELETE ON "simple-pets-auth-private".gated_calls TO administrator, authenticated, anonymous;
 GRANT USAGE ON SEQUENCE "simple-pets-auth-private".gated_calls_id_seq TO administrator, authenticated, anonymous;
 
--- Gated by the server.
 -- sign_up replaces the auth-cookie stand-in so that it records its call.
 
 CREATE OR REPLACE FUNCTION "simple-pets-public".sign_up(email text, password text)
@@ -78,8 +74,6 @@ RETURNS boolean AS $$
   INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('send_verification_email');
   SELECT true;
 $$ LANGUAGE sql VOLATILE;
-
--- Not gated by the server.
 
 CREATE FUNCTION "simple-pets-public".sign_up_magic_link(token text)
 RETURNS boolean AS $$
@@ -117,8 +111,6 @@ RETURNS boolean AS $$
   SELECT true;
 $$ LANGUAGE sql VOLATILE;
 
--- Not gated: it sends a code, but only for the challenge token a correct
--- password issued.
 CREATE FUNCTION "simple-pets-public".send_mfa_challenge_code(user_id uuid, mfa_challenge_token text, mfa_method text)
 RETURNS boolean AS $$
   INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('send_mfa_challenge_code');

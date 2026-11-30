@@ -54,13 +54,10 @@ const refuse = (error: ConstructiveError): ExecutionResult => ({
 });
 
 /**
- * The protected root fields of the mutation that will execute, one entry per
- * field: the operation `operationName` selects, with its fragments followed.
- * An alias, the operation's own name and the document's other operations play
- * no part. Selections that share a response key are one field, as GraphQL runs
- * them: a sign-up written directly and again in a fragment is one sign-up,
- * while two aliases are two. `@skip`/`@include` are not evaluated, so a
- * conditional field counts.
+ * `@skip` and `@include` are not evaluated, so a conditional field counts.
+ * That can only refuse a document too early. Evaluating them here would
+ * repeat the variable coercion GraphQL does, and a mistake in it would let a
+ * gated field run without a token.
  */
 export const protectedMutationFields = (
   document: DocumentNode,
