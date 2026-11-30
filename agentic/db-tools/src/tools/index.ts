@@ -1,4 +1,4 @@
-import type { AnyHarnessTool, PlanTableAccess, PlanTarget } from '@agentic-kit/harness';
+import type { AnyHarnessTool, ConfirmPreview, PlanTableAccess, PlanTarget } from '@agentic-kit/harness';
 import type { BlueprintPolicy } from 'node-type-registry';
 
 import { type TableAccessInput, tablePolicyFromBlueprint } from '../access';
@@ -7,6 +7,7 @@ import type { ProjectContext } from '../context';
 import type { Result } from '../failure';
 import { provisionDatabaseReady } from '../provision-database/provision';
 import { accountTarget, databaseTarget, ownedProjectReady, projectReady } from '../ready';
+import { deleteRecordsReady } from '../records/delete-selection';
 import { renameNote } from '../schema-resolve';
 import { columnChange, columnPlan, planTableAccess } from '../table-access';
 import { addedByBackend, describePolicyTypeTool, explainAccessTool, readOnlyNotes, setAccessPlan, setAccessReady, setAccessTool } from './access';
@@ -14,6 +15,7 @@ import { addPoliciesPlan, addPoliciesReady, addPoliciesTool } from './add-polici
 import { addRecordsReady, addRecordsTool } from './add-records';
 import { addRelationReady, addRelationTool } from './add-relation';
 import { createApiKeyReady, createApiKeyTool } from './create-api-key';
+import { deleteRecordsPlan, deleteRecordsTool } from './delete-records';
 import { describeSchemaTool } from './describe-schema';
 import { createEntityTypeReady, createEntityTypeTool, deleteEntityTypeReady, deleteEntityTypeTool, listEntityTypesTool } from './entity-types';
 import {
@@ -68,6 +70,7 @@ export const constructiveDbTools: readonly AnyHarnessTool[] = [
   deleteTemplateTool,
   addRecordsTool,
   updateRecordsTool,
+  deleteRecordsTool,
   listEntityTypesTool,
   createEntityTypeTool,
   deleteEntityTypeTool,
@@ -78,8 +81,11 @@ export const constructiveDbTools: readonly AnyHarnessTool[] = [
   describePolicyTypeTool,
 ];
 
-/** What a plan names that the tool's check resolved: its target, the access of the tables it creates or changes, and what it must say that the input does not. */
-export type Resolved = { target: PlanTarget; access?: PlanTableAccess[]; notes?: string[] };
+/**
+ * What a plan names that the tool's check resolved: its target, the access of the tables it creates or changes, what
+ * it must say that the input does not, and the card's preview when only the check can build it.
+ */
+export type Resolved = { target: PlanTarget; access?: PlanTableAccess[]; notes?: string[]; preview?: ConfirmPreview };
 
 type Precondition = (params: any, cwd: string) => Promise<Result<Resolved>>;
 
@@ -174,6 +180,13 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [deleteTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
   [addRecordsTool.name, targeting(addRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
   [updateRecordsTool.name, targeting(updateRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
+  [
+    deleteRecordsTool.name,
+    async (params, cwd) => {
+      const ready = await deleteRecordsReady(params, cwd);
+      return ready.kind === 'failed' ? ready : { kind: 'ok', value: deleteRecordsPlan(ready.value) };
+    },
+  ],
   [listEntityTypesTool.name, onDatabase(project)],
   [createEntityTypeTool.name, onDatabase(createEntityTypeReady)],
   [deleteEntityTypeTool.name, onDatabase(deleteEntityTypeReady)],

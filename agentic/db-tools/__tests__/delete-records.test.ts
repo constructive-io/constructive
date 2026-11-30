@@ -1,0 +1,173 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { type GateReadiness, rememberApprovedTable } from '@agentic-kit/harness';
+
+import { constructiveGateDeps } from '../src/gate';
+import { configureHost, type ToolsHost } from '../src/host';
+import { deleteRecordsTool } from '../src/tools/delete-records';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend } from './fake-backend';
+
+const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
+  name,
+  columnName,
+  type: { gqlType: name === 'id' || name.endsWith('Id') ? 'UUID' : 'String', isArray: false },
+  ...extra,
+});
+
+const appTable = (name: string, tableName: string, all: string, fields: ReturnType<typeof field>[]) => ({
+  name,
+  tableName,
+  query: { all, one: name.toLowerCase(), create: `create${name}`, update: `update${name}`, delete: `delete${name}` },
+  inflection: { tableType: name },
+  fields: [field('id', 'id', { isPrimaryKey: true }), ...fields],
+});
+
+// The app's own API: contacts and notes point at companies.
+const TABLES = [
+  appTable('Company', 'companies', 'companies', [field('name', 'name')]),
+  appTable('Contact', 'contacts', 'contacts', [field('name', 'name'), field('companyId', 'company_id')]),
+  appTable('Note', 'notes', 'notes', [field('body', 'body'), field('companyId', 'company_id')]),
+  appTable('Deal', 'deals', 'deals', [field('name', 'name'), field('stage', 'stage')]),
+];
+
+// The metaschema, as the account reads it: a contact keeps its company (restrict), and a note goes with it (cascade).
+const fk = (tableId: string, deleteAction: string) => ({ id: `fk-${tableId}`, tableId, fieldIds: ['f-company'], refTableId: 't-companies', refFieldIds: ['f-id'], deleteAction, updateAction: 'a' });
+const MODEL: Record<string, unknown[]> = {
+  databases: [{ id: DATABASE_ID, hash: 'h' }],
+  tables: ['companies', 'contacts', 'notes', 'deals'].map((name) => ({ id: `t-${name}`, name, category: 'APP' })),
+  fields: [{ id: 'f-company', name: 'company_id', tableId: 't-contacts' }, { id: 'f-id', name: 'id', tableId: 't-companies' }],
+  primaryKeyConstraints: [],
+  uniqueConstraints: [],
+  checkConstraints: [],
+  foreignKeyConstraints: [fk('t-contacts', 'r'), fk('t-notes', 'c')],
+  policies: [],
+};
+
+let rows: Record<string, Record<string, unknown>[]>;
+
+const rootField = (query: string) => query.match(/\{\s*(\w+)/)?.[1] ?? '';
+
+function matches(row: Record<string, unknown>, where: Record<string, Record<string, unknown>> | undefined): boolean {
+  return Object.entries(where ?? {}).every(([name, test]) =>
+    'equalTo' in test ? row[name] === test.equalTo : 'in' in test ? (test.in as unknown[]).includes(row[name]) : row[name] == null);
+}
+
+function appBackend(query: string, variables: Record<string, unknown>): GraphQLAnswer {
+  if (/DbToolsMeta/.test(query)) return { data: { _meta: { tables: TABLES } } };
+  const root = rootField(query);
+  if (/^mutation/.test(query.trim())) {
+    const table = TABLES.find((candidate) => candidate.query.delete === root)!;
+    const list = rows[table.tableName];
+    const at = list.findIndex((row) => row.id === (variables.input as { id: unknown }).id);
+    if (at < 0) return { data: null, errors: [{ message: 'No values were deleted.' }] };
+    list.splice(at, 1);
+    return { data: { [root]: { clientMutationId: null } } };
+  }
+  const table = TABLES.find((candidate) => candidate.query.all === root)!;
+  const found = rows[table.tableName].filter((row) => matches(row, variables.where as never));
+  return { data: { [root]: { totalCount: found.length, nodes: found.slice(0, variables.first as number) } } };
+}
+
+let cwd: string;
+let backend: FakeBackend;
+
+const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
+  account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
+  backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
+  previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),
+  ...extra,
+});
+
+beforeEach(async () => {
+  rows = {
+    companies: [{ id: 'k1', name: 'Acme' }],
+    contacts: [{ id: 'c1', name: 'Ada', companyId: 'k1' }, { id: 'c2', name: 'Bo', companyId: 'k1' }],
+    notes: [],
+    deals: [],
+  };
+  cwd = mkdtempSync(path.join(os.tmpdir(), 'db-delete-records-'));
+  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  backend = await startFakeBackend(({ host: to, query, variables }) => {
+    const project = projectAnswer(query, 'ME');
+    if (project) return project;
+    if (to.startsWith('api-mydb.')) return appBackend(query, variables);
+    const root = rootField(query);
+    return { data: { [root]: { nodes: MODEL[root] ?? [] } } };
+  });
+  configureHost(host());
+});
+afterEach(async () => {
+  rmSync(cwd, { recursive: true, force: true });
+  await backend.close();
+});
+
+const appRequests = () => backend.requests.filter((request) => request.host.startsWith('api-mydb.') && !/DbToolsMeta/.test(request.query));
+const precondition = (tables: Record<string, unknown>[]) => constructiveGateDeps().precondition('delete_records', { tables }, cwd);
+const ready = (readiness: GateReadiness) => {
+  if (readiness.kind !== 'ready') throw new Error(`blocked: ${readiness.failure.message}`);
+  return readiness;
+};
+
+describe('delete_records resolution', () => {
+  it('orders the tables so a row goes before the rows it points at, and names what it does to tables the call leaves out', async () => {
+    const { target, preview } = ready(await precondition([{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }]));
+
+    expect(target).toMatchObject({ rows: [{ tableName: 'contacts', keys: ['c1', 'c2'] }, { tableName: 'companies', keys: ['k1'] }] });
+    expect(preview).toMatchObject({
+      kind: 'delete-records',
+      tables: [{ tableName: 'contacts', count: 2 }, { tableName: 'companies', count: 1 }],
+      effects: ['Deleting companies also deletes the notes rows that point at them.'],
+    });
+  });
+
+  it('takes the sample rows the build seeded that are still there, and notes a table with none left', async () => {
+    configureHost(host({ seededRows: async () => ({ deals: ['d1', 'd2', null], companies: [] }) }));
+    rows.deals = [{ id: 'd1', name: 'Arcadia' }, { id: 'd3', name: 'Added by hand' }];
+
+    const { target, notes } = ready(await precondition([{ table_name: 'deals', sample: true }, { table_name: 'companies', sample: true }]));
+
+    expect(target).toMatchObject({ rows: [{ tableName: 'deals', keys: ['d1'] }] });
+    expect(notes).toEqual(['companies has no sample rows left.']);
+  });
+
+  it('refuses a where column that is not there, with the nearest column, before it reads any row', async () => {
+    const result = await deleteRecordsTool.execute({ tables: [{ table_name: 'deals', where: { stag: 'won' } }] }, { cwd });
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: 'The where of deals names "stag", which is not a column of deals: use "stage".' });
+    expect(appRequests()).toEqual([]);
+  });
+
+  it('refuses more than 500 rows over all the tables', async () => {
+    rows.companies = Array.from({ length: 300 }, (_, index) => ({ id: `k${index}`, name: `Company ${index}` }));
+    rows.contacts = Array.from({ length: 201 }, (_, index) => ({ id: `c${index}`, name: `Contact ${index}` }));
+
+    const readiness = await precondition([{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }]);
+
+    expect(readiness).toMatchObject({ kind: 'blocked', failure: { code: 'invalid-input', message: expect.stringMatching(/^The call selects 501 rows in all, more than the 500 one call deletes: narrow it/) } });
+  });
+});
+
+describe('delete_records', () => {
+  it('deletes only the rows of the approved target, and leaves a table the person unticked alone', async () => {
+    const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'contacts', all: true as const }];
+    const { target } = ready(await precondition(tables));
+    if (target.kind !== 'database') throw new Error('not a database target');
+    rememberApprovedTable('tc-1', cwd, { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'contacts') });
+    // A row added after the card was approved is not one the person saw.
+    rows.contacts.push({ id: 'c3', name: 'Cy', companyId: 'k1' });
+
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+
+    expect(result.failure).toBeUndefined();
+    expect(rows.contacts.map((row) => row.id)).toEqual(['c3']);
+    expect(rows.companies.map((row) => row.id)).toEqual(['k1']);
+    expect(result.details).toEqual({
+      success: true,
+      message: 'Deleted 2 rows from contacts. The person kept companies: nothing there was deleted.',
+      deletedCount: 2,
+      tables: [{ tableName: 'contacts', deleted: 2, failed: [] }, { tableName: 'companies', deleted: 0, kept: true, failed: [] }],
+    });
+  });
+});

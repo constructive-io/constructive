@@ -199,7 +199,8 @@ export interface ToolsHost {
   persistBinding?(binding: ProjectBinding): Promise<void>;
   /**
    * The ids of the sample rows the host seeded into the project's database, by table name, in seed order (null for
-   * a row that did not land). A record value "@<table>[<index>]" in add_records or update_records names one of them.
+   * a row that did not land). A value "@<table>[<index>]" in add_records, update_records or delete_records names one of them, and delete_records
+   * can delete every seeded row of a table that is still there.
    * A host that seeds no rows leaves it out, and such a value then fails.
    */
   seededRows?(cwd: string): Promise<Readonly<Record<string, readonly (string | null)[]>> | null>;
