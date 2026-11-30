@@ -44,12 +44,13 @@ In addition to all environment variables supported by `@pgpmjs/env`, this packag
 ### GraphQL Schema
 - `GRAPHILE_SCHEMA` - Comma-separated list of PostgreSQL schemas to expose
 
-The server introspects with PostGraphile's multipass introspection: each
-handler fetches only the catalog entries reachable from its API's schemas, so a
-cached handler does not retain other tenants' catalog. The setting is
-`graphile.preset.gather.pgMultipassIntrospection` (default `true`); setting it
-to `false` falls back to whole-database introspection and is meant only for
-comparisons and diagnostics.
+The server always introspects with PostGraphile's multipass introspection:
+each handler fetches only the catalog entries reachable from its API's schemas,
+so a cached handler does not retain other tenants' catalog. Setting
+`graphile.preset.gather.pgMultipassIntrospection` to `false` is rejected,
+because whole-database introspection would retain the entire catalog in every
+cached handler. To compare with whole-database introspection, build the schema
+with `graphile-schema` or the perf harness instead.
 
 ### Grafast Cache Limits
 - `GRAPHILE_QUERY_CACHE_MAX_LENGTH` - Maximum parsed and validated queries retained per schema
@@ -115,15 +116,16 @@ GraphQL defaults are provided by `@constructive-io/graphql-types`:
 }
 ```
 
-Graphile gather options pass through the same way. For example, this turns
-multipass introspection off for a local comparison:
+Graphile gather options pass through the same way. For example, this omits the
+schema name from generated SQL identifiers, so the runtime `search_path` picks
+the schema:
 
 ```json
 {
   "graphile": {
     "preset": {
       "gather": {
-        "pgMultipassIntrospection": false
+        "pgIdentifiers": "unqualified"
       }
     }
   }

@@ -190,8 +190,9 @@ const sdl = printSchema(schema);
 catalog entries reachable from the service's schemas instead of the whole
 database. Upstream leaves it off by default; Constructive turns it on so the
 GraphQL server and the build-from-database path (`graphile-schema`, codegen)
-produce the same schema. Set it to `false` in your own preset to compare with
-whole-database introspection:
+produce the same schema. Outside the GraphQL server, which rejects `false`,
+set it to `false` in your own preset to compare with whole-database
+introspection:
 
 ```typescript
 const preset = {
