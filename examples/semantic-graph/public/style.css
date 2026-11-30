@@ -42,3 +42,4 @@ pre { margin: 0; padding: 1rem; height: 349px; overflow: auto; color: #bce2ff; f
 .page-footer { margin-top: 1rem; font-size: .75rem; }
 @media (max-width: 790px) { .panels { grid-template-columns: 1fr; } pre { height: 240px; } }
 @media (max-width: 570px) { main { padding-top: 1.6rem; } .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } .masthead { gap: .35rem; } }
+@media (max-width: 460px) { .controls label:has(#actor, #root) { grid-column: 1 / -1; } }

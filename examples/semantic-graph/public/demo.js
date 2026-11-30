@@ -86,7 +86,9 @@ async function refresh() {
     const links = nodes.reduce((total, node) => total + (node.worksFor?.length ?? 0), 0);
     render(nodes, parameters.get('root'));
     graph.removeAttribute('hidden');
-    status.textContent = `${nodes.length} resources · ${links} links${response.headers.get('X-Graph-Truncated') === 'true' ? ' · limited' : ''}`;
+    const resources = nodes.length === 1 ? '1 resource' : `${nodes.length} resources`;
+    const relationships = links === 1 ? '1 link' : `${links} links`;
+    status.textContent = `${resources} · ${relationships}${response.headers.get('X-Graph-Truncated') === 'true' ? ' · limited' : ''}`;
     currentDocument = JSON.stringify(data, null, 2);
     output.textContent = currentDocument;
     download.disabled = false;
