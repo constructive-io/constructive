@@ -93,15 +93,33 @@ RETURNS boolean AS $$
   SELECT true;
 $$ LANGUAGE sql VOLATILE;
 
-CREATE FUNCTION "simple-pets-public".reset_password(reset_token text, new_password text)
+CREATE FUNCTION "simple-pets-public".reset_password(role_id uuid, reset_token text, new_password text)
 RETURNS boolean AS $$
   INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('reset_password');
   SELECT true;
 $$ LANGUAGE sql VOLATILE;
 
+CREATE FUNCTION "simple-pets-public".verify_email(email_id uuid, token text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('verify_email');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
+CREATE FUNCTION "simple-pets-public".sign_in_sms_otp(phone text, code text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('sign_in_sms_otp');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
+CREATE FUNCTION "simple-pets-public".sign_in_magic_link(token text)
+RETURNS boolean AS $$
+  INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('sign_in_magic_link');
+  SELECT true;
+$$ LANGUAGE sql VOLATILE;
+
 -- Not gated: it sends a code, but only for the challenge token a correct
 -- password issued.
-CREATE FUNCTION "simple-pets-public".send_mfa_challenge_code(mfa_challenge_token text, mfa_method text)
+CREATE FUNCTION "simple-pets-public".send_mfa_challenge_code(user_id uuid, mfa_challenge_token text, mfa_method text)
 RETURNS boolean AS $$
   INSERT INTO "simple-pets-auth-private".gated_calls (name) VALUES ('send_mfa_challenge_code');
   SELECT true;

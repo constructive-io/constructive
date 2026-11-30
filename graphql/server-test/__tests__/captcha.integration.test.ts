@@ -28,6 +28,7 @@ const HOST = 'app.test.constructive.io';
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
 const TOKEN = 'X-Captcha-Token';
+const ID = '00000000-0000-4000-8000-000000000001';
 
 const SIGN_UP_FIELD = 'signUp(input: { email: "new@example.com", password: "password" }) { result { accessToken } }';
 const SIGN_UP = `mutation SignUp { ${SIGN_UP_FIELD} }`;
@@ -45,8 +46,19 @@ const GATED: Array<[field: string, selection: string, recorded: string]> = [
 const NOT_GATED: Array<[field: string, selection: string, recorded: string]> = [
   ['signUpMagicLink', 'signUpMagicLink(input: { token: "t" }) { result }', 'sign_up_magic_link'],
   ['signUpSms', 'signUpSms(input: { phone: "+15555550100", code: "123456" }) { result }', 'sign_up_sms'],
-  ['resetPassword', 'resetPassword(input: { resetToken: "t", newPassword: "password" }) { result }', 'reset_password'],
-  ['sendMfaChallengeCode', 'sendMfaChallengeCode(input: { mfaChallengeToken: "t", mfaMethod: "email" }) { result }', 'send_mfa_challenge_code']
+  [
+    'resetPassword',
+    `resetPassword(input: { roleId: "${ID}", resetToken: "t", newPassword: "password" }) { result }`,
+    'reset_password'
+  ],
+  ['verifyEmail', `verifyEmail(input: { emailId: "${ID}", token: "t" }) { result }`, 'verify_email'],
+  ['signInSmsOtp', 'signInSmsOtp(input: { phone: "+15555550100", code: "123456" }) { result }', 'sign_in_sms_otp'],
+  ['signInMagicLink', 'signInMagicLink(input: { token: "t" }) { result }', 'sign_in_magic_link'],
+  [
+    'sendMfaChallengeCode',
+    `sendMfaChallengeCode(input: { userId: "${ID}", mfaChallengeToken: "t", mfaMethod: "email" }) { result }`,
+    'send_mfa_challenge_code'
+  ]
 ];
 
 const codes = (res: supertest.Response): string[] => 
@@ -283,9 +295,11 @@ describe('captcha gate on a server with a verification secret', () => {
       expect(await gatedCalls()).toEqual([]);
     });
 
-    it('when the request is a GET', async () => {
+    it('when the request is a GET, which grafserv refuses before the gate runs', async () => {
       const res = await request.get('/graphql').set('Host', HOST).query({ query: SIGN_UP });
 
+      expect(res.status).toBe(405);
+      expect(res.body.errors.map((e: { message: string }) => e.message)).toEqual(['Method not supported, please use POST']);
       expect(res.body.data ?? null).toBeNull();
       expect(await gatedCalls()).toEqual([]);
     });

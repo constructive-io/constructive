@@ -85,12 +85,18 @@ describe('the fields the gate stops', () => {
     );
   });
 
-  it.each(['signIn', 'signUpMagicLink', 'signUpSms', 'resetPassword', 'sendMfaChallengeCode'])(
-    'lets %s through without a token',
-    (field) => {
-      expect(stopped(field)).toEqual([]);
-    }
-  );
+  it.each([
+    'signIn',
+    'signInSmsOtp',
+    'signInMagicLink',
+    'signUpMagicLink',
+    'signUpSms',
+    'resetPassword',
+    'verifyEmail',
+    'sendMfaChallengeCode'
+  ])('lets %s through without a token', (field) => {
+    expect(stopped(field)).toEqual([]);
+  });
 });
 
 type Outbound = { url: string; secret: string | null; response: string | null };
