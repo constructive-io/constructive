@@ -14,6 +14,25 @@ export interface IntrospectionWiring {
 type ResolvedCallerPreset = GraphileConfig.ResolvedPreset | undefined;
 
 /**
+ * An API exposes only user schemas: reject empty names, NUL bytes and
+ * PostgreSQL's system schemas (`information_schema` and the reserved `pg_`
+ * prefix) before any introspection runs.
+ */
+const assertExposableSchemas = (schemas: string[]): void => {
+  for (const schema of schemas) {
+    if (typeof schema !== 'string' || schema.length === 0) {
+      throw new Error('API schemas must be non-empty strings');
+    }
+    if (schema.includes('\0')) {
+      throw new Error('API schemas must not contain NUL bytes');
+    }
+    if (schema === 'information_schema' || schema.startsWith('pg_')) {
+      throw new Error(`Cannot expose system schema '${schema}'`);
+    }
+  }
+};
+
+/**
  * Resolve caller-provided Graphile configuration with the same `extends`
  * precedence used by the eventual schema build.
  */
@@ -53,6 +72,7 @@ export const makeIntrospectionWiring = (
       'Multipass introspection cannot be disabled for the server: whole-database introspection retains the entire catalog in every cached handler'
     );
   }
+  assertExposableSchemas(schemas);
 
   const pgSettingsForIntrospection = introspectionRole ? { role: introspectionRole } : undefined;
   const pgSubscriber = new IdleReleasingPgSubscriber(pool);

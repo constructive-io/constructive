@@ -15,8 +15,9 @@
  * smart-tag-only foreign keys, same-named types in different hidden schemas,
  * `@name`-tagged domains, PostGIS and pgvector columns.
  *
- * The schema builds use their own pool, so the fixtures are committed in
- * `beforeAll` instead of being isolated per test with savepoints.
+ * The schema builds use their own pool and cannot see uncommitted rows, so the
+ * fixtures are committed in `beforeAll`; each test still runs inside the test
+ * client's transaction hooks.
  */
 import type { GraphileConfig } from 'graphile-config';
 import {
@@ -233,6 +234,14 @@ beforeAll(async () => {
   platformApis = listed.rows.map((row) => row.nspname);
 
   await pg.query(FIXTURE_SQL);
+});
+
+beforeEach(async () => {
+  await pg.beforeEach();
+});
+
+afterEach(async () => {
+  await pg.afterEach();
 });
 
 afterAll(async () => {
