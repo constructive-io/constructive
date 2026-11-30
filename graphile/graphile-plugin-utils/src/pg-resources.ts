@@ -1,9 +1,4 @@
-import type {
-  PgCodec,
-  PgRegistry,
-  PgResource,
-  PgResourceParameter
-} from '@dataplan/pg';
+import type { PgCodec, PgResource, PgResourceParameter } from '@dataplan/pg';
 
 /**
  * Whether a pgResource is a computed scalar attribute function, i.e. one that:
@@ -18,13 +13,7 @@ import type {
  */
 export function isComputedScalarAttributeResource(
   s: PgResource<any, any, any, any, any>
-): s is PgResource<
-  string,
-  PgCodec,
-  never[],
-  PgResourceParameter[],
-  PgRegistry
-> {
+): s is PgResource<string, PgCodec, never[], PgResourceParameter[]> {
   if (!s.parameters || s.parameters.length < 1) {
     return false;
   }

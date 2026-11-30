@@ -39,14 +39,14 @@
     "@constructive-io/url-domains": "workspace:^",
     "@pgpmjs/server-utils": "workspace:^",
     "express": "^5.2.1",
-    "grafserv": "1.0.1",
+    "grafserv": "1.0.3",
     "graphile-cache": "workspace:^",
-    "graphile-config": "1.1.0",
+    "graphile-config": "1.1.2",
     "graphile-settings": "workspace:^",
     "graphql": "16.13.0",
     "pg-cache": "workspace:^",
     "pg-env": "workspace:^",
-    "postgraphile": "5.1.4"
+    "postgraphile": "5.3.0-aardvark.next-20261126000638"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

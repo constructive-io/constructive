@@ -47,7 +47,7 @@ import { Logger } from '@pgpmjs/logger';
 import { constant, context as grafastContext, inhibitIf, lambda, listen, object, sideEffect } from 'grafast';
 import type { GraphileConfig } from 'graphile-config';
 import { extendSchema } from 'graphile-utils';
-import type { GraphQLSchema } from 'graphql';
+import type { DocumentNode, GraphQLSchema } from 'graphql';
 
 import { realtimeChannel } from './channel';
 import { SubscriptionDelivery } from './delivery';
@@ -229,7 +229,7 @@ export function createRealtimeSubscriptionsPlugin(
 
       if (tables.length === 0) {
         log.info('No tables with @realtime tag found — skipping subscription generation');
-        return { typeDefs: [], plans: {} };
+        return { typeDefs: [] as DocumentNode[], plans: {} };
       }
 
       log.info(`Generating subscription fields for ${tables.length} realtime table(s)`);

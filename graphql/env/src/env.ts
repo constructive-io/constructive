@@ -6,7 +6,6 @@ import {
   normalizeGrafastCacheLimits,
   parseGrafastCacheLimitEnv
 } from './grafast-cache-limits';
-import { getScopedIntrospectionEnv } from './scoped-introspection';
 import { getServerHttpEnv } from './server-http';
 import { getServerShutdownEnv } from './server-shutdown';
 import { getServerWebSocketEnv } from './server-websockets';
@@ -15,7 +14,6 @@ import { getServerWebSocketEnv } from './server-websockets';
  * @param env - Environment object to read from (defaults to process.env for backwards compatibility)
  */
 export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial<ConstructiveOptions> => {
-  const scopedIntrospection = getScopedIntrospectionEnv(env);
   const buildLimits = getBuildLimitsEnv(env);
   const http = getServerHttpEnv(env);
   const shutdown = getServerShutdownEnv(env);
@@ -84,13 +82,6 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
 
   return {
     graphile: {
-      ...(scopedIntrospection !== undefined && {
-        preset: {
-          gather: {
-            pgScopedIntrospection: { main: scopedIntrospection }
-          }
-        }
-      }),
       ...(hasGrafastCacheLimits && {
         grafastCache: normalizeGrafastCacheLimits({
           queryCacheMaxLength: parseGrafastCacheLimitEnv(

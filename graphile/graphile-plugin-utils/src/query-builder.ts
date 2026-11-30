@@ -17,7 +17,7 @@ import type {} from 'graphile-build-pg';
  * @returns The PgSelectQueryBuilder if found, or null
  */
 export function getQueryBuilder(
-  build: GraphileBuild.Build,
+  build: Pick<GraphileBuild.Build, 'dataplanPg'>,
   $condition: any
 ): any | null {
   const PgCondition = build.dataplanPg?.PgCondition;

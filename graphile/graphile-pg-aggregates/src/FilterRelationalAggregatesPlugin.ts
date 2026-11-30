@@ -3,7 +3,6 @@ import type {
   PgCodecAttributes,
   PgCondition,
   PgConditionCapableParent,
-  PgRegistry,
   PgResource,
   PgResourceParameter,
   PgWhereConditionSpec,
@@ -756,13 +755,7 @@ group by ())`;
           ).filter(
             (
               s
-            ): s is PgResource<
-              string,
-              PgCodec,
-              never[],
-              PgResourceParameter[],
-              PgRegistry
-            > =>
+            ): s is PgResource<string, PgCodec, never[], PgResourceParameter[]> =>
               isComputedScalarAttributeResource(s) &&
               s.parameters[0].codec === table.codec &&
               s.parameters.slice(1).every((p) => p.optional)

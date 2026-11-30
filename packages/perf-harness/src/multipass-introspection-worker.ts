@@ -6,7 +6,6 @@ import {
   makeSchema,
 } from 'graphile-build';
 import { defaultPreset as graphileBuildPgPreset } from 'graphile-build-pg';
-import type { GraphileConfig } from 'graphile-config';
 import { lexicographicSortSchema, parse, printSchema } from 'graphql';
 import { withPgClientFromPgService } from 'postgraphile/@dataplan/pg';
 import { makePgService } from 'postgraphile/adaptors/pg';
@@ -20,17 +19,17 @@ import {
 } from './process';
 import type { JsonValue, SuccessfulWorkerResult, WorkerResult } from './types';
 
-interface ScopedConfig {
-  mode: 'stock' | 'scoped';
+interface MultipassConfig {
+  mode: 'stock' | 'multipass';
   schemas: string[];
   runtimeCheck?: { query: string; expectedData: JsonValue };
 }
 
-const validateConfig = (value: unknown): ScopedConfig => {
-  const config = value as Partial<ScopedConfig> | null;
-  if (config?.mode !== 'stock' && config?.mode !== 'scoped') {
+const validateConfig = (value: unknown): MultipassConfig => {
+  const config = value as Partial<MultipassConfig> | null;
+  if (config?.mode !== 'stock' && config?.mode !== 'multipass') {
     throw new Error(
-      'scoped introspection worker requires stock or scoped mode'
+      'multipass introspection worker requires stock or multipass mode'
     );
   }
   const { schemas, runtimeCheck } = config;
@@ -40,7 +39,7 @@ const validateConfig = (value: unknown): ScopedConfig => {
     schemas.some((schema) => typeof schema !== 'string' || schema.length === 0)
   ) {
     throw new Error(
-      'scoped introspection worker requires a non-empty schemas array'
+      'multipass introspection worker requires a non-empty schemas array'
     );
   }
   if (
@@ -73,10 +72,8 @@ const failureToText = (failure: unknown): string => {
   return 'unknown error';
 };
 
-export const runScopedIntrospectionWorker = async (
-  args: readonly string[] = process.argv.slice(2),
-  loadScopedPreset: () => Promise<GraphileConfig.Preset> = async () =>
-    (await import('graphile-scoped-introspection')).ScopedIntrospectionPreset
+export const runMultipassIntrospectionWorker = async (
+  args: readonly string[] = process.argv.slice(2)
 ): Promise<void> => {
   let databaseUrl = '';
   let caseName = 'unknown';
@@ -99,22 +96,14 @@ export const runScopedIntrospectionWorker = async (
       schemas: config.schemas,
       pubsub: false,
     });
-    const scopedPreset =
-      config.mode === 'scoped' ? await loadScopedPreset() : undefined;
     const pgService = service;
     successfulResult = await measureBenchmarkCase(
       caseName,
       async () =>
         makeSchema({
-          extends: [
-            graphileBuildPreset,
-            graphileBuildPgPreset,
-            ...(scopedPreset ? [scopedPreset] : []),
-          ],
+          extends: [graphileBuildPreset, graphileBuildPgPreset],
           pgServices: [pgService],
-          ...(scopedPreset
-            ? { gather: { pgScopedIntrospection: { main: true } } }
-            : {}),
+          gather: { pgMultipassIntrospection: config.mode === 'multipass' },
         }),
       async ({ schema, resolvedPreset }) => {
         const execution = await execute({
@@ -193,5 +182,5 @@ if (
   typeof module !== 'undefined' &&
   require.main === module
 ) {
-  void runScopedIntrospectionWorker();
+  void runMultipassIntrospectionWorker();
 }

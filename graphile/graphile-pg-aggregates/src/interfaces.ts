@@ -46,8 +46,6 @@ declare global {
     interface ScopeObjectFieldsField {
       isPgAggregateField?: boolean;
       isPgConnectionAggregateField?: boolean;
-      // TODO: remove this, it's redundant vs pgTypeResource?
-      pgFieldResource?: PgResource<any, any, any, any, any>;
     }
     interface ScopeInputObjectFieldsField {
       isPgConnectionFilterAggregatesField?: boolean;
