@@ -10,7 +10,8 @@ export interface CaptchaOptions {
   /**
    * The hostnames a token may come from, from `CAPTCHA_EXPECTED_HOSTNAMES` as
    * a comma-separated list. An entry covers itself and its subdomains. While
-   * the list is empty the server accepts a token from any hostname.
+   * the list is empty the server accepts a token from any hostname. A list
+   * that holds anything but a non-empty string refuses every token.
    */
   expectedHostnames?: string[];
 }
