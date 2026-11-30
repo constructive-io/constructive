@@ -49,9 +49,10 @@ export interface Bm25AdapterOptions {
 
   /**
    * External BM25 index store, keyed by "schemaName.tableName.columnName".
-   * If not provided, the adapter reads the indexes that Bm25CodecPlugin found
-   * in the current build's introspection (`build.input.pgBm25Indexes`), or
-   * else the build object's `pgBm25IndexStore`.
+   * If not provided, the adapter uses a non-empty `pgBm25IndexStore` set on
+   * the build object by a build hook, and otherwise the indexes that
+   * Bm25CodecPlugin found in the current build's introspection
+   * (`build.input.pgBm25Indexes`).
    */
   bm25IndexStore?: ReadonlyMap<string, Bm25IndexInfo>;
 }
@@ -66,13 +67,14 @@ export function createBm25Adapter(
     serviceName: string,
   ): ReadonlyMap<string, Bm25IndexInfo> | undefined {
     if (bm25IndexStore) return bm25IndexStore;
+    // A build hook may provide its own store; it takes precedence, as before
+    const buildStore = build.pgBm25IndexStore as ReadonlyMap<string, Bm25IndexInfo> | undefined;
+    if (buildStore && buildStore.size > 0) return buildStore;
     // Indexes from this build's own introspection, set by Bm25CodecPlugin
     const indexesByService = build.input?.pgBm25Indexes as
       | ReadonlyMap<string, ReadonlyMap<string, Bm25IndexInfo>>
       | undefined;
-    if (indexesByService) return indexesByService.get(serviceName);
-    // Without Bm25CodecPlugin, a build hook may provide build.pgBm25IndexStore
-    return build.pgBm25IndexStore as ReadonlyMap<string, Bm25IndexInfo> | undefined;
+    return indexesByService?.get(serviceName);
   }
 
   function getBm25IndexForAttribute(
