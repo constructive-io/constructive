@@ -16,6 +16,7 @@ import { getPgPool } from 'pg-cache';
 import type { Duplex } from 'stream';
 
 import { createAgenticRouter } from './agentic';
+import { challengePage, challengeScript } from './captcha/challenge-page';
 import { closeDebugDatabasePools } from './diagnostics/debug-db-snapshot';
 import type { DebugSamplerHandle } from './diagnostics/debug-sampler';
 import { startDebugSampler } from './diagnostics/debug-sampler';
@@ -174,6 +175,11 @@ class Server {
     app.use(corsForRoutedApi);
     app.use(api);
     app.use(corsForRoutedApi);
+    // The page the desktop app opens to solve the bot check. It sits after
+    // routing, which resolves the realm the host belongs to, and before
+    // authentication, because its user has no account yet.
+    app.get('/captcha', challengePage);
+    app.get('/captcha.js', challengeScript);
     app.use((req, res, next) => isWebSocketUpgrade(req) ? next() : authenticate(req, res, next));
     app.use(createContextMiddleware({
       pg: effectiveOpts.pg,

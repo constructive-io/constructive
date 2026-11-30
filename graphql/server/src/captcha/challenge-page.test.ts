@@ -1,0 +1,287 @@
+/**
+ * The challenge page through the real server, as the desktop app gets it.
+ *
+ * The server's route cache holds the API each host resolves to, so a test
+ * seeds that cache and no database is reached. The pg port refuses every
+ * connection, so a request that tried the database would fail loudly.
+ *
+ * The page's script runs here with a stand-in for the browser, so what is
+ * tested is the text the server sends.
+ */
+import { runInNewContext } from 'node:vm';
+
+import { svcCache } from '@pgpmjs/server-utils';
+import type { Express } from 'express';
+import request from 'supertest';
+
+import { Server } from '../server';
+
+const REALM_ON = 'app.test.constructive.io';
+const REALM_OFF = 'off.test.constructive.io';
+const DATABASE_ID = '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9';
+const SITE_KEY = 'site-key-of-the-realm';
+const TOKEN = 'a-token+with/chars=';
+const TURNSTILE_API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+/**
+ * The policy the plan names, directive for directive. It is written out here
+ * and not imported, so a change to the server's copy fails this file.
+ */
+const CSP =
+  "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; " +
+  'frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; ' +
+  "style-src 'self'; frame-ancestors 'none'";
+
+type AuthSettings = { enableCaptcha?: boolean; captchaSiteKey?: string | null };
+
+let app: Express;
+
+/** Routes a host to a realm with the given auth settings. */
+const route = (host: string, authSettings: AuthSettings): void => {
+  svcCache.set(host, { apiId: 'app-api', databaseId: DATABASE_ID, isPublic: true, authSettings } as never);
+};
+
+const get = (path: string, host = REALM_ON) => request(app).get(path).set('Host', host);
+
+type Turnstile = { render: jest.Mock; reset: jest.Mock };
+
+const fakeTurnstile = (): Turnstile => {
+  const turnstile = { render: jest.fn(), reset: jest.fn() };
+  turnstile.render.mockReturnValue('widget-id');
+  return turnstile;
+};
+
+/** What the script did to the stand-in page and browser. */
+type ScriptEffects = {
+  turnstile: Turnstile;
+  navigatedTo: string[];
+  notice: { hidden: boolean; textContent: string };
+  widgetOptions: () => Record<string, (...args: unknown[]) => void>;
+};
+
+/** Runs the served script against a stand-in page and browser. `turnstile` is null when its script did not load. */
+const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()): ScriptEffects => {
+  const navigatedTo: string[] = [];
+  const notice = { hidden: true, textContent: '' };
+  const elements: Record<string, object> = {
+    captcha: { getAttribute: (name: string) => (name === 'data-sitekey' ? SITE_KEY : null) },
+    notice
+  };
+  const window: Record<string, unknown> = {
+    location: {
+      set href(url: string) {
+        navigatedTo.push(url);
+      }
+    }
+  };
+  if (turnstile) window.turnstile = turnstile;
+  runInNewContext(script, {
+    document: { getElementById: (id: string) => elements[id] },
+    window,
+    setTimeout
+  });
+  return {
+    turnstile: turnstile ?? fakeTurnstile(),
+    navigatedTo,
+    notice,
+    widgetOptions: () => turnstile.render.mock.calls[0][1]
+  };
+};
+
+describe('the challenge page', () => {
+  let server: Server;
+  const saved = { secret: process.env.CAPTCHA_SECRET_KEY, oldSecret: process.env.RECAPTCHA_SECRET_KEY };
+
+  beforeAll(() => {
+    process.env.CAPTCHA_SECRET_KEY = 'secret-must-stay-on-the-server';
+    process.env.RECAPTCHA_SECRET_KEY = 'old-secret-must-stay-on-the-server';
+  });
+
+  afterAll(() => {
+    for (const [name, value] of Object.entries({ CAPTCHA_SECRET_KEY: saved.secret, RECAPTCHA_SECRET_KEY: saved.oldSecret })) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
+  beforeEach(() => {
+    server = new Server({ pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' } });
+    app = (server as unknown as { app: Express }).app;
+    route(REALM_ON, { enableCaptcha: true, captchaSiteKey: SITE_KEY });
+  });
+
+  afterEach(async () => {
+    await server.close();
+    svcCache.clear();
+  });
+
+  it('answers 200 with HTML that carries the site key of the realm the host resolved to', async () => {
+    route('other.test.constructive.io', { enableCaptcha: true, captchaSiteKey: 'site-key-of-the-other-realm' });
+
+    const res = await get('/captcha');
+    const other = await get('/captcha', 'other.test.constructive.io');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/html/);
+    expect(res.text).toContain(`data-sitekey="${SITE_KEY}"`);
+    expect(res.text).not.toContain('site-key-of-the-other-realm');
+    expect(other.text).toContain('data-sitekey="site-key-of-the-other-realm"');
+    expect(other.text).not.toContain(SITE_KEY);
+  });
+
+  it.each([
+    ['the page', '/captcha'],
+    ['the script', '/captcha.js']
+  ])('sends on %s the policy the plan names, exactly', async (_what, path) => {
+    const res = await get(path);
+
+    expect(res.headers['content-security-policy']).toBe(CSP);
+  });
+
+  it.each([
+    ['the page', '/captcha'],
+    ['the script', '/captcha.js']
+  ])('lets no cache store %s and lets it name no referrer', async (_what, path) => {
+    const res = await get(path);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['referrer-policy']).toBe('no-referrer');
+  });
+
+  it('loads Turnstile and its own script, and has nothing inline that the policy blocks', async () => {
+    const res = await get('/captcha');
+
+    const sources = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((match) => /\bsrc="([^"]*)"/.exec(match[1])?.[1]);
+    expect(sources).toEqual([TURNSTILE_API, '/captcha.js']);
+    expect(res.text).not.toMatch(/<style\b|\sstyle="|<iframe\b|\son[a-z]+="/i);
+  });
+
+  it('loads the Turnstile script from the one host the policy names', async () => {
+    const res = await get('/captcha');
+
+    const hosts = [...res.text.matchAll(/\bsrc="(https?:\/\/[^"/]+)/g)].map((match) => match[1]);
+    expect(hosts).toEqual(['https://challenges.cloudflare.com']);
+  });
+
+  it.each([
+    ['the page', '/captcha'],
+    ['the script', '/captcha.js']
+  ])('holds no secret on %s', async (_what, path) => {
+    const res = await get(path);
+
+    expect(res.text).not.toContain('secret-must-stay-on-the-server');
+    expect(res.text).not.toContain('old-secret-must-stay-on-the-server');
+  });
+
+  it('escapes a site key that would otherwise end its attribute', async () => {
+    route(REALM_ON, { enableCaptcha: true, captchaSiteKey: 'k"><script>alert(1)</script>' });
+
+    const res = await get('/captcha');
+
+    expect(res.text).toContain('data-sitekey="k&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"');
+    expect(res.text).not.toContain('<script>alert(1)');
+  });
+
+  it('answers 200 with JavaScript on /captcha.js', async () => {
+    const res = await get('/captcha.js');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/javascript/);
+    expect(res.text).toContain('turnstile.render');
+  });
+
+  describe.each([
+    ['the check off', { enableCaptcha: false, captchaSiteKey: SITE_KEY }],
+    ['the check on and no site key', { enableCaptcha: true }],
+    ['the check on and a blank site key', { enableCaptcha: true, captchaSiteKey: '   ' }]
+  ])('on a realm with %s', (_what, authSettings) => {
+    beforeEach(() => {
+      route(REALM_OFF, authSettings);
+    });
+
+    it.each([
+      ['the page', '/captcha'],
+      ['the script', '/captcha.js']
+    ])('answers 404 on %s, uncached, with no site key and no page policy', async (_what, path) => {
+      const res = await get(path, REALM_OFF);
+
+      expect(res.status).toBe(404);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).not.toContain(SITE_KEY);
+      expect(res.headers['content-security-policy']).toBeUndefined();
+      expect(res.headers['referrer-policy']).toBeUndefined();
+    });
+  });
+
+  describe('its script', () => {
+    let script: string;
+
+    beforeEach(async () => {
+      script = (await get('/captcha.js')).text;
+    });
+
+    it('renders the widget with the site key of the page', () => {
+      const { turnstile, navigatedTo } = runScript(script);
+
+      expect(turnstile.render).toHaveBeenCalledTimes(1);
+      const [mount, options] = turnstile.render.mock.calls[0];
+      expect(mount.getAttribute('data-sitekey')).toBe(SITE_KEY);
+      expect(options.sitekey).toBe(SITE_KEY);
+      expect(turnstile.reset).not.toHaveBeenCalled();
+      expect(navigatedTo).toEqual([]);
+    });
+
+    it('hands a solved token to the app as a URL, then resets the widget', () => {
+      const { turnstile, navigatedTo, widgetOptions } = runScript(script);
+
+      widgetOptions().callback(TOKEN);
+
+      expect(navigatedTo).toEqual([`constructive://captcha?token=${encodeURIComponent(TOKEN)}`]);
+      expect(turnstile.reset).toHaveBeenCalledTimes(1);
+      expect(turnstile.reset).toHaveBeenCalledWith('widget-id');
+    });
+
+    it('hands back a second token after a second solve, because the widget was reset', () => {
+      const { navigatedTo, widgetOptions } = runScript(script);
+
+      widgetOptions().callback('first-token');
+      widgetOptions().callback('second-token');
+
+      expect(navigatedTo).toEqual([
+        'constructive://captcha?token=first-token',
+        'constructive://captcha?token=second-token'
+      ]);
+    });
+
+    it('shows a retry line, waits, and then resets the widget when the widget reports an error', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, navigatedTo, notice, widgetOptions } = runScript(script);
+
+        widgetOptions()['error-callback']('600010');
+
+        expect(notice.hidden).toBe(false);
+        expect(notice.textContent).not.toBe('');
+        expect(navigatedTo).toEqual([]);
+        expect(turnstile.reset).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(5000);
+
+        expect(turnstile.reset).toHaveBeenCalledTimes(1);
+        expect(turnstile.reset).toHaveBeenCalledWith('widget-id');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('shows a retry line and sends nothing when the Turnstile script did not load', () => {
+      const { turnstile, navigatedTo, notice } = runScript(script, null);
+
+      expect(turnstile.render).not.toHaveBeenCalled();
+      expect(notice.hidden).toBe(false);
+      expect(notice.textContent).not.toBe('');
+      expect(navigatedTo).toEqual([]);
+    });
+  });
+});
