@@ -40,12 +40,15 @@ describe('server query deadline', () => {
 
   it('applies it to the options every server pool is created from', async () => {
     delete process.env[ENV];
+    // No database needed: constructing the server opens its pool lazily and
+    // connects nothing.
     const server = new Server({ pg: { database: 'query_deadline_test' } });
     try {
       const { opts } = server as unknown as { opts: ConstructiveOptions };
       expect(opts.pg?.pool?.queryTimeoutMillis).toBe(DEFAULT_QUERY_TIMEOUT_MS);
     } finally {
-      await server.close();
+      // Also ends the pool the constructor opened (for the refusal recorder).
+      await server.close({ closeCaches: true });
     }
   });
 });

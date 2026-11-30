@@ -2,6 +2,11 @@ import type pg from 'pg';
 
 type QueryCallback = (err: Error | null, result?: unknown) => void;
 
+/** Node's largest timer delay; `setTimeout` treats anything longer as 1 ms. */
+const MAX_TIMER_DELAY = 2_147_483_647;
+/** What node-postgres rejects a query with when its own `query_timeout` passes. */
+const PG_LOCAL_READ_TIMEOUT = 'Query read timeout';
+
 /**
  * Bound how long each query on `client` may wait for PostgreSQL.
  *
@@ -19,7 +24,8 @@ type QueryCallback = (err: Error | null, result?: unknown) => void;
  * unanswered one. When this deadline passes, the socket is destroyed instead,
  * as pg-pool does when connecting takes too long: the unanswered query and
  * every query queued behind it fail at once, and the pool discards the client
- * when it is released.
+ * when it is released. A query that fails on the caller's own `query_timeout`
+ * closes its connection the same way.
  *
  * Submittable queries (cursors, streams, COPY) are left alone: they can
  * legitimately wait on whoever consumes them.
@@ -30,8 +36,14 @@ export const applyQueryDeadline = (
   onTimeout?: (error: Error) => void
 ): void => {
   if (!Number.isFinite(timeoutMillis) || timeoutMillis <= 0) return;
+  // Node fires a longer timer after 1 ms; a deadline that long means "practically never".
+  const delay = Math.min(timeoutMillis, MAX_TIMER_DELAY);
 
   const query = client.query as (...args: unknown[]) => unknown;
+  const destroy = (error: Error): void => {
+    (client as unknown as { connection: { stream: { destroy(error?: Error): void } } })
+      .connection.stream.destroy(error);
+  };
   const expire = (): void => {
     const error = Object.assign(
       new Error(
@@ -41,37 +53,48 @@ export const applyQueryDeadline = (
       { code: 'ETIMEDOUT' }
     );
     onTimeout?.(error);
-    (client as unknown as { connection: { stream: { destroy(error?: Error): void } } })
-      .connection.stream.destroy(error);
+    destroy(error);
   };
 
   function boundedQuery(this: pg.ClientBase, config: unknown, values?: unknown, callback?: unknown): unknown {
     if (config == null || typeof (config as { submit?: unknown }).submit === 'function') {
       return query.call(this, config, values, callback);
     }
-    const timer = setTimeout(expire, timeoutMillis);
+    const timer = setTimeout(expire, delay);
     // The open socket keeps the process alive while a query is pending; the
     // timer alone must not (a client may be unref()ed).
     timer.unref();
-    const settle = (): void => clearTimeout(timer);
+    const settle = (err?: unknown): void => {
+      clearTimeout(timer);
+      // A caller's own `query_timeout` fails the query but leaves it unanswered
+      // on the connection, exactly what this deadline exists to clear.
+      if (err instanceof Error && err.message === PG_LOCAL_READ_TIMEOUT) destroy(err);
+    };
     const settling = (cb: QueryCallback): QueryCallback => (err, result) => {
-      settle();
+      settle(err);
       cb(err, result);
     };
 
-    if (typeof values === 'function') {
-      return query.call(this, config, settling(values as QueryCallback));
+    let result: unknown;
+    try {
+      if (typeof values === 'function') {
+        return query.call(this, config, settling(values as QueryCallback));
+      }
+      if (typeof callback === 'function') {
+        return query.call(this, config, values, settling(callback as QueryCallback));
+      }
+      const ownCallback = (config as { callback?: unknown }).callback;
+      if (typeof ownCallback === 'function') {
+        return query.call(this, { ...(config as object), callback: settling(ownCallback as QueryCallback) }, values);
+      }
+      result = query.call(this, config, values);
+    } catch (error) {
+      // Nothing was sent; the timer must not outlive this call.
+      settle();
+      throw error;
     }
-    if (typeof callback === 'function') {
-      return query.call(this, config, values, settling(callback as QueryCallback));
-    }
-    const ownCallback = (config as { callback?: unknown }).callback;
-    if (typeof ownCallback === 'function') {
-      return query.call(this, { ...(config as object), callback: settling(ownCallback as QueryCallback) }, values);
-    }
-    const result = query.call(this, config, values);
     if (result && typeof (result as Promise<unknown>).then === 'function') {
-      (result as Promise<unknown>).then(settle, settle);
+      (result as Promise<unknown>).then(() => settle(), settle);
     } else {
       // No way to observe completion: never risk closing a healthy connection.
       settle();

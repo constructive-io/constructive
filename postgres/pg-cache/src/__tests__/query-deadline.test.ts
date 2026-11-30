@@ -176,6 +176,50 @@ describe('query deadline', () => {
     expect(fake.state.closed).toBe(0);
   });
 
+  it('closes the connection when the caller\'s own query_timeout fails a query', async () => {
+    fake = await startFakePostgres();
+    pool = poolFor(fake.port, 5000);
+    const client = await pool.connect();
+
+    // node-postgres fails the query here but would keep the unanswered query
+    // pending on the connection.
+    const config = { text: 'SELECT 1', query_timeout: 100 } as pg.QueryConfig;
+    await expect(within(client.query(config), 3000)).rejects.toThrow('Query read timeout');
+    await waitFor(() => fake.state.closed === 1);
+
+    client.release();
+    expect(pool.totalCount).toBe(0);
+  });
+
+  it('leaves no timer behind when node-postgres rejects a query synchronously', async () => {
+    fake = await startFakePostgres();
+    fake.state.answering = true;
+    pool = poolFor(fake.port, 200);
+    const client = await pool.connect();
+
+    const invalid = { text: 'SELECT 1', callback: 'not a function' } as unknown as pg.QueryConfig;
+    expect(() => client.query(invalid)).toThrow(TypeError);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    await expect(within(client.query('SELECT 2'), 3000)).resolves.toMatchObject({ command: 'SELECT' });
+    expect(fake.state.closed).toBe(0);
+    client.release();
+  });
+
+  it('treats a deadline beyond Node\'s timer range as the longest one', async () => {
+    fake = await startFakePostgres(100);
+    fake.state.answering = true;
+    // setTimeout would fire this after 1 ms and close a healthy connection.
+    pool = poolFor(fake.port, 3_000_000_000);
+    const client = await pool.connect();
+
+    await expect(within(client.query('SELECT 1'), 3000)).resolves.toMatchObject({ command: 'SELECT' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await expect(within(client.query('SELECT 2'), 3000)).resolves.toMatchObject({ command: 'SELECT' });
+    expect(fake.state.closed).toBe(0);
+    client.release();
+  });
+
   it('never closes a connection without a deadline', async () => {
     await withEnv({ PG_POOL_QUERY_TIMEOUT_MS: undefined }, async () => {
       fake = await startFakePostgres();

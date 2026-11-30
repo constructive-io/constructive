@@ -17,6 +17,7 @@
 import { getEnvOptions } from '@constructive-io/graphql-env';
 import net from 'net';
 import path from 'path';
+import type { PgTestClient } from 'pgsql-test/test-client';
 import type supertest from 'supertest';
 
 import { getConnections, seed } from '../src';
@@ -69,6 +70,8 @@ const startProxy = async (target: { host: string; port: number }) => {
 
 describe('a database connection that goes silent', () => {
   let proxy: Awaited<ReturnType<typeof startProxy>>;
+  let pg: PgTestClient;
+  let db: PgTestClient;
   let request: supertest.Agent;
   let teardown: () => Promise<void>;
 
@@ -84,7 +87,7 @@ describe('a database connection that goes silent', () => {
     // The database the test clients connect to, resolved as they resolve it.
     const { host = 'localhost', port = 5432 } = getEnvOptions().pg ?? {};
     proxy = await startProxy({ host, port: Number(port) });
-    ({ request, teardown } = await getConnections(
+    ({ pg, db, request, teardown } = await getConnections(
       {
         schemas: ['simple-pets-public', 'simple-pets-pets-public'],
         authRole: 'anonymous',
@@ -115,6 +118,14 @@ describe('a database connection that goes silent', () => {
     ));
   });
 
+  beforeEach(async () => {
+    await pg.beforeEach();
+    await db.beforeEach();
+  });
+  afterEach(async () => {
+    await db.afterEach();
+    await pg.afterEach();
+  });
   afterAll(async () => {
     await teardown?.();
     await proxy?.close();
@@ -129,6 +140,7 @@ describe('a database connection that goes silent', () => {
     // Every connection the server holds now swallows its queries. Each
     // request must still be answered: a request can only wait out the deadline
     // on the connections it is handed, and each one it spends is discarded.
+    // Until then the answer is a refusal the client is told to retry.
     const started = Date.now();
     let attempts = 0;
     for (;;) {
@@ -137,6 +149,9 @@ describe('a database connection that goes silent', () => {
       const response = await probe();
       expect(Date.now() - attemptStarted).toBeLessThan(QUERY_TIMEOUT_MS * 6);
       if (served(response)) break;
+      expect(response.status).toBe(503);
+      expect(response.headers['retry-after']).toBeDefined();
+      expect(response.body.errors?.[0]?.extensions?.code).toBe('SERVICE_UNAVAILABLE');
       expect(attempts).toBeLessThan(8);
     }
     expect(Date.now() - started).toBeLessThan(30000);
