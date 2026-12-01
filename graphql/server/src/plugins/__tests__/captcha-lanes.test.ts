@@ -419,7 +419,9 @@ describe('the captcha gate', () => {
         ['launchql.dev', ['launchql.dev']],
         ['x.auth.launchql.dev', ['auth.launchql.dev']],
         ['app.constructive.sh', ['launchql.dev', 'constructive.sh']],
-        ['AUTH.LaunchQL.dev', ['launchql.dev']]
+        ['AUTH.LaunchQL.dev', ['launchql.dev']],
+        ['my-app-1.launchql.dev', ['my-app-1.launchql.dev']],
+        ['localhost', ['localhost']]
       ])('accepts a token the verifier reports from %s when the list is %j', async (hostname, list) => {
         expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'accepted' });
       });
@@ -428,25 +430,11 @@ describe('the captcha gate', () => {
         ['example.com', ['launchql.dev']],
         ['evillaunchql.dev', ['launchql.dev']],
         ['launchql.dev.attacker.example', ['launchql.dev']],
-        ['launchql.dev', ['auth.launchql.dev']]
+        ['launchql.dev', ['auth.launchql.dev']],
+        ['auth.launchql.dev.', ['launchql.dev']],
+        ['launchql.dev.', ['launchql.dev']]
       ])('refuses a token the verifier reports from %s when the list is %j', async (hostname, list) => {
         expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'refused', reason: 'hostname', detail: hostname });
-      });
-
-      it.each([
-        ['auth.launchql.dev.', ['launchql.dev']],
-        ['launchql.dev.', ['launchql.dev']],
-        ['auth.launchql.dev', ['launchql.dev.']],
-        ['launchql.dev', ['launchql.dev.']]
-      ])('refuses %s when the list is %j, because the rule compares names as written', async (hostname, list) => {
-        expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'refused', reason: 'hostname', detail: hostname });
-      });
-
-      it.each([
-        ['launchql.dev.', ['launchql.dev.']],
-        ['auth.launchql.dev.', ['launchql.dev.']]
-      ])('accepts %s when the list is %j, the same trailing dot on both sides', async (hostname, list) => {
-        expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'accepted' });
       });
 
       it('accepts a token from any host when the list is empty, which means no hostname rule by design', async () => {
@@ -456,9 +444,28 @@ describe('the captcha gate', () => {
       it.each([
         ['is empty', ['launchql.dev', '']],
         ['is blank', ['launchql.dev', ' ']],
-        ['is not a string', ['launchql.dev', 42]]
-      ])('refuses a token from a host an entry covers when another entry %s', async (_case, expectedHostnames) => {
+        ['is not a string', ['launchql.dev', 42]],
+        ['has a leading dot', ['.launchql.dev']],
+        ['has a trailing dot', ['launchql.dev.']],
+        ['is a bare wildcard', ['*.']],
+        ['has a wildcard prefix', ['*.launchql.dev']],
+        ['includes a port', ['launchql.dev:443']],
+        ['includes a scheme', ['https://launchql.dev']],
+        ['includes a path', ['launchql.dev/login']],
+        ['is joined by semicolons', ['launchql.dev;constructive.sh']],
+        ['contains consecutive dots', ['launchql..dev']],
+        ['starts a label with a hyphen', ['-launchql.dev']],
+        ['ends a label with a hyphen', ['launchql-.dev']],
+        ['contains spaces', ['launchql.dev constructive.sh']]
+      ])('refuses a token with hostname-list when an entry %s', async (_case, expectedHostnames) => {
         expect(await reportedFrom('auth.launchql.dev', expectedHostnames)).toEqual({
+          outcome: 'refused',
+          reason: 'hostname-list'
+        });
+      });
+
+      it('refuses even a matching trailing-dot hostname when the entry has a trailing dot', async () => {
+        expect(await reportedFrom('launchql.dev.', ['launchql.dev.'])).toEqual({
           outcome: 'refused',
           reason: 'hostname-list'
         });

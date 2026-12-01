@@ -24,7 +24,14 @@ export type CaptchaVerdict =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-const isHostname = (entry: unknown): entry is string => typeof entry === 'string' && entry.trim() !== '';
+const HOSTNAME_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+
+const isHostname = (entry: unknown): entry is string => {
+  if (typeof entry !== 'string') return false;
+  const trimmed = entry.trim();
+  return trimmed.length > 0 && trimmed.length <= 253 && HOSTNAME_PATTERN.test(trimmed);
+};
 
 /**
  * An entry covers itself and its subdomains, because that is the rule
