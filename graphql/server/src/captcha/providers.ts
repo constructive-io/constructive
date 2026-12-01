@@ -69,6 +69,7 @@ export const verifyCaptchaToken = async (token: string, settings?: CaptchaOption
     res = await fetch(TURNSTILE_SITEVERIFY_URL, {
       method: 'POST',
       body: new URLSearchParams({ secret: secretKey, response: token }),
+      redirect: 'manual',
       signal
     });
   } catch {

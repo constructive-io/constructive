@@ -45,6 +45,8 @@ import type { Request, Response as ExpressResponse } from 'express';
 import { readFileSync } from 'fs';
 import type { GraphileConfig } from 'graphile-config';
 import { DocumentNode, ExecutionResult, Kind, ObjectTypeDefinitionNode, parse } from 'graphql';
+import http from 'http';
+import type { AddressInfo } from 'net';
 import { join } from 'path';
 
 import { verifyCaptchaToken } from '../../captcha/providers';
@@ -156,8 +158,9 @@ const gateBuiltFor = async (options: ConstructiveOptions): Promise<GraphileConfi
 };
 
 describe('the captcha gate', () => {
+  const realFetch = globalThis.fetch;
   let outbound: Outbound[];
-  let siteverify: (token: string | null) => Promise<Response>;
+  let siteverify: (token: string | null, init?: RequestInit) => Promise<Response>;
   let withSecret: GraphileConfig.Plugin;
   let withoutSecret: GraphileConfig.Plugin;
   let expectingLaunchql: GraphileConfig.Plugin;
@@ -174,7 +177,7 @@ describe('the captcha gate', () => {
       const params = new URLSearchParams(String(init?.body));
       outbound.push({ url, secret: params.get('secret'), response: params.get('response') });
       if (url !== SITEVERIFY_URL) throw new Error(`unexpected outbound request to ${url}`);
-      return siteverify(params.get('response'));
+      return siteverify(params.get('response'), init);
     });
 
     withSecret = await gateBuiltFor({ captcha: { secretKey: SECRET } });
@@ -319,6 +322,34 @@ describe('the captcha gate', () => {
       siteverify = async () => new Response('upstream unavailable', { status: 503 });
 
       expect(await check()).toEqual({ outcome: 'refused', reason: 'unreachable', detail: 'HTTP 503' });
+    });
+
+    it('refuses a redirect without following it to the target', async () => {
+      let targetRequests = 0;
+      const target = http.createServer((_req, res) => {
+        targetRequests += 1;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ success: true, hostname: 'example.com' }));
+      });
+      await new Promise<void>((resolve) => target.listen(0, '127.0.0.1', resolve));
+      const targetPort = (target.address() as AddressInfo).port;
+
+      const stub = http.createServer((_req, res) => {
+        res.writeHead(307, { location: `http://127.0.0.1:${targetPort}/sink` });
+        res.end();
+      });
+      await new Promise<void>((resolve) => stub.listen(0, '127.0.0.1', resolve));
+      const stubPort = (stub.address() as AddressInfo).port;
+
+      try {
+        siteverify = (_token, init) => realFetch(`http://127.0.0.1:${stubPort}/siteverify`, init);
+
+        expect(await check()).toEqual({ outcome: 'refused', reason: 'unreachable', detail: 'HTTP 307' });
+        expect(targetRequests).toBe(0);
+      } finally {
+        await new Promise<void>((resolve) => stub.close(() => resolve()));
+        await new Promise<void>((resolve) => target.close(() => resolve()));
+      }
     });
 
     it.each([
