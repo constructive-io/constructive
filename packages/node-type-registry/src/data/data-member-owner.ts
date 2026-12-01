@@ -5,7 +5,7 @@ export const DataMemberOwner: NodeTypeDefinition = {
   slug: 'data_member_owner',
   category: 'data',
   display_name: 'Member Owner',
-  description: 'Adds owner_id and entity_id columns with a compound AuthzMemberOwner policy. The actor must own the row (owner_id = current_user_id()) AND be a member of the entity (entity_id in SPRT). Use for private data within an entity scope — e.g., personal chat threads that belong to the company but only the author can see.',
+  description: 'Adds owner_id and entity_id columns with a compound AuthzMemberOwner policy. The current user must own the row and be a member of the entity it belongs to. Use for private data within an entity scope — e.g., personal chat threads that belong to the company but only the author can see.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -38,11 +38,11 @@ export const DataMemberOwner: NodeTypeDefinition = {
       },
       entity_type: {
         type: 'string',
-        description: "Scope name for SPRT resolution (e.g. 'org', 'room'). Resolved to a membership type via the database's membership_types_module. This is the authoring form — use it instead of membership_type."
+        description: "Membership scope (e.g. 'org', 'room'). Resolved to a membership type via the database's membership_types_module. This is the authoring form — use it instead of membership_type."
       },
       membership_type: {
         type: 'integer',
-        description: 'Resolved membership type for SPRT resolution. Internal: prefer entity_type. Cannot be combined with entity_type.',
+        description: 'Membership type resolved from the scope. Internal: prefer entity_type. Cannot be combined with entity_type.',
         default: null
       }
     }

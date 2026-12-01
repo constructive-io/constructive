@@ -127,7 +127,7 @@ export interface DataBulkParams {
   /* Enable bulk delete (+bulkDelete) */
   delete?: boolean;
 }
-/** Per-row required permissions. A profile compiles a person to bits so no policy joins a profiles table; this compiles a row to bits so no policy joins a grant table either — the row carries the mask an actor must hold, and an AuthzEntityMembership policy with mask_column checks it as one bitwise subset test against the SPRT. The mask only narrows: it takes access away from someone membership already lets in, and never grants access to a non-member. Zero requires nothing, which is what an unclassified row defaults to. In direct mode the writer sets the mask and the subset guard bounds it to bits the writer holds; in derived mode it is copied from a mapping row (classification -> mask) by generated triggers, so authors edit one classification instead of every document. */
+/** Per-row required permissions. A profile compiles a person to bits so no policy joins a profiles table; this compiles a row to bits so no policy joins a grant table either — the row stores which permissions are required, and an AuthzEntityMembership policy with mask_column checks that the user has all of them. The mask only narrows: it takes access away from someone membership already lets in, and never grants access to a non-member. Zero requires nothing, which is what an unclassified row defaults to. In direct mode the writer sets the mask and the subset guard bounds it to bits the writer holds; in derived mode it is copied from a mapping row (classification -> mask) by generated triggers, so authors edit one classification instead of every document. */
 export interface DataCapabilitiesParams {
   /* Name of the bit(n) mask column to create on this table. */
   field?: string;
@@ -377,7 +377,7 @@ export interface DataLockParams {
   /* Optional interval (e.g. "24 hours"); in step_up mode the guard only fires for rows older than this, so freshly created rows stay easy to clean up. Empty guards rows of any age. */
   min_age?: string;
 }
-/** Adds owner_id and entity_id columns with a compound AuthzMemberOwner policy. The actor must own the row (owner_id = current_user_id()) AND be a member of the entity (entity_id in SPRT). Use for private data within an entity scope — e.g., personal chat threads that belong to the company but only the author can see. */
+/** Adds owner_id and entity_id columns with a compound AuthzMemberOwner policy. The current user must own the row and be a member of the entity it belongs to. Use for private data within an entity scope — e.g., personal chat threads that belong to the company but only the author can see. */
 export interface DataMemberOwnerParams {
   /* Column name for the owner reference */
   owner_field_name?: string;
@@ -389,9 +389,9 @@ export interface DataMemberOwnerParams {
   include_user_fk?: boolean;
   /* If true, creates B-tree indexes on the owner and entity columns */
   create_index?: boolean;
-  /* Scope name for SPRT resolution (e.g. 'org', 'room'). Resolved to a membership type via the database's membership_types_module. This is the authoring form — use it instead of membership_type. */
+  /* Membership scope (e.g. 'org', 'room'). Resolved to a membership type via the database's membership_types_module. This is the authoring form — use it instead of membership_type. */
   entity_type?: string;
-  /* Resolved membership type for SPRT resolution. Internal: prefer entity_type. Cannot be combined with entity_type. */
+  /* Membership type resolved from the scope. Internal: prefer entity_type. Cannot be combined with entity_type. */
   membership_type?: number;
 }
 /** Restricts which user can modify specific columns in shared objects. Creates an AFTER UPDATE trigger that throws OWNED_PROPS when a non-owner tries to change protected fields. References fields by name in data jsonb. */
@@ -1245,14 +1245,14 @@ export interface AuthzAppMemberOwnerParams {
   is_admin?: boolean;
   /* If true, require is_owner flag */
   is_owner?: boolean;
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
   /* The width the mask is padded to; by default the length of the mask. */
   bitlen?: number;
 }
-/** App-level membership check (hardcoded membership_type=1). Verifies the user has app membership (optionally with specific capability) without binding to any entity from the row. Uses EXISTS subquery against SPRT table. For entity-scoped checks (org, channel, etc.), use AuthzEntityMembership instead. */
+/** Checks whether the user is a member of the app and, if required, has specific permissions. For membership in the org, channel, or other entity named on the row, use AuthzEntityMembership instead. */
 export interface AuthzAppMembershipParams {
   /* Achievement level names to require (kind=level catalog rows, merged into the same mask) */
   levels?: string[];
@@ -1262,7 +1262,7 @@ export interface AuthzAppMembershipParams {
   is_admin?: boolean;
   /* If true, require is_owner flag */
   is_owner?: boolean;
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
@@ -1332,11 +1332,11 @@ export interface AuthzDirectOwnerAnyParams {
   /* Array of column names to check for ownership */
   entity_fields: string[];
 }
-/** Membership check scoped by a field on the row through the SPRT table. Verifies user has membership in the entity referenced by the row. */
+/** Checks whether the user is a member of the entity referenced by a field on the row. */
 export interface AuthzEntityMembershipParams {
   /* Column name referencing the entity (e.g., entity_id, org_id) */
   entity_field: string;
-  /* SPRT column to select for the entity match */
+  /* Member list column to use for the entity match */
   sel_field?: string;
   /* The team kind: 2=org, 3+=dynamic entity types. */
   membership_type?: number;
@@ -1346,7 +1346,7 @@ export interface AuthzEntityMembershipParams {
   levels?: string[];
   /* Capability names of any kind (capability, level, ...) merged into the same mask */
   capabilities?: string[];
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. Narrows access row by row without joining a grant table; a zero mask requires nothing. Composes with capability/capabilities — both are ANDed. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. Narrows access row by row without joining a grant table; a zero mask requires nothing. Composes with capability/capabilities — both are ANDed. */
   mask_column?: string;
   /* If true, require is_admin flag */
   is_admin?: boolean;
@@ -1399,7 +1399,7 @@ export interface AuthzMemberOwnerParams {
   owner_field: string;
   /* Column name referencing the entity (e.g., entity_id) */
   entity_field: string;
-  /* SPRT column to select for the entity match */
+  /* Member list column to use for the entity match */
   sel_field?: string;
   /* The team kind: 2=org, 3+=dynamic entity types. */
   membership_type?: number;
@@ -1413,7 +1413,7 @@ export interface AuthzMemberOwnerParams {
   is_admin?: boolean;
   /* If true, require is_owner flag */
   is_owner?: boolean;
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
   /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
   sprt_schema?: string;
@@ -1424,7 +1424,7 @@ export interface AuthzMemberOwnerParams {
   /* The width the mask is padded to; by default the length of the mask. */
   bitlen?: number;
 }
-/** Restrictive policy that blocks read-only members from mutations. Checks actor_id + is_read_only IS NOT TRUE on the SPRT. Designed to run as a restrictive counterpart after a permissive AuthzEntityMembership policy has already verified membership. */
+/** Blocks changes by users marked read-only in the member list. Pair it with AuthzEntityMembership to check that the user is a member in the first place. */
 export interface AuthzNotReadOnlyParams {
   /* Column name referencing the entity (e.g., entity_id, org_id) */
   entity_field: string;
@@ -1448,7 +1448,7 @@ export interface AuthzOrgHierarchyParams {
   /* Optional max depth to limit visibility */
   max_depth?: number;
 }
-/** Peer visibility through shared entity membership. Authorizes access to user-owned rows when the owner and current user are both members of the same entity. Self-joins the SPRT table to find peers. */
+/** Peer visibility through shared entity membership. Authorizes access to user-owned rows when the owner and current user are both members of the same entity. */
 export interface AuthzPeerOwnershipParams {
   /* Column name on protected table referencing the owning user (e.g., owner_id) */
   owner_field: string;
@@ -1464,7 +1464,7 @@ export interface AuthzPeerOwnershipParams {
   is_admin?: boolean;
   /* If true, require is_owner flag on current user membership */
   is_owner?: boolean;
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
   /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
   sprt_schema?: string;
@@ -1484,13 +1484,13 @@ export interface AuthzPublishableParams {
   /* Require published_at to be non-null and <= now() */
   require_published_at?: boolean;
 }
-/** JOIN-based membership verification through related tables. Joins SPRT table with another table to verify membership. */
+/** Checks whether the user is a member of the entity referenced by a related row. */
 export interface AuthzRelatedEntityMembershipParams {
   /* Column name on protected table referencing the join table */
   entity_field: string;
-  /* SPRT column to select for the entity match */
+  /* Member list column to use for the entity match */
   sel_field?: string;
-  /* SPRT column to join on with the related table */
+  /* Member list column to match to the related table */
   sprt_join_field?: string;
   /* The team kind: 2=org, 3+=dynamic entity types. */
   membership_type?: number;
@@ -1504,7 +1504,7 @@ export interface AuthzRelatedEntityMembershipParams {
   obj_table?: string;
   /* UUID of field on join table (alternative to obj_field) */
   obj_field_id?: string;
-  /* Field name on join table to match against SPRT entity_id */
+  /* Column on the related table to match to the entity ID in the member list */
   obj_field?: string;
   /* Achievement level names to require (kind=level catalog rows, merged into the same mask) */
   levels?: string[];
@@ -1516,7 +1516,7 @@ export interface AuthzRelatedEntityMembershipParams {
   is_owner?: boolean;
   /* Select sel_field from the related row instead of the team id; the platform's own related policies set it with sel_field "id". */
   sel_obj?: boolean;
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
   /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
   sprt_schema?: string;
@@ -1542,15 +1542,15 @@ export interface AuthzRelatedMemberListParams {
   /* PK column in protected table */
   this_object_key: string;
 }
-/** Compound policy: the row must be owned by the current user (owner_field = current_user_id) AND the row must belong to a related entity the current user is a member of (SPRT joined through the related table, as in AuthzRelatedEntityMembership). Related-entity analog of AuthzMemberOwner — authorship never survives losing membership. */
+/** Allows access only when the current user owns the row and belongs to the entity referenced by a related row. If the user loses membership, owning the row no longer gives them access. */
 export interface AuthzRelatedMemberOwnerParams {
   /* Column name containing the owner user ID (e.g., actor_id) */
   owner_field: string;
   /* Column name on protected table referencing the join table */
   entity_field: string;
-  /* SPRT column to select for the entity match */
+  /* Member list column to use for the entity match */
   sel_field?: string;
-  /* SPRT column to join on with the related table */
+  /* Member list column to match to the related table */
   sprt_join_field?: string;
   /* The team kind: 2=org, 3+=dynamic entity types. */
   membership_type?: number;
@@ -1564,7 +1564,7 @@ export interface AuthzRelatedMemberOwnerParams {
   obj_table?: string;
   /* UUID of field on join table (alternative to obj_field) */
   obj_field_id?: string;
-  /* Field name on join table to match against SPRT entity_id */
+  /* Column on the related table to match to the entity ID in the member list */
   obj_field?: string;
   /* Achievement level names to require (kind=level catalog rows, merged into the same mask) */
   levels?: string[];
@@ -1576,7 +1576,7 @@ export interface AuthzRelatedMemberOwnerParams {
   is_owner?: boolean;
   /* Select sel_field from the related row instead of the team id; the platform's own related policies set it with sel_field "id". */
   sel_obj?: boolean;
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
   /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
   sprt_schema?: string;
@@ -1587,7 +1587,7 @@ export interface AuthzRelatedMemberOwnerParams {
   /* The width the mask is padded to; by default the length of the mask. */
   bitlen?: number;
 }
-/** Peer visibility through shared entity membership via a related table. Like AuthzPeerOwnership but the owning user is resolved through a FK JOIN to a related table. Combines SPRT self-join with object table JOIN. */
+/** Allows access when the current user and the owner are members of the same entity. Unlike AuthzPeerOwnership, it looks up the owner on a related row. */
 export interface AuthzRelatedPeerOwnershipParams {
   /* Column name on protected table referencing the related table (e.g., message_id) */
   entity_field: string;
@@ -1615,7 +1615,7 @@ export interface AuthzRelatedPeerOwnershipParams {
   is_admin?: boolean;
   /* If true, require is_owner flag on current user membership */
   is_owner?: boolean;
-  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing. */
+  /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
   /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
   sprt_schema?: string;

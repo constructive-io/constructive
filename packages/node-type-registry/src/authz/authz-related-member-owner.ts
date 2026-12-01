@@ -7,7 +7,7 @@ export const AuthzRelatedMemberOwner: NodeTypeDefinition = {
   slug: 'authz_related_member_owner',
   category: 'authz',
   display_name: 'Related Member Owner',
-  description: 'Compound policy: the row must be owned by the current user (owner_field = current_user_id) AND the row must belong to a related entity the current user is a member of (SPRT joined through the related table, as in AuthzRelatedEntityMembership). Related-entity analog of AuthzMemberOwner — authorship never survives losing membership.',
+  description: 'Allows access only when the current user owns the row and belongs to the entity referenced by a related row. If the user loses membership, owning the row no longer gives them access.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -26,12 +26,12 @@ export const AuthzRelatedMemberOwner: NodeTypeDefinition = {
       },
       sel_field: {
         type: 'string',
-        description: 'SPRT column to select for the entity match',
+        description: 'Member list column to use for the entity match',
         default: 'entity_id'
       },
       sprt_join_field: {
         type: 'string',
-        description: 'SPRT column to join on with the related table',
+        description: 'Member list column to match to the related table',
         default: 'entity_id'
       },
       ...TEAM_KIND,
@@ -57,7 +57,7 @@ export const AuthzRelatedMemberOwner: NodeTypeDefinition = {
         type: 'string',
         format: 'column-ref',
         'x-column-scope': 'foreign',
-        description: 'Field name on join table to match against SPRT entity_id'
+        description: 'Column on the related table to match to the entity ID in the member list'
       },
       levels: {
         type: 'array',

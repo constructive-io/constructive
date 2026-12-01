@@ -68,4 +68,4 @@ description: Field reference for principals and principal_entities tables — co
 
 **Guards:** AuthzHumanOnly + ownership check (must own the principal).
 
-**Side effects:** CASCADE deletes the principal's `users` row, `principal_entities` rows, SPRT entries, and any associated credentials/sessions.
+**Side effects:** CASCADE deletes the principal's `users` row, `principal_entities` rows, precomputed permission entries, and any associated credentials/sessions.

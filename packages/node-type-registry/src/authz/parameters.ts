@@ -115,7 +115,7 @@ export const MEMBER_CHECKS: Record<string, JSONSchema> = {
 export const MASK_COLUMN: JSONSchema = {
   type: 'string',
   description:
-    'Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. A zero mask requires nothing.'
+    'Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing.'
 };
 
 /** The constant values a value rule allows: each keeps its JSON type, so true is compared as a boolean and 5 as a number. */
