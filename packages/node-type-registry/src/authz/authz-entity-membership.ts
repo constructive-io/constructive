@@ -7,7 +7,7 @@ export const AuthzEntityMembership: NodeTypeDefinition = {
   slug: 'authz_entity_membership',
   category: 'authz',
   display_name: 'Entity Membership',
-  description: 'Membership check scoped by a field on the row through the SPRT table. Verifies user has membership in the entity referenced by the row.',
+  description: 'Checks whether the user belongs to the organization or group linked to this record.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -19,7 +19,7 @@ export const AuthzEntityMembership: NodeTypeDefinition = {
       },
       sel_field: {
         type: 'string',
-        description: 'SPRT column to select for the entity match',
+        description: 'Member list column to use for the entity match',
         default: 'entity_id'
       },
       ...TEAM_KIND,
@@ -44,7 +44,7 @@ export const AuthzEntityMembership: NodeTypeDefinition = {
         format: 'column-ref',
         'x-column-scope': 'local',
         description:
-          'Per-row required permissions (DataCapabilities): a bit(n) column on this table whose bits the actor must hold, checked as sprt.capabilities & row.mask = row.mask. Narrows access row by row without joining a grant table; a zero mask requires nothing. Composes with capability/capabilities — both are ANDed.',
+          'Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. Narrows access row by row without joining a grant table; a zero mask requires nothing. Composes with capability/capabilities — both are ANDed.',
       },
       is_admin: {
         type: 'boolean',

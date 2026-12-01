@@ -7,7 +7,7 @@ export const AuthzRelatedEntityMembership: NodeTypeDefinition = {
   slug: 'authz_related_entity_membership',
   category: 'authz',
   display_name: 'Related Entity Membership',
-  description: 'JOIN-based membership verification through related tables. Joins SPRT table with another table to verify membership.',
+  description: 'Checks membership through a linked table, such as whether the user belongs to the organization linked there.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -19,12 +19,12 @@ export const AuthzRelatedEntityMembership: NodeTypeDefinition = {
       },
       sel_field: {
         type: 'string',
-        description: 'SPRT column to select for the entity match',
+        description: 'Member list column to use for the entity match',
         default: 'entity_id'
       },
       sprt_join_field: {
         type: 'string',
-        description: 'SPRT column to join on with the related table',
+        description: 'Member list column to match to the related table',
         default: 'entity_id'
       },
       ...TEAM_KIND,
@@ -50,7 +50,7 @@ export const AuthzRelatedEntityMembership: NodeTypeDefinition = {
         type: 'string',
         format: 'column-ref',
         'x-column-scope': 'foreign',
-        description: 'Field name on join table to match against SPRT entity_id'
+        description: 'Choose the column on the linked table that identifies the organization, group, or other membership target.'
       },
       levels: {
         type: 'array',

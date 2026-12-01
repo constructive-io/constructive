@@ -30,7 +30,7 @@ Two JWT claims are always present. For normal human sessions, both are identical
 | Claim | Resolves To | Application Use |
 |-------|-------------|-----------------|
 | `jwt.claims.user_id` | Always the human | Billing, ownership, peoplestamps |
-| `jwt.claims.principal_id` | The principal (or same as user_id for humans) | SPRT permission lookups |
+| `jwt.claims.principal_id` | The principal (or same as user_id for humans) | Permission lookups |
 
 When authenticating with a principal's API key, `user_id` stays the human owner and `principal_id` becomes the principal's identity. All existing ownership checks (`created_by`, `updated_by`, billing) continue to attribute to the human.
 
@@ -274,6 +274,6 @@ const apiKey = (await db.createApiKey({
 
 ## References
 
-- `constructive-db-principals` skill — SQL-level internals (module generator, SPRT integration, RLS policies)
+- `constructive-db-principals` skill — SQL-level internals (module generator, permission lookup tables, RLS policies)
 - `constructive-db-security` skill — AuthzHumanOnly policy details
 - `references/principal-fields.md` — Field reference for principals and principal_entities tables

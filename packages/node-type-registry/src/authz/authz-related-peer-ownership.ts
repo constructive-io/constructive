@@ -7,7 +7,7 @@ export const AuthzRelatedPeerOwnership: NodeTypeDefinition = {
   slug: 'authz_related_peer_ownership',
   category: 'authz',
   display_name: 'Related Peer Ownership',
-  description: 'Peer visibility through shared entity membership via a related table. Like AuthzPeerOwnership but the owning user is resolved through a FK JOIN to a related table. Combines SPRT self-join with object table JOIN.',
+  description: 'Allows access when the current user and the owner are members of the same entity. Unlike AuthzPeerOwnership, it looks up the owner on a related row.',
   parameter_schema: {
     type: 'object',
     properties: {
