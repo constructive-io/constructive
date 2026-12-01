@@ -327,6 +327,8 @@ describe('the challenge page', () => {
       try {
         const { turnstile, notice, prompt, retry, reloads, widgetOptions } = runScript(script);
 
+        expect(widgetOptions().retry).toBe('never');
+
         for (let attempt = 1; attempt <= 3; attempt += 1) {
           widgetOptions()['error-callback']('600010');
           expect(retry.hidden).toBe(true);

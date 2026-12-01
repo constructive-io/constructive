@@ -59,6 +59,7 @@ const SCRIPT = `(() => {
     try {
       widget = turnstile.render(mount, {
         sitekey: mount.getAttribute('data-sitekey'),
+        retry: 'never',
         callback: (token) => {
           // A reset here starts another challenge, and a page left open solves
           // again and again. Nothing needs a second token from one page load.
