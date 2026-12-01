@@ -85,7 +85,8 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
   runInNewContext(script, {
     document: { getElementById: (id: string) => elements[id] },
     window,
-    setTimeout
+    setTimeout,
+    clearTimeout
   });
   return {
     turnstile: turnstile ?? fakeTurnstile(),
@@ -295,6 +296,34 @@ describe('the challenge page', () => {
 
         expect(turnstile.reset).toHaveBeenCalledTimes(1);
         expect(turnstile.reset).toHaveBeenCalledWith('widget-id');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('caps automatic resets at three, then stops and shows Retry', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, notice, retry, reloads, widgetOptions } = runScript(script);
+
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          widgetOptions()['error-callback']('600010');
+          expect(retry.hidden).toBe(true);
+          jest.advanceTimersByTime(2000);
+          expect(turnstile.reset).toHaveBeenCalledTimes(attempt);
+        }
+
+        widgetOptions()['error-callback']('600010');
+        jest.advanceTimersByTime(60_000);
+
+        expect(turnstile.reset).toHaveBeenCalledTimes(3);
+        expect(notice.hidden).toBe(false);
+        expect(notice.textContent).not.toBe('');
+        expect(retry.hidden).toBe(false);
+        expect(reloads()).toBe(0);
+
+        retry.click();
+        expect(reloads()).toBe(1);
       } finally {
         jest.useRealTimers();
       }

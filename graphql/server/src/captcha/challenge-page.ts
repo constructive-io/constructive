@@ -24,6 +24,7 @@ const SCRIPT = `(() => {
   'use strict';
 
   const RETRY_AFTER_ERROR_MS = 2000;
+  const MAX_AUTO_RESETS = 3;
   const RETRY_LINE = 'The check could not finish. Wait a moment, then try again.';
   const DONE_LINE = 'Check complete. You can close this window.';
 
@@ -32,16 +33,23 @@ const SCRIPT = `(() => {
   const retry = document.getElementById('retry');
   const turnstile = window.turnstile;
 
-  if (!turnstile) {
+  // A reload comes from the user alone, so a network that stays down makes no loop.
+  retry.addEventListener('click', () => window.location.reload());
+
+  const showRetry = () => {
     notice.hidden = false;
     notice.textContent = RETRY_LINE;
-    // A reload comes from the user alone, so a network that stays down makes no loop.
     retry.hidden = false;
-    retry.addEventListener('click', () => window.location.reload());
+  };
+
+  if (!turnstile) {
+    showRetry();
     return;
   }
 
   let handedOff = false;
+  let autoResets = 0;
+  let resetTimer = null;
   const widget = turnstile.render(mount, {
     sitekey: mount.getAttribute('data-sitekey'),
     callback: (token) => {
@@ -49,17 +57,33 @@ const SCRIPT = `(() => {
       // again and again. Nothing needs a second token from one page load.
       if (handedOff) return;
       handedOff = true;
+      if (resetTimer !== null) {
+        clearTimeout(resetTimer);
+        resetTimer = null;
+      }
       window.location.href = 'constructive://captcha?token=' + encodeURIComponent(token);
       document.getElementById('prompt').hidden = true;
+      retry.hidden = true;
       notice.hidden = false;
       notice.textContent = DONE_LINE;
       turnstile.remove(widget);
     },
     'error-callback': () => {
+      if (autoResets >= MAX_AUTO_RESETS) {
+        if (resetTimer !== null) {
+          clearTimeout(resetTimer);
+          resetTimer = null;
+        }
+        showRetry();
+        return;
+      }
+      autoResets += 1;
       notice.hidden = false;
       notice.textContent = RETRY_LINE;
+      if (resetTimer !== null) clearTimeout(resetTimer);
       // A pause, so a network that stays down does not turn the retry into a tight loop.
-      setTimeout(() => {
+      resetTimer = setTimeout(() => {
+        resetTimer = null;
         if (!handedOff) turnstile.reset(widget);
       }, RETRY_AFTER_ERROR_MS);
     }
