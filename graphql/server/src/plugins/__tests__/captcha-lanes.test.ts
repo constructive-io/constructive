@@ -41,6 +41,7 @@ jest.mock('@constructive-io/graphql-env', () => ({
 
 import * as graphqlEnv from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
+import { Logger } from '@pgpmjs/logger';
 import type { Request, Response as ExpressResponse } from 'express';
 import { readFileSync } from 'fs';
 import type { GraphileConfig } from 'graphile-config';
@@ -236,6 +237,35 @@ describe('the captcha gate', () => {
     it('skips the check when the tenant has it off', async () => {
       expect(await gate(withSecret, { enableCaptcha: false })).toEqual({ codes: [], ran: true });
       expect(outbound).toEqual([]);
+    });
+
+    it('logs a rejected token at warn with the verifier error code, and keeps a missing token unlogged', async () => {
+      const info = jest.spyOn(Logger.prototype, 'info').mockImplementation(() => undefined);
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const debug = jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+
+      try {
+        expect(await gate(withSecret)).toEqual({ codes: ['CAPTCHA_REQUIRED'], ran: false });
+        expect(info).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+        expect(debug).not.toHaveBeenCalled();
+
+        expect(await gate(withSecret, { token: 'bad-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(warn).toHaveBeenCalledTimes(1);
+        const line = String(warn.mock.calls[0][0]);
+        expect(line).toContain('invalid-input-response');
+        expect(line).not.toContain(SECRET);
+        expect(line).not.toContain('bad-token');
+        expect(debug).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        info.mockRestore();
+        warn.mockRestore();
+        error.mockRestore();
+        debug.mockRestore();
+      }
     });
 
     describe('on a server that expects launchql.dev', () => {

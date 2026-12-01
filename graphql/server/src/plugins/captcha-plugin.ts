@@ -30,7 +30,7 @@ export const CAPTCHA_PROTECTED_FIELDS: ReadonlySet<string> = new Set([
   'sendVerificationEmail'
 ]);
 
-const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn' | 'debug'; message: string }> = {
+const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn'; message: string }> = {
   'missing-secret': {
     level: 'error',
     message: 'enable_captcha is true but CAPTCHA_SECRET_KEY is not set; refusing the request'
@@ -45,7 +45,7 @@ const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn' | 'debug'; m
     level: 'error',
     message: 'CAPTCHA_EXPECTED_HOSTNAMES is not a list of non-empty hostnames; refusing every token'
   },
-  rejected: { level: 'debug', message: 'verification failed' }
+  rejected: { level: 'warn', message: 'verification failed' }
 };
 
 /** The response for a refused request: no data, the registered error. */
