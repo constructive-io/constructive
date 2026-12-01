@@ -33,11 +33,6 @@ const isHostname = (entry: unknown): entry is string => {
   return trimmed.length > 0 && trimmed.length <= 253 && HOSTNAME_PATTERN.test(trimmed);
 };
 
-/**
- * An entry covers itself and its subdomains, because that is the rule
- * Cloudflare applies to a widget's hostnames. No list means any host. A list
- * the server cannot read refuses every host, so it is never honoured in part.
- */
 const hostnameRefusal = (hostname: string, expected: unknown): CaptchaVerdict | undefined => {
   if (expected == null || (Array.isArray(expected) && expected.length === 0)) return undefined;
   if (!Array.isArray(expected) || !expected.every(isHostname)) {
@@ -65,7 +60,6 @@ const readSiteverifyAnswer = (body: unknown, settings?: CaptchaOptions): Captcha
   return hostnameRefusal(hostname, settings?.expectedHostnames) ?? { outcome: 'accepted' };
 };
 
-/** Fails closed: every failure, a throw included, comes back as a refused verdict. */
 export const verifyCaptchaToken = async (token: string, settings?: CaptchaOptions): Promise<CaptchaVerdict> => {
   const secretKey = settings?.secretKey;
   if (!secretKey) return { outcome: 'refused', reason: 'missing-secret' };

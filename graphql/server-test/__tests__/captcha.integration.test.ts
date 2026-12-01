@@ -109,13 +109,6 @@ const stubVerifier = (): jest.SpyInstance => {
   });
 };
 
-/**
- * A server on a fresh database, started with both captcha variables set to
- * the values given and unset where they are left out. A server resolves its
- * settings when it starts, so the environment is set first and stays until
- * the next server starts. From then until the next start, `request` and `pg`
- * are that server's.
- */
 const startServer = async (env: CaptchaEnvironment): Promise<void> => {
   // The service and the handler caches are keyed by host, so a new server on
   // this host would answer with the previous server's database and gate.
