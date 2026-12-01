@@ -39,7 +39,6 @@ describe('the challenge page', () => {
 
   const get = (path: string, host = HOST) => request.get(path).set('Host', host);
 
-  /** Sets the captcha settings of the realm, then makes the server drop what it cached for the realm. */
   const setCheck = async (enableCaptcha: boolean, captchaSiteKey: string | null): Promise<void> => {
     await pg.query(`UPDATE ${SETTINGS} SET enable_captcha = $1, captcha_site_key = $2`, [
       enableCaptcha,

@@ -26,7 +26,6 @@ type AuthSettings = { enableCaptcha?: boolean; captchaSiteKey?: string | null };
 
 let app: Express;
 
-/** Routes a host to a realm with the given auth settings. */
 const route = (host: string, authSettings: AuthSettings): void => {
   svcCache.set(host, { apiId: 'app-api', databaseId: DATABASE_ID, isPublic: true, authSettings } as never);
 };
@@ -41,7 +40,6 @@ const fakeTurnstile = (): Turnstile => {
   return turnstile;
 };
 
-/** What the script did to the stand-in page and browser. */
 type ScriptEffects = {
   turnstile: Turnstile;
   navigatedTo: string[];

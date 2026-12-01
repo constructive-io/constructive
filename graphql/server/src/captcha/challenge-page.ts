@@ -181,10 +181,6 @@ const renderPage = (siteKey: string): string => `<!doctype html>
 </html>
 `;
 
-/**
- * The site key of the realm the request's host resolved to. It is null when
- * the realm has the check off or no key, and the page does not exist there.
- */
 const siteKeyOf = (req: Request): string | null => {
   const { enableCaptcha, captchaSiteKey } = req.api?.authSettings ?? {};
   const siteKey = captchaSiteKey?.trim();
