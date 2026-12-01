@@ -50,14 +50,17 @@ type ScriptEffects = {
   prompt: { hidden: boolean };
   retry: { hidden: boolean; click: () => void };
   widgetOptions: () => Record<string, (...args: unknown[]) => void>;
+  setTurnstile: (next: Turnstile) => void;
+  fireDomContentLoaded: () => void;
 };
 
-/** Runs the served script against a stand-in page and browser. `turnstile` is null when its script did not load. */
+/** Runs the served script against a stand-in page and browser. `turnstile` is null when its script has not loaded. */
 const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()): ScriptEffects => {
   const navigatedTo: string[] = [];
   let reloaded = 0;
   const notice = { hidden: true, textContent: '' };
   const clickListeners: Array<() => void> = [];
+  const domReadyListeners = new Set<() => void>();
   const retry = {
     hidden: true,
     addEventListener: (type: string, listener: () => void) => {
@@ -83,10 +86,20 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
   };
   if (turnstile) window.turnstile = turnstile;
   runInNewContext(script, {
-    document: { getElementById: (id: string) => elements[id] },
+    document: {
+      getElementById: (id: string) => elements[id],
+      addEventListener: (type: string, listener: () => void) => {
+        if (type === 'DOMContentLoaded') domReadyListeners.add(listener);
+      },
+      removeEventListener: (type: string, listener: () => void) => {
+        if (type === 'DOMContentLoaded') domReadyListeners.delete(listener);
+      }
+    },
     window,
     setTimeout,
-    clearTimeout
+    clearTimeout,
+    setInterval,
+    clearInterval
   });
   return {
     turnstile: turnstile ?? fakeTurnstile(),
@@ -95,7 +108,13 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
     notice,
     prompt: elements.prompt as { hidden: boolean },
     retry: retry as { hidden: boolean; click: () => void },
-    widgetOptions: () => turnstile.render.mock.calls[0][1]
+    widgetOptions: () => (window.turnstile as Turnstile).render.mock.calls[0][1],
+    setTurnstile: (next: Turnstile) => {
+      window.turnstile = next;
+    },
+    fireDomContentLoaded: () => {
+      [...domReadyListeners].forEach((listener) => listener());
+    }
   };
 };
 
@@ -161,11 +180,15 @@ describe('the challenge page', () => {
     expect(res.headers['referrer-policy']).toBe('no-referrer');
   });
 
-  it('loads Turnstile and its own script, and has nothing inline that the policy blocks', async () => {
+  it('loads its own script without defer ahead of Turnstile, and has nothing inline that the policy blocks', async () => {
     const res = await get('/captcha');
 
-    const sources = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((match) => /\bsrc="([^"]*)"/.exec(match[1])?.[1]);
-    expect(sources).toEqual([TURNSTILE_API, '/captcha.js']);
+    const tags = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((match) => match[1]);
+    const sources = tags.map((attrs) => /\bsrc="([^"]*)"/.exec(attrs)?.[1]);
+    expect(sources).toEqual(['/captcha.js', TURNSTILE_API]);
+    expect(tags[0]).not.toMatch(/\bdefer\b/);
+    expect(tags[1]).toMatch(/\bdefer\b/);
+    expect(res.text.indexOf('</main>')).toBeLessThan(res.text.indexOf('<script src="/captcha.js">'));
     expect(res.text).not.toMatch(/<style\b|\sstyle="|<iframe\b|\son[a-z]+="/i);
   });
 
@@ -373,22 +396,95 @@ describe('the challenge page', () => {
       }
     });
 
-    it('shows a retry line with a Retry control and hides the prompt when the Turnstile script did not load', () => {
-      const { turnstile, navigatedTo, reloads, notice, prompt, retry } = runScript(script, null);
+    it('shows a retry line with a Retry control and hides the prompt when the Turnstile script fails to load', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, navigatedTo, reloads, notice, prompt, retry, fireDomContentLoaded } = runScript(script, null);
 
-      expect(turnstile.render).not.toHaveBeenCalled();
+        fireDomContentLoaded();
+
+        expect(turnstile.render).not.toHaveBeenCalled();
+        expect(prompt.hidden).toBe(true);
+        expect(notice.hidden).toBe(false);
+        expect(notice.textContent).not.toBe('');
+        expect(navigatedTo).toEqual([]);
+        expect(retry.hidden).toBe(false);
+        expect(reloads()).toBe(0);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('waits up to fifteen seconds for a stalled Turnstile script, then hides the prompt and shows Retry', () => {
+      jest.useFakeTimers();
+      try {
+        const { navigatedTo, reloads, notice, prompt, retry } = runScript(script, null);
+
+        jest.advanceTimersByTime(14_900);
+        expect(prompt.hidden).toBe(false);
+        expect(retry.hidden).toBe(true);
+
+        jest.advanceTimersByTime(100);
+        expect(prompt.hidden).toBe(true);
+        expect(notice.hidden).toBe(false);
+        expect(notice.textContent).not.toBe('');
+        expect(retry.hidden).toBe(false);
+        expect(navigatedTo).toEqual([]);
+
+        jest.advanceTimersByTime(30_000);
+        expect(reloads()).toBe(0);
+
+        retry.click();
+        expect(reloads()).toBe(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('renders the widget if Turnstile arrives during the fifteen-second wait', () => {
+      jest.useFakeTimers();
+      try {
+        const { notice, prompt, retry, setTurnstile } = runScript(script, null);
+        const late = fakeTurnstile();
+
+        jest.advanceTimersByTime(3000);
+        setTurnstile(late);
+        jest.advanceTimersByTime(200);
+
+        expect(late.render).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(20_000);
+        expect(prompt.hidden).toBe(false);
+        expect(notice.hidden).toBe(true);
+        expect(retry.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('hides the prompt and shows Retry when turnstile.render throws', () => {
+      const broken = fakeTurnstile();
+      broken.render.mockImplementation(() => {
+        throw new Error('render failed');
+      });
+
+      const { navigatedTo, reloads, notice, prompt, retry } = runScript(script, broken);
+
       expect(prompt.hidden).toBe(true);
       expect(notice.hidden).toBe(false);
       expect(notice.textContent).not.toBe('');
-      expect(navigatedTo).toEqual([]);
       expect(retry.hidden).toBe(false);
+      expect(navigatedTo).toEqual([]);
       expect(reloads()).toBe(0);
+
+      retry.click();
+      expect(reloads()).toBe(1);
     });
 
     it('reloads the page when the user clicks Retry, and never by itself', () => {
       jest.useFakeTimers();
       try {
-        const { reloads, retry } = runScript(script, null);
+        const { reloads, retry, fireDomContentLoaded } = runScript(script, null);
+        fireDomContentLoaded();
         jest.advanceTimersByTime(30_000);
 
         expect(reloads()).toBe(0);

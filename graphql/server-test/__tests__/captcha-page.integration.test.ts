@@ -121,7 +121,7 @@ describe('the challenge page', () => {
       const res = await get('/captcha');
 
       const sources = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((match) => /\bsrc="([^"]*)"/.exec(match[1])?.[1]);
-      expect(sources).toEqual(['https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', '/captcha.js']);
+      expect(sources).toEqual(['/captcha.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit']);
       expect(res.text).not.toMatch(/<style\b|\sstyle="|<iframe\b|\son[a-z]+="/i);
     });
 
