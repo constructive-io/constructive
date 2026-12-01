@@ -29,6 +29,7 @@ const SCRIPT = `(() => {
   const DONE_LINE = 'Check complete. You can close this window.';
 
   const mount = document.getElementById('captcha');
+  const prompt = document.getElementById('prompt');
   const notice = document.getElementById('notice');
   const retry = document.getElementById('retry');
   const turnstile = window.turnstile;
@@ -37,6 +38,7 @@ const SCRIPT = `(() => {
   retry.addEventListener('click', () => window.location.reload());
 
   const showRetry = () => {
+    prompt.hidden = true;
     notice.hidden = false;
     notice.textContent = RETRY_LINE;
     retry.hidden = false;
@@ -62,13 +64,14 @@ const SCRIPT = `(() => {
         resetTimer = null;
       }
       window.location.href = 'constructive://captcha?token=' + encodeURIComponent(token);
-      document.getElementById('prompt').hidden = true;
+      prompt.hidden = true;
       retry.hidden = true;
       notice.hidden = false;
       notice.textContent = DONE_LINE;
       turnstile.remove(widget);
     },
     'error-callback': () => {
+      if (handedOff) return;
       if (autoResets >= MAX_AUTO_RESETS) {
         if (resetTimer !== null) {
           clearTimeout(resetTimer);
@@ -78,13 +81,17 @@ const SCRIPT = `(() => {
         return;
       }
       autoResets += 1;
+      prompt.hidden = true;
       notice.hidden = false;
       notice.textContent = RETRY_LINE;
       if (resetTimer !== null) clearTimeout(resetTimer);
       // A pause, so a network that stays down does not turn the retry into a tight loop.
       resetTimer = setTimeout(() => {
         resetTimer = null;
-        if (!handedOff) turnstile.reset(widget);
+        if (handedOff) return;
+        prompt.hidden = false;
+        notice.hidden = true;
+        turnstile.reset(widget);
       }, RETRY_AFTER_ERROR_MS);
     }
   });

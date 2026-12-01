@@ -304,19 +304,22 @@ describe('the challenge page', () => {
     it('caps automatic resets at three, then stops and shows Retry', () => {
       jest.useFakeTimers();
       try {
-        const { turnstile, notice, retry, reloads, widgetOptions } = runScript(script);
+        const { turnstile, notice, prompt, retry, reloads, widgetOptions } = runScript(script);
 
         for (let attempt = 1; attempt <= 3; attempt += 1) {
           widgetOptions()['error-callback']('600010');
           expect(retry.hidden).toBe(true);
+          expect(prompt.hidden).toBe(true);
           jest.advanceTimersByTime(2000);
           expect(turnstile.reset).toHaveBeenCalledTimes(attempt);
+          expect(prompt.hidden).toBe(false);
         }
 
         widgetOptions()['error-callback']('600010');
         jest.advanceTimersByTime(60_000);
 
         expect(turnstile.reset).toHaveBeenCalledTimes(3);
+        expect(prompt.hidden).toBe(true);
         expect(notice.hidden).toBe(false);
         expect(notice.textContent).not.toBe('');
         expect(retry.hidden).toBe(false);
@@ -324,6 +327,29 @@ describe('the challenge page', () => {
 
         retry.click();
         expect(reloads()).toBe(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('keeps the done line and Retry hidden if a late widget error fires after hand-off', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, notice, prompt, retry, widgetOptions } = runScript(script);
+
+        widgetOptions().callback(TOKEN);
+        const doneLine = notice.textContent;
+
+        for (let i = 0; i < 4; i += 1) {
+          widgetOptions()['error-callback']('600010');
+        }
+        jest.advanceTimersByTime(10_000);
+
+        expect(notice.hidden).toBe(false);
+        expect(notice.textContent).toBe(doneLine);
+        expect(prompt.hidden).toBe(true);
+        expect(retry.hidden).toBe(true);
+        expect(turnstile.reset).not.toHaveBeenCalled();
       } finally {
         jest.useRealTimers();
       }
@@ -347,10 +373,11 @@ describe('the challenge page', () => {
       }
     });
 
-    it('shows a retry line with a Retry control when the Turnstile script did not load', () => {
-      const { turnstile, navigatedTo, reloads, notice, retry } = runScript(script, null);
+    it('shows a retry line with a Retry control and hides the prompt when the Turnstile script did not load', () => {
+      const { turnstile, navigatedTo, reloads, notice, prompt, retry } = runScript(script, null);
 
       expect(turnstile.render).not.toHaveBeenCalled();
+      expect(prompt.hidden).toBe(true);
       expect(notice.hidden).toBe(false);
       expect(notice.textContent).not.toBe('');
       expect(navigatedTo).toEqual([]);
