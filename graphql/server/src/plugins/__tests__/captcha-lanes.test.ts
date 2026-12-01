@@ -475,6 +475,24 @@ describe('the captcha gate', () => {
         });
       });
 
+      it.each([
+        ['blank', ''],
+        ['spaces only', '   '],
+        ['commas only', ',,'],
+        ['trailing comma', 'launchql.dev,']
+      ])('refuses every token when CAPTCHA_EXPECTED_HOSTNAMES is %s', async (_case, raw) => {
+        const settings = graphqlEnv.getGraphQLEnvVars({
+          CAPTCHA_SECRET_KEY: SECRET,
+          CAPTCHA_EXPECTED_HOSTNAMES: raw
+        }).captcha;
+        siteverify = async () => siteverifyAnswer(true, 'auth.launchql.dev');
+
+        expect(await verifyCaptchaToken('good-token', settings)).toEqual({
+          outcome: 'refused',
+          reason: 'hostname-list'
+        });
+      });
+
       it('refuses a token whose answer reports no hostname when the list is ["launchql.dev"]', async () => {
         siteverify = async () => new Response('{"success":true}', { status: 200 });
 
