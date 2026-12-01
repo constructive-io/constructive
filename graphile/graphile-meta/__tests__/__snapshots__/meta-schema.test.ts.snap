@@ -2,6 +2,11 @@
 
 exports[`MetaSchemaPlugin _meta query contract contains required selection paths 1`] = `
 [
+  "companions",
+  "companions.kind",
+  "companions.name",
+  "companions.schemaName",
+  "companions.tableName",
   "constraints",
   "constraints.foreignKey",
   "constraints.foreignKey.fields",
@@ -15,6 +20,11 @@ exports[`MetaSchemaPlugin _meta query contract contains required selection paths
   "constraints.primaryKey.name",
   "constraints.unique",
   "constraints.unique.name",
+  "derivedFrom",
+  "derivedFrom.kind",
+  "derivedFrom.name",
+  "derivedFrom.schemaName",
+  "derivedFrom.tableName",
   "fields",
   "fields.columnName",
   "fields.enumValues",
@@ -337,6 +347,18 @@ exports[`MetaSchemaPlugin _meta query contract has stable printed GraphQL text 1
         entityTable
         source
       }
+      derivedFrom {
+        kind
+        name
+        tableName
+        schemaName
+      }
+      companions {
+        kind
+        name
+        tableName
+        schemaName
+      }
     }
   }
 }"
@@ -345,6 +367,7 @@ exports[`MetaSchemaPlugin _meta query contract has stable printed GraphQL text 1
 exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a multi-table scenario 1`] = `
 [
   {
+    "companions": [],
     "constraints": {
       "foreignKey": [
         {
@@ -533,6 +556,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       },
       "unique": [],
     },
+    "derivedFrom": null,
     "description": null,
     "fields": [
       {
@@ -1069,6 +1093,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     "uniqueConstraints": [],
   },
   {
+    "companions": [],
     "constraints": {
       "foreignKey": [
         {
@@ -1183,6 +1208,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       },
       "unique": [],
     },
+    "derivedFrom": null,
     "description": null,
     "fields": [
       {
@@ -2148,6 +2174,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     "uniqueConstraints": [],
   },
   {
+    "companions": [],
     "constraints": {
       "foreignKey": [
         {
@@ -2366,6 +2393,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       },
       "unique": [],
     },
+    "derivedFrom": null,
     "description": null,
     "fields": [
       {
@@ -2905,6 +2933,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     "uniqueConstraints": [],
   },
   {
+    "companions": [],
     "constraints": {
       "foreignKey": [],
       "primaryKey": {
@@ -2978,6 +3007,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
         },
       ],
     },
+    "derivedFrom": null,
     "description": null,
     "fields": [
       {
@@ -3665,6 +3695,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     ],
   },
   {
+    "companions": [],
     "constraints": {
       "foreignKey": [],
       "primaryKey": {
@@ -3738,6 +3769,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
         },
       ],
     },
+    "derivedFrom": null,
     "description": null,
     "fields": [
       {

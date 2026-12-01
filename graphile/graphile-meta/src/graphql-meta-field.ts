@@ -425,6 +425,17 @@ function createMetaSchemaType(): GraphQLObjectType {
     })
   });
 
+  const MetaRelatedTableType = new GraphQLObjectType({
+    name: 'MetaRelatedTable',
+    description: 'A companion link between two tables (history, translations, chunks, realtime subscribers)',
+    fields: () => ({
+      kind: { type: nn(GraphQLString), description: "What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)" },
+      name: { type: nn(GraphQLString), description: 'GraphQL type name of the linked table' },
+      tableName: { type: nn(GraphQLString), description: 'PostgreSQL name of the linked table' },
+      schemaName: { type: nn(GraphQLString) }
+    })
+  });
+
   const MetaTableType = new GraphQLObjectType({
     name: 'MetaTable',
     description: 'Information about a database table',
@@ -460,6 +471,8 @@ function createMetaSchemaType(): GraphQLObjectType {
       i18n: { type: MetaI18nType, description: 'i18n metadata (null if the table is not translatable)' },
       realtime: { type: MetaRealtimeType, description: 'Realtime metadata (null if the table has no change subscriptions)' },
       scope: { type: MetaScopeType, description: 'Provisioning scope metadata (null if the table has no scope)' },
+      derivedFrom: { type: MetaRelatedTableType, description: 'The table this one is a companion of (null for a primary table)' },
+      companions: { type: nnList(MetaRelatedTableType), description: 'Companion tables that belong to this one (empty for a companion or a table without companions)' },
       isJunction: {
         type: nn(GraphQLBoolean),
         description:

@@ -64,6 +64,8 @@ query {
       search { algorithms columns { name algorithm } hasUnifiedSearch config { boostRecent } }
       i18n { translationTable translatableFields { name type } }
       realtime { subscriptionFieldName }
+      derivedFrom { kind name tableName schemaName }
+      companions { kind name tableName schemaName }
     }
   }
 }
@@ -105,6 +107,7 @@ MetaSchemaPlugin (plugin.ts)
 | **search** (algorithms, columns, unified, config) | `storage-search-meta-builders.ts` `buildSearchMeta` | tsvector/vector columns, `@bm25Index`, `@trgmSearch`, `@searchConfig` |
 | **i18n** (translation table, translatable fields) | `storage-search-meta-builders.ts` `buildI18nMeta` | `@i18n` tag + text/citext column intersection |
 | **realtime** (subscription field name) | `storage-search-meta-builders.ts` `buildRealtimeMeta` | `@realtime` tag |
+| **derivedFrom / companions** (companion table links) | `companion-meta-builders.ts` `linkCompanionTables` (run in `collectTablesMeta`) | `@derivedFrom {kind, table, schema}` tag on the companion |
 
 The type contracts for all of these live in `types.ts` (`TableMeta` and friends).
 
