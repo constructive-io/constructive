@@ -7,8 +7,7 @@ export const AuthzAppMembership: NodeTypeDefinition = {
   slug: 'authz_app_membership_check',
   category: 'authz',
   display_name: 'App Membership Check',
-  description:
-    'Checks whether the user is a member of the app and, if required, has specific permissions. For membership in the org, channel, or other entity named on the row, use AuthzEntityMembership instead.',
+  description: 'Checks whether the user is a member of the app. You can also require a specific permission.',
   parameter_schema: {
     type: 'object',
     properties: {

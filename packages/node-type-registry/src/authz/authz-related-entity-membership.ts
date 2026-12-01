@@ -7,7 +7,7 @@ export const AuthzRelatedEntityMembership: NodeTypeDefinition = {
   slug: 'authz_related_entity_membership',
   category: 'authz',
   display_name: 'Related Entity Membership',
-  description: 'Checks whether the user is a member of the entity referenced by a related row.',
+  description: 'Checks membership through a linked table, such as whether the user belongs to the organization linked there.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -50,7 +50,7 @@ export const AuthzRelatedEntityMembership: NodeTypeDefinition = {
         type: 'string',
         format: 'column-ref',
         'x-column-scope': 'foreign',
-        description: 'Column on the related table to match to the entity ID in the member list'
+        description: 'Choose the column on the linked table that identifies the organization, group, or other membership target.'
       },
       levels: {
         type: 'array',

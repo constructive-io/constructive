@@ -7,7 +7,7 @@ export const AuthzEntityMembership: NodeTypeDefinition = {
   slug: 'authz_entity_membership',
   category: 'authz',
   display_name: 'Entity Membership',
-  description: 'Checks whether the user is a member of the entity referenced by a field on the row.',
+  description: 'Checks whether the user belongs to the organization or group linked to this record.',
   parameter_schema: {
     type: 'object',
     properties: {

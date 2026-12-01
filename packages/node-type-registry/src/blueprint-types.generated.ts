@@ -1252,7 +1252,7 @@ export interface AuthzAppMemberOwnerParams {
   /* The width the mask is padded to; by default the length of the mask. */
   bitlen?: number;
 }
-/** Checks whether the user is a member of the app and, if required, has specific permissions. For membership in the org, channel, or other entity named on the row, use AuthzEntityMembership instead. */
+/** Checks whether the user is a member of the app. You can also require a specific permission. */
 export interface AuthzAppMembershipParams {
   /* Achievement level names to require (kind=level catalog rows, merged into the same mask) */
   levels?: string[];
@@ -1332,7 +1332,7 @@ export interface AuthzDirectOwnerAnyParams {
   /* Array of column names to check for ownership */
   entity_fields: string[];
 }
-/** Checks whether the user is a member of the entity referenced by a field on the row. */
+/** Checks whether the user belongs to the organization or group linked to this record. */
 export interface AuthzEntityMembershipParams {
   /* Column name referencing the entity (e.g., entity_id, org_id) */
   entity_field: string;
@@ -1484,7 +1484,7 @@ export interface AuthzPublishableParams {
   /* Require published_at to be non-null and <= now() */
   require_published_at?: boolean;
 }
-/** Checks whether the user is a member of the entity referenced by a related row. */
+/** Checks membership through a linked table, such as whether the user belongs to the organization linked there. */
 export interface AuthzRelatedEntityMembershipParams {
   /* Column name on protected table referencing the join table */
   entity_field: string;
@@ -1504,7 +1504,7 @@ export interface AuthzRelatedEntityMembershipParams {
   obj_table?: string;
   /* UUID of field on join table (alternative to obj_field) */
   obj_field_id?: string;
-  /* Column on the related table to match to the entity ID in the member list */
+  /* Choose the column on the linked table that identifies the organization, group, or other membership target. */
   obj_field?: string;
   /* Achievement level names to require (kind=level catalog rows, merged into the same mask) */
   levels?: string[];
