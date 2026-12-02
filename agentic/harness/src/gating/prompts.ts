@@ -75,14 +75,15 @@ function blueprintMessage(input: Record<string, unknown> | undefined, access: Pl
     return [
       `+ ${tableLabel(name, schema)}`,
       ...under(newTableFieldLines(arr(table.fields).map(previewField), found)),
+      ...under(nodeLines(table)),
       ...under(accessOf(found, arr(table.policies))),
+      ...under(countedLines(table)),
     ];
   });
-  const links = arr(definition?.relations).map((relation) => {
-    const kind = typeof relation.relation_type === 'string' ? `  (${relation.relation_type})` : '';
-    return `+ link  ${String(relation.source_table ?? '?')} -> ${String(relation.target_table ?? '?')}${kind}`;
-  });
-  return [...tables, ...links].join('\n');
+  const links = arr(definition?.relations).map(
+    (relation) => `+ link  ${String(relation.source_table ?? '?')} -> ${String(relation.target_table ?? '?')}${relationKind(relation)}`
+  );
+  return [...tables, ...links, ...countedLines(definition)].join('\n');
 }
 
 function accessMessage(tableName: string, access: PlanTableAccess[] | undefined, policies: Record<string, unknown>[]): string {
@@ -117,6 +118,60 @@ function templateChanges(input: Record<string, unknown> | undefined): string[] {
 }
 
 const UNDONE = '! This cannot be undone.';
+
+const DELETE_ACTIONS: Record<string, string> = { c: 'cascade', r: 'restrict', n: 'set null', d: 'set default', a: 'no action' };
+const onDelete = (value: unknown): string => `on delete ${DELETE_ACTIONS[typeof value === 'string' ? value : 'a'] ?? String(value)}`;
+
+// The parts of a blueprint, of a table or of the whole definition, that a plan counts: name, singular, plural.
+const COUNTED: ReadonlyArray<[string, string, string]> = [
+  ['indexes', 'index', 'indexes'],
+  ['unique_constraints', 'unique constraint', 'unique constraints'],
+  ['check_constraints', 'check constraint', 'check constraints'],
+  ['full_text_searches', 'full-text search', 'full-text searches'],
+  ['entity_types', 'entity type', 'entity types'],
+  ['achievements', 'achievement', 'achievements'],
+  ['namespaces', 'namespace', 'namespaces'],
+  ['functions', 'function', 'functions'],
+  ['agents', 'agent', 'agents'],
+];
+
+function countedLines(part: Record<string, unknown> | undefined): string[] {
+  const lines = COUNTED.flatMap(([key, one, many]) => {
+    const items = part?.[key];
+    return Array.isArray(items) && items.length ? [`+ ${items.length} ${items.length === 1 ? one : many}`] : [];
+  });
+  return [...lines, ...(obj(part?.storage) ? ['+ storage'] : [])];
+}
+
+const nodeName = (node: unknown): string | undefined => (typeof node === 'string' ? node : str(obj(node), '$type'));
+
+function nodeLines(table: Record<string, unknown>): string[] {
+  const names = (Array.isArray(table.nodes) ? table.nodes : []).map(nodeName).filter((name): name is string => !!name);
+  return names.length ? [`nodes  ${names.join(', ')}`] : [];
+}
+
+function relationKind(relation: Record<string, unknown>): string {
+  const facts = [
+    ...(str(relation, '$type') ? [str(relation, '$type') as string] : []),
+    ...('delete_action' in relation ? [onDelete(relation.delete_action)] : []),
+    ...(relation.is_required === true ? ['required'] : []),
+  ];
+  return facts.length ? `  (${facts.join(', ')})` : '';
+}
+
+function entityTypeOptions(input: Record<string, unknown> | undefined): string[] {
+  const modules = ['invites', 'profiles', 'limits', 'levels', 'storage'];
+  const options = [
+    ...(str(input, 'prefix') ? [`prefix ${str(input, 'prefix')}`] : []),
+    ...(str(input, 'parent_entity') ? [`under ${str(input, 'parent_entity')}`] : []),
+    ...(typeof input?.is_visible === 'boolean' ? [input.is_visible ? 'visible' : 'hidden'] : []),
+  ];
+  const on = modules.filter((name) => input?.[`has_${name}`] === true);
+  const off = modules.filter((name) => input?.[`has_${name}`] === false);
+  if (on.length) options.push(`with ${on.join(', ')}`);
+  if (off.length) options.push(`without ${off.join(', ')}`);
+  return [...(options.length ? [options.join(', ')] : []), ...(str(input, 'description') ? [`description: ${str(input, 'description')}`] : [])];
+}
 
 /**
  * What a person reads before a call changes something: what it acts on
@@ -181,7 +236,7 @@ function describeCall(
     const linked = str(input, 'target_table') ?? '?';
     const message = str(input, 'relation_type') === 'many_to_many'
       ? `+ ${str(input, 'junction_table_name') ?? '?'}  links ${source} <-> ${linked}`
-      : `+ ${source}.${str(input, 'field_name') ?? '?'}  -> ${linked}`;
+      : `+ ${source}.${str(input, 'field_name') ?? '?'}  -> ${linked}  ${onDelete(input?.delete_action)}${input?.is_required === true ? '  required' : ''}`;
     return { title: `Link ${source} to ${linked}`, message };
   }
   case 'delete_table': {
@@ -231,14 +286,19 @@ function describeCall(
   case 'apply_template': {
     const name = str(input, 'templateName') ?? '?';
     const lines = access?.flatMap((table) => [`+ ${tableLabel(table.table, table.schema)}`, ...under(planAccessLines(table))]);
-    return { title: `Apply template ${name}`, message: lines?.length ? lines.join('\n') : `+ the tables of template ${name}` };
+    const blueprint = str(input, 'nameOverride') ? [`+ blueprint ${str(input, 'nameOverride')}  from template ${name}`] : [];
+    return { title: `Apply template ${name}`, message: [...blueprint, ...(lines?.length ? lines : [`+ the tables of template ${name}`])].join('\n') };
   }
   case 'create_template': {
     const source = str(input, 'blueprintName');
     const name = str(input, 'displayName') ?? '?';
+    const categories = Array.isArray(input?.categories) ? input.categories.filter((item): item is string => typeof item === 'string') : [];
     return {
       title: `Save template ${name}`,
-      message: `+ template ${name}  from ${source ? `blueprint ${source}` : 'the latest blueprint of this project'}; private until made public`,
+      message: [
+        `+ template ${name}  from ${source ? `blueprint ${source}` : 'the latest blueprint of this project'}; private until made public`,
+        ...under([...(str(input, 'description') ? [`description: ${str(input, 'description')}`] : []), ...(categories.length ? [`categories: ${categories.join(', ')}`] : [])]),
+      ].join('\n'),
     };
   }
   case 'update_template': {
@@ -277,7 +337,10 @@ function describeCall(
   }
   case 'create_entity_type': {
     const name = str(input, 'name') ?? '?';
-    return { title: `Create entity type ${name}`, message: `+ entity type ${name}  a table for its rows, and tables for who belongs to each one` };
+    return {
+      title: `Create entity type ${name}`,
+      message: [`+ entity type ${name}  a table for its rows, and tables for who belongs to each one`, ...under(entityTypeOptions(input))].join('\n'),
+    };
   }
   case 'delete_entity_type': {
     const id = str(input, 'entity_type_id') ?? '?';

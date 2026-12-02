@@ -1,4 +1,4 @@
-import { type HarnessTool, type HarnessToolResult, identifierParam, listed, type PlanTarget, strictObject, takeApprovedTable, type ToolFailure } from '@agentic-kit/harness';
+import { type HarnessTool, type HarnessToolResult, identifierParam, listed, type PlanTarget, strictObject, type ToolFailure } from '@agentic-kit/harness';
 import { buildPostGraphileDelete, toDeleteMutationName } from '@constructive-io/graphql-query/generators';
 import { z } from 'zod';
 
@@ -186,7 +186,7 @@ export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecor
   parameters: DeleteRecordsZod,
   effect: 'write',
   async execute(params: DeleteRecordsParams, ctx) {
-    const approved = ctx.toolCallId ? takeApprovedTable(ctx.toolCallId, ctx.cwd) : undefined;
+    const approved = ctx.approved?.kind === 'database' ? ctx.approved : undefined;
     const fail = (failure: ToolFailure) => recordsFailed<DeleteRecordsDetails>(failure, { deletedCount: 0, tables: [] });
     if (!approved?.rows) {
       // The same checks as the gate, so a call that cannot run fails the same way; a call that can still deletes

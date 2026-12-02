@@ -66,7 +66,7 @@ export type PlanAccount = { userId: string; email?: string; agent?: PlanAgent };
  */
 export type PlanTarget =
   | { kind: 'database'; database: PlanDatabase; apiEndpoint: string; account: PlanAccount; appUserId?: string;
-      table?: { id: string; schemaId: string }; rows?: Array<{ tableName: string; keys: Array<string | number> }> }
+      table?: { id: string; schemaId: string; fieldId?: string }; rows?: Array<{ tableName: string; keys: Array<string | number> }> }
   | { kind: 'account'; apiEndpoint: string; account: PlanAccount; replaces?: PlanDatabase }
   | { kind: 'no-credential'; endpoint: string }
   | { kind: 'workspace'; cwd: string };
@@ -186,6 +186,7 @@ export function planTargetLines(target: PlanTarget): string[] {
       ['as', accountWords(target.account)],
       ...(target.appUserId ? [['app user', target.appUserId]] : []),
       ...(target.table ? [['schema id', target.table.schemaId], ['table id', target.table.id]] : []),
+      ...(target.table?.fieldId ? [['field id', target.table.fieldId]] : []),
     ]);
   }
 }

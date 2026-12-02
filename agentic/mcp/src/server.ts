@@ -1,5 +1,6 @@
 import {
   type AnyHarnessTool,
+  approvalId,
   callChange,
   type Change,
   type ConfirmPrompt,
@@ -8,6 +9,7 @@ import {
   type HarnessToolContent,
   type HarnessToolResult,
   normalizeToolParams,
+  recordApproval,
   renderPlan,
   type ToolCallSuggestion,
   type ToolFailure
@@ -16,14 +18,17 @@ import {
   type CallToolResult,
   CLIENT_CAPABILITIES_META_KEY,
   type ClientCapabilities,
+  createRequestStateCodec,
   inputRequired,
   type InputRequiredResult,
   inputResponse,
   McpServer,
+  type RequestStateCodec,
   type ServerContext,
   type ToolAnnotations
 } from '@modelcontextprotocol/server';
 import { serveStdio as serveSdkStdio, type StdioServerHandle, StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import { randomBytes, randomUUID } from 'crypto';
 import { Writable } from 'stream';
 import { z } from 'zod';
 
@@ -157,12 +162,18 @@ const NOT_APPLIED: Record<PreviewAnswer['action'], string> = {
   cancel: 'The plan was closed without an answer, so nothing was changed.'
 };
 
-function previewQuestion(plan: ConfirmPrompt): InputRequiredResult {
+// What the preview's requestState carries back: the id of the plan the person was shown, signed by the server.
+type Shown = { approval: string };
+
+const CHANGED = 'The plan changed after it was shown, so this is the new plan.';
+
+async function previewQuestion(plan: ConfirmPrompt, approval: string, codec: RequestStateCodec<Shown>, changed = false): Promise<InputRequiredResult> {
   return inputRequired({
+    requestState: await codec.mint({ approval }),
     inputRequests: {
       [APPLY]: inputRequired.elicit({
         mode: 'form',
-        message: renderPlan(plan),
+        message: changed ? `${CHANGED}\n\n${renderPlan(plan)}` : renderPlan(plan),
         requestedSchema: {
           type: 'object',
           properties: { [APPLY]: APPLY_FIELD },
@@ -195,14 +206,19 @@ function supportsFormElicitation(capabilities: ClientCapabilities | undefined): 
  * A read runs. A write runs on the call the host let through, because the host
  * is the one that asks the person (WRITE_META). The gate makes its plan first
  * and stops a call that cannot run. A client that can show questions is shown
- * the plan once, as a preview: a decline there changes nothing. A client that
- * cannot gets no question.
+ * the plan as a preview, with its approval id signed in the request state: a
+ * decline there changes nothing, and an accepted plan applies only while the
+ * plan made again on the answer is the same one, which the tool checks once more
+ * at apply. A changed plan is shown again. A client that cannot show questions
+ * gets no question.
  */
-function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOptions) {
+function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOptions, codec: RequestStateCodec<Shown>) {
   return async (params: Record<string, unknown>, ctx: ServerContext): Promise<CallToolResult | InputRequiredResult> => {
-    const run = async (): Promise<ToolCallResult> => {
+    const run = async (approved?: string): Promise<ToolCallResult> => {
+      const toolCallId = approved === undefined ? undefined : randomUUID();
+      if (toolCallId) recordApproval(toolCallId, options.cwd, { id: approved, gate: options.gate });
       try {
-        return toolResult(await tool.execute(params, { cwd: options.cwd, signal: ctx.mcpReq.signal }));
+        return toolResult(await tool.execute(params, { cwd: options.cwd, ...(toolCallId ? { toolCallId } : {}), signal: ctx.mcpReq.signal }));
       } catch (error) {
         return thrown(tool, error);
       }
@@ -217,12 +233,15 @@ function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOp
     if (change.decision.kind === 'blocked') return failed(change.decision.failure);
     const plan = change.decision.prompt;
     if (supportsFormElicitation(clientCapabilities(server, ctx))) {
+      const approval = approvalId({ action: tool.name, input: change.decision.input, cwd: options.cwd, plan });
       const answer = previewAnswer(ctx);
-      if (!answer) return previewQuestion(plan);
+      if (!answer) return previewQuestion(plan, approval, codec);
       if (!answer.apply) {
         const hint = 'Do not make this change again unless the person asks for it.';
         return withPlan(failed({ code: 'cancelled', message: NOT_APPLIED[answer.action], hint }), plan);
       }
+      if (ctx.mcpReq.requestState<Shown>()?.approval !== approval) return previewQuestion(plan, approval, codec, true);
+      return withPlan(await run(approval), plan);
     }
     return withPlan(await run(), plan);
   };
@@ -233,8 +252,13 @@ export function createMcpServerFactory(options: McpToolsOptions): () => McpServe
   const served = options.tools.filter((tool) => isServed(tool, options.readOnly));
   const schemas = served.map(inputSchemaOf);
   const instructions = serverInstructions(served, options.readOnly, options.instructions);
+  // One key for every server this factory makes, so a preview minted by one can be answered on another (HTTP).
+  const codec = createRequestStateCodec<Shown>({ key: randomBytes(32) });
   return () => {
-    const server = new McpServer({ name: options.name, version: options.version }, { capabilities: { tools: {} }, instructions });
+    const server = new McpServer(
+      { name: options.name, version: options.version },
+      { capabilities: { tools: {} }, instructions, requestState: { verify: codec.verify } }
+    );
     served.forEach((tool, index) => {
       const write = tool.effect === 'write';
       server.registerTool(
@@ -246,7 +270,7 @@ export function createMcpServerFactory(options: McpToolsOptions): () => McpServe
           ...(write ? { _meta: WRITE_META } : {}),
           inputSchema: schemas[index]
         },
-        handlerFor(tool, server, options)
+        handlerFor(tool, server, options, codec)
       );
     });
     return server;

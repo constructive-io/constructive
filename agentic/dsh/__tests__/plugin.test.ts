@@ -66,8 +66,9 @@ const mutating = defineHarnessTool({
 
 const gate = {
   effectOf: (toolName: string) => (toolName === mutating.name ? mutating.effect : undefined),
-  precondition: async (): Promise<GateReadiness> => ({
+  precondition: async (_toolName: string, input: Record<string, unknown> | undefined): Promise<GateReadiness> => ({
     kind: 'ready',
+    input,
     target: { kind: 'database', database: { name: 'shop', id: 'db-1' }, apiEndpoint: 'http://api.localhost:3000/graphql', account: { userId: 'user-1' } }
   }),
   resolveTemplatePreview: async (): Promise<undefined> => undefined

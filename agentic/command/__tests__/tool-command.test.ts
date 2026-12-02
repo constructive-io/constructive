@@ -1,4 +1,4 @@
-import { type ConfirmPrompt, defineHarnessTool, type GatePolicy, identifierParam, type PlanTarget, takeApprovedTable, type ToolFailure } from '@agentic-kit/harness';
+import { type ConfirmPrompt, defineHarnessTool, type GatePolicy, identifierParam, type PlanTarget, requireApproval, type ToolFailure } from '@agentic-kit/harness';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -9,7 +9,6 @@ import { type CommandDefinition, createCli, toCliCommands, toolCallStep, toolCom
 
 const cwd = mkdtempSync(join(tmpdir(), 'agentic-command-'));
 const calls: Array<{ tool: string; params: unknown; cwd: string }> = [];
-const approvedTables: unknown[] = [];
 
 const listTool = defineHarnessTool({
   name: 'list_things',
@@ -26,7 +25,8 @@ const listTool = defineHarnessTool({
   }
 });
 
-const deleteTool = defineHarnessTool({
+// Gated as a db tool is: it runs only while its plan is the one the run approved.
+const deleteTool = requireApproval(defineHarnessTool({
   name: 'delete_thing',
   label: 'Delete thing',
   description: 'Delete a thing.',
@@ -34,10 +34,9 @@ const deleteTool = defineHarnessTool({
   effect: 'destructive',
   async execute(params, ctx) {
     calls.push({ tool: 'delete_thing', params, cwd: ctx.cwd });
-    approvedTables.push(ctx.toolCallId ? takeApprovedTable(ctx.toolCallId, ctx.cwd) : undefined);
     return { content: [{ type: 'text', text: `Deleted ${params.thing_name}` }], details: { deleted: params.thing_name } };
   }
-});
+}));
 
 const createTool = defineHarnessTool({
   name: 'create_thing',
@@ -119,7 +118,8 @@ const gate: GatePolicy = {
         message: `Change the thing "${name}".`,
         target,
         preview: { kind: 'policies', tableName: name, policies: ['AuthzDirectOwner'] }
-      }
+      },
+      input: event.input
     };
   }
 };
@@ -200,7 +200,6 @@ const plan: ConfirmPrompt = {
 
 beforeEach(() => {
   calls.length = 0;
-  approvedTables.length = 0;
   prompted.length = 0;
   ready = true;
   target = TARGET;
@@ -273,11 +272,33 @@ describe('a change', () => {
   it.each([
     ['--yes', ['--yes'], {}],
     ['a yes on a terminal', ['--json'], { tty: true, answers: [['Apply?', 'y\n']] as Array<[string, string]> }]
-  ])('applies with the table the plan showed, for the tool to compare with the table it finds (%s)', async (_how, flags, options) => {
+  ])('applies the approved plan through the tool\'s own check (%s), and refuses when the plan changes before apply', async (_how, flags, options) => {
     target = TABLE_TARGET;
-    const result = await run(['thing', 'delete', 'posts', ...flags], options);
-    expect(result.code).toBe(0);
-    expect(approvedTables).toEqual([TABLE_TARGET]);
+    expect((await run(['thing', 'delete', 'posts', ...flags], options)).code).toBe(0);
+    expect(calls).toEqual([{ tool: 'delete_thing', params: { thing_name: 'posts' }, cwd }]);
+    calls.length = 0;
+    // The table is replaced while the person reads the plan: the tool makes the plan again at apply and refuses.
+    const replaced: PlanTarget = { ...TABLE_TARGET, table: { id: 'table-2', schemaId: 'schema-1' } } as PlanTarget;
+    let planned = 0;
+    const realResolve = gate.resolvePrompt;
+    gate.resolvePrompt = async (event, gateCwd) => {
+      planned += 1;
+      if (planned > 1) target = replaced;
+      return realResolve(event, gateCwd);
+    };
+    try {
+      const result = await run(['thing', 'delete', 'posts', ...flags], options);
+      expect(result.code).toBe(1);
+      expect(result.json().error.code).toBe('plan-changed');
+      expect(calls).toEqual([]);
+    } finally {
+      gate.resolvePrompt = realResolve;
+    }
+  });
+
+  it('binds the input a plan does not show', async () => {
+    const idOf = async (size: string) => (await run(['thing', 'create', 'widgets', '--size', size, '--dry-run'])).json().data.planId;
+    expect(await idOf('1')).not.toBe(await idOf('2'));
   });
 
   it('asks the gate for a write, and returns options.next', async () => {
@@ -395,6 +416,22 @@ describe('a tool bound to two commands', () => {
         input: z.object({ thing_name: z.string(), new_name: z.string().optional() }),
         positionals: ['thing_name'],
         mapInput: (input: { thing_name: string; new_name?: string }) => input
+      }),
+      toolCommand(changeTool, {
+        name: 'thing grow',
+        input: z.object({ thing_name: z.string(), by: z.number() }),
+        positionals: ['thing_name'],
+        mapInput: ({ thing_name, by }: { thing_name: string; by: number }) => ({ thing_name, new_size: by }),
+        toInput: () => {
+          throw new Error('grow takes no absolute size');
+        }
+      }),
+      toolCommand(changeTool, {
+        name: 'thing set',
+        input: z.object({ thing_name: z.string(), size: z.number(), mode: z.enum(['soft', 'hard']) }),
+        positionals: ['thing_name'],
+        mapInput: ({ thing_name, size }: { thing_name: string; size: number }) => ({ thing_name, new_size: size }),
+        toInput: (params) => (params.new_size === undefined ? undefined : { thing_name: params.thing_name, size: params.new_size })
       }),
       toolCommand(changeTool, {
         name: 'thing resize',

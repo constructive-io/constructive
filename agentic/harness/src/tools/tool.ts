@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { PlanTarget } from '../gating/preview';
+
 /**
  * A tool a harness can run, described without reference to any harness.
  *
@@ -80,6 +82,8 @@ export const TOOL_FAILURE_CODES = [
   'provision-stuck',
   'ticket-lost',
   'unverified',
+  'not-approved',
+  'plan-changed',
   'failed'
 ] as const;
 
@@ -127,6 +131,8 @@ export const TOOL_FAILURE_MEANINGS: Record<ToolFailureCode, string> = {
   'provision-stuck': 'The database is still not ready after many waits: the backend operator checks the provisioning jobs.',
   'ticket-lost': 'The recorded request is gone from the backend, and nothing was created: calling again requests a new database.',
   unverified: 'The backend says the change applied, but reading it back failed: read the state before anything else.',
+  'not-approved': 'No approval of this call is waiting, so nothing changed: show the plan to the person, and call again once they approve it.',
+  'plan-changed': 'The plan is no longer the one the person approved, so nothing changed: show the new plan to the person, and call again once they approve it.',
   failed: 'A failure no other code covers: read the message, and give its error id to the backend operator.'
 };
 
@@ -206,6 +212,8 @@ export interface HarnessToolContext {
   readonly toolCallId?: string;
   /** Aborted when the run is cancelled, if the harness offers one. */
   readonly signal?: AbortSignal;
+  /** The target of the plan the person approved, with only the rows of the tables they kept. `requireApproval` sets it. */
+  readonly approved?: PlanTarget;
 }
 
 /**

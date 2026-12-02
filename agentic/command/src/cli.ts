@@ -31,6 +31,7 @@ import {
   readInput,
   readLayerFlags,
   readScope,
+  REDACTED,
   redactText,
   requestedFormat,
   type Scope,
@@ -345,9 +346,20 @@ class Output {
     return redactText(text, this.patterns);
   }
 
+  /** `text` with the run's secrets replaced, for what a command shows outside the output envelope (a plan on stderr). */
+  hide(text: string): string {
+    return this.redact(text);
+  }
+
   private redactDeep(value: unknown): unknown {
     if (typeof value === 'string') return this.redact(value);
+    // A secret given as a number comes back as one: it is hidden when its text is a secret of the run.
+    if ((typeof value === 'number' || typeof value === 'bigint') && this.patterns.includes(String(value))) return REDACTED;
     if (Array.isArray(value)) return value.map((item) => this.redactDeep(item));
+    // A Date (or any value with toJSON) prints as its JSON form, so that form is what is searched.
+    if (value !== null && typeof value === 'object' && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+      return this.redactDeep((value as { toJSON(): unknown }).toJSON());
+    }
     if (isPlainObject(value)) {
       return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, this.redactDeep(item)]));
     }
@@ -752,7 +764,7 @@ export function createCli(definition: CliConfig): Cli {
       case 'serve':
         return (command as { serve(input: unknown, ctx: CommandContext): Promise<CommandResult> }).serve(input, ctx);
       case 'change':
-        return runChange(command as ChangeCommand, input, ctx, layer.dryRun);
+        return runChange(command as ChangeCommand, input, ctx, layer.dryRun, { globals, schema: { input: inputJson, globals: globalsJson }, hide: (text) => output.hide(text) });
       }
     };
 
@@ -775,7 +787,8 @@ export function createCli(definition: CliConfig): Cli {
     const restIndexes = argv.map((_, index) => index).filter((index) => !('path' in resolution && resolution.path.has(index)));
     const rest = restIndexes.map((index) => argv[index]);
     const table = command ? shownOf(command).table : rootTable;
-    const tokens = tokenize(rest, table);
+    const breaks = new Set(restIndexes.flatMap((at, index) => (index > 0 && at !== restIndexes[index - 1] + 1 ? [index] : [])));
+    const tokens = tokenize(rest, table, breaks);
     // Every step of this run, the layer's own and the command's, keeps the flags that choose its target (x-carry),
     // right after the CLI name, and no flag that only describes this run.
     const step = stepBuilder(config.name, argv, tokens, (index) => restIndexes[index], table);

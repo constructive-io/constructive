@@ -1,12 +1,13 @@
 import {
   type AnyHarnessTool,
+  approvalId,
   callChange,
   type GateDecision,
   type GatePolicy,
   type HarnessTool,
   type HarnessToolContent,
   type HarnessToolResult,
-  recordApprovedTable,
+  recordApproval,
   type ToolCallSuggestion,
   type ToolFailure,
   type ToolFailureCode
@@ -56,15 +57,20 @@ export interface ToolBinding {
   command: string;
   /** Its input properties. */
   properties: ReadonlySet<string>;
+  /** The properties it cannot run without: a call that gives none of them is made by another binding. */
+  required: ReadonlySet<string>;
   toInput?(params: Record<string, unknown>): Record<string, unknown> | undefined;
 }
 
-/** The command takes the tool's own params as its input, or a friendlier input that `mapInput` turns into them. */
-type ToolCommandInput<TInput extends InputSchema, TParams> =
+/**
+ * The command takes the tool's own params as its input, or a friendlier input that `mapInput` turns into them. The
+ * mapped value is parsed by the tool's schema, so it is that schema's input (before a transform), not its output.
+ */
+type ToolCommandInput<TInput extends InputSchema, TMapped> =
   | { input?: never; mapInput?: never }
-  | { input: TInput; mapInput(input: z.output<TInput>, ctx: CommandContext): TParams | Promise<TParams> };
+  | { input: TInput; mapInput(input: z.output<TInput>, ctx: CommandContext): TMapped | Promise<TMapped> };
 
-export type ToolCommandOptions<TInput extends InputSchema, TParams, TDetails> = ToolCommandBase<TParams, TDetails> & ToolCommandInput<TInput, TParams>;
+export type ToolCommandOptions<TInput extends InputSchema, TParams, TDetails, TMapped = TParams> = ToolCommandBase<TParams, TDetails> & ToolCommandInput<TInput, TMapped>;
 
 export interface ToolCommandDeps {
   gate: GatePolicy;
@@ -92,6 +98,10 @@ function paramsOf(tool: AnyHarnessTool): InputSchema {
 const inputOf = (options: ToolCommandOptions<any, any, any>, tool: AnyHarnessTool): InputSchema => options.input ?? paramsOf(tool);
 
 const propertiesOf = (schema: InputSchema): string[] => Object.keys(schema.shape);
+
+/** The properties whose schema takes no undefined: not optional, and with no default. */
+const requiredOf = (schema: InputSchema): string[] =>
+  Object.entries(schema.shape).filter(([, property]) => !(property as z.ZodType).safeParse(undefined).success).map(([key]) => key);
 
 const pathText = (path: readonly PropertyKey[]): string =>
   path.reduce<string>((text, key) => (typeof key === 'number' ? `${text}[${key}]` : text ? `${text}.${String(key)}` : String(key)), '');
@@ -122,16 +132,23 @@ function rendered(call: ToolCallSuggestion, ctx: CommandContext, deps: Renderer,
   const params = { ...call.input, ...Object.fromEntries((call.choose ?? []).map((name) => [name, { placeholder: name }])) };
   const reasons: string[] = [];
   for (const binding of deps.bindings?.get(call.tool) ?? []) {
-    const input = binding.toInput
-      ? binding.toInput(params)
-      : Object.keys(params).every((key) => binding.properties.has(key))
-        ? params
-        : undefined;
-    if (!input) {
-      reasons.push(`"${binding.command}" does not take ${Object.keys(params).join(', ') || 'this call'}`);
-      continue;
-    }
+    // A binding that cannot map the call (its toInput throws) is skipped like one that does not take it.
     try {
+      const input = binding.toInput
+        ? binding.toInput(params)
+        : Object.keys(params).every((key) => binding.properties.has(key))
+          ? params
+          : undefined;
+      if (!input) {
+        reasons.push(`"${binding.command}" does not take ${Object.keys(params).join(', ') || 'this call'}`);
+        continue;
+      }
+      // A placeholder the call asks to choose counts as given: the person fills it in.
+      const missing = [...binding.required].filter((key) => !(key in input));
+      if (missing.length) {
+        reasons.push(`"${binding.command}" also needs ${missing.join(', ')}`);
+        continue;
+      }
       return ctx.nextFor(binding.command, input, call.why, options);
     } catch (error) {
       reasons.push(`"${binding.command}": ${error instanceof Error ? error.message : String(error)}`);
@@ -195,9 +212,10 @@ export function failureError(failure: ToolFailure, details?: unknown, next: Next
   });
 }
 
-/** The plan of a tool change: the gate's plan, and the params `apply` calls the tool with. */
+/** The plan of a tool change: the gate's plan, the params `apply` calls the tool with, and the parsed input the approval binds. */
 interface ToolPlanned<TParams> extends Planned {
   params: TParams;
+  input: Record<string, unknown> | undefined;
 }
 
 /**
@@ -258,11 +276,12 @@ export function toCliCommand<TSchema extends z.ZodType, TDetails, TInput extends
       const called = await callChange(tool, params as Record<string, unknown>, deps.gate, ctx.cwd);
       const decision = (called as { decision: GateDecision }).decision;
       if (decision.kind === 'blocked') throw failureError(decision.failure, undefined, failureNext(decision.failure, ctx));
-      return { plan: decision.prompt, params };
+      return { plan: decision.prompt, params, input: decision.input };
     },
-    async apply(_given, { params, plan }, ctx) {
+    async apply(_given, { params, plan, input }, ctx) {
+      // The tool makes its plan again at apply, with the same gate, and runs only while it is this one.
       const toolCallId = randomUUID();
-      recordApprovedTable(toolCallId, ctx.cwd, plan.target);
+      recordApproval(toolCallId, ctx.cwd, { id: approvalId({ action: tool.name, input, cwd: ctx.cwd, plan }), gate: deps.gate });
       return finish(await tool.execute(params, { cwd: ctx.cwd, toolCallId, signal: ctx.signal }), params, ctx);
     }
   };
@@ -272,7 +291,7 @@ export function toCliCommand<TSchema extends z.ZodType, TDetails, TInput extends
 /** One entry for `toCliCommands`, typed by its tool. */
 export function toolCommand<TSchema extends z.ZodType, TDetails, TInput extends InputSchema = InputSchema>(
   tool: HarnessTool<TSchema, TDetails>,
-  options: ToolCommandOptions<TInput, z.output<TSchema>, TDetails>
+  options: ToolCommandOptions<TInput, z.output<TSchema>, TDetails, z.input<TSchema>>
 ): ToolCommandEntry {
   return { tool, options };
 }
@@ -290,6 +309,7 @@ function bindingsOf(entries: readonly ToolCommandEntry[]): Map<string, ToolBindi
       {
         command: options.name,
         properties: new Set(propertiesOf(inputOf(options, tool))),
+        required: new Set(requiredOf(inputOf(options, tool))),
         ...(options.toInput ? { toInput: options.toInput } : {})
       }
     ]);

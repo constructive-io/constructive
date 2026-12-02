@@ -10,7 +10,7 @@ const target: PlanTarget = {
   account: { userId: 'user-1' },
 };
 const deps = {
-  precondition: async (): Promise<GateReadiness> => ({ kind: 'ready', target }),
+  precondition: async (_toolName: string, input: Record<string, unknown> | undefined): Promise<GateReadiness> => ({ kind: 'ready', target, input }),
   createTemplatePreviewTables: async () => ({ blueprintName: '', tables: [] }) as never,
 };
 

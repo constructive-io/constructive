@@ -104,7 +104,7 @@ const gate: GatePolicy = {
   },
   resolvePrompt: async (event, gateCwd) => {
     asked.push(`${event.toolName} in ${gateCwd}`);
-    return state.blocked ? { kind: 'blocked', failure: state.blocked } : { kind: 'ask', prompt: planOf(event.input) };
+    return state.blocked ? { kind: 'blocked', failure: state.blocked } : { kind: 'ask', prompt: planOf(event.input), input: event.input };
   }
 };
 
@@ -237,6 +237,24 @@ describe.each(['legacy', 'modern'] as const)('a change on a %s connection with f
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('Change {"thing_name":"a"}.');
     expect(messages[0]).toContain('database  db-1 (id-1)');
+    expect(runs).toEqual([{ tool: 'create_thing', params: { thing_name: 'a' }, cwd }]);
+  });
+
+  it('shows the new plan when the plan changed while the form was open, and applies only the plan the person accepted', async () => {
+    const messages: string[] = [];
+    const client = await open({
+      era,
+      elicit: (message) => {
+        messages.push(message);
+        if (messages.length === 1) state.database = 'db-2';
+        return { action: 'accept', content: {} };
+      }
+    });
+    const result = await client.callTool({ name: 'create_thing', arguments: { thing_name: 'a' } });
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain('database  db-1 (id-1)');
+    expect(messages[1]).toContain('database  db-2 (id-1)');
+    expect(envelope(result)).toEqual({ ok: true, data: { created: 'a' }, plan: planOf({ thing_name: 'a' }) });
     expect(runs).toEqual([{ tool: 'create_thing', params: { thing_name: 'a' }, cwd }]);
   });
 

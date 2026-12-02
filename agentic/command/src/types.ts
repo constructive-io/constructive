@@ -23,6 +23,11 @@ export interface JSONSchema {
   allOf?: JSONSchema[];
   /** Set with `.meta({ 'x-secret': true })`: the value is never echoed. */
   'x-secret'?: boolean;
+  /**
+   * Set with `.meta({ 'x-delivery': true })` on an input that only says how a secret arrives, such as
+   * `password_stdin`: an approval of a plan leaves it out, so the step that adds it still applies that plan.
+   */
+  'x-delivery'?: boolean;
   /** On a global flag: the flag chooses the target of a run (a backend, a directory), so next steps repeat it. */
   'x-carry'?: boolean;
   /** The one-letter short form of a flag of the command layer (`-y`); a command or a CLI global cannot declare one. */
@@ -96,7 +101,10 @@ export interface CommandContext {
   /** Use only when `interactive` is true. */
   prompter: Inquirerer;
   signal: AbortSignal;
-  /** The stdin given to `run()` (default: the process's). The layer never reads it for the command. */
+  /**
+   * The stdin given to `run()` (default: the process's). The layer reads it only for `--input -`, to its end, before
+   * the command runs; a command that needs a second payload then takes it from another source.
+   */
   stdin: Readable;
   stdout: Writable;
   stderr: Writable;

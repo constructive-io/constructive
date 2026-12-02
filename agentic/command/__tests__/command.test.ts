@@ -112,7 +112,7 @@ const deploy: ChangeCommand<z.ZodObject<{ target: z.ZodString; from_stdin: z.Zod
   summary: 'Deploy a target',
   effect: 'destructive',
   positionals: ['target'],
-  input: z.object({ target: z.string().describe('What to deploy'), from_stdin: z.boolean().optional().describe('Read the key from stdin') }),
+  input: z.object({ target: z.string().describe('What to deploy'), from_stdin: z.boolean().optional().meta({ description: 'Read the key from stdin', 'x-delivery': true }) }),
   plan: ({ target, from_stdin }, ctx) => {
     seen.push({ input: { target }, ctx });
     if (target === 'blocked') throw new CliError({ code: 'no-env', message: 'There is nothing to deploy here.', hint: 'Bind the directory first.' });
@@ -1513,20 +1513,27 @@ describe('the approval of a change', () => {
       expect(applied).toEqual(['keyed']);
     });
 
-    it('leaves a secret input out of the id', async () => {
-      const rotate: ChangeCommand<z.ZodObject<{ key: z.ZodString }>> = {
+    it('binds the input a plan does not show, but not a secret', async () => {
+      const rotate: ChangeCommand<z.ZodObject<{ key: z.ZodString; label: z.ZodString }>> = {
         name: 'rotate',
         summary: 'Rotate the key',
         effect: 'write',
-        input: z.object({ key: z.string().meta({ 'x-secret': true, description: 'The new key' }) }),
+        input: z.object({ key: z.string().meta({ 'x-secret': true, description: 'The new key' }), label: z.string().describe('The label of the key') }),
         plan: () => ({ plan: planOf('the key') }),
         apply: () => ({ data: {} })
       };
       const small = createCli({ name: 'demo', version: '1.0.0', commands: [rotate] });
-      const idFor = async (key: string) => (await exec(small, ['rotate', '--key', key, '--json'])).json().error.details.planId;
-      const first = await idFor('first-secret-value');
+      const idFor = async (key: string, label: string) => (await exec(small, ['rotate', '--key', key, '--label', label, '--json'])).json().error.details.planId;
+      const first = await idFor('first-secret-value', 'ci');
       expect(first).toMatch(/^[0-9a-f]{12}$/);
-      expect(await idFor('second-secret-value')).toBe(first);
+      expect(await idFor('second-secret-value', 'ci')).toBe(first);
+      expect(await idFor('first-secret-value', 'deploy')).not.toBe(first);
+    });
+
+    it('binds the global flags and the directory of the run', async () => {
+      const id = await planIdOf(['deploy', 'web', '--context', 'staging']);
+      expect(await planIdOf(['deploy', 'web', '--context', 'production'])).not.toBe(id);
+      expect(await planIdOf(['deploy', 'web', '--context', 'staging', '--cwd', 'elsewhere'])).not.toBe(id);
     });
 
     it.each([[['--yes']], [['--dry-run']]])('is a usage error beside %j', async (flags) => {
@@ -1724,4 +1731,150 @@ describe('round trip', () => {
       expect(result.json().data).toEqual(input);
     }
   );
+});
+
+describe('the fixes of the second review', () => {
+  const ran: string[] = [];
+  const stamp: CommandDefinition = { name: 'stamp', summary: 'Stamp', effect: 'read', input: z.object({}), run: () => ({ data: { createdAt: new Date(0) } }) };
+  const say: CommandDefinition = {
+    name: 'say',
+    summary: 'Say a word',
+    effect: 'read',
+    positionals: ['word'],
+    input: z.object({ word: z.string().describe('The word') }),
+    run: (input) => ({ data: { word: input.word } })
+  };
+  const rotate: CommandDefinition = {
+    name: 'rotate',
+    summary: 'Rotate the password',
+    effect: 'write',
+    input: z.object({ password: z.string().meta({ 'x-secret': true, description: 'The new password' }) }),
+    plan: ({ password }) => ({ plan: { title: 'Rotate?', message: `Rotate to ${password}.`, target: { kind: 'workspace', cwd: dir } } }),
+    apply: () => {
+      ran.push('rotate');
+      return { data: { rotated: true } };
+    }
+  } as CommandDefinition;
+  const connect: CommandDefinition = {
+    name: 'connect',
+    summary: 'Connect',
+    effect: 'write',
+    input: z.object({ api_key: z.string().meta({ 'x-secret': true, description: 'The key' }) }),
+    plan: () => ({ plan: planOf('the connection') }),
+    apply: () => ({ data: { connected: true } })
+  } as CommandDefinition;
+  const slow: CommandDefinition = {
+    name: 'slow',
+    summary: 'Plan slowly',
+    effect: 'write',
+    input: z.object({}),
+    plan: async () => {
+      process.emit('SIGINT');
+      await new Promise((settle) => setTimeout(settle, 20));
+      return { plan: planOf('slowly') };
+    },
+    apply: () => {
+      ran.push('slow');
+      return { data: {} };
+    }
+  } as CommandDefinition;
+  const spec: CommandDefinition = {
+    name: 'spec',
+    summary: 'Read a spec',
+    effect: 'read',
+    input: z.object({ spec: z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), limit: z.number().optional() }), z.object({ kind: z.literal('b') })]) }),
+    run: (input) => ({ data: input })
+  };
+  const review = createCli({ name: 'demo', version: '1.0.0', commands: [stamp, say, rotate, connect, slow, spec] });
+
+  it('gives a Date in the data as its JSON text', async () => {
+    expect((await exec(review, ['stamp', '--json'])).json().data).toEqual({ createdAt: '1970-01-01T00:00:00.000Z' });
+  });
+
+  it('shows no secret of a plan on stderr, when it stops for approval and when it asks', async () => {
+    const stopped = await exec(review, ['rotate', '--password', 'hunter2-secret', '--format', 'text']);
+    expect(stopped.code).toBe(3);
+    expect(stopped.stderr).not.toContain('hunter2-secret');
+    const asked = await exec(review, ['rotate', '--password', 'hunter2-secret'], { tty: true, answers: [['Apply?', 'n\n']] });
+    expect(asked.stderr).toContain('Rotate to');
+    expect(asked.stderr).not.toContain('hunter2-secret');
+  });
+
+  it('applies no change that was interrupted while it was planned', async () => {
+    const result = await exec(review, ['slow', '--yes']);
+    expect(result.code).toBe(130);
+    expect(ran).not.toContain('slow');
+  });
+
+  it('keeps the word after a layer flag as the positional of the command', async () => {
+    const result = await exec(review, ['--json', 'say', 'false']);
+    expect(result.code).toBe(0);
+    expect(result.json().data).toEqual({ word: 'false' });
+  });
+
+  it('gives a delivery flag once in the approval step, in place of the false value given', async () => {
+    const result = await exec(cli, ['deploy', 'keyed', '--from-stdin=false', '--dry-run', '--json']);
+    const argv: string[] = result.json().meta.next[0].argv;
+    expect(argv.filter((word) => word.startsWith('--from-stdin'))).toEqual(['--from-stdin']);
+  });
+
+  it('puts no secret into the next step when --input names its key by another spelling', async () => {
+    const result = await exec(review, ['connect', '--input', '{"apiKey":"abc"}', '--json']);
+    expect(result.code).toBe(3);
+    expect(JSON.stringify(result.json().meta.next)).not.toContain('abc');
+  });
+
+  it('keeps the required global flags in the manifest', () => {
+    const strict = createCli({ name: 'strict', version: '1.0.0', globals: z.object({ context: z.string().describe('Backend') }), commands: [say] });
+    expect(strict.manifest().globals.required).toEqual(['context']);
+  });
+
+  it('reads null as not given for an optional key of a union branch', async () => {
+    const result = await exec(review, ['spec', '--input', '{"spec":{"kind":"a","limit":null}}', '--json']);
+    expect(result.code).toBe(0);
+    expect(result.json().data).toEqual({ spec: { kind: 'a' } });
+  });
+});
+
+describe('the fixes of the third review', () => {
+  const pinned: CommandDefinition = {
+    name: 'pinned',
+    summary: 'Echo a pin',
+    effect: 'read',
+    input: z.object({ pin: z.number().meta({ 'x-secret': true, description: 'The pin' }) }),
+    run: (input) => ({ data: { pin: input.pin } })
+  };
+  const tagged: CommandDefinition = {
+    name: 'tagged',
+    summary: 'Read a tagged spec',
+    effect: 'read',
+    input: z.object({ spec: z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), limit: z.number().optional() }), z.object({ kind: z.literal('b'), limit: z.number() })]) }),
+    run: (input) => ({ data: input })
+  };
+  const vault: CommandDefinition = {
+    name: 'vault',
+    summary: 'Store secrets',
+    effect: 'read',
+    input: z.object({ secrets: z.record(z.string(), z.number()).meta({ 'x-secret': true, description: 'Named secrets' }) }),
+    run: () => ({ data: {} })
+  };
+  const third = createCli({ name: 'demo', version: '1.0.0', commands: [pinned, tagged, vault] });
+
+  it('prints no secret that a command returns as a number', async () => {
+    const result = await exec(third, ['pinned', '--pin', '12345678', '--json']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).not.toContain('12345678');
+  });
+
+  it('reads null as not given by the union branch the discriminator picks', async () => {
+    const result = await exec(third, ['tagged', '--input', '{"spec":{"kind":"a","limit":null}}', '--json']);
+    expect(result.code).toBe(0);
+    expect(result.json().data).toEqual({ spec: { kind: 'a' } });
+  });
+
+  it('names no key inside a secret value when that value does not match its schema', async () => {
+    const result = await exec(third, ['vault', '--input', '{"secrets":{"AWS_TOKEN_XYZ":"not a number"}}', '--json']);
+    expect(result.code).toBe(2);
+    expect(result.stdout).not.toContain('AWS_TOKEN_XYZ');
+  });
 });

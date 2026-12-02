@@ -95,7 +95,7 @@ describe('the rows of delete_records', () => {
     };
     const policy = createConstructiveGatePolicy({
       effectOf: () => 'write',
-      precondition: async () => ({ kind: 'ready', target: TARGET, preview, notes: ['deals has no sample rows left.'] }),
+      precondition: async (_toolName, input) => ({ kind: 'ready', target: TARGET, preview, notes: ['deals has no sample rows left.'], input }),
       resolveTemplatePreview: async () => undefined,
     });
     const input = { tables: [{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }, { table_name: 'deals', sample: true }] };
@@ -113,6 +113,7 @@ describe('the rows of delete_records', () => {
         ].join('\n'),
         preview,
       }),
+      input,
     });
   });
 
@@ -126,7 +127,7 @@ describe('the tables of create_template', () => {
   it('lists the tables the template takes under the change, one line each', async () => {
     const policy = createConstructiveGatePolicy({
       effectOf: () => 'write',
-      precondition: async () => ({ kind: 'ready', target: TARGET }),
+      precondition: async (_toolName, input) => ({ kind: 'ready', target: TARGET, input }),
       resolveTemplatePreview: async () => ({ kind: 'template', displayName: 'Shop', blueprintName: 'shop-v1', tables: [products, { ...products, name: '', fields: [], policies: [] }] }),
     });
     const decision = await policy.resolvePrompt({ toolName: 'create_template', toolCallId: 'tc-1', input: { displayName: 'Shop', blueprintName: 'shop-v1' } }, '/tmp');
