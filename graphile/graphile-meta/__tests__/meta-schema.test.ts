@@ -2624,6 +2624,17 @@ describe('MetaSchemaPlugin', () => {
       expect(callInitHook(build)[0].derivedFrom).toBeNull();
     });
 
+    it('keeps schema and table apart when they contain dots', () => {
+      const build = createMockBuild({
+        'post.history': { codec: createMockCodec('post.history', { id: createMockAttribute('uuid') }) },
+        history: {
+          codec: tagged('history', { kind: 'history', table: 'history', schema: 'app_public.post' })
+        }
+      });
+      const history = callInitHook(build).find((t: any) => t.tableName === 'history');
+      expect(history.derivedFrom).toBeNull();
+    });
+
     it('rejects a malformed @derivedFrom tag', () => {
       const build = createMockBuild({
         post_history: { codec: tagged('post_history', 'post') }

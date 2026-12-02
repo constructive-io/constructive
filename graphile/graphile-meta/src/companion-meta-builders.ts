@@ -47,15 +47,16 @@ function relatedTable(kind: string, meta: TableMeta): RelatedTableMeta {
  * expose is left out.
  */
 export function linkCompanionTables(built: { codec: PgCodec; meta: TableMeta }[]): void {
+  const sqlKey = (schema: string, table: string) => JSON.stringify([schema, table]);
   const bySqlName = new Map<string, TableMeta>();
   for (const { meta } of built) {
-    bySqlName.set(`${meta.schemaName}.${meta.tableName}`, meta);
+    bySqlName.set(sqlKey(meta.schemaName, meta.tableName), meta);
   }
 
   for (const { codec, meta } of built) {
     const tag = readDerivedFromTag(codec);
     if (!tag) continue;
-    const source = bySqlName.get(`${tag.schema}.${tag.table}`);
+    const source = bySqlName.get(sqlKey(tag.schema, tag.table));
     if (!source) continue;
     meta.derivedFrom = relatedTable(tag.kind, source);
     source.companions.push(relatedTable(tag.kind, meta));
