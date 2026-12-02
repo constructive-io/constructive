@@ -81,6 +81,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
   );
 
   return {
+    ...(env.GRAPHQL_PERF_RUN_ID !== undefined && { perfRunId: env.GRAPHQL_PERF_RUN_ID }),
     graphile: {
       ...(hasGrafastCacheLimits && {
         grafastCache: normalizeGrafastCacheLimits({

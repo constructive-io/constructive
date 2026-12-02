@@ -20,6 +20,10 @@
     "cache:postgres": "node dist/benchmarks/grafast-cache/postgres.js",
     "cache:variants": "node dist/benchmarks/grafast-cache/variants.js",
     "cache:analyze": "node dist/benchmarks/grafast-cache/analyze.js",
+    "http:fixture": "node benchmarks/multitenant-http/fixture.mjs",
+    "http:load": "node benchmarks/multitenant-http/load.mjs",
+    "http:local": "node benchmarks/multitenant-http/local.mjs",
+    "http:analyze": "node benchmarks/multitenant-http/analyze.mjs",
     "multipass:introspection": "node dist/benchmarks/multipass-introspection/run.js"
   },
   "dependencies": {
