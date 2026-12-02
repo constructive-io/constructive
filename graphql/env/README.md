@@ -73,6 +73,12 @@ answered like any other request the database cannot serve: HTTP 503,
 `Retry-After: 5` and the `SERVICE_UNAVAILABLE` error code. Invalid values fail
 option resolution with the variable name.
 
+### HTTP benchmark tracing
+
+`GRAPHQL_PERF_RUN_ID` enables server-side NDJSON tracing for a benchmark run.
+Leave it unset for ordinary serving. See the [HTTP benchmark](../../packages/perf-harness/benchmarks/multitenant-http/README.md)
+for the workload, log format and analysis commands.
+
 ### Grafast Explain
 - `GRAPHILE_EXPLAIN` - Allow clients to request Grafast plan/SQL output via the `x-graphql-explain` header (off unless set)
 

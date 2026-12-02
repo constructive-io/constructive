@@ -23,6 +23,8 @@ import { SmsOptions } from './sms';
  * GraphQL-specific options for Constructive
  */
 export interface ConstructiveGraphQLOptions {
+  /** Emit local NDJSON performance events for matching HTTP benchmark requests. */
+  perfRunId?: string;
   /** PostGraphile/Graphile configuration */
   graphile?: GraphileOptions;
   /** Feature flags and toggles for GraphQL */
