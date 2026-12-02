@@ -220,7 +220,7 @@ export interface DataFileRefParams {
   /* With no bucket named, picks the default public (true) or private (false) bucket; with a bucket named, asserts that bucket is public or private. Omitted, the bucket alone decides. */
   is_public?: boolean;
   /* Strict mode: a real foreign key beside the column. Not implemented yet, so the backend refuses true. */
-  enforce_fk?: boolean;
+  enforce_fk?: false;
 }
 /** BEFORE INSERT trigger that forces a field to the value of jwt_public.current_user_id(). Prevents clients from spoofing the actor/uploader identity. The field value is always overwritten regardless of what the client provides. */
 export interface DataForceCurrentUserParams {
