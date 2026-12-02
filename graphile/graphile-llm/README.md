@@ -100,6 +100,11 @@ GraphileLlmPreset({
 
 `AGENTIC_SERVER_URL` names the gateway and is required whenever an embedder or chat completer is configured; the schema build fails without it. Providers and models can also come from environment variables (`EMBEDDER_PROVIDER`, `EMBEDDER_MODEL`, `CHAT_PROVIDER`, `CHAT_MODEL`).
 
+Text search and RAG send `intent: "query"` to the gateway; text-to-vector
+mutations send `intent: "document"`. A compatible gateway uses intent to add
+model-specific formatting. Older gateways can ignore it. Standalone
+`embedText` does not specify an intent.
+
 ## RAG queries
 
 When `enableRag: true` and tables have `@hasChunks` smart tags, the plugin adds:
