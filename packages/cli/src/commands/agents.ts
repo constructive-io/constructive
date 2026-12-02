@@ -13,14 +13,17 @@ import {
   removeAgent,
   renewAgentKey,
   revokeSchemaChanges,
-  SignInError
+  SignInError,
+  type SignInProof
 } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import {
   activeAccount,
+  activeBackend,
   CLI_NAME,
+  CODE_STDIN,
   controlPlane,
   dayOf,
   openPersonSession,
@@ -30,10 +33,10 @@ import {
   passwordWords,
   personOnly,
   planAccount,
-  readPassword,
   revocationWarning,
   type Session,
-  signInFailed
+  signInFailed,
+  withSignInProof
 } from '../session';
 
 /** What an agent may do, as the value of a `may` line. */
@@ -109,9 +112,35 @@ const scopeWords = (organization: string | null | undefined): string => (organiz
 /** The organization an agent is held to, after its name in a plan. */
 export const heldTo = (organization: string | undefined): string => (organization ? ` (organization ${organization})` : '');
 
-/** The person's password for a new key of an agent, which a fresh sign-in makes. */
-export const agentPassword = (ctx: CommandContext, stdin: boolean | undefined, command: string, who: Owner): Promise<string> =>
-  readPassword(ctx, { stdin, command, prompt: `Password of ${ownerWords(who)}`, cause: "A key for the agent needs a fresh sign-in with the person's password." });
+/**
+ * `run` with the fresh sign-in of the person that a new key of an agent needs: the password, then the code of a second
+ * factor (`withSignInProof`).
+ */
+export const withAgentSignIn = <T>(
+  ctx: CommandContext,
+  flags: { password_stdin?: boolean; code_stdin?: boolean },
+  session: Session,
+  who: Owner,
+  command: string,
+  run: (proof: SignInProof) => Promise<T>
+): Promise<T> =>
+    withSignInProof(
+      ctx,
+      flags,
+      {
+        store: session.store,
+        context: session.context ?? '',
+        authEndpoint: activeBackend(session)?.authEndpoint ?? '',
+        email: who.email ?? '',
+        command,
+        prompt: `Password of ${ownerWords(who)}`,
+        cause: "A key for the agent needs a fresh sign-in with the person's password."
+      },
+      run
+    );
+
+/** What the plan of a change that makes a key needs when the run gives no proof of the person (`Planned.needs`). */
+export const proofNeeds = (input: { password_stdin?: boolean; code_stdin?: boolean }): { needs?: string[] } => passwordNeeds(input.password_stdin || input.code_stdin);
 
 /** The agents filed under the session's stored context; none for a sign-in from the environment, which has no stored context. */
 export const agentsOf = (session: Session): AgentInfo[] => (session.context ? listAgents({ store: session.store, context: session.context }) : []);
@@ -122,7 +151,8 @@ const AddInput = z.object({
   name: agentName,
   organization: z.string().optional().describe('The id of the organization the agent is held to (default: every organization of the person)'),
   allow_schema_changes: z.boolean().optional().describe(SCHEMA_CHANGES_FLAG),
-  ...PASSWORD_STDIN
+  ...PASSWORD_STDIN,
+  ...CODE_STDIN
 });
 
 const agentAdd: ChangeCommand<typeof AddInput, unknown, Planned & { session: Session; who: Owner }> = {
@@ -167,23 +197,24 @@ const agentAdd: ChangeCommand<typeof AddInput, unknown, Planned & { session: Ses
         ].join('\n'),
         target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
-      ...passwordNeeds(input.password_stdin),
+      ...proofNeeds(input),
       session,
       who
     };
   },
   async apply(input, { session, who }, ctx) {
-    const password = await agentPassword(ctx, input.password_stdin, 'agent add', who);
     let info: AgentInfo;
     try {
-      info = await createAgent({
-        store: session.store,
-        session: session.state,
-        password,
-        name: input.name,
-        allowSchemaChanges: input.allow_schema_changes === true,
-        ...(input.organization ? { organization: input.organization } : {})
-      });
+      info = await withAgentSignIn(ctx, input, session, who, 'agent add', (proof) =>
+        createAgent({
+          store: session.store,
+          session: session.state,
+          ...proof,
+          name: input.name,
+          allowSchemaChanges: input.allow_schema_changes === true,
+          ...(input.organization ? { organization: input.organization } : {})
+        })
+      );
     } catch (error) {
       agentError(error, ctx);
     }
@@ -337,7 +368,7 @@ const agentRevoke: ImmediateCommand<typeof RevokeInput> = {
   }
 };
 
-const RenewInput = z.object({ name: agentName, ...PASSWORD_STDIN });
+const RenewInput = z.object({ name: agentName, ...PASSWORD_STDIN, ...CODE_STDIN });
 
 // A new key for the same principal: it widens nothing, but it revokes the old key and makes a secret, so the person approves it.
 const agentRenew: ChangeCommand<typeof RenewInput, unknown, Planned & { session: Session; who: Owner }> = {
@@ -370,16 +401,15 @@ const agentRenew: ChangeCommand<typeof RenewInput, unknown, Planned & { session:
         ].join('\n'),
         target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
-      ...passwordNeeds(input.password_stdin),
+      ...proofNeeds(input),
       session,
       who
     };
   },
   async apply(input, { session, who }, ctx) {
-    const password = await agentPassword(ctx, input.password_stdin, 'agent renew', who);
     let renewal: AgentRenewal;
     try {
-      renewal = await renewAgentKey({ store: session.store, session: session.state, password, name: input.name });
+      renewal = await withAgentSignIn(ctx, input, session, who, 'agent renew', (proof) => renewAgentKey({ store: session.store, session: session.state, ...proof, name: input.name }));
     } catch (error) {
       agentError(error, ctx);
     }

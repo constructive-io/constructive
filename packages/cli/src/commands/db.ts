@@ -21,6 +21,7 @@ import {
   openSession,
   PASSWORD_STDIN,
   planAccount,
+  readCode,
   readPassword,
   type Session
 } from '../session';
@@ -267,7 +268,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
   async apply(input, { database: target }, ctx) {
     const session = await openSession(ctx);
     const label = databaseLabel(target.name, target.id);
-    const code = (stdin: boolean | undefined) => readPassword(ctx, { stdin, command: 'db delete', prompt: 'Code from your email', cause: `the deletion of ${label}` });
+    const code = (stdin: boolean | undefined) => readCode(ctx, { stdin, command: 'db delete', prompt: 'Code from your email', cause: `the deletion of ${label}` });
     // A step that did not answer true: the backend's code when it refused, else a wrong password or code.
     const check = (answer: { code: string } | { result: unknown }, step: string): void => {
       if ('result' in answer && answer.result === true) return;

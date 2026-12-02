@@ -17,19 +17,25 @@ import {
   backendFromEndpoints,
   checkAgentName,
   checkContextName,
+  clearSignInChallenge,
+  type CodeMethod,
   type ConfigStore,
   ContextNameError,
   type KeyRevocation,
+  loadSignInChallenge,
   openStore,
   type PersonSession,
   type Plane,
   PLANES,
   type ResolvedAgentSession,
   resolveSession,
+  saveSignInChallenge,
+  SecondFactorRequired,
   sessionProblem,
   sessionToolsHost,
   SignInError,
   type SignInErrorKind,
+  type SignInProof,
   stashBaseDir
 } from '@agentic-kit/session';
 import path from 'path';
@@ -862,14 +868,15 @@ export function databaseText(state: DatabaseState): string {
 const SIGN_IN_FAILURE: Record<SignInErrorKind, { code: CliCode; hint: string; exitCode?: number; retryable?: boolean }> = {
   'invalid-input': { code: 'invalid-input', hint: 'Pass the email and the password.', exitCode: ExitCode.usage },
   'invalid-credentials': { code: 'invalid-credentials', hint: 'Check the email and the password, then retry.', exitCode: ExitCode.signInRequired },
-  'second-factor-required': { code: 'second-factor-required', hint: 'This account needs a second factor; sign in through the app until the CLI supports it.', exitCode: ExitCode.signInRequired },
+  'second-factor-required': { code: 'second-factor-required', hint: 'Run the same command again with the code of your second factor on stdin and --code-stdin.', exitCode: ExitCode.signInRequired },
+  'second-factor-unsupported': { code: 'second-factor-unsupported', hint: 'Sign in through the app, or turn on email codes or an authenticator app for the account.', exitCode: ExitCode.signInRequired },
   refused: { code: 'sign-in-refused', hint: 'The server refused this sign-in, or made no key for it; the message says why. Wait, or ask an administrator.' },
   'backend-unreachable': { code: 'backend-unreachable', hint: 'Check that the backend is running and that the endpoint is right, then retry.', retryable: true },
   'server-error': { code: 'backend-error', hint: 'The backend failed; retry later.', retryable: true }
 };
 
 /** A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. */
-export function signInFailed(error: SignInError): CliError {
+export function signInFailed(error: SignInError, next?: NextStep[]): CliError {
   const failure = SIGN_IN_FAILURE[error.kind];
   return new CliError<CliCode>({
     code: failure.code,
@@ -877,7 +884,8 @@ export function signInFailed(error: SignInError): CliError {
     hint: failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
-    ...(error.code ? { details: { serverCode: error.code } } : {})
+    ...(error.code ? { details: { serverCode: error.code } } : {}),
+    ...(next ? { next } : {})
   });
 }
 
@@ -889,37 +897,130 @@ async function readStdin(stdin: CommandContext['stdin']): Promise<string> {
 
 export const NO_PROMPT_CAUSE = 'prompts are off, because there is no terminal or --no-input was given';
 
+type Secret = { flag: 'password-stdin' | 'code-stdin'; what: string; pipe: string };
+
+const PASSWORD: Secret = { flag: 'password-stdin', what: "the person's password", pipe: '"$PASSWORD"' };
+const CODE: Secret = { flag: 'code-stdin', what: 'the code', pipe: '"$CODE"' };
+
 /**
- * The person's password, from stdin with --password-stdin or from a prompt on a terminal; never a flag value. `command`
- * names the command in the error, `prompt` is what the prompt asks, and `cause` says what the password is for.
+ * A secret, from stdin with its flag or from a prompt on a terminal; never a flag value. `command` names the command in
+ * the error, `prompt` is what the prompt asks, and `cause` says what the secret is for.
  */
-export async function readPassword(ctx: CommandContext, { stdin, command, prompt, cause }: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> {
+async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause }: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> {
+  const flag = `--${secret.flag}`;
   if (stdin) {
-    const password = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
-    if (password) return password;
+    const value = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
+    if (value) return value;
     throw new CliError<CliCode>({
       code: 'invalid-input',
-      message: '--password-stdin read an empty password from stdin.',
-      hint: `Pipe the password into the command, for example: printf %s "$PASSWORD" | ${CLI_NAME} ${command} --password-stdin.`,
+      message: `${flag} read nothing from stdin.`,
+      hint: `Pipe ${secret.what} into the command, for example: printf %s ${secret.pipe} | ${CLI_NAME} ${command} ${flag}.`,
       exitCode: ExitCode.usage,
-      details: { flag: '--password-stdin' }
+      details: { flag }
     });
   }
   if (!ctx.interactive) {
     throw new CliError<CliCode>({
       code: 'missing-input',
-      message: `"${CLI_NAME} ${command}" needs the person's password, from a prompt or from stdin with --password-stdin; it never takes one as a flag value.`,
-      cause: `${cause} No password was piped, and ${NO_PROMPT_CAUSE}.`,
-      hint: 'Pipe the password into the command and pass --password-stdin.',
+      message: `"${CLI_NAME} ${command}" needs ${secret.what}, from a prompt or from stdin with ${flag}; it never takes one as a flag value.`,
+      cause: `${cause} Nothing was piped, and ${NO_PROMPT_CAUSE}.`,
+      hint: `Pipe ${secret.what} into the command and pass ${flag}.`,
       exitCode: ExitCode.usage,
-      details: { flag: '--password-stdin', missing: ['--password-stdin'] },
-      next: [ctx.followUp(passwordWords(false), { why: "Run it again with the person's password piped to stdin" })]
+      details: { flag, missing: [flag] },
+      next: [ctx.followUp([flag], { why: `Run it again with ${secret.what} piped to stdin` })]
     });
   }
   ctx.stderr.write(`${cause}\n`);
-  // The prompt line shows the question's name as a flag, so it is named after the one flag that gives a password.
-  const answers = await ctx.prompter.prompt<{ 'password-stdin'?: string }>({}, [{ type: 'password', name: 'password-stdin', message: prompt, required: true }]);
-  return String(answers['password-stdin'] ?? '');
+  // The prompt line shows the question's name as a flag, so it is named after the one flag that gives the secret.
+  const answers = await ctx.prompter.prompt<Record<string, string | undefined>>({}, [{ type: 'password', name: secret.flag, message: prompt, required: true }]);
+  return String(answers[secret.flag] ?? '');
+}
+
+/** The person's password, from stdin with --password-stdin or from a prompt on a terminal; never a flag value. */
+export const readPassword = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+  readSecret(ctx, PASSWORD, options);
+
+/** A code the person was sent or shown, from stdin with --code-stdin or from a prompt on a terminal. */
+export const readCode = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+  readSecret(ctx, CODE, options);
+
+/** The flag that gives the code of a second factor, on the run after the one that stopped for it. */
+// Like --password-stdin, it only says how the code arrives, so the step that adds it applies the plan the person approved.
+export const CODE_STDIN = {
+  code_stdin: z.boolean().optional().meta({ description: 'Read the code of your second factor from stdin, after a run that stopped for it', 'x-delivery': true })
+};
+
+const CODE_FROM: Record<CodeMethod, { prompt: string; where: string }> = {
+  email: { prompt: 'Code from your email', where: 'the backend emailed it to you' },
+  sms: { prompt: 'Code from your text message', where: 'the backend texted it to you' },
+  totp: { prompt: 'Code from your authenticator app, or a backup code', where: 'your authenticator app shows it' }
+};
+
+/** Who signs in, where, and for what: a challenge waits under `context` for `authEndpoint`, and `email` signs in. */
+export type SignInStep = { store: ConfigStore; context: string; authEndpoint: string; email: string; command: string; prompt: string; cause: string };
+
+/**
+ * Run `signIn` with the person's proof: the password (a prompt, or --password-stdin), or with --code-stdin the code of
+ * the challenge a run before kept. When the password needs a second factor, a terminal asks for the code and the sign-in
+ * goes on; a run without one keeps the challenge in the store (0600) and stops with the step that gives the code.
+ */
+/**
+ * The error of a code run. The backend keeps a challenge until a code finishes it, so a wrong code or no answer leaves
+ * it for another try; any other failure ended it, so it is dropped, and a failed sign-in gets the password step.
+ */
+function codeRunFailed(ctx: CommandContext, step: SignInStep, error: unknown): unknown {
+  if (error instanceof SignInError && (error.kind === 'invalid-credentials' || error.kind === 'backend-unreachable')) return error;
+  clearSignInChallenge(step.store, step.context, step.authEndpoint);
+  if (!(error instanceof SignInError)) return error;
+  return signInFailed(error, [ctx.followUp(passwordWords(false), { why: 'Sign in with the password again', drop: ['code-stdin'] })]);
+}
+
+export async function withSignInProof<T>(
+  ctx: CommandContext,
+  flags: { password_stdin?: boolean; code_stdin?: boolean },
+  step: SignInStep,
+  signIn: (proof: SignInProof) => Promise<T>
+): Promise<T> {
+  if (flags.password_stdin && flags.code_stdin) {
+    throw new CliError<CliCode>({ code: 'invalid-input', message: '--password-stdin and --code-stdin both read stdin, so give one: the password first, then the code on the run it asks for.', exitCode: ExitCode.usage });
+  }
+  let proof: SignInProof;
+  if (flags.code_stdin) {
+    const challenge = loadSignInChallenge(step.store, step.context, step.authEndpoint);
+    if (!challenge || challenge.email !== step.email.trim()) {
+      throw new CliError<CliCode>({
+        code: 'missing-input',
+        message: `No sign-in of ${step.email.trim()} waits for a code here, so --code-stdin has nothing to finish.`,
+        hint: 'Run the command with the password first: it sends a new code, or asks for one from your app.',
+        exitCode: ExitCode.usage,
+        next: [ctx.followUp(passwordWords(false), { why: 'Sign in with the password first', drop: ['code-stdin'] })]
+      });
+    }
+    proof = { challenge, code: await readCode(ctx, { stdin: true, command: step.command, prompt: CODE_FROM[challenge.method].prompt, cause: step.cause }) };
+  } else {
+    proof = { password: await readPassword(ctx, { stdin: flags.password_stdin, command: step.command, prompt: step.prompt, cause: step.cause }) };
+  }
+  try {
+    const result = await signIn(proof);
+    if ('challenge' in proof) clearSignInChallenge(step.store, step.context, step.authEndpoint);
+    return result;
+  } catch (error) {
+    if ('challenge' in proof) throw codeRunFailed(ctx, step, error);
+    if (!(error instanceof SecondFactorRequired)) throw error;
+    const { challenge } = error;
+    if (ctx.interactive) {
+      const code = await readCode(ctx, { stdin: false, command: step.command, prompt: CODE_FROM[challenge.method].prompt, cause: `${step.email.trim()} has a second factor: ${CODE_FROM[challenge.method].where}.` });
+      return signIn({ challenge, code });
+    }
+    saveSignInChallenge(step.store, step.context, challenge);
+    throw new CliError<CliCode>({
+      code: 'second-factor-required',
+      message: `The password of ${challenge.email} was accepted, and the sign-in waits for the code of its second factor: ${CODE_FROM[challenge.method].where}.`,
+      hint: 'Run the same command again within 10 minutes, with the code on stdin and --code-stdin.',
+      exitCode: ExitCode.signInRequired,
+      next: [ctx.followUp(['--code-stdin'], { why: CODE_FROM[challenge.method].prompt, drop: ['password-stdin'] })]
+    });
+  }
 }
 
 /** The flag of every command that needs the person's password. */

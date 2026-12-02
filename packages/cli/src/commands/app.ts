@@ -1,10 +1,10 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand } from '@agentic-kit/command';
 import { PROJECT_FILE, readProjectFile } from '@agentic-kit/db-tools';
-import { type AppSession, appSignIn, appSignOut, loadAppSession, SignInError } from '@agentic-kit/session';
+import { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession, SignInError } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, openSession, PASSWORD_STDIN, personOnly, readPassword, type Session, signInFailed, signInSteps } from '../session';
+import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, CODE_STDIN, openSession, PASSWORD_STDIN, personOnly, type Session, signInFailed, signInSteps, withSignInProof } from '../session';
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
 export type BoundApp = { database: { id: string; name: string }; context: string; backend: ActiveBackend; signIn: AppSession | null };
@@ -44,7 +44,8 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
 
 const AppLoginInput = z.object({
   email: z.string().describe("Email of an account of the app: one of the app's own users, not your Constructive account"),
-  ...PASSWORD_STDIN
+  ...PASSWORD_STDIN,
+  ...CODE_STDIN
 });
 
 type AppLoginData = { database: { id: string; name: string }; account: { userId: string; email: string }; expiresAt?: string };
@@ -55,7 +56,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
   description:
     "Signs in to the app of the database bound to this directory, as one of the app's own users, and keeps the sign-in in your store for that database. " +
     "The records commands, the record tools of mcp and api with --plane app act as that user, under the app's own row rules. " +
-    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag.',
+    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag; a second factor, as login takes it.',
   effect: 'write',
   immediate: true,
   input: AppLoginInput,
@@ -64,10 +65,18 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
     personOnly(ctx, 'app login');
     const session = await openSession(ctx);
     const app = await boundApp(session, ctx);
-    const password = await readPassword(ctx, { stdin: input.password_stdin, command: 'app login', prompt: 'App password', cause: `the app ${app.database.name}` });
+    const step = {
+      store: session.store,
+      context: app.context,
+      authEndpoint: appAuthEndpoint(app.backend, app.database.name),
+      email: input.email,
+      command: 'app login',
+      prompt: 'App password',
+      cause: `the app ${app.database.name}`
+    };
     let signedIn: AppSession;
     try {
-      signedIn = await appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email: input.email, password });
+      signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email: input.email, ...proof }));
     } catch (error) {
       if (error instanceof SignInError) throw signInFailed(error);
       throw error;

@@ -7,6 +7,7 @@ import {
   checkContextName,
   ContextInUseError,
   ContextNameError,
+  contextNameFor,
   type CredentialCheck,
   EndpointError,
   keyEndsSoon,
@@ -34,6 +35,7 @@ import {
   boundAgent,
   CLI_NAME,
   clockOf,
+  CODE_STDIN,
   configureTools,
   databaseNext,
   type DatabaseState,
@@ -49,13 +51,13 @@ import {
   passwordWords,
   personOnly,
   planeList,
-  readPassword,
   repairStep,
   revocationWarning,
   type Session,
   signedOutError,
   signInFailed,
-  signInSteps
+  signInSteps,
+  withSignInProof
 } from '../session';
 import { mayWords } from './agents';
 import { contextInUse } from './context';
@@ -69,7 +71,8 @@ const LoginInput = z.object({
     .string()
     .optional()
     .describe('The api GraphQL endpoint of the backend, for example https://api.example.com/graphql. Default: the backend CONSTRUCTIVE_API_ENDPOINT names, else the backend of the context'),
-  ...PASSWORD_STDIN
+  ...PASSWORD_STDIN,
+  ...CODE_STDIN
 });
 
 type LoginInput = z.output<typeof LoginInput>;
@@ -313,22 +316,25 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
   summary: 'Sign in with email and password',
   description:
     'Signs in, makes an API key that lasts 30 days, stores it in your store, and makes the backend the active context. ' +
-    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag.',
+    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag. ' +
+    'An account with a second factor then needs its code: a terminal asks for it, and a script gives it on the run after, with --code-stdin.',
   effect: 'write',
   immediate: true,
   input: LoginInput,
   examples: [
     { command: `${CLI_NAME} login --api-endpoint https://api.example.com/graphql --email you@example.com`, description: 'On a terminal: the password is prompted' },
-    { command: `printf %s "$PASSWORD" | ${CLI_NAME} login --email you@example.com --password-stdin`, description: 'From a script or an agent' }
+    { command: `printf %s "$PASSWORD" | ${CLI_NAME} login --email you@example.com --password-stdin`, description: 'From a script or an agent' },
+    { command: `printf %s "$CODE" | ${CLI_NAME} login --email you@example.com --code-stdin`, description: 'The run after, for an account with a second factor' }
   ],
   async run(input, ctx) {
     personOnly(ctx, 'login');
     const target = await loginTarget(input, ctx);
     const { backend } = target;
-    const password = await readPassword(ctx, { stdin: input.password_stdin, command: 'login', prompt: 'Password', cause: targetLine(target) });
+    const store = openCliStore(ctx.env);
+    const step = { store, context: target.context ?? contextNameFor(backend), authEndpoint: backend.authEndpoint, email: input.email, command: 'login', prompt: 'Password', cause: targetLine(target) };
     let result;
     try {
-      result = await signIn({ store: openCliStore(ctx.env), backend, ...(target.context ? { context: target.context } : {}), email: input.email, password });
+      result = await withSignInProof(ctx, input, step, (proof) => signIn({ store, backend, ...(target.context ? { context: target.context } : {}), email: input.email, ...proof }));
     } catch (error) {
       if (error instanceof SignInError) throw signInFailed(error);
       if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');

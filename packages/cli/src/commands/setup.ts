@@ -11,8 +11,8 @@ import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { checkWrites } from '../project-files';
-import { boundAgent, type BoundValue, CLI_NAME, controlPlane, dayOf, openStoredPersonSession, PASSWORD_STDIN, passwordNeeds, personOnly, planAccount, type Session } from '../session';
-import { agentError, agentPassword, agentsOf, heldTo, type Owner, owner, PASSWORD_WORDS, SCHEMA_CHANGES_FLAG, SCHEMA_CHANGES_SCOPE } from './agents';
+import { boundAgent, type BoundValue, CLI_NAME, CODE_STDIN, controlPlane, dayOf, openStoredPersonSession, PASSWORD_STDIN, personOnly, planAccount, type Session } from '../session';
+import { agentError, agentsOf, heldTo, type Owner, owner, PASSWORD_WORDS, proofNeeds, SCHEMA_CHANGES_FLAG, SCHEMA_CHANGES_SCOPE, withAgentSignIn } from './agents';
 
 const SERVER = 'constructive';
 
@@ -231,7 +231,8 @@ const SetupInput = z.object({
   host: z.array(z.enum(HOSTS)).optional().describe('The agent hosts to set up (default: the ones this directory shows)'),
   allow_schema_changes: z.boolean().optional().describe(SCHEMA_CHANGES_FLAG),
   organization: z.string().optional().describe('The id of the organization the agent is held to'),
-  ...PASSWORD_STDIN
+  ...PASSWORD_STDIN,
+  ...CODE_STDIN
 });
 
 /** What `apply` sets up: the agent, the binding and the host entries, exactly as the plan said, and the facts the plan was made from. */
@@ -421,7 +422,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       const labels = listed(hosts.map((host) => HOST_SETUP[host].label));
       return {
         plan: { title: `Set up this directory for ${labels}`, message: lines.join('\n'), target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) } },
-        ...(makesKey(agent) ? passwordNeeds(input.password_stdin) : {}),
+        ...(makesKey(agent) ? proofNeeds(input) : {}),
         session,
         who,
         name,
@@ -450,13 +451,14 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
           details: { files: changed }
         });
       }
-      const password = makesKey(agent) ? await agentPassword(ctx, input.password_stdin, 'setup agent', who) : undefined;
       let info: AgentInfo;
       try {
         if (agent.kind === 'add') {
-          info = await createAgent({ store: session.store, session: session.state, password, name, allowSchemaChanges: schemaChanges, ...(input.organization ? { organization: input.organization } : {}) });
+          info = await withAgentSignIn(ctx, input, session, who, 'setup agent', (proof) =>
+            createAgent({ store: session.store, session: session.state, ...proof, name, allowSchemaChanges: schemaChanges, ...(input.organization ? { organization: input.organization } : {}) })
+          );
         } else {
-          info = agent.renew ? (await renewAgentKey({ store: session.store, session: session.state, password, name })).agent : agent.info;
+          info = agent.renew ? (await withAgentSignIn(ctx, input, session, who, 'setup agent', (proof) => renewAgentKey({ store: session.store, session: session.state, ...proof, name }))).agent : agent.info;
           if (agent.grant) info = await grantSchemaChanges({ store: session.store, session: session.state, name });
         }
       } catch (error) {

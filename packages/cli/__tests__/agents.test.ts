@@ -72,6 +72,90 @@ const record = (name: string) => JSON.parse(fs.readFileSync(agentFile(name), 'ut
 const endKey = (name: string) => fs.writeFileSync(agentFile(name), JSON.stringify({ ...record(name), keyExpiresAt: new Date(Date.now() - 1000).toISOString() }), { mode: 0o600 });
 const steps = (json: { meta: { next: Array<{ argv: string[] }> } }) => json.meta.next.map((step) => step.argv.slice(1));
 
+describe('an account with a second factor', () => {
+  beforeEach(() => {
+    auth.secondFactor = { method: 'email', code: '123456' };
+  });
+
+  it('signs in without a terminal in two runs: the password run stops with the step, the code run signs in, and the code is used once', async () => {
+    const stopped = await run(['login', '--email', 'owner@example.com', '--password-stdin'], { stdin: `${auth.password}\n` });
+    expect(stopped.code).toBe(4);
+    expect(stopped.json.error.code).toBe('second-factor-required');
+    expect(steps(stopped.json)).toEqual([['login', '--email', 'owner@example.com', '--code-stdin']]);
+    expect(auth.ops()).toEqual(['signIn', 'sendMfaChallengeCode']);
+    expect(stopped.out).not.toMatch(/challenge-\d/);
+
+    const signedIn = await run(['login', '--email', 'owner@example.com', '--code-stdin'], { stdin: '123456\n' });
+    expect(signedIn.code).toBe(0);
+    expect(auth.ops()).toEqual(expect.arrayContaining(['completeMfaChallenge', 'createApiKey']));
+    expect(auth.liveSignIns()).toBe(0);
+
+    const again = await run(['login', '--email', 'owner@example.com', '--code-stdin'], { stdin: '123456\n' });
+    expect(again.code).toBe(2);
+    expect(steps(again.json)).toEqual([['login', '--email', 'owner@example.com', '--password-stdin']]);
+  });
+
+  it('asks for the code on a terminal after the password', async () => {
+    let out = '';
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const stdout = Object.assign(new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } }), { isTTY: true });
+    const running = createConstructiveCli().run(['login', '--email', 'owner@example.com'], { stdin, stdout, stderr: stdout, env: { ...env, CI: '' }, cwd: project });
+    const answer = async (prompt: string, value: string) => {
+      for (let wait = 0; !out.includes(prompt) && wait < 200; wait += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+      for (const key of [...value, '\r']) {
+        stdin.write(key);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    };
+    await answer('Password', auth.password);
+    await answer('Code from your email', auth.secondFactor!.code);
+    expect(await running).toBe(0);
+    expect(out).toContain('Signed in as owner@example.com');
+  });
+
+  it('stops with a refusal, not a backend failure, when the backend sends no new code', async () => {
+    auth.answers.sendMfaChallengeCode = { sendMfaChallengeCode: { result: false } };
+    const stopped = await run(['login', '--email', 'owner@example.com', '--password-stdin'], { stdin: `${auth.password}\n` });
+    expect(stopped.json.error.code).toBe('sign-in-refused');
+    expect(stopped.json.error.details).toEqual({ serverCode: 'MFA_CODE_NOT_SENT' });
+  });
+
+  it('keeps no spent challenge: after a code run that got past the code, the next code run gives the password step and sends nothing', async () => {
+    const stopped = await withPassword(['agent', 'add', 'helper']);
+    const [step] = steps(stopped.json);
+    auth.fail.createPrincipal = { code: 'UNIQUE_VIOLATION' };
+    expect((await run(step, { stdin: '123456\n' })).code).not.toBe(0);
+    delete auth.fail.createPrincipal;
+
+    const before = auth.calls.length;
+    const again = await run(step, { stdin: '123456\n' });
+    expect(again.code).toBe(2);
+    expect(steps(again.json)).toEqual([expect.arrayContaining(['agent', 'add', 'helper', '--password-stdin'])]);
+    expect(auth.calls.length).toBe(before);
+  });
+
+  it('gives the password step when the backend no longer takes the challenge', async () => {
+    await run(['login', '--email', 'owner@example.com', '--password-stdin'], { stdin: `${auth.password}\n` });
+    auth.fail.completeMfaChallenge = { code: 'MFA_CHALLENGE_EXPIRED' };
+    const ended = await run(['login', '--email', 'owner@example.com', '--code-stdin'], { stdin: '123456\n' });
+    expect(ended.json.error.code).toBe('sign-in-refused');
+    expect(steps(ended.json)).toEqual([['login', '--email', 'owner@example.com', '--password-stdin']]);
+  });
+
+  it('adds an agent without a terminal in two runs, and the code run makes its key', async () => {
+    const stopped = await withPassword(['agent', 'add', 'helper']);
+    expect(stopped.code).toBe(4);
+    const [step] = steps(stopped.json);
+    expect(step).toEqual(expect.arrayContaining(['agent', 'add', 'helper', '--code-stdin']));
+    expect(step).not.toContain('--password-stdin');
+    expect(auth.principals.size).toBe(0);
+
+    const added = await run(step, { stdin: '123456\n' });
+    expect(added.code).toBe(0);
+    expect(added.json.data).toMatchObject({ name: 'helper', state: 'ready' });
+  });
+});
+
 describe('agent add, renew, list, grant, revoke and remove', () => {
   it('adds an agent only after its plan is approved, with a fresh sign-in that it ends: a capped key, no schema changes, and no secret printed', async () => {
     const stopped = await run(['agent', 'add', 'helper']);
