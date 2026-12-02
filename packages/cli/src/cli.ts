@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { accountCommands } from './commands/account';
 import { agentCommands } from './commands/agents';
 import { apiCommands } from './commands/api';
+import { appCommands } from './commands/app';
 import { contextCommands } from './commands/context';
 import { dbCommands } from './commands/db';
 import { mcpCommand } from './commands/mcp';
@@ -39,6 +40,7 @@ const commandsWith = (tools: CommandDefinition[]): CommandDefinition[] => [
   ...agentCommands,
   ...contextCommands,
   ...dbCommands,
+  ...appCommands,
   ...tools,
   ...apiCommands,
   mcpCommand,

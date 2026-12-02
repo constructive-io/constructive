@@ -10,6 +10,7 @@ import {
 } from '@agentic-kit/command';
 import {
   type AccessPolicy,
+  addRecordsTool,
   addRelationTool,
   applyTemplateTool,
   type Blueprint,
@@ -20,6 +21,7 @@ import {
   dataNodesForPolicies,
   deleteEntityTypeTool,
   deleteFieldTool,
+  deleteRecordsTool,
   deleteTableTool,
   deleteTemplateTool,
   describeSchemaTool,
@@ -35,6 +37,7 @@ import {
   runCodegenTool,
   type TableBlueprint,
   updateFieldTool,
+  updateRecordsTool,
   updateTemplateTool
 } from '@agentic-kit/db-tools';
 import { createConstructiveGatePolicy, type ToolCallSuggestion } from '@agentic-kit/harness';
@@ -265,6 +268,47 @@ export const toolEntries: ToolCommandEntry[] = [
     positionals: ['source_table', 'target_table'],
     examples: [{ command: `${CLI_NAME} relation add tasks projects --field-name project_id --yes`, description: 'tasks.project_id references projects' }],
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
+  }),
+  toolCommand(addRecordsTool, {
+    name: 'records add',
+    summary: 'Add rows to a table',
+    description:
+      `Adds rows to a table of the bound database as the user signed in to its app ("${CLI_NAME} app login"), under the app's own row rules. ` +
+      '--records is a JSON array of rows, each an object of column name to value.',
+    positionals: ['table_name'],
+    examples: [{ command: `${CLI_NAME} records add tasks --records '[{"title":"Write the plan"}]' --dry-run`, description: 'Show the rows it adds; nothing changes' }]
+  }),
+  toolCommand(updateRecordsTool, {
+    name: 'records update',
+    summary: 'Change rows of a table',
+    description:
+      `Changes rows of a table of the bound database as the user signed in to its app ("${CLI_NAME} app login"), under the app's own row rules. ` +
+      '--records is a JSON array of rows, each with its primary key and the columns to change.',
+    positionals: ['table_name'],
+    examples: [{ command: `${CLI_NAME} records update tasks --records '[{"id":"<id>","done":true}]' --dry-run`, description: 'Show the rows it changes; nothing changes' }]
+  }),
+  toolCommand(deleteRecordsTool, {
+    name: 'records delete',
+    summary: 'Delete rows of a table',
+    description:
+      `Deletes rows of a table of the bound database as the user signed in to its app ("${CLI_NAME} app login"). The plan names the exact rows, and what the delete does to the rows that point at them. ` +
+      'Give exactly one of --rows, --where, --sample or --all.',
+    input: z.object({
+      table_name: z.string().describe('The table to delete rows from'),
+      rows: z.array(z.string()).optional().describe('A row to delete, by primary key'),
+      where: z.record(z.string(), z.unknown()).optional().describe('Delete every row whose columns have these values, as JSON'),
+      sample: z.boolean().optional().describe('Delete the sample rows seeded when the app was built'),
+      all: z.boolean().optional().describe('Delete every row the user signed in to the app can see')
+    }),
+    positionals: ['table_name'],
+    mapInput: ({ table_name, rows, where, sample, all }) => ({
+      tables: [{ table_name, ...(rows ? { rows } : {}), ...(where ? { where } : {}), ...(sample ? { sample: true as const } : {}), ...(all ? { all: true as const } : {}) }]
+    }),
+    toInput: (params) => {
+      const tables = params.tables as Array<Record<string, unknown>> | undefined;
+      return tables?.length === 1 ? tables[0] : undefined;
+    },
+    examples: [{ command: `${CLI_NAME} records delete tasks --sample --dry-run`, description: 'Show the sample rows it deletes; nothing changes' }]
   }),
   toolCommand(provisionBlueprintTool, {
     name: 'blueprint apply',

@@ -15,8 +15,8 @@ import { writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
 
-// Records have no command yet, and a new API key is a secret in the result.
-const NOT_SERVED = ['add_records', 'update_records', 'delete_records', 'create_api_key'];
+// A new API key is a secret in the result.
+const NOT_SERVED = ['create_api_key'];
 const BINDING = { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } };
 const bound = constructiveDbTools.filter((tool) => !NOT_SERVED.includes(tool.name));
 const reads = bound.filter((tool) => tool.effect === 'read').map((tool) => tool.name).sort();

@@ -53,6 +53,7 @@ Each command has one effect: `read` changes nothing, `write` changes something, 
 | Agents | `agent list` | `agent add <name>`, `agent renew <name>`, `agent grant <name> --schema-changes`, `agent revoke <name> --schema-changes` | `agent remove <name>` |
 | Backends | `context list` | `context add <api-endpoint>`, `context use <name>`, `context remove <name>` | |
 | Database | `db list`, `db status` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>` |
+| App and rows | | `app login`, `app logout`, `records add <table>`, `records update <table>` | `records delete <table>` |
 | Schema | `schema show` | `table add <name> --rule <rule>`, `field add <table> <name>`, `field update <table> <name>`, `relation add <source> <target>`, `blueprint apply` | `table delete <name>`, `field retype <table> <name> --type <type>`, `field delete <table> <name>` |
 | Access | `access types [type]`, `access explain [table]` | `access set <table> --rule <rule>`, `access add <table> --rule <rule>` | |
 | Entity types | `entity-type list` | `entity-type create <name>` | `entity-type delete <id>` |
@@ -80,6 +81,8 @@ The facts that belong to no one command are help topics, which the CLI prints an
 `man constructive` (or `man cnc`) is the whole reference in one page: every command with its flags, examples and notes, then every topic. The page is made from the same registry and topics at build time, and `npm install -g @constructive-io/cli` installs it.
 
 The database commands act on the database bound to the working directory: `db create` and `db use` write the binding (the database, its owner and the backend) to the directory's `.constructive/project.json`, which git leaves out, and nothing else; no app is cloned or installed. The binding names no endpoint and holds no secret: every request goes to the backend of the session. A binding with a value that is not of its form is neither sent to the backend nor shown: `status` and `db status` report the database as `invalid`. `db codegen` generates the typed SDK of the app in `packages/app` when you ask for it. Use `blueprint apply` for several related tables.
+
+Rows belong to the app's own users, under the app's own row rules, so the `records` commands act as a user of the app, never as your Constructive account. `app login` signs in to the app of the bound database (its `auth-<name>` plane) with an account of the app, from a prompt or `--password-stdin`, and keeps the sign-in in your store for that database; `app logout` ends it. `records add <table> --records <json>` and `records update <table> --records <json>` add and change rows, and `records delete <table>` deletes the rows `--rows`, `--where`, `--sample` or `--all` name; each shows its plan first, with the exact rows. `api query --plane app` reads the app's own API as that user.
 
 ## Access
 
@@ -125,7 +128,7 @@ No secret is written to the project. A link on the way that leaves the project s
 { "command": "constructive", "args": ["mcp", "--as", "<name>", "--read-only"] }
 ```
 
-- **What it offers.** The same tools the database and access commands use, under their tool names (`describe_schema`, `create_field`, `set_access`, …), with the same parameters, plans and failures. A result carries the tool's text and an envelope (`{ ok, data, error?, calls? }`), and `calls` are the tool calls to make next. A tool whose result carries a secret, such as a new API key, is never served; the person runs it as a command. Records have no tool here yet.
+- **What it offers.** The same tools the database and access commands use, under their tool names (`describe_schema`, `create_field`, `set_access`, …), with the same parameters, plans and failures. A result carries the tool's text and an envelope (`{ ok, data, error?, calls? }`), and `calls` are the tool calls to make next. A tool whose result carries a secret, such as a new API key, is never served; the person runs it as a command. The record tools act as the user signed in to the app (`app login`), as the `records` commands do.
 - **Who it acts as.** With `--as <name>` it acts as that agent: it serves the tools that write only when the agent may change the schema and `--read-only` is not given. Without `--as` it acts as the person and serves only the tools that read, unless `--write` adds the tools that write on the person's own session.
 - **Approval.** Each tool that changes something, deletes among them, shows the person its plan in a form (MCP form elicitation) and runs only when they accept it, once, through the plan of its command; its result says what changed. A host that can't show the form gets the plan back, and nothing changes. Claude Code shows the form; for any other host, use `--read-only`, which `setup agent` keeps in the entries of Codex and Cursor.
 - **Session and directory.** It acts on the session of `--context` (or the active one) and on the database bound to the working directory (`--cwd`). A wrong `--context` or a conflicting environment stops it at start with the usual error. A sign-in problem does not: it says so on stderr, each tool call answers with that failure, and once the person runs `constructive login` the server uses the new session without a restart.
@@ -159,7 +162,8 @@ A failed database command has the code of the tool behind it. `meta.next` starts
 | `binding-write-failed` | `db use <name-or-id>` |
 | `app-missing` | `codegen --endpoint <app-endpoint> --orm --output <project>/codegen`: the project has no app, so `db codegen` cannot write its SDK, and this generates an ORM client from the database's API instead |
 | `query-too-large` | `api describe <field>` from `api query`; none from other commands |
-| `not-found`, `name-taken`, `no-rows-changed`, `pending-other`, `provision-pending`, `ticket-lost`, `plan-required`, `app-signed-out`, `conflict`, `unsupported`, `unverified`, `rate-limited`, `failed` | none of its own: the tool's calls, the message and the hint say what to do |
+| `app-signed-out` | `app login --email <email> --password-stdin`, with an account of the app |
+| `not-found`, `name-taken`, `no-rows-changed`, `pending-other`, `provision-pending`, `ticket-lost`, `plan-required`, `conflict`, `unsupported`, `unverified`, `rate-limited`, `failed` | none of its own: the tool's calls, the message and the hint say what to do |
 
 A step repeats `--context` and `--cwd` when the run had them, so it acts on the same backend and directory.
 

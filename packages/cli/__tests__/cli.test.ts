@@ -19,6 +19,7 @@ const IN_SCOPE = [
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent remove',
   'context list', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen',
+  'app login', 'app logout', 'records add', 'records update', 'records delete',
   'schema show', 'table add', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
   'access types', 'access explain', 'access set', 'access add',
@@ -820,6 +821,9 @@ describe('every change command', () => {
     'db recreate': [['db', 'recreate', 'shop']],
     'db use': [['db', 'use', 'demo']],
     'db codegen': [['db', 'codegen']],
+    'records add': [['records', 'add', 'notes', '--records', '[{"title":"a"}]']],
+    'records update': [['records', 'update', 'notes', '--records', '[{"id":"00000000-0000-4000-8000-000000000003","title":"b"}]']],
+    'records delete': [['records', 'delete', 'notes', '--all']],
     'table add': [['table', 'add', 'notes', '--field', 'title:text', '--rule', JSON.stringify(OWNER_ONLY_RULE)]],
     'table delete': [['table', 'delete', 'notes']],
     'field add': [['field', 'add', 'notes', 'title', '--type', 'text']],
@@ -841,7 +845,7 @@ describe('every change command', () => {
   };
   // The only changes with no plan. These run at once: they change the person's own sign-in or stored contexts, which
   // the person typed and a script runs as it is, or only narrow what an agent may do.
-  const AT_ONCE = ['login', 'logout', 'agent revoke', 'context add', 'context use', 'context remove'];
+  const AT_ONCE = ['login', 'logout', 'app login', 'app logout', 'agent revoke', 'context add', 'context use', 'context remove'];
   // These own their stdio or their flags, so no plan of the layer's can stand before them: codegen takes its own
   // flags, and mcp speaks MCP on stdin and stdout, where its client approves each change.
   const NO_PLAN = ['codegen', 'mcp'];

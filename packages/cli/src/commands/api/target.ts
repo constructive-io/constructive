@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, failureError, type NextStep } from '@agentic-kit/command';
-import { failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
+import { deriveSubdomainEndpoint, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
 import type { PlanAccount, ToolFailure } from '@agentic-kit/harness';
 import { stashDirectories } from '@agentic-kit/session';
 import type { Dirent, Stats } from 'fs';
@@ -8,12 +8,13 @@ import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
-import { activeAccount, type ActiveBackend, activeBackend, controlPlane, planAccount, type Session, signInSteps } from '../../session';
+import { activeAccount, type ActiveBackend, activeBackend, CLI_NAME, controlPlane, planAccount, type Session, signInSteps } from '../../session';
+import { boundApp } from '../app';
 
-export const PLANES = ['api', 'auth', 'modules', 'agent', 'compute'] as const;
+export const PLANES = ['api', 'auth', 'modules', 'agent', 'compute', 'app'] as const;
 export type Plane = (typeof PLANES)[number];
 
-const PLANE_ENDPOINT: Record<Plane, keyof ActiveBackend> = {
+const PLANE_ENDPOINT: Record<Exclude<Plane, 'app'>, keyof ActiveBackend> = {
   api: 'apiEndpoint',
   auth: 'authEndpoint',
   modules: 'modulesEndpoint',
@@ -27,7 +28,10 @@ export interface TargetInput {
 
 /** The flag that picks where a request goes; every api command takes it. */
 export const TARGET_PROPERTIES = {
-  plane: z.enum(PLANES).optional().describe('The plane of the session backend to send to (default: api)')
+  plane: z
+    .enum(PLANES)
+    .optional()
+    .describe('Where to send it: a plane of the session backend (default: api), or app, the API of the database bound to this directory, as the user signed in to its app (app login)')
 };
 
 declare const planeEndpoint: unique symbol;
@@ -35,14 +39,15 @@ declare const planeEndpoint: unique symbol;
 /** The endpoint of a plane of the session backend; only `resolveTarget` makes one, so a request can go nowhere else. */
 export type PlaneEndpoint = string & { readonly [planeEndpoint]: true };
 
-/** The credential a request carries: the session's, or none when no one is signed in (`why` says so). */
-export type TargetCredential = { kind: 'session'; bearer: string; account: PlanAccount } | { kind: 'none'; why: string };
+/** The credential a request carries: the session's, the app sign-in's on the app plane, or none when no one is signed in (`why` says so). */
+export type TargetCredential = { kind: 'session' | 'app'; bearer: string; account: PlanAccount } | { kind: 'none'; why: string };
 
-/** Where a request goes: always a plane of the session backend. */
+/** Where a request goes: a plane of the session backend, or the API of the bound database there (`database`). */
 export interface Target {
   plane: Plane;
   endpoint: PlaneEndpoint;
   credential: TargetCredential;
+  database?: { id: string; name: string };
 }
 
 function usageError(message: string, hint: string, flag: string): CliError {
@@ -55,8 +60,11 @@ function credentialOf(session: Session): TargetCredential {
   return { kind: 'session', bearer: controlPlane(session).bearer, account: planAccount(session) };
 }
 
-/** The plane `--plane` names (default api) of the session backend, with the session credential. */
-export function resolveTarget(input: TargetInput, session: Session): Target {
+/**
+ * The plane `--plane` names (default api) of the session backend, with the session credential; or, for app, the API of
+ * the database bound to `ctx.cwd`, which the backend serves beside its api plane, with the app sign-in.
+ */
+export async function resolveTarget(input: TargetInput, session: Session, ctx: CommandContext): Promise<Target> {
   const backend = activeBackend(session);
   if (!backend) {
     throw new CliError<CliCode>({
@@ -67,7 +75,12 @@ export function resolveTarget(input: TargetInput, session: Session): Target {
     });
   }
   const plane = input.plane ?? 'api';
-  return { plane, endpoint: backend[PLANE_ENDPOINT[plane]] as PlaneEndpoint, credential: credentialOf(session) };
+  if (plane !== 'app') return { plane, endpoint: backend[PLANE_ENDPOINT[plane]] as PlaneEndpoint, credential: credentialOf(session) };
+  const app = await boundApp(session, ctx);
+  const credential: TargetCredential = app.signIn
+    ? { kind: 'app', bearer: app.signIn.accessToken, account: { userId: app.signIn.userId, email: app.signIn.email } }
+    : { kind: 'none', why: `No one is signed in to the app ${app.database.name}, so no credential was sent ("${CLI_NAME} app login" signs in).` };
+  return { plane, endpoint: deriveSubdomainEndpoint(app.backend.apiEndpoint, `api-${app.database.name}`) as PlaneEndpoint, credential, database: app.database };
 }
 
 /** The warnings a request's target carries: that it went with no credential. */
@@ -89,7 +102,7 @@ export type RequestNext = (failure: ToolFailure) => NextStep[];
 export async function send(target: Target, body: Request, action: string, next: RequestNext): Promise<unknown> {
   const response = await postGraphQL<unknown>({
     endpoint: target.endpoint,
-    headers: target.credential.kind === 'session' ? { Authorization: `Bearer ${target.credential.bearer}` } : {},
+    headers: target.credential.kind === 'none' ? {} : { Authorization: `Bearer ${target.credential.bearer}` },
     ...body
   });
   if (response.errors.length === 0) return response.data;

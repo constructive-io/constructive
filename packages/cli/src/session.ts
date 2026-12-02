@@ -41,6 +41,9 @@ export const CLI_NAME = 'constructive';
 
 const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
+/** The step that signs in to the app of the bound database, which the record commands act as. */
+const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app.`;
+
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;
 
@@ -345,6 +348,7 @@ export function configureTools(session: Session): void {
   configureHost({
     ...sessionToolsHost({
       signInHint: session.agent ? agentCheckHint(session.agent) : SIGN_IN_HINT,
+      appSignInHint: APP_SIGN_IN_HINT,
       ...(session.namedContext ? { context: session.namedContext } : {}),
       env: session.env,
       ...(session.agent ? { agent: session.agent } : {})
@@ -769,7 +773,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'limit-reached': steps(DB_LIST),
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
-  'app-signed-out': steps(),
+  'app-signed-out': (ctx) => [ctx.next(['app', 'login', '--email', placeholder('email'), '--password-stdin'], 'Sign in to the app with one of its accounts', AS_PERSON)],
   'not-bound': steps(DB_USE, DB_LIST),
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),

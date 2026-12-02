@@ -144,7 +144,7 @@ function planOf(operation: Operation, target: Target, request: ReadRequest): Mut
       ? { from: 'text', names, values: given }
       : { from: request.variablesFrom === 'stdin' ? 'stdin' : 'file', names, digest: digestOf(given) };
   const what = `${operation.type}${operation.name ? ` ${operation.name}` : ''}`;
-  const signedIn = target.credential.kind === 'session';
+  const signedIn = target.credential.kind !== 'none';
   const lines = [
     signedIn ? `Send ${what} on the ${target.plane} plane:` : `Send ${what} to ${target.endpoint} (the ${target.plane} plane), with no credential:`,
     ...operation.fields.map((field) => `  ${callText(field)}`)
@@ -155,9 +155,11 @@ function planOf(operation: Operation, target: Target, request: ReadRequest): Mut
     title: `Send ${operation.type}?`,
     message: lines.join('\n'),
     target:
-      target.credential.kind === 'session'
-        ? { kind: 'account', apiEndpoint: target.endpoint, account: target.credential.account }
-        : { kind: 'no-credential', endpoint: target.endpoint },
+      target.credential.kind === 'none'
+        ? { kind: 'no-credential', endpoint: target.endpoint }
+        : target.credential.kind === 'app' && target.database
+          ? { kind: 'database', database: target.database, apiEndpoint: target.endpoint, account: target.credential.account }
+          : { kind: 'account', apiEndpoint: target.endpoint, account: target.credential.account },
     plane: target.plane,
     operation,
     ...(variables ? { variables } : {})
@@ -207,7 +209,7 @@ async function request(input: DocumentInput, ctx: CommandContext, accept: (opera
   const read = await readRequest(input, ctx);
   const operation = selectOperation(operationsOf(read.body.query), input.operation_name);
   accept(operation);
-  return { target: resolveTarget(input, session), operation, read, failureNext: documentNext(input, operation, ctx) };
+  return { target: await resolveTarget(input, session, ctx), operation, read, failureNext: documentNext(input, operation, ctx) };
 }
 
 const shown = (data: unknown, target: Target, warnings: string[] = []) => ({

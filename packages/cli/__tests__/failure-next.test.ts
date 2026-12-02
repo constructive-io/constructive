@@ -90,6 +90,11 @@ describe('the next steps of a failure', () => {
     expect(step.why).toMatch(/no app/);
   });
 
+  it('signs in to the app after app-signed-out, with an account of the app', () => {
+    const [step] = FAILURE_NEXT['app-signed-out'](fakeContext(), failureOf('app-signed-out'));
+    expect(step.argv).toEqual(['constructive', 'app', 'login', '--email', '<email>', '--password-stdin']);
+  });
+
   it('leaves --yes out of the step after invalid-input, which only shows the input', async () => {
     const { ctx } = await commandContext(['--yes'], { env, cwd: project });
     const [step] = FAILURE_NEXT['invalid-input'](ctx, failureOf('invalid-input'));

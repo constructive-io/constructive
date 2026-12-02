@@ -174,7 +174,7 @@ export function describe(schema: IntrospectionSchema, name: string, limit: numbe
 
 async function introspect(input: TargetInput, ctx: CommandContext): Promise<{ schema: IntrospectionSchema; target: Target }> {
   const session = await openSession(ctx);
-  const target = resolveTarget(input, session);
+  const target = await resolveTarget(input, session, ctx);
   const data = (await send(target, { query: getIntrospectionQuery() }, `Reading the schema of ${target.endpoint}`, (failure) => failureNext(failure, ctx))) as IntrospectionQuery;
   return { schema: data.__schema, target };
 }
