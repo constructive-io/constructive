@@ -42,8 +42,8 @@ export interface McpToolsOptions {
   /** The project directory the tools act on. */
   cwd: string;
   /**
-   * true serves the tools whose effect is `read`. false serves those and the tools whose effect is `write`, each marked
-   * for the host to ask the person before every call. A tool whose effect is `destructive` is served in neither mode.
+   * true serves the tools whose effect is `read`. false serves every tool: one that changes something shows the person
+   * its plan in a form, and runs only when they accept it.
    */
   readOnly: boolean;
   /** The host's own guidance for the agent (who it acts as, for example), sent after the server's instructions. */
@@ -53,11 +53,9 @@ export interface McpToolsOptions {
 const READ_ANNOTATIONS: ToolAnnotations = { readOnlyHint: true };
 // MCP reads destructiveHint: false as "only adds" and idempotentHint: true as "a second call changes nothing more". A
 // write may change or replace what exists (set_access replaces a table's rules), and the tool object promises neither.
-const WRITE_ANNOTATIONS: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
-// Claude Code asks the person before every call of a tool with this key, in every permission mode, and denies the call where no one can answer.
-const WRITE_META = { 'anthropic/requiresUserInteraction': true };
+const CHANGE_ANNOTATIONS: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 
-const isServed = (tool: AnyHarnessTool, readOnly: boolean): boolean => tool.effect === 'read' || (tool.effect === 'write' && !readOnly);
+const isServed = (tool: AnyHarnessTool, readOnly: boolean): boolean => tool.effect === 'read' || !readOnly;
 
 /**
  * The schema the SDK checks a call with: the tool's parameters behind the
@@ -88,10 +86,9 @@ function serverInstructions(served: readonly AnyHarnessTool[], readOnly: boolean
     ]
     : [
       `Call the read tools first, to learn the current state before you change anything: ${reads}.`,
-      `These tools change things: ${toolList(served.filter((tool) => tool.effect === 'write'))}.`,
-      'In hosts that support it, the host asks the person to approve each call of them before it runs, so tell the person what a call will change before you make it.',
-      'A call the host lets through runs once, and its result says what changed and gives the plan it applied.',
-      'Tools that can lose data or delete what the person set up are not served here: the person makes those changes themselves.'
+      `These tools change things: ${toolList(served.filter((tool) => tool.effect !== 'read'))}.`,
+      'Each call of them shows the person its plan in a form the host shows, and runs only when they accept it, so tell the person what a call will change before you make it.',
+      'An accepted call runs once, and its result says what changed and gives the plan it applied. A host that cannot show the form gets the plan back instead, for the person to make the change themselves.'
     ];
   return [own.join(' '), host].filter(Boolean).join('\n\n');
 }
@@ -151,7 +148,7 @@ const withPlan = (result: ToolCallResult, plan: ConfirmPrompt): ToolCallResult =
 });
 
 const APPLY = 'apply';
-// The host's own prompt is the approval, so the preview starts ticked and an accepted form applies the change.
+// The form is the approval: accepting it as shown applies the change, and unticking the box or declining changes nothing.
 const APPLY_FIELD = { type: 'boolean', title: 'Apply this change', default: true } as const;
 
 type PreviewAnswer = { action: 'accept' | 'decline' | 'cancel'; apply: boolean };
@@ -166,6 +163,8 @@ const NOT_APPLIED: Record<PreviewAnswer['action'], string> = {
 type Shown = { approval: string };
 
 const CHANGED = 'The plan changed after it was shown, so this is the new plan.';
+
+const NO_FORM = 'This host cannot show the plan of a change for the person to approve, so nothing changed.';
 
 async function previewQuestion(plan: ConfirmPrompt, approval: string, codec: RequestStateCodec<Shown>, changed = false): Promise<InputRequiredResult> {
   return inputRequired({
@@ -203,14 +202,13 @@ function supportsFormElicitation(capabilities: ClientCapabilities | undefined): 
 }
 
 /**
- * A read runs. A write runs on the call the host let through, because the host
- * is the one that asks the person (WRITE_META). The gate makes its plan first
- * and stops a call that cannot run. A client that can show questions is shown
- * the plan as a preview, with its approval id signed in the request state: a
- * decline there changes nothing, and an accepted plan applies only while the
- * plan made again on the answer is the same one, which the tool checks once more
- * at apply. A changed plan is shown again. A client that cannot show questions
- * gets no question.
+ * A read runs. For a change, the gate makes its plan first and stops a call that
+ * cannot run. The plan is shown to the person in a form, with its approval id
+ * signed in the request state: a decline there changes nothing, and an accepted
+ * plan applies only while the plan made again on the answer is the same one,
+ * which the tool checks once more at apply. A changed plan is shown again. A
+ * client that cannot show a form gets the plan back and nothing changes, since
+ * no one could approve it.
  */
 function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOptions, codec: RequestStateCodec<Shown>) {
   return async (params: Record<string, unknown>, ctx: ServerContext): Promise<CallToolResult | InputRequiredResult> => {
@@ -243,7 +241,7 @@ function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOp
       if (ctx.mcpReq.requestState<Shown>()?.approval !== approval) return previewQuestion(plan, approval, codec, true);
       return withPlan(await run(approval), plan);
     }
-    return withPlan(await run(), plan);
+    return withPlan(failed({ code: 'unsupported', message: NO_FORM, hint: 'Tell the person this plan, so that they can make the change themselves.' }), plan);
   };
 }
 
@@ -260,14 +258,12 @@ export function createMcpServerFactory(options: McpToolsOptions): () => McpServe
       { capabilities: { tools: {} }, instructions, requestState: { verify: codec.verify } }
     );
     served.forEach((tool, index) => {
-      const write = tool.effect === 'write';
       server.registerTool(
         tool.name,
         {
           title: tool.label,
           description: tool.description,
-          annotations: write ? WRITE_ANNOTATIONS : READ_ANNOTATIONS,
-          ...(write ? { _meta: WRITE_META } : {}),
+          annotations: tool.effect === 'read' ? READ_ANNOTATIONS : CHANGE_ANNOTATIONS,
           inputSchema: schemas[index]
         },
         handlerFor(tool, server, options, codec)

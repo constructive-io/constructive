@@ -176,18 +176,19 @@ afterEach(async () => {
 });
 
 describe('tools/list', () => {
-  it('marks each write tool for the host to ask the person on every call, and serves no tool that can be destructive', async () => {
+  it('serves the tools that delete beside the ones that write, and marks none for the host to ask, since the plan form is the approval', async () => {
     const client = await open();
     const { tools: listed } = await client.listTools();
     const byName = Object.fromEntries(listed.map((tool) => [tool.name, tool]));
-    expect(Object.keys(byName)).toEqual(['list_things', 'create_thing', 'fail_thing', 'throw_thing']);
+    expect(Object.keys(byName).sort()).toEqual(['create_thing', 'delete_thing', 'fail_thing', 'list_things', 'throw_thing']);
     expect(byName.list_things).toMatchObject({ title: 'List things', description: 'List the things. Call create_thing to add one.' });
     expect(byName.list_things.annotations).toEqual({ readOnlyHint: true });
     expect(byName.list_things._meta).toBeUndefined();
     expect(byName.create_thing.annotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
-    expect(byName.create_thing._meta).toEqual({ 'anthropic/requiresUserInteraction': true });
+    expect(byName.create_thing._meta).toBeUndefined();
+    expect(byName.delete_thing.annotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
+    expect(byName.delete_thing._meta).toBeUndefined();
     expect((byName.create_thing.inputSchema as any).properties).toEqual({ thing_name: { type: 'string', description: 'Name of the thing' } });
-    await expect(client.callTool({ name: 'delete_thing', arguments: { thing_name: 'a' } })).rejects.toThrow(/not found/);
     expect(runs).toEqual([]);
   });
 
@@ -215,16 +216,13 @@ describe('a read', () => {
 });
 
 describe('a change on a connection without elicitation', () => {
-  it('runs once on the call the host let through, and its result gives what changed and the plan', async () => {
+  it('is refused with its plan, since no one can approve it there, and nothing runs', async () => {
     const client = await open();
     const result = await client.callTool({ name: 'create_thing', arguments: { thing_name: 'a' } });
-    expect(result.isError).toBeFalsy();
-    expect(envelope(result)).toEqual({ ok: true, data: { created: 'a' }, plan: planOf({ thing_name: 'a' }) });
-    expect(text(result)).toMatch(/^Created a\n/);
+    expect(result.isError).toBe(true);
+    expect(envelope(result)).toMatchObject({ ok: false, error: { code: 'unsupported' }, plan: planOf({ thing_name: 'a' }) });
     expect(text(result)).toContain('Change {"thing_name":"a"}.');
-    expect(text(result)).toContain('database  db-1 (id-1)');
-    expect(runs).toEqual([{ tool: 'create_thing', params: { thing_name: 'a' }, cwd }]);
-    expect(asked).toEqual([`create_thing in ${cwd}`]);
+    expect(runs).toEqual([]);
   });
 });
 
@@ -238,6 +236,15 @@ describe.each(['legacy', 'modern'] as const)('a change on a %s connection with f
     expect(messages[0]).toContain('Change {"thing_name":"a"}.');
     expect(messages[0]).toContain('database  db-1 (id-1)');
     expect(runs).toEqual([{ tool: 'create_thing', params: { thing_name: 'a' }, cwd }]);
+  });
+
+  it('shows the plan of a delete, and deletes only when the person accepts the form', async () => {
+    const messages: string[] = [];
+    const client = await open({ era, elicit: (message) => (messages.push(message), { action: 'accept', content: {} }) });
+    const result = await client.callTool({ name: 'delete_thing', arguments: { thing_name: 'a' } });
+    expect(envelope(result)).toMatchObject({ ok: true, data: { deleted: 'a' } });
+    expect(messages).toHaveLength(1);
+    expect(runs).toEqual([{ tool: 'delete_thing', params: { thing_name: 'a' }, cwd }]);
   });
 
   it('shows the new plan when the plan changed while the form was open, and applies only the plan the person accepted', async () => {
@@ -380,15 +387,15 @@ describe('null for an optional key, as a host with strict function calling sends
 });
 
 describe('server instructions', () => {
-  it('say to call the read tools first, name the tools that change things and that the host asks the person, and stay under 4,096 characters', async () => {
+  it('say to call the read tools first, name the tools that change things and that each shows the person its plan, and stay under 4,096 characters', async () => {
     const client = await open();
     const instructions = client.getInstructions();
     expect(instructions.length).toBeLessThan(4096);
     expect(instructions).toMatch(/read tools first/);
     expect(instructions).toContain('list_things, fail_thing and throw_thing');
     expect(instructions).toContain('create_thing');
-    expect(instructions).toMatch(/asks the person/);
-    expect(instructions).not.toMatch(/delete_thing/);
+    expect(instructions).toContain('delete_thing');
+    expect(instructions).toMatch(/shows the person its plan/);
   });
 
   it('say in read-only mode that nothing changes through this server, and name no change tool', async () => {

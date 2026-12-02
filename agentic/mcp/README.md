@@ -23,27 +23,26 @@ await server.closed;           // the client closed stdin
 
 ## Modes and tools
 
-`readOnly: true` serves the tools whose effect is `read`. `readOnly: false` serves those and the tools whose effect is `write`. A tool whose effect is `destructive` (it can lose data, or delete what the person set up), or whose effect depends on its input, is served in neither mode, so a client cannot call it.
+`readOnly: true` serves the tools whose effect is `read`. `readOnly: false` serves every tool: each one whose effect is `write` or `destructive` shows the person its plan in a form, and runs only when they accept it.
 
 Each tool is listed under its own name, with its label as `title`, its description, and its zod parameters as the input schema:
 
-| Effect | `annotations` | `_meta` |
-|---|---|---|
-| `read` | `{ readOnlyHint: true }` | none |
-| `write` | `{ readOnlyHint: false, destructiveHint: true, idempotentHint: false }` | `{ "anthropic/requiresUserInteraction": true }` |
+| Effect | `annotations` |
+|---|---|
+| `read` | `{ readOnlyHint: true }` |
+| `write`, `destructive` | `{ readOnlyHint: false, destructiveHint: true, idempotentHint: false }` |
 
 MCP reads `destructiveHint: false` as "only adds" and `idempotentHint: true` as "a second call changes nothing more". A write may change or replace what exists, and the tool object promises neither, so a write says the MCP defaults out loud.
 
-## The host approves each write
+## The person approves each change in a plan form
 
-Claude Code asks the person before every call of a tool marked with `anthropic/requiresUserInteraction`, in every permission mode and past allow rules. Where no one can answer (a `-p` run, or the `dontAsk` mode) it denies the call. Codex asks before a call of a tool that is not marked read-only in its `writes` approval mode. Annotations are hints that a host may ignore, so for any other host serve `readOnly: true`.
-
-A write call that reaches the server runs once:
+A change is approved by the person in the form the server sends (MCP form elicitation), which shows its plan: what it acts on, as whom, and what it changes. No tool asks the host for a prompt of its own, so a host that lets the server's tools run (Claude Code with an allow rule for `mcp__<server>`) asks once, in the form.
 
 1. **The plan.** The gate makes the plan of the call. When the call cannot run (no one signed in, no database bound), the gate's failure comes back and nothing changes.
-2. **The run.** The tool runs, and its result carries the plan: its own text, then "The plan of this call:" and the rendered plan, and the plan as `plan` in the envelope.
+2. **The form.** The server shows the plan and asks "Apply this change?", with the box ticked: accepting the form as shown applies the change. A decline, a closed question or a box the person unticks changes nothing: the result is `cancelled`, says that nothing was changed, and carries the plan. The approval id of the plan is signed into the request state, and the gate makes the plan again when the answer comes back: a plan that changed meanwhile is shown again, and only the plan the person accepted runs, which the tool checks once more at apply.
+3. **The run.** The tool runs once, and its result carries the plan: its own text, then "The plan of this call:" and the rendered plan, and the plan as `plan` in the envelope.
 
-**Preview.** When the client declares form elicitation, the server shows the plan once and asks "Apply this change?". The preview is optional, not a second approval: the host's own prompt is the approval, so the box starts ticked and accepting the form as shown applies the change. A decline, a closed question or a box the person unticks changes nothing: the result is `cancelled`, says that nothing was changed, and carries the plan. A client without elicitation gets no question. The preview shows the plan as it is when the question is asked. The gate makes the plan again when the answer comes back, and the result carries the plan that ran, so the result is where to read what changed. The preview doesn't decide whether a client may write, because the client sends the answer.
+A client that does not declare form elicitation can't show the plan, so a change from it is refused as `unsupported`, with the plan in the result for the person to make the change themselves. Serve such a client `readOnly: true`. The form doesn't decide whether a client may write by itself, because the client sends the answer: the host is trusted to show it to the person.
 
 ## Results
 
@@ -56,7 +55,7 @@ A write call that reaches the server runs once:
 
 ## Instructions
 
-Every server sends instructions when a client connects. They name the read tools and say to call them first, name the tools that change things, and say that the host asks the person before each call of them. In read-only mode, they say that nothing changes through the server. The `instructions` option is added after them. Keep the whole text under 4,096 characters.
+Every server sends instructions when a client connects. They name the read tools and say to call them first, name the tools that change things, and say that each shows the person its plan and runs only when they accept it. In read-only mode, they say that nothing changes through the server. The `instructions` option is added after them. Keep the whole text under 4,096 characters.
 
 ## stdio
 
