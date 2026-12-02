@@ -132,6 +132,9 @@ export function transformChatRequest(
   const model = upstreamModel(provider, body.model);
 
   if (provider.type === 'ollama') {
+    if (!model) {
+      throw new BadRequestError('Ollama chat requires a request model or a provider defaultModel');
+    }
     // Ollama takes sampling and runtime settings under `options`; `max_tokens`
     // is `num_predict`, and `num_ctx` (the context window the model is loaded
     // with) has no OpenAI spelling, so it rides at the top level and moves here.
@@ -144,7 +147,7 @@ export function transformChatRequest(
     };
     const format = ollamaFormat(body);
     return {
-      model: model || 'llama3',
+      model,
       messages: flattenContentParts(body.messages),
       stream: false,
       ...(body.tools !== undefined && { tools: body.tools }),
