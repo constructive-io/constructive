@@ -352,6 +352,7 @@ export function hostAccount(session: Extract<Session, { kind: 'signed-in' }>): H
     ...(account.email ? { email: account.email } : {}),
     ...(session.source === 'agent' ? { agent: { name: session.agent.name, principalId: session.agent.principalId } } : {}),
     accessToken: account.accessToken,
+    backend: hostBackendConfig(session.backend),
     ...(account.key.kind === 'active' ? { apiKey: account.key.apiKey } : {})
   };
 }

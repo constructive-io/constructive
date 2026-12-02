@@ -687,6 +687,16 @@ describe('the approval of one call', () => {
     expect(idOf({ name: 'm' })).not.toBe(idOf({ name: 'n' }));
     expect(idOf({ name: 'n', nested: { size: 2 } })).not.toBe(idOf({ name: 'n', nested: { size: 1 } }));
   });
+
+  it('leaves out a delivery flag only in the matching nested branch', () => {
+    const schema = { properties: { login: { anyOf: [
+      { properties: { method: { const: 'password' }, from_stdin: { 'x-delivery': true } } },
+      { properties: { method: { const: 'other' }, from_stdin: { type: 'boolean' } } }
+    ] } } };
+    const idOf = (login: Record<string, unknown>) => approvalId({ ...base, schema, input: { login } });
+    expect(idOf({ method: 'password', from_stdin: true })).toBe(idOf({ method: 'password' }));
+    expect(idOf({ method: 'other', from_stdin: true })).not.toBe(idOf({ method: 'other' }));
+  });
 });
 
 describe('requireApproval', () => {
@@ -743,6 +753,18 @@ describe('requireApproval', () => {
   it('runs a call that carries no call id as it is, since no gated host made it', async () => {
     await tool.execute({ name: 'a' }, { cwd: CWD });
     expect(runs).toEqual([{ name: 'a' }]);
+  });
+
+  it('refuses an expired approval before its cleanup callback runs', async () => {
+    jest.useFakeTimers({ now: 0 });
+    try {
+      await approve('expired', { name: 'a' });
+      jest.setSystemTime(60_000);
+      expect((await tool.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'expired' })).failure?.code).toBe('not-approved');
+      expect(runs).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('gives the tool the approved target, with only the rows of the tables the person kept', async () => {
@@ -811,4 +833,3 @@ describe('a plan shows every input that changes what the call does', () => {
     expect(shown).toContain('+ 1 index');
   });
 });
-

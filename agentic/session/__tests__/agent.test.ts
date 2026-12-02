@@ -463,10 +463,10 @@ describe('agentSession', () => {
     expect(auth.principals.size).toBe(1);
   });
 
-  it('stores no renewed key whose end is not a date, revokes that key, and keeps the old one', async () => {
+  it.each(['not-a-date', '2000-01-01T00:00:00Z'])('revokes a renewed key with unusable end %s and keeps the old one', async (end) => {
     await create('helper');
     const before = readAgent('helper');
-    auth.keyEnd = 'not-a-date';
+    auth.keyEnd = end;
     try {
       await expect(renewAgentKey({ store, session: personSession(), password: 'pw', name: 'helper' })).rejects.toMatchObject({ kind: 'server-error' });
     } finally {
@@ -538,7 +538,7 @@ describe('the tools host as an agent', () => {
     const host = sessionToolsHost({ signInHint: 'Sign in.', agent: 'helper', env: { CONSTRUCTIVE_STASH_DIR: home } });
     const agent = { name: 'helper', principalId: readAgent('helper').principalId };
     const first = await host.account();
-    expect(first).toEqual({ userId: 'person-1', email: 'owner@example.com', agent, accessToken: readCache('helper').accessToken });
+    expect(first).toEqual({ userId: 'person-1', email: 'owner@example.com', agent, accessToken: readCache('helper').accessToken, backend: host.backendConfig() });
     expect(host.backendConfig()).toMatchObject({ apiEndpoint: auth.endpoint });
     const personal = await sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home } }).account();
     expect(personal).toMatchObject({ userId: 'person-1', email: 'owner@example.com', apiKey: 'person-api-key' });
@@ -547,7 +547,7 @@ describe('the tools host as an agent', () => {
     expireCache('helper');
     const elsewhere = await signedIn('helper');
     const minted = mints().length;
-    expect(await host.account()).toEqual({ userId: 'person-1', email: 'owner@example.com', agent, accessToken: elsewhere.account.accessToken });
+    expect(await host.account()).toEqual({ userId: 'person-1', email: 'owner@example.com', agent, accessToken: elsewhere.account.accessToken, backend: host.backendConfig() });
     expect(mints()).toHaveLength(minted);
 
     expireCache('helper');
@@ -713,6 +713,15 @@ describe('a context with agents', () => {
 });
 
 describe('renewAgentKey', () => {
+  it('keeps only one live key when renewals overlap', async () => {
+    await create('helper');
+    auth.barrier = { op: 'createApiKey', count: 2 };
+    const renew = () => renewAgentKey({ store, session: personSession(), password: 'pw', name: 'helper' });
+    const outcomes = await Promise.allSettled([renew(), renew()]);
+    expect(outcomes.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(auth.keys.filter((key) => !key.revoked).map(({ id }) => id)).toEqual([readAgent('helper').keyId]);
+  });
+
   it('gives the same principal a new capped 30-day key, keeps its grants, drops the cached token, and ends the old key and its tokens', async () => {
     await create('helper');
     await grantSchemaChanges({ store, session: personSession(), name: 'helper' });

@@ -1,7 +1,7 @@
 import { approvalId, type ConfirmPrompt, renderPlan } from '@agentic-kit/harness';
 
 import { canceled, layerError } from './input';
-import { type ChangeCommand, CliError, type CommandContext, type CommandErrorCode, type CommandResult, ExitCode } from './types';
+import { type ChangeCommand, CliError, type CommandContext, type CommandErrorCode, type CommandResult, ExitCode, type NextWord } from './types';
 
 /** What the layer does with a planned change, from the flags and the terminal of the run alone. */
 export type Approval = 'show-plan' | 'apply' | 'apply-if-same' | 'ask' | 'approval-required';
@@ -38,6 +38,7 @@ export interface PlanRun {
   schema: { input?: object; globals?: object };
   blocker?: string;
   forAgent: boolean;
+  inputFromStdin?: boolean;
 }
 
 /** The plan in plain text, then its title as the question: "Delete 3 rows from tasks? (y/n) [n]". */
@@ -67,7 +68,8 @@ export async function runChange(
     plan
   });
   const needs = ctx.interactive ? [] : planned.needs ?? [];
-  const approve = [...needs, '--approve', planId];
+  const approve: NextWord[] = [...needs, '--approve', planId];
+  if (run.inputFromStdin) approve.unshift('--input', { placeholder: '@file-with-original-json' });
   // A flag the step adds replaces the value the run gave it (--from-stdin=false), so the step names it once.
   const replaced = needs.map((flag) => flag.replace(/^--/, '').split('=')[0]);
   const shown = (): string => renderPlan(plan);
@@ -76,7 +78,13 @@ export async function runChange(
     if (ctx.signal?.aborted) throw layerError({ code: 'interrupted', message: 'The command was interrupted (SIGINT). Nothing changed.', exitCode: ExitCode.interrupted });
     return command.apply(input, planned, ctx);
   };
-  const approveStep = (drop: string[]) => ({ ...ctx.followUp(approve, { drop: [...drop, 'yes', 'approve', ...replaced], why: 'Apply the plan' }), when: APPROVAL_WHEN });
+  const approveStep = (drop: string[]) => ({
+    ...ctx.followUp(approve, {
+      drop: [...drop, 'yes', 'approve', ...replaced, ...(run.inputFromStdin ? ['input'] : [])],
+      why: run.inputFromStdin ? 'Apply the plan with the original JSON input in an @file' : 'Apply the plan'
+    }),
+    when: APPROVAL_WHEN
+  });
   const stop = (code: CommandErrorCode, message: string): CliError<CommandErrorCode> => {
     if (ctx.format === 'text') ctx.stderr.write(`${shown()}\n\n`);
     return new CliError<CommandErrorCode>({

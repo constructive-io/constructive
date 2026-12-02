@@ -107,6 +107,15 @@ describe('resolveOrgName', () => {
     expect(backend.requests.map((request) => request.host.split(':')[0])).toEqual(['identity.localhost']);
   });
 
+  it('does not use a bearer issued for another backend', async () => {
+    configureHost({
+      account: async () => ({ userId: 'ME', accessToken: 'account-bearer', backend: { apiEndpoint: backend.endpoint('other.localhost') } }),
+      backendConfig: () => ({ apiEndpoint: backend.endpoint('graphql.localhost'), authEndpoint: backend.endpoint('identity.localhost') }),
+    });
+    expect(await resolveOrgName('owner-1')).toBeUndefined();
+    expect(backend.requests).toEqual([]);
+  });
+
   it('sends the bearer nowhere when the host names no auth endpoint and the api host gives none to derive', async () => {
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),

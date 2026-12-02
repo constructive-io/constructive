@@ -338,7 +338,6 @@ export async function signIn({
   const { authEndpoint } = backend;
   const conflict = backendConflict(store, backend, context, { replacing: true });
   if (conflict) throw conflict;
-  const previous = loadSession(store, context);
   const op = new Operation((failure) => signInFailed(failure, authEndpoint, context));
 
   const signedIn = await op.step('sign in', () => proofSignIn(authEndpoint, email, proof as SignInProof), {
@@ -365,7 +364,11 @@ export async function signIn({
     notUndone: (_value, reason) => `The context chosen before could not be chosen again (${reason}); choose it again.`
   });
   const session = withKey({ ...signedIn, signedInAt: Date.now(), issuedFor: backend }, minted);
-  await op.commit('store the session', () => saveSession(store, session, context));
+  const previous = await op.commit('store the session', () => {
+    const replaced = loadSession(store, context);
+    saveSession(store, session, context);
+    return replaced;
+  });
 
   // The same account on the same auth plane revokes the replaced key with its new sign-in; anyone else with that key's own bearer.
   let previousKey: KeyRevocation = { kind: 'absent' };
@@ -502,6 +505,11 @@ export async function signOut({ store, session }: { store: ConfigStore; session:
   const context = 'context' in session ? session.context : null;
   if (!context || !store.getCredentials(context)) return { kind: 'not-signed-in', context };
   const stored = loadSession(store, context);
+  if (session.kind === 'signed-in' && (
+    !stored || stored.userId !== session.account.userId ||
+    stored.accessToken !== session.account.accessToken ||
+    stored.apiKey !== (session.account.key.kind === 'active' ? session.account.key.apiKey : undefined)
+  )) return { kind: 'not-signed-in', context };
   clearSession(store, context);
   return { kind: 'cleared', context, key: stored ? await revokeStoredKey(stored) : { kind: 'absent' } };
 }

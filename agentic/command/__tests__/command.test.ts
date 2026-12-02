@@ -328,6 +328,7 @@ const cli = createCli({
         count: z.number().int().optional(),
         ratio: z.number().optional(),
         force: z.boolean().optional(),
+        no_force: z.boolean().optional(),
         quiet: z.boolean().default(true),
         kind: z.enum(['plain', 'audit']).optional(),
         size: z.literal([1, 2, 3]).optional(),
@@ -803,6 +804,12 @@ describe('ctx.invocation', () => {
 });
 
 describe('passthrough commands', () => {
+  it('keeps flags before the command out of its arguments', async () => {
+    const result = await exec(cli, ['--cwd', 'sub', 'server', 'extra', '--json']);
+    expect(result.code).toBe(0);
+    expect(lastInput()).toEqual({ _: ['extra'], json: true });
+  });
+
   it('get every token after the command path, parsed by parseArgv', async () => {
     const result = await exec(cli, ['server', 'extra', '--port', '5555', '--help', '-x', '--json']);
     expect(result.code).toBe(0);
@@ -990,6 +997,7 @@ describe('ctx.nextFor', () => {
     { name: 'u', level: -2, paths: [], tags: ['x', '--y', '[z', '-w'], ports: [80, -1], meta: { a: [1], b: null }, columns: [{ n: 1 }], anything: 'free text' },
     { name: '-dash', level: 1, paths: ['p'] },
     { name: '--double', force: false, quiet: true },
+    { force: false, no_force: true },
     { paths: ['only-a-later-positional'], ratio: 1e21, tags: [] },
     { nullable: null, anything: null, meta: {} },
     { nullable: 'set', anything: [1, 'two', { three: 3 }] },
@@ -1017,8 +1025,8 @@ describe('ctx.nextFor', () => {
   it('renders positionals as bare words in order, then flags in the spelling the parser reads', async () => {
     const ctx = await contextOf();
     expect(ctx.nextFor('shape', { kind: 'audit', name: 'users', level: 3, force: false, tags: ['a', 'b'] }, 'Shape it')).toEqual({
-      command: 'demo shape users 3 --kind audit --no-force --tags a --tags b',
-      argv: ['demo', 'shape', 'users', '3', '--kind', 'audit', '--no-force', '--tags', 'a', '--tags', 'b'],
+      command: 'demo shape users 3 --kind audit --force=false --tags a --tags b',
+      argv: ['demo', 'shape', 'users', '3', '--kind', 'audit', '--force=false', '--tags', 'a', '--tags', 'b'],
       why: 'Shape it'
     });
   });
@@ -1323,6 +1331,21 @@ describe('the approval of a change', () => {
     expect(given.meta.next).toEqual([step(`demo deploy keyed --from-stdin --json --approve ${given.data.planId}`)]);
     expect((await exec(cli, ['deploy', 'keyed', '--dry-run'], { tty: true })).stderr).toContain(`demo deploy keyed --approve ${id}  #`);
     expect(applied).toEqual([]);
+  });
+
+  it.each([false, true])('replays approval from a file when stdin originally supplied the input (dry run: %s)', async (dryRun) => {
+    const flags = dryRun ? ['--dry-run'] : [];
+    const json = '{"target":"keyed"}';
+    const result = (await exec(cli, ['deploy', '--input', '-', '--json', ...flags], { stdin: json })).json();
+    const next = result.meta.next[0];
+    expect(next.placeholders).toEqual(['<@file-with-original-json>']);
+    expect(next.argv).toContain('--from-stdin');
+    expect(next.argv).not.toContain('-');
+    expect(next.command).not.toContain(json);
+    writeFileSync(resolve(dir, 'replay.json'), json);
+    const replay = next.argv.slice(1).map((word: string) => word === '<@file-with-original-json>' ? '@replay.json' : word);
+    expect((await exec(cli, replay, { stdin: 'delivery' })).code).toBe(0);
+    expect(applied).toEqual(['keyed']);
   });
 
   it.each([
@@ -1677,6 +1700,15 @@ describe('the fixes of the third review', () => {
 });
 
 describe('the redesign: explicit rules where the run decides', () => {
+  it('refuses a secret declared in a named schema definition', () => {
+    const password = z.string().meta({ id: 'password', 'x-secret': true });
+    expect(() => createCli({ name: 'demo', version: '1.0.0', commands: [{
+      name: 'login', summary: 'Sign in', effect: 'read',
+      input: z.object({ password }),
+      run: () => ({ data: {} })
+    }] })).toThrow(/marked x-secret/);
+  });
+
   it('refuses a secret in a slot of a tuple too', () => {
     const pair: CommandDefinition = {
       name: 'pair',
@@ -1716,6 +1748,20 @@ describe('the redesign: explicit rules where the run decides', () => {
     const result = await exec(createCli({ name: 'demo', version: '1.0.0', commands: [listed] }), ['listed', '--input', '{"rules":[{"limit":null}]}', '--json']);
     expect(result.code).toBe(0);
     expect(result.json().data).toEqual({ rules: [{}] });
+  });
+
+  it('normalizes list items against the matching union branch', async () => {
+    const listed = createCli({ name: 'demo', version: '1.0.0', commands: [{
+      name: 'listed', summary: 'Read rules', effect: 'read',
+      input: z.object({ rules: z.union([
+        z.array(z.object({ kind: z.literal('a'), limit: z.number() })),
+        z.array(z.object({ kind: z.literal('b'), limit: z.number().optional() }))
+      ]) }),
+      run: (input) => ({ data: input })
+    }] });
+    const result = await exec(listed, ['listed', '--input', '{"rules":[{"kind":"b","limit":null}]}', '--json']);
+    expect(result.json().data).toEqual({ rules: [{ kind: 'b' }] });
+    expect((await exec(listed, ['listed', '--input', '{"rules":[{"kind":"a","limit":null}]}', '--json'])).code).toBe(2);
   });
 
   it('refuses a --fields path under a parent that is kept whole when that path matches nothing', async () => {

@@ -137,7 +137,7 @@ export async function probeBoundDatabase(databaseId: string): Promise<DatabasePr
   if (backendRead.kind === 'failed') {
     return { status: 'unreachable', databaseId, cause: 'error', detail: failureText(backendRead.failure) };
   }
-  const accountRead = await readAccount(host);
+  const accountRead = await readAccount(host, backendRead.value);
   if (accountRead.kind === 'failed') {
     return { status: 'unreachable', databaseId, cause: 'auth', detail: failureText(accountRead.failure) };
   }

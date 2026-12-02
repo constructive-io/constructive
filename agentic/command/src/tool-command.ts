@@ -156,7 +156,11 @@ function rendered(call: ToolCallSuggestion, ctx: CommandContext, deps: Renderer,
       reasons.push(`"${binding.command}": ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  deps.onUnrenderedCall?.(call, reasons.join('; ') || `no command is bound to the tool ${call.tool}`);
+  try {
+    deps.onUnrenderedCall?.(call, reasons.join('; ') || `no command is bound to the tool ${call.tool}`);
+  } catch {
+    return undefined;
+  }
   return undefined;
 }
 

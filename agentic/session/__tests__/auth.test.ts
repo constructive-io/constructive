@@ -160,6 +160,14 @@ describe('signIn', () => {
     expect(loadSession(store)).toMatchObject({ apiKey: 'key-2', keyId: 'kid-2' });
   });
 
+  it('revokes the replaced key when sign-ins overlap', async () => {
+    await Promise.all([login(), login()]);
+    const kept = loadSession(store, auth.context())?.keyId;
+    const revoked = auth.calls.filter((call) => call.op === 'revokeApiKey');
+    expect(revoked).toHaveLength(1);
+    expect(new Set([kept, revoked[0].variables.input.keyId])).toEqual(new Set(['kid-1', 'kid-2']));
+  });
+
   it('revokes the replaced key with that key when another account signs in', async () => {
     await login();
     auth.replies.signIn = (_call, n) => signedIn('user-2', n);
@@ -413,6 +421,17 @@ describe('signOut', () => {
     await expect(out()).resolves.toEqual({ kind: 'cleared', context: auth.context(), key: { kind: 'revoked', keyId: 'kid-1' } });
     expect(auth.calls[0]).toMatchObject({ op: 'revokeApiKey', bearer: 'k' });
     expect(store.getCredentials(auth.context())).toBeNull();
+  });
+
+  it('does not revoke or clear a replacement when signing out of a stale session', async () => {
+    selectBackend(store, addBackend(store, auth.backend()).name);
+    saveSession(store, session());
+    const stale = resolveSession({ store, env: {} });
+    saveSession(store, { ...session(), accessToken: 'new-token', apiKey: 'new-key', keyId: 'new-id' });
+
+    await expect(signOut({ store, session: stale })).resolves.toEqual({ kind: 'not-signed-in', context: auth.context() });
+    expect(auth.calls).toEqual([]);
+    expect(loadSession(store)?.keyId).toBe('new-id');
   });
 
   it('says the key was not revoked when the server does not confirm the revoke', async () => {

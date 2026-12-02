@@ -318,17 +318,12 @@ async function createKey(endpoint: Endpoint, bearer: string, principalId: string
     )
   );
   const key = (data as { createApiKey?: { result?: { apiKey?: string; keyId?: string; expiresAt?: string } } })?.createApiKey?.result;
-  if (!key?.apiKey || !key.keyId || !key.expiresAt) {
-    throw new AgentError('server-error', 'Creating the key of the agent failed: the backend answered without a key and its end. Retry later, or check the backend logs.');
-  }
-  if (Number.isNaN(Date.parse(key.expiresAt))) {
-    // A record with this end could not be read back, so the key is not kept.
-    const keyId = key.keyId;
-    const revoked = await revokeKey(keyId, (id) => revokeAgentKey(endpoint, bearer, id, 'Revoking a key with no valid end'));
-    throw new AgentError(
-      'server-error',
-      `Creating the key of the agent failed: the backend gave its end as "${key.expiresAt}", which is not a date. ${revoked.kind === 'revoked' ? 'That key was revoked.' : `Revoke the key ${keyId} in the app.`} Retry later, or check the backend logs.`
-    );
+  const expiresAt = key?.expiresAt ? Date.parse(key.expiresAt) : NaN;
+  if (!key?.apiKey || !key.keyId || !key.expiresAt || !(expiresAt > Date.now())) {
+    const keyId = key?.keyId;
+    const revoked = keyId ? await revokeKey(keyId, (id) => revokeAgentKey(endpoint, bearer, id, 'Revoking a key that cannot be stored')) : undefined;
+    const cleanup = revoked?.kind === 'revoked' ? ' That key was revoked.' : keyId ? ` Revoke the key ${keyId} in the app.` : '';
+    throw new AgentError('server-error', `Creating the key of the agent failed: the backend did not return a complete key with an end in the future.${cleanup} Retry later, or check the backend logs.`);
   }
   return { apiKey: key.apiKey, keyId: key.keyId, keyExpiresAt: key.expiresAt };
 }
@@ -520,8 +515,10 @@ async function setSchemaChanges(store: ConfigStore, session: Session, name: stri
     notUndone: (_value, reason) =>
       `The backend kept the change, and setting it back failed too (${reason}), so the stored record does not show it. Run the same change again to store it.`
   });
-  const updated = { ...record, schemaChanges };
   return op.commit('store the record', () => {
+    const current = issuedRecord(store, owner, agentName);
+    if (current.principalId !== record.principalId) throw new AgentError('conflict', 'The stored agent changed. Retry the scope change.');
+    const updated = { ...current, schemaChanges };
     const info = infoOf(store, updated);
     writeAgent(store, updated);
     return info;
@@ -562,8 +559,13 @@ export async function renewAgentKey({ store, session, name, ...proof }: { store:
     });
     const renewed: AgentRecord = { ...record, ...key };
     const agent = await op.commit('store the new key', () => {
-      const info = infoOf(store, renewed);
-      writeAgent(store, renewed);
+      const current = issuedRecord(store, owner, agentName);
+      if (current.principalId !== record.principalId || current.keyId !== record.keyId) {
+        throw new AgentError('conflict', 'The stored agent or its key changed. Retry the renewal.');
+      }
+      const updated = { ...renewed, schemaChanges: current.schemaChanges };
+      const info = infoOf(store, updated);
+      writeAgent(store, updated);
       return info;
     });
     dropCachedToken(store, owner.context, agentName);
