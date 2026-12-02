@@ -19,7 +19,7 @@ import {
   writeCachedToken
 } from './agent-store';
 import { errorText, type KeyRevocation, revokeKey } from './api-key';
-import { endSignIn, passwordSignIn } from './auth';
+import { endSignIn, proofSignIn, type SignInProof } from './auth';
 import { describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, trackedFetch, withAuthTimeout } from './auth-error';
 import { type BackendConfig, differingPlanes, type Endpoint, readBackend } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv } from './env';
@@ -137,14 +137,14 @@ function storedBearer(owner: SignedInPerson): string {
 }
 
 /**
- * Run `task` with a new password sign-in of the person, which a key for a
- * principal needs, and end that sign-in on the server when it is done, so no
- * bearer session is left behind. Throws a `SignInError` when the sign-in fails.
+ * Run `task` with a new sign-in of the person (`proof`: the password, or the code of the challenge it started), which a
+ * key for a principal needs, and end that sign-in on the server when it is done, so no bearer session is left behind.
+ * Throws a `SignInError` when the sign-in fails; `SecondFactorRequired` when the password needs a code.
  */
-async function withFreshSignIn<T>(owner: SignedInPerson, password: string, task: (bearer: string) => Promise<T>): Promise<T> {
+async function withFreshSignIn<T>(owner: SignedInPerson, proof: SignInProof, task: (bearer: string) => Promise<T>): Promise<T> {
   const endpoint = owner.backend.authEndpoint;
   if (!owner.account.email) throw new AgentError('sign-in-required', `The stored session records no email to sign in with. ${SIGN_IN_AGAIN}`);
-  const fresh = await passwordSignIn(endpoint, owner.account.email, password);
+  const fresh = await proofSignIn(endpoint, owner.account.email, proof);
   try {
     if (fresh.userId !== owner.account.userId) {
       throw new AgentError('not-a-person', `The password signed in another account than ${owner.account.email}, which is signed in here. Use the password of ${owner.account.email}.`);
@@ -325,30 +325,29 @@ async function createKey(endpoint: Endpoint, bearer: string, principalId: string
  * change the schema unless `allowSchemaChanges`, with every key of it capped at
  * 30 days, and one such key, stored under the person's context. This package
  * uses the key only to mint access tokens, but the backend accepts the key itself
- * on requests too. It signs the person in afresh with `password`
- * and ends that sign-in when done. A failure after the principal exists
- * deletes it again and says so.
+ * on requests too. It signs the person in afresh with the password (or the
+ * code of the challenge the password started) and ends that sign-in when done.
+ * A failure after the principal exists deletes it again and says so.
  */
 export async function createAgent({
   store,
   session,
-  password,
   name,
   organization,
-  allowSchemaChanges
+  allowSchemaChanges,
+  ...proof
 }: {
   store: ConfigStore;
   session: Session;
-  password: string;
   name: string;
   organization?: string;
   allowSchemaChanges: boolean;
-}): Promise<AgentInfo> {
+} & SignInProof): Promise<AgentInfo> {
   const agentName = checkedName(name);
   const owner = person(session);
   const context = owner.context;
   if (agentEntryExists(store, context, agentName)) throw nameTaken(agentName, context);
-  return withFreshSignIn(owner, password, (bearer) => createWith(store, owner, bearer, agentName, organization, allowSchemaChanges));
+  return withFreshSignIn(owner, proof as SignInProof, (bearer) => createWith(store, owner, bearer, agentName, organization, allowSchemaChanges));
 }
 
 /**
@@ -532,12 +531,12 @@ export interface AgentRenewal {
  * which ends every token minted with it. A failure before the new key is
  * stored keeps the old key and the record as they were.
  */
-export async function renewAgentKey({ store, session, password, name }: { store: ConfigStore; session: Session; password: string; name: string }): Promise<AgentRenewal> {
+export async function renewAgentKey({ store, session, name, ...proof }: { store: ConfigStore; session: Session; name: string } & SignInProof): Promise<AgentRenewal> {
   const agentName = checkedName(name);
   const owner = person(session);
   const record = issuedRecord(store, owner, agentName);
   const endpoint = owner.backend.authEndpoint;
-  return withFreshSignIn(owner, password, async (bearer) => {
+  return withFreshSignIn(owner, proof as SignInProof, async (bearer) => {
     //   create the new key [undo: revoke it] -> COMMIT: store it -> drop the cached token -> revoke the old key
     const op = agentOperation();
     const key = await op.step('create the new key', () => createKey(endpoint, bearer, record.principalId, agentName), {

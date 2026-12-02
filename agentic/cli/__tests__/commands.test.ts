@@ -14,6 +14,7 @@ import {
   addBackend,
   backendFromEndpoints,
   saveSession,
+  SecondFactorRequired,
   selectBackend,
   signIn,
   signOut,
@@ -84,6 +85,16 @@ describe('login', () => {
     expect(output()).toContain('signed in as dev@example.com');
     expect(output()).toContain('cnc_li...abcd');
     expect(output()).toContain('session stored in context example.com');
+  });
+
+  it('asks for the code of a second factor after the password, and finishes the same sign-in with it', async () => {
+    const challenge = { authEndpoint: REMOTE.authEndpoint, email: 'dev@example.com', userId: 'user-1', token: 'challenge-1', method: 'email' as const };
+    signInMock.mockRejectedValueOnce(new SecondFactorRequired(challenge)).mockResolvedValueOnce({ session, context: 'example.com', previousKey: { kind: 'absent' } });
+
+    await login(config, { apiUrl: REMOTE.apiEndpoint, email: 'dev@example.com', password: 'pw', code: '123456' });
+
+    expect(signInMock).toHaveBeenLastCalledWith({ store: config.store, backend: REMOTE, email: 'dev@example.com', challenge, code: '123456' });
+    expect(output()).toContain('signed in as dev@example.com');
   });
 
   it("signs in with every stored plane of the current context when the API endpoint is that context's", async () => {

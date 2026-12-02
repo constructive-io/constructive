@@ -7,7 +7,7 @@ import { promisify } from 'util';
 
 import { clearSession, openStore, saveSession } from '../src/account-store';
 import { AgentError, agentSession, createAgent, grantSchemaChanges, listAgents, removeAgent, renewAgentKey, revokeSchemaChanges, SCHEMA_READ_ONLY_MASK } from '../src/agent';
-import { signIn, signOut } from '../src/auth';
+import { signIn, type SignInChallenge, signOut } from '../src/auth';
 import { SignInError } from '../src/auth-error';
 import { addBackend, backendFromEndpoints, ContextInUseError, removeBackend, selectBackend } from '../src/backend-store';
 import { resolveSession } from '../src/session';
@@ -189,6 +189,19 @@ describe('createAgent', () => {
     expect(auth.ops()).toEqual(ops);
     expect(auth.principals.size).toBe(0);
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
+  });
+
+  it('for an account with a second factor, stops after the password with nothing made, and makes the agent with the code', async () => {
+    auth.secondFactor = { method: 'email', code: '123456' };
+    const stopped = (await create('helper').catch((error: unknown) => error)) as SignInError & { challenge: SignInChallenge };
+    expect(stopped).toMatchObject({ kind: 'second-factor-required', challenge: { method: 'email', email: 'owner@example.com' } });
+    expect(auth.ops()).toEqual(['signIn', 'sendMfaChallengeCode']);
+
+    const info = await createAgent({ store, session: personSession(), challenge: stopped.challenge, code: '123456', name: 'helper', allowSchemaChanges: false });
+
+    expect(info).toMatchObject({ name: 'helper', state: 'ready' });
+    expect(auth.ops().slice(2)).toEqual(['completeMfaChallenge', 'createPrincipal', 'setPrincipalScope', 'updatePrincipal', 'createApiKey', 'signOut']);
+    expect(auth.liveSignIns()).toBe(0);
   });
 
   it('lets one of two adds of one name at the same moment win, and deletes the principal of the other', async () => {

@@ -67,6 +67,10 @@ export class FakePrincipals {
   /** The person's password, and each sign-in token with whether its session is still live. */
   password = 'pw';
   signIns = new Map<string, boolean>();
+  /** The person's second factor, when they have one: a password sign-in then waits for this code, sent by email or shown by an app. */
+  secondFactor: { method: 'email' | 'totp'; code: string } | null = null;
+  /** The open challenges of password sign-ins that wait for the code. */
+  challenges = new Set<string>();
   private n = 0;
   private waiting: Array<() => void> = [];
 
@@ -75,7 +79,7 @@ export class FakePrincipals {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', async () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = (query.match(/\b(signIn|signOut|createPrincipal|setPrincipalScope|updatePrincipal|createApiKey|revokeApiKey|mintAccessToken|deletePrincipal|currentUser|databases)\b/) ?? [])[1] ?? 'other';
+      const op = (query.match(/\b(signIn|signOut|createPrincipal|setPrincipalScope|updatePrincipal|createApiKey|revokeApiKey|mintAccessToken|deletePrincipal|currentUser|databases|sendMfaChallengeCode|completeMfaChallenge)\b/) ?? [])[1] ?? 'other';
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
       const input = variables?.input ?? {};
       this.calls.push({ op, bearer, input, query });
@@ -120,6 +124,8 @@ export class FakePrincipals {
   private refuses(op: string, bearer: string | undefined, input: any): string | undefined {
     const fresh = !!bearer && this.signIns.get(bearer) === true;
     const person = fresh || (!!bearer && this.personBearers.has(bearer));
+    if (op === 'sendMfaChallengeCode') return this.challenges.has(input.mfaChallengeToken) ? (input.mfaMethod === this.secondFactor?.method ? undefined : 'MFA_METHOD_NOT_ENABLED') : 'INVALID_MFA_CHALLENGE';
+    if (op === 'completeMfaChallenge') return this.challenges.has(input.mfaChallengeToken) ? undefined : 'INVALID_MFA_CHALLENGE';
     if (op === 'databases') return person || (bearer && this.live(bearer)) ? undefined : 'UNAUTHENTICATED';
     if (op === 'signOut') return fresh ? undefined : 'UNAUTHENTICATED';
     if (op === 'createApiKey') return fresh ? undefined : person ? 'STEP_UP_REQUIRED_FRESH_AUTH' : 'UNAUTHENTICATED';
@@ -137,9 +143,25 @@ export class FakePrincipals {
     switch (op) {
     case 'signIn': {
       if (input.password !== this.password) return { signIn: { result: null } };
+      if (this.secondFactor) {
+        const challenge = this.id('challenge');
+        this.challenges.add(challenge);
+        return { signIn: { result: { userId: 'person-1', accessToken: null, mfaRequired: true, mfaChallengeToken: challenge, totpEnabled: this.secondFactor.method === 'totp' } } };
+      }
       const token = this.id('person-signin');
       this.signIns.set(token, true);
       return { signIn: { result: { userId: 'person-1', accessToken: token, accessTokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(), mfaRequired: false } } };
+    }
+    case 'sendMfaChallengeCode':
+      return { sendMfaChallengeCode: { result: true } };
+    case 'completeMfaChallenge': {
+      if (input.totpCode !== this.secondFactor?.code) {
+        return { completeMfaChallenge: { result: { outUserId: null, accessToken: null, accessTokenExpiresAt: null, deviceApprovalRequired: null } } };
+      }
+      this.challenges.delete(input.mfaChallengeToken);
+      const token = this.id('person-signin');
+      this.signIns.set(token, true);
+      return { completeMfaChallenge: { result: { outUserId: 'person-1', accessToken: token, accessTokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(), deviceApprovalRequired: false } } };
     }
     case 'signOut':
       this.signIns.set(bearer, false);

@@ -1,8 +1,11 @@
 import {
+  type CodeMethod,
   type KeyRevocation,
   resolveSession,
+  SecondFactorRequired,
   sessionProblem,
   signIn,
+  type SignInProof,
   signInTarget,
   signOut,
   verifySession
@@ -59,6 +62,12 @@ function maskKey(token: string): string {
   return `${token.slice(0, 6)}...${token.slice(-4)}`;
 }
 
+const CODE_PROMPT: Record<CodeMethod, string> = {
+  email: 'Code from your email',
+  sms: 'Code from your text message',
+  totp: 'Code from your authenticator app, or a backup code'
+};
+
 export async function login(config: AgentCliConfig, argv: Record<string, unknown>): Promise<void> {
   if (!process.stdin.isTTY && !(argv.email && argv.password)) {
     throw new Error(
@@ -82,13 +91,18 @@ export async function login(config: AgentCliConfig, argv: Record<string, unknown
     ]);
 
     const target = signInTarget({ store: config.store, api: String(answers.apiUrl ?? '') });
-    const { session, context, previousKey } = await signIn({
-      store: config.store,
-      backend: target.backend,
-      ...(target.context ? { context: target.context } : {}),
-      email: String(answers.email ?? ''),
-      password: String(answers.password ?? '')
-    });
+    const email = String(answers.email ?? '');
+    const signInWith = (proof: SignInProof) => signIn({ store: config.store, backend: target.backend, ...(target.context ? { context: target.context } : {}), email, ...proof });
+    let result: Awaited<ReturnType<typeof signIn>>;
+    try {
+      result = await signInWith({ password: String(answers.password ?? '') });
+    } catch (error) {
+      // The password was accepted, and the account has a second factor: its code finishes the same sign-in.
+      if (!(error instanceof SecondFactorRequired)) throw error;
+      const { code } = await prompter.prompt(argv, [{ type: 'password', name: 'code', message: CODE_PROMPT[error.challenge.method] }]);
+      result = await signInWith({ challenge: error.challenge, code: String(code ?? '') });
+    }
+    const { session, context, previousKey } = result;
 
     log(`signed in as ${session.email}`);
     log(`backend: ${target.backend.apiEndpoint}`);

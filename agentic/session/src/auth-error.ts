@@ -127,6 +127,7 @@ export type SignInErrorKind =
   | 'invalid-input'
   | 'invalid-credentials'
   | 'second-factor-required'
+  | 'second-factor-unsupported'
   | 'refused'
   | 'backend-unreachable'
   | 'server-error';
@@ -151,7 +152,9 @@ const REFUSAL_CODES = new Set([
   'AUTH_METHOD_NOT_ALLOWED',
   'IDENTIFIER_UNVERIFIED_AMBIGUOUS',
   'CSRF_TOKEN_REQUIRED',
-  'INVALID_CSRF_TOKEN'
+  'INVALID_CSRF_TOKEN',
+  'INVALID_MFA_CHALLENGE',
+  'MFA_CHALLENGE_EXPIRED'
 ]);
 
 /**

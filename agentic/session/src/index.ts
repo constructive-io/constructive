@@ -28,7 +28,23 @@ export {
 export { checkAgentName } from './agent-store';
 export { keyEndsSoon, type KeyRevocation, SIGN_IN_AGAIN_WITHIN_MS } from './api-key';
 export { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession } from './app-session';
-export { type CredentialCheck, signIn, type SignInResult, type SignInTarget, signInTarget, signOut, type SignOutResult, verifySession } from './auth';
+export {
+  clearSignInChallenge,
+  type CodeMethod,
+  type CredentialCheck,
+  loadSignInChallenge,
+  saveSignInChallenge,
+  SecondFactorRequired,
+  signIn,
+  type SignInChallenge,
+  type SignInProof,
+  type SignInResult,
+  type SignInTarget,
+  signInTarget,
+  signOut,
+  type SignOutResult,
+  verifySession
+} from './auth';
 export { SignInError, type SignInErrorKind } from './auth-error';
 export {
   addBackend,

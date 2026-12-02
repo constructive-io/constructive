@@ -5,8 +5,8 @@ import { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
 
-import { loadSession, openStore, saveSession } from '../src/account-store';
-import { signIn, signOut, verifySession } from '../src/auth';
+import { loadSession, openStore, saveSession, storeDirs } from '../src/account-store';
+import { loadSignInChallenge, saveSignInChallenge, signIn, type SignInChallenge, signOut, verifySession } from '../src/auth';
 import { SignInError } from '../src/auth-error';
 import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, removeBackend, selectBackend } from '../src/backend-store';
 import { resolveSession } from '../src/session';
@@ -14,7 +14,7 @@ import { resolveSession } from '../src/session';
 type Reply = { data?: unknown; errors?: unknown[] } | { status: number } | { redirect: string } | 'hang';
 
 interface Call {
-  op: 'signIn' | 'signOut' | 'createApiKey' | 'revokeApiKey' | 'currentUser';
+  op: 'signIn' | 'signOut' | 'createApiKey' | 'revokeApiKey' | 'currentUser' | 'sendMfaChallengeCode' | 'completeMfaChallenge';
   bearer?: string;
   variables: any;
 }
@@ -28,7 +28,7 @@ class FakeAuth {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = (['signIn', 'signOut', 'createApiKey', 'revokeApiKey', 'currentUser'] as const).find((name) => query.includes(name));
+      const op = (['signIn', 'signOut', 'createApiKey', 'revokeApiKey', 'currentUser', 'sendMfaChallengeCode', 'completeMfaChallenge'] as const).find((name) => query.includes(name));
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
       const call: Call = { op, bearer, variables };
       this.calls.push(call);
@@ -206,7 +206,6 @@ describe('signIn', () => {
   it.each<[string, Reply | 'unreachable', string]>([
     ['no record (wrong email or password)', { data: { signIn: { result: null } } }, 'invalid-credentials'],
     ['an empty record', { data: { signIn: { result: { userId: null, accessToken: null, mfaRequired: false } } } }, 'invalid-credentials'],
-    ['a second factor', { data: { signIn: { result: { userId: null, accessToken: null, mfaRequired: true } } } }, 'second-factor-required'],
     ['a locked account', failure('ACCOUNT_LOCKED_EXCEED_ATTEMPTS'), 'refused'],
     ['an HTTP 502', { status: 502 }, 'server-error'],
     ['an HTTP 429', { status: 429 }, 'refused'],
@@ -312,6 +311,75 @@ describe('the server error text', () => {
     const out = await signOut({ store, session: resolveSession({ store, env: {} }) });
     expect(out).toMatchObject({ kind: 'cleared', key: { kind: 'failed', reason: expect.stringContaining('NOT_OWNER') } });
     expect(JSON.stringify(out)).not.toContain('constructive_auth_private');
+  });
+});
+
+describe('signIn with a second factor', () => {
+  const challenged = (totpEnabled: boolean): Reply => ({
+    data: { signIn: { result: { userId: 'user-1', accessToken: null, mfaRequired: true, mfaChallengeToken: 'challenge-1', totpEnabled } } }
+  });
+  const sent = { data: { sendMfaChallengeCode: { result: true } } };
+  const accepted = { data: { completeMfaChallenge: { result: { outUserId: 'user-1', accessToken: 'access-mfa', accessTokenExpiresAt: '2030-01-01T00:00:00Z', deviceApprovalRequired: false } } } };
+  const notAccepted: Reply = { data: { completeMfaChallenge: { result: { outUserId: null, accessToken: null, accessTokenExpiresAt: null, deviceApprovalRequired: null } } } };
+
+  beforeEach(() => {
+    auth.replies.signIn = () => challenged(false);
+    auth.replies.sendMfaChallengeCode = () => sent;
+    auth.replies.completeMfaChallenge = (call) => (call.variables.input.totpCode === '123456' ? accepted : notAccepted);
+  });
+
+  it('stops after the password with the challenge and the code it had sent, storing nothing; the code completes that sign-in', async () => {
+    const stopped = (await signInError(login())) as SignInError & { challenge: SignInChallenge };
+    expect(stopped).toMatchObject({ kind: 'second-factor-required', challenge: { authEndpoint: auth.endpoint, email: 'dev@example.com', userId: 'user-1', token: 'challenge-1', method: 'email' } });
+    expect(auth.calls.at(-1)).toMatchObject({ op: 'sendMfaChallengeCode', variables: { input: { userId: 'user-1', mfaChallengeToken: 'challenge-1', mfaMethod: 'email' } } });
+    expect(store.listContexts()).toEqual([]);
+
+    const result = await signIn({ store, backend: auth.backend(), email: 'dev@example.com', challenge: stopped.challenge, code: '123456' });
+
+    expect(auth.calls.find((call) => call.op === 'completeMfaChallenge')?.variables.input).toMatchObject({ userId: 'user-1', mfaChallengeToken: 'challenge-1', totpCode: '123456', mfaMethod: 'email' });
+    expect(auth.calls.find((call) => call.op === 'createApiKey')?.bearer).toBe('access-mfa');
+    expect(loadSession(store, result.context)).toMatchObject({ userId: 'user-1', apiKey: 'key-1' });
+    expect(auth.calls.at(-1)).toMatchObject({ op: 'signOut', bearer: 'access-mfa' });
+  });
+
+  it.each<[string, () => void, SignInChallenge['method'], string[]]>([
+    ['an authenticator app, sending nothing', () => (auth.replies.signIn = () => challenged(true)), 'totp', []],
+    ['a text message when email codes are off', () => (auth.replies.sendMfaChallengeCode = (call) => (call.variables.input.mfaMethod === 'email' ? failure('MFA_METHOD_NOT_ENABLED') : sent)), 'sms', ['email', 'sms']]
+  ])('takes the code from %s', async (_name, arrange, method, sentBy) => {
+    arrange();
+    expect(await signInError(login())).toMatchObject({ kind: 'second-factor-required', challenge: { method } });
+    expect(auth.calls.filter((call) => call.op === 'sendMfaChallengeCode').map((call) => call.variables.input.mfaMethod)).toEqual(sentBy);
+  });
+
+  it('says so when the account has only a factor no code gives, such as a security key', async () => {
+    auth.replies.sendMfaChallengeCode = () => failure('MFA_METHOD_NOT_ENABLED');
+    expect(await signInError(login())).toMatchObject({ kind: 'second-factor-unsupported' });
+  });
+
+  it('stores nothing and makes no key when the backend does not accept the code', async () => {
+    const { challenge } = (await signInError(login())) as SignInError & { challenge: SignInChallenge };
+    const error = await signInError(signIn({ store, backend: auth.backend(), email: 'dev@example.com', challenge, code: '000000' }));
+    expect(error.kind).toBe('invalid-credentials');
+    expect(auth.ops()).not.toContain('createApiKey');
+    expect(store.listContexts()).toEqual([]);
+  });
+
+  it('sends a challenge only to the auth endpoint that issued it, for its own email', async () => {
+    const { challenge } = (await signInError(login())) as SignInError & { challenge: SignInChallenge };
+    const before = auth.calls.length;
+    for (const proof of [{ challenge: { ...challenge, authEndpoint: 'http://127.0.0.1:1/graphql' }, email: 'dev@example.com' }, { challenge, email: 'other@example.com' }]) {
+      expect((await signInError(signIn({ store, backend: auth.backend(), email: proof.email, challenge: proof.challenge, code: '123456' }))).kind).toBe('invalid-input');
+    }
+    expect(auth.calls.length).toBe(before);
+  });
+
+  it('keeps a challenge for a second run only in the store, with mode 0600, and gives it back for its context', async () => {
+    const { challenge } = (await signInError(login())) as SignInError & { challenge: SignInChallenge };
+    saveSignInChallenge(store, 'local', challenge);
+    expect(loadSignInChallenge(store, 'local', challenge.authEndpoint)).toEqual(challenge);
+    expect(loadSignInChallenge(store, 'other', challenge.authEndpoint)).toBeNull();
+    const dir = path.join(storeDirs(store).cache, 'sign-in');
+    expect(fs.readdirSync(dir).map((name) => fs.statSync(path.join(dir, name)).mode & 0o777)).toEqual([0o600]);
   });
 });
 

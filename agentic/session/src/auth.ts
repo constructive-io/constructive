@@ -1,7 +1,10 @@
 import { auth } from '@constructive-io/sdk';
 import { ConfigStore } from 'appstash';
+import * as fs from 'fs';
+import * as path from 'path';
 
-import { AccountSession, clearSession, loadSession, saveSession } from './account-store';
+import { AccountSession, checkContextName, clearSession, loadSession, saveSession, storeDirs } from './account-store';
+import { writeAtomic } from './agent-store';
 import { API_KEY_DAYS, buildCreateApiKeyInput, errorText, KeyRevocation, MintedApiKey, parseMintedKey, revokeKey } from './api-key';
 import { describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, SignInError, signInFailure, trackedFetch, withAuthTimeout } from './auth-error';
 import {
@@ -27,11 +30,13 @@ interface AuthRecord {
   accessToken?: string | null;
   accessTokenExpiresAt?: string | null;
   mfaRequired?: boolean | null;
+  mfaChallengeToken?: string | null;
+  totpEnabled?: boolean | null;
 }
 
 const SELECT = {
   result: {
-    select: { userId: true, accessToken: true, accessTokenExpiresAt: true, mfaRequired: true }
+    select: { userId: true, accessToken: true, accessTokenExpiresAt: true, mfaRequired: true, mfaChallengeToken: true, totpEnabled: true }
   }
 } as const;
 
@@ -111,7 +116,119 @@ export interface PasswordSignIn {
   accessTokenExpiresAt?: string;
 }
 
-/** One password sign-in at `authEndpoint`, which writes nothing. Throws a `SignInError`. */
+/** Where the code of a second factor comes from: the backend emails or texts it, or the person's authenticator app shows it. */
+export type CodeMethod = 'email' | 'sms' | 'totp';
+
+/**
+ * A password sign-in that waits for its second factor: the backend accepted the password, and the code completes the
+ * sign-in at the same auth endpoint, for the same email, within the backend's 10 minutes.
+ */
+export interface SignInChallenge {
+  authEndpoint: string;
+  email: string;
+  userId: string;
+  token: string;
+  method: CodeMethod;
+}
+
+/** What proves the person to a sign-in: the password, or the code of the challenge a password sign-in started. */
+export type SignInProof = { password: string } | { challenge: SignInChallenge; code: string };
+
+/** The backend accepted the password, and the account has a second factor: `challenge` waits for its code. */
+export class SecondFactorRequired extends SignInError {
+  constructor(readonly challenge: SignInChallenge) {
+    super('second-factor-required', `The account ${challenge.email} needs the code of its second factor to finish the sign-in.`);
+    this.name = 'SecondFactorRequired';
+  }
+}
+
+// The methods the backend sends a code by, in the order a sign-in tries them.
+const SENT_METHODS = ['email', 'sms'] as const;
+
+/**
+ * Start the second factor of a challenged sign-in: an authenticator app needs nothing sent, else the backend sends a
+ * code by the first method the account has on. An account with none of them (a security key only) can't finish here.
+ */
+async function startChallenge(authEndpoint: Endpoint, waiting: Omit<SignInChallenge, 'method'>, totp: boolean): Promise<SignInChallenge> {
+  if (totp) return { ...waiting, method: 'totp' };
+  const client = auth.createClient({ endpoint: authEndpoint, fetch: trackedFetch(authEndpoint).fetch });
+  for (const method of SENT_METHODS) {
+    const request = client.mutation
+      .sendMfaChallengeCode({ input: { userId: waiting.userId, mfaChallengeToken: waiting.token, mfaMethod: method } }, { select: { result: true } })
+      .unwrap();
+    let sent: unknown;
+    try {
+      sent = ((await withAuthTimeout(request, authEndpoint)) as { sendMfaChallengeCode?: { result?: unknown } } | undefined)?.sendMfaChallengeCode?.result;
+    } catch (err) {
+      if (errorCodes(err).includes('MFA_METHOD_NOT_ENABLED')) continue;
+      throw signInFailure(err, authEndpoint, undefined);
+    }
+    if (sent !== true) {
+      // The backend answers false, not an error, to a resend within its cooldown, a locked account or network, and an unverified address.
+      throw new SignInError(
+        'refused',
+        `The server at ${authEndpoint} sent no new code for the second factor: it sends none shortly after the last one, and none while the account or this network is locked out. Wait a little, then sign in with the password again.`,
+        'MFA_CODE_NOT_SENT'
+      );
+    }
+    return { ...waiting, method };
+  }
+  throw new SignInError(
+    'second-factor-unsupported',
+    `The account ${waiting.email} needs a second factor that gives no code to type, such as a security key, so it can't sign in here. Sign in through the app, or turn on email codes or an authenticator app for the account.`
+  );
+}
+
+/** Finish a challenged sign-in with its code, which writes nothing. Throws a `SignInError`. */
+async function completeChallenge(authEndpoint: Endpoint, challenge: SignInChallenge, code: string): Promise<PasswordSignIn> {
+  const http = trackedFetch(authEndpoint);
+  const request = auth.createClient({ endpoint: authEndpoint, fetch: http.fetch }).mutation
+    .completeMfaChallenge(
+      // No method for an authenticator app, so a backup code works there too.
+      { input: { userId: challenge.userId, mfaChallengeToken: challenge.token, totpCode: code, ...(challenge.method === 'totp' ? {} : { mfaMethod: challenge.method }) } },
+      { select: { result: { select: { outUserId: true, accessToken: true, accessTokenExpiresAt: true, deviceApprovalRequired: true } } } }
+    )
+    .unwrap();
+  let record: { outUserId?: string | null; accessToken?: string | null; accessTokenExpiresAt?: string | null; deviceApprovalRequired?: boolean | null } | null | undefined;
+  try {
+    record = ((await withAuthTimeout(request, authEndpoint)) as { completeMfaChallenge?: { result?: typeof record } } | undefined)?.completeMfaChallenge?.result;
+  } catch (err) {
+    const failure = signInFailure(err, authEndpoint, http.status());
+    if (failure.code === 'INVALID_MFA_CHALLENGE' || failure.code === 'MFA_CHALLENGE_EXPIRED') {
+      throw new SignInError('refused', `The sign-in of ${challenge.email} that waited for a code has ended: it lasts 10 minutes, and a code finishes it once. Sign in with the password again.`, failure.code);
+    }
+    throw failure;
+  }
+  if (record?.deviceApprovalRequired) {
+    throw new SignInError('refused', `The server at ${authEndpoint} accepted the code, but this device must be approved before it signs in. Approve it in the app, then sign in again.`);
+  }
+  if (!record?.accessToken || record.outUserId !== challenge.userId) {
+    throw new SignInError('invalid-credentials', `The server at ${authEndpoint} did not accept the code. Check it and try again within 10 minutes of the sign-in, or sign in with the password again for a new code.`);
+  }
+  return {
+    userId: challenge.userId,
+    email: challenge.email,
+    accessToken: record.accessToken,
+    ...(record.accessTokenExpiresAt ? { accessTokenExpiresAt: record.accessTokenExpiresAt } : {})
+  };
+}
+
+/**
+ * The sign-in `proof` gives at `authEndpoint`, which writes nothing: a password sign-in, or the code that finishes the
+ * challenge one started there for `email`. Throws a `SignInError`; `SecondFactorRequired` when the password needs a code.
+ */
+export async function proofSignIn(authEndpoint: Endpoint, email: string, proof: SignInProof): Promise<PasswordSignIn> {
+  if ('password' in proof) return passwordSignIn(authEndpoint, email, proof.password);
+  const { challenge } = proof;
+  const code = proof.code.trim();
+  if (challenge.authEndpoint !== authEndpoint || challenge.email !== email.trim()) {
+    throw new SignInError('invalid-input', `The code answers a sign-in of ${challenge.email} at ${challenge.authEndpoint}, not this one, so it was not sent. Sign in with the password again.`);
+  }
+  if (!code) throw new SignInError('invalid-input', 'The code of the second factor is required.');
+  return completeChallenge(authEndpoint, challenge, code);
+}
+
+/** One password sign-in at `authEndpoint`, which writes nothing. Throws a `SignInError`; `SecondFactorRequired` when it needs a code. */
 export async function passwordSignIn(authEndpoint: Endpoint, email: string, password: string): Promise<PasswordSignIn> {
   const trimmedEmail = email.trim();
   if (!trimmedEmail || !password) throw new SignInError('invalid-input', 'Email and password are required.');
@@ -127,7 +244,10 @@ export async function passwordSignIn(authEndpoint: Endpoint, email: string, pass
     throw signInFailure(err, authEndpoint, http.status());
   }
   if (record?.mfaRequired) {
-    throw new SignInError('second-factor-required', `The account ${trimmedEmail} needs a second factor, which this sign-in does not support yet. Sign in through the app.`);
+    if (!record.userId || !record.mfaChallengeToken) {
+      throw new SignInError('server-error', `The server at ${authEndpoint} asked for a second factor, but sent no challenge to answer. Retry later, or check the backend logs.`);
+    }
+    throw new SecondFactorRequired(await startChallenge(authEndpoint, { authEndpoint, email: trimmedEmail, userId: record.userId, token: record.mfaChallengeToken }, record.totpEnabled === true));
   }
   if (!record?.accessToken || !record.userId) {
     throw new SignInError('invalid-credentials', `The server at ${authEndpoint} rejected the email or the password.`);
@@ -207,22 +327,21 @@ export async function signIn({
   backend,
   context = contextNameFor(backend),
   email,
-  password
+  ...proof
 }: {
   store: ConfigStore;
   backend: BackendConfig;
   /** The context to file the session under. Default: `contextNameFor(backend)`. */
   context?: string;
   email: string;
-  password: string;
-}): Promise<SignInResult> {
+} & SignInProof): Promise<SignInResult> {
   const { authEndpoint } = backend;
   const conflict = backendConflict(store, backend, context, { replacing: true });
   if (conflict) throw conflict;
   const previous = loadSession(store, context);
   const op = new Operation((failure) => signInFailed(failure, authEndpoint, context));
 
-  const signedIn = await op.step('sign in', () => passwordSignIn(authEndpoint, email, password), {
+  const signedIn = await op.step('sign in', () => proofSignIn(authEndpoint, email, proof as SignInProof), {
     run: (fresh) => endSignIn(authEndpoint, fresh.accessToken),
     undone: '',
     notUndone: () => ''
@@ -256,6 +375,44 @@ export async function signIn({
   }
   await op.settle('end the password sign-in', () => endSignIn(authEndpoint, signedIn.accessToken), (): void => undefined);
   return { session, context, previousKey };
+}
+
+// A challenge waits in the cache only for the run that gives its code: one file per context, by auth endpoint.
+const challengeFile = (store: ConfigStore, context: string): string => path.join(storeDirs(store).cache, 'sign-in', `${checkContextName(context)}.json`);
+
+function readChallenges(store: ConfigStore, context: string): Record<string, SignInChallenge> {
+  try {
+    const value = JSON.parse(fs.readFileSync(challengeFile(store, context), 'utf8'));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeChallenges(store: ConfigStore, context: string, challenges: Record<string, SignInChallenge>): void {
+  if (Object.keys(challenges).length) writeAtomic(challengeFile(store, context), JSON.stringify(challenges), 'replace');
+  else fs.rmSync(challengeFile(store, context), { force: true });
+}
+
+/**
+ * Keep `challenge` under `context` (mode 0600) for a later run that has its code: a run without a terminal can't ask
+ * for it. It replaces the one kept for the same auth endpoint.
+ */
+export function saveSignInChallenge(store: ConfigStore, context: string, challenge: SignInChallenge): void {
+  writeChallenges(store, context, { ...readChallenges(store, context), [challenge.authEndpoint]: challenge });
+}
+
+/** The challenge kept under `context` for `authEndpoint`, or null. */
+export function loadSignInChallenge(store: ConfigStore, context: string, authEndpoint: string): SignInChallenge | null {
+  const challenge = readChallenges(store, context)[authEndpoint];
+  return challenge?.authEndpoint === authEndpoint && typeof challenge.token === 'string' && typeof challenge.userId === 'string' ? challenge : null;
+}
+
+/** Drop the challenge kept under `context` for `authEndpoint`, once it can't finish a sign-in anymore. */
+export function clearSignInChallenge(store: ConfigStore, context: string, authEndpoint: string): void {
+  const challenges = readChallenges(store, context);
+  delete challenges[authEndpoint];
+  writeChallenges(store, context, challenges);
 }
 
 /** Where a sign-in goes: a backend and the context to file it under (null: its default name), or why there is none. */

@@ -4,7 +4,7 @@ import * as path from 'path';
 
 import { checkContextName, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
-import { endSignIn, passwordSignIn } from './auth';
+import { endSignIn, proofSignIn, type SignInProof } from './auth';
 import { type BackendConfig, checkedEndpoint, type Endpoint } from './backend-store';
 
 /**
@@ -55,8 +55,9 @@ export function loadAppSession(store: ConfigStore, context: string, databaseId: 
 }
 
 /**
- * Sign in to the app of `database` as one of its users, with the app's own email and password, and store the sign-in
- * under `context`, replacing the one there. A failed sign-in stores nothing and throws a `SignInError`.
+ * Sign in to the app of `database` as one of its users, with the app's own email and password (or the code of the
+ * challenge the password started), and store the sign-in under `context`, replacing the one there. A failed sign-in
+ * stores nothing and throws a `SignInError`; `SecondFactorRequired` when the password needs a code.
  */
 export async function appSignIn({
   store,
@@ -64,17 +65,16 @@ export async function appSignIn({
   backend,
   database,
   email,
-  password
+  ...proof
 }: {
   store: ConfigStore;
   context: string;
   backend: BackendConfig;
   database: { id: string; name: string };
   email: string;
-  password: string;
-}): Promise<AppSession> {
+} & SignInProof): Promise<AppSession> {
   const file = appFile(store, context, database.id);
-  const signedIn = await passwordSignIn(appAuthEndpoint(backend, database.name), email, password);
+  const signedIn = await proofSignIn(appAuthEndpoint(backend, database.name), email, proof as SignInProof);
   const session: AppSession = {
     databaseId: database.id,
     databaseName: database.name,
