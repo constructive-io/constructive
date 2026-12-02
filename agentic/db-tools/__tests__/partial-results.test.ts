@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const FORBIDDEN = { message: 'You do not have permission to do that.', extensions: { code: 'FORBIDDEN', class: 'public' } };
@@ -59,7 +59,7 @@ let warn: jest.SpyInstance;
 
 beforeEach(async () => {
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-partial-'));
-  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host, query, variables }) =>
     projectAnswer(query, 'ME') ?? (host.startsWith('api-mydb.') ? appBackend(query, variables) : schemaBackend(query)),
   );

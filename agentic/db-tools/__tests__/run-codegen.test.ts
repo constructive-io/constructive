@@ -111,12 +111,11 @@ function untouchedFiles() {
 beforeEach(() => {
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-tools-codegen-'));
   appDir = path.join(cwd, 'packages', 'app');
-  write(path.join(cwd, '.env'), 'DATABASE_NAME=myapp\n');
   configureHost({
     account: () => null,
     backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql' }),
   });
-  // The project's .env pins another API endpoint than the one the session trusts: codegen never reads that pin.
+  // An injected context pins another API endpoint than the one the session trusts: codegen never reads that pin.
   mockResolve.mockResolvedValue({
     context: { databaseName: 'myapp', controlApiEndpoint: 'http://api.localhost:3000/graphql', apiEndpoint: 'http://api.pinned.example/graphql' } as ProjectContext,
     reason: '',

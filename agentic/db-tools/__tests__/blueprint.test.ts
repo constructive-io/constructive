@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -7,7 +7,7 @@ import { expandBlueprintDefaults } from '../src/blueprint/blueprint-defaults';
 import { blueprintProblems } from '../src/blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault, toFieldType } from '../src/blueprint/field-type';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
 
 describe('field-type conversions', () => {
   it('round-trips array types', () => {
@@ -146,7 +146,7 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
 
   beforeEach(async () => {
     cwd = mkdtempSync(path.join(os.tmpdir(), 'db-blueprint-'));
-    writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\nOWNER_ID=b0000000-0000-4000-8000-00000000000e\n`);
+    writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb', ownerId: 'b0000000-0000-4000-8000-00000000000e' } });
     backend = await startFakeBackend(answer);
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),

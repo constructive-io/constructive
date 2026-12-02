@@ -63,14 +63,14 @@ import { fromEnvironment, resolveProjectContext } from '@agentic-kit/pi';
 // headless: container, Job, CI — nothing on disk, nothing to commit
 await resolveProjectContext(fromEnvironment());
 
-// local project: read <cwd>/.env (what Desktop and the CLI do)
+// local project: read <cwd>/.constructive/project.json (what Desktop and the CLI do)
 await resolveProjectContext(cwd);
 
 // anything else: a record, or a lookup function into a secret store
 await resolveProjectContext((name) => vault.get(name));
 ```
 
-Injected variables carry a `CONSTRUCTIVE_` prefix; the bare names are also accepted, with the prefixed spelling winning. A project `.env` holds only binding metadata; the file-backed resolver does not read an access token from it:
+Injected variables carry a `CONSTRUCTIVE_` prefix; the bare names are also accepted, with the prefixed spelling winning. A project's `.constructive/project.json` holds only the binding (the database, its owner, the backend and the agent), never an endpoint or a token:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ Injected variables carry a `CONSTRUCTIVE_` prefix; the bare names are also accep
 | `CONSTRUCTIVE_MODULES_ENDPOINT` | no | data-plane modules pin |
 | `CONSTRUCTIVE_OWNER_ID` | no | owner fallback when the probe omits it |
 
-Endpoint pins from the source apply to the **data plane only**. The control plane (binding probe, schema resolution, blueprint/schema tools) always uses the host's `backendConfig()` and the account bearer, so an untrusted cloned project cannot redirect it.
+Endpoint pins from an injected source apply to the **data plane only**. The control plane (binding probe, schema resolution, blueprint/schema tools) always uses the host's `backendConfig()` and the account bearer, and a project folder has no pins at all, so an untrusted cloned project cannot redirect either plane.
 
 ## Provisioning
 

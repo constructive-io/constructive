@@ -208,7 +208,7 @@ function describeCall(
     const name = str(input, 'database_name') ?? '?';
     return {
       title: `Create database ${name}`,
-      message: [`+ database  ${name}`, `+ .env      binds this directory to ${name}`].join('\n'),
+      message: [`+ database  ${name}`, `+ binding   this directory uses ${name}`].join('\n'),
     };
   }
   case 'replace_database': {
@@ -218,7 +218,7 @@ function describeCall(
       title: 'Replace the database of this directory',
       message: [
         `+ database  ${name} (empty)`,
-        `~ .env      ${replaces ? `${replaces} -> ${name}` : `binds this directory to ${name}`}`,
+        `~ binding   ${replaces ? `${replaces} -> ${name}` : `this directory uses ${name}`}`,
         `= ${replaces ?? 'The database it uses now'} keeps its data. This directory stops using it.`,
       ].join('\n'),
     };

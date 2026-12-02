@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools, constructiveGateDeps } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
 
 // The project has one table, "tasks", with the field "title", and a template
@@ -71,7 +71,7 @@ let backend: FakeBackend;
 
 beforeEach(async () => {
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-schema-checks-'));
-  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
   configureHost({
     account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),

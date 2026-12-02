@@ -114,7 +114,7 @@ const deploy: ChangeCommand<z.ZodObject<{ target: z.ZodString; from_stdin: z.Zod
   input: z.object({ target: z.string().describe('What to deploy'), from_stdin: z.boolean().optional().meta({ description: 'Read the key from stdin', 'x-delivery': true }) }),
   plan: ({ target, from_stdin }, ctx) => {
     seen.push({ input: { target }, ctx });
-    if (target === 'blocked') throw new CliError({ code: 'no-env', message: 'There is nothing to deploy here.', hint: 'Bind the directory first.' });
+    if (target === 'blocked') throw new CliError({ code: 'not-bound', message: 'There is nothing to deploy here.', hint: 'Bind the directory first.' });
     return { plan: planOf(target === 'moving' ? `moving ${moving}` : target), target, ...(target === 'keyed' && !from_stdin ? { needs: ['--from-stdin'] } : {}) };
   },
   apply: (_input, { target }) => {
@@ -1425,7 +1425,7 @@ describe('the approval of a change', () => {
   it.each([[['--dry-run']], [['--yes']], [[]]])('stops a change whose plan fails with that failure (%j), and never applies it', async (flags) => {
     const result = await exec(cli, ['deploy', 'blocked', ...flags, '--json']);
     expect(result.code).toBe(ExitCode.failure);
-    expect(result.json().error).toEqual({ code: 'no-env', message: 'There is nothing to deploy here.', hint: 'Bind the directory first.' });
+    expect(result.json().error).toEqual({ code: 'not-bound', message: 'There is nothing to deploy here.', hint: 'Bind the directory first.' });
     expect(applied).toEqual([]);
   });
 

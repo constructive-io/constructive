@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -6,7 +6,7 @@ import { configureHost, type ToolsHost } from '../src/host';
 import { recordAsFields } from '../src/records/rows';
 import { addRecordsTool } from '../src/tools/add-records';
 import { updateRecordsTool } from '../src/tools/update-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
 
 const DEAL = '019a1d47-0000-7000-8000-000000000001';
 const ROOM = '019a1d47-0000-7000-8000-000000000002';
@@ -79,7 +79,7 @@ const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
 
 beforeEach(async () => {
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-records-'));
-  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host: to, query, variables }) =>
     projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : { data: {} }),
   );

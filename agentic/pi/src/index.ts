@@ -109,7 +109,6 @@ export {
   type DataAuthBroker,
   DEFAULT_PROVISION_PRESET,
   deriveSubdomainEndpoint,
-  fromEnvFile,
   fromEnvironment,
   getHost,
   type HostAccount,

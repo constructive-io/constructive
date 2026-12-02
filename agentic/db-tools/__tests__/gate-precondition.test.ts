@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -38,7 +38,7 @@ afterEach(async () => {
   backend = undefined;
 });
 
-const bind = () => writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+const bind = () => writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
 
 describe('a gated call never runs unasked', () => {
   it('asks before create_api_key on a database another account owns', async () => {
@@ -72,7 +72,7 @@ describe('a gated call never runs unasked', () => {
   });
 
   it.each([
-    ['there is no .env', false, 'no-env'],
+    ['no database is bound', false, 'not-bound'],
     ['no one is signed in', true, 'signed-out'],
   ])('blocks run_codegen before any child process when %s', async (_case, bound, code) => {
     configureHost({
@@ -97,7 +97,7 @@ describe('a gated call never runs unasked', () => {
     expect(result.failure).toEqual(blocked.failure);
     expect(asked).toBe(0);
     expect(commands).toEqual([]);
-    expect(readdirSync(cwd).filter((name) => name !== '.env')).toEqual([]);
+    expect(readdirSync(cwd).filter((name) => name !== '.constructive')).toEqual([]);
   });
 });
 

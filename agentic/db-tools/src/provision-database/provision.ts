@@ -7,32 +7,33 @@
 //  - a recorded ticket that reads back empty, or a call that lost its ticket,
 //    finds an in-flight provision of the same name before anything new is
 //    requested, and a completed one is only reported (binding it is `adopt`);
-//  - the host saves the binding before `.env` is written.
+//  - the host saves the binding before the project file is written.
 
 import { realpathSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { PlanAgent, PlanDatabase, PlanTarget, ToolFailure } from '@agentic-kit/harness';
 
 import { prewarmAppWorkspace, run, type RunCommand } from '../app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../db-probe';
-import { failureText, invalidBinding, noBackendFailure, type Result, suggest } from '../failure';
+import { failureText, noBackendFailure, type Result, suggest } from '../failure';
 import { answersSignedOut, thrownText } from '../graphql-http';
 import { getHost, type ProjectBinding, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
-import { selectProvisionCredential } from './credential';
-import { archiveBindingKeys, ARCHIVED_BINDING_KEYS, type EnvVars, invalidBindingKeys, mergeEnv, provisionEnvVars, readEnv } from './env-file';
-import { loadProvisionManifest } from './manifest';
 import {
   abandonedTickets,
   archivePendingTicket,
+  bindProject,
   clearPendingTicket,
-  MAX_PENDING_ATTEMPTS,
   type PendingTicket,
+  PROJECT_FILE,
+  type ProjectFile,
+  readProjectFile,
   recordAbandoned,
-  recordedTicket,
   recordPendingTicket,
-} from './pending-ticket';
+  updateProjectFile,
+} from '../project-file';
+import { selectProvisionCredential } from './credential';
+import { loadProvisionManifest } from './manifest';
 import { selectProvisionRequest } from './preset-match';
 import {
   createProvisionExecutor,
@@ -80,7 +81,7 @@ export type ProvisionFailureCode =
   | 'provision-stuck'
   | 'name-taken'
   | 'binding-not-saved'
-  | 'env-write-failed'
+  | 'binding-write-failed'
   | 'reprovision-not-allowed'
   | 'no-backend'
   | 'invalid-input'
@@ -108,7 +109,7 @@ export type ProvisionDatabaseDetails = {
   ticketId?: string;
   /** True when this call finished a provision an earlier call had started. */
   resumed?: boolean;
-  /** True when that provision was found on the backend by name, not in `.env`. */
+  /** True when that provision was found on the backend by name, not in the project file. */
   recovered?: boolean;
   /** The database the new binding replaced (replace mode). */
   replaced?: string;
@@ -155,40 +156,30 @@ function unanswered(
 const today = () => new Date().toISOString().slice(0, 10);
 const noop = (): void => undefined;
 
-async function readText(file: string): Promise<string> {
-  try {
-    return await readFile(file, 'utf8');
-  } catch {
-    return '';
-  }
+/**
+ * Pending results recorded for one ticket before provision_database stops
+ * following it. At the default 240 s deadline that is about 20 minutes.
+ */
+export const MAX_PENDING_ATTEMPTS = 5;
+
+/** The binding of `cwd`, empty when it has none; a file with a value not of its form is a failure. */
+async function readBinding(cwd: string): Promise<Result<ProjectFile>> {
+  const file = await readProjectFile(cwd);
+  return file.kind === 'failed' ? file : { kind: 'ok', value: file.value ?? {} };
 }
 
-// Edit .env from its current content, read right before the write, so changes
-// made while this call waited on the backend (by another tool or the user)
-// aren't overwritten with what the file held when the call started.
-async function updateEnvFile(envPath: string, edit: (content: string) => string): Promise<void> {
-  await writeFile(envPath, edit(await readText(envPath)));
-}
-
-/** A project's `.env`, with each binding value checked: one that is not of its form is never used, sent or shown. */
-async function readBinding(envPath: string): Promise<Result<EnvVars>> {
-  const env = readEnv(await readText(envPath));
-  const invalid = invalidBindingKeys(env);
-  return invalid.length ? { kind: 'failed', failure: invalidBinding(invalid) } : { kind: 'ok', value: env };
-}
-
-/** The DATABASE_ID in a project's `.env`, if it has one of the form a database id takes. */
+/** The id of the database `cwd` is bound to, if its binding can be read. */
 export async function boundDatabaseId(cwd: string): Promise<string | undefined> {
   const binding = await boundDatabase(cwd);
   return binding.kind === 'ok' ? binding.value?.id : undefined;
 }
 
-/** The database the `.env` of `cwd` binds, as a plan names it. */
+/** The database `cwd` is bound to, as a plan names it. */
 async function boundDatabase(cwd: string): Promise<Result<PlanDatabase | undefined>> {
-  const binding = await readBinding(path.join(cwd, '.env'));
+  const binding = await readBinding(cwd);
   if (binding.kind === 'failed') return binding;
-  const env = binding.value;
-  return { kind: 'ok', value: env.DATABASE_ID ? { name: env.DATABASE_NAME ?? '', id: env.DATABASE_ID } : undefined };
+  const { database } = binding.value;
+  return { kind: 'ok', value: database ? { name: database.name ?? '', id: database.id } : undefined };
 }
 
 type ProvisionAccess = { apiEndpoint: string; modulesEndpoint: string; credential: { ownerId: string; bearer: string }; email?: string; agent?: PlanAgent };
@@ -307,7 +298,6 @@ async function withProjectLock<T>(cwd: string, fn: () => Promise<T>): Promise<T>
 type Run = {
   host: ToolsHost;
   cwd: string;
-  envPath: string;
   name: string;
   mode: 'ensure' | 'replace';
   apiEndpoint: string;
@@ -358,15 +348,13 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
   }
   const { apiEndpoint, modulesEndpoint, credential } = access.value;
 
-  const envPath = path.join(cwd, '.env');
-  const binding = await readBinding(envPath);
+  const binding = await readBinding(cwd);
   if (binding.kind === 'failed') return refuse('missing-credentials', binding.failure);
-  const env = binding.value;
-  const bound = env.DATABASE_ID || undefined;
+  const file = binding.value;
+  const bound = file.database?.id;
   const r: Run = {
     host,
     cwd,
-    envPath,
     name,
     mode: input.mode ?? 'ensure',
     apiEndpoint,
@@ -376,7 +364,7 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     viaTool,
     executor: createProvisionExecutor({ apiEndpoint, modulesEndpoint, bearer: credential.bearer }),
     // The probe carries the account bearer, so it only ever targets the
-    // app-configured backend, never a .env-pinned endpoint.
+    // app-configured backend.
     probe: (databaseId) =>
       probeDatabase({ endpoint: apiEndpoint, bearer: credential.bearer, databaseId, signInHint: host.signInHint }),
   };
@@ -387,19 +375,19 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     if (refusal) return refusal;
     replaced = bound;
   } else if (bound) {
-    return keepBinding(r, env, bound, input.adopt);
+    return keepBinding(r, file, bound, input.adopt);
   }
 
   if (input.adopt) {
     const prewarm = startPrewarm(r, exec);
     return afterPrewarm(await bindDatabase(r, { databaseId: input.adopt, replaced, adopted: true }, prewarm), prewarm);
   }
-  return requestAndBind(r, input, env, replaced, exec);
+  return requestAndBind(r, input, file, replaced, exec);
 }
 
 // ---- ensure: keep the binding --------------------------------------------
 
-async function keepBinding(r: Run, env: EnvVars, bound: string, adopt?: string): Promise<Outcome> {
+async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: string): Promise<Outcome> {
   const probe = await r.probe(bound);
   if (probe.status === 'unreachable') {
     return unanswered(
@@ -445,15 +433,10 @@ async function keepBinding(r: Run, env: EnvVars, bound: string, adopt?: string):
     );
   }
 
-  // Heal stale endpoint pins and missing binding keys on the skip path.
-  const databaseName = env.DATABASE_NAME || probe.name || '';
+  // The database answered on this backend under this account, so the binding names this backend and that database.
+  const databaseName = probe.name || file.database?.name || '';
   const ownerId = probe.ownerId ?? r.ownerId;
-  const refresh: Record<string, string> = {};
-  if (env.API_ENDPOINT !== r.apiEndpoint) refresh.API_ENDPOINT = r.apiEndpoint;
-  if (env.MODULES_ENDPOINT !== r.modulesEndpoint) refresh.MODULES_ENDPOINT = r.modulesEndpoint;
-  if (!env.DATABASE_NAME && databaseName) refresh.DATABASE_NAME = databaseName;
-  if (!env.PGDATABASE && databaseName) refresh.PGDATABASE = databaseName;
-  if (!env.OWNER_ID) refresh.OWNER_ID = ownerId;
+  const stale = file.backend !== r.apiEndpoint || file.database?.name !== databaseName || file.database?.ownerId !== ownerId;
 
   const saved = await saveBinding(r, {
     cwd: r.cwd,
@@ -467,13 +450,12 @@ async function keepBinding(r: Run, env: EnvVars, bound: string, adopt?: string):
   if (saved) return saved;
 
   let note = '';
-  if (Object.keys(refresh).length > 0) {
-    const keys = Object.keys(refresh).join(', ');
+  if (stale && databaseName) {
     try {
-      await updateEnvFile(r.envPath, (content) => mergeEnv(content, refresh));
-      note = ` Refreshed in .env: ${keys}.`;
+      await updateProjectFile(r.cwd, (current) => ({ ...current, backend: r.apiEndpoint, database: { id: bound, name: databaseName, ownerId } }));
+      note = ` Refreshed the binding in ${PROJECT_FILE}.`;
     } catch (err) {
-      note = ` Could not refresh ${keys} in .env: ${thrownText(err)}.`;
+      note = ` Could not refresh the binding in ${PROJECT_FILE}: ${thrownText(err)}.`;
     }
   }
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
@@ -605,24 +587,24 @@ async function afterPrewarm(outcome: Outcome, prewarm: Prewarm): Promise<Outcome
 async function requestAndBind(
   r: Run,
   input: ProvisionInput,
-  env: EnvVars,
+  file: ProjectFile,
   replaced: string | undefined,
   exec: RunCommand,
 ): Promise<Outcome> {
-  const abandoned = abandonedTickets(env);
+  const abandoned = abandonedTickets(file);
   const abandon = async (ids: string[]) => {
     for (const id of ids) abandoned.add(id);
-    await updateEnvFile(r.envPath, (content) => recordAbandoned(clearPendingTicket(content), ids)).catch(noop);
+    await updateProjectFile(r.cwd, (current) => recordAbandoned(clearPendingTicket(current), ids)).catch(noop);
   };
 
   // A ticket an earlier call stopped waiting on.
   let current: PendingTicket | undefined;
   let recovered = false;
-  const recorded = recordedTicket(env);
+  const recorded = file.pending;
   if (recorded) {
     if (recorded.apiEndpoint !== r.apiEndpoint || recorded.userId !== r.ownerId) {
       // Requested on another backend or by another account: not ours to follow.
-      await updateEnvFile(r.envPath, (content) => archivePendingTicket(content, today())).catch(noop);
+      await updateProjectFile(r.cwd, (current) => archivePendingTicket(current, today())).catch(noop);
     } else if (input.abandonPending) {
       await abandon([recorded.ticketId]);
     } else if (recorded.databaseName !== r.name) {
@@ -730,7 +712,7 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
           recovered = true;
           continue;
         }
-        await updateEnvFile(r.envPath, clearPendingTicket).catch(noop);
+        await updateProjectFile(r.cwd, clearPendingTicket).catch(noop);
         const checked = lookup.problem
           ? `the backend couldn't be asked for another one (${lookup.problem})`
           : 'no other provision of that name is in progress';
@@ -745,7 +727,7 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
         );
       }
       // A definitive failure ends the recorded request, so forget it.
-      if (current) await updateEnvFile(r.envPath, clearPendingTicket).catch(noop);
+      if (current) await updateProjectFile(r.cwd, clearPendingTicket).catch(noop);
       return requestFailure(r, err);
     }
   }
@@ -771,7 +753,7 @@ async function pendingResult(r: Run, ticket: PendingTicket, reason: string, reco
   const { ticketId } = ticket;
   let recordedOk = true;
   try {
-    await updateEnvFile(r.envPath, (content) => recordPendingTicket(content, ticket));
+    await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket));
   } catch {
     recordedOk = false;
   }
@@ -787,8 +769,8 @@ async function pendingResult(r: Run, ticket: PendingTicket, reason: string, reco
   }
   const waiting = `call again with the same name, "${r.name}", to keep waiting on it`;
   const message = recordedOk
-    ? `Database "${r.name}" is still provisioning (${reason}). The request is recorded in .env; ${waiting}. Don't change the name: that starts a second database.`
-    : `Database "${r.name}" is still provisioning (${reason}). Recording its ticket in .env failed, but the backend still has it: ${waiting}. Don't change the name: that starts a second database.`;
+    ? `Database "${r.name}" is still provisioning (${reason}). The request is recorded in ${PROJECT_FILE}; ${waiting}. Don't change the name: that starts a second database.`
+    : `Database "${r.name}" is still provisioning (${reason}). Recording its ticket in ${PROJECT_FILE} failed, but the backend still has it: ${waiting}. Don't change the name: that starts a second database.`;
   return {
     success: false,
     message,
@@ -836,13 +818,13 @@ const anotherName = (r: Run) => suggest(againTool(r), {}, 'Request the database 
 // The backend refused a read of the provision because the sign-in ended. The provision may still be running, so its
 // ticket stays recorded, and the next call after a sign-in waits on it instead of requesting another database.
 async function signedOutWaiting(r: Run, ticket: PendingTicket, reason: string): Promise<Outcome> {
-  const recorded = await updateEnvFile(r.envPath, (content) => recordPendingTicket(content, ticket)).then(() => true, () => false);
+  const recorded = await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket)).then(() => true, () => false);
   return refuse(
     'signed-out',
     {
       message:
         `The backend did not accept the account credential while it read the provision of "${r.name}" (ticket ${ticket.ticketId}): ${reason}. ` +
-        `The database may still be on its way${recorded ? ', and the request stays recorded in .env' : ''}.`,
+        `The database may still be on its way${recorded ? `, and the request stays recorded in ${PROJECT_FILE}` : ''}.`,
       hint: `${r.host.signInHint ?? 'Sign in again'}, then call again with the same name to keep waiting on it. Don't change the name: that starts a second database.`,
       calls: [again(r, 'Keep waiting on the recorded request once signed in')],
     },
@@ -927,11 +909,11 @@ async function saveBinding(r: Run, binding: ProjectBinding, ticket?: PendingTick
     return null;
   } catch (err) {
     // Keep the ticket recorded, so the next call resumes it and binds it.
-    if (ticket) await updateEnvFile(r.envPath, (content) => recordPendingTicket(content, ticket)).catch(noop);
+    if (ticket) await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket)).catch(noop);
     return refuse(
       'binding-not-saved',
       {
-        message: `Database "${binding.databaseName}" (ID ${binding.databaseId}) is ready, but the app couldn't save the binding (${thrownText(err)}), so .env was left unchanged.`,
+        message: `Database "${binding.databaseName}" (ID ${binding.databaseId}) is ready, but the app couldn't save the binding (${thrownText(err)}), so ${PROJECT_FILE} was left unchanged.`,
         ...(ticket
           ? {
             hint: 'Calling again with the same name binds it.',
@@ -967,7 +949,7 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
   }
   const visible = owner.status !== 'missing';
   if (!visible || owner.ownerId !== r.ownerId) {
-    if (ticket) await updateEnvFile(r.envPath, clearPendingTicket).catch(noop);
+    if (ticket) await updateProjectFile(r.cwd, clearPendingTicket).catch(noop);
     const why = visible ? "it isn't owned by" : "it isn't visible to";
     if (bind.adopted) {
       return refuse(visible ? 'account-mismatch' : 'db-missing', {
@@ -998,27 +980,16 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
   );
   if (saved) return saved;
 
-  // Write the binding into .env (upsert, preserving other keys), dropping any
-  // recorded pending request: the project is bound now.
+  // Write the binding, dropping any recorded pending request: the project is bound now. A binding it replaces stays
+  // readable in the archive.
   try {
-    await updateEnvFile(r.envPath, (content) =>
-      mergeEnv(
-        clearPendingTicket(
-          bind.replaced ? archiveBindingKeys(content, ARCHIVED_BINDING_KEYS, today()) : content,
-        ),
-        provisionEnvVars({
-          databaseId,
-          databaseName: r.name,
-          ownerId: r.ownerId,
-          apiEndpoint: r.apiEndpoint,
-          modulesEndpoint: r.modulesEndpoint,
-        }),
-      ),
+    await updateProjectFile(r.cwd, (current) =>
+      bindProject(current, { database: { id: databaseId, name: r.name, ownerId: r.ownerId }, backend: r.apiEndpoint, archivedOn: today() }),
     );
   } catch (err) {
     return refuse(
-      'env-write-failed',
-      { message: `Database provisioned (ID: ${databaseId}) but writing .env failed: ${thrownText(err)}` },
+      'binding-write-failed',
+      { message: `Database provisioned (ID: ${databaseId}) but writing ${PROJECT_FILE} failed: ${thrownText(err)}` },
       { databaseId },
     );
   }
@@ -1030,12 +1001,12 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     bind.resumed ? ' Finished an earlier request.' : '',
     bind.recovered ? ' Found it on the backend by name.' : '',
     prewarmed,
-    bind.replaced ? ' The old binding is archived in .env, and the old database keeps its data. Build the schema again here.' : '',
+    bind.replaced ? ` The old binding is archived in ${PROJECT_FILE}, and the old database keeps its data. Build the schema again here.` : '',
   ].join('');
   const named = `${r.name} (${databaseId.slice(0, 8)})`;
   const message = bind.adopted
-    ? `Bound this directory to ${named}. Wrote .env.${notes}`
-    : `Created ${named} and bound this directory to it. Wrote .env.${notes}`;
+    ? `Bound this directory to ${named}. Wrote ${PROJECT_FILE}.${notes}`
+    : `Created ${named} and bound this directory to it. Wrote ${PROJECT_FILE}.${notes}`;
   return {
     success: true,
     message,

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -8,7 +8,7 @@ import { constructiveGateDeps } from '../src/gate';
 import { configureHost, type ToolsHost } from '../src/host';
 import { servedTools } from '../src/tools';
 import { deleteRecordsTool } from '../src/tools/delete-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -101,7 +101,7 @@ beforeEach(async () => {
     people: [],
   };
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-delete-records-'));
-  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host: to, query, variables }) => {
     const project = projectAnswer(query, 'ME');
     if (project) return project;

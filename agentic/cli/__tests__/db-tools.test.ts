@@ -87,7 +87,8 @@ describe('materializeDbTools', () => {
 
     const project = path.join(home, 'project');
     fs.mkdirSync(project);
-    fs.writeFileSync(path.join(project, '.env'), 'DATABASE_ID=0190f1a0-0000-7000-8000-000000000001\n');
+    fs.mkdirSync(path.join(project, '.constructive'));
+    fs.writeFileSync(path.join(project, '.constructive', 'project.json'), JSON.stringify({ database: { id: '0190f1a0-0000-7000-8000-000000000001' } }));
 
     const result = await resolveProjectContext(project);
     expect(result.context).toBeNull();
@@ -98,7 +99,8 @@ describe('materializeDbTools', () => {
   const boundProject = () => {
     const project = path.join(home, 'project');
     fs.mkdirSync(project);
-    fs.writeFileSync(path.join(project, '.env'), 'DATABASE_ID=0190f1a0-0000-7000-8000-000000000001\n');
+    fs.mkdirSync(path.join(project, '.constructive'));
+    fs.writeFileSync(path.join(project, '.constructive', 'project.json'), JSON.stringify({ database: { id: '0190f1a0-0000-7000-8000-000000000001' } }));
     return project;
   };
 

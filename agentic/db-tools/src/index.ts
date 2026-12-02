@@ -79,7 +79,6 @@ export {
   type ContextEnvKey,
   type ContextSource,
   deriveSubdomainEndpoint,
-  fromEnvFile,
   fromEnvironment,
   type ModulesClient,
   type ProjectContext,
@@ -121,13 +120,14 @@ export {
   type ToolsHost,
 } from './host';
 export {
-  archiveBindingKeys,
-  ARCHIVED_BINDING_KEYS,
-  type EnvVars,
-  mergeEnv,
-  provisionEnvVars,
-  readEnv,
-} from './provision-database/env-file';
+  type ArchivedEntry,
+  type BoundDatabase,
+  type PendingTicket,
+  PROJECT_FILE,
+  type ProjectFile,
+  readProjectFile,
+  updateProjectFile,
+} from './project-file';
 export {
   loadProvisionManifest,
   parseProvisionManifest,

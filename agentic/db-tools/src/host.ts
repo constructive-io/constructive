@@ -106,8 +106,8 @@ export type StepUpRequest = {
 
 /**
  * The database a project is bound to, handed to the host before provisioning
- * writes it to the project's `.env`, so a host that keeps its own record of
- * the binding never ends up with a `.env` it doesn't know about.
+ * writes it to the project's `.constructive/project.json`, so a host that keeps
+ * its own record of the binding never ends up with a binding it doesn't know about.
  */
 export type ProjectBinding = {
   cwd: string;
@@ -194,8 +194,8 @@ export interface ToolsHost {
   prewarmApp?: boolean;
   /**
    * Save a binding in the host's own store. Provisioning calls it before
-   * writing `.env`, on a new binding and on a kept one (`skipped`). If it
-   * throws, `.env` is left alone, the provision ticket stays recorded, and
+   * writing the project file, on a new binding and on a kept one (`skipped`). If it
+   * throws, the binding is left alone, the provision ticket stays recorded, and
    * the call fails with `binding-not-saved`.
    */
   persistBinding?(binding: ProjectBinding): Promise<void>;

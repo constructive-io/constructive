@@ -51,7 +51,7 @@ export type PlanAccount = { userId: string; email?: string; agent?: PlanAgent };
 
 /**
  * What a gated call acts on, as the gate resolved it from the directory's
- * .env and the session, which the call's input does not show: a wrong
+ * binding and the session, which the call's input does not show: a wrong
  * directory or variable changes it and leaves the rest of the plan the same.
  *
  * - `database`: a change to the bound database. `appUserId` is set when the

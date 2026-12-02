@@ -165,7 +165,7 @@ describe('confirm gate: declines are respected', () => {
 
   it('blocks a call whose precondition fails with that failure, and never asks', async () => {
     const failure: ToolFailure = {
-      code: 'no-env',
+      code: 'not-bound',
       message: 'No .env found in the project.',
       hint: 'Provision a Constructive database first, then retry.',
     };
@@ -439,7 +439,7 @@ describe('buildConfirmPrompt', () => {
     const prompt = buildConfirmPrompt('provision_database', { database_name: 'shop' }, { target: NEW_DATABASE });
     expect(prompt).toEqual({
       title: 'Create database shop',
-      message: ['+ database  shop', '+ .env      binds this directory to shop'].join('\n'),
+      message: ['+ database  shop', '+ binding   this directory uses shop'].join('\n'),
       target: NEW_DATABASE,
     });
   });
@@ -472,7 +472,7 @@ describe('buildConfirmPrompt', () => {
       title: 'Replace the database of this directory',
       message: [
         '+ database  shop (empty)',
-        '~ .env      shop (db-old) -> shop',
+        '~ binding   shop (db-old) -> shop',
         '= shop (db-old) keeps its data. This directory stops using it.',
       ].join('\n'),
       target: replacing,

@@ -1,9 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-
 import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import { api, auth, modules } from '@constructive-io/sdk';
-import { parseDotenv } from '12factor-env/dotenv';
 
 import { probeDatabase, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure } from './failure';
@@ -16,7 +12,7 @@ import {
   replaceCall,
   reprovisionAdvice,
 } from './host';
-import { invalidBindingKeys } from './provision-database/env-file';
+import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -31,7 +27,7 @@ export type ProjectContext = {
   accountUserId: string;
   accountEmail?: string;
   accountAgent?: PlanAgent;
-  /** The host's api endpoint: every control-plane request goes there, whatever .env pins. */
+  /** The host's api endpoint: every control-plane request goes there, whatever an injected context pins. */
   controlApiEndpoint: string;
   apiEndpoint: string;
   modulesEndpoint: string;
@@ -46,7 +42,7 @@ export type ProjectContext = {
 };
 
 export type ProjectContextFailureCode =
-  | 'no-env'
+  | 'not-bound'
   | 'no-backend'
   | 'missing-credentials'
   | 'db-missing'
@@ -77,9 +73,9 @@ function unresolved(code: ProjectContextFailureCode, why: Why, cause?: Unreachab
   return { context: null, reason: failureText(failure), code, ...(cause ? { cause } : {}), failure };
 }
 
-// The project values pi needs, and where they come from. A scaffolded project
-// folder carries binding metadata in `.env`; a headless host — a container,
-// a Job, CI — injects values without writing credentials into a git clone.
+// The project values pi needs, and where they come from. A project folder
+// carries its binding in `.constructive/project.json`; a headless host — a
+// container, a Job, CI — injects these values without writing them into a git clone.
 export const CONTEXT_ENV_KEYS = [
   'ACCESS_TOKEN',
   'DATABASE_ID',
@@ -92,9 +88,8 @@ export const CONTEXT_ENV_KEYS = [
 export type ContextEnvKey = (typeof CONTEXT_ENV_KEYS)[number];
 
 /** Prefix for injected variables: `ACCESS_TOKEN` is far too generic to claim in
- *  a shared process environment, `CONSTRUCTIVE_ACCESS_TOKEN` is not. Inside a
- *  project `.env` the bare names stay readable (and are what the scaffolder
- *  writes), so both spellings resolve, prefixed winning. */
+ *  a shared process environment, `CONSTRUCTIVE_ACCESS_TOKEN` is not. Both
+ *  spellings resolve, prefixed winning. */
 export const CONTEXT_ENV_PREFIX = 'CONSTRUCTIVE_';
 
 /** Values keyed by name, or a lookup function (a host with a secret store). */
@@ -118,15 +113,17 @@ export function fromEnvironment(
   return environment;
 }
 
-/** Read a project `.env` without merging ambient environment variables.
- *  Returns null when the file is absent. */
-export async function fromEnvFile(cwd: string): Promise<ContextSource | null> {
-  try {
-    return parseDotenv(await readFile(path.join(cwd, '.env'), 'utf8'));
-  } catch {
-    return null;
-  }
-}
+/** The value checks of an injected context: a value that is not of its form is never used, sent or shown. */
+const CONTEXT_FORMS: Partial<Record<ContextEnvKey, (value: string) => boolean>> = {
+  DATABASE_ID: isUuid,
+  OWNER_ID: isUuid,
+  DATABASE_NAME: isDatabaseName,
+  API_ENDPOINT: isEndpoint,
+  MODULES_ENDPOINT: isEndpoint,
+};
+
+const invalidContextKeys = (env: Record<ContextEnvKey, string | undefined>): string[] =>
+  Object.entries(CONTEXT_FORMS).flatMap(([key, valid]) => (env[key as ContextEnvKey] && !valid(env[key as ContextEnvKey]!) ? [key] : []));
 
 export type ResolveOptions = {
   /** Which plane the context is for. Ownership gates the control plane only:
@@ -141,8 +138,9 @@ export type ResolveOptions = {
 /**
  * Resolve the project context from injected values, or from a project folder.
  *
- * Passing a `cwd` string reads the binding in `<cwd>/.env` and authenticates
- * through the host.
+ * Passing a `cwd` string reads the binding in `<cwd>/.constructive/project.json`
+ * and authenticates through the host. That file names no endpoint and holds no
+ * token: every request goes to the host's backend.
  * Headless hosts pass values instead: `fromEnvironment()` for a container or
  * Job, an explicit record for anything else.
  */
@@ -150,42 +148,38 @@ export async function resolveProjectContext(
   input: string | ContextSource,
   options: ResolveOptions = {},
 ): Promise<ResolveResult> {
-  const fileBacked = typeof input === 'string';
-  const source = fileBacked ? await fromEnvFile(input) : input;
-  if (!source) {
-    return unresolved('no-env', {
-      message: 'No .env found in the project.',
-      hint: 'Create a database for this directory (the person approves it), then retry.',
-      calls: [NEW_DATABASE],
-    });
+  let env: Record<ContextEnvKey, string | undefined>;
+  // The backend the binding was made on: compared with the host's, never sent to.
+  let boundBackend: string | undefined;
+  if (typeof input === 'string') {
+    const file = await readProjectFile(input);
+    if (file.kind === 'failed') return unresolved('missing-credentials', file.failure);
+    const database = file.value?.database;
+    if (!database) {
+      return unresolved('not-bound', {
+        message: `This directory is not bound to a database yet (no binding in ${PROJECT_FILE}).`,
+        hint: 'Create or bind a database for this directory (the person approves it), then retry.',
+        calls: [NEW_DATABASE],
+      });
+    }
+    env = { ACCESS_TOKEN: undefined, DATABASE_ID: database.id, API_ENDPOINT: undefined, MODULES_ENDPOINT: undefined, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
+    boundBackend = file.value?.backend;
+  } else {
+    env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
+    const invalid = invalidContextKeys(env);
+    if (invalid.length) return unresolved('missing-credentials', invalidBinding(invalid, 'the injected project context'));
+    if (!env.ACCESS_TOKEN || !env.DATABASE_ID) {
+      return unresolved('missing-credentials', {
+        message: `Missing ${CONTEXT_ENV_PREFIX}ACCESS_TOKEN or ${CONTEXT_ENV_PREFIX}DATABASE_ID from the injected project context.`,
+      });
+    }
   }
-
-  const env = Object.fromEntries(
-    CONTEXT_ENV_KEYS.map((key) => [key, fileBacked && key === 'ACCESS_TOKEN' ? undefined : readContextValue(source, key)]),
-  ) as Record<ContextEnvKey, string | undefined>;
-  const invalid = invalidBindingKeys(env);
-  if (invalid.length) return unresolved('missing-credentials', invalidBinding(invalid, fileBacked ? '.env' : 'the injected project context'));
   const accessToken = env.ACCESS_TOKEN;
-  const databaseId = env.DATABASE_ID;
+  const databaseId = env.DATABASE_ID!;
 
-  if (!databaseId || (!fileBacked && !accessToken)) {
-    return unresolved(
-      'missing-credentials',
-      fileBacked
-        ? {
-          message: 'Project is not connected to a Constructive database yet (missing DATABASE_ID in .env).',
-          hint: 'Bind this directory to a database (the person approves it), then retry.',
-          calls: [NEW_DATABASE],
-        }
-        : {
-          message: `Missing ${CONTEXT_ENV_PREFIX}ACCESS_TOKEN or ${CONTEXT_ENV_PREFIX}DATABASE_ID from the injected project context.`,
-        },
-    );
-  }
-
-  // A source-supplied pin wins for the DATA plane (the access key belongs to
-  // whatever backend wrote it); otherwise fall back to the app's backend-config
-  // store (environment-aware) so app + harness share one endpoint source.
+  // An injected pin wins for the DATA plane (the access key belongs to whatever
+  // backend the host injected it for); otherwise the host's backend config,
+  // the only endpoint source of a project folder.
   const host = getHost();
   const backendRead = readBackendConfig(host);
   if (backendRead.kind === 'failed') return unresolved('no-backend', backendRead.failure);
@@ -197,8 +191,8 @@ export async function resolveProjectContext(
   // tools) authenticates with the ACCOUNT bearer: the platform api rejects
   // per-database keys, so the project ACCESS_TOKEN can never act on metaschema
   // surfaces. An explicitly injected key stays in the context for the data plane only.
-  // The bearer is only ever sent to the app-configured backend — never a
-  // source-pinned endpoint, which an untrusted cloned project controls.
+  // The bearer is only ever sent to the app-configured backend, never to an
+  // injected pin.
   const accountRead = await readAccount(host);
   if (accountRead.kind === 'failed') return unresolved('missing-credentials', accountRead.failure);
   const account = accountRead.value;
@@ -212,6 +206,13 @@ export async function resolveProjectContext(
   }
   if (!controlApiEndpoint || !controlModulesEndpoint) {
     return unresolved('no-backend', noBackendFailure(host.signInHint));
+  }
+  if (boundBackend && boundBackend !== controlApiEndpoint) {
+    return unresolved('db-missing', {
+      message: `This directory is bound to ${env.DATABASE_NAME ?? `database ${databaseId}`} on ${boundBackend}, and the session uses ${controlApiEndpoint}.`,
+      hint: 'Switch the session to that backend, or bind this directory to a database on this one (the person approves it).',
+      calls: [NEW_DATABASE],
+    });
   }
   const apiEndpoint = env.API_ENDPOINT || controlApiEndpoint;
   const modulesEndpoint = env.MODULES_ENDPOINT || controlModulesEndpoint;
@@ -411,7 +412,7 @@ export function deriveSubdomainEndpoint(baseEndpoint: string, firstLabel: string
 // user the database's ownerId points at. Best-effort display lookup only —
 // binding health never depends on it. Authenticates with the account bearer
 // against the app-configured auth endpoint (the platform rejects per-database
-// keys, and the bearer never goes to a .env-pinned endpoint).
+// keys, and the bearer never goes to an injected pin).
 // The bearer goes only to an auth plane the host names, or to the one an `api.` host implies (api.x -> auth.x):
 // any other host would be a guess.
 function derivedAuthEndpoint(apiEndpoint: string | undefined): string | undefined {

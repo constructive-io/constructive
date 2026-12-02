@@ -100,7 +100,7 @@ const unrendered: Array<{ tool: string; reason: string }> = [];
 
 let ready = true;
 const notReady: ToolFailure = {
-  code: 'no-env',
+  code: 'not-bound',
   message: 'No .env found in the project.',
   hint: 'Create a thing first, then retry.'
 };
@@ -154,7 +154,7 @@ const cli = createCli({
     // What the CLI passes: the command a person runs for a failure code, built for this run.
     failureNext: (failure, ctx) => {
       if (failure.code === 'signed-out') return [ctx.next(['login'], 'Sign in')];
-      if (failure.code === 'no-env') return [ctx.next(['db', 'create', 'my app'], 'Create a database for this directory')];
+      if (failure.code === 'not-bound') return [ctx.next(['db', 'create', 'my app'], 'Create a database for this directory')];
       return [];
     }
   })
@@ -255,7 +255,7 @@ describe('a change', () => {
     const result = await run(['thing', 'delete', 'posts', ...flags]);
     expect(result.code).toBe(1);
     expect(result.json().error).toEqual({
-      code: 'no-env',
+      code: 'not-bound',
       message: 'No .env found in the project.',
       hint: 'Create a thing first, then retry.'
     });

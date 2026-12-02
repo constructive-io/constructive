@@ -20,7 +20,7 @@ import {
   settlePrewarm,
 } from '../app-workspace';
 import type { ProjectContext } from '../context';
-import { failedResult, failureText, type Result, suggest } from '../failure';
+import { failedResult, failureText, type Result } from '../failure';
 import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { getHost } from '../host';
 import { projectReady } from '../ready';
@@ -99,8 +99,8 @@ function appStepsOf(app: RunCodegenReady['app'], scaffolded: boolean): string[] 
 }
 
 /**
- * The endpoints codegen reads, from the API endpoint the session trusts: never from an API_ENDPOINT pin in the
- * project's .env, since the schema at the endpoint decides the code that lands in the project.
+ * The endpoints codegen reads, from the API endpoint the session trusts: never from an injected API_ENDPOINT pin, since
+ * the schema at the endpoint decides the code that lands in the project.
  */
 const planesOf = (context: ProjectContext) => derivePlaneEndpoints(context.controlApiEndpoint, context.databaseName);
 
@@ -120,8 +120,8 @@ function noApp(context: ProjectContext, message: string, hint: string): ToolFail
 /**
  * What run_codegen checks before it changes anything: the project's database
  * on the data plane (codegen reads the app's own API, as the Preview does), by
- * name, and the app in packages/app. Its API endpoint is the .env pin when
- * there is one, as the data plane resolves it. A host that prepares no app
+ * name, and the app in packages/app. Its API endpoint is the one the data
+ * plane resolves. A host that prepares no app
  * (`prewarmApp: false`) needs an app there, installed when it is composed.
  */
 export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenReady>> {
@@ -135,9 +135,8 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       kind: 'failed',
       failure: {
         code: 'missing-credentials',
-        message: 'DATABASE_NAME is missing from .env, and the backend reported no name for the database.',
-        hint: "Add DATABASE_NAME with the database's name to .env, then call again.",
-        calls: [suggest('run_codegen', {}, 'Generate the SDK once DATABASE_NAME is in .env')],
+        message: 'The project context names no database, and the backend reported no name for it.',
+        hint: 'Give the context the database name, or bind this directory to its database again, then call again.',
       },
     };
   }

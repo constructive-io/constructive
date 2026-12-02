@@ -107,8 +107,8 @@ export async function appReady(cwd: string, done: string): Promise<Result<AppRea
       kind: 'failed',
       failure: {
         code: 'missing-credentials',
-        message: 'Cannot resolve the app data endpoint (DATABASE_NAME missing from .env).',
-        hint: "Add DATABASE_NAME with the database's name to .env, then retry.",
+        message: 'Cannot resolve the app data endpoint (the project binding names no database).',
+        hint: 'Bind this directory to its database again (the person approves it), then retry.',
       },
     };
   }
