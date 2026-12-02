@@ -162,3 +162,9 @@ schema build. The failed-build case expects its injected schema errors. Network
 partitions, backend termination, and production workload distributions are not
 modeled. Keep generated JSON reports outside the repository; commit only the
 TypeScript suite and its documentation.
+
+## Multi-tenant HTTP performance
+
+The [multi-tenant HTTP benchmark](benchmarks/multitenant-http/README.md) measures
+resident handler capacity and hot traffic during cold tenant builds against the
+real routing server. Its standalone HTTP driver can run on a separate machine.

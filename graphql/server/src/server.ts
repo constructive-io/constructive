@@ -32,6 +32,7 @@ import {
   isGraphqlObservabilityRequested,
   isLoopbackHost
 } from './diagnostics/observability';
+import { startPerfTrace } from './diagnostics/perf-trace';
 import { createAdmissionControlMiddleware } from './middleware/admission-control';
 import { createApiMiddleware } from './middleware/api';
 import { createAuthenticateMiddleware, getBearerToken } from './middleware/auth';
@@ -108,6 +109,7 @@ class Server {
   private httpServer: HttpServer | null = null;
   private requestDrain: RequestDrain | null = null;
   private webSockets = new Set<Duplex>();
+  private perfTrace?: ReturnType<typeof startPerfTrace>;
   private debugSampler: DebugSamplerHandle | null = null;
   private refusalRecorder: RefusalRecorder | null = null;
 
@@ -196,6 +198,10 @@ class Server {
       }
     }
 
+    if (effectiveOpts.perfRunId) {
+      this.perfTrace = startPerfTrace(effectiveOpts.perfRunId);
+      app.post('/graphql', this.perfTrace.middleware);
+    }
     app.use(poweredBy('constructive'));
     app.use(cookieParser());
     app.use(parseDomains() as RequestHandler);
@@ -535,6 +541,7 @@ class Server {
       for (const socket of this.webSockets) socket.destroy();
       await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
     });
+    await attempt(() => this.perfTrace?.stop());
     await attempt(() => closeDebugDatabasePools());
     if (failures.length === 1) throw failures[0];
     if (failures.length > 1) throw new AggregateError(failures, 'Server cleanup failed');

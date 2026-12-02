@@ -6,3 +6,5 @@
 
 # Local outputs from the multipass introspection benchmark
 /benchmarks/multipass-introspection/results/
+
+/benchmarks/multitenant-http/results/
