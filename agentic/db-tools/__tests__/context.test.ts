@@ -14,6 +14,8 @@ import { api } from '@constructive-io/sdk';
 import {
   CONTEXT_ENV_PREFIX,
   fromEnvironment,
+  type ProjectContext,
+  resolveDataToken,
   resolveProjectContext,
 } from '../src/context';
 import { probeDatabase } from '../src/db-probe';
@@ -336,5 +338,21 @@ describe('resolveProjectContext schema resolution', () => {
     expect(resolved.code).toBe('schema-unresolved');
     expect(resolved.reason).toMatch(/the backend answered with an error without a public code/);
     expect(resolved.reason).not.toMatch(/permission denied/);
+  });
+});
+
+describe('the app sign-in a record tool acts as', () => {
+  const context = { databaseId: 'd0000000-0000-4000-8000-000000000001', databaseName: 'myapp' } as ProjectContext;
+  const backendConfig = () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' });
+
+  it('is the one the host keeps for the bound database, and with none the hint is the host\'s app sign-in step', async () => {
+    const previewToken = jest.fn(async () => ({ accessToken: 'app-user-token', userId: 'U1' }));
+    configureHost({ account: () => null, backendConfig, previewToken, appSignInHint: 'Sign in to the app with its own account.' });
+
+    expect(await resolveDataToken(context)).toEqual({ token: 'app-user-token', userId: 'U1' });
+    expect(previewToken).toHaveBeenCalledWith({ databaseId: 'd0000000-0000-4000-8000-000000000001', databaseName: 'myapp' });
+
+    previewToken.mockResolvedValue(null as never);
+    expect((await resolveDataToken(context)).failure).toMatchObject({ code: 'app-signed-out', hint: 'Sign in to the app with its own account.' });
   });
 });

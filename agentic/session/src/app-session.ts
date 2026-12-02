@@ -1,0 +1,100 @@
+import type { ConfigStore } from 'appstash';
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { checkContextName, storeDirs } from './account-store';
+import { writeAtomic } from './agent-store';
+import { endSignIn, passwordSignIn } from './auth';
+import { type BackendConfig, checkedEndpoint, type Endpoint } from './backend-store';
+
+/**
+ * A sign-in to an app's own auth plane, as one of the app's users: the record tools act as that user, under the app's
+ * own row rules, never as the person's account. One per database of a context, in the store's cache with mode 0600,
+ * since its token is short-lived and a new sign-in replaces it.
+ */
+export type AppSession = {
+  databaseId: string;
+  databaseName: string;
+  userId: string;
+  email: string;
+  accessToken: string;
+  accessTokenExpiresAt?: string;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function checkDatabaseId(id: string): string {
+  if (!UUID.test(id)) throw new Error('A database id is a UUID, so this one names no app sign-in of the store.');
+  return id;
+}
+
+const appFile = (store: ConfigStore, context: string, databaseId: string): string =>
+  path.join(storeDirs(store).cache, 'apps', checkContextName(context), `${checkDatabaseId(databaseId)}.json`);
+
+/**
+ * The auth plane of the database `databaseName` on `backend`: the backend's own auth host with its first label made
+ * `auth-<name>`, as the backend serves each database's planes. It passes the same endpoint check as a context's.
+ */
+export function appAuthEndpoint(backend: BackendConfig, databaseName: string): Endpoint {
+  const url = new URL(backend.authEndpoint);
+  const labels = url.hostname.split('.');
+  labels[0] = `auth-${databaseName}`;
+  url.hostname = labels.join('.');
+  return checkedEndpoint('auth', url.toString());
+}
+
+/** The app sign-in of `databaseId` stored under `context`, or null when there is none that can be read. */
+export function loadAppSession(store: ConfigStore, context: string, databaseId: string): AppSession | null {
+  let value: Partial<AppSession>;
+  try {
+    value = JSON.parse(fs.readFileSync(appFile(store, context, databaseId), 'utf8'));
+  } catch {
+    return null;
+  }
+  return value?.databaseId === databaseId && typeof value.accessToken === 'string' && typeof value.userId === 'string' ? (value as AppSession) : null;
+}
+
+/**
+ * Sign in to the app of `database` as one of its users, with the app's own email and password, and store the sign-in
+ * under `context`, replacing the one there. A failed sign-in stores nothing and throws a `SignInError`.
+ */
+export async function appSignIn({
+  store,
+  context,
+  backend,
+  database,
+  email,
+  password
+}: {
+  store: ConfigStore;
+  context: string;
+  backend: BackendConfig;
+  database: { id: string; name: string };
+  email: string;
+  password: string;
+}): Promise<AppSession> {
+  const file = appFile(store, context, database.id);
+  const signedIn = await passwordSignIn(appAuthEndpoint(backend, database.name), email, password);
+  const session: AppSession = {
+    databaseId: database.id,
+    databaseName: database.name,
+    userId: signedIn.userId,
+    email: signedIn.email,
+    accessToken: signedIn.accessToken,
+    ...(signedIn.accessTokenExpiresAt ? { accessTokenExpiresAt: signedIn.accessTokenExpiresAt } : {})
+  };
+  writeAtomic(file, JSON.stringify(session), 'replace');
+  return session;
+}
+
+/**
+ * End the app sign-in of `databaseId` stored under `context` and remove it. The app's server ends its session when it
+ * answers; the stored sign-in goes either way. False when there was none.
+ */
+export async function appSignOut({ store, context, backend, databaseId }: { store: ConfigStore; context: string; backend: BackendConfig; databaseId: string }): Promise<boolean> {
+  const session = loadAppSession(store, context, databaseId);
+  if (!session) return false;
+  await endSignIn(appAuthEndpoint(backend, session.databaseName), session.accessToken);
+  fs.rmSync(appFile(store, context, databaseId), { force: true });
+  return true;
+}

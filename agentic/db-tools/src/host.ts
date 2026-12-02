@@ -138,8 +138,13 @@ export interface ToolsHost {
    * the desktop wording.
    */
   signInHint?: string;
-  /** Harvest an end-user token from the host's app preview, if it has one. */
-  previewToken?(): Promise<PreviewToken | null>;
+  /**
+   * The token of a user of the app of `database`, signed in to the app's own auth plane: harvested from the host's
+   * app preview, or one the host keeps for that database. Null when no one is signed in to that app.
+   */
+  previewToken?(database: { databaseId: string; databaseName: string }): Promise<PreviewToken | null>;
+  /** Host-specific instruction for signing in to the app, in place of the desktop wording, when a record tool finds no one. */
+  appSignInHint?: string;
   /** Treat tokens expiring within this window as already expired. Default 30s. */
   dataTokenSkewMs?: number;
   /**

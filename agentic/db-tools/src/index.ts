@@ -190,6 +190,7 @@ export const {
   createTemplateTool,
   deleteEntityTypeTool,
   deleteFieldTool,
+  deleteRecordsTool,
   deleteTableTool,
   deleteTemplateTool,
   describePolicyTypeTool,
@@ -204,6 +205,7 @@ export const {
   runCodegenTool,
   setAccessTool,
   updateFieldTool,
+  updateRecordsTool,
   updateTemplateTool
 } = servedTools;
 

@@ -348,9 +348,7 @@ function appSignedOut(why = 'Not signed in to the app database yet.'): DataToken
   const failure: ToolFailure = {
     code: 'app-signed-out',
     message: why,
-    hint:
-      getHost().signInHint ??
-      'Sign in from the Sheets tab, or open the Preview and sign in to your app, then try again.',
+    hint: getHost().appSignInHint ?? 'Sign in from the Sheets tab, or open the Preview and sign in to your app, then try again.',
   };
   return { reason: failureText(failure), failure };
 }
@@ -372,7 +370,7 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
 
   let preview: PreviewToken | null = null;
   try {
-    preview = host.previewToken ? await host.previewToken() : null;
+    preview = host.previewToken ? await host.previewToken({ databaseId: context.databaseId, databaseName: context.databaseName }) : null;
   } catch (err) {
     return appSignedOut(`Could not read the app sign-in: ${err instanceof Error ? err.message : String(err)}`);
   }

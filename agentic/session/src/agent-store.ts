@@ -81,7 +81,7 @@ function ensureDir(dir: string): void {
  * old file or the new one, never half of one. `create` fails with EEXIST when
  * the file exists (a hard link never replaces), so of two creates one wins.
  */
-function writeAtomic(file: string, content: string, mode: 'create' | 'replace'): void {
+export function writeAtomic(file: string, content: string, mode: 'create' | 'replace'): void {
   ensureDir(path.dirname(file));
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   const fd = fs.openSync(tmp, 'wx', 0o600);

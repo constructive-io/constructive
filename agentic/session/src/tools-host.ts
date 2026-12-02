@@ -2,6 +2,7 @@ import type { ToolsHost } from '@agentic-kit/db-tools';
 
 import { openStore, stashBaseDir } from './account-store';
 import { agentSession } from './agent';
+import { loadAppSession } from './app-session';
 import { type ConstructiveEnv, getConstructiveEnv } from './env';
 import { agentBinding, hostAccount, hostBackendConfig, type PersonSession, resolveSession, sessionProblem } from './session';
 
@@ -18,15 +19,21 @@ import { agentBinding, hostAccount, hostBackendConfig, type PersonSession, resol
  * With `agent`, the host acts as that agent of the person: `account()` is
  * asynchronous, and gives an access token minted with the agent's key when the
  * cached one is near its end.
+ *
+ * `previewToken` gives the app sign-in the store keeps for a database under the
+ * person's context (`appSignIn`), which the record tools act as.
  */
 export function sessionToolsHost({
   signInHint,
+  appSignInHint,
   repairHint,
   context,
   env,
   agent
 }: {
   signInHint: string;
+  /** The step that signs in to an app, for a record tool that finds no one signed in to it. */
+  appSignInHint?: string;
   /** The command that stores a complete context, for the `incomplete-backend` message. */
   repairHint?: string;
   context?: string;
@@ -64,6 +71,14 @@ export function sessionToolsHost({
       const session = person();
       return session.kind === 'signed-in' || session.kind === 'signed-out' || session.kind === 'issuer-mismatch' ? hostBackendConfig(session.backend) : undefined;
     },
-    signInHint
+    async previewToken({ databaseId }) {
+      const stash = env ?? getConstructiveEnv();
+      const session = resolveSession({ context, env: stash });
+      const name = 'context' in session ? session.context : null;
+      const app = name ? loadAppSession(openStore(stashBaseDir(stash)), name, databaseId) : null;
+      return app ? { accessToken: app.accessToken, userId: app.userId, ...(app.accessTokenExpiresAt ? { accessTokenExpiresAt: app.accessTokenExpiresAt } : {}) } : null;
+    },
+    signInHint,
+    ...(appSignInHint ? { appSignInHint } : {})
   };
 }
