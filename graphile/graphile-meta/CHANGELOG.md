@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.16.0](https://github.com/constructive-io/constructive/compare/graphile-meta@1.15.0...graphile-meta@1.16.0) (2026-12-02)
+
+### Features
+
+- **graphile-meta:** expose companion tables as derivedFrom/companions in _meta ([#2125](https://github.com/constructive-io/constructive/issues/2125)) ([b6c2cbd](https://github.com/constructive-io/constructive/commit/b6c2cbd3bc74e5f87f68aa67b05646a9a79cdd72))
+
 # [1.15.0](https://github.com/constructive-io/constructive/compare/graphile-meta@1.14.1...graphile-meta@1.15.0) (2026-11-28)
 
 ### Bug Fixes

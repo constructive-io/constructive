@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "serves HarnessTools as MCP tools: each write is marked for the host to ask the person, and its result carries its plan",
   "main": "index.js",

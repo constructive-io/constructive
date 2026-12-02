@@ -3,6 +3,407 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.0.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@8.24.2...@constructive-io/cli@10.0.0) (2026-12-02)
+
+- feat(cli)!: the constructive CLI uses the platform from a terminal or an agent (#2095) ([87424d0](https://github.com/constructive-io/constructive/commit/87424d0815527b4096dba62370e351f67dc65fa3)), closes [#2095](https://github.com/constructive-io/constructive/issues/2095) [constructive-db#4504](https://github.com/constructive-db/issues/4504)
+
+### BREAKING CHANGES
+
+- agent login stores a 30-day API key, in place of a
+  5-year key that the CLI renewed by itself; when it ends, run agent login
+  again. A session stored by an earlier version records no backend, so it
+  is not used; run agent login again. Plain http to an endpoint on another
+  machine is refused; use its https URL. CONSTRUCTIVE_STASH_DIR replaces
+  AGENT_HOME. @agentic-kit/cli no longer exports HOST_ENV_VARS.
+
+- feat(command): approve one plan by its id, and shorter help, errors and approval text
+
+* Every plan has an id: a short hash of the command and the plan, which
+  says what the change acts on, where and as whom. --dry-run returns it in
+  data.planId, exit 3 in error.details.planId, and the next step of both is
+  --approve <id>. --approve applies the change only while the new plan has
+  that id; otherwise it stops with plan-changed, exit 3 and the new plan.
+  --yes still applies any plan. A flag that only says how a secret arrives,
+  such as one the plan needs without a terminal, leaves the id as it is.
+* Applying a change records the plan's table target under a new call id
+  (recordApprovedTable, which the confirm gate now uses too) and passes that
+  id to the tool, so delete_table refuses a table that is not the one the
+  person approved.
+* The kit requires inquirerer 4.10.1 (agentic/command, agentic/cli) and
+  appstash 0.9.0 (agentic/session).
+* The root help gives each command a short summary and an effect column, and
+  points agents to --llms in place of its notes. A topic prints without the
+  fences and backticks of its Markdown. The generic table prints its keys as
+  header words and true as yes. The approval asks "Apply?" under the plan,
+  and its errors and steps say the outcome first.
+
+- fix(agentic)!: an approval binds the call and its plan, and every gated tool checks it at apply
+
+One approval binding in the harness, for every host:
+
+- approvalId hashes the action, its input as the tool parses it (without
+  the parts its schema marks x-delivery), the directory and the plan. The
+  gate's decision carries that parsed input, so every host binds the same
+  value, whatever form its raw arguments took (a host that sends a key it
+  leaves out as null, for one). The CLI's --approve <id> also binds the
+  global flags, so an input a plan does not show, another --context or
+  another directory gives another id.
+- recordApproval keeps what a person approved for one call with the gate
+  that made its plan. requireApproval wraps a tool: a call with a call id
+  runs only while the plan that gate makes again is the approved one, and
+  stops with plan-changed or not-approved otherwise, and the tool gets
+  that plan's target as ctx.approved. delete_records deletes only the
+  rows that target names. A host that lets the person untick tables of a
+  delete records them in the approval (tables). Every db tool that
+  changes something is wrapped, in the list and as its named export, so
+  the check that only delete_table made now covers every gated tool. The
+  confirm gate (pi, dsh), the command layer and the MCP server record the
+  approval and pass the call id.
+- The MCP preview carries the approval id in a signed requestState; an
+  answer to a plan that has changed since it was shown gets the new plan.
+- A plan names an existing table, and its field, by id, so a plan made for
+  one cannot apply to one that replaced it. Plans show what they hid: a
+  relation's delete action and whether it is required, an entity type's
+  options, a template's name override, description and categories, a
+  blueprint's nodes, relation kinds and counted parts.
+
+* recordApprovedTable, takeApprovedTable and
+  rememberApprovedTable are replaced by recordApproval, takeApproval and
+  requireApproval. A host that passes a call id to a db tool that changes
+  something must record the approval under it, and a host that left tables
+  of a delete out passes them as the approval's tables. A gate policy's ask
+  decision and a precondition's ready answer carry the input as the tool
+  parses it.
+
+* fix(node-type-registry): a BM25 or member-owner node may leave out its optional keys
+
+SearchBm25's k1 and b and DataMemberOwner's membership_type had a null
+default under a number or integer type. The blueprint check fills
+defaults before it validates, so it filled null and refused the node:
+a blueprint with a BM25 index or a member-owner table could not leave
+these keys out. The registry, synced from constructive-db, no longer
+gives them a default; the backend reads a missing key as it read null.
+
+- fix(db-tools): the org name lookup asks the auth plane the host names
+
+resolveOrgName derived the auth endpoint from the api endpoint by swapping
+its first host label, so for an api host such as graphql.example.com it
+sent the account bearer to auth.example.com, a host no one named, and it
+missed an auth plane that lives elsewhere. A host now gives authEndpoint
+in its backend config (the session's tools host does), and without it the
+lookup derives the auth plane only from an api. host.
+
+- feat(agentic): the command layer takes no secret flag, and names its approval flags and run phases
+
+* A secret is never a flag or an --input value, since argv shows in the
+  process list and in the shell history. createCli refuses a schema that
+  marks anything x-secret, and a command reads a secret from stdin behind
+  a boolean flag marked x-delivery, as --password-stdin does. The masking
+  of secrets in output, errors, next steps, help and the manifest goes
+  with it, and the approval id leaves out only x-delivery parts.
+* One table says which approval flags (--dry-run, --yes and --approve)
+  each kind of command takes, so every kind names every flag.
+* A run reads its input, then runs the command. SIGINT while it reads
+  stops it before the command starts, and SIGINT in the command's first
+  synchronous step is reported as exit 130.
+* The null rule finds the union branch that applies for list items as it
+  does for objects. A --fields path under a parent that is kept whole must
+  still exist. The inputs a tool binding requires come from the input JSON
+  Schema, so building the CLI runs no transform of a tool parameter.
+
+- fix(db-tools): a query the backend refuses says why
+
+A failed answer named only its public code, HTTP status or error id, so a
+query GraphQL refused before it ran (a misspelled field, a wrong type)
+read "an error without a public code". That refusal has a location in the
+query and no field path, and its words describe the query, not data:
+they are now shown with the location. The text of an error a field
+raised stays hidden.
+
+- feat(db-tools)!: a project's binding is .constructive/project.json, not .env
+
+The binding lived in the project's .env, beside the person's secrets. An
+agent that read it to learn the database read every secret there too,
+frameworks loaded it into the app, and the data plane honoured its
+API_ENDPOINT pin, so a cloned project could send the app sign-in's
+token to a host it named.
+
+The binding is now .constructive/project.json, written only by the
+tools: the database (id, name, owner), the backend it is on, the agent
+setup agent names, and a pending provision request. It names no endpoint
+and holds no secret, so every request goes to the host's backend. A
+binding made on another backend is refused before any request, a value
+not of its form is never used or shown, a .constructive that links
+outside the project is never written through, and git leaves the file
+out (.constructive/.gitignore). A replaced binding is archived in the
+file. pi-host writes the same file for the cloud lane. Injected
+CONSTRUCTIVE_* values keep working for headless hosts.
+
+- the project binding is read from and written to
+  .constructive/project.json; .env is no longer read. Bind a directory
+  again with provision_database (adopt) or `db use`. The failure codes
+  no-env and env-write-failed are now not-bound and binding-write-failed.
+  fromEnvFile, readEnv, mergeEnv, provisionEnvVars, archiveBindingKeys
+  and ARCHIVED_BINDING_KEYS are replaced by readProjectFile,
+  updateProjectFile and PROJECT_FILE.
+
+- feat(mcp): the plan form is the one approval, and changes that delete are served
+
+Every change asked twice in Claude Code: its own prompt, which showed
+only the raw input, then the server's plan form. The tools no longer ask
+the host for a prompt (anthropic/requiresUserInteraction is gone): the
+plan form, which shows what the call acts on, as whom and what it
+changes, bound to the plan's approval id, is the one approval. A client
+that can't show a form gets the plan back as unsupported, and nothing
+changes. With that approval in place, tools whose effect is destructive
+are served beside the ones that write.
+
+- feat(agentic): an app sign-in per database, which the record tools act as
+
+Rows belong to an app's own users, under the app's own row rules, and
+only a host with an app preview could give the record tools such a
+user, so a host with no preview could not reach rows at all.
+
+@agentic-kit/session signs in to the auth plane of a database
+(auth-<name>, derived from the context's own) as one of the app's
+users, and keeps that sign-in for the database under the context, in
+the store's cache with mode 0600 (appSignIn, appSignOut,
+loadAppSession). Its tools host gives that sign-in as the database's
+app token. db-tools asks the host for the app token of the database a
+record tool acts on (previewToken receives it), takes the host's own
+app sign-in step for app-signed-out (appSignInHint), and exports the
+served updateRecordsTool and deleteRecordsTool by name.
+
+- feat(agentic): a sign-in finishes with the code of a second factor
+
+An account with a second factor could not sign in through the session at
+all: the password step answered second-factor-required and stopped. Now
+the password step starts the backend's challenge (sendMfaChallengeCode by
+email, else by text message; nothing for an authenticator app) and throws
+SecondFactorRequired with the challenge. Passing { challenge, code } in
+place of the password to signIn, createAgent, renewAgentKey or appSignIn
+finishes the same operation with completeMfaChallenge. A challenge goes
+only to the auth endpoint that issued it, for its own email. An account
+whose only factor gives no code (a security key) is
+second-factor-unsupported.
+
+saveSignInChallenge, loadSignInChallenge and clearSignInChallenge keep a
+challenge in the store (mode 0600) for a host that takes the code on a
+later run. agent login asks for the code after the password.
+
+- feat(agentic)!: text unless --json, stdout keeps the answer, and a change asks by its consequence and actor
+
+A run now settles three things apart. The format is text, unless --json
+or --format json asks for one JSON envelope; an agent gets text too unless
+it asks. A prompt needs stdin and stderr on a terminal, and no --json,
+--no-input, --tty false, CI or agent variable (AI_AGENT, CLAUDECODE,
+CODEX_SANDBOX, GEMINI_CLI, CURSOR_AGENT). Consent follows the change: on
+the person's terminal a write applies at once with a receipt, and a
+destructive change, or one the CLI's actsForAgent says an agent makes,
+shows its plan and asks (y/N). Every other run stops with
+approval-required, exit 3.
+
+stdout holds only the answer: the text of a read, or the result's id
+alone after a change when stdout is not a terminal (toolCommand takes an
+id option for it). The receipt, the plan, prompts, warnings, errors and
+the Next block go to stderr, and JSON is indented only on a terminal. A
+no, Ctrl-C or the end of the input at a prompt is cancelled, exit 130,
+"Canceled. Nothing changed." An error with exit 3 or 4 has
+userActionRequired, and the --approve step has when: only after a person
+approves the plan. A prompt names its flag in kebab-case, and drops its
+styles with --no-color, NO_COLOR or TERM=dumb.
+
+A plan shows the change first, then one line for where and as whom. A
+delete lists at most five rows and counts the rest. The run-log gate,
+dsh and pi render it the same way.
+
+The session reads a refusal's code in the backend's error registry
+(@constructive-io/errors): a public 4xx code is a refusal in the
+registry's words (401: wrong credentials), and an internal or unknown
+code is a backend failure. So an email that is not verified refuses the
+sign-in in plain words, and an agent name the backend holds already is
+name-taken. An agent session carries the person's email, so a plan made
+as the agent names whose agent it is, and a change of rows names the app
+user by the email of the app sign-in. update_records, delete_records and
+set_access are destructive. The db-tools messages name the project's
+binding, not a DATABASE_ID variable, and count rows in words.
+
+- a run with no terminal prints text unless --json; the
+  text of a change goes to stderr; a declined plan exits 130, not 1; a
+  write on the person's terminal no longer asks.
+
+- fix(db-tools): a refusal says what the backend's error registry says
+
+A failed call named a public code, as in "the backend answered with the
+code FORBIDDEN". The registry (@constructive-io/errors) ships words for
+each public code, written for the person who sees them, so the answer
+now quotes them: the backend answered "You do not have permission to do
+that". A code the registry does not know, an error id and an HTTP status
+are named as before, and the server's own text is still left out.
+
+- feat(cli)!: the constructive CLI uses the platform from a terminal or an agent
+
+@constructive-io/cli 9.0.0 rebuilds the constructive (and cnc) CLI on
+@agentic-kit/command, @agentic-kit/session, @agentic-kit/db-tools and
+@agentic-kit/mcp:
+
+- Sign-in and backends: login, logout, whoami and status, and context
+  list, add, use and remove, on the session store that the agent CLI and
+  the desktop app share.
+- Agents: agent list, add, renew, grant, revoke and remove. A command acts
+  as the person unless it says --as <name>.
+- The database of the directory: db list, use, status, create, recreate
+  and codegen. db create and db use write the binding to .env.
+- The schema and its rules: schema show; table add and delete; field add,
+  update, retype and delete; relation add; blueprint apply; access types,
+  explain, set and add; entity-type list, create and delete; template
+  list, create, apply, update and delete. table add needs at least one
+  --rule.
+- The API: api query, api mutate, api search and api describe, on a plane
+  of the backend.
+- mcp serves the database tools on stdio: the read tools only, unless
+  --write is given or the agent named by --as may change the schema and
+  --read-only is not given. setup agent sets a project up for an agent
+  host: an agent of the person, its name in the project binding, and the
+  host's MCP entry with --read-only. Once the agent may change the schema
+  (agent grant), only Claude Code's entry drops --read-only, because
+  Claude Code asks the person before each write; the Codex and Cursor
+  entries keep it, and the plan says how to take it out by hand.
+- An agent's key lasts 30 days. The CLI uses it to get a short-lived
+  token and reuses that token until it ends. Whoever holds the key can
+  act as the agent until the key ends, is renewed, or agent remove
+  deletes the agent.
+- server, explorer and codegen keep their own flags.
+- Without a terminal, each next step of login and of the agent commands
+  that needs a password carries --password-stdin.
+
+help prints the CLI's help, a command's help, or one of seven topics
+(environment, exit-codes, output, approval, agents, rules, files). The
+build renders the reference to man/constructive.1 (and cnc.1) with
+remark-man, and the package's man field installs them, so man
+constructive works after npm i -g.
+
+Every change has a plan, which --dry-run shows and --yes approves. Every
+command has --schema, and --llms prints the command index. A test builds
+the public surfaces (the manifest, the index, every --help and --schema,
+the MCP instructions and tools, and all the text of the files npm packs
+for the CLI, the agent CLI and their packages) and fails on internal
+details.
+
+- the 8.x commands are replaced. context create <name>
+  --endpoint <url> is context add <api-endpoint> --name <name>, or login
+  --api-endpoint <url>; context current is context list or status; context
+  delete is context remove; auth set-token is login (email and password),
+  or CONSTRUCTIVE_USER_ID, CONSTRUCTIVE_ACCESS_TOKEN and
+  CONSTRUCTIVE_API_ENDPOINT for CI; auth status is whoami or status; auth
+  logout is logout; execute --query or --file is api query or api mutate.
+  Contexts and tokens stored under ~/.cnc are not read or migrated: add
+  each backend again with context add or login --api-endpoint. login makes
+  an API key that lasts 30 days; sign in again before it ends. After agent
+  grant, setup agent gives write tools only to Claude Code; the Codex and
+  Cursor entries keep --read-only. An agent's key lasts 30 days, and the
+  backend accepts it as the agent on any request until it ends, is renewed
+  or the agent is removed, so keep it in the 0600 store.
+
+- feat(cli): the --approve step, and shorter output: key-value status, tables for lists, diagrams in the topics
+
+whoami and status print key-value lines, db list, context list and agent list
+print tables, and dates print as days. The agent and setup plans are change
+lists. A change refused under --as from an agent that may not change the schema
+says so, and gives the person the grant. exit-codes, environment and files get
+tables, approval a flow and agents a picture of who holds which key.
+
+The approval topic, the exit codes, the agent notes and the README say that
+the step after exit 3 or --dry-run is --approve <id>, which applies that plan
+and no other; --yes stays for a script that shows no plan to anyone. A rerun
+after a new agent token keeps --approve. The surface check allows the
+merkle store options of the graph module, which the provisioning input takes.
+
+- feat(cli): the project binding is .constructive/project.json
+
+db create, db use, status, whoami and setup agent read and write the
+binding in .constructive/project.json, through the kit's project file:
+setup agent records the agent's name there, beside the database. The
+plans, help, topics and README name that file, and the failure codes
+not-bound and binding-write-failed.
+
+- feat(cli): MCP changes are approved in the plan form, deletes among them
+
+setup agent creates .claude/settings.local.json allowing the
+constructive server's tools where there is none, so Claude Code asks
+once, in the plan form; a file that exists is not edited, and the
+result gives the rule to add. A host keeps --read-only unless it is
+known to show the plan form. The help, topics and README say how a
+change is approved through mcp, and that the delete commands' tools are
+served.
+
+- feat(cli): app login, the records commands, and api --plane app
+
+app login and app logout sign in to and out of the app of the bound
+database with an account of the app. records add, records update and
+records delete bind the record tools, each with its plan, and act as
+that user; app-signed-out points to app login. api query and api mutate
+take --plane app, the API of the bound database, with the app sign-in.
+mcp serves the record tools.
+
+- feat(cli): db delete, with the backend's step-up
+
+At its plan limit an account was told to delete a database it no longer
+needs, and only the dashboard could. db delete deletes a database of
+the account (the bound one by default) with everything in it, after its
+plan, and removes the directory's binding when it named it. The backend
+asks for a recent sign-in and an emailed code: the command checks the
+password (verifyPassword), and when the delete asks for a code it has
+the backend email one, then takes it from a prompt, or ends with the
+step that gives it on stdin (--code-stdin). An account without email
+codes is told to turn them on. limit-reached points to db list and
+db delete.
+
+- feat(cli): login, the agent commands and app login take the code of a second factor
+
+login refused an account with a second factor, and db delete needs email
+codes on, so an account that could delete a database could not sign in
+again. login, agent add, agent renew, setup agent and app login now go on
+after the password: a terminal asks for the code the backend emailed or
+texted, or the one an authenticator app shows. A run without a terminal
+keeps the challenge in the store and stops with second-factor-required,
+exit 4, and the step that gives the code on stdin with --code-stdin,
+within 10 minutes. An account whose only factor is a security key gets
+second-factor-unsupported. db delete reads its code with the same reader,
+so an empty --code-stdin says so.
+
+- feat(cli)!: agent delete, consent by consequence and actor, and --json for scripts and agents
+
+agent remove is agent delete, as db delete and table delete are. A
+change made with --as asks on the person's terminal. records update,
+records delete, access set, agent grant, api mutate and setup agent are
+destructive: each can lose data or change who may do what, so each asks
+on a terminal too. setup agent lets the host run the server's tools and
+can grant schema changes. Its receipt marks the agent entry of the
+project file as its plan did: added, replaced or kept. agent delete
+takes that entry with the agent, and names each host file here that
+still runs it, which it never edits.
+
+db create and db recreate print the database ID alone on stdout, so
+id=$(constructive db create shop --yes) keeps it.
+
+The topics, the --llms notes, the README and AGENTS.md describe text by
+default, --json, stdout for the answer, the consent rules, exit 130 and
+userActionRequired. The entity-type delete example has an id a shell
+takes, and a test runs every help example through the parser.
+
+- agent remove is agent delete, and a command prints text
+  unless --json.
+
+- test(cli): every next step a test run prints is a command the CLI runs
+
+The test setup runs each step of a run's JSON envelope again with
+--help, which the command layer refuses for an unknown command or flag.
+A step a command builds in its own code is checked too, not only the
+steps of failures and database states.
+
+- fix(cli): bind mutation approval to the GraphQL document
+
 ## [8.24.2](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@8.24.1...@constructive-io/cli@8.24.2) (2026-11-30)
 
 **Note:** Version bump only for package @constructive-io/cli

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.45.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.44.2...graphql-server-test@3.45.0) (2026-12-02)
+
+### Features
+
+- **graphile-meta:** expose companion tables as derivedFrom/companions in _meta ([#2125](https://github.com/constructive-io/constructive/issues/2125)) ([b6c2cbd](https://github.com/constructive-io/constructive/commit/b6c2cbd3bc74e5f87f68aa67b05646a9a79cdd72))
+
 ## [3.44.2](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.44.1...graphql-server-test@3.44.2) (2026-11-30)
 
 ### Bug Fixes

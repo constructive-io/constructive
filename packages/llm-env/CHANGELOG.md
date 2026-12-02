@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.18.2](https://github.com/constructive-io/constructive/compare/@constructive-io/llm-env@0.18.1...@constructive-io/llm-env@0.18.2) (2026-12-02)
+
+### Bug Fixes
+
+- **llm-env:** default CHAT_MODEL to qwen2.5:0.5b instead of llama3 ([#2127](https://github.com/constructive-io/constructive/issues/2127)) ([163c46b](https://github.com/constructive-io/constructive/commit/163c46bb55696454bfb81e0afad3bbd3d72bf283))
+
 ## [0.18.1](https://github.com/constructive-io/constructive/compare/@constructive-io/llm-env@0.18.0...@constructive-io/llm-env@0.18.1) (2026-11-23)
 
 **Note:** Version bump only for package @constructive-io/llm-env
