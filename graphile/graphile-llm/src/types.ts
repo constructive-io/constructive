@@ -93,7 +93,7 @@ export type ChatFunction = (messages: ChatMessage[], options?: ChatOptions) => P
 export interface ChatConfig {
   /** Upstream dialect the gateway should use: 'ollama', 'openai', ... */
   provider: string;
-  /** Model identifier (e.g. 'llama3', 'gpt-4o') */
+  /** Model identifier (e.g. 'qwen2.5:0.5b', 'gpt-4o') */
   model?: string;
 }
 

@@ -81,7 +81,7 @@ GraphileLlmPreset({
   // Chat completion provider (required for RAG)
   defaultChatCompleter: {
     provider: 'ollama',
-    model: 'llama3',
+    model: 'qwen2.5:0.5b',
   },
 
   // Toggle individual capabilities

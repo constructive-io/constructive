@@ -22,7 +22,7 @@
  *       },
  *       defaultChatCompleter: {
  *         provider: 'ollama',
- *         model: 'llama3',
+ *         model: 'qwen2.5:0.5b',
  *       },
  *       enableRag: true,
  *     }),

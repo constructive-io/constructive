@@ -83,7 +83,7 @@ export function buildChatCompleter(config: ChatConfig): ChatFunction {
  *   AGENTIC_SERVER_URL - The gateway root; with it set, a completer is always
  *                        available (the gateway resolves the upstream).
  *   CHAT_PROVIDER      - Upstream dialect the gateway should use (default: 'ollama')
- *   CHAT_MODEL         - Model identifier (default: 'llama3')
+ *   CHAT_MODEL         - Model identifier (default: 'qwen2.5:0.5b')
  *
  * Naming a provider or model without a gateway throws; naming nothing at all
  * leaves RAG disabled.
