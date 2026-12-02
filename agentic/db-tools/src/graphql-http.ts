@@ -6,6 +6,7 @@
 // HTTP status it arrived with.
 
 import { listed } from '@agentic-kit/harness';
+import { type ErrorContext, format, getDefinition } from '@constructive-io/errors';
 import {
   createFetch,
   type GraphQLAdapter,
@@ -226,18 +227,25 @@ const queryLocation = (error: GraphQLError): { line: number; column: number } | 
   return first && !(error as { path?: unknown }).path && !error.extensions?.errorId && !codeOf(error) ? first : undefined;
 };
 
-// One error in fixed words: a logged error by its id, else the words of a refused query, else its public code, else
-// its HTTP status.
+// One error in fixed words: a logged error by its id, else the words of a refused query, else the words the backend's
+// error registry (@constructive-io/errors) ships for a public code, written for the person who sees them, else its
+// public code, else its HTTP status.
 function errorWords(error: GraphQLError): string {
   const id = error?.extensions?.errorId;
-  if (typeof id === 'string') return `an internal error (error id ${id})`;
+  if (typeof id === 'string') return `with an internal error (error id ${id})`;
   const at = queryLocation(error);
-  if (at) return `the query error at line ${at.line}, column ${at.column} (${error.message})`;
+  if (at) return `with the query error at line ${at.line}, column ${at.column} (${error.message})`;
   const code = codeOf(error);
-  if (code && PUBLIC_CODE.test(code)) return `the code ${code}`;
+  if (code && getDefinition(code)?.class === 'public') return `"${format(code, contextOf(error)).replace(/\.$/, '')}"`;
+  if (code && PUBLIC_CODE.test(code)) return `with the code ${code}`;
   const status = statusOf(error);
-  return status === undefined || status === 200 ? 'an error without a public code' : `HTTP ${status}`;
+  return status === undefined || status === 200 ? 'with an error without a public code' : `with HTTP ${status}`;
 }
+
+const contextOf = (error: GraphQLError): ErrorContext => {
+  const context = error?.extensions?.context;
+  return context && typeof context === 'object' ? (context as ErrorContext) : {};
+};
 
 /**
  * What a failed answer was, in fixed words: each error's public code, HTTP status or error id. The text a server writes
@@ -250,7 +258,7 @@ export function answerText(errors: readonly GraphQLError[]): string {
   const unanswered = list.find((error) => codeOf(error) === 'NETWORK' && error?.extensions?.httpStatus === undefined);
   if (unanswered) return `the backend did not answer (${unanswered.message || 'no response'})`;
   const words = [...new Set(list.map(errorWords))];
-  return `the backend answered with ${words.length ? listed(words) : 'an error without a public code'}`;
+  return `the backend answered ${words.length ? listed(words) : 'with an error without a public code'}`;
 }
 
 /** A thrown error in words that hold no server text: an SDK error by its GraphQL errors, any other by its own message. */

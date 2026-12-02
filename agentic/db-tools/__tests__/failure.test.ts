@@ -135,11 +135,11 @@ describe('failureFromErrors', () => {
     expect(failureFromErrors([reworded], 'Failed', { taken: 'the name "posts" is taken.' }).code).toBe('name-taken');
   });
 
-  it('says what was attempted and the code the backend answered with, with no rename hint for a duplicate row', () => {
+  it('says what was attempted and what the backend answered, in the words of its error registry, with no rename hint for a duplicate row', () => {
     const failure = failureFromErrors([EVENTS[2].sent], 'Failed to insert into "posts"');
     expect(failure).toEqual({
       code: 'conflict',
-      message: 'Failed to insert into "posts": the backend answered with the code UNIQUE_VIOLATION.',
+      message: 'Failed to insert into "posts": the backend answered "That value already exists".',
       hint: 'A value that must be unique is already in another row: change it, or leave that row out.',
     });
   });
@@ -150,17 +150,17 @@ describe('the text a server writes', () => {
   const RLS = 'new row violates row-level security policy for table "field"';
   const NULL = 'null value in column "name" of relation "field" violates not-null constraint';
   const SERVER_TEXT: Array<[string, GraphQLError, ToolFailureCode, string]> = [
-    ['a row-level security refusal', answer(RLS, { code: 'FORBIDDEN', class: 'public' }), 'permission-denied', 'the code FORBIDDEN'],
-    ['a refused null', answer(NULL, { code: 'NOT_NULL_VIOLATION', class: 'public' }), 'invalid-input', 'the code NOT_NULL_VIOLATION'],
-    ['a SQLSTATE as the code', answer(`23502: ${NULL}`, { code: '23502' }), 'failed', 'an error without a public code'],
-    ['a public code with no sentence of its own', answer(RLS, { code: 'SOME_NEW_CODE', class: 'public' }), 'failed', 'the code SOME_NEW_CODE'],
+    ['a row-level security refusal', answer(RLS, { code: 'FORBIDDEN', class: 'public' }), 'permission-denied', '"You do not have permission to do that"'],
+    ['a refused null', answer(NULL, { code: 'NOT_NULL_VIOLATION', class: 'public' }), 'invalid-input', '"A required value is missing"'],
+    ['a SQLSTATE as the code', answer(`23502: ${NULL}`, { code: '23502' }), 'failed', 'with an error without a public code'],
+    ['a public code with no sentence of its own', answer(RLS, { code: 'SOME_NEW_CODE', class: 'public' }), 'failed', 'with the code SOME_NEW_CODE'],
   ];
 
-  it.each(SERVER_TEXT)('%s: the failure names the public code and none of the text, the table or a SQLSTATE', (_case, error, code, words) => {
+  it.each(SERVER_TEXT)('%s: the failure names the registry words or the public code, and none of the text, the table or a SQLSTATE', (_case, error, code, words) => {
     const failure = failureFromErrors([error], 'Failed to add field "by_agent" to "tasks"');
 
     expect(failure.code).toBe(code);
-    expect(failure.message).toBe(`Failed to add field "by_agent" to "tasks": the backend answered with ${words}.`);
+    expect(failure.message).toBe(`Failed to add field "by_agent" to "tasks": the backend answered ${words}.`);
     const shown = JSON.stringify(failure);
     for (const text of ['row-level security', 'null value', 'relation "field"', 'table "field"', '23502']) expect(shown).not.toContain(text);
   });

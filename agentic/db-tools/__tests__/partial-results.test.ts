@@ -88,11 +88,11 @@ describe('a call that did only part of what was asked', () => {
 
     expect(result.failure).toMatchObject({ code: 'partial', calls: [suggests('update_field', { table_name: 'posts', field_name: 'slug', is_unique: true })] });
     expectTextNamesNoTool(result.failure);
-    expect(result.failure.message).toMatch(/^Added field posts\.slug\. The unique constraint was not created: the backend answered with the code FORBIDDEN/);
+    expect(result.failure.message).toMatch(/^Added field posts\.slug\. The unique constraint was not created: the backend answered "You do not have permission to do that"/);
     expect(result.details).toEqual({
       success: false,
       message: expect.stringContaining('Added field posts.slug.'),
-      errors: ['The unique constraint was not created: the backend answered with the code FORBIDDEN.'],
+      errors: ['The unique constraint was not created: the backend answered "You do not have permission to do that".'],
     });
   });
 
@@ -126,12 +126,12 @@ describe('a call that did only part of what was asked', () => {
 
     expect(result.failure).toMatchObject({ code: 'partial' });
     expect(result.failure.message).toBe(
-      'Inserted 2 of 3 rows into posts; 1 were not inserted (row 1: the backend answered with the code UNIQUE_VIOLATION).',
+      'Inserted 2 of 3 rows into posts; 1 were not inserted (row 1: the backend answered "That value already exists").',
     );
     expect(result.details).toMatchObject({
       success: false,
       createdCount: 2,
-      failedRows: [{ index: 1, message: 'the backend answered with the code UNIQUE_VIOLATION' }],
+      failedRows: [{ index: 1, message: 'the backend answered "That value already exists"' }],
     });
   });
 

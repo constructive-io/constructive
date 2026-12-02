@@ -221,6 +221,9 @@ importers:
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../harness/dist
+      '@constructive-io/errors':
+        specifier: workspace:^
+        version: link:../../packages/errors/dist
       '@constructive-io/graphql-query':
         specifier: workspace:^
         version: link:../../graphql/query/dist
