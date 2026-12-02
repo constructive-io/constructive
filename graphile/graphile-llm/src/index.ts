@@ -76,6 +76,7 @@ export type {
   ChunkTableInfo,
   EmbedderConfig,
   EmbedderFunction,
+  EmbeddingIntent,
   EmbeddingResult,
   GraphileLlmOptions,
   LlmModuleData,

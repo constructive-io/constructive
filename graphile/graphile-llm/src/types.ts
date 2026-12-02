@@ -21,7 +21,9 @@ export interface EmbeddingResult {
 /**
  * A function that converts text into a vector embedding with token usage.
  */
-export type EmbedderFunction = (text: string, model?: string) => Promise<EmbeddingResult>;
+export type EmbedderFunction = (text: string, model?: string, intent?: EmbeddingIntent) => Promise<EmbeddingResult>;
+
+export type EmbeddingIntent = 'query' | 'document';
 
 /**
  * Configuration for an embedding provider.

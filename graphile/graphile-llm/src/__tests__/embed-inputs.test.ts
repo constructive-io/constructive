@@ -17,6 +17,7 @@ import { llmConfigStore } from '../../src/embedder';
 import { createLlmModulePlugin } from '../../src/plugins/llm-module-plugin';
 import { createLlmTextMutationPlugin } from '../../src/plugins/text-mutation-plugin';
 import { createLlmTextSearchPlugin } from '../../src/plugins/text-search-plugin';
+import type { EmbeddingIntent } from '../../src/types';
 
 type QueryFn = <TResult = unknown>(
   query: string,
@@ -38,7 +39,7 @@ const vectorFor = (text: string) => VECTORS[text] ?? [1, 1, 1];
 
 type EmbedderShape = 'result' | 'null' | 'empty';
 let shape: EmbedderShape = 'result';
-const calls: Array<{ text: string; overrides: unknown }> = [];
+const calls: Array<{ text: string; intent?: EmbeddingIntent; overrides: unknown }> = [];
 
 // `result` is the provider shape ({ embedding }); `null` and `empty` are a
 // provider answering with no vector.
@@ -51,8 +52,8 @@ function fakeEmbedderPlugin(configured: boolean): GraphileConfig.Plugin {
       hooks: {
         build(build) {
           (build as any).llmEmbedder = configured
-            ? async (text: string) => {
-              calls.push({ text, overrides: llmConfigStore.getStore() });
+            ? async (text: string, _model?: string, intent?: EmbeddingIntent) => {
+              calls.push({ text, intent, overrides: llmConfigStore.getStore() });
               if (shape === 'null') return null;
               if (shape === 'empty') return { embedding: [] as number[] };
               return { embedding: vectorFor(text), promptTokens: 1 };
@@ -225,6 +226,7 @@ describe('plan-time embedding (onQuotaExceeded: degrade)', () => {
       expect(names(result)[0]).toBe('q3-results.txt');
       expect(result.data!.allDocs.nodes[0].embeddingVectorDistance).toBeCloseTo(0, 6);
       expect(calls.map((c) => c.text)).toEqual(['revenue']);
+      expect(calls.map((c) => c.intent)).toEqual(['query']);
     });
 
     it('stores the embedding of {col}Text on create', async () => {
@@ -235,6 +237,7 @@ describe('plan-time embedding (onQuotaExceeded: degrade)', () => {
       expect(result.errors).toBeUndefined();
       expect(result.data!.createDoc.doc.embedding).toEqual([0, 0, 1]);
       expect(calls.map((c) => c.text)).toEqual(['breach']);
+      expect(calls.map((c) => c.intent)).toEqual(['document']);
     });
   });
 
@@ -328,6 +331,7 @@ describe('plan-time embedding (onQuotaExceeded: degrade)', () => {
     expect(result.errors).toBeUndefined();
     expect(names(result)).toEqual(['warehouse-lease.txt']);
     expect(calls.map((c) => c.text).sort()).toEqual(['rent', 'warehouse']);
+    expect(calls.map((c) => c.intent)).toEqual(['query', 'query']);
   });
 
   it('adds pgvector to unifiedSearch', async () => {
