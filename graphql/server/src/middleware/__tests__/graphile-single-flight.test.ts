@@ -83,13 +83,10 @@ describe('graphile single-flight handler creation', () => {
       await buildReady;
       return { handler: jest.fn() };
     });
-    const pgScopedIntrospection = {
-      main: { catalogTypes: 'dependency-closure' }
-    };
     mockMakeIntrospectionWiring.mockReturnValue({
-      presets: [],
       pgService: {},
-      pgScopedIntrospection
+      pgMultipassIntrospection: true,
+      plugins: []
     });
 
     const middleware = graphile({
@@ -97,8 +94,7 @@ describe('graphile single-flight handler creation', () => {
         grafastCache: { queryCacheMaxLength: 16 },
         preset: {
           gather: {
-            pgIdentifiers: 'unqualified',
-            pgScopedIntrospection: { main: true }
+            pgIdentifiers: 'unqualified'
           }
         }
       }
@@ -130,7 +126,7 @@ describe('graphile single-flight handler creation', () => {
     expect(getInFlightCount()).toBe(0);
     expect(mockCreateGraphileInstance.mock.calls[0][0].preset.gather).toEqual({
       pgIdentifiers: 'unqualified',
-      pgScopedIntrospection
+      pgMultipassIntrospection: true
     });
   });
 
@@ -147,9 +143,9 @@ describe('graphile single-flight handler creation', () => {
     const budgetError = new Error('over the graphile cache budget');
     mockCacheGraphileInstance.mockRejectedValue(budgetError);
     mockMakeIntrospectionWiring.mockReturnValue({
-      presets: [],
       pgService: {},
-      pgScopedIntrospection: { main: true }
+      pgMultipassIntrospection: true,
+      plugins: []
     });
 
     const middleware = graphile({ graphile: {} } as any);
@@ -174,7 +170,7 @@ describe('graphile single-flight handler creation', () => {
   it('masks a failed handler build and logs the error under the returned ID', async () => {
     const cause = new Error('permission denied for schema tenant_private');
     mockCreateGraphileInstance.mockRejectedValueOnce(cause);
-    mockMakeIntrospectionWiring.mockReturnValue({ presets: [], pgService: {} });
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
     const json = jest.fn();
     const status = jest.fn(() => ({ json }));
     const next = jest.fn();
@@ -219,9 +215,9 @@ describe('graphile single-flight handler creation', () => {
       })
       .mockImplementationOnce(async () => ({ handler: freshHandler, pgl: { release } }));
     mockMakeIntrospectionWiring.mockReturnValue({
-      presets: [],
       pgService: {},
-      pgScopedIntrospection: { main: true }
+      pgMultipassIntrospection: true,
+      plugins: []
     });
     const resolved = { ...makeRequest().api, schema: ['app_public', 'app_new'] };
     mockGetApiConfig.mockResolvedValue(resolved);
@@ -261,7 +257,7 @@ describe('graphile single-flight handler creation', () => {
       req.apiGeneration = generationOf(req.svc_key!);
       return fresh;
     });
-    mockMakeIntrospectionWiring.mockReturnValue({ presets: [], pgService: {} });
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
     const next = jest.fn();
     await graphile({ graphile: {} } as any)(req, { headersSent: false } as Response, next);
     expect(mockGetApiConfig).toHaveBeenCalledTimes(1);
@@ -279,9 +275,9 @@ describe('graphile single-flight handler creation', () => {
       return { handler, pgl: { release } };
     });
     mockMakeIntrospectionWiring.mockReturnValue({
-      presets: [],
       pgService: {},
-      pgScopedIntrospection: { main: true }
+      pgMultipassIntrospection: true,
+      plugins: []
     });
     mockGetApiConfig.mockImplementation(async () => makeRequest().api);
 
@@ -315,7 +311,7 @@ describe('graphile single-flight handler creation', () => {
         return { handler: jest.fn(), pgl: { release }, realtimeManager: { stop } };
       })
       .mockImplementationOnce(async () => ({ handler: freshHandler, pgl: { release } }));
-    mockMakeIntrospectionWiring.mockReturnValue({ presets: [], pgService: {}, pgScopedIntrospection: { main: true } });
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
     mockGetApiConfig.mockResolvedValue(makeRequest().api);
 
     const middleware = graphile({ graphile: {} } as any);
@@ -338,7 +334,7 @@ describe('graphile single-flight handler creation', () => {
       evictServiceKey('service-key');
       return { handler, pgl: { release: jest.fn().mockResolvedValue(undefined) } };
     });
-    mockMakeIntrospectionWiring.mockReturnValue({ presets: [], pgService: {}, pgScopedIntrospection: { main: true } });
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
     mockGetApiConfig.mockResolvedValue(null);
 
     const send = jest.fn();
@@ -358,7 +354,7 @@ describe('graphile single-flight handler creation', () => {
       evictServiceKey('service-key');
       return { handler: jest.fn(), pgl: { release: jest.fn().mockResolvedValue(undefined) } };
     });
-    mockMakeIntrospectionWiring.mockReturnValue({ presets: [], pgService: {}, pgScopedIntrospection: { main: true } });
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
     mockGetApiConfig.mockRejectedValue(new Error('no schemas in [tenant_private] for database 0f2c…'));
 
     const middleware = graphile({ graphile: {} } as any);

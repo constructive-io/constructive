@@ -2,17 +2,15 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { makeSchemaScopedIntrospectionPlan } from 'graphile-scoped-introspection';
 import { buildConnectionString } from 'pg-cache';
 import { withPgClientFromPgService } from 'postgraphile/@dataplan/pg';
 import { makePgService } from 'postgraphile/adaptors/pg';
-import { makeIntrospectionQuery } from 'postgraphile/graphile-build-pg/pg-introspection';
 
 import { prepareFixture } from '../../fixture';
+import { makeMultipassIntrospectionSuite } from '../../multipass-introspection-suite';
 import { parseValueArgs } from '../../process';
 import type { RunSuiteOptions } from '../../run';
 import { runBenchmarkSuite } from '../../run';
-import { makeScopedIntrospectionSuite } from '../../scoped-introspection-suite';
 
 interface SessionSetting {
   name: string;
@@ -26,10 +24,10 @@ interface CatalogCounts {
   functions: number;
 }
 
-const usage = `Usage: scoped:introspection [--output DIRECTORY]
+const usage = `Usage: multipass:introspection [--output DIRECTORY]
 
-Compare stock and default scoped introspection using the standard PG* environment.
-Results default to benchmarks/scoped-introspection/results in the package directory.
+Compare stock and multipass introspection using the standard PG* environment.
+Results default to benchmarks/multipass-introspection/results in the package directory.
 `;
 
 export async function main(args = process.argv.slice(2)): Promise<void> {
@@ -42,7 +40,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
     if (name !== 'output') throw new Error(`unsupported argument '--${name}'`);
   }
   const output = values.get('output') ?? resolve(
-    __dirname, '../../../benchmarks/scoped-introspection/results'
+    __dirname, '../../../benchmarks/multipass-introspection/results'
   );
   if (!output.trim()) throw new Error('--output must be a non-empty directory');
   mkdirSync(output, { recursive: true });
@@ -59,7 +57,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
     const fixture = await prepareFixture({ databaseUrl, schema: 'cperf_target', tables: 8 });
     await conn.pg.query(`insert into cperf_target.account (external_id, name) values ('11111111-1111-1111-1111-111111111111', 'benchmark account');
       insert into cperf_target.entity_1 (account_id, title) values (1, 'benchmark entity');`);
-    const suite = makeScopedIntrospectionSuite({
+    const suite = makeMultipassIntrospectionSuite({
       schemas: ['cperf_target'],
       runtimeCheck: {
         query: '{ allAccounts { nodes { name } } allEntity1S { nodes { title accountByAccountId { name } } } entity1ByAccount(requestedAccountId: "1") { nodes { title } } }',
@@ -70,7 +68,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
         },
       },
     });
-    const worker = resolve(__dirname, '../../scoped-introspection-worker.js');
+    const worker = resolve(__dirname, '../../multipass-introspection-worker.js');
     const environment = {
       capturedAt: new Date().toISOString(),
       node: process.version,
@@ -85,7 +83,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
         "select name, setting, unit from pg_settings where name in ('jit','jit_above_cost','work_mem','statement_timeout','max_parallel_workers_per_gather','shared_buffers') order by name"
       )).rows,
       adaptorSessionSettings: [] as readonly SessionSetting[],
-      method: 'Fresh Node process per sample, default PostGraphile adaptor session settings for both cases, database caches warmed by discarded pair at each scale, seeded interleaving, no historical implementation or catalogTypes override.',
+      method: 'Fresh Node process per sample, default PostGraphile adaptor session settings for both cases, database caches warmed by discarded pair at each scale, seeded interleaving, no historical implementation.',
     };
     writeJson('environment.json', environment);
     let previous = 0;
@@ -124,9 +122,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
       }));
     }
 
-    // Diagnostics follow all measured samples and use the same default adaptor.
-    const stockQuery = makeIntrospectionQuery();
-    const scopedQuery = makeSchemaScopedIntrospectionPlan(['cperf_target']).query;
+    // The adaptor's own session settings, read after all measured samples.
     const service = makePgService({ name: 'main', connectionString: databaseUrl, schemas: ['cperf_target'], pubsub: false });
     try {
       await withPgClientFromPgService(service, null, async (client) => {
@@ -134,18 +130,6 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
           text: "select name, setting, unit from pg_settings where name in ('jit','jit_above_cost','jit_inline_above_cost','jit_optimize_above_cost','work_mem','statement_timeout','max_parallel_workers_per_gather') order by name",
         })).rows;
         writeJson('environment.json', environment);
-        const plans: Record<string, unknown> = {};
-        const queries: Record<string, { text: string; values: readonly unknown[] }> = {
-          stock: { text: stockQuery, values: [] },
-          scoped: scopedQuery,
-        };
-        for (const [name, query] of Object.entries(queries)) {
-          plans[name] = (await client.query<{ 'QUERY PLAN': unknown }>({
-            text: 'explain (analyze, buffers, format json) ' + query.text,
-            values: [...query.values],
-          })).rows[0]['QUERY PLAN'];
-        }
-        writeJson('plans-default.json', plans);
       });
     } finally {
       await service.release();

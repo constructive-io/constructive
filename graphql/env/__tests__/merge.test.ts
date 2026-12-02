@@ -156,7 +156,7 @@ describe('getEnvOptions', () => {
       graphile: {
         preset: {
           gather: {
-            pgScopedIntrospection: { main: true }
+            pgMultipassIntrospection: true
           }
         }
       }
@@ -164,7 +164,7 @@ describe('getEnvOptions', () => {
 
     const configured = getEnvOptions({}, tempDir, {});
     expect(configured.graphile?.preset?.gather).toEqual({
-      pgScopedIntrospection: { main: true }
+      pgMultipassIntrospection: true
     });
 
     const overridden = getEnvOptions(
@@ -172,7 +172,7 @@ describe('getEnvOptions', () => {
         graphile: {
           preset: {
             gather: {
-              pgScopedIntrospection: { main: false }
+              pgMultipassIntrospection: false
             }
           }
         }
@@ -181,7 +181,7 @@ describe('getEnvOptions', () => {
       {}
     );
     expect(overridden.graphile?.preset?.gather).toEqual({
-      pgScopedIntrospection: { main: false }
+      pgMultipassIntrospection: false
     });
   });
 

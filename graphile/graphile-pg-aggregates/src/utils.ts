@@ -4,7 +4,7 @@ import type {} from 'graphile-build-pg';
 import { isComputedScalarAttributeResource } from 'graphile-plugin-utils';
 
 export function getComputedAttributeResources(
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   resource: PgResource<any, any, any, any>
 ) {
   const computedAttributeResources = Object.values(

@@ -1,22 +1,26 @@
 import type { GraphileConfig } from 'graphile-config';
-import { ScopedIntrospectionPreset } from 'graphile-scoped-introspection';
 import type { Pool } from 'pg';
 
 jest.mock('graphile-settings', () => {
   const { makePgService } = jest.requireActual('postgraphile/adaptors/pg');
-  return { makePgService };
+  return { makePgService: jest.fn(makePgService) };
 });
 
-import { makeIntrospectionWiring } from '../graphile-introspection';
+import { makePgService } from 'graphile-settings';
+
+import { makeIntrospectedSchemasPlugin, makeIntrospectionWiring } from '../graphile-introspection';
 
 const pool = {} as Pool;
 
 describe('Graphile introspection wiring', () => {
-  it('scopes introspection to the API schemas by default', () => {
+  beforeEach(() => {
+    jest.mocked(makePgService).mockClear();
+  });
+
+  it('turns on multipass introspection by default', () => {
     const wiring = makeIntrospectionWiring(pool, ['tenant_a'], undefined);
 
-    expect(wiring.presets).toEqual([ScopedIntrospectionPreset]);
-    expect(wiring.pgScopedIntrospection).toEqual({ main: true });
+    expect(wiring.pgMultipassIntrospection).toBe(true);
     expect(wiring.pgService).toMatchObject({
       name: 'main',
       schemas: ['tenant_a']
@@ -24,68 +28,74 @@ describe('Graphile introspection wiring', () => {
     expect(wiring.pgService.pgSettingsForIntrospection).toBeUndefined();
   });
 
-  it('keeps configured scoped options for main and other services', () => {
-    const main = {
-      catalogTypes: 'dependency-closure' as const,
-      capabilityExtensions: ['pg_trgm']
-    };
+  it('accepts an explicit true', () => {
     const wiring = makeIntrospectionWiring(pool, ['tenant_a'], {
-      preset: {
-        gather: {
-          pgScopedIntrospection: { main, secondary: false }
-        }
-      }
+      preset: { gather: { pgMultipassIntrospection: true } }
     });
 
-    expect(wiring.presets).toEqual([ScopedIntrospectionPreset]);
-    expect(wiring.pgScopedIntrospection).toEqual({ main, secondary: false });
+    expect(wiring.pgMultipassIntrospection).toBe(true);
   });
 
-  it('uses nested preset precedence for the configured options', () => {
-    const nestedPreset: GraphileConfig.Preset = {
-      extends: [
-        {
-          gather: {
-            pgScopedIntrospection: { main: { catalogTypes: 'all' } }
-          }
-        }
-      ],
-      gather: {
-        pgScopedIntrospection: { main: { catalogTypes: 'dependency-closure' } }
-      }
-    };
-
-    const wiring = makeIntrospectionWiring(pool, ['tenant_a'], {
-      extends: [nestedPreset]
-    });
-
-    expect(wiring.pgScopedIntrospection).toEqual({
-      main: { catalogTypes: 'dependency-closure' }
-    });
+  it('rejects disabling multipass introspection before creating a service', () => {
+    expect(() =>
+      makeIntrospectionWiring(pool, ['tenant_a'], {
+        preset: { gather: { pgMultipassIntrospection: false } }
+      })
+    ).toThrow('Multipass introspection cannot be disabled for the server');
+    expect(makePgService).not.toHaveBeenCalled();
   });
 
-  it('rejects disabling scoped introspection for main', () => {
+  it('validates the value that wins nested preset precedence', () => {
+    const disabledLast: GraphileConfig.Preset = {
+      extends: [{ gather: { pgMultipassIntrospection: true } }],
+      gather: { pgMultipassIntrospection: false }
+    };
+    expect(() =>
+      makeIntrospectionWiring(pool, ['tenant_a'], { extends: [disabledLast] })
+    ).toThrow('Multipass introspection cannot be disabled for the server');
+
+    const enabledLast: GraphileConfig.Preset = {
+      extends: [{ gather: { pgMultipassIntrospection: false } }],
+      gather: { pgMultipassIntrospection: true }
+    };
+    expect(
+      makeIntrospectionWiring(pool, ['tenant_a'], { extends: [enabledLast] })
+        .pgMultipassIntrospection
+    ).toBe(true);
+  });
+
+  it.each([
+    ['pg_catalog', "Cannot expose system schema 'pg_catalog'"],
+    ['pg_toast', "Cannot expose system schema 'pg_toast'"],
+    ['information_schema', "Cannot expose system schema 'information_schema'"],
+    ['', 'API schemas must be non-empty strings'],
+    ['tenant\0a', 'API schemas must not contain NUL bytes']
+  ])('rejects exposing %p before creating a service', (schema, message) => {
+    expect(() => makeIntrospectionWiring(pool, ['tenant_a', schema], undefined)).toThrow(message);
+    expect(makePgService).not.toHaveBeenCalled();
+  });
+
+  it('accepts user schemas whose names only start like system schemas', () => {
+    expect(() =>
+      makeIntrospectionWiring(pool, ['pgpm_migrate', 'information_schema_copy'], undefined)
+    ).not.toThrow();
+  });
+
+  it.each([['yes'], [1], [{ main: true }]])('rejects a non-boolean value %p', (value: unknown) => {
     expect(() =>
       makeIntrospectionWiring(pool, ['tenant_a'], {
         preset: {
           gather: {
-            pgScopedIntrospection: { main: false }
+            pgMultipassIntrospection: value as never
           }
         }
       })
-    ).toThrow("Schema-scoped introspection cannot be disabled for the server's 'main' service");
+    ).toThrow('gather.pgMultipassIntrospection must be a boolean');
   });
 
-  it.each([[[]], [null]])('rejects a malformed gather map %p', (value: unknown) => {
-    expect(() =>
-      makeIntrospectionWiring(pool, ['tenant_a'], {
-        preset: {
-          gather: {
-            pgScopedIntrospection: value as never
-          }
-        }
-      })
-    ).toThrow('pgScopedIntrospection must be an object keyed by PostgreSQL service name');
+  it('includes a plugin that checks the introspected schemas', () => {
+    const wiring = makeIntrospectionWiring(pool, ['tenant_a'], undefined);
+    expect(wiring.plugins.map((plugin) => plugin.name)).toEqual(['IntrospectedSchemasPlugin']);
   });
 
   it('preserves the configured introspection role', () => {
@@ -98,5 +108,45 @@ describe('Graphile introspection wiring', () => {
     expect(wiring.pgService.pgSettingsForIntrospection).toEqual({
       role: 'tenant_introspector'
     });
+  });
+});
+
+describe('IntrospectedSchemasPlugin', () => {
+  type IntrospectionEvent = {
+    serviceName: string;
+    introspection: { namespaces: { nspname: string }[] };
+  };
+  const runHook = (schemas: string[], event: IntrospectionEvent): void => {
+    const hook = makeIntrospectedSchemasPlugin('main', schemas).gather?.hooks
+      ?.pgIntrospection_introspection as unknown as (info: unknown, event: IntrospectionEvent) => void;
+    hook({}, event);
+  };
+  const namespaces = (...names: string[]) => names.map((nspname) => ({ nspname }));
+
+  it('accepts a result that contains every API schema', () => {
+    expect(() =>
+      runHook(['tenant_a', 'tenant_b'], {
+        serviceName: 'main',
+        introspection: { namespaces: namespaces('tenant_a', 'tenant_b', 'pg_catalog') }
+      })
+    ).not.toThrow();
+  });
+
+  it('fails the build when an API schema is missing from the result', () => {
+    expect(() =>
+      runHook(['tenant_a', 'tenant_b', 'tenant_c'], {
+        serviceName: 'main',
+        introspection: { namespaces: namespaces('tenant_a') }
+      })
+    ).toThrow('Introspection did not return API schema(s): tenant_b, tenant_c');
+  });
+
+  it('ignores other services', () => {
+    expect(() =>
+      runHook(['tenant_a'], {
+        serviceName: 'secondary',
+        introspection: { namespaces: [] }
+      })
+    ).not.toThrow();
   });
 });

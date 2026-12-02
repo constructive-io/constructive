@@ -255,7 +255,14 @@ export function createConstructivePreset(
   }
 
   const preset: GraphileConfig.Preset = {
-    extends: presets
+    extends: presets,
+    // Introspect only the catalog entries reachable from the exposed schemas.
+    // Upstream leaves this off by default; the server and the build-from-
+    // database path (graphile-schema, codegen) must produce the same schema,
+    // so every consumer of this preset gets it. Outside the GraphQL server,
+    // which rejects it, a caller can set `gather.pgMultipassIntrospection:
+    // false` to compare with whole-database introspection.
+    gather: { pgMultipassIntrospection: true }
   };
 
   if (disablePlugins.length > 0) {

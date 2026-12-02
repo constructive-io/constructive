@@ -11,7 +11,7 @@ import { EXPORTABLE } from './EXPORTABLE';
 const version = '1.0.0';
 
 function isValidEnum(
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   enumType: GraphQLEnumType | undefined
 ): boolean {
   try {

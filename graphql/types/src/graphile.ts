@@ -1,35 +1,15 @@
 import type { GraphileConfig } from 'graphile-config';
 
-export type ScopedCatalogTypes = 'all' | 'dependency-closure';
-
-/** Options for schema-scoped PostgreSQL catalog introspection. */
-export interface SchemaScopedIntrospectionOptions {
-  /** Retain all catalog types, or only the transitive dependency closure. */
-  catalogTypes?: ScopedCatalogTypes;
-  /** Extensions whose optional capability metadata should be retained. */
-  capabilityExtensions?: readonly string[];
-}
-
-/** Per-service schema-scoped introspection configuration. */
-export type PgScopedIntrospectionServiceConfig =
-  | boolean
-  | SchemaScopedIntrospectionOptions;
-
-/** Schema-scoped introspection configuration keyed by PostgreSQL service name. */
-export type PgScopedIntrospectionConfig = Readonly<
-  Record<string, PgScopedIntrospectionServiceConfig>
->;
-
 declare global {
   namespace GraphileBuild {
     interface GatherOptions {
       /**
-       * Schema-scoped introspection options keyed by PostgreSQL service name.
-       * `true` enables defaults, `false` keeps stock introspection, and an
-       * object customizes the scoped query. Services without an entry keep
-       * stock introspection.
+       * Fetch only the catalog entries reachable from the exposed schemas
+       * (PostGraphile multipass introspection). graphile-build-pg declares the
+       * same option; it is repeated here so consumers that do not import
+       * graphile-build-pg can still type it.
        */
-      pgScopedIntrospection?: PgScopedIntrospectionConfig;
+      pgMultipassIntrospection?: boolean;
     }
   }
 
