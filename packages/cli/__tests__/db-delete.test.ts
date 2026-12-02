@@ -1,0 +1,143 @@
+import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import * as fs from 'fs';
+import * as http from 'http';
+import { AddressInfo } from 'net';
+import * as os from 'os';
+import * as path from 'path';
+import { PassThrough, Writable } from 'stream';
+
+import { createConstructiveCli } from '../src/cli';
+import { readBinding, writeBinding } from '../test-utils/binding';
+import { storeSignedIn } from '../test-utils/sessions';
+
+const OWNER = 'b0000000-0000-4000-8000-000000000001';
+const DATABASE = { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: OWNER };
+
+let stash: string;
+let project: string;
+let savedEnv: NodeJS.ProcessEnv;
+let server: http.Server;
+let endpoint: string;
+let ops: string[];
+let codesOn: boolean;
+let mfaVerified: boolean;
+let deleted: boolean;
+
+beforeEach(async () => {
+  savedEnv = { ...process.env };
+  stash = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-stash-'));
+  project = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-project-'));
+  process.env.CONSTRUCTIVE_STASH_DIR = stash;
+  for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
+  ops = [];
+  codesOn = true;
+  mfaVerified = false;
+  deleted = false;
+  // The backend's step-up, as it answers: a password step meets fresh_auth, and the delete then asks for a code.
+  server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      const { query = '', variables } = JSON.parse(body || '{}');
+      const op = /(ListDatabases|StepUpPassword|StepUpSend|StepUpCode|DeleteDatabase)/.exec(query)?.[1] ?? 'other';
+      ops.push(op);
+      const answer = (data: unknown) => res.end(JSON.stringify(data));
+      res.setHeader('content-type', 'application/json');
+      switch (op) {
+      case 'ListDatabases':
+        return answer({ data: { databases: { nodes: deleted ? [] : [{ ...DATABASE, createdAt: '2026-12-01T00:00:00Z' }] } } });
+      case 'StepUpPassword':
+        return answer({ data: { verifyPassword: { result: variables.input.password === 'pw' } } });
+      case 'StepUpSend':
+        return codesOn ? answer({ data: { sendStepUpCode: { result: 'email' } } }) : answer({ errors: [{ message: 'MFA_METHOD_NOT_ENABLED', extensions: { code: 'MFA_METHOD_NOT_ENABLED' } }] });
+      case 'StepUpCode':
+        mfaVerified = variables.input.code === '123456';
+        return answer({ data: { verifyStepUpCode: { result: mfaVerified } } });
+      case 'DeleteDatabase':
+        if (!mfaVerified) return answer({ data: { deleteDatabase: null }, errors: [{ message: 'STEP_UP_REQUIRED_MFA', path: ['deleteDatabase'], extensions: { code: 'STEP_UP_REQUIRED_MFA', class: 'public' } }] });
+        deleted = true;
+        return answer({ data: { deleteDatabase: { clientMutationId: null } } });
+      default:
+        return answer({ data: {} });
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
+  writeBinding(project, { backend: endpoint, database: DATABASE, agent: 'helper' });
+});
+
+afterEach(async () => {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  process.env = savedEnv;
+  fs.rmSync(stash, { recursive: true, force: true });
+  fs.rmSync(project, { recursive: true, force: true });
+});
+
+function sink() {
+  let text = '';
+  const stream = new Writable({
+    write(chunk, _encoding, done) {
+      text += chunk;
+      done();
+    }
+  });
+  return { stream, text: () => text };
+}
+
+async function run(argv: string[], input?: string) {
+  const stdout = sink();
+  const stdin = new PassThrough();
+  if (input !== undefined) stdin.end(input);
+  const code = await createConstructiveCli().run(argv, { stdin, stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project });
+  const out = stdout.text();
+  return { code, out, json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
+}
+
+async function signIn() {
+  const planes = ['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, endpoint]);
+  expect((await run(['context', 'add', endpoint, '--name', 'dev', ...planes])).code).toBe(0);
+  await run(['context', 'use', 'dev']);
+  storeSignedIn(openStore(stash), 'dev', { userId: OWNER });
+}
+
+describe('db delete', () => {
+  it('checks the password, emails a code when the backend asks for one, and deletes on the run that gives it, then unbinds the directory', async () => {
+    await signIn();
+
+    const plan = await run(['db', 'delete', '--dry-run']);
+    expect(plan.json.data.plan.message).toMatch(/^- database {2}shop \(d0000000\), with its tables, rows and files$/m);
+    expect(plan.json.data.plan.message).toContain('! This cannot be undone.');
+
+    const first = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
+    expect(first.code).toBe(3);
+    expect(first.json.error.code).toBe('step-up-required');
+    const [step] = first.json.meta.next;
+    expect(step.argv).toContain('--code-stdin');
+    expect(step.argv).not.toContain('--password-stdin');
+    expect(deleted).toBe(false);
+
+    const second = await run(['db', 'delete', '--yes', '--code-stdin'], '123456');
+    expect(second.code).toBe(0);
+    expect(deleted).toBe(true);
+    expect(readBinding(project)).toEqual({ agent: 'helper' });
+    expect(ops.filter((op) => op !== 'ListDatabases')).toEqual(['StepUpPassword', 'DeleteDatabase', 'StepUpSend', 'StepUpCode', 'DeleteDatabase']);
+  });
+
+  it('deletes nothing, and says to turn email codes on, for an account without them', async () => {
+    await signIn();
+    codesOn = false;
+    const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
+    expect(result.json.error).toMatchObject({ code: 'step-up-required', hint: expect.stringMatching(/Turn on email codes/) });
+    expect(deleted).toBe(false);
+  });
+
+  it('sends no delete when the backend does not accept the password', async () => {
+    await signIn();
+    const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'wrong');
+    expect(result.code).toBe(4);
+    expect(result.json.error.code).toBe('invalid-credentials');
+    expect(ops).not.toContain('DeleteDatabase');
+  });
+});

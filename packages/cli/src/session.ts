@@ -720,6 +720,7 @@ const DB_STATUS: Step = (next) => next(['db', 'status'], 'See the state of the d
 const DB_LIST: Step = (next) => next(['db', 'list'], 'See the databases this account has');
 const DB_CREATE: Step = (next) => next(['db', 'create', placeholder('database_name')], 'Create a database for this directory');
 const DB_USE: Step = (next) => next(['db', 'use', placeholder('name-or-id')], 'Bind this directory to a database you already have');
+const DB_DELETE: Step = (next) => next(['db', 'delete', placeholder('name-or-id')], 'Delete a database the account no longer needs');
 const DB_RECREATE: Step = (next) => next(['db', 'recreate', placeholder('database_name')], 'Bind this directory to a new database in place of one that is gone or not yours');
 const WHOAMI: Step = (next) => next(['whoami'], 'See which account the command ran as');
 const STATUS: Step = (next) => next(['status'], 'See whether the backend answers');
@@ -770,7 +771,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'read-only': steps(WHOAMI),
   unsupported: steps(),
   'plan-required': steps(),
-  'limit-reached': steps(DB_LIST),
+  'limit-reached': steps(DB_LIST, DB_DELETE),
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
   'app-signed-out': (ctx) => [ctx.next(['app', 'login', '--email', placeholder('email'), '--password-stdin'], 'Sign in to the app with one of its accounts', AS_PERSON)],

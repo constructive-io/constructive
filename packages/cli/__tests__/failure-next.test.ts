@@ -90,6 +90,14 @@ describe('the next steps of a failure', () => {
     expect(step.why).toMatch(/no app/);
   });
 
+  it('lists the databases and deletes one after limit-reached, which frees a database of the plan', () => {
+    const steps = FAILURE_NEXT['limit-reached'](fakeContext(), failureOf('limit-reached'));
+    expect(steps.map((step) => step.argv)).toEqual([
+      ['constructive', 'db', 'list'],
+      ['constructive', 'db', 'delete', '<name-or-id>']
+    ]);
+  });
+
   it('signs in to the app after app-signed-out, with an account of the app', () => {
     const [step] = FAILURE_NEXT['app-signed-out'](fakeContext(), failureOf('app-signed-out'));
     expect(step.argv).toEqual(['constructive', 'app', 'login', '--email', '<email>', '--password-stdin']);

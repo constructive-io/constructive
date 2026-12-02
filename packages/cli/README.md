@@ -52,7 +52,7 @@ Each command has one effect: `read` changes nothing, `write` changes something, 
 | Account | `whoami`, `status` | `login`, `logout` | |
 | Agents | `agent list` | `agent add <name>`, `agent renew <name>`, `agent grant <name> --schema-changes`, `agent revoke <name> --schema-changes` | `agent remove <name>` |
 | Backends | `context list` | `context add <api-endpoint>`, `context use <name>`, `context remove <name>` | |
-| Database | `db list`, `db status` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>` |
+| Database | `db list`, `db status` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>`, `db delete [name-or-id]` |
 | App and rows | | `app login`, `app logout`, `records add <table>`, `records update <table>` | `records delete <table>` |
 | Schema | `schema show` | `table add <name> --rule <rule>`, `field add <table> <name>`, `field update <table> <name>`, `relation add <source> <target>`, `blueprint apply` | `table delete <name>`, `field retype <table> <name> --type <type>`, `field delete <table> <name>` |
 | Access | `access types [type]`, `access explain [table]` | `access set <table> --rule <rule>`, `access add <table> --rule <rule>` | |
@@ -80,7 +80,7 @@ The facts that belong to no one command are help topics, which the CLI prints an
 
 `man constructive` (or `man cnc`) is the whole reference in one page: every command with its flags, examples and notes, then every topic. The page is made from the same registry and topics at build time, and `npm install -g @constructive-io/cli` installs it.
 
-The database commands act on the database bound to the working directory: `db create` and `db use` write the binding (the database, its owner and the backend) to the directory's `.constructive/project.json`, which git leaves out, and nothing else; no app is cloned or installed. The binding names no endpoint and holds no secret: every request goes to the backend of the session. A binding with a value that is not of its form is neither sent to the backend nor shown: `status` and `db status` report the database as `invalid`. `db codegen` generates the typed SDK of the app in `packages/app` when you ask for it. Use `blueprint apply` for several related tables.
+The database commands act on the database bound to the working directory: `db create` and `db use` write the binding (the database, its owner and the backend) to the directory's `.constructive/project.json`, which git leaves out, and nothing else; no app is cloned or installed. The binding names no endpoint and holds no secret: every request goes to the backend of the session. A binding with a value that is not of its form is neither sent to the backend nor shown: `status` and `db status` report the database as `invalid`. `db codegen` generates the typed SDK of the app in `packages/app` when you ask for it. Use `blueprint apply` for several related tables. `db delete [name-or-id]` deletes a database of the account (the bound one by default) with everything in it, and the directory's binding when it named it; it checks your password, then asks for the code the backend emails you, on a terminal or in a second run with `--code-stdin`, so the account needs email codes on.
 
 Rows belong to the app's own users, under the app's own row rules, so the `records` commands act as a user of the app, never as your Constructive account. `app login` signs in to the app of the bound database (its `auth-<name>` plane) with an account of the app, from a prompt or `--password-stdin`, and keeps the sign-in in your store for that database; `app logout` ends it. `records add <table> --records <json>` and `records update <table> --records <json>` add and change rows, and `records delete <table>` deletes the rows `--rows`, `--where`, `--sample` or `--all` name; each shows its plan first, with the exact rows. `api query --plane app` reads the app's own API as that user.
 
@@ -155,7 +155,7 @@ A failed database command has the code of the tool behind it. `meta.next` starts
 | `partial` | `schema show` |
 | `permission-denied`, `read-only` | `whoami` |
 | `backend-unreachable` | `status` |
-| `limit-reached` | `db list` |
+| `limit-reached` | `db list`, `db delete <name-or-id>` |
 | `invalid-input` | the same command with `--schema` |
 | `plan-changed`, `not-approved` | the same command with `--dry-run`: what it acts on changed after the plan was approved, so the person sees the new plan and its `--approve <id>` step |
 | `db-suspended`, `database-unavailable`, `schema-unresolved`, `binding-live`, `binding-changed`, `binding-not-saved`, `reprovision-not-allowed`, `provision-stuck` | `db status` |
