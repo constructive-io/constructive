@@ -205,7 +205,9 @@ export function transformEmbedRequest(
       ...(body.dimensions !== undefined && { dimensions: body.dimensions })
     };
   }
-  return { ...body, model: model || 'text-embedding-3-small' };
+  const upstream: Record<string, unknown> = { ...body, model: model || 'text-embedding-3-small' };
+  delete upstream.intent;
+  return upstream;
 }
 
 export function transformChatResponse(
