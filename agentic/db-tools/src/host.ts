@@ -24,6 +24,7 @@ export type HostAccount = {
   agent?: PlanAgent;
   accessToken: string;
   apiKey?: string;
+  backend?: HostBackendConfig;
 };
 
 export type HostBackendConfig = {
@@ -258,9 +259,14 @@ export function readBackendConfig(host: ToolsHost): Result<HostBackendConfig | n
 }
 
 /** The signed-in account, or `signed-out` when the host could not give it (it threw, or its promise rejected). */
-export async function readAccount(host: ToolsHost): Promise<Result<HostAccount | null | undefined>> {
+export async function readAccount(host: ToolsHost, backend?: HostBackendConfig | null): Promise<Result<HostAccount | null | undefined>> {
   try {
-    return { kind: 'ok', value: await host.account() };
+    const account = await host.account();
+    if (account?.backend && (!backend || (Object.keys(account.backend) as Array<keyof HostBackendConfig>)
+      .some((plane) => account.backend[plane] !== backend[plane]))) {
+      return { kind: 'failed', failure: { code: 'signed-out', message: 'The account and backend no longer match. Retry the command.' } };
+    }
+    return { kind: 'ok', value: account };
   } catch (err) {
     return {
       kind: 'failed',

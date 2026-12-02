@@ -79,7 +79,7 @@ export interface CommandContext {
    * The current command line as a next step: `flags` inserted before a `--` separator, each flag named in `drop`
    * removed, and the command path replaced by `command` when given.
    */
-  followUp(flags: string[], options: FollowUpOptions): NextStep;
+  followUp(flags: NextWord[], options: FollowUpOptions): NextStep;
   /** A next step that runs another command: the CLI name, then `words`. */
   next(words: readonly NextWord[], why: string, options?: StepOptions): NextStep;
   /**

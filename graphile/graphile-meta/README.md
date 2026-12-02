@@ -25,6 +25,7 @@ Standard GraphQL introspection tells you about the GraphQL schema — `_meta` ad
 - **Inflection** — the type names and root field names PostGraphile generated (`tableType`, `allRows`, `connection`, `createInputType`, …)
 - **Root operations** — the query/mutation names for `all`, `one`, `create`, `update`, `delete`
 - **Feature metadata from smart tags** — `storage` (`@storageFiles` / `@storageBuckets`), `search` (tsvector/BM25/pg_trgm/pgvector columns), `i18n` (translation tables and translatable fields), and `realtime` (subscription field names)
+- **Companion tables** — `derivedFrom` and `companions` link a history, translation, chunks or realtime subscriber table to the table it belongs to (`@derivedFrom` tag)
 
 The first `_meta` execution reconciles metadata against that request's final schema; subsequent requests for the same schema return the cached result. Schema construction also seeds the legacy metadata cache for existing codegen consumers.
 
@@ -84,6 +85,8 @@ query {
       search { algorithms columns { name algorithm } hasUnifiedSearch }
       i18n { translationTable translatableFields { name type } }
       realtime { subscriptionFieldName }
+      derivedFrom { kind name tableName schemaName }
+      companions { kind name tableName schemaName }
     }
   }
 }
@@ -115,6 +118,66 @@ Example response snippet:
 `fields.columnName` preserve the corresponding PostgreSQL identifiers. An
 operation under `query` is `null` when that field was not emitted in the final
 GraphQL schema.
+
+### Companion tables
+
+Some tables exist only to serve another table: its row history, its
+translations, its embedding chunks, its realtime subscribers. `_meta` links
+each of these **companions** to the **primary table** it belongs to, so a UI
+can group them without guessing from table names (`posts_history`,
+`posts_chunks`, ...).
+
+```graphql
+query {
+  _meta {
+    tables {
+      name
+      derivedFrom { kind name }
+      companions { kind name }
+    }
+  }
+}
+```
+
+```json
+[
+  { "name": "Post", "derivedFrom": null,
+    "companions": [
+      { "kind": "history", "name": "PostHistory" },
+      { "kind": "embedding_chunks", "name": "PostChunk" }
+    ] },
+  { "name": "PostHistory", "derivedFrom": { "kind": "history", "name": "Post" }, "companions": [] },
+  { "name": "PostChunk", "derivedFrom": { "kind": "embedding_chunks", "name": "Post" }, "companions": [] }
+]
+```
+
+- **Primary tables** have `derivedFrom: null`. Show these as the top-level
+  list (navigation, table pickers).
+- **A companion** has `derivedFrom` set to the table it belongs to. Show it
+  under that table, or hide it, instead of beside it.
+- **`companions`** on a primary table lists its companions; it is `derivedFrom`
+  read from the other side, so either one gives the same grouping.
+- **`kind`** says what the companion holds. Match on it as served:
+  `history`, `i18n`, `embedding_chunks`, `realtime`. New kinds can appear, so
+  treat an unknown kind as a generic companion rather than an error.
+- **`name`** is the linked table's GraphQL type name, the same as `tables.name`,
+  so it is the key to look the other table up in the same response;
+  `tableName` / `schemaName` give its PostgreSQL identity.
+- A link to a table this API does not expose is left out, so every
+  `derivedFrom` / `companions` entry names a table present in `tables`.
+
+This is not a foreign-key relation (those are in `relations`): a companion
+link says the table is part of another table, not that its rows point at it.
+
+```typescript
+const byName = new Map(tables.map((t) => [t.name, t]));
+const primaryTables = tables.filter((t) => !t.derivedFrom);
+const companionsOf = (table) => table.companions.map((c) => ({ ...c, table: byName.get(c.name) }));
+```
+
+The link comes from the database: constructive-db records each companion in
+`metaschema_public.derives` and stamps a `@derivedFrom {kind, table, schema}`
+smart tag on the companion table, which this plugin reads.
 
 ### Form metadata
 

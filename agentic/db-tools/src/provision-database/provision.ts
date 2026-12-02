@@ -200,7 +200,7 @@ async function provisionAccess(host: ToolsHost): Promise<Result<ProvisionAccess>
     const noBackend = noBackendFailure(host.signInHint);
     return { kind: 'failed', failure: { ...noBackend, message: `Cannot provision a database: ${noBackend.message}` } };
   }
-  const accountRead = await readAccount(host);
+  const accountRead = await readAccount(host, backendRead.value);
   if (accountRead.kind === 'failed') return { kind: 'failed', failure: { ...accountRead.failure, code: 'signed-out' } };
   const credential = selectProvisionCredential(accountRead.value, host.signInHint);
   if (credential.mode === 'error') {

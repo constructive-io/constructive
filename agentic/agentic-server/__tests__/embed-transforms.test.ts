@@ -69,6 +69,18 @@ describe('transformEmbedRequest for an OpenAI-compatible provider', () => {
 
     expect(body).toEqual({ model: 'text-embedding-3-small', input: [dataUrl, 'text'], dimensions: 512 });
   });
+
+  it.each(['query', 'document'])('does not forward the gateway-only %s intent upstream', (intent) => {
+    const request = { input: 'hello', intent, dimensions: 512, encoding_format: 'float' };
+
+    expect(transformEmbedRequest(openai, request)).toEqual({
+      model: 'text-embedding-3-small',
+      input: 'hello',
+      dimensions: 512,
+      encoding_format: 'float'
+    });
+    expect(request.intent).toBe(intent);
+  });
 });
 
 describe('image data urls ollama must not embed as text', () => {

@@ -1,5 +1,9 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import { api, auth, modules } from '@constructive-io/sdk';
+import { parseDotenv } from '12factor-env/dotenv';
 
 import { probeDatabase, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure } from './failure';
@@ -113,6 +117,18 @@ export function fromEnvironment(
   return environment;
 }
 
+export function readEnv(content: string): Record<string, string> {
+  return parseDotenv(content);
+}
+
+export async function fromEnvFile(cwd: string): Promise<ContextSource | null> {
+  try {
+    return readEnv(await readFile(path.join(cwd, '.env'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 /** The value checks of an injected context: a value that is not of its form is never used, sent or shown. */
 const CONTEXT_FORMS: Partial<Record<ContextEnvKey, (value: string) => boolean>> = {
   DATABASE_ID: isUuid,
@@ -193,7 +209,7 @@ export async function resolveProjectContext(
   // surfaces. An explicitly injected key stays in the context for the data plane only.
   // The bearer is only ever sent to the app-configured backend, never to an
   // injected pin.
-  const accountRead = await readAccount(host);
+  const accountRead = await readAccount(host, backend);
   if (accountRead.kind === 'failed') return unresolved('missing-credentials', accountRead.failure);
   const account = accountRead.value;
   const accountBearer = account?.apiKey ?? account?.accessToken;
@@ -427,10 +443,12 @@ function derivedAuthEndpoint(apiEndpoint: string | undefined): string | undefine
 export async function resolveOrgName(ownerId: string): Promise<string | undefined> {
   try {
     const host = getHost();
-    const account = await host.account();
+    const config = host.backendConfig();
+    const accountRead = await readAccount(host, config);
+    if (accountRead.kind === 'failed') return undefined;
+    const account = accountRead.value;
     const bearer = account?.apiKey ?? account?.accessToken;
     if (!bearer) return undefined;
-    const config = host.backendConfig();
     const authEndpoint = config?.authEndpoint ?? derivedAuthEndpoint(config?.apiEndpoint);
     if (!authEndpoint) return undefined;
     const client = auth.createClient({

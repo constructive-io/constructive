@@ -88,6 +88,19 @@ export const deleteTableTool: HarnessTool<typeof DeleteTableZod, MutationDetails
     const ready = await deleteTableReady(params, ctx.cwd);
     if (ready.kind === 'failed') return fail(ready.failure);
     const { context, table } = ready.value;
+    const approved = ctx.approved;
+    if ((ctx.toolCallId || approved) && (
+      approved?.kind !== 'database' || approved.database.id !== context.databaseId ||
+      approved.apiEndpoint !== context.controlApiEndpoint || approved.account.userId !== context.accountUserId ||
+      approved.account.agent?.principalId !== context.accountAgent?.principalId ||
+      approved.table?.schemaId !== context.schemaId || approved.table?.id !== table.id
+    )) {
+      return fail({
+        code: 'plan-changed',
+        message: 'The current table and project do not match the approved delete target.',
+        hint: 'Review the current target and approve a new request.',
+      });
+    }
     try {
       const result = await context.api.table
         .delete({ where: { id: table.id }, select: { id: true } })

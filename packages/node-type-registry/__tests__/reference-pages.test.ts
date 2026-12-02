@@ -117,4 +117,3 @@ describe('stalePages', () => {
     expect(stalePages(dir)).toEqual([first.path]);
   });
 });
-

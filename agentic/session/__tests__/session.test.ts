@@ -290,11 +290,11 @@ describe('sessionToolsHost', () => {
     ['no-backend', () => ({}), null, undefined],
     ['signed-out (store)', () => (selectBackend(store, addBackend(store, LOCAL).name), {}), null, hostConfig(LOCAL)],
     ['signed-out (env backend)', () => (signInStored(), { CONSTRUCTIVE_API_ENDPOINT: OTHER }), null, hostConfig(backendFromEndpoints({ api: OTHER }))],
-    ['signed-in', () => (signInStored(), {}), { userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', apiKey: 'stored-key' }, hostConfig(REMOTE)],
+    ['signed-in', () => (signInStored(), {}), { userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', apiKey: 'stored-key', backend: hostConfig(REMOTE) }, hostConfig(REMOTE)],
     [
       'signed-in (environment, no email)',
       () => ({ CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', CONSTRUCTIVE_API_ENDPOINT: OTHER }),
-      { userId: 'env-user', accessToken: 'env-token' },
+      { userId: 'env-user', accessToken: 'env-token', backend: hostConfig(backendFromEndpoints({ api: OTHER })) },
       hostConfig(backendFromEndpoints({ api: OTHER }))
     ],
     [
@@ -351,7 +351,7 @@ describe('sessionToolsHost', () => {
   it('gives the account and the endpoints of one resolution', () => {
     signInStored();
     const host = sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home } });
-    expect(host.account()).toEqual({ userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', apiKey: 'stored-key' });
+    expect(host.account()).toEqual({ userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', apiKey: 'stored-key', backend: host.backendConfig() });
     expect(host.backendConfig()).toEqual({
       apiEndpoint: REMOTE.apiEndpoint, authEndpoint: REMOTE.authEndpoint, modulesEndpoint: REMOTE.modulesEndpoint, agentEndpoint: REMOTE.agentEndpoint, computeEndpoint: REMOTE.computeEndpoint
     });

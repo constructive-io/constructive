@@ -281,6 +281,8 @@ export function buildFlagTable(owner: string, sources: FlagSource[]): FlagTable 
       }
       flags.push(def);
     }
+    const referencedSecret = Object.values((json.$defs ?? {}) as Record<string, JSONSchema>).some((definition) => secretMark(definition, 'definition'));
+    if (referencedSecret) throw new Error(`${owner}: a schema definition is marked x-secret; read secrets from stdin instead.`);
   }
   return { flags, lookup, shorts };
 }
@@ -528,8 +530,9 @@ function branchesOf(schema: JSONSchema): JSONSchema[] {
 function withoutAbsentNulls(value: unknown, schema: JSONSchema | undefined): unknown {
   if (!isPlainObject(schema)) return value;
   if (Array.isArray(value)) {
-    const items = branchesOf(schema).find((branch) => isPlainObject(branch.items))?.items;
-    return items ? value.map((item) => withoutAbsentNulls(item, items)) : value;
+    const items = branchesOf(schema).flatMap((branch) => isPlainObject(branch.items) ? [branch.items] : []);
+    const itemSchema = items.length > 1 ? { anyOf: items } : items[0];
+    return itemSchema ? value.map((item) => withoutAbsentNulls(item, itemSchema)) : value;
   }
   if (!isPlainObject(value)) return value;
   // A branch whose constant keys (a discriminator) disagree with the value is not the one that applies.
@@ -810,7 +813,7 @@ export function stepBuilder(
 
 export interface CommandLine {
   invocation: string;
-  followUp(flags: string[], options: FollowUpOptions): NextStep;
+  followUp(flags: NextWord[], options: FollowUpOptions): NextStep;
 }
 
 /**
@@ -922,6 +925,8 @@ export function inputWords(positionals: readonly string[], table: FlagTable, inp
   }
 
   const words: NextWord[] = [];
+  const missing = inputs.filter((def) => def.required && !defs.has(def.property));
+  if (missing.length) throw new Error(`nextFor cannot pass the input to "${usage}": missing ${missing.map((def) => flagName(def.property)).join(', ')}.`);
   const asPositional = new Set<string>();
   for (const name of positionals) {
     if (!defs.has(name)) break;
@@ -942,7 +947,7 @@ export function inputWords(positionals: readonly string[], table: FlagTable, inp
     } else if (value === null && def.kind.kind !== 'json') {
       inputOnly[key] = value;
     } else if (def.kind.kind === 'boolean') {
-      words.push(value ? flagName(def.property) : `--no-${def.flag}`);
+      words.push(value ? flagName(def.property) : table.lookup.has(`no-${def.flag}`) ? `--${def.flag}=false` : `--no-${def.flag}`);
     } else if (def.kind.kind === 'list') {
       const items = value as unknown[];
       const repeated = items.length > 0 && items.every((item) => !String(item).trimStart().startsWith('['));

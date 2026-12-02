@@ -751,6 +751,7 @@ export function createCli(definition: CliConfig): Cli {
           globals,
           schema: { input: inputJson, globals: globalsJson },
           blocker,
+          inputFromStdin: layer.input === '-',
           forAgent: config.actsForAgent?.(globals) === true
         });
       }
@@ -796,7 +797,7 @@ export function createCli(definition: CliConfig): Cli {
         const path = [...resolution.path].sort((a, b) => a - b);
         const line = commandLine(config.name, `${config.name} ${resolved.name}`, argv, path, (index) => restIndexes[index], tokens, table);
         try {
-          return await runCommand(resolved, tokens, rest, line, step, output, { ...io, stdout, stderr, env, cwd });
+          return await runCommand(resolved, tokens, argv.slice(path[path.length - 1] + 1), line, step, output, { ...io, stdout, stderr, env, cwd });
         } catch (error) {
           throw withSchemaStep(error, { usage: `${config.name} ${resolved.name}`, path: resolved.name.split(' '), step });
         }

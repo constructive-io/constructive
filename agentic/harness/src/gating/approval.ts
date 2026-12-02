@@ -14,22 +14,35 @@ type Schema = {
   allOf?: Schema[];
 };
 
+function branchesFor(value: unknown, schema: Schema): Schema[] {
+  const alternatives = schema.anyOf ?? schema.oneOf;
+  const matching = alternatives?.filter((branch) => Object.entries(branch.properties ?? {}).every(([key, property]) =>
+    !Object.hasOwn(property, 'const') || value === null || typeof value !== 'object' ||
+    (value as Record<string, unknown>)[key] === property.const
+  ));
+  return [schema, ...(schema.allOf ?? []).flatMap((branch) => branchesFor(value, branch)),
+    ...(matching?.length === 1 ? branchesFor(value, matching[0]) : [])];
+}
+
 // A value an approval leaves out: one that only says how a secret arrives (`--password-stdin`), which a run without a
 // terminal adds to the approved command.
 const unbound = (schema: Schema | undefined): boolean =>
-  !!schema && (schema['x-delivery'] === true || [schema.anyOf, schema.oneOf, schema.allOf].some((branches) => branches?.some(unbound) ?? false));
+  !!schema && (schema['x-delivery'] === true || [schema.anyOf, schema.oneOf, schema.allOf].some((branches) => !!branches?.length && branches.every(unbound)));
 
 // The value with its keys sorted and its unbound parts left out, so the same call always reads the same.
 function bound(value: unknown, schema: Schema | undefined): unknown {
   if (Array.isArray(value)) return value.map((item) => bound(item, Array.isArray(schema?.items) ? undefined : schema?.items));
   if (value === null || typeof value !== 'object') return value;
-  const extra = typeof schema?.additionalProperties === 'object' ? schema.additionalProperties : undefined;
+  const branches = schema ? branchesFor(value, schema) : [];
   return Object.fromEntries(
     Object.keys(value)
       .sort()
       .flatMap((key) => {
-        const child = schema?.properties?.[key] ?? extra;
-        return unbound(child) ? [] : [[key, bound((value as Record<string, unknown>)[key], child)]];
+        const children = branches.flatMap((branch) => {
+          const child = branch.properties?.[key] ?? (typeof branch.additionalProperties === 'object' ? branch.additionalProperties : undefined);
+          return child ? [child] : [];
+        });
+        return children.length && children.every(unbound) ? [] : [[key, bound((value as Record<string, unknown>)[key], children.length === 1 ? children[0] : undefined)]];
       })
   );
 }
@@ -53,24 +66,26 @@ export function approvalId({ action, input, schema, cwd, plan }: ApprovedCall): 
  */
 export type RecordedApproval = { id: string; gate: GatePolicy; tables?: readonly string[] };
 
-const approvals = new Map<string, RecordedApproval>();
+const APPROVAL_TTL_MS = 60_000;
+const approvals = new Map<string, { approval: RecordedApproval; expiresAt: number }>();
 const keyOf = (toolCallId: string, cwd: string): string => JSON.stringify([cwd, toolCallId]);
 
 /** Keeps the approval of one call for 60 seconds, until the tool takes it at apply. */
 export function recordApproval(toolCallId: string, cwd: string, approval: RecordedApproval): void {
   const key = keyOf(toolCallId, cwd);
-  approvals.set(key, approval);
+  const entry = { approval, expiresAt: Date.now() + APPROVAL_TTL_MS };
+  approvals.set(key, entry);
   setTimeout(() => {
-    if (approvals.get(key) === approval) approvals.delete(key);
-  }, 60_000).unref();
+    if (approvals.get(key) === entry) approvals.delete(key);
+  }, APPROVAL_TTL_MS).unref();
 }
 
 /** The approval of one call, once: a second take finds none. */
 export function takeApproval(toolCallId: string, cwd: string): RecordedApproval | undefined {
   const key = keyOf(toolCallId, cwd);
-  const approval = approvals.get(key);
+  const entry = approvals.get(key);
   approvals.delete(key);
-  return approval;
+  return entry && Date.now() < entry.expiresAt ? entry.approval : undefined;
 }
 
 const kept = (target: PlanTarget, tables: readonly string[] | undefined): PlanTarget =>

@@ -225,6 +225,29 @@ describe('the plan names what the call acts on', () => {
     expect(backend.requests.some(({ query }) => /mutation/.test(query))).toBe(true);
   });
 
+  it('refuses to delete a table replaced after the approval was rechecked', async () => {
+    let lookups = 0;
+    await backend.close();
+    backend = await startFakeBackend(({ query }) => {
+      if (/\btables\b/.test(query)) {
+        return { data: { tables: { nodes: [{ name: 'posts', id: ++lookups <= 2 ? 'original' : 'replacement' }] } } };
+      }
+      return projectAnswer(query, 'ME') ?? { data: {} };
+    });
+    const tool = dbTools.deleteTableTool;
+    const event = { toolName: tool.name, toolCallId: 'delete-replaced', input: { table_name: 'posts' } };
+    const blocked = await createConfirmGate(constructiveGateDeps()).onToolCall(
+      event, { ...decliningHost(), confirmTool: async () => true }, cwd,
+    );
+
+    expect(blocked).toBeUndefined();
+    const result = await tool.execute(event.input, { cwd, toolCallId: event.toolCallId });
+
+    expect(lookups).toBe(3);
+    expect(result.failure?.message).toBe('The current table and project do not match the approved delete target.');
+    expect(backend.requests.some(({ query }) => /mutation/.test(query))).toBe(false);
+  });
+
   it('plans saved template access using the schema where each table will be created', async () => {
     await backend.close();
     backend = await startFakeBackend((request) => {

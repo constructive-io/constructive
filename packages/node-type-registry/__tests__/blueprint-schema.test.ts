@@ -119,6 +119,7 @@ describe('the blueprint definition JSON Schema', () => {
       )
     ).toEqual([]);
     expect(errors(nodes({ storage: { scope: 'org' } }))).toContain('/tables/0/nodes/0/data must have required property \'field\'');
+    expect(errors(nodes({ field: 'photo', enforce_fk: true }))).toContain('/tables/0/nodes/0/data/enforce_fk must be equal to constant');
   });
 
   test('a DataStatusField default is a FieldDefault, as the backend reads it', () => {

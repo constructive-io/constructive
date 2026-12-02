@@ -576,7 +576,7 @@ describe('toolCallStep', () => {
     toolCommand(connectTool, { name: 'thing connect' })
   ];
   const call = { tool: 'create_thing', input: { thing_name: 'posts', replace: true }, why: 'Make it again' };
-  const step = toolCallStep(entries);
+  const step = toolCallStep(entries, { onUnrenderedCall: () => { throw new Error('Observer failed'); } });
   // A command that renders the call with the renderer, inside a run, as a host such as the CLI's mcp command does.
   const probe: CommandDefinition = {
     name: 'probe',
