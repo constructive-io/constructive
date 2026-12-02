@@ -25,6 +25,7 @@ import {
   isGraphqlObservabilityRequested,
   isLoopbackHost
 } from './diagnostics/observability';
+import { startPerfTrace } from './diagnostics/perf-trace';
 import { createAdmissionControlMiddleware } from './middleware/admission-control';
 import { createApiMiddleware } from './middleware/api';
 import { createAuthenticateMiddleware, getBearerToken } from './middleware/auth';
@@ -93,6 +94,7 @@ class Server {
   private closed = false;
   private httpServer: HttpServer | null = null;
   private webSockets = new Set<Duplex>();
+  private perfTrace?: ReturnType<typeof startPerfTrace>;
   private debugSampler: DebugSamplerHandle | null = null;
   private refusalRecorder: RefusalRecorder | null = null;
 
@@ -161,6 +163,10 @@ class Server {
       }
     }
 
+    if (effectiveOpts.perfRunId) {
+      this.perfTrace = startPerfTrace(effectiveOpts.perfRunId);
+      app.post('/graphql', this.perfTrace.middleware);
+    }
     app.use(poweredBy('constructive'));
     app.use(cookieParser());
     app.use(parseDomains() as RequestHandler);
@@ -428,6 +434,7 @@ class Server {
       for (const socket of this.webSockets) socket.destroy();
       await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
     }
+    this.perfTrace?.stop();
     await closeDebugDatabasePools();
     if (closeCaches) {
       await Server.closeCaches({ closePools: true });

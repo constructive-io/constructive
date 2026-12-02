@@ -43,6 +43,7 @@ export const getEnvOptions = (
     constructiveGraphqlDefaults,
     // Only merge graphql-related keys from config (if present)
     {
+      ...(configOptions.perfRunId !== undefined && { perfRunId: configOptions.perfRunId }),
       ...(configOptions.graphile && { graphile: configOptions.graphile }),
       ...(configOptions.features && { features: configOptions.features }),
       ...(configOptions.api && { api: configOptions.api }),
@@ -63,6 +64,10 @@ export const getEnvOptions = (
   const buildLimits = normalizeGraphileBuildLimits(options.graphile?.buildLimits);
   if (buildLimits !== undefined && options.graphile) {
     options.graphile = { ...options.graphile, buildLimits };
+  }
+  if (options.perfRunId !== undefined &&
+      (typeof options.perfRunId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(options.perfRunId))) {
+    throw new Error('perfRunId must contain 1–64 letters, digits, underscores or hyphens');
   }
   return options;
 };
