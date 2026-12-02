@@ -190,8 +190,8 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [createTemplateTool.name, targeting((_params, cwd) => ownedProjectReady(cwd), accountTarget)],
   [updateTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
   [deleteTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
-  [addRecordsTool.name, targeting(addRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
-  [updateRecordsTool.name, targeting(updateRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
+  [addRecordsTool.name, targeting(addRecordsReady, (ready) => databaseTarget(ready.context, ready))],
+  [updateRecordsTool.name, targeting(updateRecordsReady, (ready) => databaseTarget(ready.context, ready))],
   [
     deleteRecordsTool.name,
     async (params, cwd) => {

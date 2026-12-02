@@ -1,3 +1,4 @@
+import { format, getDefinition } from '@constructive-io/errors';
 import { createFetch } from '@constructive-io/fetch';
 
 /** The request never got an HTTP answer: refused, reset, no such host, a TLS failure. */
@@ -64,26 +65,57 @@ export function isNetworkError(err: unknown): boolean {
   return err instanceof BackendUnreachableError || err instanceof AuthTimeoutError;
 }
 
+type CodedError = { code: string; context: Record<string, string | number | boolean | null> };
+
 /**
- * The `extensions.code` of every GraphQL error in a failed call, wherever the
- * client nested it. Message text is never read: the server may put backend
- * internals in it.
+ * The `extensions.code` and `extensions.context` of every GraphQL error in a failed call, wherever the client nested
+ * it. Message text is never read: the server may put backend internals in it.
  */
-export function errorCodes(err: unknown): string[] {
-  const codes: string[] = [];
+function codedErrors(err: unknown): CodedError[] {
+  const found: CodedError[] = [];
   const visited = new Set<object>();
   const visit = (value: unknown): void => {
     if (!value || typeof value !== 'object' || visited.has(value)) return;
     visited.add(value);
     const record = value as Record<string, unknown>;
-    const code = (record.extensions as { code?: unknown } | undefined)?.code;
-    if (typeof code === 'string') codes.push(code);
+    const extensions = record.extensions as { code?: unknown; context?: unknown } | undefined;
+    if (typeof extensions?.code === 'string') {
+      const context = extensions.context && typeof extensions.context === 'object' ? (extensions.context as CodedError['context']) : {};
+      found.push({ code: extensions.code, context });
+    }
     if (Array.isArray(record.errors)) record.errors.forEach(visit);
     for (const key of ['cause', 'response', 'result', 'payload', 'data']) visit(record[key]);
   };
   visit(err);
-  return [...new Set(codes)];
+  return found;
 }
+
+export function errorCodes(err: unknown): string[] {
+  return [...new Set(codedErrors(err).map(({ code }) => code))];
+}
+
+/** What the backend refused with, by its error registry: the HTTP status the code stands for, and its public words. */
+export interface PublicRefusal {
+  code: string;
+  status: number;
+  words: string;
+}
+
+/**
+ * The first code of a failed call that the backend's error registry (`@constructive-io/errors`) marks public, with
+ * its words: they ship in that package, written for the person who sees them, so a CLI may show them. An internal or
+ * unregistered code is no refusal: the backend failed, and only its logs say why.
+ */
+export function publicRefusal(err: unknown): PublicRefusal | undefined {
+  for (const { code, context } of codedErrors(err)) {
+    const definition = getDefinition(code);
+    if (definition?.class === 'public') return { code, status: definition.http, words: format(code, context) };
+  }
+  return undefined;
+}
+
+/** A public refusal that says the backend could not answer now (a timeout, a service that is down). */
+export const isUnavailable = ({ status }: PublicRefusal): boolean => status === 0 || status === 408 || status >= 500;
 
 /** A failed auth call in our own words: why no answer came, else the server's codes, never its message text. */
 export function describeAuthError(err: unknown): string {
@@ -144,23 +176,18 @@ export class SignInError extends Error {
   }
 }
 
-/** Codes the auth plane raises to refuse a sign-in that is otherwise well formed. */
-const REFUSAL_CODES = new Set([
-  'ACCOUNT_LOCKED_EXCEED_ATTEMPTS',
-  'TOO_MANY_REQUESTS',
-  'PASSWORD_SIGN_IN_DISABLED',
-  'AUTH_METHOD_NOT_ALLOWED',
-  'IDENTIFIER_UNVERIFIED_AMBIGUOUS',
-  'CSRF_TOKEN_REQUIRED',
-  'INVALID_CSRF_TOKEN',
-  'INVALID_MFA_CHALLENGE',
-  'MFA_CHALLENGE_EXPIRED'
-]);
+/** The kind of a sign-in the registry's HTTP status of a public code refuses. */
+function signInKind(refusal: PublicRefusal): SignInErrorKind {
+  if (isUnavailable(refusal)) return 'server-error';
+  if (refusal.status === 401) return 'invalid-credentials';
+  if (refusal.status === 400 || refusal.status === 413 || refusal.status === 415) return 'invalid-input';
+  return 'refused';
+}
 
 /**
  * The sign-in request failed before the server said who the user is. Classified
- * by facts only: no answer, the HTTP status (`status`), then `extensions.code`;
- * never by message text.
+ * by facts only: no answer, the HTTP status (`status`), then `extensions.code`
+ * by the backend's error registry; never by message text.
  */
 export function signInFailure(err: unknown, endpoint: string, status: number | undefined): SignInError {
   if (isNetworkError(err)) return new SignInError('backend-unreachable', describeAuthError(err));
@@ -169,8 +196,8 @@ export function signInFailure(err: unknown, endpoint: string, status: number | u
   if (status !== undefined && (status < 200 || status >= 300)) {
     return new SignInError('server-error', `The server at ${endpoint} answered the sign-in with HTTP ${status}. Retry later, or check the backend logs.`, `HTTP_${status}`);
   }
-  const refusal = errorCodes(err).find((code) => REFUSAL_CODES.has(code));
-  if (refusal) return new SignInError('refused', `The server at ${endpoint} refused the sign-in (${refusal}). Wait, then retry, or sign in through the app.`, refusal);
+  const refusal = publicRefusal(err);
+  if (refusal) return new SignInError(signInKind(refusal), `The server at ${endpoint} refused the sign-in. ${refusal.words}`, refusal.code);
   const code = errorCodes(err)[0];
   return new SignInError('server-error', `The server at ${endpoint} failed to answer the sign-in (${describeAuthError(err)}). Retry later, or check the backend logs.`, code);
 }

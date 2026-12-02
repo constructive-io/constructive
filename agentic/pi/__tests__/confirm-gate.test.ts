@@ -57,7 +57,7 @@ describe('confirm gate pi adapter', () => {
     expect(confirms).toEqual([
       [
         'Delete table t',
-        'database  shop (db-1)\nbackend   http://api.localhost:3000/graphql\nas        user user-1\n\n- t  the table and all its rows\n! This cannot be undone.',
+        '  - t  the table and all its rows\n  ! This cannot be undone.\n\n  Database shop (db-1) at http://api.localhost:3000/graphql, as user user-1',
       ],
     ]);
     expect(result).toMatchObject({ block: true });

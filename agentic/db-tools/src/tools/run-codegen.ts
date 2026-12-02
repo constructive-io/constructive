@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { type HarnessTool, type HarnessToolResult, strictObject, type ToolFailure } from '@agentic-kit/harness';
+import { type HarnessTool, type HarnessToolResult, plural, strictObject, type ToolFailure } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import {
@@ -369,14 +369,14 @@ export function createRunCodegenTool(
         return fail(
           {
             code: 'failed',
-            message: `Codegen ran, but no app submodules (hooks/orm/types) were generated — the database may have no entity tables yet. Normalized ${barrelsRewritten} barrel file(s).`,
+            message: `Codegen ran, but no app submodules (hooks/orm/types) were generated — the database may have no entity tables yet. Normalized ${plural(barrelsRewritten, 'barrel file')}.`,
             hint: 'Create tables first, then generate the SDK again.',
           },
           { barrelsRewritten, generatedSubmodules, ...stepDetails() },
         );
       }
 
-      const message = `Codegen complete. Generated app submodules: ${generatedSubmodules.join(', ')}. Normalized ${barrelsRewritten} barrel file(s).`;
+      const message = `Codegen complete. Generated app submodules: ${generatedSubmodules.join(', ')}. Normalized ${plural(barrelsRewritten, 'barrel file')}.`;
       return {
         content: [{ type: 'text', text: message }],
         details: {

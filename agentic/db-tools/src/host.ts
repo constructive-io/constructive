@@ -46,6 +46,7 @@ export function noBackendReason(hint?: string): string {
 export type ActiveDataToken = {
   token: string;
   userId?: string;
+  email?: string;
   expiresAt: number;
   origin?: string;
 };
@@ -66,6 +67,7 @@ export type PreviewToken = {
   accessToken: string;
   accessTokenExpiresAt?: string;
   userId?: string;
+  email?: string;
 };
 
 /**

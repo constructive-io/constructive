@@ -66,8 +66,8 @@ export function jsonSchemaOf(schema: z.ZodType, io: 'input' | 'output'): JSONSch
 }
 
 export const LAYER_INPUT = z.object({
-  json: z.boolean().optional().describe('Same as --format json'),
-  format: z.enum(['text', 'json']).optional().describe('Default: text on a terminal, json otherwise'),
+  json: z.boolean().optional().describe('Print one JSON document, and never prompt (same as --format json)'),
+  format: z.enum(['text', 'json']).optional().describe('Default: text'),
   fields: z.string().optional().describe('Keep only these paths of data, for example id,owner.name'),
   input: z.string().optional().describe('The whole input: JSON, @file.json, or - for stdin'),
   dry_run: z.boolean().optional().describe('Show the plan; change nothing'),
@@ -75,6 +75,7 @@ export const LAYER_INPUT = z.object({
   approve: z.string().optional().describe('Apply only the plan with this id, from --dry-run or exit 3'),
   no_input: z.boolean().optional().describe('Never prompt'),
   tty: z.boolean().optional().describe('false: never prompt'),
+  color: z.boolean().optional().describe('false (--no-color): prompts without styles'),
   schema: z.boolean().optional().describe("Print the command's JSON Schema"),
   llms: z.boolean().optional().describe('Print the command index for agents (with --json, the manifest)'),
   cwd: z.string().optional().meta({ description: 'Run as if in this directory', 'x-carry': true }),
@@ -85,7 +86,7 @@ export const LAYER_INPUT = z.object({
 export const LAYER_FLAGS: JSONSchema = jsonSchemaOf(LAYER_INPUT, 'input');
 
 export interface LayerFlags {
-  /** Set only by --json or --format; the caller picks the default from the terminal. */
+  /** Set only by --json or --format: the format is text otherwise, whatever the terminals are. */
   format?: 'text' | 'json';
   fields?: string[];
   input?: string;
@@ -94,6 +95,8 @@ export interface LayerFlags {
   approve?: string;
   noInput: boolean;
   tty: boolean;
+  /** Set only by --color or --no-color. */
+  color?: boolean;
   schema: boolean;
   llms: boolean;
   cwd?: string;
@@ -109,6 +112,9 @@ export function layerError(init: CliErrorInit<CommandErrorCode>): CliError<Comma
   builtByLayer.add(error);
   return error;
 }
+
+/** The person stopped the command: Ctrl-C or the end of the input at a prompt, or a no to a plan. Exit 130. */
+export const canceled = (): CliError<CommandErrorCode> => layerError({ code: 'cancelled', message: 'Canceled. Nothing changed.', exitCode: ExitCode.interrupted });
 
 export const isLayerError = (error: unknown): error is CliError<CommandErrorCode> =>
   typeof error === 'object' && error !== null && builtByLayer.has(error);
@@ -479,6 +485,7 @@ export function readLayerFlags(tokens: Token[], cwd: string, lenient = false): L
     approve: values.approve as string | undefined,
     noInput: values.no_input === true,
     tty: values.tty !== false,
+    color: values.color as boolean | undefined,
     schema: values.schema === true,
     llms: values.llms === true,
     cwd: values.cwd as string | undefined,
@@ -948,8 +955,9 @@ export function inputWords(positionals: readonly string[], table: FlagTable, inp
   return words;
 }
 
+/** A prompt is named by its flag, as help and errors name it. */
 function questionFor(def: FlagDef, cwd: string): Question {
-  const base = { name: def.property, message: def.schema.description ?? def.property, required: true };
+  const base = { name: def.flag, message: def.schema.description ?? def.property, required: true };
   switch (def.kind.kind) {
   case 'enum':
     return { ...base, type: 'list', options: def.kind.values.map((value) => ({ name: String(value), value })) };
@@ -975,7 +983,7 @@ export async function askFor(missing: FlagDef[], prompter: Inquirerer, cwd: stri
   const answers = await prompter.prompt<Record<string, unknown>>({}, missing.map((def) => questionFor(def, cwd)));
   const values: Record<string, unknown> = {};
   for (const def of missing) {
-    const answer = own(answers, def.property);
+    const answer = own(answers, def.flag);
     values[def.property] = typeof answer === 'string' ? coerceFlag(def, [answer], `--${def.flag}`, cwd) : answer;
   }
   return values;

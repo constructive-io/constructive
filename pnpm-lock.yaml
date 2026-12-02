@@ -205,6 +205,9 @@ importers:
       inquirerer:
         specifier: ^4.10.1
         version: 4.10.1
+      yanse:
+        specifier: 0.2.4
+        version: 0.2.4
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -446,6 +449,9 @@ importers:
       '@agentic-kit/db-tools':
         specifier: workspace:^
         version: link:../db-tools/dist
+      '@constructive-io/errors':
+        specifier: workspace:^
+        version: link:../../packages/errors/dist
       '@constructive-io/fetch':
         specifier: ^1.2.0
         version: 1.2.0

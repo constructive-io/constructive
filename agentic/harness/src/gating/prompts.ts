@@ -1,3 +1,4 @@
+import { plural } from '../tools/tool';
 import type { ConfirmPreview, ConfirmPreviewField, ConfirmPreviewTable, ConfirmPrompt, PlanTableAccess, PlanTarget } from './preview';
 import { databaseWords, newTableFieldLines, planAccessLines, rowLines } from './preview';
 
@@ -38,7 +39,6 @@ function previewField(raw: Record<string, unknown>): ConfirmPreviewField {
 const policyType = (policy: Record<string, unknown>, key: string): string | null =>
   typeof policy[key] === 'string' ? (policy[key] as string) : null;
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const under = (lines: string[]): string[] => lines.map((line) => (line ? `    ${line}` : line));
 const tableLabel = (table: string, schema?: string) => schema ? `${table} (schema ${schema})` : table;
@@ -328,7 +328,7 @@ function describeCall(
     return {
       title: tables.length === 1 ? `Delete ${count} from ${tables[0].tableName}` : `Delete ${count} from ${plural(tables.length, 'table')}`,
       message: [
-        ...tables.map((table) => `- ${plural(table.count, 'row')} from ${table.tableName}`),
+        ...tables.flatMap((table) => [`- ${plural(table.count, 'row')} from ${table.tableName}`, ...under(table.rows.length ? rowLines(table.rows, table.count) : [])]),
         ...effects.map((effect) => `! ${effect}`),
         UNDONE,
       ].join('\n'),

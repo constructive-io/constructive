@@ -59,15 +59,15 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['update_template', { templateName: 'CRM', patch: { description: 'Contacts' } }, 'write'],
   ['delete_template', { templateName: 'CRM' }, 'destructive'],
   ['add_records', { table_name: 'posts', records: [{ title: 'Hello' }] }, 'write'],
-  ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'write'],
-  ['delete_records', { tables: [{ table_name: 'posts', sample: true }] }, 'write'],
+  ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'destructive'],
+  ['delete_records', { tables: [{ table_name: 'posts', sample: true }] }, 'destructive'],
   ['list_entity_types', {}, 'read'],
   ['create_entity_type', { name: 'team' }, 'write'],
   ['delete_entity_type', { entity_type_id: UUID }, 'destructive'],
   ['create_api_key', { key_name: 'deploy bot' }, 'write'],
   ['run_codegen', {}, 'write'],
   ['explain_access', { table_name: 'posts' }, 'read'],
-  ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'write'],
+  ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'destructive'],
   ['describe_policy_type', { type: 'AuthzMemberOwner' }, 'read'],
 ];
 

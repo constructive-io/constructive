@@ -1,3 +1,4 @@
+import { allCodes, getDefinition } from '@constructive-io/errors';
 import { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -7,7 +8,7 @@ import * as path from 'path';
 
 import { loadSession, openStore, saveSession, storeDirs } from '../src/account-store';
 import { loadSignInChallenge, saveSignInChallenge, signIn, type SignInChallenge, signOut, verifySession } from '../src/auth';
-import { SignInError } from '../src/auth-error';
+import { SignInError, signInFailure } from '../src/auth-error';
 import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, removeBackend, selectBackend } from '../src/backend-store';
 import { resolveSession } from '../src/session';
 
@@ -207,6 +208,7 @@ describe('signIn', () => {
     ['no record (wrong email or password)', { data: { signIn: { result: null } } }, 'invalid-credentials'],
     ['an empty record', { data: { signIn: { result: { userId: null, accessToken: null, mfaRequired: false } } } }, 'invalid-credentials'],
     ['a locked account', failure('ACCOUNT_LOCKED_EXCEED_ATTEMPTS'), 'refused'],
+    ['an email that is not verified', failure('EMAIL_NOT_VERIFIED'), 'refused'],
     ['an HTTP 502', { status: 502 }, 'server-error'],
     ['an HTTP 429', { status: 429 }, 'refused'],
     ['a refusal named only in the message text', { errors: [{ message: 'ACCOUNT_LOCKED_EXCEED_ATTEMPTS' }] }, 'server-error'],
@@ -293,6 +295,24 @@ describe('a context that holds a session of another backend', () => {
     } finally {
       await other.stop();
     }
+  });
+});
+
+describe('a code of the backend error registry, as the answer to a sign-in', () => {
+  const endpoint = 'http://auth.example.test/graphql';
+  const defined = allCodes().map((code) => ({ code, ...getDefinition(code) }));
+  const refusals = defined.filter((def) => def.class === 'public' && def.http >= 400 && def.http < 500 && def.http !== 408);
+
+  it.each(refusals.map((def) => [def.code, def.http]))('%s (HTTP %i) is a refusal in the registry\'s words, with the code only beside them', (code) => {
+    const error = signInFailure(failure(code), endpoint, 200);
+    expect(error.kind).not.toBe('server-error');
+    expect(error.message).not.toContain(code);
+    expect(error.message).not.toContain('backend logs');
+    expect(error.code).toBe(code);
+  });
+
+  it.each(defined.filter((def) => def.class === 'internal').map((def) => [def.code]))('%s is a failure of the backend', (code) => {
+    expect(signInFailure(failure(code), endpoint, 200).kind).toBe('server-error');
   });
 });
 

@@ -31,6 +31,7 @@
   "dependencies": {
     "@agentic-kit/harness": "workspace:^",
     "inquirerer": "^4.10.1",
+    "yanse": "0.2.4",
     "zod": "^4.4.3"
   },
   "keywords": [

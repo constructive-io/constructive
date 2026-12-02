@@ -36,20 +36,30 @@ function capture(onWrite?: (text: string) => void): Captured {
 }
 
 interface RunOptions {
-  /** stdin and stdout are terminals. */
-  tty?: boolean;
+  /** true: stdin, stdout and stderr are terminals; or the streams that are. */
+  tty?: boolean | { stdin?: boolean; stdout?: boolean; stderr?: boolean };
   /** Text piped into stdin; without it stdin stays open and silent. */
   stdin?: string;
   env?: NodeJS.ProcessEnv;
   /** In order: when stderr contains the first string, type the second into stdin. */
   answers?: Array<[string, string]>;
+  /** The argv as given: no --json is added for a run with no terminal. */
+  raw?: boolean;
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'agentic-command-'));
 writeFileSync(join(dir, 'columns.json'), JSON.stringify([{ name: 'id' }]));
 writeFileSync(join(dir, 'input.json'), JSON.stringify({ table_name: 'from-file', rowCount: 4 }));
 
-async function exec(cli: ReturnType<typeof createCli>, argv: string[], options: RunOptions = {}) {
+/** A run with no terminal is a program's: unless the test picks a format, it asks for JSON, as a program does. */
+function programArgv(argv: string[], options: RunOptions): string[] {
+  if (options.tty || options.raw || argv.some((word) => word === '--json' || word === '--format' || word.startsWith('--format='))) return argv;
+  const end = argv.indexOf('--');
+  return end === -1 ? [...argv, '--json'] : [...argv.slice(0, end), '--json', ...argv.slice(end)];
+}
+
+async function exec(cli: ReturnType<typeof createCli>, given: string[], options: RunOptions = {}) {
+  const argv = programArgv(given, options);
   const stdin = new PassThrough();
   const stdout = capture();
   const answers = [...(options.answers ?? [])];
@@ -59,10 +69,10 @@ async function exec(cli: ReturnType<typeof createCli>, argv: string[], options: 
       setImmediate(() => stdin.write(keys));
     }
   });
-  if (options.tty) {
-    Object.assign(stdin, { isTTY: true });
-    Object.assign(stdout.stream, { isTTY: true });
-  }
+  const tty = options.tty === true ? { stdin: true, stdout: true, stderr: true } : options.tty || {};
+  if (tty.stdin) Object.assign(stdin, { isTTY: true });
+  if (tty.stdout) Object.assign(stdout.stream, { isTTY: true });
+  if (tty.stderr) Object.assign(stderr.stream, { isTTY: true });
   if (options.stdin !== undefined) stdin.end(options.stdin);
   const code = await cli.run(argv, { stdin, stdout: stdout.stream, stderr: stderr.stream, env: options.env ?? {}, cwd: dir });
   return { code, stdout: stdout.text(), stderr: stderr.text(), json: () => JSON.parse(stdout.text()) };
@@ -131,6 +141,7 @@ const cli = createCli({
     context: z.string().default('local').meta({ description: 'Backend to use', 'x-carry': true }),
     as: z.string().optional().meta({ description: 'Act as this agent', 'x-carry': true })
   }),
+  actsForAgent: (globals) => globals.as !== undefined,
   notes: ['Pass --json for machine output.'],
   commands: [
     tableAdd,
@@ -228,7 +239,7 @@ const cli = createCli({
       },
       apply: (input: Record<string, unknown>, _planned, ctx: CommandContext) => {
         if (input.fail) throw new Error(`vault failed: ${JSON.stringify(input)}`);
-        return { data: { stored: true }, next: [ctx.next(['vault', String(input.label)], 'Store it again')] };
+        return { data: { stored: true }, id: `vault-${input.label}`, next: [ctx.next(['vault', String(input.label)], 'Store it again')] };
       }
     },
     {
@@ -510,7 +521,7 @@ describe('--input', () => {
 
 describe('missing input', () => {
   it.each([
-    [{ tty: false }, [], 'stdin is not a terminal'],
+    [{ tty: false }, [], 'the JSON format (--json)'],
     [{ tty: true, env: { CI: '1' } }, [], 'CI'],
     [{ tty: true }, ['--no-input'], '--no-input'],
     [{ tty: true }, ['--tty', 'false'], '--tty false'],
@@ -526,13 +537,13 @@ describe('missing input', () => {
   });
 
   it('prompts with a text prompt when interactive', async () => {
-    const result = await exec(cli, ['table', 'add', '--json'], { tty: true, answers: [['Name of the table', 'users\n']] });
+    const result = await exec(cli, ['table', 'add'], { tty: true, answers: [['Name of the table', 'users\n']] });
     expect(result.code).toBe(0);
     expect(lastInput().table_name).toBe('users');
   });
 
   it('prompts with a list for an enum and a confirm for a boolean', async () => {
-    const result = await exec(cli, ['setup', '--json'], {
+    const result = await exec(cli, ['setup'], {
       tty: true,
       answers: [['audit', '\u001b[B'], ['> audit', '\r'], ['Continue?', 'y\n']]
     });
@@ -551,12 +562,6 @@ describe('output', () => {
       meta: { command: 'status', next: [{ command: 'demo table list', argv: ['demo', 'table', 'list'], why: 'See the tables' }], warnings: ['Low disk'] }
     });
     expect(result.stderr).toBe('');
-  });
-
-  it('prints the text, a Next block on stdout and warnings on stderr in text mode', async () => {
-    const result = await exec(cli, ['status'], { tty: true });
-    expect(result.stdout).toBe('All good\nNext:\n  demo table list  # See the tables\n');
-    expect(result.stderr).toBe('Warning: Low disk\n');
   });
 
   it('renders data with the default renderer when the command gives no text', async () => {
@@ -598,7 +603,7 @@ describe('output', () => {
   });
 
   it.each([
-    [['deny'], ExitCode.signInRequired, { code: 'signed-out', message: 'You are signed out.', hint: 'Run demo login.', retryable: false }],
+    [['deny'], ExitCode.signInRequired, { code: 'signed-out', message: 'You are signed out.', hint: 'Run demo login.', retryable: false, userActionRequired: true }],
     [['boom'], ExitCode.failure, { code: 'failed', message: 'kaput', hint: 'Rerun with DEBUG=1 to see the stack trace.' }]
   ])('%j prints one error envelope with exit %i', async (argv, code, error) => {
     const result = await exec(cli, [...argv, '--json']);
@@ -664,7 +669,7 @@ describe('help, --schema and --llms', () => {
   });
 
   it('prints a Markdown index with --llms', async () => {
-    const result = await exec(cli, ['--llms']);
+    const result = await exec(cli, ['--llms'], { raw: true });
     expect(result.stdout).toContain('# demo\n');
     expect(result.stdout).toContain('- `demo table add <table-name>` (read): Add a table\n');
     expect(result.stdout).toContain('- `demo deploy <target>` (destructive): Deploy a target\n');
@@ -740,7 +745,7 @@ describe('help topics and the help command', () => {
     expect(root).toContain('Run "demo help <topic>" to read one.');
     expect(root).toMatch(/\n {2}help +Show the help of a command or topic\n/);
     expect((await exec(guide, ['help', '--help'])).stdout).toContain('demo help [name...] [flags]');
-    const llms = (await exec(guide, ['--llms'])).stdout;
+    const llms = (await exec(guide, ['--llms'], { raw: true })).stdout;
     expect(llms).toContain('## Help topics\n\n');
     expect(llms).toContain('- `demo help output`: What a command prints\n');
     expect(guide.manifest().topics).toEqual(topics);
@@ -791,7 +796,7 @@ describe('ctx.invocation', () => {
     [['table', 'add', '--input', '{ "table_name": "t" }', '--json'], `demo table add --input '{ "table_name": "t" }' --json`],
     [['server', 'extra', '--port', '5555'], 'demo server extra --port 5555']
   ])('%j is %s', async (argv, invocation) => {
-    const result = await exec(cli, argv);
+    const result = await exec(cli, argv, { raw: true });
     expect(result.code).toBe(0);
     expect(seen[seen.length - 1].ctx.invocation).toBe(invocation);
   });
@@ -811,7 +816,7 @@ describe('passthrough commands', () => {
     [['server', '--context', 'a', '--context', 'b'], { _: [], context: ['a', 'b'] }],
     [['server', '--dry-run'], { _: [], 'dry-run': true }]
   ])('%j is not validated by the layer, and has no plan', async (argv, input) => {
-    const result = await exec(cli, argv);
+    const result = await exec(cli, argv, { raw: true });
     expect(result.code).toBe(0);
     expect(lastInput()).toEqual(input);
   });
@@ -849,7 +854,7 @@ describe('a CliError from a second copy of the package', () => {
     });
     const result = await exec(copy, ['go', '--json']);
     expect(result.code).toBe(ExitCode.approvalRequired);
-    expect(result.json()).toEqual({ ok: false, error: { code: 'approval-required', message: 'needs approval' }, meta: { command: 'go', next: [{ command: 'x go --yes', argv: ['x', 'go', '--yes'], why: 'Approve' }] } });
+    expect(result.json()).toEqual({ ok: false, error: { code: 'approval-required', message: 'needs approval', userActionRequired: true }, meta: { command: 'go', next: [{ command: 'x go --yes', argv: ['x', 'go', '--yes'], why: 'Approve' }] } });
   });
 });
 
@@ -893,9 +898,9 @@ describe('schemas without one plain type', () => {
 
 describe('layer prompts', () => {
   it.each([
-    ['a text prompt', ['table', 'add', '--json'], { tty: true, answers: [['Name of the table', 'users\n']] }, 0],
-    ['a list and a confirm', ['setup', '--json'], { tty: true, answers: [['audit', '\u001b[B'], ['> audit', '\r'], ['Continue?', 'y\n']] }, 0],
-    ['the approval of a change', ['deploy', 'web', '--json'], { tty: true, answers: [['Apply?', 'y\n']] }, 0],
+    ['a text prompt', ['table', 'add'], { tty: true, answers: [['Name of the table', 'users\n']] }, 0],
+    ['a list and a confirm', ['setup'], { tty: true, answers: [['audit', '\u001b[B'], ['> audit', '\r'], ['Continue?', 'y\n']] }, 0],
+    ['the approval of a change', ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] }, 0],
     ['ctx.prompter without a terminal', ['ask', '--json'], {}, ExitCode.failure]
   ] as Array<[string, string[], RunOptions, number]>)('never reset the terminal: %s', async (_name, argv, options, code) => {
     const result = await exec(cli, argv, options);
@@ -1143,7 +1148,7 @@ describe('a command that serves a protocol', () => {
     const text = await exec(cli, ['serve'], { tty: true });
     expect(text.code).toBe(0);
     expect(text.stdout).toBe('PROTOCOL\n');
-    expect(text.stderr).toContain('closed  yes\nNext:\n  demo status  # Check\n');
+    expect(text.stderr).toContain('closed  yes\nWarning: closed\nNext:\n  demo status  # Check\n');
   });
 });
 
@@ -1180,7 +1185,7 @@ describe('-y, the short form of --yes', () => {
     expect((await exec(cli, ['--help'])).stdout).toMatch(/-y, --yes +Approve the plan without a prompt/);
     expect((await exec(cli, ['--help'])).stdout).toMatch(/-h, --help +Show help/);
     expect((await exec(cli, ['--llms', '--json'])).json().globals.properties.yes['x-short']).toBe('y');
-    expect((await exec(cli, ['--llms'])).stdout).toContain('`-y` is `--yes`');
+    expect((await exec(cli, ['--llms'], { raw: true })).stdout).toContain('`-y` is `--yes`');
   });
 
   it.each([
@@ -1255,7 +1260,7 @@ describe('ctx.followUp', () => {
     [['--json', 'pair', 'one'], [['--yes'], { command: 'table add' }], 'demo --json table add one --yes'],
     [['pair', 'pair', '--json'], [[], { command: 'table add' }], 'demo table add pair --json']
   ])('%j with %j is %s', async (argv, args, command) => {
-    expect((await exec(cli, argv)).code).toBe(0);
+    expect((await exec(cli, argv, { raw: true })).code).toBe(0);
     const [flags, options] = args as [string[], { drop?: string[]; command?: string }?];
     const step = seen[seen.length - 1].ctx.followUp(flags, { why: 'Apply it', ...options });
     expect(step).toEqual({ command, argv: command.split(' '), why: 'Apply it' });
@@ -1272,7 +1277,7 @@ describe('ctx.followUp', () => {
 
 describe('the approval of a change', () => {
   const PLAN = planOf('web');
-  const rerun = (planId: string) => ({ command: `demo deploy web --json --approve ${planId}`, argv: ['demo', 'deploy', 'web', '--json', '--approve', planId], why: 'Apply after approval' });
+  const rerun = (planId: string) => ({ command: `demo deploy web --json --approve ${planId}`, argv: ['demo', 'deploy', 'web', '--json', '--approve', planId], why: 'Apply the plan', when: 'Only after a person approves this plan' });
 
   it('stops before the change with exit 3, the plan and its --approve step, when there is no terminal', async () => {
     const result = await exec(cli, ['deploy', 'web', '--json']);
@@ -1282,8 +1287,9 @@ describe('the approval of a change', () => {
       ok: false,
       error: {
         code: 'approval-required',
-        message: 'Nothing changed. The plan needs approval, and there is no terminal to ask.',
+        message: "Nothing changed. The plan needs a person's approval, and no prompt can ask: the JSON format (--json) was asked for.",
         hint: 'Show the plan to the person, then run the --approve step.',
+        userActionRequired: true,
         details: { plan: PLAN, planId }
       },
       meta: { command: 'deploy', next: [rerun(planId)] }
@@ -1294,7 +1300,7 @@ describe('the approval of a change', () => {
   it('prints the plan above the error in text format', async () => {
     const result = await exec(cli, ['deploy', 'web', '--format', 'text']);
     expect(result.code).toBe(ExitCode.approvalRequired);
-    expect(result.stderr).toMatch(/directory {2}[\s\S]*Change web\.\n\nError \(approval-required\)/);
+    expect(result.stderr).toMatch(/^Change web\?\n {2}Change web\.\n\n {2}In \S+\n\nError \(approval-required\)/);
     expect(applied).toEqual([]);
   });
 
@@ -1308,14 +1314,14 @@ describe('the approval of a change', () => {
   });
 
   it('adds the flags its plan needs to the exit-3 step and the dry-run step when there is no terminal, and only then', async () => {
-    const step = (command: string) => ({ command, argv: command.split(' '), why: 'Apply after approval' });
+    const step = (command: string) => ({ command, argv: command.split(' '), why: 'Apply the plan', when: 'Only after a person approves this plan' });
     const stopped = (await exec(cli, ['deploy', 'keyed', '--json'])).json();
     const id = stopped.error.details.planId;
     expect(stopped.meta.next).toEqual([step(`demo deploy keyed --json --from-stdin --approve ${id}`)]);
     expect((await exec(cli, ['deploy', 'keyed', '--dry-run', '--json'])).json().meta.next).toEqual([step(`demo deploy keyed --json --from-stdin --approve ${id}`)]);
     const given = (await exec(cli, ['deploy', 'keyed', '--from-stdin', '--dry-run', '--json'])).json();
     expect(given.meta.next).toEqual([step(`demo deploy keyed --from-stdin --json --approve ${given.data.planId}`)]);
-    expect((await exec(cli, ['deploy', 'keyed', '--dry-run', '--json'], { tty: true })).json().meta.next).toEqual([step(`demo deploy keyed --json --approve ${id}`)]);
+    expect((await exec(cli, ['deploy', 'keyed', '--dry-run'], { tty: true })).stderr).toContain(`demo deploy keyed --approve ${id}  #`);
     expect(applied).toEqual([]);
   });
 
@@ -1336,7 +1342,7 @@ describe('the approval of a change', () => {
       const stopped = (await exec(cli, ['deploy', 'web', '--json'])).json();
       const { planId } = stopped.error.details;
       expect(planId).toMatch(/^[0-9a-f]{12}$/);
-      const next = { command: `demo deploy web --json --approve ${planId}`, argv: ['demo', 'deploy', 'web', '--json', '--approve', planId], why: 'Apply after approval' };
+      const next = { command: `demo deploy web --json --approve ${planId}`, argv: ['demo', 'deploy', 'web', '--json', '--approve', planId], why: 'Apply the plan', when: 'Only after a person approves this plan' };
       expect(stopped.meta.next).toEqual([next]);
       const dry = (await exec(cli, ['deploy', 'web', '--dry-run', '--json'])).json();
       expect(dry.data).toEqual({ applied: false, plan: PLAN, planId });
@@ -1430,17 +1436,10 @@ describe('the approval of a change', () => {
   });
 
   it('shows the plan on a terminal and applies it when the person says yes', async () => {
-    const result = await exec(cli, ['deploy', 'web', '--json'], { tty: true, answers: [['Apply?', 'y\n']] });
+    const result = await exec(cli, ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] });
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('Change web.');
     expect(applied).toEqual(['web']);
-  });
-
-  it('fails with cancelled, exit 1, when the person declines', async () => {
-    const result = await exec(cli, ['deploy', 'web', '--json'], { tty: true, answers: [['Apply?', 'n\n']] });
-    expect(result.code).toBe(ExitCode.failure);
-    expect(result.json().error).toEqual({ code: 'cancelled', message: 'Not approved. Nothing changed.' });
-    expect(applied).toEqual([]);
   });
 
   it('labels a change by its effect alone in --schema, the manifest and help', async () => {
@@ -1691,7 +1690,7 @@ describe('the redesign: explicit rules where the run decides', () => {
 
   it('names a server among the commands that print their own output in --llms', async () => {
     const serve = { name: 'serve', summary: 'Speak a protocol on stdout', effect: 'write', stdout: 'reserved', serve: async () => ({ data: {} }) } as CommandDefinition;
-    const result = await exec(createCli({ name: 'demo', version: '1.0.0', commands: [serve] }), ['--llms']);
+    const result = await exec(createCli({ name: 'demo', version: '1.0.0', commands: [serve] }), ['--llms'], { raw: true });
     expect(result.stdout).toMatch(/but `demo serve`[^)]*print their own output/);
   });
 
@@ -1763,5 +1762,117 @@ describe('the redesign: explicit rules where the run decides', () => {
     expect(await run).toBe(ExitCode.interrupted);
     await new Promise((settle) => setTimeout(settle, 20));
     expect(ran).toEqual([]);
+  });
+});
+
+describe('the run modes: interaction, format and consent are resolved apart', () => {
+  const STYLE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`);
+
+  it('prints text, not JSON, when stdout is a pipe and the run gives no --json', async () => {
+    const result = await exec(cli, ['status'], { tty: { stdin: true, stderr: true } });
+    expect(result.stdout).toBe('All good\n');
+  });
+
+  it('prints warnings and next steps on stderr, so stdout holds only the answer', async () => {
+    const result = await exec(cli, ['status'], { tty: true });
+    expect(result.stdout).toBe('All good\n');
+    expect(result.stderr).toBe('Warning: Low disk\nNext:\n  demo table list  # See the tables\n');
+  });
+
+  it('writes one line of JSON when stdout is not a terminal, and indented JSON on a terminal', async () => {
+    const piped = await exec(cli, ['status', '--json']);
+    expect(piped.stdout.trimEnd().split('\n')).toHaveLength(1);
+    const shown = await exec(cli, ['status', '--json'], { tty: true });
+    expect(shown.stdout).toContain('\n  "ok": true');
+  });
+
+  it.each([
+    ['--json', ['--json'], {}, '--json'],
+    ['--format json', ['--format', 'json'], {}, '--json'],
+    ['AI_AGENT', [], { AI_AGENT: 'claude' }, 'AI_AGENT'],
+    ['CLAUDECODE', [], { CLAUDECODE: '1' }, 'CLAUDECODE']
+  ])('never prompts on a terminal with %s: missing input exits 2', async (_name, flags, env, reason) => {
+    const result = await exec(cli, ['login', ...flags], { tty: true, env });
+    expect(result.code).toBe(ExitCode.usage);
+    expect(result.stdout + result.stderr).toContain('missing-input');
+    expect(result.stdout + result.stderr).toContain(reason);
+    expect(result.stderr).not.toContain('(--email)');
+  });
+
+  it('prompts on the terminal when only stdout is piped, as in x=$(demo table add)', async () => {
+    const result = await exec(cli, ['table', 'add', '--fields', 'table_name'], { tty: { stdin: true, stderr: true }, answers: [['Name of the table', 'users\n']] });
+    expect(result.code).toBe(0);
+    expect(lastInput().table_name).toBe('users');
+  });
+
+  it('does not prompt when stderr is not a terminal, where the prompt would not show', async () => {
+    const result = await exec(cli, ['login'], { tty: { stdin: true, stdout: true } });
+    expect(result.code).toBe(ExitCode.usage);
+    expect(result.stderr).toContain('stderr is not a terminal');
+  });
+
+  it('names the flag of a prompt in kebab-case, as help and errors do', async () => {
+    const result = await exec(cli, ['table', 'add'], { tty: true, answers: [['Name of the table', 'users\n']] });
+    expect(result.stderr).toContain('(--table-name)');
+    expect(result.stderr).not.toContain('table_name');
+  });
+
+  it('styles a prompt, and leaves the style out with NO_COLOR or --no-color', async () => {
+    const answers: Array<[string, string]> = [['Name of the table', 'users\n']];
+    expect((await exec(cli, ['table', 'add'], { tty: true, answers: [...answers] })).stderr).toMatch(STYLE);
+    expect((await exec(cli, ['table', 'add'], { tty: true, env: { NO_COLOR: '1' }, answers: [...answers] })).stderr).not.toMatch(STYLE);
+    expect((await exec(cli, ['table', 'add', '--no-color'], { tty: true, answers: [...answers] })).stderr).not.toMatch(STYLE);
+  });
+
+  it('cancels with exit 130 and "Canceled." when the input ends at a prompt', async () => {
+    const result = await exec(cli, ['table', 'add'], { tty: true, stdin: '' });
+    expect(result.code).toBe(ExitCode.interrupted);
+    expect(result.stderr).toMatch(/Canceled\. Nothing changed\.\n$/);
+    expect(result.stderr).not.toContain('Error');
+  });
+
+  describe('consent by consequence and by actor', () => {
+    it("applies the person's ordinary write at a terminal at once, and keeps the approval of an agent's and a script's", async () => {
+      const result = await exec(cli, ['vault', 'l'], { tty: true });
+      expect(result.code).toBe(0);
+      expect(result.stderr).not.toContain('(y/n)');
+      expect(result.stderr).toContain('stored');
+      expect(result.stdout).toBe('');
+      const asAgent = await exec(cli, ['vault', 'l', '--as', 'bot'], { tty: true, answers: [['(y/n)', 'y\n']] });
+      expect(asAgent.code).toBe(0);
+      expect(asAgent.stderr).toContain('(y/n)');
+      expect((await exec(cli, ['vault', 'l', '--json'])).code).toBe(ExitCode.approvalRequired);
+      expect((await exec(cli, ['vault', 'l', '--json'], { tty: true, env: { AI_AGENT: 'claude' } })).code).toBe(ExitCode.approvalRequired);
+    });
+
+    it('prints the bare id of the change on a piped stdout, for id=$(demo vault l --yes)', async () => {
+      const result = await exec(cli, ['vault', 'l', '--yes'], { tty: { stdin: true, stderr: true } });
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe('vault-l\n');
+      expect(result.stderr).toContain('stored');
+    });
+
+    it('asks before a destructive change at a terminal, with the action as the question', async () => {
+      const result = await exec(cli, ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] });
+      expect(result.code).toBe(0);
+      expect(result.stderr).toContain('Change web?');
+      expect(result.stderr).not.toContain('Apply?');
+      expect(applied).toEqual(['web']);
+    });
+
+    it('cancels with exit 130 when the person declines', async () => {
+      const result = await exec(cli, ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'n\n']] });
+      expect(result.code).toBe(ExitCode.interrupted);
+      expect(result.stderr).toMatch(/Canceled\. Nothing changed\.\n$/);
+      expect(applied).toEqual([]);
+    });
+
+    it("marks the approval as a person's step, and names why no prompt could ask", async () => {
+      const result = await exec(cli, ['deploy', 'web', '--json'], { tty: true, env: { CI: '1' } });
+      const { error, meta } = result.json();
+      expect(error.userActionRequired).toBe(true);
+      expect(error.message).toContain('the CI environment variable is set');
+      expect(meta.next[0].when).toBe('Only after a person approves this plan');
+    });
   });
 });

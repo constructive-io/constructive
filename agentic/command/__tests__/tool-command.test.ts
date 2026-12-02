@@ -144,6 +144,7 @@ const cli = createCli({
     toolCommand(createTool, {
       name: 'thing create',
       positionals: ['thing_name'],
+      id: (details) => details.created,
       next: (details, params, ctx) => [ctx.next(['thing', 'delete', params.thing_name], `Undo ${details.created}`)]
     }),
     toolCommand(connectTool, { name: 'thing connect' }),
@@ -172,8 +173,12 @@ function capture(onWrite?: (text: string) => void) {
   return { stream, text: () => text };
 }
 
-/** `answers`: when stderr contains the first string, type the second into stdin. `tty`: stdin and stdout are terminals. */
-async function run(argv: string[], options: { tty?: boolean; answers?: Array<[string, string]> } = {}) {
+/**
+ * `answers`: when stderr contains the first string, type the second into stdin. `tty`: stdin, stdout and stderr are
+ * terminals. A run with no terminal is a program's: unless it picks a format, it asks for JSON, as a program does.
+ */
+async function run(given: string[], options: { tty?: boolean; answers?: Array<[string, string]> } = {}) {
+  const argv = options.tty || given.some((word) => word === '--json' || word === '--format') ? given : [...given, '--json'];
   const stdin = new PassThrough();
   const stdout = capture();
   const answers = [...(options.answers ?? [])];
@@ -186,6 +191,7 @@ async function run(argv: string[], options: { tty?: boolean; answers?: Array<[st
   if (options.tty) {
     Object.assign(stdin, { isTTY: true });
     Object.assign(stdout.stream, { isTTY: true });
+    Object.assign(stderr.stream, { isTTY: true });
   }
   const code = await cli.run(argv, { stdin, stdout: stdout.stream, stderr: stderr.stream, env: {}, cwd });
   return { code, stdout: stdout.text(), stderr: stderr.text(), json: () => JSON.parse(stdout.text()) };
@@ -230,14 +236,14 @@ describe('a change', () => {
     expect(error.details).toEqual({ plan, planId: expect.stringMatching(/^[0-9a-f]{12}$/) });
     expect(error.hint).toMatch(/plan/);
     const id = error.details.planId;
-    expect(meta.next).toEqual([{ command: `demo thing delete posts --approve ${id}`, argv: ['demo', 'thing', 'delete', 'posts', '--approve', id], why: expect.any(String) }]);
+    expect(meta.next).toEqual([{ command: `demo thing delete posts --json --approve ${id}`, argv: ['demo', 'thing', 'delete', 'posts', '--json', '--approve', id], why: expect.any(String), when: 'Only after a person approves this plan' }]);
     expect(calls).toEqual([]);
   });
 
   it('prints the plan above the approval-required error in text format', async () => {
     const result = await run(['thing', 'delete', 'posts', '--format', 'text']);
     expect(result.code).toBe(3);
-    expect(result.stderr).toMatch(/Change thing\?\n[\s\S]*Change the thing "posts"\.\n\nError \(approval-required\)/);
+    expect(result.stderr).toMatch(/^Change thing\?\n {2}Change the thing "posts"\.\n\n {2}At \S+, as user user-1\n\nError \(approval-required\)/);
     expect(calls).toEqual([]);
   });
 
@@ -246,7 +252,7 @@ describe('a change', () => {
     expect(result.code).toBe(0);
     const id = result.json().data.planId;
     expect(result.json().data).toEqual({ applied: false, plan, planId: id });
-    expect(result.json().meta.next).toEqual([{ command: `demo thing delete posts --approve ${id}`, argv: ['demo', 'thing', 'delete', 'posts', '--approve', id], why: expect.any(String) }]);
+    expect(result.json().meta.next).toEqual([{ command: `demo thing delete posts --json --approve ${id}`, argv: ['demo', 'thing', 'delete', 'posts', '--json', '--approve', id], why: expect.any(String), when: 'Only after a person approves this plan' }]);
     expect(calls).toEqual([]);
   });
 
@@ -271,7 +277,7 @@ describe('a change', () => {
 
   it.each([
     ['--yes', ['--yes'], {}],
-    ['a yes on a terminal', ['--json'], { tty: true, answers: [['Apply?', 'y\n']] as Array<[string, string]> }]
+    ['a yes on a terminal', [], { tty: true, answers: [['(y/n)', 'y\n']] as Array<[string, string]> }]
   ])('applies the approved plan through the tool\'s own check (%s), and refuses when the plan changes before apply', async (_how, flags, options) => {
     target = TABLE_TARGET;
     expect((await run(['thing', 'delete', 'posts', ...flags], options)).code).toBe(0);
@@ -289,11 +295,18 @@ describe('a change', () => {
     try {
       const result = await run(['thing', 'delete', 'posts', ...flags], options);
       expect(result.code).toBe(1);
-      expect(result.json().error.code).toBe('plan-changed');
+      expect(result.stdout + result.stderr).toContain('plan-changed');
       expect(calls).toEqual([]);
     } finally {
       gate.resolvePrompt = realResolve;
     }
+  });
+
+  it('prints the ID of what it made alone on stdout, and its receipt on stderr, so a script can read it', async () => {
+    const result = await run(['thing', 'create', 'posts', '--yes', '--format', 'text']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe('posts\n');
+    expect(result.stderr).toContain('Created posts');
   });
 
   it('binds the input a plan does not show', async () => {
@@ -310,16 +323,16 @@ describe('a change', () => {
 
 describe('the interactive confirm', () => {
   it('shows the plan and runs when the person approves', async () => {
-    const result = await run(['thing', 'delete', 'posts', '--json'], { tty: true, answers: [['Apply?', 'y\n']] });
+    const result = await run(['thing', 'delete', 'posts'], { tty: true, answers: [['(y/n)', 'y\n']] });
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('Change the thing "posts".');
     expect(calls).toHaveLength(1);
   });
 
-  it('fails with cancelled when the person declines', async () => {
-    const result = await run(['thing', 'delete', 'posts', '--json'], { tty: true, answers: [['Apply?', 'n\n']] });
-    expect(result.code).toBe(1);
-    expect(result.json().error.code).toBe('cancelled');
+  it('cancels with exit 130 when the person declines', async () => {
+    const result = await run(['thing', 'delete', 'posts'], { tty: true, answers: [['(y/n)', 'n\n']] });
+    expect(result.code).toBe(130);
+    expect(result.stderr).toContain('Canceled. Nothing changed.');
     expect(calls).toEqual([]);
   });
 });
@@ -484,6 +497,7 @@ describe('a tool failure', () => {
       message: 'It failed.',
       hint: 'Retry.',
       retryable: true,
+      ...(exitCode === 4 ? { userActionRequired: true } : {}),
       details: { connected: false, message: 'It failed.' }
     });
   });
@@ -580,7 +594,7 @@ describe('toolCallStep', () => {
   });
   const runCarrying = async (argv: string[]) => {
     const stdout = capture();
-    await carrying.run(argv, { stdin: new PassThrough(), stdout: stdout.stream, stderr: capture().stream, env: {}, cwd });
+    await carrying.run([...argv, '--json'], { stdin: new PassThrough(), stdout: stdout.stream, stderr: capture().stream, env: {}, cwd });
     return JSON.parse(stdout.text());
   };
 

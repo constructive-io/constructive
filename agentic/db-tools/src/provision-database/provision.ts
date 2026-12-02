@@ -392,7 +392,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
   if (probe.status === 'unreachable') {
     return unanswered(
       probe,
-      `Cannot verify the existing database binding (DATABASE_ID=${bound}): ${probe.detail}.`,
+      `Cannot verify the database this project is bound to (ID ${bound}): ${probe.detail}.`,
       "Retry once the backend answers; don't reprovision on an unreachable backend.",
       { databaseId: bound },
     );
@@ -401,7 +401,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
     return refuse(
       'db-missing',
       {
-        message: `Project carries a binding (DATABASE_ID=${bound}) but that database no longer exists on this backend, or this account lost access to it.`,
+        message: `This project is bound to a database (ID ${bound}) that no longer exists on this backend, or that this account lost access to.`,
         hint: reprovisionAdvice(r.host),
         ...replaceCall(r.host),
       },
@@ -412,7 +412,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
     return refuse(
       'account-mismatch',
       {
-        message: `Project carries a binding (DATABASE_ID=${bound}) but that database was provisioned under a different account than the one signed in.`,
+        message: `This project is bound to a database (ID ${bound}) that was provisioned under a different account than the one signed in.`,
         hint: reprovisionAdvice(r.host),
         ...replaceCall(r.host),
       },
@@ -426,7 +426,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
     return refuse(
       'binding-live',
       {
-        message: `The project is bound to a live database (DATABASE_ID=${bound}); adopt binds only an unbound project.`,
+        message: `This project is bound to a live database already (ID ${bound}), so it cannot be bound to another one.`,
         hint: 'Use replace mode to swap it.',
       },
       { databaseId: bound },
@@ -461,7 +461,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
   return {
     success: true,
-    message: `Project already provisioned (DATABASE_ID=${bound}) and the database is live under this account. Skipping.${advice}${note}`,
+    message: `This project is bound already to a live database of this account (ID ${bound}), so nothing was created.${advice}${note}`,
     databaseId: bound,
     databaseName,
     ownerId,
@@ -471,7 +471,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
 
 function suspendedText(databaseId: string, probe: Extract<DatabaseProbe, { status: 'suspended' }>): string {
   const why = probe.suspendedReason ? ` (${probe.suspendedReason})` : '';
-  return `The bound database (DATABASE_ID=${databaseId}) is suspended${why} since ${probe.suspendedAt}. Its data is kept, so it isn't replaced; nothing can read or change it until the suspension is lifted.`;
+  return `The database this project is bound to (ID ${databaseId}) is suspended${why} since ${probe.suspendedAt}. Its data is kept, so it isn't replaced; nothing can read or change it until the suspension is lifted.`;
 }
 
 // ---- replace: compare and swap -------------------------------------------
@@ -488,7 +488,7 @@ async function checkReplace(r: Run, input: ProvisionInput, bound: string | undef
     return refuse(
       'binding-changed',
       {
-        message: `The project's binding changed (DATABASE_ID is ${bound ?? 'unset'}, expected ${expected ?? 'unset'}), so nothing was replaced.`,
+        message: `This project's binding changed (it names ${bound ? `database ${bound}` : 'no database'}, and the plan expected ${expected ? `database ${expected}` : 'none'}), so nothing was replaced.`,
       },
       { databaseId: bound },
     );
@@ -499,7 +499,7 @@ async function checkReplace(r: Run, input: ProvisionInput, bound: string | undef
   if (probe.status === 'unreachable') {
     return unanswered(
       probe,
-      `Cannot verify the binding being replaced (DATABASE_ID=${bound}): ${probe.detail}.`,
+      `Cannot verify the database being replaced (ID ${bound}): ${probe.detail}.`,
       'Retry once the backend answers.',
       { databaseId: bound },
     );
@@ -512,7 +512,7 @@ async function checkReplace(r: Run, input: ProvisionInput, bound: string | undef
   if (probe.status === 'found' && (!probe.ownerId || probe.ownerId === r.ownerId) && !r.viaTool) {
     return refuse(
       'binding-live',
-      { message: `The bound database (DATABASE_ID=${bound}) is live under this account, so it wasn't replaced.` },
+      { message: `The database this project is bound to (ID ${bound}) is live under this account, so it wasn't replaced.` },
       { databaseId: bound },
     );
   }

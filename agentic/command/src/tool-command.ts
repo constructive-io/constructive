@@ -42,6 +42,8 @@ interface ToolCommandBase<TParams, TDetails> {
   notes?: string[];
   /** Default: the tool's text content. */
   text?(details: TDetails): string;
+  /** The ID of what a change made, which a script reads alone from stdout (`CommandResult.id`). */
+  id?(details: TDetails): string | undefined;
   /** The commands to run after a call that succeeded; build each with `ctx.next`. */
   next?(details: TDetails, params: TParams, ctx: CommandContext): NextStep[];
   /**
@@ -242,9 +244,11 @@ export function toCliCommand<TSchema extends z.ZodType, TDetails, TInput extends
     if (result.failure) throw failureError(result.failure, result.details, failureNext(result.failure, ctx));
     const content = textOf(result.content);
     const next = unique(stepsFor(result.calls, ctx, deps), options.next?.(result.details, params, ctx) ?? []);
+    const id = options.id?.(result.details);
     return {
       data: result.details,
       text: options.text ? options.text(result.details) : content,
+      ...(id ? { id } : {}),
       ...(next.length ? { next } : {})
     };
   };

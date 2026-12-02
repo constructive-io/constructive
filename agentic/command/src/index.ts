@@ -1,5 +1,5 @@
 export { type Approval, decideApproval, type PlanData } from './approval';
-export { createCli } from './cli';
+export { AGENT_VARIABLES, createCli } from './cli';
 export { renderReference } from './help';
 export { flagName } from './input';
 export {

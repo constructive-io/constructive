@@ -76,7 +76,7 @@ export function sessionToolsHost({
       const session = resolveSession({ context, env: stash });
       const name = 'context' in session ? session.context : null;
       const app = name ? loadAppSession(openStore(stashBaseDir(stash)), name, databaseId) : null;
-      return app ? { accessToken: app.accessToken, userId: app.userId, ...(app.accessTokenExpiresAt ? { accessTokenExpiresAt: app.accessTokenExpiresAt } : {}) } : null;
+      return app ? { accessToken: app.accessToken, userId: app.userId, email: app.email, ...(app.accessTokenExpiresAt ? { accessTokenExpiresAt: app.accessTokenExpiresAt } : {}) } : null;
     },
     signInHint,
     ...(appSignInHint ? { appSignInHint } : {})

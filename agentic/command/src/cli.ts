@@ -3,6 +3,7 @@ import { Inquirerer, parseArgv } from 'inquirerer';
 import { resolve as resolvePath } from 'path';
 import { Readable, Writable } from 'stream';
 import { isatty } from 'tty';
+import yanse from 'yanse';
 import { z } from 'zod';
 
 import { runChange } from './approval';
@@ -10,6 +11,7 @@ import { buildManifest, commandHelp, commandSchema, groupHelp, llmsIndex, rootHe
 import {
   askFor,
   buildFlagTable,
+  canceled,
   closest,
   type CommandLine,
   commandLine,
@@ -229,12 +231,27 @@ function renderData(data: unknown): string {
   return String(data);
 }
 
-const nextBlock = (next: NextStep[]): string =>
-  ['Next:', ...next.map((step) => (step.why ? `  ${step.command}  # ${step.why}` : `  ${step.command}`))].join('\n');
+const stepLine = ({ command, why, when }: NextStep): string => {
+  const comment = [why, when].filter(Boolean).join('. ');
+  return comment ? `  ${command}  # ${comment}${when ? '.' : ''}` : `  ${command}`;
+};
+
+const nextBlock = (next: NextStep[]): string => ['Next:', ...next.map(stepLine)].join('\n');
+
+const line = (text: string): string => (text.endsWith('\n') ? text : `${text}\n`);
+
+/** How a result is written: a read answers on stdout; a change's text is its receipt, and stdout gets its bare id. */
+interface Written {
+  receipt: boolean;
+  /** stdout is not a terminal, or the run cannot prompt: a change prints its id there for a script. */
+  bareId: boolean;
+}
 
 /**
- * Writes a run's output. `print` and `json` are for what a person asks for (help, --version, --schema, --llms) and
- * go to stdout. Results and errors go to `results`: stdout, or stderr for a command whose stdout is reserved.
+ * Writes a run's output. stdout holds only the answer: the data a read asked for, the plan of a --dry-run, the bare id
+ * of a change, or one JSON document. Receipts, warnings, next steps, prompts and errors in text go to stderr. `print`
+ * and `json` are for what a person asks for (help, --version, --schema, --llms). Results go to `results`: stdout, or
+ * stderr for a command whose stdout is reserved. JSON is indented on a terminal and one line otherwise.
  */
 class Output {
   constructor(
@@ -247,24 +264,20 @@ class Output {
   ) {}
 
   print(text: string): number {
-    this.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
+    this.stdout.write(line(text));
     return ExitCode.ok;
   }
 
   json(value: unknown): number {
-    return this.print(JSON.stringify(value, null, 2));
-  }
-
-  private emit(text: string): void {
-    this.results.write(text.endsWith('\n') ? text : `${text}\n`);
+    return this.print(JSON.stringify(value, null, isTerminal(this.stdout) ? 2 : undefined));
   }
 
   private emitJson(value: unknown): void {
-    this.emit(JSON.stringify(value, null, 2));
+    this.results.write(line(JSON.stringify(value, null, isTerminal(this.results) ? 2 : undefined)));
   }
 
   /** A --fields path that matches nothing fails a read; after a change it is only a warning, since the change ran. */
-  success(result: CommandResult, fields: string[] | undefined, effect: Effect): number {
+  success(result: CommandResult, fields: string[] | undefined, effect: Effect, written: Written): number {
     const matched = new Set<string>();
     const data = fields ? pick(result.data ?? null, fields, matched) : result.data ?? null;
     const unmatched = fields?.filter((field) => !matched.has(field)) ?? [];
@@ -282,9 +295,10 @@ class Output {
       return ExitCode.ok;
     }
     const body = !fields && result.text !== undefined ? result.text : renderData(data);
-    if (body) this.emit(body);
-    if (next) this.emit(nextBlock(next));
+    if (body) (written.receipt ? this.stderr : this.results).write(line(body));
+    if (written.receipt && written.bareId && result.id) this.results.write(line(result.id));
     for (const warning of warnings) this.stderr.write(`Warning: ${warning}\n`);
+    if (next) this.stderr.write(line(nextBlock(next)));
     return ExitCode.ok;
   }
 
@@ -303,9 +317,14 @@ class Output {
     if (this.format === 'json') {
       this.emitJson({
         ok: false,
-        error: { code: error.code, message, cause, hint, retryable: error.retryable, details: error.details },
+        error: { code: error.code, message, cause, hint, retryable: error.retryable, userActionRequired: error.userActionRequired, details: error.details },
         meta: { command: this.command, next }
       });
+      return error.exitCode;
+    }
+    // A cancel is the person's choice, not a failure: its message alone.
+    if (error.code === 'cancelled') {
+      this.stderr.write(line(message));
       return error.exitCode;
     }
     const lines = [`Error (${error.code}): ${message}`];
@@ -318,14 +337,32 @@ class Output {
   }
 }
 
-/** Why prompts are off, or undefined when the session is interactive. */
-function promptBlocker(stdinIsTerminal: boolean, stdoutIsTerminal: boolean, layer: LayerFlags, env: NodeJS.ProcessEnv): string | undefined {
+/** The variables of the agent harnesses a run knows. An agent cannot see a prompt, so a run it makes never prompts. */
+export const AGENT_VARIABLES = ['AI_AGENT', 'CLAUDECODE', 'CODEX_SANDBOX', 'GEMINI_CLI', 'CURSOR_AGENT'] as const;
+
+/**
+ * Why prompts are off, or undefined when the run can prompt. A prompt is written on stderr and read from stdin, so
+ * stdout does not count: `x=$(cli table add)` still asks. The JSON format is for a program, so it never prompts.
+ */
+function promptBlocker(terminals: { stdin: boolean; stderr: boolean }, format: Format, layer: LayerFlags, env: NodeJS.ProcessEnv): string | undefined {
   if (layer.noInput) return '--no-input was given';
   if (!layer.tty) return '--tty false was given';
   if (env.CI) return 'the CI environment variable is set';
-  if (!stdinIsTerminal) return 'stdin is not a terminal';
-  if (!stdoutIsTerminal) return 'stdout is not a terminal';
+  const agent = AGENT_VARIABLES.find((name) => env[name]);
+  if (agent) return `${agent} is set, so an agent runs this`;
+  if (format === 'json') return 'the JSON format (--json) was asked for';
+  if (layer.input === '-') return 'stdin carries the input (--input -)';
+  if (!terminals.stdin) return 'stdin is not a terminal';
+  if (!terminals.stderr) return 'stderr is not a terminal';
   return undefined;
+}
+
+/** Whether prompts have styles: --color or --no-color, then NO_COLOR, then FORCE_COLOR, then a TERM that is not dumb. */
+function colorOf(layer: LayerFlags, env: NodeJS.ProcessEnv): boolean {
+  if (layer.color !== undefined) return layer.color;
+  if (env.NO_COLOR) return false;
+  if (env.FORCE_COLOR !== undefined) return env.FORCE_COLOR !== '0';
+  return env.TERM !== 'dumb';
 }
 
 const helpStep = ({ path, step }: Scope, why: string): NextStep => step([...path, '--help'], why);
@@ -630,7 +667,7 @@ export function createCli(definition: CliConfig): Cli {
 
     const cwd = layer.cwd ? resolvePath(io.cwd, layer.cwd) : io.cwd;
     const stdin = (): Readable => io.stdin ?? process.stdin;
-    const blocker = promptBlocker(io.stdin ? isTerminal(io.stdin) : isatty(0), isTerminal(io.stdout), layer, io.env);
+    const blocker = promptBlocker({ stdin: io.stdin ? isTerminal(io.stdin) : isatty(0), stderr: isTerminal(io.stderr) }, output.format, layer, io.env);
     const interactive = blocker === undefined;
     const controller = new AbortController();
     const globals = readGlobals(tokens, cwd, lenient);
@@ -665,28 +702,16 @@ export function createCli(definition: CliConfig): Cli {
       stderr: io.stderr,
       env: io.env,
       get prompter(): Inquirerer {
+        // inquirerer styles its prompts through this one instance of yanse, which reads no NO_COLOR itself.
+        yanse.enabled = colorOf(layer, io.env);
         // A layer prompt keeps the output of earlier commands on the screen, and a prompt with no answer cancels the command.
         prompter ??= new Inquirerer({
           noTty: !interactive,
           input: stdin(),
           output: io.stderr,
           clearScreen: false,
-          onCancel: (reason) => {
-            switch (reason) {
-            case 'interrupt':
-              return layerError({
-                code: 'cancelled',
-                message: 'Cancelled (Ctrl-C). Nothing changed.',
-                exitCode: ExitCode.interrupted
-              });
-            case 'end-of-input':
-              return layerError({
-                code: 'cancelled',
-                message: 'No answer: the input ended. Nothing changed.',
-                exitCode: ExitCode.failure
-              });
-            }
-          }
+          // Ctrl-C and the end of the input both cancel: the person stopped the command, so nothing changed.
+          onCancel: () => canceled()
         });
         return prompter;
       }
@@ -722,14 +747,20 @@ export function createCli(definition: CliConfig): Cli {
       case 'serve':
         return (command as { serve(input: unknown, ctx: CommandContext): Promise<CommandResult> }).serve(input, ctx);
       case 'change':
-        return runChange(command as ChangeCommand, input, ctx, layer.dryRun, { globals, schema: { input: inputJson, globals: globalsJson } });
+        return runChange(command as ChangeCommand, input, ctx, layer.dryRun, {
+          globals,
+          schema: { input: inputJson, globals: globalsJson },
+          blocker,
+          forAgent: config.actsForAgent?.(globals) === true
+        });
       }
     };
 
     try {
       const result = await untilInterrupted(controller, runIt);
       if (lenient && result?.data === undefined) return ExitCode.ok;
-      return output.success(result, lenient ? undefined : layer.fields, command.effect);
+      const receipt = kind === 'immediate' || (kind === 'change' && !layer.dryRun);
+      return output.success(result, lenient ? undefined : layer.fields, command.effect, { receipt, bareId: !isTerminal(io.stdout) || !interactive });
     } finally {
       prompter?.close();
     }
@@ -750,7 +781,7 @@ export function createCli(definition: CliConfig): Cli {
     // Every step of this run, the layer's own and the command's, keeps the flags that choose its target (x-carry),
     // right after the CLI name, and no flag that only describes this run.
     const step = stepBuilder(config.name, argv, tokens, (index) => restIndexes[index], table);
-    const format = requestedFormat(tokens) ?? (isTerminal(stdout) ? 'text' : 'json');
+    const format = requestedFormat(tokens) ?? 'text';
     const results = command && 'stdout' in command && command.stdout === 'reserved' ? stderr : stdout;
     const output = new Output(format, stdout, stderr, results, Boolean(env.DEBUG), command?.name);
     try {

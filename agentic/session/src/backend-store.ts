@@ -227,9 +227,9 @@ export class ContextInUseError extends Error {
       action === 'store'
         ? `The context "${context}" holds a session that was not issued for these endpoints, or credentials another tool stored, so storing them would drop it while its key stays valid. Sign out of "${context}" first, which revokes that key, or store the backend under another name.`
         : action === 'agents'
-          ? `The context "${context}" has agents set up with its endpoints (${agents.join(', ')}), and their keys work only there, so its endpoints cannot change. Remove those agents first (agent remove), or store the backend under another name.`
+          ? `The context "${context}" has agents set up with its endpoints (${agents.join(', ')}), and their keys work only there, so its endpoints cannot change. Delete those agents first (agent delete), or store the backend under another name.`
           : agents.length
-            ? `The context "${context}" has agents (${agents.join(', ')}) whose keys stay valid after it is gone, with no entry left to remove them by, so it was not removed. Remove those agents first (agent remove), which ends their keys.`
+            ? `The context "${context}" has agents (${agents.join(', ')}) whose keys stay valid after it is gone, with no entry left to remove them by, so it was not removed. Delete those agents first (agent delete), which ends their keys.`
             : `The context "${context}" holds a session, so removing it would drop the session while its API key stays valid. Sign out of "${context}" first, which revokes that key.`
     );
     this.name = 'ContextInUseError';

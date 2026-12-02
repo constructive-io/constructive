@@ -170,6 +170,16 @@ describe('createAgent', () => {
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
   });
 
+  it('says the backend has an agent of that name already, in its own words, when the backend refuses the duplicate', async () => {
+    auth.fail.createPrincipal = { code: 'UNIQUE_VIOLATION' };
+    const error = await create('helper').catch((err) => err);
+    expect(error).toBeInstanceOf(AgentError);
+    expect(error).toMatchObject({ kind: 'name-taken', code: 'UNIQUE_VIOLATION' });
+    expect(error.message).toContain('"helper"');
+    expect(error.message).not.toContain('UNIQUE_VIOLATION');
+    expect(fs.existsSync(agentFile('helper'))).toBe(false);
+  });
+
   it('refuses a wrong password before anything is made', async () => {
     const error = await createAgent({ store, session: personSession(), password: 'wrong', name: 'helper', allowSchemaChanges: false }).catch((err) => err);
     expect(error).toBeInstanceOf(SignInError);
@@ -259,6 +269,11 @@ describe('agentSession', () => {
     expect(readCache('helper')).toEqual({ keyId: record.keyId, accessToken: session.account.accessToken, accessExpiresAt: session.agent.accessExpiresAt });
     expect(fs.statSync(cacheFile('helper')).mode & 0o777).toBe(0o600);
     expect(fs.statSync(path.dirname(cacheFile('helper'))).mode & 0o777).toBe(0o700);
+  });
+
+  it("names the person's email, which a plan made as the agent shows", async () => {
+    await create('helper');
+    expect((await signedIn('helper')).account.email).toBe('owner@example.com');
   });
 
   it('uses the cached token while it is fresh, with no request', async () => {
@@ -523,7 +538,7 @@ describe('the tools host as an agent', () => {
     const host = sessionToolsHost({ signInHint: 'Sign in.', agent: 'helper', env: { CONSTRUCTIVE_STASH_DIR: home } });
     const agent = { name: 'helper', principalId: readAgent('helper').principalId };
     const first = await host.account();
-    expect(first).toEqual({ userId: 'person-1', agent, accessToken: readCache('helper').accessToken });
+    expect(first).toEqual({ userId: 'person-1', email: 'owner@example.com', agent, accessToken: readCache('helper').accessToken });
     expect(host.backendConfig()).toMatchObject({ apiEndpoint: auth.endpoint });
     const personal = await sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home } }).account();
     expect(personal).toMatchObject({ userId: 'person-1', email: 'owner@example.com', apiKey: 'person-api-key' });
@@ -532,7 +547,7 @@ describe('the tools host as an agent', () => {
     expireCache('helper');
     const elsewhere = await signedIn('helper');
     const minted = mints().length;
-    expect(await host.account()).toEqual({ userId: 'person-1', agent, accessToken: elsewhere.account.accessToken });
+    expect(await host.account()).toEqual({ userId: 'person-1', email: 'owner@example.com', agent, accessToken: elsewhere.account.accessToken });
     expect(mints()).toHaveLength(minted);
 
     expireCache('helper');
@@ -755,7 +770,7 @@ describe('secrets', () => {
     auth.fail.setPrincipalScope = { code: 'NOT_OWNER', message: 'violates policy on constructive_memberships_private.org_memberships_sprt' };
     const error = await grantSchemaChanges({ store, session: personSession(), name: 'helper' }).catch((err) => err);
     expect(`${error.message} ${JSON.stringify(error)}`).not.toMatch(/cnc_live|person-access-token|person-api-key|person-signin|_private/);
-    expect(error.message).toContain('NOT_OWNER');
+    expect(error.code).toBe('NOT_OWNER');
     expect(JSON.stringify(listAgents({ store }))).not.toMatch(/cnc_live/);
     auth.keys[0].revoked = true;
     expireCache('helper');

@@ -46,6 +46,8 @@ export interface NextStep {
   /** The words of `argv` that a caller must replace before running it, for example `<name>`. */
   placeholders?: string[];
   why: string;
+  /** The condition a caller must meet before it runs the step, for example the approval of a person. */
+  when?: string;
 }
 
 /** A word of a next step: a literal word, or a placeholder for the caller to fill (`{ placeholder: 'url' }` is `<url>`). */
@@ -112,8 +114,16 @@ export interface CommandContext {
 
 export interface CommandResult<TData = unknown> {
   data: TData;
-  /** Human rendering; a default renderer is used when omitted. */
+  /**
+   * Human rendering; a default renderer is used when omitted. The text of a read is its answer, on stdout; the text of
+   * a change is its receipt, on stderr.
+   */
   text?: string;
+  /**
+   * The identifier of what a change made or changed. The layer prints it bare on stdout when stdout is not a terminal or
+   * the run cannot prompt, so `id=$(cli db create x --yes)` works; the receipt shows it on a terminal.
+   */
+  id?: string;
   next?: NextStep[];
   warnings?: string[];
 }
@@ -157,8 +167,9 @@ export interface Planned {
 
 /**
  * A command that changes something. The layer calls `plan`, then decides: --dry-run returns the plan, --approve <id>
- * approves it while it is the plan with that id, --yes approves any plan, a terminal asks, and anything else stops with
- * exit 3. Only then does it call `apply`.
+ * approves it while it is the plan with that id, and --yes approves any plan. On the person's terminal a write applies
+ * at once, and a destructive change, or one made for an agent, asks; anything else stops with exit 3. Only then does it
+ * call `apply`.
  */
 export interface ChangeCommand<TSchema extends InputSchema = InputSchema, TData = unknown, TPlanned extends Planned = Planned> extends CommandShape<TSchema> {
   effect: 'write' | 'destructive';
@@ -221,9 +232,9 @@ export const COMMAND_ERROR_CODES = {
   'missing-input': 'A required value is missing and no prompt could ask, so nothing ran: error.details.missing names the flags.',
   'invalid-input': "A flag, an --input key or a value does not fit the command's schema, so nothing ran: see the command's --schema.",
   'dry-run-unsupported': 'The command changes at once or serves a protocol, so it has no plan and no dry run: run it without --dry-run.',
-  'approval-required': 'There is no approval and no terminal to ask, so nothing changed: show error.details.plan to the person, then run the --approve step.',
+  'approval-required': 'There is no approval and no prompt can ask, so nothing changed: show error.details.plan to the person, then run the --approve step.',
   'plan-changed': 'The plan is no longer the one the --approve id names, so nothing changed: show the new error.details.plan to the person, then run its --approve step.',
-  cancelled: 'A prompt got no answer (Ctrl-C exits 130, the end of input exits 1), or the person declined: nothing changed.',
+  cancelled: 'The person stopped the command at a prompt (Ctrl-C, the end of the input) or declined the plan, so nothing changed: exit 130.',
   interrupted: 'The run got SIGINT, so a change may be partly made: check the state before you rerun.',
   failed: 'An unexpected error: the message is its own, and DEBUG=1 adds the stack to error.details.'
 } as const satisfies Record<string, string>;
@@ -238,6 +249,11 @@ export interface CliErrorInit<Code extends string = string> {
   hint?: string;
   next?: NextStep[];
   retryable?: boolean;
+  /**
+   * Only a person can take the next step (approve a plan, sign in, type a code), so an agent must stop and ask them.
+   * Default: true for exit 3 and 4.
+   */
+  userActionRequired?: boolean;
   exitCode?: number;
   details?: unknown;
 }
@@ -258,6 +274,7 @@ export class CliError<Code extends string = string> extends Error {
   readonly hint?: string;
   readonly next?: NextStep[];
   readonly retryable?: boolean;
+  readonly userActionRequired?: boolean;
   readonly exitCode: number;
   readonly details?: unknown;
 
@@ -271,6 +288,7 @@ export class CliError<Code extends string = string> extends Error {
     this.next = init.next;
     this.retryable = init.retryable;
     this.exitCode = init.exitCode ?? ExitCode.failure;
+    this.userActionRequired = init.userActionRequired ?? (this.exitCode === ExitCode.approvalRequired || this.exitCode === ExitCode.signInRequired || undefined);
     this.details = init.details;
   }
 }
@@ -299,6 +317,11 @@ export interface CliConfig {
   commands: CommandDefinition[];
   /** The CLI's own global flags, for example --context. */
   globals?: InputSchema;
+  /**
+   * True when the run acts for an agent of the person (for example `--as`), so every change it makes needs the
+   * person's approval: a terminal asks even for an ordinary write, which the person's own run applies at once.
+   */
+  actsForAgent?(globals: Record<string, unknown>): boolean;
   /** The agent guidance block of the root help. */
   notes?: string[];
   topics?: HelpTopic[];

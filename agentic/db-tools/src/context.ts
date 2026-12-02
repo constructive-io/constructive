@@ -238,7 +238,7 @@ export async function resolveProjectContext(
   }
   if (probe.status === 'missing') {
     return unresolved('db-missing', {
-      message: `The bound database (DATABASE_ID=${databaseId}) no longer exists on this backend, or this account lost access to it.`,
+      message: `The database this project is bound to (ID ${databaseId}) no longer exists on this backend, or this account lost access to it.`,
       hint: reprovisionAdvice(host),
       ...replaceCall(host),
     });
@@ -258,7 +258,7 @@ export async function resolveProjectContext(
     probe.ownerId !== sessionUserId
   ) {
     return unresolved('account-mismatch', {
-      message: `The bound database (DATABASE_ID=${databaseId}) was provisioned under a different account than the one signed in.`,
+      message: `The database this project is bound to (ID ${databaseId}) was provisioned under a different account than the one signed in.`,
       hint: reprovisionAdvice(host),
       ...replaceCall(host),
     });
@@ -269,7 +269,7 @@ export async function resolveProjectContext(
   if (probe.status === 'suspended') {
     const why = probe.suspendedReason ? ` (${probe.suspendedReason})` : '';
     return unresolved('db-suspended', {
-      message: `The bound database (DATABASE_ID=${databaseId}) is suspended${why} since ${probe.suspendedAt}. Its data is kept, but nothing can read or change it until the suspension is lifted.`,
+      message: `The database this project is bound to (ID ${databaseId}) is suspended${why} since ${probe.suspendedAt}. Its data is kept, but nothing can read or change it until the suspension is lifted.`,
     });
   }
 
@@ -354,7 +354,7 @@ function appSignedOut(why = 'Not signed in to the app database yet.'): DataToken
 }
 
 /** A token, or the `reason` and `failure` that say why there is none. */
-export type DataTokenResult = { token?: string; userId?: string; reason?: string; failure?: ToolFailure };
+export type DataTokenResult = { token?: string; userId?: string; email?: string; reason?: string; failure?: ToolFailure };
 
 // Resolve a data-plane token for record operations: serve the broker's active
 // account while valid, otherwise harvest the token the user created by signing
@@ -366,7 +366,7 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
   const host = getHost();
   const broker = host.dataAuthBroker;
   const active = broker?.getActiveToken(context.databaseId);
-  if (active) return { token: active.token, userId: active.userId };
+  if (active) return { token: active.token, userId: active.userId, email: active.email };
 
   let preview: PreviewToken | null = null;
   try {
@@ -384,11 +384,12 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
 
   broker?.adoptToken(context.databaseId, {
     userId: preview.userId,
+    email: preview.email,
     token: preview.accessToken,
     expiresAt,
     origin: 'harvest',
   });
-  return { token: preview.accessToken, userId: preview.userId };
+  return { token: preview.accessToken, userId: preview.userId, email: preview.email };
 }
 
 // Per-DB endpoints are deterministic on the provisioning subdomain (= DATABASE_NAME):

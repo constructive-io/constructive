@@ -1,7 +1,7 @@
 import { auth } from '@constructive-io/sdk';
 import { ConfigStore } from 'appstash';
 
-import { currentContextName } from './account-store';
+import { currentContextName, loadSession } from './account-store';
 import {
   agentEntryExists,
   AgentNameError,
@@ -20,7 +20,7 @@ import {
 } from './agent-store';
 import { errorText, type KeyRevocation, revokeKey } from './api-key';
 import { endSignIn, proofSignIn, type SignInProof } from './auth';
-import { describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, trackedFetch, withAuthTimeout } from './auth-error';
+import { describeAuthError, errorCodes, isNetworkError, isUnavailable, publicRefusal, RedirectRefusedError, trackedFetch, withAuthTimeout } from './auth-error';
 import { type BackendConfig, differingPlanes, type Endpoint, readBackend } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv } from './env';
 import { Operation, type StepFailure, undoneText } from './operation';
@@ -57,6 +57,8 @@ export type AgentErrorKind =
   | 'unreadable-record'
   /** Another backend than the person's session issued the agent's key, and only that backend can change it. */
   | 'issuer-mismatch'
+  /** The backend holds something the operation would make again. */
+  | 'conflict'
   | 'refused'
   | 'backend-unreachable'
   | 'server-error';
@@ -90,7 +92,10 @@ function agentFailure(err: unknown, what: string, endpoint: string, status: numb
     return new AgentError('not-a-person', `${what} was refused: only the person, not an agent, may do this (${code}). Run it signed in as yourself.`, code);
   }
   if (code === 'PRINCIPAL_NOT_FOUND') return new AgentError('not-found', `${what} failed: the backend has no such principal (${code}).`, code);
-  return new AgentError('refused', `${what} was refused by the server (${code}).`, code);
+  const refusal = publicRefusal(err);
+  if (!refusal || isUnavailable(refusal)) return new AgentError('server-error', `${what} failed: ${describeAuthError(err)}. Retry later, or check the backend logs.`, code);
+  const kind: AgentErrorKind = refusal.status === 404 ? 'not-found' : refusal.status === 409 ? 'conflict' : 'refused';
+  return new AgentError(kind, `${what} was refused. ${refusal.words}`, refusal.code);
 }
 
 type AuthClient = ReturnType<typeof auth.createClient>;
@@ -248,7 +253,16 @@ async function createPrincipal(endpoint: Endpoint, bearer: string, name: string,
       { input: { name, useAdminOwner: false, ...(organization ? { entityIds: [organization] } : {}) } },
       { select: { result: true } }
     )
-  ).then((data) => (data as { createPrincipal?: { result?: string } })?.createPrincipal?.result);
+  ).then(
+    (data) => (data as { createPrincipal?: { result?: string } })?.createPrincipal?.result,
+    (err: unknown) => {
+      // The backend keeps one principal per name: this store has no record of the one it has.
+      if (err instanceof AgentError && err.kind === 'conflict') {
+        throw new AgentError('name-taken', `The backend has an agent named "${name}" already, which this computer has no record of. Pick another name.`, err.code);
+      }
+      throw err;
+    }
+  );
   if (!principalId) throw new AgentError('server-error', 'Creating the agent failed: the backend answered without a principal id. Retry later, or check the backend logs.');
   return principalId;
 }
@@ -476,12 +490,14 @@ export async function agentSession({
     writeCachedToken(store, bound.context, record.name, minted);
     token = minted;
   }
+  const person = loadSession(store, bound.context);
+  const email = person?.userId === record.ownerId && person.email ? person.email : undefined;
   return {
     kind: 'signed-in',
     source: 'agent',
     context: bound.context,
     backend: bound.backend,
-    account: { userId: record.ownerId, accessToken: token.accessToken, accessTokenExpiresAt: token.accessExpiresAt, key: { kind: 'none' } },
+    account: { userId: record.ownerId, ...(email ? { email } : {}), accessToken: token.accessToken, accessTokenExpiresAt: token.accessExpiresAt, key: { kind: 'none' } },
     agent: { name: record.name, principalId: record.principalId, schemaChanges: record.schemaChanges, accessExpiresAt: token.accessExpiresAt, keyExpiresAt: record.keyExpiresAt }
   };
 }

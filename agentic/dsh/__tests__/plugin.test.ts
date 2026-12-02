@@ -110,11 +110,7 @@ describe('createConstructivePlugin', () => {
     });
 
     expect(ctx.asked).toEqual([{ toolName: 'delete_table', callId: 'c1' }]);
-    expect(ctx.reasons[0].split('\n').slice(0, 3)).toEqual([
-      'database  shop (db-1)',
-      'backend   http://api.localhost:3000/graphql',
-      'as        user user-1',
-    ]);
+    expect(ctx.reasons[0].split('\n').at(-1)).toBe('  Database shop (db-1) at http://api.localhost:3000/graphql, as user user-1');
     expect(decision).toEqual({ kind: 'allow' });
   });
 

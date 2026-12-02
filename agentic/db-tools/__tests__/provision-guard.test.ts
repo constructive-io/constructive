@@ -159,6 +159,7 @@ describe('a binding is DATABASE_ID alone', () => {
 
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(result.details).toMatchObject({ success: true, skipped: true, databaseId: 'd0000000-0000-4000-8000-000000000001', databaseName: 'myapp' });
+    expect(result.details.message).toMatch(/^This project is bound already to a live database of this account \(ID d0000000-0000-4000-8000-000000000001\)/);
     expect(bindingText()).not.toMatch(/account-token/);
     expect(binding()).toEqual({ backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'b0000000-0000-4000-8000-000000000001' } });
     expect(persistBinding).toHaveBeenCalledWith(expect.objectContaining({ databaseId: 'd0000000-0000-4000-8000-000000000001', skipped: true }));

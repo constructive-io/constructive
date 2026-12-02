@@ -48,7 +48,8 @@ const shortForms = (): string[] =>
 
 /** What every CLI of this layer tells its agents, after the CLI's own notes. */
 const layerNotes = (name: string): string[] => [
-  'A change (write or destructive) shows its plan and its id with --dry-run, asks on a terminal, and without a terminal stops with exit 3 and the plan. ' +
+  'A change (write or destructive) shows its plan and its id with --dry-run. On the person\'s terminal a write applies at once, and a destructive change, or one made for an agent, asks first. ' +
+    'With --json, --no-input, CI, an agent variable or no terminal, a change stops with exit 3 and the plan. ' +
     'Show the plan to the person, then run the next step, --approve <id>: it applies the change only while the plan is the same, and otherwise stops with plan-changed and the new plan. ' +
     'A command marked "at once" changes as soon as it runs, and refuses --dry-run; one that takes its own flags, or serves on stdio, has no plan either.',
   `Run "${name} --llms" for a command index, and "${name} <command> --schema" for the JSON Schema of a command.`
@@ -206,9 +207,10 @@ export function llmsIndex(config: CliConfig, shownOf: ShownOf): string {
   const own = ownOutput.length ? ` (but ${orList(ownOutput, 'and')}, which print their own output)` : '';
   lines.push(
     `Version ${config.version}. Run \`${config.name} <command> --schema\` for the JSON Schema of a command's input, and of its output when it declares one, ` +
-      `and \`${config.name} --llms --json\` for the full manifest. When stdout is not a terminal, a command${own} prints one JSON envelope: ` +
+      `and \`${config.name} --llms --json\` for the full manifest. A command prints text; with --json, a command${own} prints one JSON envelope: ` +
       '`{"ok":true,"data":...}` or `{"ok":false,"error":{"code":...,"message":...}}`. ' +
-      'A change stops with exit 3, its plan in `error.details.plan` and its id in `error.details.planId`. `--approve <id>` applies that plan only, and `--yes` applies any plan. ' +
+      'With --json, CI, an agent variable or no terminal, a change stops with exit 3, its plan in `error.details.plan` and its id in `error.details.planId`. ' +
+      '`--approve <id>` applies that plan only, and `--yes` applies any plan. ' +
       `Short forms: ${orList(shortForms(), 'and')}.`,
     '',
     '## Commands',

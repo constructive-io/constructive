@@ -2,14 +2,15 @@ import { z } from 'zod';
 
 import { createCli } from '../src';
 
-// With --fixture-tty first, the piped stdin and stdout pass for a terminal, so the layer prompts; no pty library is
-// needed. The flag is the fixture's own, so it is taken off before the CLI reads the arguments.
+// With --fixture-tty first, the piped stdin, stdout and stderr pass for a terminal, so the layer prompts; no pty
+// library is needed. The flag is the fixture's own, so it is taken off before the CLI reads the arguments.
 const args = process.argv.slice(2);
 const tty = args[0] === '--fixture-tty';
 const argv = tty ? args.slice(1) : args;
 if (tty) {
   Object.assign(process.stdin, { isTTY: true });
   Object.assign(process.stdout, { isTTY: true });
+  Object.assign(process.stderr, { isTTY: true });
 }
 
 const cli = createCli({
@@ -54,7 +55,7 @@ const cli = createCli({
     {
       name: 'approve',
       summary: 'Change something after the approval of its plan',
-      effect: 'write',
+      effect: 'destructive',
       plan: () => ({ plan: { title: 'Change it?', message: 'Change the fixture.', target: { kind: 'workspace', cwd: process.cwd() } } }),
       apply: (_input, _planned, ctx) => {
         ctx.stderr.write('applied\n');

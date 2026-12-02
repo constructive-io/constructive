@@ -123,7 +123,7 @@ describe('the plan names what the call acts on', () => {
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
-      previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),
+      previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1', email: 'sam@app.test' }),
     });
     bind();
   });
@@ -134,7 +134,7 @@ describe('the plan names what the call acts on', () => {
     ['update_field', { table_name: 'posts', field_name: 'body', is_required: true }, () => onDatabase({ table: { id: 't1', schemaId: 'schema-1', fieldId: 'f1' } })],
     ['retype_field', { table_name: 'posts', field_name: 'body', type: 'text' }, () => onDatabase({ table: { id: 't1', schemaId: 'schema-1', fieldId: 'f1' } })],
     ['delete_field', { table_name: 'posts', field_name: 'body' }, () => onDatabase({ table: { id: 't1', schemaId: 'schema-1', fieldId: 'f1' } })],
-    ['add_records', { table_name: 'posts', records: [{ title: 'a' }] }, () => onDatabase({ appUserId: 'U1' })],
+    ['add_records', { table_name: 'posts', records: [{ title: 'a' }] }, () => onDatabase({ appUserId: 'U1', appUserEmail: 'sam@app.test' })],
     ['delete_template', { templateName: 'Blog' }, () => onAccount()],
     ['provision_database', { database_name: 'next' }, () => onAccount()],
     ['replace_database', { database_name: 'next' }, () => onAccount({ replaces: { name: 'mydb', id: DATABASE_ID } })],

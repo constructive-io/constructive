@@ -241,6 +241,7 @@ describe('resolveProjectContext binding health', () => {
     expect(resolved.code).toBe('db-missing');
     expect(resolved.reason).toMatch(/Approve the rebuild card/);
     expect(resolved.reason).not.toMatch(/reprovision: true/);
+    expect(resolved.reason).toContain('The database this project is bound to (ID d0000000-0000-4000-8000-000000000001)');
   });
 
   it('fails with no backend configured instead of sending the bearer to a default host', async () => {

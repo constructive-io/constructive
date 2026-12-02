@@ -69,6 +69,7 @@ describe('an app sign-in', () => {
     expect(await host().previewToken({ databaseId: DATABASE.id, databaseName: DATABASE.name })).toEqual({
       accessToken: 'app-token',
       userId: 'app-user-1',
+      email: 'buyer@example.com',
       accessTokenExpiresAt: '2030-01-01T00:00:00Z'
     });
     expect(await host().previewToken(OTHER)).toBeNull();

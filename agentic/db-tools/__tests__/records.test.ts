@@ -166,7 +166,7 @@ describe('add_records', () => {
     const result = await add([{ name: 'Arcadia room', deal_id: '@deals[0]' }]);
 
     expect(writes()).toEqual([{ dataRoom: { name: 'Arcadia room', dealId: DEAL } }]);
-    expect(result.content[0]).toEqual({ type: 'text', text: `Inserted 1 row(s) into data_rooms.\nThe new rows' id values, in insert order: "${ROOM}".` });
+    expect(result.content[0]).toEqual({ type: 'text', text: `Inserted 1 row into data_rooms.\nThe new row's id value: "${ROOM}".` });
   });
 
   it('keeps a value given under one name when the other name for the same column is empty', async () => {
