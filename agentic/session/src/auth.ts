@@ -6,7 +6,7 @@ import * as path from 'path';
 import { AccountSession, checkContextName, clearSession, loadSession, saveSession, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
 import { API_KEY_DAYS, buildCreateApiKeyInput, errorText, KeyRevocation, MintedApiKey, parseMintedKey, revokeKey } from './api-key';
-import { describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, SignInError, signInFailure, trackedFetch, withAuthTimeout } from './auth-error';
+import { AuthTimeoutError, describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, SignInError, signInFailure, trackedFetch, withAuthTimeout } from './auth-error';
 import {
   BackendConfig,
   backendConflict,
@@ -48,15 +48,29 @@ const REVOKE_KEY_SELECT = { result: true } as const;
 
 const NO_ISSUER = 'The session did not record the auth endpoint that issued it, so its key was not sent anywhere to be revoked; it stays valid until it expires.';
 
-/** Talks to one auth endpoint with one bearer; every call has the sign-in timeout. */
+class UnconfirmedKeyMint extends Error {
+  constructor(readonly timeout: AuthTimeoutError, readonly cleanup: KeyRevocation) {
+    super(timeout.message);
+  }
+}
+
+/** Talks to one auth endpoint with one bearer. */
 function keyClient(endpoint: Endpoint, bearer: string) {
   const client: AuthClient = auth.createClient({ endpoint, headers: { Authorization: `Bearer ${bearer}` }, fetch: trackedFetch(endpoint).fetch });
+  type MintResponse = { createApiKey?: { result?: { apiKey?: string; keyId?: string; expiresAt?: string } } } | undefined;
   return {
     async mint(): Promise<MintedApiKey> {
       const request = client.mutation
         .createApiKey({ input: buildCreateApiKeyInput({ days: API_KEY_DAYS }) }, { select: CREATE_KEY_SELECT })
-        .unwrap();
-      const data = (await withAuthTimeout(request, endpoint)) as { createApiKey?: { result?: MintedApiKey & { expiresAt?: string } } } | undefined;
+        .unwrap() as Promise<MintResponse>;
+      let data: MintResponse;
+      try {
+        data = await withAuthTimeout(request, endpoint);
+      } catch (error) {
+        if (!(error instanceof AuthTimeoutError)) throw error;
+        const late = await withAuthTimeout(request, endpoint).catch((): undefined => undefined);
+        throw new UnconfirmedKeyMint(error, await revokeKey(late?.createApiKey?.result?.keyId, this.revoke));
+      }
       return parseMintedKey(data?.createApiKey?.result);
     },
     async revoke(keyId: string): Promise<void> {
@@ -272,6 +286,13 @@ export async function endSignIn(authEndpoint: Endpoint, accessToken: string): Pr
 
 /** The sign-in worked, but no key could be made, so nothing is stored. */
 function noKeyFailure(err: unknown, authEndpoint: string): SignInError {
+  if (err instanceof UnconfirmedKeyMint) {
+    const { cleanup, timeout } = err;
+    const guidance = cleanup.kind === 'revoked' ? 'The late key was revoked. Retry the sign-in.'
+      : cleanup.kind === 'failed' ? `Revoke key ${cleanup.keyId} in the app before retrying.`
+        : 'Check for a new agentic-cli API key in the app and revoke it before retrying.';
+    return new SignInError('backend-unreachable', `Sign-in worked, but key creation timed out (${timeout.message}) and nothing was stored. ${guidance}`);
+  }
   const why = `The sign-in to ${authEndpoint} worked, but no API key could be made (${describeAuthError(err)}), so nothing was stored and the sign-in was ended.`;
   if (isNetworkError(err)) return new SignInError('backend-unreachable', `${why} Retry the sign-in.`);
   if (err instanceof RedirectRefusedError) return new SignInError('server-error', why, `HTTP_${err.status}`);

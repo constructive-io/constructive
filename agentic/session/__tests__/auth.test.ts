@@ -8,7 +8,7 @@ import * as path from 'path';
 
 import { loadSession, openStore, saveSession, storeDirs } from '../src/account-store';
 import { loadSignInChallenge, saveSignInChallenge, signIn, type SignInChallenge, signOut, verifySession } from '../src/auth';
-import { SignInError, signInFailure } from '../src/auth-error';
+import { AUTH_TIMEOUT_MS, SignInError, signInFailure } from '../src/auth-error';
 import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, removeBackend, selectBackend } from '../src/backend-store';
 import { resolveSession } from '../src/session';
 
@@ -23,17 +23,17 @@ interface Call {
 /** A GraphQL auth endpoint that answers each operation from `replies` and records every call. */
 class FakeAuth {
   calls: Call[] = [];
-  replies: Partial<Record<Call['op'], (call: Call, n: number) => Reply>> = {};
+  replies: Partial<Record<Call['op'], (call: Call, n: number) => Reply | Promise<Reply>>> = {};
   private server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
-    req.on('end', () => {
+    req.on('end', async () => {
       const { query = '', variables } = JSON.parse(body || '{}');
       const op = (['signIn', 'signOut', 'createApiKey', 'revokeApiKey', 'currentUser', 'sendMfaChallengeCode', 'completeMfaChallenge'] as const).find((name) => query.includes(name));
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
       const call: Call = { op, bearer, variables };
       this.calls.push(call);
-      const reply = this.replies[op]?.(call, this.calls.filter((c) => c.op === op).length) ?? { data: {} };
+      const reply = await (this.replies[op]?.(call, this.calls.filter((c) => c.op === op).length) ?? { data: {} });
       if (reply === 'hang') return;
       if ('redirect' in reply) {
         res.statusCode = 307;
@@ -557,5 +557,16 @@ describe('timeouts', () => {
     expect(result).toMatchObject({ kind: 'backend-unreachable', message: expect.stringContaining('did not respond') });
     expect(loadSession(store, auth.context())).toBeNull();
     expect(out).toMatchObject({ kind: 'cleared', key: { kind: 'failed', reason: expect.stringContaining('did not respond') } });
+  }, 30_000);
+
+  it('revokes a late key before ending the password session and stores nothing', async () => {
+    auth.replies.createApiKey = (_call, n) => new Promise((resolve) => {
+      setTimeout(() => resolve(minted(n)), AUTH_TIMEOUT_MS + 100);
+    });
+    const error = await signInError(login());
+    expect(error).toMatchObject({ kind: 'backend-unreachable', message: expect.stringContaining('The late key was revoked.') });
+    expect(auth.ops()).toEqual(['signIn', 'createApiKey', 'revokeApiKey', 'signOut']);
+    expect(auth.calls[2]).toMatchObject({ bearer: 'access-user-1-1', variables: { input: { keyId: 'kid-1' } } });
+    expect(loadSession(store, auth.context())).toBeNull();
   }, 20_000);
 });
