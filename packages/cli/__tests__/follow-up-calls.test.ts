@@ -10,6 +10,7 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { OWNER_NODE, OWNER_ONLY_RULE } from '../src/commands/access';
 import { createToolCommands, toolEntries } from '../src/commands/tools';
+import { writeBinding } from '../test-utils/binding';
 import { storeSignedIn } from '../test-utils/sessions';
 
 // The CLI binds no command to these tools on purpose, so a call of them has no step: records and API keys come later.
@@ -133,9 +134,9 @@ describe('the calls a tool suggests', () => {
   });
 
   const SCENARIOS: Array<[string, () => void, string]> = [
-    ['no .env', signIn, 'no-env'],
-    ['no DATABASE_ID', () => { signIn(); fs.writeFileSync(path.join(project, '.env'), 'DATABASE_NAME=demo\n'); }, 'missing-credentials'],
-    ['signed out', () => fs.writeFileSync(path.join(project, '.env'), 'DATABASE_ID=00000000-0000-4000-8000-000000000001\nDATABASE_NAME=demo\n'), 'signed-out']
+    ['no binding', signIn, 'not-bound'],
+    ['no database id', () => { signIn(); writeBinding(project, { database: { name: 'demo' } }); }, 'missing-credentials'],
+    ['signed out', () => writeBinding(project, { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } }), 'signed-out']
   ];
 
   it.each(SCENARIOS)('renders every call of every tool command that fails with %s', async (_scenario, setUp, code) => {
@@ -170,7 +171,7 @@ describe('the calls a tool suggests', () => {
 
     const cli = createConstructiveCli(createToolCommands(toolEntries, throwOnUnrendered));
     const { json } = await run(cli, ['--context', 'other', 'table', 'add', 'notes', '--field', 'title:text', '--rule', RULE, '--yes']);
-    expect(json.error.code).toBe('no-env');
+    expect(json.error.code).toBe('not-bound');
     expect(json.meta.next.length).toBeGreaterThan(0);
     for (const step of json.meta.next) expect(step.argv.slice(0, 3)).toEqual(['constructive', '--context', 'other']);
   });

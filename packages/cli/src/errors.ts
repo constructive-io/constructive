@@ -29,7 +29,7 @@ export const CLI_ERROR_CODES = {
   },
   'invalid-binding': {
     exit: '2',
-    meaning: 'An entry of the binding in .env is not valid (error.details.variable names it), so nothing ran and its value is not shown: run the step in meta.next, or fix or remove the line.'
+    meaning: 'The binding in .constructive/project.json holds a value that is not of its form (error.details.variable names the entry), so nothing ran and the value is not shown: run the step in meta.next, or remove the file and bind again.'
   },
   'invalid-credentials': { exit: '4', meaning: 'The email or the password is wrong: check both, then sign in again.' },
   'invalid-override': { exit: '2', meaning: 'A CONSTRUCTIVE_* variable is set wrong, or without the one it needs (error.details.variable names it), so nothing ran: fix or unset it.' },

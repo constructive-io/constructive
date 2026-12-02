@@ -1,5 +1,4 @@
 import { CliError, ExitCode } from '@agentic-kit/command';
-import { randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -97,41 +96,5 @@ export function checkWrites(root: string, files: string[]): void {
   for (const file of files) {
     const problem = writeProblem(root, file);
     if (problem) throw writeRefusal(problem, root);
-  }
-}
-
-/** The file a write of `target` changes: the real file a link inside the directory points to, so the link stays a link. */
-export const writtenFile = (target: string): string => realOr(target);
-
-/**
- * Writes `text` to `target` under `root` through a new file in the same directory, renamed into place: a hard link at
- * `target` is replaced, never written through, and a reader never sees half a file. An existing file keeps its mode.
- * The directory is resolved to its real path just before, and must still be inside `root`, so a link made there after
- * the plan's check is refused; a write that a change of the directory breaks halfway says so.
- */
-export function writeFileReplacing(root: string, target: string, text: string): void {
-  const directory = realOr(path.dirname(target));
-  if (!within(realOr(root), directory)) throw writeRefusal({ kind: 'link-leaves', link: path.dirname(target), to: directory }, root);
-  const file = path.join(directory, path.basename(target));
-  let mode = 0o644;
-  try {
-    mode = fs.lstatSync(file).mode & 0o777;
-  } catch {
-    // A new file.
-  }
-  const temporary = path.join(directory, `.${path.basename(target)}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
-  try {
-    fs.writeFileSync(temporary, text, { flag: 'wx', mode });
-    fs.renameSync(temporary, file);
-  } catch (error) {
-    fs.rmSync(temporary, { force: true });
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== 'ENOENT' && code !== 'ENOTDIR' && code !== 'EXDEV') throw error;
-    throw new CliError<CliCode>({
-      code: 'conflict',
-      message: `${path.relative(root, target) || target} could not be written: its directory changed while it was written (${code}).`,
-      hint: 'Check that no other program changes the directory, then run the command again.',
-      details: { path: target, cause: code }
-    });
   }
 }

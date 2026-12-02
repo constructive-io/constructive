@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { postGraphQL, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
+import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import { z } from 'zod';
 
@@ -95,7 +95,7 @@ function bindError(details: ProvisionDatabaseDetails, name: string): CliError {
     return new CliError<CliCode>({
       code: 'binding-live',
       message: `This directory is already bound to the live database ${details.databaseId}, so it was not bound to "${name}".`,
-      hint: `Run "${CLI_NAME} db use" in a directory that is not bound yet, or remove DATABASE_ID from its .env first.`,
+      hint: `Run "${CLI_NAME} db use" in a directory that is not bound yet, or remove its ${PROJECT_FILE} first.`,
       details
     });
   }
@@ -113,7 +113,7 @@ const dbUse: ChangeCommand<typeof DbUseInput, unknown, Planned & { database: Dat
   name: 'db use',
   summary: 'Bind this directory to a database',
   description:
-    'Writes the binding (DATABASE_ID, DATABASE_NAME and the endpoints) to the .env of this directory. Only a database the signed-in account owns can be bound, and only in a directory that is not bound to a live database yet.',
+    'Writes the binding (the database, its owner and the backend) to .constructive/project.json in this directory. Only a database the signed-in account owns can be bound, and only in a directory that is not bound to a live database yet.',
   effect: 'write',
   input: DbUseInput,
   positionals: ['database'],
@@ -144,7 +144,7 @@ const dbUse: ChangeCommand<typeof DbUseInput, unknown, Planned & { database: Dat
     return {
       plan: {
         title: `Bind this directory to ${target.name ?? target.id}`,
-        message: [`directory: ${ctx.cwd}`, `~ .env  -> ${databaseLabel(target.name, target.id)}`].join('\n'),
+        message: [`directory: ${ctx.cwd}`, `~ binding  -> ${databaseLabel(target.name, target.id)}`].join('\n'),
         target: {
           kind: 'database',
           database: { name: target.name, id: target.id },
@@ -167,8 +167,8 @@ const dbStatus: ReadCommand<InputSchema, DatabaseState> = {
   name: 'db status',
   summary: 'Show whether the bound database is live',
   description:
-    'Reads DATABASE_ID from the .env of this directory and asks the backend about it: found, suspended, missing (deleted, or access lost) or unreachable. ' +
-    'A DATABASE_ID that is not a database id is invalid, and it is neither sent nor shown.',
+    'Reads the binding of this directory (.constructive/project.json) and asks the backend about its database: found, suspended, missing (deleted, or access lost) or unreachable. ' +
+    'A binding with a value that is not of its form is invalid, and it is neither sent nor shown.',
   effect: 'read',
   async run(_input, ctx) {
     const session = await openSession(ctx);

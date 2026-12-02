@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type NextStep, type Planned } from '@agentic-kit/command';
-import { mergeEnv, readEnv } from '@agentic-kit/db-tools';
+import { PROJECT_FILE, updateProjectFile } from '@agentic-kit/db-tools';
 import { alignColumns, listed } from '@agentic-kit/harness';
 import { type AgentDetails, type AgentInfo, checkAgentName, createAgent, grantSchemaChanges, renewAgentKey } from '@agentic-kit/session';
 import { execFile } from 'child_process';
@@ -10,8 +10,8 @@ import { isDeepStrictEqual, promisify } from 'util';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { checkWrites, writeFileReplacing, writtenFile } from '../project-files';
-import { AGENT_BINDING_KEY, boundAgent, type BoundValue, CLI_NAME, controlPlane, dayOf, openStoredPersonSession, PASSWORD_STDIN, passwordNeeds, personOnly, planAccount, type Session } from '../session';
+import { checkWrites } from '../project-files';
+import { boundAgent, type BoundValue, CLI_NAME, controlPlane, dayOf, openStoredPersonSession, PASSWORD_STDIN, passwordNeeds, personOnly, planAccount, type Session } from '../session';
 import { agentError, agentPassword, agentsOf, heldTo, type Owner, owner, PASSWORD_WORDS, SCHEMA_CHANGES_FLAG, SCHEMA_CHANGES_SCOPE } from './agents';
 
 const SERVER = 'constructive';
@@ -266,27 +266,27 @@ async function hostAdded(action: Extract<McpAction, { kind: 'host-command' }>, h
 function bindingRow(bound: BoundValue, name: string): string[] {
   switch (bound.status) {
   case 'absent':
-    return ['+', '.env', `${AGENT_BINDING_KEY}=${name}`];
+    return ['+', PROJECT_FILE, `agent: ${name}`];
   case 'invalid':
-    return ['~', '.env', `${AGENT_BINDING_KEY} (not a valid agent name) -> ${name}`];
+    return ['~', PROJECT_FILE, `agent (not a valid agent name) -> ${name}`];
   case 'valid':
-    return bound.value === name ? ['=', '.env', `${AGENT_BINDING_KEY}=${name}`] : ['~', '.env', `${AGENT_BINDING_KEY}=${bound.value} -> ${name}`];
+    return bound.value === name ? ['=', PROJECT_FILE, `agent: ${name}`] : ['~', PROJECT_FILE, `agent: ${bound.value} -> ${name}`];
   }
 }
 
 /**
- * The agent of the run: the name given, else the one the binding names, else the folder's, checked. An entry in .env
- * that is not an agent name stops the run without its text, since a cloned project's .env is not the person's.
+ * The agent of the run: the name given, else the one the binding names, else the folder's, checked. A binding entry
+ * that is not an agent name stops the run without its text, since a cloned project's binding is not the person's.
  */
 function agentNameOf(given: string | undefined, bound: BoundValue, ctx: CommandContext): string {
   if (given === undefined && bound.status === 'invalid') {
     throw new CliError<CliCode>({
       code: 'invalid-binding',
-      message: `The ${AGENT_BINDING_KEY} entry in the .env of this project is not a valid agent name, so setup agent cannot tell which agent to set up. The entry is not shown.`,
-      hint: `Name the agent with "${CLI_NAME} setup agent <name>", which replaces the entry; or fix the line in .env, or remove it.`,
+      message: `The binding in ${PROJECT_FILE} holds a value that is not of its form, so setup agent cannot tell which agent to set up. The value is not shown.`,
+      hint: `Name the agent with "${CLI_NAME} setup agent <name>", which replaces the entry; or remove ${PROJECT_FILE} and bind the directory again.`,
       exitCode: ExitCode.usage,
-      details: { file: '.env', variable: AGENT_BINDING_KEY },
-      next: [ctx.next(['setup', 'agent', { placeholder: 'name' }], `Name the agent: it replaces the ${AGENT_BINDING_KEY} entry of .env`)]
+      details: { file: PROJECT_FILE, variable: 'agent' },
+      next: [ctx.next(['setup', 'agent', { placeholder: 'name' }], `Name the agent: it replaces the agent entry of ${PROJECT_FILE}`)]
     });
   }
   try {
@@ -303,7 +303,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
     summary: 'Set up this project for an agent host',
     description:
       'Adds the agent, or renews its key when the key ended; --allow-schema-changes also grants an agent that exists. ' +
-      `It writes the agent's name to .env (${AGENT_BINDING_KEY}) and gives each host it finds the MCP server "${CLI_NAME} mcp --as <name>" ` +
+      `It writes the agent's name to ${PROJECT_FILE} and gives each host it finds the MCP server "${CLI_NAME} mcp --as <name>" ` +
       `(${HOSTS.map((host) => `${HOST_SETUP[host].label}: ${HOST_SETUP[host].mcpFile}`).join('; ')}). ` +
       `The entry keeps --read-only unless the agent may change the schema and the host asks you before each write, which only ${listed(HOSTS.filter((host) => HOST_SETUP[host].asksBeforeWrites).map((host) => HOST_SETUP[host].label))} is known to do. ` +
       "It creates a host's file only where there is none, and never edits one. It writes no secret to the project and installs no skill. " +
@@ -356,7 +356,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       // The flag on an agent that exists grants through this plan; leaving it out never narrows one.
       const agent: AgentPlan = known ? { kind: 'existing', info: known, renew: known.state === 'set-up-again', grant: !known.schemaChanges && asked } : { kind: 'add' };
       const schemaChanges = agent.kind === 'existing' ? agent.info.schemaChanges || agent.grant : asked;
-      checkWrites(ctx.cwd, [path.join(ctx.cwd, '.env'), ...hosts.map((host) => path.join(ctx.cwd, HOST_SETUP[host].mcpFile))]);
+      checkWrites(ctx.cwd, [path.join(ctx.cwd, PROJECT_FILE), ...hosts.map((host) => path.join(ctx.cwd, HOST_SETUP[host].mcpFile))]);
       const claudeOnPath = onPath('claude', ctx.env);
       const mcps = hosts.map((host) => {
         const readOnly = readOnlyFor(host, schemaChanges);
@@ -386,7 +386,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
     },
     async apply(input, { session, who, name, hosts, agent, schemaChanges, mcps }, ctx) {
       // A question on a terminal can stay open: the files the plan was made from are checked and read again first.
-      checkWrites(ctx.cwd, [path.join(ctx.cwd, '.env'), ...hosts.map((host) => path.join(ctx.cwd, HOST_SETUP[host].mcpFile))]);
+      checkWrites(ctx.cwd, [path.join(ctx.cwd, PROJECT_FILE), ...hosts.map((host) => path.join(ctx.cwd, HOST_SETUP[host].mcpFile))]);
       const claudeOnPath = onPath('claude', ctx.env);
       const changed = mcps
         .filter(({ host, action }) => !isDeepStrictEqual(planMcp(ctx.cwd, host, name, readOnlyFor(host, schemaChanges), claudeOnPath), action))
@@ -412,9 +412,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         agentError(error, ctx);
       }
 
-      const envFile = writtenFile(path.join(ctx.cwd, '.env'));
-      const env = readText(envFile);
-      if (env === undefined || readEnv(env)[AGENT_BINDING_KEY] !== name) writeFileReplacing(ctx.cwd, envFile, mergeEnv(env ?? '', { [AGENT_BINDING_KEY]: name }));
+      await updateProjectFile(ctx.cwd, (file) => (file.agent === name ? file : { ...file, agent: name }));
 
       const warnings: string[] = [];
       const hostLines: string[] = [];
@@ -448,11 +446,11 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         }
       }
       return {
-        data: { agent: info, owner: who, binding: { file: '.env', key: AGENT_BINDING_KEY, name }, hosts: results },
+        data: { agent: info, owner: who, binding: { file: PROJECT_FILE, key: 'agent', name }, hosts: results },
         text: [
           `Set up agent ${name} (${schemaChanges ? 'may change the schema' : 'read only'}) for this directory.`,
           ...(schemaChanges ? [`! ${SCHEMA_CHANGES_SCOPE}`] : []),
-          `= .env  ${AGENT_BINDING_KEY}=${name}`,
+          `= ${PROJECT_FILE}  agent: ${name}`,
           ...hostLines,
           `Commands still act as you unless they say --as ${name}. Next, add the skill: ${SKILLS.command}`,
           `! ${SHELL_LIMIT}`

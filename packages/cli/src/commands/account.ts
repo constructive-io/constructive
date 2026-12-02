@@ -1,4 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type NextWord, type ReadCommand } from '@agentic-kit/command';
+import { PROJECT_FILE } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   type AgentIdentity,
@@ -29,7 +30,6 @@ import {
   activeAccount,
   type ActiveBackend,
   activeBackend,
-  AGENT_BINDING_KEY,
   agentStep,
   boundAgent,
   CLI_NAME,
@@ -91,7 +91,7 @@ export interface WhoamiData {
   projectAgent?: ProjectAgent;
 }
 
-/** The agent `setup agent` recorded in the project binding (`.env`), or an entry there that is not an agent name, which is never shown. */
+/** The agent `setup agent` recorded in the project binding, or an entry there that is not an agent name, which is never shown. */
 export type ProjectAgent = { name: string } | { invalid: true };
 
 /** The agent of the project, for a run without --as: that run acts as the person, so a program that means to act as the agent must say --as. */
@@ -110,12 +110,12 @@ async function projectAgentOf(session: Session, cwd: string): Promise<ProjectAge
 
 const projectAgentLine = (agent: ProjectAgent): string =>
   'invalid' in agent
-    ? `${AGENT_BINDING_KEY} in .env is not a valid agent name, so it is not shown; this run acts as you.`
-    : `${agent.name} is set up here (${AGENT_BINDING_KEY} in .env), but this run acts as you. Add --as ${agent.name} to act as it.`;
+    ? `The agent entry of ${PROJECT_FILE} is not a valid agent name, so it is not shown; this run acts as you.`
+    : `${agent.name} is set up here (in ${PROJECT_FILE}), but this run acts as you. Add --as ${agent.name} to act as it.`;
 
 const projectAgentStep = (ctx: CommandContext, command: string, agent: ProjectAgent): NextStep =>
   'invalid' in agent
-    ? ctx.next(['setup', 'agent', placeholder('name')], `Name the agent of this project again: it replaces the ${AGENT_BINDING_KEY} entry of .env`)
+    ? ctx.next(['setup', 'agent', placeholder('name')], `Name the agent of this project again: it replaces the agent entry of ${PROJECT_FILE}`)
     : ctx.next([command, '--as', agent.name], `Run it as the agent "${agent.name}" of this project, with its own credential`);
 
 const agentOf = (session: Session): AgentView | undefined =>

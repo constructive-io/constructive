@@ -1,12 +1,11 @@
 import { COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic } from '@agentic-kit/command';
-import { ARCHIVED_BINDING_KEYS } from '@agentic-kit/db-tools';
 import { alignColumns, TOOL_FAILURE_CODES, TOOL_FAILURE_MEANINGS } from '@agentic-kit/harness';
 import { STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
 
 import { OWNER_NODE, OWNER_ONLY_RULE, RULE_SHAPE } from './commands/access';
 import { HOST_SETUP, SHELL_LIMIT, SKILLS, WRITES_BY_HAND } from './commands/setup';
 import { CLI_ERROR_CODES } from './errors';
-import { AGENT_BINDING_KEY, CLI_NAME } from './session';
+import { CLI_NAME } from './session';
 
 const code = (text: string): string => `\`${text}\``;
 
@@ -139,10 +138,10 @@ ${list([
     'When the backend refuses the agent\'s token before it ends, a read or a plan gets one new token and runs again. A change that is being applied does not run again by itself, since part of it may be made: it fails with `signed-out` (exit 1, retryable).',
     'A key that ended, or a second refusal, is `agent-unusable` (exit 4), and the step is `agent renew <name>`, which you run as yourself. A token that could not be minted for a moment is `agent-unusable` with exit 1, retryable.',
     'A change the backend refuses because the agent may not change the schema is `permission-denied`, and the step is `agent grant <name> --schema-changes`, as yourself.',
-    `Without \`--as\`, in a project whose \`.env\` names an agent (\`${AGENT_BINDING_KEY}\`), \`whoami\` and \`status\` name it and give the \`--as <name>\` step. An entry that is not a valid agent name is never shown.`
+    'Without `--as`, in a project whose binding names an agent (`agent` in `.constructive/project.json`), `whoami` and `status` name it and give the `--as <name>` step. An entry that is not a valid agent name is never shown.'
   ])}
 
-\`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.env\` as \`${AGENT_BINDING_KEY}\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It installs no skill; its next step is \`${SKILLS.command}\`.
+\`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.constructive/project.json\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It installs no skill; its next step is \`${SKILLS.command}\`.
 
 \`${CLI_NAME} mcp\` serves the tools behind the database commands to an agent host, over MCP on stdin and stdout. With \`--as <name>\` it serves the tools that write only when the agent may change the schema and \`--read-only\` is not given. Without \`--as\` it acts as you and serves only the tools that read, unless \`--write\`. Each tool that writes asks the host to get your approval of every call, and tools that can lose data are never served.
 
@@ -173,11 +172,11 @@ const FILES = `${table([
   [`~/.${STASH_NAME}/`, 'the store, shared with the agent CLI and the desktop app; only you can read it'],
   [`~/.${STASH_NAME}/config/`, 'the contexts, the session of each (your 30-day API key) and the key of each agent'],
   [`~/.${STASH_NAME}/cache/`, 'the access token of each agent, and the update check; safe to delete'],
-  ['.env', 'the project binding, and the agent name that setup agent writes'],
+  ['.constructive/project.json', 'the project binding, and the agent name that setup agent writes; git leaves it out'],
   ...hosts.map((host) => [host.mcpFile, `the MCP entry of ${host.label}`])
 ])}
 
-\`${STASH_DIR_ENV}\` moves the store to \`<dir>/.${STASH_NAME}/\`. \`db create\` and \`db use\` write ${and(ARCHIVED_BINDING_KEYS.map(code))} to \`.env\`, and nothing else; \`db create\` also keeps a request there until its database is ready. \`setup agent\` writes \`${AGENT_BINDING_KEY}\`, and creates a host's file only where there is none. No secret is written to the project. A value that fails its check, such as a \`DATABASE_ID\` that is not a database id, is never sent or shown.`;
+\`${STASH_DIR_ENV}\` moves the store to \`<dir>/.${STASH_NAME}/\`. \`db create\` and \`db use\` write the binding (the database, its owner and the backend) to \`.constructive/project.json\`, and nothing else; \`db create\` also keeps a request there until its database is ready. \`setup agent\` writes the agent's name there, and creates a host's file only where there is none. The binding names no endpoint and holds no secret: every request goes to the backend of the session. A value that fails its check, such as a database id that is not one, is never sent or shown.`;
 
 /** The help topics of the CLI, from the commands of its registry: `constructive help <name>`, and sections of the reference. */
 export function helpTopics(commands: CommandDefinition[]): HelpTopic[] {

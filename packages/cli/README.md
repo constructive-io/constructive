@@ -75,11 +75,11 @@ The facts that belong to no one command are help topics, which the CLI prints an
 | `constructive help agents` | an agent's own key, `--as`, `setup agent` and the MCP server |
 | `constructive help rules` | the one shape of an access rule, and `access types` |
 | `constructive help environment` | the `CONSTRUCTIVE_*` variables, `CI` and `DEBUG` |
-| `constructive help files` | the store, the project binding in `.env`, and the MCP files of each host |
+| `constructive help files` | the store, the project binding in `.constructive/project.json`, and the MCP files of each host |
 
 `man constructive` (or `man cnc`) is the whole reference in one page: every command with its flags, examples and notes, then every topic. The page is made from the same registry and topics at build time, and `npm install -g @constructive-io/cli` installs it.
 
-The database commands act on the database bound to the working directory: `db create` and `db use` write `DATABASE_ID` and its endpoints to the directory's `.env`, and nothing else; no app is cloned or installed. A `DATABASE_ID` that is not a database id is neither sent to the backend nor shown: `status` and `db status` report the database as `invalid`. `db codegen` generates the typed SDK of the app in `packages/app` when you ask for it. Use `blueprint apply` for several related tables.
+The database commands act on the database bound to the working directory: `db create` and `db use` write the binding (the database, its owner and the backend) to the directory's `.constructive/project.json`, which git leaves out, and nothing else; no app is cloned or installed. The binding names no endpoint and holds no secret: every request goes to the backend of the session. A binding with a value that is not of its form is neither sent to the backend nor shown: `status` and `db status` report the database as `invalid`. `db codegen` generates the typed SDK of the app in `packages/app` when you ask for it. Use `blueprint apply` for several related tables.
 
 ## Access
 
@@ -110,8 +110,8 @@ An agent is an identity of its own for a program that works for the signed-in pe
 
 `constructive setup agent [name]` sets a project up for the agent hosts it finds (Claude Code: `.claude`, `.mcp.json` or `CLAUDE.md`; Codex: `.codex` or `AGENTS.md`; Cursor: `.cursor`; or `--host`), in one plan:
 
-1. **The agent.** It adds the agent (named after the folder by default, or the one the project's `.env` names, read-only for the schema unless `--allow-schema-changes`), or keeps the one that exists. An agent whose key ended gets a new key, as `agent renew` gives it. On an agent that exists, `--allow-schema-changes` grants it schema changes, as `agent grant` does; without the flag, an agent that has them keeps them. A new key needs the person's password, from a prompt or `--password-stdin`. When `.env` holds a `CONSTRUCTIVE_AGENT` that is not a valid agent name and no name is given, it stops with `invalid-binding` (exit 2) without showing the entry, and the step is `setup agent <name>`, which replaces it.
-2. **The binding.** It writes `CONSTRUCTIVE_AGENT=<name>` to the project's `.env`, beside `DATABASE_ID`. `status`, `whoami` and a rerun read it there. Commands still act as the person unless they say `--as <name>`.
+1. **The agent.** It adds the agent (named after the folder by default, or the one the project's binding names, read-only for the schema unless `--allow-schema-changes`), or keeps the one that exists. An agent whose key ended gets a new key, as `agent renew` gives it. On an agent that exists, `--allow-schema-changes` grants it schema changes, as `agent grant` does; without the flag, an agent that has them keeps them. A new key needs the person's password, from a prompt or `--password-stdin`. When the binding holds an agent entry that is not a valid agent name and no name is given, it stops with `invalid-binding` (exit 2) without showing the entry, and the step is `setup agent <name>`, which replaces it.
+2. **The binding.** It writes the agent's name to the project's `.constructive/project.json`, beside the database. `status`, `whoami` and a rerun read it there. Commands still act as the person unless they say `--as <name>`.
 3. **The host entry.** Each host gets the MCP server `{ "command": "constructive", "args": ["mcp", "--as", "<name>", "--read-only"] }` in `.mcp.json`, `.codex/config.toml` or `.cursor/mcp.json`. Claude Code's entry drops `--read-only` once the agent may change the schema, because Claude Code asks the person before every call of a tool that writes. The entries of Codex and Cursor keep `--read-only`, because the CLI cannot tell that they ask before each write; to let an agent write through such a host, take `--read-only` out of its entry's args by hand, once you have checked that the host asks you before every call of a tool that writes. It creates such a file only when it does not exist, and never edits one that does: for Claude Code it runs `claude mcp add --scope project constructive -- constructive mcp --as <name> --read-only` when `claude` is on the PATH, then reads `.mcp.json` again, and when the entry is not there (or `claude` failed), or `claude` is not on the PATH, the result gives the entry to add by hand. A file that already holds the entry is kept. When the `constructive` server there differs from the entry only in `--read-only` (after `agent grant` or `agent revoke`), the file is not edited either, and the result says to take `--read-only` out of its args, or add it, by hand. The plan never quotes what another `constructive` server in a host's file runs.
 4. **The skill.** It installs no skill. Its next step is `npx skills add constructive-io/constructive-skills --skill constructive-headless`, which adds the Constructive skill to the host.
 
@@ -146,7 +146,7 @@ A failed database command has the code of the tool behind it. `meta.next` starts
 | `signed-out` | `login` (with the context's endpoint) |
 | `step-up-required` | `login` again: the change needs a fresh sign-in |
 | `no-backend` | `login --api-endpoint <url> --email <email>` |
-| `no-env`, `missing-credentials` | `db use <name-or-id>`, `db list` |
+| `not-bound`, `missing-credentials` | `db use <name-or-id>`, `db list` |
 | `db-missing` | `db recreate <database_name>`, `db list` |
 | `account-mismatch` | `whoami`, `db recreate <database_name>` |
 | `partial` | `schema show` |
@@ -156,7 +156,7 @@ A failed database command has the code of the tool behind it. `meta.next` starts
 | `invalid-input` | the same command with `--schema` |
 | `plan-changed`, `not-approved` | the same command with `--dry-run`: what it acts on changed after the plan was approved, so the person sees the new plan and its `--approve <id>` step |
 | `db-suspended`, `database-unavailable`, `schema-unresolved`, `binding-live`, `binding-changed`, `binding-not-saved`, `reprovision-not-allowed`, `provision-stuck` | `db status` |
-| `env-write-failed` | `db use <name-or-id>` |
+| `binding-write-failed` | `db use <name-or-id>` |
 | `app-missing` | `codegen --endpoint <app-endpoint> --orm --output <project>/codegen`: the project has no app, so `db codegen` cannot write its SDK, and this generates an ORM client from the database's API instead |
 | `query-too-large` | `api describe <field>` from `api query`; none from other commands |
 | `not-found`, `name-taken`, `no-rows-changed`, `pending-other`, `provision-pending`, `ticket-lost`, `plan-required`, `app-signed-out`, `conflict`, `unsupported`, `unverified`, `rate-limited`, `failed` | none of its own: the tool's calls, the message and the hint say what to do |
@@ -187,4 +187,4 @@ A step repeats `--context` and `--cwd` when the run had them, so it acts on the 
 - **Agents have their own key.** `agent add` and `setup agent` make a 30-day key for the agent's principal, with a fresh sign-in of the person. The CLI uses the key to get a short-lived token, keeps that token, and uses it again until it ends; whoever holds the key can act as the agent until the key ends, the person renews it, or `agent remove` deletes the agent. `agent renew` gives it a new key. A person's `logout` leaves agents live; `agent remove` ends one.
 - **The host asks the person before each write through MCP.** `mcp` without `--as` serves only the tools that read unless `--write` is given; each tool that writes asks the person in hosts that support it, and tools that can lose data are not served.
 - **Rules are given as rules.** `table add` needs at least one `--rule`, and `access set` and `access add` take `--rule`, in the one rule shape; access presets are gone.
-- **Nothing is set up in the project but the binding.** `db create` and `db use` write the binding to `.env` and clone or install no app. `setup agent` creates a host's MCP file only where there is none, and installs no skill.
+- **Nothing is set up in the project but the binding.** `db create` and `db use` write the binding to `.constructive/project.json` and clone or install no app. `setup agent` creates a host's MCP file only where there is none, and installs no skill.

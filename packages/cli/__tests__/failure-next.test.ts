@@ -123,7 +123,7 @@ describe('the next steps of a failure', () => {
     for (const result of [blocked, failed]) {
       const envelope = JSON.parse(result.out);
       expect(result.code).toBe(1);
-      expect(envelope.error.code).toBe('no-env');
+      expect(envelope.error.code).toBe('not-bound');
       expect(envelope.meta.next.map((next: NextStep) => next.command)).toEqual(expected);
     }
   });

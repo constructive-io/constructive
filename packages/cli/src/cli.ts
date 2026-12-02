@@ -71,7 +71,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
         "They change only the person's sign-in or stored contexts, or narrow what an agent may do; mcp starts a server, whose host asks the person before each change made through it.",
       `Without a terminal, every command prints one JSON envelope, but ${passthrough.join(', ')}, which take their own flags and print their own output; ` +
         'meta.next lists the commands to run next, each with argv to run as it is and placeholders to fill first.',
-      `"${CLI_NAME} setup agent" sets a project up for an agent host in one plan: an agent of the person, its name in the project binding (.env), and the MCP entry that runs the tools as that agent.`,
+      `"${CLI_NAME} setup agent" sets a project up for an agent host in one plan: an agent of the person, its name in the project binding (.constructive/project.json), and the MCP entry that runs the tools as that agent.`,
       'A command acts as the person who signed in unless it says --as <name>; then it acts as that agent of the person, with its own key, and it may not change the schema unless the person grants it.',
       `"${CLI_NAME} mcp" serves only the tools that read unless --write (as the person) or an agent that may change the schema (--as) says otherwise; each tool that writes asks the host to get the person's approval of every call. Use --read-only for a host that cannot ask.`
     ],

@@ -11,12 +11,13 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { mcpOptions } from '../src/commands/mcp';
 import { configureTools } from '../src/session';
+import { writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
 
 // Records have no command yet, and a new API key is a secret in the result; a tool that can lose data is never served.
 const NOT_SERVED = ['add_records', 'update_records', 'delete_records', 'create_api_key'];
-const BINDING = 'DATABASE_ID=00000000-0000-4000-8000-000000000001\nDATABASE_NAME=demo\n';
+const BINDING = { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } };
 const bound = constructiveDbTools.filter((tool) => !NOT_SERVED.includes(tool.name));
 const reads = bound.filter((tool) => tool.effect === 'read').map((tool) => tool.name).sort();
 const writes = bound.filter((tool) => tool.effect === 'write').map((tool) => tool.name).sort();
@@ -145,7 +146,7 @@ describe('the mcp command', () => {
   });
 
   it('answers a read signed out with the true failure, as data', async () => {
-    fs.writeFileSync(path.join(project, '.env'), BINDING);
+    writeBinding(project, BINDING);
     const { client, close } = await connect();
     try {
       const result = await client.callTool({ name: 'describe_schema', arguments: {} });
@@ -157,7 +158,7 @@ describe('the mcp command', () => {
   });
 
   it('sees a sign-in made while it runs, without a restart', async () => {
-    fs.writeFileSync(path.join(project, '.env'), BINDING);
+    writeBinding(project, BINDING);
     const { client, close } = await connect();
     try {
       const before = await client.callTool({ name: 'describe_schema', arguments: {} });
@@ -178,7 +179,7 @@ describe('the mcp command', () => {
       const result = await client.callTool({ name: 'create_field', arguments: params });
       expect(result.structuredContent).toMatchObject({
         ok: false,
-        error: { code: 'no-env' },
+        error: { code: 'not-bound' },
         calls: [{ tool: 'provision_database', input: {}, choose: ['database_name'] }]
       });
     } finally {
@@ -263,7 +264,7 @@ describe('constructive mcp in its own process', () => {
   it.each([[[] as string[], reads], [['--write'], [...reads, ...writes].sort()]])(
     'serves on stdio with %j: every byte of stdout is protocol, and a read signed out answers its failure',
     async (flags, expected) => {
-      fs.writeFileSync(path.join(project, '.env'), BINDING);
+      writeBinding(project, BINDING);
       const { stdout, stderr, code } = await exchange(['mcp', ...flags]);
       expect(code).toBe(0);
       expect(stdout.endsWith('\n')).toBe(true);

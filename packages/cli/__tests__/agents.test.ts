@@ -11,6 +11,7 @@ import { FakePrincipals } from '../../../agentic/session/__tests__/fake-principa
 import { createConstructiveCli } from '../src/cli';
 import { mcpOptions } from '../src/commands/mcp';
 import { configureTools, FAILURE_NEXT } from '../src/session';
+import { readBinding, writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 
 const SECRET = /cnc_live|person-access-token|person-api-key|person-signin/;
@@ -359,7 +360,7 @@ describe('--as', () => {
   });
 
   it('sends the agent token, not the person\'s, from a tool command', async () => {
-    fs.writeFileSync(path.join(project, '.env'), `DATABASE_ID=${DEMO.id}\nDATABASE_NAME=demo\n`);
+    writeBinding(project, { database: { id: DEMO.id, name: 'demo' } });
     auth.databases = [DEMO];
     await run(['schema', 'show', '--as', 'helper']);
     const sent = auth.calls.filter((call) => call.op === 'other');
@@ -452,7 +453,7 @@ describe('--as', () => {
     });
 
     it('calls a read tool of mcp --as once more with the new token', async () => {
-      fs.writeFileSync(path.join(project, '.env'), `DATABASE_ID=${DEMO.id}\nDATABASE_NAME=demo\n`);
+      writeBinding(project, { database: { id: DEMO.id, name: 'demo' } });
       auth.databases = [DEMO];
       refuseUntil('databases', 2);
       const { ctx, session } = await commandContext(['--as', 'helper'], { env, cwd: project });
@@ -477,7 +478,7 @@ describe('--as', () => {
 
     it('puts a write tool of mcp --as through the gate once more with the new token, and never says to renew the key', async () => {
       expect((await run(['agent', 'grant', 'helper', '--schema-changes', '--yes'])).code).toBe(0);
-      fs.writeFileSync(path.join(project, '.env'), `DATABASE_ID=${DEMO.id}\nDATABASE_NAME=demo\n`);
+      writeBinding(project, { database: { id: DEMO.id, name: 'demo' } });
       auth.databases = [DEMO];
       refuseUntil('databases', 2);
       const { ctx, session } = await commandContext(['--as', 'helper'], { env, cwd: project });
@@ -614,7 +615,7 @@ describe('a credential from the environment', () => {
     expect(result.json.error.code).toBe('not-a-person');
     expect(auth.calls.length).toBe(before);
     expect(fs.existsSync(path.join(project, '.mcp.json'))).toBe(false);
-    expect(fs.existsSync(path.join(project, '.env')) ? fs.readFileSync(path.join(project, '.env'), 'utf8') : '').not.toContain('CONSTRUCTIVE_AGENT');
+    expect(readBinding(project)?.agent).toBeUndefined();
   });
 });
 
@@ -630,7 +631,7 @@ describe('setup agent', () => {
     const { code, json } = await run(['setup', 'agent', 'helper', '--dry-run']);
     expect(code).toBe(0);
     const plan = json.data.plan.message;
-    for (const pattern of [/^\+ +agent +helper {2}read only; needs your password once/m, /^\+ +\.mcp\.json +constructive mcp --as helper --read-only$/m, /^\+ +\.cursor\/mcp\.json +constructive mcp --as helper --read-only$/m, /^\+ +\.env +CONSTRUCTIVE_AGENT=helper$/m]) {
+    for (const pattern of [/^\+ +agent +helper {2}read only; needs your password once/m, /^\+ +\.mcp\.json +constructive mcp --as helper --read-only$/m, /^\+ +\.cursor\/mcp\.json +constructive mcp --as helper --read-only$/m, /^\+ +\.constructive\/project\.json +agent: helper$/m]) {
       expect(plan).toMatch(pattern);
     }
     expect(plan).toContain(SHELL_LIMIT);
@@ -659,17 +660,17 @@ describe('setup agent', () => {
     expect(auth.ops().length).toBe(before);
   });
 
-  it('adds the agent, records it in .env, creates each host file that is missing, installs no skill, and writes no secret to the project', async () => {
+  it('adds the agent, records it in the binding, creates each host file that is missing, installs no skill, and writes no secret to the project', async () => {
     fs.mkdirSync(path.join(project, '.claude'));
-    fs.writeFileSync(path.join(project, '.env'), 'DATABASE_ID=db-1\n');
+    writeBinding(project, { database: { id: DEMO.id } });
     const { code, json } = await withPassword(['setup', 'agent', 'helper']);
     expect(code).toBe(0);
     expect(fs.existsSync(agentFile('helper'))).toBe(true);
     expect(JSON.parse(read('.mcp.json'))).toEqual({ mcpServers: { constructive: entry('helper') } });
-    expect(read('.env')).toMatch(/^DATABASE_ID=db-1\n+CONSTRUCTIVE_AGENT=helper\n$/);
-    expect(projectFiles()).toEqual(['.env', '.mcp.json']);
+    expect(readBinding(project)).toEqual({ database: { id: DEMO.id }, agent: 'helper' });
+    expect(projectFiles()).toEqual(['.constructive/project.json', '.mcp.json']);
     for (const file of projectFiles()) expect(read(file)).not.toMatch(SECRET);
-    expect(json.data).toMatchObject({ agent: { name: 'helper', schemaChanges: false }, binding: { file: '.env', key: 'CONSTRUCTIVE_AGENT', name: 'helper' }, hosts: [{ host: 'claude', action: 'create' }] });
+    expect(json.data).toMatchObject({ agent: { name: 'helper', schemaChanges: false }, binding: { file: '.constructive/project.json', key: 'agent', name: 'helper' }, hosts: [{ host: 'claude', action: 'create' }] });
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv)).toContainEqual(['npx', 'skills', 'add', 'constructive-io/constructive-skills', '--skill', 'constructive-headless']);
   });
 
@@ -736,24 +737,24 @@ describe('setup agent', () => {
     ['a path', '../evil', '../evil'],
     ['a flag', '--yes', '--yes'],
     ['shell words', 'x;touch PWNED', 'PWNED']
-  ])('never shows a CONSTRUCTIVE_AGENT in .env that is %s: status says the entry is not valid, and setup agent stops on it', async (_what, value, shown) => {
+  ])('never shows an agent entry in the binding that is %s: status says the entry is not valid, and setup agent stops on it', async (_what, value, shown) => {
     fs.mkdirSync(path.join(project, '.claude'));
-    fs.writeFileSync(path.join(project, '.env'), `CONSTRUCTIVE_AGENT=${value}\n`);
+    writeBinding(project, { agent: value });
     const status = await run(['status']);
     expect(status.code).toBe(0);
     expect(status.json.data.projectAgent).toEqual({ invalid: true });
     expect(steps(status.json)).toContainEqual(['setup', 'agent', '<name>']);
     expect(status.out).not.toContain(shown);
     const text = await run(['status', '--format', 'text']);
-    expect(text.out).toContain('CONSTRUCTIVE_AGENT in .env is not a valid agent name');
+    expect(text.out).toContain('The agent entry of .constructive/project.json is not a valid agent name');
     expect(text.out).not.toContain(shown);
     const stopped = await run(['setup', 'agent', '--dry-run']);
     expect(stopped.code).toBe(2);
-    expect(stopped.json.error).toMatchObject({ code: 'invalid-binding', details: { file: '.env', variable: 'CONSTRUCTIVE_AGENT' } });
+    expect(stopped.json.error).toMatchObject({ code: 'invalid-binding', details: { file: '.constructive/project.json', variable: 'agent' } });
     expect(stopped.out).not.toMatch(new RegExp(`${shown.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|DEBUG`));
     const named = await run(['setup', 'agent', 'helper', '--dry-run']);
     expect(named.code).toBe(0);
-    expect(named.json.data.plan.message).toMatch(/^~ +\.env +CONSTRUCTIVE_AGENT \(not a valid agent name\) -> helper$/m);
+    expect(named.json.data.plan.message).toMatch(/^~ +\.constructive\/project\.json +agent \(not a valid agent name\) -> helper$/m);
     expect(named.json.data.plan.message).not.toContain(shown);
   });
 
@@ -843,14 +844,14 @@ describe('setup agent', () => {
     expect(json.data.projectAgent).toEqual({ name: 'helper' });
     expect(steps(json)).toContainEqual(['status', '--as', 'helper']);
     const text = await run(['status', '--format', 'text']);
-    expect(text.out).toMatch(/^agent +helper is set up here \(CONSTRUCTIVE_AGENT in \.env\), but this run acts as you\. Add --as helper to act as it\.$/m);
+    expect(text.out).toMatch(/^agent +helper is set up here \(in \.constructive\/project\.json\), but this run acts as you\. Add --as helper to act as it\.$/m);
     expect((await run(['status', '--as', 'helper'])).json.data.projectAgent).toBeUndefined();
   });
 
-  it.each(['.cursor', '.env'])('writes nothing through a %s that links outside the project, and names the link', async (link) => {
+  it.each(['.cursor', '.constructive'])('writes nothing through a %s that links outside the project, and names the link', async (link) => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-outside-'));
     try {
-      fs.symlinkSync(link === '.env' ? path.join(outside, 'env') : outside, path.join(project, link));
+      fs.symlinkSync(outside, path.join(project, link));
       const { code, json } = await withPassword(['setup', 'agent', 'helper', '--host', 'cursor']);
       expect(code).toBe(1);
       expect(json.error).toMatchObject({ code: 'unsafe-path', details: { link } });

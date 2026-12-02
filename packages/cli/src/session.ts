@@ -5,7 +5,9 @@ import {
   type DatabaseProbe,
   type HttpGraphQLResponse,
   probeBoundDatabase,
-  readEnv
+  PROJECT_FILE,
+  type ProjectFile,
+  readProjectFile
 } from '@agentic-kit/db-tools';
 import type { PlanAccount, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import {
@@ -30,7 +32,6 @@ import {
   type SignInErrorKind,
   stashBaseDir
 } from '@agentic-kit/session';
-import { readFile } from 'fs/promises';
 import path from 'path';
 import { z } from 'zod';
 
@@ -659,34 +660,26 @@ export function backendError(response: HttpGraphQLResponse<unknown>, action: str
   }
 }
 
-/** The binding of `cwd`: its `.env`, read as variables; empty when there is none. */
-async function binding(cwd: string): Promise<Record<string, string>> {
-  try {
-    return readEnv(await readFile(path.join(cwd, '.env'), 'utf8'));
-  } catch {
-    return {};
-  }
-}
 
 /**
- * A value of the project binding: absent, one that passes its check, or one that does not. The `.env` of a cloned
- * project is not the person's text, so a value that fails its check is never shown or put into a step.
+ * A value of the project binding: absent, one that passes its check, or one that does not. The binding of a cloned
+ * project is not the person's text, so a value that fails its check is never shown or put into a step, and a binding
+ * file with any such value counts as invalid as a whole.
  */
 export type BoundValue = { status: 'absent' } | { status: 'valid'; value: string } | { status: 'invalid' };
 
-async function boundValue(cwd: string, key: string, valid: (value: string) => boolean): Promise<BoundValue> {
-  const value = (await binding(cwd))[key];
+async function boundValue(cwd: string, pick: (file: ProjectFile) => string | undefined, valid: (value: string) => boolean): Promise<BoundValue> {
+  const file = await readProjectFile(cwd);
+  if (file.kind === 'failed') return { status: 'invalid' };
+  const value = file.value ? pick(file.value) : undefined;
   if (!value) return { status: 'absent' };
   return valid(value) ? { status: 'valid', value } : { status: 'invalid' };
 }
 
 const DATABASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The DATABASE_ID in the `.env` of `cwd`, checked as a database id, which is a UUID. */
-export const boundDatabaseId = (cwd: string): Promise<BoundValue> => boundValue(cwd, 'DATABASE_ID', (value) => DATABASE_ID.test(value));
-
-/** The key of the project binding that names the agent `setup agent` set the project up for. */
-export const AGENT_BINDING_KEY = 'CONSTRUCTIVE_AGENT';
+/** The database id in the binding of `cwd`, checked as a database id, which is a UUID. */
+export const boundDatabaseId = (cwd: string): Promise<BoundValue> => boundValue(cwd, (file) => file.database?.id, (value) => DATABASE_ID.test(value));
 
 const isAgentName = (value: string): boolean => {
   try {
@@ -698,9 +691,9 @@ const isAgentName = (value: string): boolean => {
 };
 
 /** The agent the binding of `cwd` names, checked as an agent name: a run still acts as the person unless it says --as. */
-export const boundAgent = (cwd: string): Promise<BoundValue> => boundValue(cwd, AGENT_BINDING_KEY, isAgentName);
+export const boundAgent = (cwd: string): Promise<BoundValue> => boundValue(cwd, (file) => file.agent, isAgentName);
 
-/** `invalid`: the DATABASE_ID of `.env` is not a database id, so it names no database, and it is not sent anywhere. */
+/** `invalid`: the binding holds a value not of its form, so it names no database, and nothing of it is sent anywhere. */
 export type DatabaseState = { status: 'unbound' } | { status: 'invalid' } | DatabaseProbe;
 
 /** The database `cwd` is bound to, probed on the backend. Call `bindTools` first. */
@@ -777,7 +770,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
   'app-signed-out': steps(),
-  'no-env': steps(DB_USE, DB_LIST),
+  'not-bound': steps(DB_USE, DB_LIST),
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),
   'backend-unreachable': steps(STATUS),
@@ -790,7 +783,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'binding-live': steps(DB_STATUS),
   'binding-changed': steps(DB_STATUS),
   'binding-not-saved': steps(DB_STATUS),
-  'env-write-failed': steps(DB_USE),
+  'binding-write-failed': steps(DB_USE),
   'reprovision-not-allowed': steps(DB_STATUS),
   'pending-other': steps(),
   'provision-pending': steps(),
@@ -845,7 +838,7 @@ export function databaseText(state: DatabaseState): string {
   case 'unbound':
     return 'not bound to this directory';
   case 'invalid':
-    return 'DATABASE_ID in .env is not a database id, so it is not shown. Fix or remove the line, then bind again.';
+    return `${PROJECT_FILE} holds a value that is not of its form, so it is not shown. Remove the file, then bind again.`;
   case 'found':
     return `${databaseLabel(state.name, state.databaseId)}, live`;
   case 'suspended':
