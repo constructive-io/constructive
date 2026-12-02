@@ -123,6 +123,7 @@ const digestOf = (values: Record<string, unknown>): string => createHash('sha256
 
 /** The plan of `api mutate`, as data: what runs, where, with which credential, and with which variables. */
 interface MutationPlan extends ConfirmPrompt {
+  documentDigest: string;
   plane: Plane;
   operation: Operation;
   variables?: PlanVariables;
@@ -154,6 +155,7 @@ function planOf(operation: Operation, target: Target, request: ReadRequest): Mut
   return {
     title: `Send ${operation.type}?`,
     message: lines.join('\n'),
+    documentDigest: createHash('sha256').update(request.body.query).digest('hex'),
     target:
       target.credential.kind === 'none'
         ? { kind: 'no-credential', endpoint: target.endpoint }

@@ -340,6 +340,20 @@ describe('the plan of api mutate', () => {
     expect(seen).toEqual([]);
   });
 
+  it.each(['file', 'stdin'])('rejects a changed %s document even when its plan summary is the same', async (source) => {
+    const original = 'mutation { updatePost(input: {id: "post-1"}) { post { id } } }';
+    const changed = 'mutation { updatePost(input: {id: "post-1"}) { post { title } } }';
+    const input = source === 'file' ? '@change.graphql' : '-';
+    if (source === 'file') fs.writeFileSync(path.join(project, 'change.graphql'), original);
+    const { json } = await run(['api', 'mutate', input, '--dry-run'], source === 'stdin' ? original : undefined);
+    if (source === 'file') fs.writeFileSync(path.join(project, 'change.graphql'), changed);
+
+    const result = await run(['api', 'mutate', input, '--approve', json.data.planId], source === 'stdin' ? changed : undefined);
+
+    expect(result.json.error.code).toBe('plan-changed');
+    expect(seen).toEqual([]);
+  });
+
   it('plans only the operation that --operation-name picks', async () => {
     const plan = await planOf(['mutation A { a(x: 1) { id } } mutation B { b(y: 2) { id } }', '--operation-name', 'B']);
     expect(plan.operation).toMatchObject({ type: 'mutation', name: 'B', fields: [{ name: 'b', arguments: [{ name: 'y', value: '2' }] }] });
