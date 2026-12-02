@@ -476,6 +476,29 @@ describe('Chat completion abstraction', () => {
       expect(typeof buildChatCompleterFromEnv()).toBe('function');
     });
 
+    it('sends the default Qwen chat model when CHAT_MODEL is unset', async () => {
+      process.env = { ...originalEnv };
+      delete process.env.CHAT_MODEL;
+      const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+        choices: [{ message: { content: 'Hello' } }]
+      })));
+      try {
+        const chat = buildChatCompleterFromEnv()!;
+        await asTestRequest(() => chat([{ role: 'user', content: 'Hi' }]));
+        expect(fetchMock).toHaveBeenCalledWith(
+          `${gateway.url}/v1/chat/completions`,
+          expect.objectContaining({
+            body: JSON.stringify({
+              model: 'qwen2.5:0.5b',
+              messages: [{ role: 'user', content: 'Hi' }]
+            })
+          })
+        );
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+
     it('returns null when neither a gateway nor a provider is configured', () => {
       process.env = { ...originalEnv };
       delete process.env.AGENTIC_SERVER_URL;
