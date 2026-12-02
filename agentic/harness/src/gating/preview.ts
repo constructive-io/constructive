@@ -3,7 +3,7 @@
  * so hosts can render it for review before the user approves.
  */
 
-import { alignColumns as columns, listed } from '../tools/tool';
+import { alignColumns as columns, listed, plural } from '../tools/tool';
 
 export type ConfirmPreviewField = {
   name: string;
@@ -51,11 +51,12 @@ export type PlanAccount = { userId: string; email?: string; agent?: PlanAgent };
 
 /**
  * What a gated call acts on, as the gate resolved it from the directory's
- * .env and the session, which the call's input does not show: a wrong
+ * binding and the session, which the call's input does not show: a wrong
  * directory or variable changes it and leaves the rest of the plan the same.
  *
- * - `database`: a change to the bound database. `appUserId` is set when the
- *   change is made as the person signed in to the app (rows), not as the account.
+ * - `database`: a change to the bound database. `appUserId`, with `appUserEmail`
+ *   when the sign-in knows it, is set when the change is made as the person signed
+ *   in to the app (rows), not as the account.
  *   `rows` names the exact rows a records delete removes, by table.
  * - `account`: a change that no bound database receives: a new database
  *   (`replaces` names the one the directory leaves), or the account's templates.
@@ -65,8 +66,8 @@ export type PlanAccount = { userId: string; email?: string; agent?: PlanAgent };
  *   backend (a host's own policy that gates a shell command).
  */
 export type PlanTarget =
-  | { kind: 'database'; database: PlanDatabase; apiEndpoint: string; account: PlanAccount; appUserId?: string;
-      table?: { id: string; schemaId: string }; rows?: Array<{ tableName: string; keys: Array<string | number> }> }
+  | { kind: 'database'; database: PlanDatabase; apiEndpoint: string; account: PlanAccount; appUserId?: string; appUserEmail?: string;
+      table?: { id: string; schemaId: string; fieldId?: string }; rows?: Array<{ tableName: string; keys: Array<string | number> }> }
   | { kind: 'account'; apiEndpoint: string; account: PlanAccount; replaces?: PlanDatabase }
   | { kind: 'no-credential'; endpoint: string }
   | { kind: 'workspace'; cwd: string };
@@ -148,10 +149,9 @@ export type ConfirmPrompt = {
 // then the change list: "+" adds, "-" deletes, "~" changes, "=" stays, and
 // "!" warns.
 
-const MAX_ROWS = 10;
+const MAX_ROWS = 5;
 const MAX_CELL = 40;
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const indented = (lines: string[], by = '  '): string[] => lines.map((line) => (line ? `${by}${line}` : line));
 
@@ -166,27 +166,20 @@ function accountWords({ userId, email, agent }: PlanAccount): string {
   return agent ? `agent ${agent.name}, for ${person}` : person;
 }
 
-/** The target as key-value lines, for a host that shows the plan as text: what, where, and as whom. */
-export function planTargetLines(target: PlanTarget): string[] {
+/**
+ * The target as one line, for a host that shows the plan as text: what, where, and as whom. The ids of a table and a
+ * field stay in the plan's data, since a person does not act on them.
+ */
+export function planContextLine(target: PlanTarget): string {
   switch (target.kind) {
   case 'workspace':
-    return columns([['directory', target.cwd]]);
+    return `In ${target.cwd}`;
   case 'no-credential':
-    return columns([['endpoint', target.endpoint], ['as', 'no one: the request carries no credential']]);
+    return `At ${target.endpoint}, with no credential`;
   case 'account':
-    return columns([
-      ['backend', target.apiEndpoint],
-      ['as', accountWords(target.account)],
-      ...(target.replaces ? [['replaces', databaseWords(target.replaces)]] : []),
-    ]);
+    return `At ${target.apiEndpoint}, as ${accountWords(target.account)}${target.replaces ? `, replacing ${databaseWords(target.replaces)}` : ''}`;
   case 'database':
-    return columns([
-      ['database', databaseWords(target.database)],
-      ['backend', target.apiEndpoint],
-      ['as', accountWords(target.account)],
-      ...(target.appUserId ? [['app user', target.appUserId]] : []),
-      ...(target.table ? [['schema id', target.table.schemaId], ['table id', target.table.id]] : []),
-    ]);
+    return `Database ${databaseWords(target.database)} at ${target.apiEndpoint}, as ${accountWords(target.account)}${target.appUserId ? `, app user ${target.appUserEmail ?? target.appUserId}` : ''}`;
   }
 }
 
@@ -271,12 +264,12 @@ function cell(value: unknown): string {
   return text.length > MAX_CELL ? `${text.slice(0, MAX_CELL - 1)}…` : text;
 }
 
-/** Rows as a table under their keys, the first ten of them. */
-export function rowLines(rows: Record<string, unknown>[]): string[] {
+/** Rows as a table under their keys, the first five of them; `count`, when there are more rows than given, counts the rest. */
+export function rowLines(rows: Record<string, unknown>[], count = rows.length): string[] {
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   const shown = rows.slice(0, MAX_ROWS);
   const lines = columns([keys, ...shown.map((row) => keys.map((key) => cell(row[key])))]);
-  if (rows.length > shown.length) lines.push(`… and ${plural(rows.length - shown.length, 'more row')}`);
+  if (count > shown.length) lines.push(`… and ${plural(count - shown.length, 'more row')}`);
   return lines;
 }
 
@@ -289,7 +282,15 @@ export function templateTableLines(tables: ConfirmPreviewTable[]): string[] {
   ]));
 }
 
-/** The plan of a change as plain text: the title, what it acts on, then the change list of the message. */
+/**
+ * The plan of a change under its title: the change list of the message first, so a host that shows only the first lines
+ * shows the change, then one line of what it acts on.
+ */
+export function planBody(prompt: Pick<ConfirmPrompt, 'message' | 'target'>): string {
+  return [...indented(prompt.message.split('\n')), '', ...indented([planContextLine(prompt.target)])].join('\n');
+}
+
+/** The plan of a change as plain text: the title, then its body. */
 export function renderPlan(prompt: ConfirmPrompt): string {
-  return [prompt.title, ...indented(planTargetLines(prompt.target)), '', ...indented(prompt.message.split('\n'))].join('\n');
+  return `${prompt.title}\n${planBody(prompt)}`;
 }

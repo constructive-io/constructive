@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { PlanTarget } from '../gating/preview';
+
 /**
  * A tool a harness can run, described without reference to any harness.
  *
@@ -60,7 +62,7 @@ export const TOOL_FAILURE_CODES = [
   'signed-out',
   'step-up-required',
   'app-signed-out',
-  'no-env',
+  'not-bound',
   'no-backend',
   'missing-credentials',
   'backend-unreachable',
@@ -73,13 +75,15 @@ export const TOOL_FAILURE_CODES = [
   'binding-live',
   'binding-changed',
   'binding-not-saved',
-  'env-write-failed',
+  'binding-write-failed',
   'reprovision-not-allowed',
   'pending-other',
   'provision-pending',
   'provision-stuck',
   'ticket-lost',
   'unverified',
+  'not-approved',
+  'plan-changed',
   'failed'
 ] as const;
 
@@ -107,7 +111,7 @@ export const TOOL_FAILURE_MEANINGS: Record<ToolFailureCode, string> = {
   'signed-out': 'No usable credential (signed out, expired or rejected): the person signs in again, then retry.',
   'step-up-required': 'The change needs a recent sign-in: the person signs in again, then retry.',
   'app-signed-out': 'The call acts as a person signed in to the app, and no one is: sign in to the app, then retry.',
-  'no-env': 'There is no .env here, so no database is bound: create or bind one (the person approves), then retry.',
+  'not-bound': 'No database is bound to this directory: create or bind one (the person approves), then retry.',
   'no-backend': 'No backend is chosen: the person signs in to one, then retry.',
   'missing-credentials': 'The binding or the session lacks a value the call needs: follow the message (usually bind again), then retry.',
   'backend-unreachable': 'The backend did not answer, or failed: retry later, and tell its operator if it lasts.',
@@ -120,13 +124,15 @@ export const TOOL_FAILURE_MEANINGS: Record<ToolFailureCode, string> = {
   'binding-live': 'The directory is bound to a live database, so nothing was replaced: replacing it is a separate change the person approves.',
   'binding-changed': 'The binding changed during the call, so nothing was replaced: read the binding again.',
   'binding-not-saved': 'The database is ready, but its binding was not saved: call again with the same name to bind it.',
-  'env-write-failed': 'The database was created, but .env could not be written: fix the file, then call again with the same name.',
+  'binding-write-failed': 'The database was created, but the binding could not be written: fix the file, then call again with the same name.',
   'reprovision-not-allowed': 'This host replaces a database only after approval in its own window: replace it there.',
   'pending-other': 'A request for a database with another name is pending here: call again with that name to finish it.',
   'provision-pending': 'The database is not ready yet: call again with the same input to keep waiting. Another name starts a second database.',
   'provision-stuck': 'The database is still not ready after many waits: the backend operator checks the provisioning jobs.',
   'ticket-lost': 'The recorded request is gone from the backend, and nothing was created: calling again requests a new database.',
   unverified: 'The backend says the change applied, but reading it back failed: read the state before anything else.',
+  'not-approved': 'No approval of this call is waiting, so nothing changed: show the plan to the person, and call again once they approve it.',
+  'plan-changed': 'The plan is no longer the one the person approved, so nothing changed: show the new plan to the person, and call again once they approve it.',
   failed: 'A failure no other code covers: read the message, and give its error id to the backend operator.'
 };
 
@@ -206,6 +212,8 @@ export interface HarnessToolContext {
   readonly toolCallId?: string;
   /** Aborted when the run is cancelled, if the harness offers one. */
   readonly signal?: AbortSignal;
+  /** The target of the plan the person approved, with only the rows of the tables they kept. `requireApproval` sets it. */
+  readonly approved?: PlanTarget;
 }
 
 /**
@@ -287,6 +295,9 @@ export function alignColumns(rows: readonly (readonly string[])[]): string[] {
   const widths = rows.reduce<number[]>((max, row) => row.map((cell, index) => Math.max(max[index] ?? 0, cell.length)), []);
   return rows.map((row) => row.map((cell, index) => cell.padEnd(widths[index])).join('  ').trimEnd());
 }
+
+/** A count with its noun: "1 row", "2 rows". */
+export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** Words as one list in a sentence: "a", "a and b", "a, b and c" (or "or"). */
 export const listed = (words: readonly string[], conjunction: 'and' | 'or' = 'and'): string =>

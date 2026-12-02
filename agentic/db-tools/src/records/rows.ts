@@ -2,7 +2,7 @@
 // each record's keys as the API's field names, with "@<table>[<index>]" as the id of a sample row the host seeded;
 // and one write per row, with what each row's answer was.
 
-import { type HarnessToolResult, listed, nearestName, type ToolFailure } from '@agentic-kit/harness';
+import { type HarnessToolResult, listed, nearestName, plural, type ToolFailure } from '@agentic-kit/harness';
 import { toCamelCaseSingular } from '@constructive-io/graphql-query/generators';
 
 import type { ProjectContext } from '../context';
@@ -87,6 +87,7 @@ export type AppReady = {
   context: ProjectContext;
   token: string;
   userId?: string;
+  email?: string;
   /** The app's own API, as the person signed in to the app. */
   adapter: ReturnType<typeof statusAdapter>;
   tables: RawMetaTable[];
@@ -107,8 +108,8 @@ export async function appReady(cwd: string, done: string): Promise<Result<AppRea
       kind: 'failed',
       failure: {
         code: 'missing-credentials',
-        message: 'Cannot resolve the app data endpoint (DATABASE_NAME missing from .env).',
-        hint: "Add DATABASE_NAME with the database's name to .env, then retry.",
+        message: 'Cannot resolve the app data endpoint (the project binding names no database).',
+        hint: 'Bind this directory to its database again (the person approves it), then retry.',
       },
     };
   }
@@ -305,7 +306,7 @@ export async function writeRecords(
   const failed = (failure: ToolFailure) =>
     recordsFailed(failure, { ...(rows.length > 0 ? details : {}), ...(failedRows.length > 0 ? { failedRows } : {}) });
   if (suspended) {
-    const message = rows.length > 0 ? `${UNAVAILABLE} ${rows.length} row(s) were ${done} before it stopped.` : `${UNAVAILABLE} No rows were ${done}.`;
+    const message = rows.length > 0 ? `${UNAVAILABLE} ${plural(rows.length, 'row')} ${rows.length === 1 ? 'was' : 'were'} ${done} before it stopped.` : `${UNAVAILABLE} No rows were ${done}.`;
     return failed({ code: 'database-unavailable', message });
   }
   if (rows.length === 0) {
@@ -321,12 +322,14 @@ export async function writeRecords(
     });
   }
 
-  const message = `${words.done} ${rows.length} row(s) ${words.into} ${tableName}.${verb === 'insert' ? keysLine(rows, primaryKeyOf(rawTable)?.name) : ''}`;
+  const message = `${words.done} ${plural(rows.length, 'row')} ${words.into} ${tableName}.${verb === 'insert' ? keysLine(rows, primaryKeyOf(rawTable)?.name) : ''}`;
   return { content: [{ type: 'text', text: message }], details: { success: true, message, ...details } };
 }
 
 /** The line that gives the new rows' keys, so a later call can point another row at one. */
 function keysLine(rows: readonly Record<string, unknown>[], key: string | undefined): string {
   const keys = key ? rows.map((row) => row[key]).filter((value) => value !== undefined && value !== null) : [];
-  return keys.length ? `\nThe new rows' ${key} values, in insert order: ${keys.map((value) => JSON.stringify(value)).join(', ')}.` : '';
+  const values = keys.map((value) => JSON.stringify(value)).join(', ');
+  if (keys.length === 0) return '';
+  return keys.length === 1 ? `\nThe new row's ${key} value: ${values}.` : `\nThe new rows' ${key} values, in insert order: ${values}.`;
 }

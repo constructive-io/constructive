@@ -1,13 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { type GateReadiness, rememberApprovedTable } from '@agentic-kit/harness';
+import { approvalId, createConstructiveGatePolicy, type GateReadiness, recordApproval } from '@agentic-kit/harness';
 
 import { constructiveGateDeps } from '../src/gate';
 import { configureHost, type ToolsHost } from '../src/host';
+import { servedTools } from '../src/tools';
 import { deleteRecordsTool } from '../src/tools/delete-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -100,7 +101,7 @@ beforeEach(async () => {
     people: [],
   };
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-delete-records-'));
-  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host: to, query, variables }) => {
     const project = projectAnswer(query, 'ME');
     if (project) return project;
@@ -272,9 +273,9 @@ describe('delete_records', () => {
     rows.people = [{ id: 'c1', name: 'Same key, other table' }];
     const tables = [{ table_name: 'contact_rows', all: true as const }];
     const { target } = ready(await precondition(tables));
-    rememberApprovedTable('tc-1', cwd, target);
+    const approved = target;
 
-    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved });
 
     expect(result.failure).toBeUndefined();
     expect(rows.contacts).toEqual([]);
@@ -286,9 +287,9 @@ describe('delete_records', () => {
     const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'contacts', all: true as const }];
     const { target } = ready(await precondition(tables));
     if (target.kind !== 'database') throw new Error('not a database target');
-    rememberApprovedTable('tc-1', cwd, { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'companies') });
+    const approved = { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'companies') };
 
-    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved });
 
     expect(result.failure).toMatchObject({
       code: 'conflict',
@@ -305,9 +306,9 @@ describe('delete_records', () => {
     const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'notes', all: true as const }];
     const { target } = ready(await precondition(tables));
     if (target.kind !== 'database') throw new Error('not a database target');
-    rememberApprovedTable('tc-1', cwd, { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'companies') });
+    const approved = { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'companies') };
 
-    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved });
 
     expect(result.failure).toMatchObject({
       code: 'conflict',
@@ -316,15 +317,30 @@ describe('delete_records', () => {
     expect(rows.companies.map((row) => row.id)).toEqual(['k1']);
   });
 
+  it('deletes the rows a host approved through the gate, only of the tables the person kept', async () => {
+    const tool = servedTools.deleteRecordsTool;
+    const event = { toolName: tool.name, toolCallId: 'tc-2', input: { tables: [{ table_name: 'companies', all: true }, { table_name: 'contacts', all: true }] } };
+    const policy = createConstructiveGatePolicy(constructiveGateDeps());
+    const decision = await policy.resolvePrompt(event, cwd);
+    if (decision.kind !== 'ask') throw new Error('expected a card');
+    recordApproval(event.toolCallId, cwd, { id: approvalId({ action: tool.name, input: decision.input, cwd, plan: decision.prompt }), gate: policy, tables: ['contacts'] });
+
+    const result = await tool.execute(tool.parameters.parse(event.input), { cwd, toolCallId: event.toolCallId });
+
+    expect(result.failure).toBeUndefined();
+    expect(rows.contacts).toEqual([]);
+    expect(rows.companies.map((row) => row.id)).toEqual(['k1']);
+  });
+
   it('deletes only the rows of the approved target, and leaves a table the person unticked alone', async () => {
     const tables = [{ table_name: 'companies', all: true as const }, { table_name: 'contacts', all: true as const }];
     const { target } = ready(await precondition(tables));
     if (target.kind !== 'database') throw new Error('not a database target');
-    rememberApprovedTable('tc-1', cwd, { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'contacts') });
+    const approved = { ...target, rows: target.rows!.filter((entry) => entry.tableName === 'contacts') };
     // A row added after the card was approved is not one the person saw.
     rows.contacts.push({ id: 'c3', name: 'Cy', companyId: 'k1' });
 
-    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1' });
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved });
 
     expect(result.failure).toBeUndefined();
     expect(rows.contacts.map((row) => row.id)).toEqual(['c3']);

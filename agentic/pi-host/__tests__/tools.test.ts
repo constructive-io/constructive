@@ -106,7 +106,7 @@ describe('project context', () => {
     ).rejects.toThrow(ProjectContextInsideWorkTreeError);
   });
 
-  it('writes only the binding to a private .env beside the clone', async () => {
+  it('writes only the binding to a private project file beside the clone', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'pi-host-'));
     const dir = await materializeProjectContext({
       dir: path.join(root, 'context'),
@@ -115,9 +115,9 @@ describe('project context', () => {
       databaseName: 'app'
     });
 
-    const env = await readFile(path.join(dir, '.env'), 'utf8');
-    expect(env).toBe('DATABASE_ID=db-1\nDATABASE_NAME=app\n');
-    expect((await stat(path.join(dir, '.env'))).mode & 0o777).toBe(0o600);
+    const file = path.join(dir, '.constructive', 'project.json');
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ database: { id: 'db-1', name: 'app' } });
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
   });
 
   it('requires a database ID to write a project binding', async () => {
@@ -127,7 +127,7 @@ describe('project context', () => {
         workTree: '/tmp/repo',
         databaseId: ''
       })
-    ).rejects.toThrow(/DATABASE_ID/);
+    ).rejects.toThrow(/database id/);
   });
 });
 

@@ -1,5 +1,9 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+
+import type { ProjectFile } from '../src/project-file';
 
 /** A GraphQL answer, sent with HTTP 200 unless it gives another `status`. */
 export type GraphQLAnswer = { data?: unknown; errors?: unknown[]; status?: number };
@@ -40,6 +44,12 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
 }
 
 export const DATABASE_ID = '019a1d47-5c2e-7a1b-8f00-112233445566';
+
+/** Bind `cwd` to a database, as provisioning writes the binding. */
+export function writeBinding(cwd: string, file: ProjectFile): void {
+  mkdirSync(path.join(cwd, '.constructive'), { recursive: true });
+  writeFileSync(path.join(cwd, '.constructive', 'project.json'), JSON.stringify(file));
+}
 
 /** The answers every bound project needs: the binding probe and the app_public schema. */
 export function projectAnswer(query: string, ownerId: string): GraphQLAnswer | undefined {

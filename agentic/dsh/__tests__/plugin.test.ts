@@ -66,8 +66,9 @@ const mutating = defineHarnessTool({
 
 const gate = {
   effectOf: (toolName: string) => (toolName === mutating.name ? mutating.effect : undefined),
-  precondition: async (): Promise<GateReadiness> => ({
+  precondition: async (_toolName: string, input: Record<string, unknown> | undefined): Promise<GateReadiness> => ({
     kind: 'ready',
+    input,
     target: { kind: 'database', database: { name: 'shop', id: 'db-1' }, apiEndpoint: 'http://api.localhost:3000/graphql', account: { userId: 'user-1' } }
   }),
   resolveTemplatePreview: async (): Promise<undefined> => undefined
@@ -109,11 +110,7 @@ describe('createConstructivePlugin', () => {
     });
 
     expect(ctx.asked).toEqual([{ toolName: 'delete_table', callId: 'c1' }]);
-    expect(ctx.reasons[0].split('\n').slice(0, 3)).toEqual([
-      'database  shop (db-1)',
-      'backend   http://api.localhost:3000/graphql',
-      'as        user user-1',
-    ]);
+    expect(ctx.reasons[0].split('\n').at(-1)).toBe('  Database shop (db-1) at http://api.localhost:3000/graphql, as user user-1');
     expect(decision).toEqual({ kind: 'allow' });
   });
 

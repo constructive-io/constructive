@@ -1,10 +1,13 @@
+import { z } from 'zod';
+
+import { approvalId, recordApproval, requireApproval } from '../src/gating/approval';
 import { ConfirmGate, ConfirmGateDeps, createConfirmGate, GateHost } from '../src/gating/confirm-gate';
 import { createConstructiveGatePolicy, type GateReadiness } from '../src/gating/constructive-policy';
 import { createDeclineGuard } from '../src/gating/decline-guard';
 import type { GatePolicy } from '../src/gating/policy';
 import type { PlanRule, PlanTableAccess, PlanTarget } from '../src/gating/preview';
 import { buildConfirmPrompt } from '../src/gating/prompts';
-import type { ToolEffect, ToolFailure } from '../src/tools/tool';
+import { defineHarnessTool, type ToolEffect, type ToolFailure } from '../src/tools/tool';
 
 // What the precondition resolved: the bound database of the directory, and a new database's backend and account.
 const TARGET: PlanTarget = {
@@ -14,7 +17,8 @@ const TARGET: PlanTarget = {
   account: { userId: 'user-1' },
 };
 const NEW_DATABASE: PlanTarget = { kind: 'account', apiEndpoint: 'http://api.localhost:3000/graphql', account: { userId: 'user-1' } };
-const READY: GateReadiness = { kind: 'ready', target: TARGET };
+// A fake check that takes the input as it is, the way a tool's parse leaves input it does not change.
+const ready = (input: Record<string, unknown> | undefined): GateReadiness => ({ kind: 'ready', target: TARGET, input });
 
 type Harness = {
   gate: ConfirmGate;
@@ -50,7 +54,7 @@ function createHarness(deps?: Partial<ConfirmGateDeps>): Harness {
   };
   const gateDeps: ConfirmGateDeps = {
     effectOf: (toolName) => EFFECTS[toolName],
-    precondition: async () => READY,
+    precondition: async (_toolName, input) => ready(input),
     resolveTemplatePreview: async () => undefined,
     ...deps,
   };
@@ -161,7 +165,7 @@ describe('confirm gate: declines are respected', () => {
 
   it('blocks a call whose precondition fails with that failure, and never asks', async () => {
     const failure: ToolFailure = {
-      code: 'no-env',
+      code: 'not-bound',
       message: 'No .env found in the project.',
       hint: 'Provision a Constructive database first, then retry.',
     };
@@ -184,7 +188,7 @@ describe('confirm gate: declines are respected', () => {
     const { gate, host } = createHarness({
       precondition: async (toolName, input, cwd) => {
         seen.push([toolName, input, cwd]);
-        return READY;
+        return ready(input);
       },
     });
     await gate.onToolCall(call('delete_table', 'tc-1', { table_name: 'posts' }), host, CWD);
@@ -196,13 +200,14 @@ describe('confirm gate: declines are respected', () => {
     const DELETE_POSTS = ['- posts  the table and all its rows', '! This cannot be undone.'].join('\n');
     const policy = createConstructiveGatePolicy({
       effectOf: (toolName) => EFFECTS[toolName],
-      precondition: async () => READY,
+      precondition: async (_toolName, input) => ready(input),
       resolveTemplatePreview: async () => undefined,
     });
     const decision = await policy.resolvePrompt(call('delete_table', 'tc-1', { table_name: 'posts' }), CWD);
     expect(decision).toEqual({
       kind: 'ask',
       prompt: { title: 'Delete table posts', message: DELETE_POSTS, target: TARGET },
+      input: { table_name: 'posts' },
     });
 
     const shown: unknown[][] = [];
@@ -299,6 +304,7 @@ describe('confirm gate: a host can supply its own policy', () => {
       resolvePrompt: async (event, cwd) => ({
         kind: 'ask',
         prompt: { title: 'Run a destructive command?', message: `Allow \`${commandOf(event.input)}\`?`, target: { kind: 'workspace', cwd } },
+        input: event.input,
       }),
     };
     return { gate: createConfirmGate({ policy }), host, confirmed: () => confirmed };
@@ -433,7 +439,7 @@ describe('buildConfirmPrompt', () => {
     const prompt = buildConfirmPrompt('provision_database', { database_name: 'shop' }, { target: NEW_DATABASE });
     expect(prompt).toEqual({
       title: 'Create database shop',
-      message: ['+ database  shop', '+ .env      binds this directory to shop'].join('\n'),
+      message: ['+ database  shop', '+ binding   this directory uses shop'].join('\n'),
       target: NEW_DATABASE,
     });
   });
@@ -466,7 +472,7 @@ describe('buildConfirmPrompt', () => {
       title: 'Replace the database of this directory',
       message: [
         '+ database  shop (empty)',
-        '~ .env      shop (db-old) -> shop',
+        '~ binding   shop (db-old) -> shop',
         '= shop (db-old) keeps its data. This directory stops using it.',
       ].join('\n'),
       target: replacing,
@@ -651,5 +657,179 @@ describe('buildConfirmPrompt', () => {
     }, { target: TARGET });
     expect(scoped.message).toContain('scoped to 2 entities');
     expect(scoped.message).toContain('read-only');
+  });
+});
+
+describe('the approval of one call', () => {
+  const plan = (message: string) => ({ title: 'Change it', message, target: TARGET });
+  const base = { action: 'delete_table', input: { table_name: 'posts' }, cwd: CWD, plan: plan('- posts') };
+
+  it('is one id for the action, its input, the directory and the plan, and another when any of them differs', () => {
+    const id = approvalId(base);
+    expect(id).toMatch(/^[0-9a-f]{12}$/);
+    expect(approvalId({ ...base, input: { table_name: 'posts' } })).toBe(id);
+    for (const other of [{ action: 'delete_field' }, { input: { table_name: 'tags' } }, { cwd: '/tmp/other' }, { plan: plan('- tags') }]) {
+      expect(approvalId({ ...base, ...other })).not.toBe(id);
+    }
+  });
+
+  it('leaves out each part of the input the schema marks x-delivery, and nothing else', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        password_stdin: { type: 'boolean', 'x-delivery': true },
+        nested: { type: 'object', properties: { from_stdin: { type: 'boolean', 'x-delivery': true }, size: { type: 'number' } } }
+      }
+    };
+    const idOf = (input: Record<string, unknown>) => approvalId({ action: 'login', input, schema, cwd: CWD, plan: plan('+ session') });
+    expect(idOf({ name: 'n', password_stdin: true, nested: { from_stdin: true, size: 1 } })).toBe(idOf({ name: 'n', nested: { size: 1 } }));
+    expect(idOf({ name: 'm' })).not.toBe(idOf({ name: 'n' }));
+    expect(idOf({ name: 'n', nested: { size: 2 } })).not.toBe(idOf({ name: 'n', nested: { size: 1 } }));
+  });
+
+  it('leaves out a delivery flag only in the matching nested branch', () => {
+    const schema = { properties: { login: { anyOf: [
+      { properties: { method: { const: 'password' }, from_stdin: { 'x-delivery': true } } },
+      { properties: { method: { const: 'other' }, from_stdin: { type: 'boolean' } } }
+    ] } } };
+    const idOf = (login: Record<string, unknown>) => approvalId({ ...base, schema, input: { login } });
+    expect(idOf({ method: 'password', from_stdin: true })).toBe(idOf({ method: 'password' }));
+    expect(idOf({ method: 'other', from_stdin: true })).not.toBe(idOf({ method: 'other' }));
+  });
+});
+
+describe('requireApproval', () => {
+  let shown = 'first';
+  const runs: unknown[] = [];
+  const gate: GatePolicy = { isGated: () => true, resolvePrompt: async (event) => ({ kind: 'ask', prompt: { title: 'Change it', message: shown, target: TARGET }, input: event.input }) };
+  const tool = requireApproval(
+    defineHarnessTool({
+      name: 'change_it',
+      label: 'Change it',
+      description: 'Change it.',
+      parameters: z.object({ name: z.string() }),
+      effect: 'write',
+      async execute(params) {
+        runs.push(params);
+        return { content: [{ type: 'text', text: 'changed' }], details: { changed: true } };
+      }
+    })
+  );
+  const approve = async (toolCallId: string, input: Record<string, unknown>) => {
+    const decision = await gate.resolvePrompt({ toolName: 'change_it', toolCallId, input }, CWD);
+    if (decision.kind !== 'ask') throw new Error('the test gate always asks');
+    recordApproval(toolCallId, CWD, { id: approvalId({ action: 'change_it', input, cwd: CWD, plan: decision.prompt }), gate });
+  };
+  beforeEach(() => {
+    shown = 'first';
+    runs.length = 0;
+  });
+
+  it('runs a call while its plan is still the one the person approved', async () => {
+    await approve('call-1', { name: 'a' });
+    const result = await tool.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'call-1' });
+    expect(result.failure).toBeUndefined();
+    expect(runs).toEqual([{ name: 'a' }]);
+  });
+
+  it('refuses a call whose plan changed after the approval, or whose input is not the approved one, and changes nothing', async () => {
+    await approve('call-2', { name: 'a' });
+    shown = 'second';
+    expect((await tool.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'call-2' })).failure?.code).toBe('plan-changed');
+    await approve('call-3', { name: 'a' });
+    expect((await tool.execute({ name: 'b' }, { cwd: CWD, toolCallId: 'call-3' })).failure?.code).toBe('plan-changed');
+    expect(runs).toEqual([]);
+  });
+
+  it('refuses a call id that no one approved, and an approval that was used already', async () => {
+    expect((await tool.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'never' })).failure?.code).toBe('not-approved');
+    await approve('call-4', { name: 'a' });
+    await tool.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'call-4' });
+    expect((await tool.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'call-4' })).failure?.code).toBe('not-approved');
+    expect(runs).toEqual([{ name: 'a' }]);
+  });
+
+  it('runs a call that carries no call id as it is, since no gated host made it', async () => {
+    await tool.execute({ name: 'a' }, { cwd: CWD });
+    expect(runs).toEqual([{ name: 'a' }]);
+  });
+
+  it('refuses an expired approval before its cleanup callback runs', async () => {
+    jest.useFakeTimers({ now: 0 });
+    try {
+      await approve('expired', { name: 'a' });
+      jest.setSystemTime(60_000);
+      expect((await tool.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'expired' })).failure?.code).toBe('not-approved');
+      expect(runs).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives the tool the approved target, with only the rows of the tables the person kept', async () => {
+    const rows = [{ tableName: 'companies', keys: ['k1'] }, { tableName: 'contacts', keys: ['c1', 'c2'] }];
+    const rowsGate: GatePolicy = { isGated: () => true, resolvePrompt: async (event) => ({ kind: 'ask', prompt: { title: 'Delete', message: '', target: { ...TARGET, rows } }, input: event.input }) };
+    const approved: unknown[] = [];
+    const deleteIt = requireApproval(
+      defineHarnessTool({
+        name: 'delete_it',
+        label: 'Delete it',
+        description: 'Delete it.',
+        parameters: z.object({ name: z.string() }),
+        effect: 'write',
+        async execute(_params, ctx) {
+          approved.push(ctx.approved);
+          return { content: [{ type: 'text', text: 'deleted' }], details: {} };
+        }
+      })
+    );
+    const decision = await rowsGate.resolvePrompt({ toolName: 'delete_it', toolCallId: 'call-5', input: { name: 'a' } }, CWD);
+    if (decision.kind !== 'ask') throw new Error('the test gate always asks');
+    const id = approvalId({ action: 'delete_it', input: { name: 'a' }, cwd: CWD, plan: decision.prompt });
+    recordApproval('call-5', CWD, { id, gate: rowsGate, tables: ['contacts', 'deals'] });
+    recordApproval('call-6', CWD, { id, gate: rowsGate });
+
+    await deleteIt.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'call-5' });
+    await deleteIt.execute({ name: 'a' }, { cwd: CWD, toolCallId: 'call-6' });
+
+    expect(approved).toEqual([{ ...TARGET, rows: [rows[1]] }, { ...TARGET, rows }]);
+  });
+});
+
+describe('a plan shows every input that changes what the call does', () => {
+  const message = (tool: string, input: Record<string, unknown>) => buildConfirmPrompt(tool, input, { target: TARGET }).message;
+
+  it('add_relation: the delete action and whether the link is required', () => {
+    const link = { source_table: 'tasks', target_table: 'projects', field_name: 'project_id' };
+    expect(message('add_relation', { ...link, delete_action: 'r', is_required: true })).toBe('+ tasks.project_id  -> projects  on delete restrict  required');
+    expect(message('add_relation', { ...link, delete_action: 'c' })).toBe('+ tasks.project_id  -> projects  on delete cascade');
+    expect(message('add_relation', link)).toBe('+ tasks.project_id  -> projects  on delete no action');
+  });
+
+  it('create_entity_type: each option it is created with', () => {
+    expect(message('create_entity_type', { name: 'team', prefix: 'team', parent_entity: 'org', is_visible: true, has_invites: true, has_storage: true })).toBe(
+      '+ entity type team  a table for its rows, and tables for who belongs to each one\n    prefix team, under org, visible, with invites, storage'
+    );
+  });
+
+  it('apply_template and create_template: the name and the catalog text they give', () => {
+    expect(message('apply_template', { templateName: 'Blog', nameOverride: 'blog_two' })).toContain('+ blueprint blog_two  from template Blog');
+    const saved = message('create_template', { displayName: 'Blog', description: 'A blog', categories: ['content', 'cms'] });
+    expect(saved).toContain('description: A blog');
+    expect(saved).toContain('categories: content, cms');
+  });
+
+  it('provision_blueprint: the nodes of each table, and the kind and delete action of each relation', () => {
+    const shown = message('provision_blueprint', {
+      definition: {
+        tables: [{ table_name: 'tasks', nodes: ['DataId', { $type: 'DataSoftDelete', data: {} }], fields: [{ name: 'title', type: 'text' }] }, { table_name: 'projects' }],
+        relations: [{ $type: 'RelationBelongsTo', source_table: 'tasks', target_table: 'projects', field_name: 'project_id', delete_action: 'c' }],
+        indexes: [{ table_name: 'tasks', columns: ['title'] }]
+      }
+    });
+    expect(shown).toContain('nodes  DataId, DataSoftDelete');
+    expect(shown).toContain('+ link  tasks -> projects  (RelationBelongsTo, on delete cascade)');
+    expect(shown).toContain('+ 1 index');
   });
 });

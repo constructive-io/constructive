@@ -42,7 +42,7 @@ async function toolPrecondition(
   if (!parsed.success) return blocked(invalidInput(parsed.error));
   try {
     const ready = await check(parsed.data, cwd);
-    return ready.kind === 'ok' ? { kind: 'ready', ...ready.value } : blocked(ready.failure);
+    return ready.kind === 'ok' ? { kind: 'ready', ...ready.value, input: parsed.data as Record<string, unknown> } : blocked(ready.failure);
   } catch (err) {
     // A check that cannot finish blocks the call rather than let it through.
     return blocked({

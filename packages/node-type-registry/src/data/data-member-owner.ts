@@ -42,8 +42,7 @@ export const DataMemberOwner: NodeTypeDefinition = {
       },
       membership_type: {
         type: 'integer',
-        description: 'Membership type resolved from the scope. Internal: prefer entity_type. Cannot be combined with entity_type.',
-        default: null
+        description: 'Membership type resolved from the scope. Internal: prefer entity_type. Cannot be combined with entity_type.'
       }
     }
   },

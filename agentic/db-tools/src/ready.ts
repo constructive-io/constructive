@@ -14,14 +14,17 @@ const accountOf = (context: ProjectContext) => ({
   ...(context.accountAgent ? { agent: context.accountAgent } : {}),
 });
 
+/** The app user a change of rows is made as. */
+export type AppUser = { userId?: string; email?: string };
+
 /** The bound database a change goes to, at the backend and as the account the context resolved. */
-export function databaseTarget(context: ProjectContext, appUserId?: string): Extract<PlanTarget, { kind: 'database' }> {
+export function databaseTarget(context: ProjectContext, appUser: AppUser = {}): Extract<PlanTarget, { kind: 'database' }> {
   return {
     kind: 'database',
     database: { name: context.databaseName, id: context.databaseId },
     apiEndpoint: context.controlApiEndpoint,
     account: accountOf(context),
-    ...(appUserId ? { appUserId } : {}),
+    ...(appUser.userId ? { appUserId: appUser.userId, ...(appUser.email ? { appUserEmail: appUser.email } : {}) } : {}),
   };
 }
 
@@ -45,9 +48,9 @@ export async function ownedProjectReady(cwd: string): Promise<Result<ProjectCont
 }
 
 /** A data-plane token of the person signed in to the app. */
-export async function appSessionReady(context: ProjectContext): Promise<Result<{ token: string; userId?: string }>> {
+export async function appSessionReady(context: ProjectContext): Promise<Result<AppUser & { token: string }>> {
   const token = await resolveDataToken(context);
   return token.token
-    ? { kind: 'ok', value: { token: token.token, userId: token.userId } }
+    ? { kind: 'ok', value: { token: token.token, userId: token.userId, email: token.email } }
     : { kind: 'failed', failure: token.failure };
 }
