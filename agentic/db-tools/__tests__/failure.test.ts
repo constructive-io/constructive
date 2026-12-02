@@ -166,6 +166,20 @@ describe('the text a server writes', () => {
   });
 });
 
+describe('a query the backend refused before it ran', () => {
+  const MESSAGE = 'Cannot query field "notes" on type "Query". Did you mean "routes", "sites", or "pages"?';
+
+  it('shows the words of the refusal, which describe the query and hold no data, and still hides the text of an error a field raised', () => {
+    const refused: GraphQLError = { message: MESSAGE, locations: [{ line: 1, column: 3 }], extensions: { httpStatus: 200 } };
+    const raised: GraphQLError = { ...refused, path: ['notes'] };
+
+    expect(failureFromErrors([refused], 'The query on http://api.localhost/graphql').message).toBe(
+      `The query on http://api.localhost/graphql: the backend answered with the query error at line 1, column 3 (${MESSAGE}).`
+    );
+    expect(failureFromErrors([raised], 'The query').message).toBe('The query: the backend answered with an error without a public code.');
+  });
+});
+
 describe('request protection, and the status inside the error', () => {
   // Event i of server-main.md, as the SDK FetchAdapter returns it: HTTP 200, the status inside.
   const tooCostly: GraphQLError = {

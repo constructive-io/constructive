@@ -219,10 +219,20 @@ export function classifyBackendErrors(errors: readonly GraphQLError[]): BackendE
 // code has a digit in its first word, so it is never named.
 const PUBLIC_CODE = /^[A-Z]+(?:_[A-Z0-9]+)*$/;
 
-// One error in fixed words: a logged error by its id, else its public code, else its HTTP status.
+// GraphQL refuses a query it cannot run before it reads any data, with a location in the query and no field path. Its
+// words describe the caller's own query, so they are shown.
+const queryLocation = (error: GraphQLError): { line: number; column: number } | undefined => {
+  const [first] = (error as { locations?: Array<{ line: number; column: number }> }).locations ?? [];
+  return first && !(error as { path?: unknown }).path && !error.extensions?.errorId && !codeOf(error) ? first : undefined;
+};
+
+// One error in fixed words: a logged error by its id, else the words of a refused query, else its public code, else
+// its HTTP status.
 function errorWords(error: GraphQLError): string {
   const id = error?.extensions?.errorId;
   if (typeof id === 'string') return `an internal error (error id ${id})`;
+  const at = queryLocation(error);
+  if (at) return `the query error at line ${at.line}, column ${at.column} (${error.message})`;
   const code = codeOf(error);
   if (code && PUBLIC_CODE.test(code)) return `the code ${code}`;
   const status = statusOf(error);
@@ -231,8 +241,9 @@ function errorWords(error: GraphQLError): string {
 
 /**
  * What a failed answer was, in fixed words: each error's public code, HTTP status or error id. The text a server writes
- * is never in them, since a server can pass the database's own text through, with internal table names and error
- * codes. Only a request that got no answer keeps its text, which postGraphQL made from the local fetch failure.
+ * is left out, since a server can pass the database's own text through, with internal table names and error codes.
+ * Two texts are kept: a refused query's, which GraphQL writes about the query before it reads any data, and a request
+ * that got no answer, whose text postGraphQL made from the local fetch failure.
  */
 export function answerText(errors: readonly GraphQLError[]): string {
   const list = errors ?? [];
