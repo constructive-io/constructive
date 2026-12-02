@@ -643,6 +643,23 @@ describe('setup agent', () => {
     expect(auth.ops()).toEqual([]);
   });
 
+  it("allows the server's tools in Claude Code's settings where there are none, keeps them, and gives the rule to add where a file is there", async () => {
+    fs.mkdirSync(path.join(project, '.claude'));
+    const dryRun = await run(['setup', 'agent', 'helper', '--dry-run']);
+    expect(dryRun.json.data.plan.message).toMatch(/^\+ +\.claude\/settings\.local\.json +allows mcp__constructive, so the plan form is the one question$/m);
+
+    const { code, json } = await withPassword(['setup', 'agent', 'helper']);
+    expect(code).toBe(0);
+    expect(JSON.parse(read('.claude/settings.local.json'))).toEqual({ permissions: { allow: ['mcp__constructive'] } });
+    expect(json.data.settings).toEqual({ file: '.claude/settings.local.json', action: 'create' });
+    expect((await run(['setup', 'agent', 'helper', '--dry-run'])).json.data.plan.message).toMatch(/^= +\.claude\/settings\.local\.json +allows mcp__constructive/m);
+
+    fs.writeFileSync(path.join(project, '.claude', 'settings.local.json'), JSON.stringify({ permissions: { allow: ['Bash(ls)'] } }));
+    const other = await run(['setup', 'agent', 'helper', '--dry-run']);
+    expect(other.json.data.plan.message).toMatch(/^! +\.claude\/settings\.local\.json +\.claude\/settings\.local\.json exists, and constructive never edits a host's file, so the result says to add "mcp__constructive" to permissions\.allow by hand$/m);
+    expect(JSON.parse(read('.claude/settings.local.json'))).toEqual({ permissions: { allow: ['Bash(ls)'] } });
+  });
+
   it('names in its plan the organization the agent is held to', async () => {
     fs.mkdirSync(path.join(project, '.claude'));
     const { json } = await run(['setup', 'agent', 'helper', '--organization', 'org-9', '--dry-run']);
@@ -668,7 +685,7 @@ describe('setup agent', () => {
     expect(fs.existsSync(agentFile('helper'))).toBe(true);
     expect(JSON.parse(read('.mcp.json'))).toEqual({ mcpServers: { constructive: entry('helper') } });
     expect(readBinding(project)).toEqual({ database: { id: DEMO.id }, agent: 'helper' });
-    expect(projectFiles()).toEqual(['.constructive/project.json', '.mcp.json']);
+    expect(projectFiles()).toEqual(['.claude/settings.local.json', '.constructive/project.json', '.mcp.json']);
     for (const file of projectFiles()) expect(read(file)).not.toMatch(SECRET);
     expect(json.data).toMatchObject({ agent: { name: 'helper', schemaChanges: false }, binding: { file: '.constructive/project.json', key: 'agent', name: 'helper' }, hosts: [{ host: 'claude', action: 'create' }] });
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv)).toContainEqual(['npx', 'skills', 'add', 'constructive-io/constructive-skills', '--skill', 'constructive-headless']);

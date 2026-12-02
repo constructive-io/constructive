@@ -112,8 +112,8 @@ These change at once, with no plan, and refuse \`--dry-run\`: ${names(atOnce)}. 
 }
 
 function agents(): string {
-  const asking = hosts.filter((host) => host.asksBeforeWrites).map((host) => host.label);
-  const others = hosts.filter((host) => !host.asksBeforeWrites).map((host) => host.label);
+  const asking = hosts.filter((host) => host.showsPlans).map((host) => host.label);
+  const others = hosts.filter((host) => !host.showsPlans).map((host) => host.label);
   return `An agent is an identity of its own for a program that works for you: a principal of yours on the backend, with its own key in your store, which only you can read. No command prints a key or a token.
 
 ${block([
@@ -143,9 +143,9 @@ ${list([
 
 \`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.constructive/project.json\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It installs no skill; its next step is \`${SKILLS.command}\`.
 
-\`${CLI_NAME} mcp\` serves the tools behind the database commands to an agent host, over MCP on stdin and stdout. With \`--as <name>\` it serves the tools that write only when the agent may change the schema and \`--read-only\` is not given. Without \`--as\` it acts as you and serves only the tools that read, unless \`--write\`. Each tool that writes asks the host to get your approval of every call, and tools that can lose data are never served.
+\`${CLI_NAME} mcp\` serves the tools behind the database commands to an agent host, over MCP on stdin and stdout. With \`--as <name>\` it serves the tools that write only when the agent may change the schema and \`--read-only\` is not given. Without \`--as\` it acts as you and serves only the tools that read, unless \`--write\`. Each change, a delete among them, shows you its plan in a form, and runs only when you accept it; a host that cannot show the form gets the plan back, and nothing changes.
 
-${and(asking)} asks you before every call of a tool that writes, so for an agent that may change the schema, its entry leaves out \`--read-only\`. The entries of ${and(others)} keep it, because the CLI cannot tell that those hosts ask; ${WRITES_BY_HAND}.`;
+${and(asking)} shows that form, so for an agent that may change the schema, its entry leaves out \`--read-only\`, and \`setup agent\` allows the server's tools in its \`.claude/settings.local.json\`, so the form is the one question. The entries of ${and(others)} keep \`--read-only\`, because the CLI cannot tell that those hosts show it; ${WRITES_BY_HAND}.`;
 }
 
 const RULES = `A rule says who may read or change the rows of a table. Every command and MCP tool that takes rules (\`table add\`, \`access set\`, \`access add\` and \`blueprint apply\`) takes this JSON shape, and \`access explain\` and \`schema show\` print stored rules in it, so a rule you read can be written back:

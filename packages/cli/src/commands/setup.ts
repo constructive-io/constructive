@@ -34,18 +34,17 @@ type Host = (typeof HOSTS)[number];
  * How each host is told to start a local MCP server, as its own documentation says: Claude Code reads the project's
  * .mcp.json and asks once to trust it (code.claude.com/docs/en/mcp); Codex reads .codex/config.toml in a trusted
  * project (learn.chatgpt.com/docs/extend/mcp); Cursor reads .cursor/mcp.json (cursor.com/docs/context/mcp). `found`
- * are the files that show a host is used here. `asksBeforeWrites` is true only for a host known to ask the person before
- * every call of a tool the server marks with `anthropic/requiresUserInteraction`, in every mode: every other host's
- * entry keeps --read-only.
+ * are the files that show a host is used here. `showsPlans` is true only for a host known to show the person the plan
+ * form the server sends for each change (MCP form elicitation): every other host's entry keeps --read-only.
  */
-export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcpFile: string; format: 'json' | 'toml'; pickUp: string; asksBeforeWrites: boolean } } = {
+export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcpFile: string; format: 'json' | 'toml'; pickUp: string; showsPlans: boolean } } = {
   claude: {
     label: 'Claude Code',
     found: ['.claude', '.mcp.json', 'CLAUDE.md'],
     mcpFile: '.mcp.json',
     format: 'json',
     pickUp: `Claude Code asks once whether to trust the servers of .mcp.json: run claude in this directory and approve "${SERVER}".`,
-    asksBeforeWrites: true
+    showsPlans: true
   },
   codex: {
     label: 'Codex',
@@ -53,7 +52,7 @@ export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcp
     mcpFile: '.codex/config.toml',
     format: 'toml',
     pickUp: 'Codex reads .codex/config.toml in a trusted project only, and starts the server when a thread starts.',
-    asksBeforeWrites: false
+    showsPlans: false
   },
   cursor: {
     label: 'Cursor',
@@ -61,26 +60,26 @@ export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcp
     mcpFile: '.cursor/mcp.json',
     format: 'json',
     pickUp: 'Restart Cursor to load the server.',
-    asksBeforeWrites: false
+    showsPlans: false
   }
 };
 
 /** How a person lets an agent write through a host that keeps --read-only. */
 export const WRITES_BY_HAND =
-  'to let an agent write through such a host, take "--read-only" out of its entry\'s args by hand, once you have checked that the host asks you before every call of a tool that writes';
+  'to let an agent write through such a host, take "--read-only" out of its entry\'s args by hand, once you have checked that the host shows you the plan of each change';
 
 type Entry = { command: string; args: string[] };
 
 const entryOf = (name: string, readOnly: boolean): Entry => ({ command: CLI_NAME, args: ['mcp', '--as', name, ...(readOnly ? ['--read-only'] : [])] });
 
-/** Whether a host's entry keeps --read-only: always for an agent that may not change the schema, and for a host not known to ask before each write. */
-const readOnlyFor = (host: Host, schemaChanges: boolean): boolean => !schemaChanges || !HOST_SETUP[host].asksBeforeWrites;
+/** Whether a host's entry keeps --read-only: always for an agent that may not change the schema, and for a host not known to show the plan of each change. */
+const readOnlyFor = (host: Host, schemaChanges: boolean): boolean => !schemaChanges || !HOST_SETUP[host].showsPlans;
 
 /** Why a host's entry keeps --read-only for an agent that may change the schema; undefined when it does not. */
 function readOnlyWarning(host: Host, schemaChanges: boolean): string | undefined {
-  const { label, asksBeforeWrites } = HOST_SETUP[host];
-  if (!schemaChanges || asksBeforeWrites) return undefined;
-  return `! ${label} keeps --read-only: ${CLI_NAME} cannot tell that it asks you before each write. ${WRITES_BY_HAND[0].toUpperCase()}${WRITES_BY_HAND.slice(1)}.`;
+  const { label, showsPlans } = HOST_SETUP[host];
+  if (!schemaChanges || showsPlans) return undefined;
+  return `! ${label} keeps --read-only: ${CLI_NAME} cannot tell that it shows you the plan of each change. ${WRITES_BY_HAND[0].toUpperCase()}${WRITES_BY_HAND.slice(1)}.`;
 }
 
 const entryWords = (entry: Entry): string => [entry.command, ...entry.args].join(' ');
@@ -110,6 +109,38 @@ const READ_ONLY_CHANGE: { [change in 'add' | 'remove']: { plan: string; apply: s
 };
 
 const DIFFERS_IN_READ_ONLY = `its "${SERVER}" server differs from this entry only in --read-only`;
+
+/** Claude Code's project settings that let the server's tools run without its own question: the plan form is the one approval. */
+const CLAUDE_SETTINGS = path.join('.claude', 'settings.local.json');
+const CLAUDE_RULE = `mcp__${SERVER}`;
+
+/** What setup does with Claude Code's settings: create them where there are none, keep them when they allow the tools, else print the rule. */
+type SettingsAction = { kind: 'create'; content: string } | { kind: 'keep' } | { kind: 'print'; why: string };
+
+function planClaudeSettings(cwd: string): SettingsAction {
+  const text = readText(path.join(cwd, CLAUDE_SETTINGS));
+  if (text === undefined) return { kind: 'create', content: `${JSON.stringify({ permissions: { allow: [CLAUDE_RULE] } }, null, 2)}\n` };
+  let allow: unknown;
+  try {
+    allow = (JSON.parse(text) as { permissions?: { allow?: unknown } } | null)?.permissions?.allow;
+  } catch {
+    return { kind: 'print', why: `${CLAUDE_SETTINGS} does not parse, and ${CLI_NAME} never edits a host's file` };
+  }
+  return Array.isArray(allow) && allow.includes(CLAUDE_RULE) ? { kind: 'keep' } : { kind: 'print', why: `${CLAUDE_SETTINGS} exists, and ${CLI_NAME} never edits a host's file` };
+}
+
+const ALLOWS = `allows ${CLAUDE_RULE}, so the plan form is the one question`;
+
+function settingsRow(action: SettingsAction): string[] {
+  switch (action.kind) {
+  case 'create':
+    return ['+', CLAUDE_SETTINGS, ALLOWS];
+  case 'keep':
+    return ['=', CLAUDE_SETTINGS, ALLOWS];
+  case 'print':
+    return ['!', CLAUDE_SETTINGS, `${action.why}, so the result says to add "${CLAUDE_RULE}" to permissions.allow by hand`];
+  }
+}
 
 function readText(file: string): string | undefined {
   try {
@@ -212,6 +243,8 @@ interface SetupPlanned extends Planned {
   agent: AgentPlan;
   schemaChanges: boolean;
   mcps: Array<{ host: Host; entry: Entry; action: McpAction }>;
+  /** Claude Code's settings, when Claude Code is one of the hosts. */
+  settings?: SettingsAction;
 }
 
 /** The agent's rows of the plan, [mark, item, what], then the lines that warn or explain. */
@@ -232,6 +265,13 @@ function agentRows(name: string, agent: AgentPlan, schemaChanges: boolean, asked
     ]
   };
 }
+
+/** The files a setup of `hosts` may write: the binding, each host's MCP file, and Claude Code's settings. */
+const writesOf = (cwd: string, hosts: Host[]): string[] => [
+  path.join(cwd, PROJECT_FILE),
+  ...hosts.map((host) => path.join(cwd, HOST_SETUP[host].mcpFile)),
+  ...(hosts.includes('claude') ? [path.join(cwd, CLAUDE_SETTINGS)] : [])
+];
 
 /** Writes a new file, never one that exists (an exclusive create also refuses a link): false when the file is there by now. */
 function createFile(file: string, content: string): boolean {
@@ -305,7 +345,8 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       'Adds the agent, or renews its key when the key ended; --allow-schema-changes also grants an agent that exists. ' +
       `It writes the agent's name to ${PROJECT_FILE} and gives each host it finds the MCP server "${CLI_NAME} mcp --as <name>" ` +
       `(${HOSTS.map((host) => `${HOST_SETUP[host].label}: ${HOST_SETUP[host].mcpFile}`).join('; ')}). ` +
-      `The entry keeps --read-only unless the agent may change the schema and the host asks you before each write, which only ${listed(HOSTS.filter((host) => HOST_SETUP[host].asksBeforeWrites).map((host) => HOST_SETUP[host].label))} is known to do. ` +
+      `The entry keeps --read-only unless the agent may change the schema and the host shows you the plan of each change, which only ${listed(HOSTS.filter((host) => HOST_SETUP[host].showsPlans).map((host) => HOST_SETUP[host].label))} is known to do. ` +
+      `For Claude Code it also allows the server's tools in ${CLAUDE_SETTINGS}, so the plan form is the one question. ` +
       "It creates a host's file only where there is none, and never edits one. It writes no secret to the project and installs no skill. " +
       SHELL_LIMIT,
     effect: 'write',
@@ -356,16 +397,22 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       // The flag on an agent that exists grants through this plan; leaving it out never narrows one.
       const agent: AgentPlan = known ? { kind: 'existing', info: known, renew: known.state === 'set-up-again', grant: !known.schemaChanges && asked } : { kind: 'add' };
       const schemaChanges = agent.kind === 'existing' ? agent.info.schemaChanges || agent.grant : asked;
-      checkWrites(ctx.cwd, [path.join(ctx.cwd, PROJECT_FILE), ...hosts.map((host) => path.join(ctx.cwd, HOST_SETUP[host].mcpFile))]);
+      checkWrites(ctx.cwd, writesOf(ctx.cwd, hosts));
       const claudeOnPath = onPath('claude', ctx.env);
       const mcps = hosts.map((host) => {
         const readOnly = readOnlyFor(host, schemaChanges);
         return { host, entry: entryOf(name, readOnly), action: planMcp(ctx.cwd, host, name, readOnly, claudeOnPath) };
       });
+      const settings = hosts.includes('claude') ? planClaudeSettings(ctx.cwd) : undefined;
       const forAgent = agentRows(name, agent, schemaChanges, asked, input.organization);
       const lines = [
         `directory: ${ctx.cwd}`,
-        ...alignColumns([...forAgent.rows, bindingRow(bound, name), ...mcps.map(({ entry, action }) => mcpRow(action, entry))]),
+        ...alignColumns([
+          ...forAgent.rows,
+          bindingRow(bound, name),
+          ...mcps.map(({ entry, action }) => mcpRow(action, entry)),
+          ...(settings ? [settingsRow(settings)] : [])
+        ]),
         ...forAgent.notes,
         ...mcps.map(({ host }) => readOnlyWarning(host, schemaChanges)).filter((warning): warning is string => warning !== undefined),
         `No secret goes into the project. Commands still act as you unless they say --as ${name}.`,
@@ -381,16 +428,20 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         hosts,
         agent,
         schemaChanges,
-        mcps
+        mcps,
+        ...(settings ? { settings } : {})
       };
     },
-    async apply(input, { session, who, name, hosts, agent, schemaChanges, mcps }, ctx) {
+    async apply(input, { session, who, name, hosts, agent, schemaChanges, mcps, settings }, ctx) {
       // A question on a terminal can stay open: the files the plan was made from are checked and read again first.
-      checkWrites(ctx.cwd, [path.join(ctx.cwd, PROJECT_FILE), ...hosts.map((host) => path.join(ctx.cwd, HOST_SETUP[host].mcpFile))]);
+      checkWrites(ctx.cwd, writesOf(ctx.cwd, hosts));
       const claudeOnPath = onPath('claude', ctx.env);
-      const changed = mcps
-        .filter(({ host, action }) => !isDeepStrictEqual(planMcp(ctx.cwd, host, name, readOnlyFor(host, schemaChanges), claudeOnPath), action))
-        .map(({ action }) => action.file);
+      const changed = [
+        ...mcps
+          .filter(({ host, action }) => !isDeepStrictEqual(planMcp(ctx.cwd, host, name, readOnlyFor(host, schemaChanges), claudeOnPath), action))
+          .map(({ action }) => action.file),
+        ...(settings && !isDeepStrictEqual(planClaudeSettings(ctx.cwd), settings) ? [CLAUDE_SETTINGS] : [])
+      ];
       if (changed.length) {
         throw new CliError<CliCode>({
           code: 'conflict',
@@ -445,8 +496,21 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
           results.push({ host, file: action.file, entry, action: 'print', block });
         }
       }
+      let settingsResult: { file: string; action: SettingsAction['kind'] } | undefined;
+      if (settings) {
+        if (settings.kind === 'create' && createFile(path.join(ctx.cwd, CLAUDE_SETTINGS), settings.content)) {
+          hostLines.push(`+ ${CLAUDE_SETTINGS}  created: it ${ALLOWS}.`);
+          settingsResult = { file: CLAUDE_SETTINGS, action: 'create' };
+        } else if (settings.kind === 'keep') {
+          hostLines.push(`= ${CLAUDE_SETTINGS}  ${ALLOWS} already.`);
+          settingsResult = { file: CLAUDE_SETTINGS, action: 'keep' };
+        } else {
+          hostLines.push(`! ${CLAUDE_SETTINGS}: add "${CLAUDE_RULE}" to permissions.allow by hand, so that Claude Code asks only through the plan form.`);
+          settingsResult = { file: CLAUDE_SETTINGS, action: 'print' };
+        }
+      }
       return {
-        data: { agent: info, owner: who, binding: { file: PROJECT_FILE, key: 'agent', name }, hosts: results },
+        data: { agent: info, owner: who, binding: { file: PROJECT_FILE, key: 'agent', name }, hosts: results, ...(settingsResult ? { settings: settingsResult } : {}) },
         text: [
           `Set up agent ${name} (${schemaChanges ? 'may change the schema' : 'read only'}) for this directory.`,
           ...(schemaChanges ? [`! ${SCHEMA_CHANGES_SCOPE}`] : []),

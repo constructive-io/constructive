@@ -69,7 +69,7 @@ const agentWords = (session: Session): string => `the agent "${session.agent}" o
 function changeWays(session: Session): string {
   const yourself = `run the change themselves, for example "${CLI_NAME} field add <table> <name> --type <type>" ("${CLI_NAME} --help" lists the change commands)`;
   if (session.agent === null) return `For a change, tell the person to ${yourself}.`;
-  const entry = `take --read-only out of this server's entry, in a host that asks the person before every write ("${CLI_NAME} setup agent" in this project gives Claude Code's entry)`;
+  const entry = `take --read-only out of this server's entry, in a host that shows the person the plan of each change ("${CLI_NAME} setup agent" in this project gives Claude Code's entry)`;
   const schemaChanges = session.state.kind === 'signed-in' && session.state.source === 'agent' && session.state.agent.schemaChanges;
   return schemaChanges
     ? `You may change the schema, but this server serves only the tools that read. For a change, tell the person their two ways: ${yourself}, or ${entry}.`
@@ -120,7 +120,7 @@ function startupProblem(session: Session): string | null {
 
 const McpInput = z.object({
   read_only: z.boolean().optional().describe('Serve only the tools that read, also to an agent that may change the schema'),
-  write: z.boolean().optional().describe("Without --as: also serve the tools that write, on the person's own session; the host asks the person before each write")
+  write: z.boolean().optional().describe("Without --as: also serve the tools that change things, on the person's own session; each shows the person its plan first")
 });
 
 type McpFlags = z.output<typeof McpInput>;
@@ -152,11 +152,11 @@ export const mcpCommand: ServeCommand<typeof McpInput> = {
     'Serves the tools behind the database commands (the same ones, under their tool names) to an agent host over the Model Context Protocol, on stdio, ' +
     'until the host closes stdin. With --as <name> it acts as that agent of the person: it serves the tools that write only when the agent may change the schema and --read-only is not given. ' +
     "Without --as it acts as the person and serves only the tools that read, unless --write also serves the tools that write on the person's own session. " +
-    'Each tool that writes asks the host to get the person to approve every call (anthropic/requiresUserInteraction), which Claude Code does in every permission mode. ' +
-    `For any other host, use --read-only: "${CLI_NAME} setup agent" keeps it in the entries of Codex and Cursor, and ${WRITES_BY_HAND}. ` +
-    'Tools that can lose data, and tools whose result carries a secret, are never served. ' +
+    'Each tool that changes something, deletes among them, shows the person its plan in a form (MCP form elicitation) and runs only when they accept it; a host that cannot show the form gets the plan back, and nothing changes. ' +
+    `Claude Code shows the form. For any other host, use --read-only: "${CLI_NAME} setup agent" keeps it in the entries of Codex and Cursor, and ${WRITES_BY_HAND}. ` +
+    'Tools whose result carries a secret, such as a new API key, are never served. ' +
     'It acts on the session of --context (or the active one) and on the database bound to the working directory (--cwd).',
-  // Through the server a caller can make changes, so it is not a read; the host asks the person before each one.
+  // Through the server a caller can make changes, so it is not a read; each one shows the person its plan first.
   effect: 'write',
   // Standard output is the protocol: the layer sends every error, result and warning of this command to stderr.
   stdout: 'reserved',
@@ -167,8 +167,8 @@ export const mcpCommand: ServeCommand<typeof McpInput> = {
   ],
   notes: [
     `"${CLI_NAME} setup agent" gives the entry ${AGENT_ENTRY}: the server then acts as that agent of the person (--as), with the agent's own key. Claude Code's entry drops --read-only once the agent may change the schema; the entries of other hosts keep it.`,
-    "Without --as and --write it serves only the tools that read, on the person's own session. Give --write only to a host that asks the person before each write.",
-    'It never serves a tool that can lose data, nor one whose result carries a secret, such as a new API key: the person runs those as commands.',
+    "Without --as and --write it serves only the tools that read, on the person's own session. Give --write only to a host that shows the person the plan form of each change.",
+    'It never serves a tool whose result carries a secret, such as a new API key: the person runs those as commands.',
     'Standard output carries only the protocol, also when it fails to start: every error and result goes to stderr. It never prompts, so it needs no terminal.',
     'A sign-in problem does not stop it: each tool call answers with it until the person runs login, and the server sees the new session without a restart.'
   ],

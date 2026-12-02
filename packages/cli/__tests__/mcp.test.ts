@@ -15,12 +15,12 @@ import { writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
 
-// Records have no command yet, and a new API key is a secret in the result; a tool that can lose data is never served.
+// Records have no command yet, and a new API key is a secret in the result.
 const NOT_SERVED = ['add_records', 'update_records', 'delete_records', 'create_api_key'];
 const BINDING = { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } };
 const bound = constructiveDbTools.filter((tool) => !NOT_SERVED.includes(tool.name));
 const reads = bound.filter((tool) => tool.effect === 'read').map((tool) => tool.name).sort();
-const writes = bound.filter((tool) => tool.effect === 'write').map((tool) => tool.name).sort();
+const writes = bound.filter((tool) => tool.effect !== 'read').map((tool) => tool.name).sort();
 
 let stash: string;
 let project: string;
@@ -74,7 +74,7 @@ describe('the mcp command', () => {
     expect(code).toBe(0);
     expect(out).toContain('{ "command": "constructive", "args": ["mcp", "--as", "<name>", "--read-only"] }');
     expect(out).toContain('--write');
-    expect(out).toContain('asks the host to get the person to approve every call');
+    expect(out).toContain('shows the person its plan in a form');
     expect(out).not.toMatch(/digest|approved_plan/);
   });
 
@@ -102,7 +102,7 @@ describe('the mcp command', () => {
     expect(out).toBe('');
   });
 
-  it('serves the tools the CLI binds that read and write, under their own names, each write marked for the host to ask the person', async () => {
+  it('serves the tools the CLI binds that read, write and delete, under their own names, none marked for the host to ask, since the plan form approves each change', async () => {
     const { client, close } = await connect();
     try {
       const { tools } = await client.listTools();
@@ -110,7 +110,7 @@ describe('the mcp command', () => {
       for (const tool of tools) {
         const write = writes.includes(tool.name);
         expect(tool.annotations?.readOnlyHint).toBe(!write);
-        expect(tool._meta?.['anthropic/requiresUserInteraction']).toBe(write ? true : undefined);
+        expect(tool._meta?.['anthropic/requiresUserInteraction']).toBeUndefined();
       }
     } finally {
       await close();
