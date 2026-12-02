@@ -11,12 +11,13 @@ import { PassThrough, Writable } from 'stream';
 import { commands, createConstructiveCli } from '../src/cli';
 import { OWNER_ONLY_RULE } from '../src/commands/access';
 import { versionRequest } from '../src/commands/account';
+import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
 import { storeSignedIn } from '../test-utils/sessions';
 
 const IN_SCOPE = [
   'login', 'logout', 'whoami', 'status',
-  'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent remove',
+  'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
   'context list', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'app login', 'app logout', 'records add', 'records update', 'records delete',
@@ -69,7 +70,7 @@ async function run(argv: string[], input?: string) {
   const stderr = sink();
   const stdin = new PassThrough();
   if (input !== undefined) stdin.end(input);
-  const code = await createConstructiveCli().run(argv, {
+  const code = await createConstructiveCli().run(jsonArgv(argv), {
     stdin,
     stdout: stdout.stream,
     stderr: stderr.stream,
@@ -96,26 +97,13 @@ describe('the registry', () => {
     expect(manifest.globals.properties.context).toMatchObject({ type: 'string' });
   });
 
-  it('gives each command split by effect the one effect its input allows', async () => {
-    const manifest = JSON.parse((await run(['--llms', '--json'])).out);
-    const effects = Object.fromEntries(manifest.commands.map((command: { name: string; effect: string }) => [command.name, command.effect]));
-    expect(effects).toMatchObject({
-      'db create': 'write',
-      'db recreate': 'destructive',
-      'field update': 'write',
-      'field retype': 'destructive',
-      'entity-type list': 'read',
-      'entity-type create': 'write',
-      'entity-type delete': 'destructive',
-      'api query': 'read',
-      'api mutate': 'write',
-      'api search': 'read',
-      'api describe': 'read',
-      'access types': 'read',
-      'access explain': 'read',
-      'access set': 'write',
-      mcp: 'write'
-    });
+  it("asks first at the person's terminal for every change that can lose data or change access, and for no other", async () => {
+    const manifest = createConstructiveCli().manifest();
+    const planned = manifest.commands.filter((command) => command.effect !== 'read' && !command.immediate && !command.passthrough && !command.stdout);
+    expect(planned.filter((command) => command.effect === 'destructive').map((command) => command.name).sort()).toEqual([
+      'access set', 'agent delete', 'agent grant', 'api mutate', 'db delete', 'db recreate', 'entity-type delete',
+      'field delete', 'field retype', 'records delete', 'records update', 'setup agent', 'table delete', 'template delete'
+    ]);
   });
 
   it('names commands, never tools, in the manifest, the index and the root help', async () => {
@@ -213,7 +201,7 @@ describe('context names and the steps built from them', () => {
     const refused = await run(repair.argv.slice(1));
     expect(refused.code).toBe(1);
     expect(refused.json.error).toMatchObject({ code: 'context-in-use', cause: expect.stringContaining('other endpoints'), details: { context: 'custom' } });
-    expect(refused.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1))).toEqual([['logout', '--context', 'custom'], repair.argv.slice(1)]);
+    expect(refused.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1))).toEqual([['logout', '--context', 'custom'], [...repair.argv.slice(1), '--json']]);
     expect(openStore(stash).getCredentials('custom')).toMatchObject({ token: 'token-issued-by-a' });
 
     expect((await run(refused.json.meta.next[0].argv.slice(1))).code).toBe(0);
@@ -395,7 +383,7 @@ describe('status, whoami and contexts', () => {
 
     const refused = await run(repair.split(' ').slice(1));
     expect(refused.json.error.code).toBe('context-in-use');
-    expect(refused.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive logout --context localnet', repair]);
+    expect(refused.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive logout --context localnet', `${repair} --json`]);
     expect((await run(refused.json.meta.next[0].argv.slice(1))).code).toBe(0);
     expect(openStore(stash).getCredentials('localnet')).toBeNull();
     expect((await run(repair.split(' ').slice(1))).code).toBe(0);
@@ -778,7 +766,7 @@ describe('tool commands', () => {
     expect(code).toBe(3);
     expect(json.error.code).toBe('approval-required');
     expect(json.error.details.plan).toMatchObject({ title: expect.any(String), message: expect.stringContaining('shop') });
-    expect(json.meta.next).toEqual([expect.objectContaining({ command: `constructive db create shop --approve ${json.error.details.planId}` })]);
+    expect(json.meta.next).toEqual([expect.objectContaining({ command: `constructive db create shop --json --approve ${json.error.details.planId}` })]);
   });
 
   it('shows the plan and changes nothing with --dry-run', async () => {
@@ -790,7 +778,7 @@ describe('tool commands', () => {
   it('stops db recreate for approval like any other change', async () => {
     const { code, json } = await run(['db', 'recreate', 'shop']);
     expect(code).toBe(3);
-    expect(json.meta.next).toEqual([expect.objectContaining({ command: `constructive db recreate shop --approve ${json.error.details.planId}` })]);
+    expect(json.meta.next).toEqual([expect.objectContaining({ command: `constructive db recreate shop --json --approve ${json.error.details.planId}` })]);
   });
 
   it('names commands, not tools, in the help of a tool command', async () => {
@@ -816,7 +804,7 @@ describe('every change command', () => {
     'agent add': [['agent', 'add', 'helper']],
     'agent renew': [['agent', 'renew', 'helper']],
     'agent grant': [['agent', 'grant', 'helper', '--schema-changes']],
-    'agent remove': [['agent', 'remove', 'helper']],
+    'agent delete': [['agent', 'delete', 'helper']],
     'db create': [['db', 'create', 'shop']],
     'db recreate': [['db', 'recreate', 'shop']],
     'db use': [['db', 'use', 'demo']],

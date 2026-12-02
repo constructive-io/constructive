@@ -248,7 +248,7 @@ const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> 
   description:
     'Sends a GraphQL document with a mutation or a subscription to a plane of the session backend, with the session credential. ' +
     'It is a change: without --yes it stops with the plan (the endpoint, the account, each root field with its arguments, and the variables) until a person approves it.',
-  effect: 'write',
+  effect: 'destructive',
   input: DOCUMENT_INPUT,
   positionals: ['query'],
   examples: [{ command: `${CLI_NAME} api mutate @create.graphql --variables @vars.json --dry-run`, description: 'Show the plan; nothing is sent' }],

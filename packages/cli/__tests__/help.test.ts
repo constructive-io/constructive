@@ -7,6 +7,7 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
 import { commands, createConstructiveCli } from '../src/cli';
+import { shellWords } from '../test-utils/shell-words';
 
 const TOPICS = ['environment', 'exit-codes', 'output', 'approval', 'agents', 'rules', 'files'];
 
@@ -41,7 +42,7 @@ describe('constructive help', () => {
   });
 
   it.each(TOPICS)('prints the topic %s', async (name) => {
-    const { code, out } = await run(['help', name]);
+    const { code, out } = await run(['help', name, '--json']);
     expect(code).toBe(0);
     const topic = topics().find((item) => item.name === name);
     const { data } = JSON.parse(out);
@@ -53,7 +54,7 @@ describe('constructive help', () => {
 
   it.each([[['db', 'create']], [['access', 'types']], [['agent']]])('prints for %j the page that --help prints', async (words) => {
     const help = await run([...words, '--help']);
-    const { code, out } = await run(['help', ...words]);
+    const { code, out } = await run(['help', ...words, '--json']);
     expect(code).toBe(0);
     expect(JSON.parse(out).data.text).toBe(help.out);
   });
@@ -63,7 +64,7 @@ describe('constructive help', () => {
     [['exit-code'], ['exit-codes']],
     [['db', 'craete'], ['db create']]
   ])('refuses %j with exit 2, naming the nearest command or topic', async (words, suggestions) => {
-    const { code, out } = await run(['help', ...words]);
+    const { code, out } = await run(['help', ...words, '--json']);
     expect(code).toBe(2);
     const { error, meta } = JSON.parse(out);
     expect(error.code).toBe('unknown-topic');
@@ -74,7 +75,10 @@ describe('constructive help', () => {
   it('names in its topics only flags that the CLI has', () => {
     const { globals, commands: entries } = createConstructiveCli().manifest();
     const flags = new Set([globals, ...entries.map((entry) => entry.input)].flatMap((schema) =>
-      Object.keys(schema?.properties ?? {}).map((property) => `--${property.replace(/([a-z])([A-Z])/g, '$1-$2').replace(/_/g, '-').toLowerCase()}`)));
+      Object.entries(schema?.properties ?? {}).flatMap(([property, shape]) => {
+        const flag = property.replace(/([a-z])([A-Z])/g, '$1-$2').replace(/_/g, '-').toLowerCase();
+        return (shape as { type?: string }).type === 'boolean' ? [`--${flag}`, `--no-${flag}`] : [`--${flag}`];
+      })));
     // The skills CLI's own command, which the agents topic quotes, has flags of its own.
     const named = topics().flatMap((topic): string[] => topic.body.replace(/`npx [^`]*`/g, '').match(/(?<![\w-])--[a-z][a-z-]*/g) ?? []);
     expect(named.filter((flag) => !flags.has(flag))).toEqual([]);
@@ -119,5 +123,16 @@ describe('the man page', () => {
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the examples of the help', () => {
+  const examples = createConstructiveCli().manifest().commands.flatMap((command) => (command.examples ?? []).map((example) => [command.name, example.command]));
+
+  it.each(examples)('%s: %s is a command line this CLI takes', async (_name, line) => {
+    // What comes before the last pipe only feeds stdin; the words after it are the CLI's.
+    const words = shellWords(line.slice(line.lastIndexOf('|') + 1));
+    expect(words[0]).toBe('constructive');
+    expect(await run([...words.slice(1), '--help'])).toMatchObject({ code: 0 });
   });
 });

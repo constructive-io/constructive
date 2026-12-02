@@ -9,6 +9,7 @@ import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
 import { explainNext } from '../src/commands/access';
+import { jsonArgv } from '../test-utils/argv';
 
 let stash: string;
 let env: NodeJS.ProcessEnv;
@@ -24,7 +25,7 @@ afterEach(() => fs.rmSync(stash, { recursive: true, force: true }));
 async function run(argv: string[]) {
   let out = '';
   const stdout = new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } });
-  const code = await createConstructiveCli().run(argv, { stdin: new PassThrough(), stdout, stderr: new PassThrough(), env, cwd: stash });
+  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin: new PassThrough(), stdout, stderr: new PassThrough(), env, cwd: stash });
   return { code, out, json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }
 

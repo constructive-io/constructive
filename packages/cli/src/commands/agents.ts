@@ -1,4 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { PROJECT_FILE, updateProjectFile } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   type AgentDetails,
@@ -19,9 +20,11 @@ import {
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
+import { hostFilesRunning, SERVER } from '../hosts';
 import {
   activeAccount,
   activeBackend,
+  boundAgent,
   CLI_NAME,
   CODE_STDIN,
   controlPlane,
@@ -56,7 +59,7 @@ export const SCHEMA_CHANGES_SCOPE = 'It can add, change and delete tables, field
 export const SCHEMA_CHANGES_FLAG = 'Let it change the schema: tables, fields, relations and rules, deletes among them';
 
 /** What holding an agent's key allows: the backend accepts the key itself on requests, as the agent. */
-const KEY_HOLDER = 'Whoever holds the key acts as the agent until the key ends or the agent is removed.';
+const KEY_HOLDER = 'Whoever holds the key acts as the agent until the key ends or the agent is deleted.';
 
 /** What a plan that makes a key for an agent needs from the person. */
 export const PASSWORD_WORDS = 'your password once (prompt, or --password-stdin)';
@@ -78,6 +81,7 @@ const AGENT_ERRORS: { [kind in AgentError['kind']]: { code: CliCode; exit: numbe
   'not-found': { code: 'not-found', exit: ExitCode.failure, list: true },
   'unreadable-record': { code: 'failed', exit: ExitCode.failure, list: true },
   'issuer-mismatch': { code: 'agent-unusable', exit: ExitCode.failure, list: true },
+  conflict: { code: 'conflict', exit: ExitCode.failure, list: true },
   refused: { code: 'permission-denied', exit: ExitCode.failure },
   'backend-unreachable': { code: 'backend-unreachable', exit: ExitCode.failure },
   'server-error': { code: 'failed', exit: ExitCode.failure }
@@ -268,8 +272,8 @@ function refuseUnusable(known: AgentInfo, name: string, why: string, ctx: Comman
   throw new CliError<CliCode>({
     code: 'agent-unusable',
     message: `The agent "${name}" ${problem}, so ${why}.`,
-    hint: 'Remove it, then add it again.',
-    next: [ctx.next(['agent', 'remove', name], 'Remove it first'), ctx.next(['agent', 'add', name, ...passwordWords(ctx.interactive)], 'Then add it again')]
+    hint: 'Delete it, then add it again.',
+    next: [ctx.next(['agent', 'delete', name], 'Delete it first'), ctx.next(['agent', 'add', name, ...passwordWords(ctx.interactive)], 'Then add it again')]
   });
 }
 
@@ -314,7 +318,7 @@ const GrantInput = scopeInput('grant');
 const agentGrant: ChangeCommand<typeof GrantInput, unknown, Planned & { session: Session; granted?: AgentInfo }> = {
   name: 'agent grant',
   summary: 'Let an agent change the schema',
-  effect: 'write',
+  effect: 'destructive',
   input: GrantInput,
   positionals: ['name'],
   examples: [{ command: `${CLI_NAME} agent grant helper --schema-changes --dry-run` }],
@@ -426,42 +430,58 @@ const agentRenew: ChangeCommand<typeof RenewInput, unknown, Planned & { session:
 };
 
 const REMOVAL_TEXT: { [kind in AgentRemoval['kind']]: (name: string) => string } = {
-  removed: (name) => `Removed agent ${name}. Its key and tokens have ended.`,
+  removed: (name) => `Deleted agent ${name}. Its key and tokens have ended.`,
   'already-gone': (name) => `The backend no longer had agent ${name}, so only its entry was removed.`,
   'entry-removed': (name) => `Removed only the entry of agent ${name}: its principal was not deleted.`,
-  'entry-left': (name) => `Removed agent ${name}: its key and tokens have ended, but its entry here could not be removed.`
+  'entry-left': (name) => `Deleted agent ${name}: its key and tokens have ended, but its entry here could not be removed.`
 };
 
-/** What removing an agent ends, by its state: only the backend that issued its key can delete its principal, and only a readable record names it. */
-const deleted = (name: string) => [`- agent ${name}  its principal is deleted, so its key and tokens end now`, '! A host that runs it with --as stops working.'];
-const REMOVAL_PLAN: { [state in AgentInfo['state']]: (name: string) => string[] } = {
+/** What deleting an agent ends, by its state: only the backend that issued its key can delete its principal, and only a readable record names it. */
+const deleted = (name: string) => ({ row: ['-', `agent ${name}`, 'its principal is deleted, so its key and tokens end now'], note: '! A host that runs it with --as stops working.' });
+const REMOVAL_PLAN: { [state in AgentInfo['state']]: (name: string) => { row: string[]; note: string } } = {
   ready: deleted,
   'set-up-again': deleted,
-  'issuer-mismatch': (name) => [
-    `- agent ${name}  only its entry goes: another backend issued its key, which works there until it ends`,
-    `! To end the key now, delete the principal "${name}" in the app of that backend.`
-  ],
-  unreadable: (name) => [`- agent ${name}  only its entry goes: its record cannot be read, so its principal is not deleted`, `! To end its key, delete the principal "${name}" in the app.`]
+  'issuer-mismatch': (name) => ({
+    row: ['-', `agent ${name}`, 'only its entry goes: another backend issued its key, which works there until it ends'],
+    note: `! To end the key now, delete the principal "${name}" in the app of that backend.`
+  }),
+  unreadable: (name) => ({
+    row: ['-', `agent ${name}`, 'only its entry goes: its record cannot be read, so its principal is not deleted'],
+    note: `! To end its key, delete the principal "${name}" in the app.`
+  })
 };
 
-const RemoveInput = z.object({ name: agentName });
+/** Whether the project file of `cwd` names the agent, which goes with it: a project file never names an agent that is gone. */
+const boundHere = async (cwd: string, name: string): Promise<boolean> => {
+  const bound = await boundAgent(cwd);
+  return bound.status === 'valid' && bound.value === name;
+};
 
-const agentRemove: ChangeCommand<typeof RemoveInput, unknown, Planned & { session: Session }> = {
-  name: 'agent remove',
-  summary: 'Remove an agent and end its key',
+const DeleteInput = z.object({ name: agentName });
+
+const agentDelete: ChangeCommand<typeof DeleteInput, unknown, Planned & { session: Session }> = {
+  name: 'agent delete',
+  summary: 'Delete an agent and end its key',
   effect: 'destructive',
-  input: RemoveInput,
+  input: DeleteInput,
   positionals: ['name'],
-  examples: [{ command: `${CLI_NAME} agent remove helper --dry-run` }],
-  plan(input, ctx) {
-    personOnly(ctx, 'agent remove');
-    const session = openStoredPersonSession(ctx, 'agent remove');
+  examples: [{ command: `${CLI_NAME} agent delete helper --dry-run` }],
+  async plan(input, ctx) {
+    personOnly(ctx, 'agent delete');
+    const session = openStoredPersonSession(ctx, 'agent delete');
     const plane = controlPlane(session);
     const agent = knownAgent(session, input.name, ctx);
+    const { row, note } = REMOVAL_PLAN[agent.state](input.name);
+    const binding = (await boundHere(ctx.cwd, input.name)) ? [['-', PROJECT_FILE, `agent: ${input.name}`]] : [];
+    const message = [
+      ...alignColumns([row, ...binding]),
+      note,
+      ...hostFilesRunning(ctx.cwd, input.name).map((file) => `! Here ${file} still runs it: take its "${SERVER}" server out by hand.`)
+    ];
     return {
       plan: {
-        title: `Remove agent ${input.name}`,
-        message: REMOVAL_PLAN[agent.state](input.name).join('\n'),
+        title: `Delete agent ${input.name}`,
+        message: message.join('\n'),
         target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
       session
@@ -474,17 +494,20 @@ const agentRemove: ChangeCommand<typeof RemoveInput, unknown, Planned & { sessio
     } catch (error) {
       agentError(error, ctx);
     }
-    if (removal.kind === 'entry-left') {
-      return {
-        data: removal,
-        text: REMOVAL_TEXT[removal.kind](input.name),
-        warnings: [removal.problem],
-        next: [ctx.next(['agent', 'remove', input.name, '--yes'], 'Remove the entry that is left')]
-      };
-    }
-    if (removal.kind === 'entry-removed') return { data: removal, text: REMOVAL_TEXT[removal.kind](input.name), warnings: [removal.problem] };
-    return { data: removal, text: REMOVAL_TEXT[removal.kind](input.name) };
+    const unbound = await boundHere(ctx.cwd, input.name);
+    if (unbound) await updateProjectFile(ctx.cwd, ({ agent: _agent, ...file }) => file);
+    const text = [REMOVAL_TEXT[removal.kind](input.name), ...(unbound ? [`- ${PROJECT_FILE}  agent: ${input.name}`] : [])].join('\n');
+    const warnings = [
+      ...(removal.kind === 'entry-left' || removal.kind === 'entry-removed' ? [removal.problem] : []),
+      ...hostFilesRunning(ctx.cwd, input.name).map((file) => `${file} still runs agent ${input.name}, which is deleted: take its "${SERVER}" server out by hand.`)
+    ];
+    return {
+      data: removal,
+      text,
+      ...(warnings.length ? { warnings } : {}),
+      ...(removal.kind === 'entry-left' ? { next: [ctx.next(['agent', 'delete', input.name, '--yes'], 'Remove the entry that is left')] } : {})
+    };
   }
 };
 
-export const agentCommands = [agentList, agentAdd, agentRenew, agentGrant, agentRevoke, agentRemove];
+export const agentCommands = [agentList, agentAdd, agentRenew, agentGrant, agentRevoke, agentDelete];

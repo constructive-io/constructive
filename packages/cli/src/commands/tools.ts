@@ -180,6 +180,7 @@ export const toolEntries: ToolCommandEntry[] = [
       { command: `${CLI_NAME} db create my-app --dry-run`, description: 'Show the plan; nothing changes' },
       { command: `${CLI_NAME} db create my-app --yes`, description: 'Create it; this can take a few minutes' }
     ],
+    id: (details) => details.databaseId,
     next: (details, _params, ctx) => (details.skipped ? [SCHEMA_SHOW(ctx)] : [SCHEMA_SHOW(ctx), FIRST_TABLE(ctx)])
   }),
   toolCommand(replaceDatabaseTool, {
@@ -190,6 +191,7 @@ export const toolEntries: ToolCommandEntry[] = [
       'The old database is kept on the backend and its binding is archived in .constructive/project.json, but its tables and records do not carry over.',
     positionals: ['database_name'],
     examples: [{ command: `${CLI_NAME} db recreate my-app --dry-run`, description: 'Show the plan; nothing changes' }],
+    id: (details) => details.databaseId,
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(runCodegenTool, {
@@ -332,7 +334,7 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'entity-type delete',
     summary: 'Unregister an entity type; its table stays',
     positionals: ['entity_type_id'],
-    examples: [{ command: `${CLI_NAME} entity-type delete <id> --dry-run`, description: 'The id comes from entity-type list' }],
+    examples: [{ command: `${CLI_NAME} entity-type delete 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f --dry-run`, description: 'The id comes from entity-type list' }],
     next: (_details, _params, ctx) => [ENTITY_TYPE_LIST(ctx)]
   }),
   toolCommand(listTemplatesTool, {

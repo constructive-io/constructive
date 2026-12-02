@@ -302,9 +302,9 @@ function rejectedError(session: Session, check: Extract<CredentialCheck, { kind:
   return new CliError<CliCode>({
     code: 'credential-rejected',
     message: session.agent
-      ? `The backend rejected the access token of the agent "${session.agent}" (${check.reason}): the agent was removed, or its key was revoked.`
+      ? `The backend rejected the access token of the agent "${session.agent}" (${check.reason}): the agent was deleted, or its key was revoked.`
       : `The backend rejected the stored credential (${check.reason}), so commands that need it fail.`,
-    hint: session.agent ? `Renew its key as the person with "${CLI_NAME} agent renew ${session.agent}", or add the agent again if it was removed.` : 'Sign in again.',
+    hint: session.agent ? `Renew its key as the person with "${CLI_NAME} agent renew ${session.agent}", or add the agent again if it was deleted.` : 'Sign in again.',
     next: signInSteps(session),
     exitCode: ExitCode.signInRequired,
     ...(check.code ? { details: { serverCode: check.code } } : {})
@@ -371,17 +371,17 @@ export interface LogoutData {
   agents?: { name: string; keyExpiresAt?: string }[];
 }
 
-/** The agents filed under `context`, which a sign-out leaves live, and the steps that remove them: removing needs the person signed in. */
+/** The agents filed under `context`, which a sign-out leaves live, and the steps that delete them: deleting needs the person signed in. */
 function agentsLeft(session: Session, context: string | null, ctx: CommandContext): { agents: LogoutData['agents']; text: string[]; next: NextStep[] } {
   const agents = context ? listAgents({ store: session.store, context }) : [];
   if (!agents.length) return { agents: undefined, text: [], next: [] };
   return {
     agents: agents.map((info) => (info.state === 'unreadable' ? { name: info.name } : { name: info.name, keyExpiresAt: info.keyExpiresAt })),
     text: agents.map((info) =>
-      `! Agent ${info.name} keeps its own key${info.state === 'unreadable' ? '' : ` until ${dayOf(info.keyExpiresAt)}`}. To end it, sign in again and run: ${CLI_NAME} agent remove ${info.name}`),
+      `! Agent ${info.name} keeps its own key${info.state === 'unreadable' ? '' : ` until ${dayOf(info.keyExpiresAt)}`}. To end it, sign in again and run: ${CLI_NAME} agent delete ${info.name}`),
     next: [
       ctx.next(['login', '--email', placeholder('email'), ...passwordWords(ctx.interactive)], 'Sign in again: removing an agent needs the person signed in'),
-      ...agents.map((info) => ctx.next(['agent', 'remove', info.name], 'Then remove the agent, which ends its credential'))
+      ...agents.map((info) => ctx.next(['agent', 'delete', info.name], 'Then delete the agent, which ends its credential'))
     ]
   };
 }

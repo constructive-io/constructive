@@ -9,6 +9,7 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { OWNER_ONLY_RULE } from '../src/commands/access';
 import { databaseNext, type DatabaseState, FAILURE_NEXT, openPersonSession } from '../src/session';
+import { jsonArgv } from '../test-utils/argv';
 import { commandContext } from '../test-utils/command-context';
 
 let stash: string;
@@ -30,7 +31,7 @@ afterEach(() => {
 async function run(argv: string[]) {
   let out = '';
   const stdout = new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } });
-  const code = await createConstructiveCli().run(argv, { stdin: new PassThrough(), stdout, stderr: new PassThrough(), env, cwd: project });
+  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin: new PassThrough(), stdout, stderr: new PassThrough(), env, cwd: project });
   return { code, out };
 }
 
@@ -71,9 +72,8 @@ async function expectRunnable(steps: NextStep[]) {
     expect(next.argv[0]).toBe('constructive');
     const { code, out } = await run([...next.argv.slice(1), '--help']);
     expect({ argv: next.argv, code }).toEqual({ argv: next.argv, code: 0 });
-    // A passthrough command answers --help with its own usage, in the envelope.
-    if (out.startsWith('{')) expect(JSON.parse(out).data).toMatchObject({ command: next.argv[1], usage: expect.any(String) });
-    else expect(out).toMatch(/^constructive [a-z-]+( [a-z-]+)?: /);
+    // A passthrough command answers --help with its own usage.
+    expect(out).toMatch(new RegExp(`^constructive [a-z-]+( [a-z-]+)?: |constructive ${next.argv[1]} \\[OPTIONS\\]`));
   }
 }
 

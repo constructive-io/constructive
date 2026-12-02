@@ -83,7 +83,7 @@ function agentSteps(next: NextBuilder, agent: string, trouble: AgentTrouble, int
     return [next(['agent', 'renew', agent, ...passwordWords(interactive)], 'Renew its key as the person: the agent keeps its principal and what it may do', AS_PERSON)];
   case 'set-up-again':
     return [
-      next(['agent', 'remove', agent], 'Remove the agent as the person: its principal goes, and with it its key', AS_PERSON),
+      next(['agent', 'delete', agent], 'Delete the agent as the person: its principal goes, and with it its key', AS_PERSON),
       next(['agent', 'add', agent, ...passwordWords(interactive)], 'Add it again as the person, for the backend of this context', AS_PERSON)
     ];
   case 'retry':
@@ -395,13 +395,11 @@ export function activeAccount(session: Session): ActiveAccount | null {
   const { state } = session;
   if (state.kind !== 'signed-in') return null;
   const { account } = state;
-  // An agent's account is the person's: their email is the one the person's own stored session records.
-  const email = account.email ?? (state.source === 'agent' ? session.store.getCredentials(state.context)?.email : undefined);
   const kind = account.key.kind === 'active' ? 'api-key' : 'access-token';
   const expiresAt = account.key.kind === 'active' ? account.key.expiresAt : account.accessTokenExpiresAt;
   return {
     userId: account.userId,
-    ...(email ? { email } : {}),
+    ...(account.email ? { email: account.email } : {}),
     credential: { kind, source: state.source === 'env' ? 'environment' : state.source === 'agent' ? 'agent' : 'session', ...(expiresAt ? { expiresAt } : {}) }
   };
 }
@@ -430,7 +428,7 @@ export function signInSteps(session: Session): NextStep[] {
   const { state } = session;
   if (session.agent) {
     if (state.kind === 'agent-unusable') return agentSteps(session.next, session.agent, TROUBLE[state.reason], session.interactive);
-    // A minted token the backend refused: the agent was removed, or its key revoked.
+    // A minted token the backend refused: the agent was deleted, or its key revoked.
     if (state.kind === 'signed-in') return agentSteps(session.next, session.agent, 'renew', session.interactive);
     // No backend or an incomplete one: the person chooses or repairs it first.
     const person: NextBuilder = (words, why) => session.next(words, why, AS_PERSON);

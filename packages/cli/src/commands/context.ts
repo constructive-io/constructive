@@ -150,13 +150,13 @@ const ContextAddInput = z.object({
   compute_endpoint: PLANE_INPUT('compute')
 });
 
-/** The steps that remove each agent of a context, as the person: removing one needs the sign-in, so they come first. */
-const agentRemoveSteps = (context: string, agents: string[], ctx: CommandContext) =>
-  agents.map((agent) => ctx.next(['agent', 'remove', agent, '--context', context], `Remove the agent "${agent}": its principal goes, and with it its key`, { drop: ['--context'] }));
+/** The steps that delete each agent of a context, as the person: deleting one needs the sign-in, so they come first. */
+const agentDeleteSteps = (context: string, agents: string[], ctx: CommandContext) =>
+  agents.map((agent) => ctx.next(['agent', 'delete', agent, '--context', context], `Delete the agent "${agent}": its principal goes, and with it its key`, { drop: ['--context'] }));
 
 /**
  * New endpoints for a context that holds what they would drop, so nothing is stored: its agents, which work only with
- * its endpoints, are removed first, while the person is signed in; then a session other endpoints issued is signed
+ * its endpoints, are deleted first, while the person is signed in; then a session other endpoints issued is signed
  * out of. `then` says what the same command does once that is done.
  */
 export function contextInUse(error: ContextInUseError, ctx: CommandContext, then: string): CliError {
@@ -164,8 +164,8 @@ export function contextInUse(error: ContextInUseError, ctx: CommandContext, then
     return new CliError<CliCode>({
       code: 'context-in-use',
       message: error.message,
-      hint: 'Remove each agent first, while you are signed in, which ends its key; then run the same command again. Or pass another --name.',
-      next: [...agentRemoveSteps(error.context, error.agents, ctx), ctx.followUp([], { why: then })],
+      hint: 'Delete each agent first, while you are signed in, which ends its key; then run the same command again. Or pass another --name.',
+      next: [...agentDeleteSteps(error.context, error.agents, ctx), ctx.followUp([], { why: then })],
       details: { context: error.context, agents: error.agents }
     });
   }
@@ -272,14 +272,14 @@ interface ContextRemoveData {
 
 /**
  * A context remove while agents are filed under the context: their keys would stay valid with no entry left to remove
- * them by, so nothing is removed; remove each agent first, which ends its key.
+ * them by, so nothing is removed; delete each agent first, which ends its key.
  */
 function agentsInContext(context: string, agents: string[], ctx: CommandContext): CliError {
   return new CliError<CliCode>({
     code: 'context-in-use',
     message: `The context "${context}" holds ${agents.length === 1 ? 'an agent' : `${agents.length} agents`} of the person (${agents.join(', ')}), whose keys stay valid after the context is gone, so nothing was removed.`,
-    hint: 'Remove each agent first, which ends its key, then run the same command again.',
-    next: [...agentRemoveSteps(context, agents, ctx), ctx.followUp([], { why: 'Then remove the context' })],
+    hint: 'Delete each agent first, which ends its key, then run the same command again.',
+    next: [...agentDeleteSteps(context, agents, ctx), ctx.followUp([], { why: 'Then remove the context' })],
     details: { context, agents }
   });
 }
@@ -289,7 +289,7 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
   summary: 'Sign out of a context and remove it',
   description:
     'Signs out of the session stored under the context first, as logout does (its API key is revoked at the backend that issued it), then deletes the context and the session. ' +
-    'While agents of the person are filed under the context, it removes nothing (context-in-use), and the steps remove each agent first.',
+    'While agents of the person are filed under the context, it removes nothing (context-in-use), and the steps delete each agent first.',
   effect: 'write',
   immediate: true,
   input: NAME_INPUT,

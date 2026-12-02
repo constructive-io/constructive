@@ -12,7 +12,7 @@
    <a href="https://www.npmjs.com/package/@constructive-io/cli"><img height="20" src="https://img.shields.io/github/package-json/v/constructive-io/constructive?filename=packages%2Fcli%2Fpackage.json"/></a>
 </p>
 
-`constructive` (also `cnc`) uses the Constructive platform with no UI: sign in, create a database, and change its schema, from a terminal or from an agent. The same commands work for both, because every command reads a JSON Schema input, prints one JSON envelope when stdout is not a terminal, and never prompts without one.
+`constructive` (also `cnc`) uses the Constructive platform with no UI: sign in, create a database, and change its schema, from a terminal or from an agent. The same commands work for both, because every command reads a JSON Schema input, prints one JSON envelope with `--json`, keeps stdout for the answer alone, and never prompts an agent or a script.
 
 ```bash
 npm install -g @constructive-io/cli
@@ -20,7 +20,7 @@ npm install -g @constructive-io/cli
 
 ## The golden path
 
-On a terminal, a person signs in, creates a database for the current directory and adds a table with its rules. Each database change shows its plan and asks before it runs.
+On a terminal, a person signs in, creates a database for the current directory and adds a table with its rules. Each change applies at once and prints a receipt; a change that can lose data, or change who may do what, shows its plan and asks first (y/N).
 
 ```bash
 constructive login --api-endpoint https://api.example.com/graphql --email you@example.com
@@ -31,35 +31,35 @@ constructive access explain tasks
 constructive schema show
 ```
 
-A script or an agent runs the same path without a terminal. The password comes from stdin. A database change stops with exit 3, the plan in `error.details.plan` and its id in `error.details.planId`, so the agent can show the plan to the person first. Once they approve, the agent runs the next step, `--approve <id>`, which applies that plan and no other. A script that shows no plan to anyone gives `--yes` (or `-y`).
+A script or an agent runs the same path with `--json`. The password comes from stdin. An agent never sees a prompt, even in a terminal (it sets `CLAUDECODE` or `AI_AGENT`, for example), so every change stops with exit 3, the plan in `error.details.plan` and its id in `error.details.planId`, so the agent can show the plan to the person first. Once they approve, the agent runs the next step, `--approve <id>`, which applies that plan and no other. A script that shows no plan to anyone gives `--yes` (or `-y`).
 
 ```bash
-printf %s "$PASSWORD" | constructive login --api-endpoint https://api.example.com/graphql --email you@example.com --password-stdin
-constructive db create my-app                       # exit 3, the plan, and meta.next: "constructive db create my-app --approve <id>"
-constructive db create my-app --approve 4f1c2a9e0b7d  # applies that plan; provisioning can take a few minutes
-constructive table add tasks --field title:text:required --node DataDirectOwner --rule "$OWNER_ONLY_RULE" --yes  # a script: any plan
-constructive status                      # what is signed in, where, the server's version, and which database this directory uses
+printf %s "$PASSWORD" | constructive login --api-endpoint https://api.example.com/graphql --email you@example.com --password-stdin --json
+constructive db create my-app --json                       # exit 3, the plan, and meta.next: "constructive db create my-app --json --approve <id>"
+constructive db create my-app --json --approve 4f1c2a9e0b7d  # applies that plan; provisioning can take a few minutes
+id=$(constructive db create my-app --yes)                  # a script: any plan; stdout holds only the database ID
+constructive status --json               # what is signed in, where, the server's version, and which database this directory uses
 ```
 
 `--dry-run` shows the plan of a change and changes nothing. `constructive status` never fails for a missing piece; its `next` names the command for it. It also shows the version and commit the backend's server runs (`GET /version`), or "version unknown" with the reason, for example a server older than that route. Each next step has `argv`, the words to run as they are, and `placeholders` (such as `<name>`) to fill in first.
 
 ## Commands
 
-Each command has one effect: `read` changes nothing, `write` changes something, and `destructive` can lose data. A change to a database (every `db`, `table`, `field`, `relation`, `blueprint`, `access`, `entity-type` and `template` change, `db use` and `api mutate`) shows its plan and needs `--approve <id>`, `--yes`, or a yes on a terminal, and `--dry-run` shows the plan alone; so do `agent add`, `agent renew`, `agent grant`, `agent remove` and `setup agent`. `login`, `logout`, `agent revoke` and the `context` commands change at once: they change only the person's own sign-in or stored contexts, or narrow what an agent may do, so they have no plan and refuse `--dry-run`. `codegen` takes its own flags, and `mcp` starts at once too; the host asks the person before each change made through it. The command layer runs the approval of every other change, so none can skip it. `context remove` signs out of the context's stored session first, as `logout` does.
+Each command has one effect: `read` changes nothing, `write` changes something, and `destructive` can lose data or change who may do what. Every change to a database (every `db`, `table`, `field`, `relation`, `blueprint`, `access`, `entity-type`, `template` and `records` change, `db use` and `api mutate`) has a plan, and so do `agent add`, `agent renew`, `agent grant`, `agent delete` and `setup agent`: `--dry-run` shows the plan alone, and `--approve <id>` or `--yes` applies it. On the person's own terminal a `write` applies at once, and a `destructive` change, or any change made `--as` an agent, shows its plan and asks; any other run stops with exit 3 and the plan. `login`, `logout`, `agent revoke` and the `context` commands change at once: they change only the person's own sign-in or stored contexts, or narrow what an agent may do, so they have no plan and refuse `--dry-run`. `codegen` takes its own flags, and `mcp` starts at once too; the host asks the person before each change made through it. The command layer runs the approval of every other change, so none can skip it. `context remove` signs out of the context's stored session first, as `logout` does.
 
 | Group | Read | Write | Destructive |
 | --- | --- | --- | --- |
 | Account | `whoami`, `status` | `login`, `logout` | |
-| Agents | `agent list` | `agent add <name>`, `agent renew <name>`, `agent grant <name> --schema-changes`, `agent revoke <name> --schema-changes` | `agent remove <name>` |
+| Agents | `agent list` | `agent add <name>`, `agent renew <name>`, `agent revoke <name> --schema-changes` | `agent grant <name> --schema-changes`, `agent delete <name>` |
 | Backends | `context list` | `context add <api-endpoint>`, `context use <name>`, `context remove <name>` | |
 | Database | `db list`, `db status` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>`, `db delete [name-or-id]` |
-| App and rows | | `app login`, `app logout`, `records add <table>`, `records update <table>` | `records delete <table>` |
+| App and rows | | `app login`, `app logout`, `records add <table>` | `records update <table>`, `records delete <table>` |
 | Schema | `schema show` | `table add <name> --rule <rule>`, `field add <table> <name>`, `field update <table> <name>`, `relation add <source> <target>`, `blueprint apply` | `table delete <name>`, `field retype <table> <name> --type <type>`, `field delete <table> <name>` |
-| Access | `access types [type]`, `access explain [table]` | `access set <table> --rule <rule>`, `access add <table> --rule <rule>` | |
+| Access | `access types [type]`, `access explain [table]` | `access add <table> --rule <rule>` | `access set <table> --rule <rule>` |
 | Entity types | `entity-type list` | `entity-type create <name>` | `entity-type delete <id>` |
 | Templates | `template list` | `template create <name>`, `template apply <name>`, `template update <name>` | `template delete <name>` |
-| GraphQL | `api query <document>`, `api search <term>`, `api describe <name>` | `api mutate <document>` | |
-| Agent host | | `mcp`, `setup agent [name]` | |
+| GraphQL | `api query <document>`, `api search <term>`, `api describe <name>` | | `api mutate <document>` |
+| Agent host | | `mcp` | `setup agent [name]` |
 | Self-host | `server`, `explorer` | `codegen` | |
 
 `constructive --help` lists them, `constructive <command> --help` (or `constructive help <command>`) shows the flags of one, `constructive <command> --schema` prints its input as JSON Schema, and `constructive --llms` (or `--llms --json` for the full manifest) is the index for agents.
@@ -95,7 +95,7 @@ The access of a table is its row security rules and its grants. A rule has one s
 
 ## Sign-in, contexts and the environment
 
-A backend is a named context in the shared Constructive stash, which the `agent` CLI and the desktop app read too. `context add <api-endpoint>` stores one, and keeps the session stored under its name; a context whose agents were set up with its endpoints, or that holds a session other endpoints issued, is left as it is (`context-in-use`, exit 1), with the steps `agent remove <agent> --context <name>` for each agent first, while you are signed in, then `logout --context <name>`, which revokes its key, and the same `context add` again. `login` to other endpoints under that name gives the same steps. `context remove <name>` signs out of the context first; while agents of the person are filed under it, it removes nothing (`context-in-use`, exit 1), with the steps `agent remove <agent> --context <name>` for each, which ends its key, and the same `context remove` again. When the api host starts with `api.`, the other planes are derived from it (`api.example.com` gives `auth.example.com`, `modules.example.com`, …); any other host must give every plane with `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint` and `--compute-endpoint`. `login` signs in with email and password, makes an API key that lasts 30 days, stores it under the context, ends the password sign-in, and makes the context the active one. Sign in again before the key ends: `whoami` and `status` warn when it ends within a week. The password comes from a prompt, or from stdin with `--password-stdin`; it is never a flag value. An account with a second factor then needs its code: the backend emails it (or texts it), or an authenticator app shows it. A terminal asks for it; a run without one stops with `second-factor-required` (exit 4), and the step in `meta.next` gives the code on stdin with `--code-stdin`, within 10 minutes. `agent add`, `agent renew`, `setup agent` and `app login` take the code the same way. `--context <name>` runs one command against another stored context. A context name has lower-case letters, digits, `.`, `-` and `_`. `context list` gives each context its `status`: `complete`, `incomplete` (with the `missing` planes and the `repair` step), `invalid` (with the `plane` that cannot be used, such as plain http to another machine, and the `repair` step), or `invalid-name` for a context another program stored under another name, with the directory to remove its file from, since no command acts on it.
+A backend is a named context in the shared Constructive stash, which the `agent` CLI and the desktop app read too. `context add <api-endpoint>` stores one, and keeps the session stored under its name; a context whose agents were set up with its endpoints, or that holds a session other endpoints issued, is left as it is (`context-in-use`, exit 1), with the steps `agent delete <agent> --context <name>` for each agent first, while you are signed in, then `logout --context <name>`, which revokes its key, and the same `context add` again. `login` to other endpoints under that name gives the same steps. `context remove <name>` signs out of the context first; while agents of the person are filed under it, it removes nothing (`context-in-use`, exit 1), with the steps `agent delete <agent> --context <name>` for each, which ends its key, and the same `context remove` again. When the api host starts with `api.`, the other planes are derived from it (`api.example.com` gives `auth.example.com`, `modules.example.com`, …); any other host must give every plane with `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint` and `--compute-endpoint`. `login` signs in with email and password, makes an API key that lasts 30 days, stores it under the context, ends the password sign-in, and makes the context the active one. Sign in again before the key ends: `whoami` and `status` warn when it ends within a week. The password comes from a prompt, or from stdin with `--password-stdin`; it is never a flag value. An account with a second factor then needs its code: the backend emails it (or texts it), or an authenticator app shows it. A terminal asks for it; a run without one stops with `second-factor-required` (exit 4), and the step in `meta.next` gives the code on stdin with `--code-stdin`, within 10 minutes. `agent add`, `agent renew`, `setup agent` and `app login` take the code the same way. `--context <name>` runs one command against another stored context. A context name has lower-case letters, digits, `.`, `-` and `_`. `context list` gives each context its `status`: `complete`, `incomplete` (with the `missing` planes and the `repair` step), `invalid` (with the `plane` that cannot be used, such as plain http to another machine, and the `repair` step), or `invalid-name` for a context another program stored under another name, with the directory to remove its file from, since no command acts on it.
 
 When a context's endpoints change, `status` names each plane that differs, and a new `login` replaces the session. The environment variables that take the place of the store, for CI and isolated runs, are in `constructive help environment`, and the files of the store are in `constructive help files`.
 
@@ -107,7 +107,7 @@ A request goes only to a plane of the session's backend, `--plane api|auth|modul
 
 ## Agents
 
-An agent is an identity of its own for a program that works for the signed-in person: a principal of the person on the backend, with its own key, which lasts 30 days. `constructive help agents` says what the key means, how `agent add`, `agent renew`, `agent grant`, `agent revoke` and `agent remove` change it, how `--as` acts as the agent, and which hosts get the tools that write.
+An agent is an identity of its own for a program that works for the signed-in person: a principal of the person on the backend, with its own key, which lasts 30 days. `constructive help agents` says what the key means, how `agent add`, `agent renew`, `agent grant`, `agent revoke` and `agent delete` change it, how `--as` acts as the agent, and which hosts get the tools that write.
 
 ### `setup agent`
 
@@ -188,7 +188,7 @@ A step repeats `--context` and `--cwd` when the run had them, so it acts on the 
 
 - **Stored settings are not moved.** 8.x kept contexts and tokens under `~/.cnc`; 9.0.0 does not read or migrate them. Add each backend again with `context add` or `login --api-endpoint`.
 - **The person's key lasts 30 days.** `login` makes an API key that lasts 30 days and ends the password sign-in. Sign in again before the key ends; `whoami` and `status` warn a week before.
-- **Agents have their own key.** `agent add` and `setup agent` make a 30-day key for the agent's principal, with a fresh sign-in of the person. The CLI uses the key to get a short-lived token, keeps that token, and uses it again until it ends; whoever holds the key can act as the agent until the key ends, the person renews it, or `agent remove` deletes the agent. `agent renew` gives it a new key. A person's `logout` leaves agents live; `agent remove` ends one.
+- **Agents have their own key.** `agent add` and `setup agent` make a 30-day key for the agent's principal, with a fresh sign-in of the person. The CLI uses the key to get a short-lived token, keeps that token, and uses it again until it ends; whoever holds the key can act as the agent until the key ends, the person renews it, or `agent delete` deletes the agent. `agent renew` gives it a new key. A person's `logout` leaves agents live; `agent delete` ends one.
 - **The person approves each change made through MCP in a plan form.** `mcp` without `--as` serves only the tools that read unless `--write` is given; each change, a delete among them, shows the person its plan and runs only when they accept it.
 - **Rules are given as rules.** `table add` needs at least one `--rule`, and `access set` and `access add` take `--rule`, in the one rule shape; access presets are gone.
 - **Nothing is set up in the project but the binding.** `db create` and `db use` write the binding to `.constructive/project.json` and clone or install no app. `setup agent` creates a host's MCP file only where there is none, and installs no skill.

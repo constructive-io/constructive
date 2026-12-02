@@ -5,16 +5,14 @@ import { type AgentDetails, type AgentInfo, checkAgentName, createAgent, grantSc
 import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { parse as parseToml } from 'smol-toml';
 import { isDeepStrictEqual, promisify } from 'util';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
+import { type Host, HOST_SETUP, HOSTS, readText, SERVER, serverOf, UNREADABLE } from '../hosts';
 import { checkWrites } from '../project-files';
 import { boundAgent, type BoundValue, CLI_NAME, CODE_STDIN, controlPlane, dayOf, openStoredPersonSession, PASSWORD_STDIN, personOnly, planAccount, type Session } from '../session';
 import { agentError, agentsOf, heldTo, type Owner, owner, PASSWORD_WORDS, proofNeeds, SCHEMA_CHANGES_FLAG, SCHEMA_CHANGES_SCOPE, withAgentSignIn } from './agents';
-
-const SERVER = 'constructive';
 
 /** What the person decides on: the agent's own credential is not a sandbox for a program that runs as them. */
 export const SHELL_LIMIT = "The agent's limits cover Constructive's tools, not its own shell commands, which can use your sign-in.";
@@ -24,44 +22,6 @@ export const SKILLS: NextStep = {
   command: 'npx skills add constructive-io/constructive-skills --skill constructive-headless',
   argv: ['npx', 'skills', 'add', 'constructive-io/constructive-skills', '--skill', 'constructive-headless'],
   why: 'Add the Constructive skill to the agent host of this project'
-};
-
-const HOSTS = ['claude', 'codex', 'cursor'] as const;
-
-type Host = (typeof HOSTS)[number];
-
-/**
- * How each host is told to start a local MCP server, as its own documentation says: Claude Code reads the project's
- * .mcp.json and asks once to trust it (code.claude.com/docs/en/mcp); Codex reads .codex/config.toml in a trusted
- * project (learn.chatgpt.com/docs/extend/mcp); Cursor reads .cursor/mcp.json (cursor.com/docs/context/mcp). `found`
- * are the files that show a host is used here. `showsPlans` is true only for a host known to show the person the plan
- * form the server sends for each change (MCP form elicitation): every other host's entry keeps --read-only.
- */
-export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcpFile: string; format: 'json' | 'toml'; pickUp: string; showsPlans: boolean } } = {
-  claude: {
-    label: 'Claude Code',
-    found: ['.claude', '.mcp.json', 'CLAUDE.md'],
-    mcpFile: '.mcp.json',
-    format: 'json',
-    pickUp: `Claude Code asks once whether to trust the servers of .mcp.json: run claude in this directory and approve "${SERVER}".`,
-    showsPlans: true
-  },
-  codex: {
-    label: 'Codex',
-    found: ['.codex', 'AGENTS.md'],
-    mcpFile: '.codex/config.toml',
-    format: 'toml',
-    pickUp: 'Codex reads .codex/config.toml in a trusted project only, and starts the server when a thread starts.',
-    showsPlans: false
-  },
-  cursor: {
-    label: 'Cursor',
-    found: ['.cursor'],
-    mcpFile: '.cursor/mcp.json',
-    format: 'json',
-    pickUp: 'Restart Cursor to load the server.',
-    showsPlans: false
-  }
 };
 
 /** How a person lets an agent write through a host that keeps --read-only. */
@@ -139,28 +99,6 @@ function settingsRow(action: SettingsAction): string[] {
     return ['=', CLAUDE_SETTINGS, ALLOWS];
   case 'print':
     return ['!', CLAUDE_SETTINGS, `${action.why}, so the result says to add "${CLAUDE_RULE}" to permissions.allow by hand`];
-  }
-}
-
-function readText(file: string): string | undefined {
-  try {
-    return fs.readFileSync(file, 'utf8');
-  } catch {
-    return undefined;
-  }
-}
-
-const UNREADABLE = Symbol('unreadable');
-
-/** Our server in a host file, as plain data (the TOML parser's tables have no prototype): undefined when it has none. */
-function serverOf(text: string, format: 'json' | 'toml'): unknown {
-  try {
-    const config = format === 'toml' ? parseToml(text) : JSON.parse(text);
-    const servers = (config as { mcp_servers?: unknown; mcpServers?: unknown })[format === 'toml' ? 'mcp_servers' : 'mcpServers'];
-    const entry = typeof servers === 'object' && servers !== null ? (servers as Record<string, unknown>)[SERVER] : undefined;
-    return entry === undefined ? undefined : JSON.parse(JSON.stringify(entry));
-  } catch {
-    return UNREADABLE;
   }
 }
 
@@ -243,6 +181,8 @@ interface SetupPlanned extends Planned {
   hosts: Host[];
   agent: AgentPlan;
   schemaChanges: boolean;
+  /** The agent entry of the project file, as its row [mark, file, what]. */
+  binding: string[];
   mcps: Array<{ host: Host; entry: Entry; action: McpAction }>;
   /** Claude Code's settings, when Claude Code is one of the hosts. */
   settings?: SettingsAction;
@@ -350,7 +290,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       `For Claude Code it also allows the server's tools in ${CLAUDE_SETTINGS}, so the plan form is the one question. ` +
       "It creates a host's file only where there is none, and never edits one. It writes no secret to the project and installs no skill. " +
       SHELL_LIMIT,
-    effect: 'write',
+    effect: 'destructive',
     input: SetupInput,
     positionals: ['name'],
     examples: [
@@ -379,8 +319,8 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         throw new CliError<CliCode>({
           code: 'agent-unusable',
           message: `The agent "${name}" exists but cannot be used (${existing.state === 'unreadable' ? 'its stored entry cannot be read' : 'it was set up for another backend'}), so it is not set up again on its own.`,
-          hint: 'Remove it, then run setup agent again.',
-          next: [ctx.next(['agent', 'remove', name], 'Remove it first')]
+          hint: 'Delete it, then run setup agent again.',
+          next: [ctx.next(['agent', 'delete', name], 'Delete it first')]
         });
       }
       const asked = input.allow_schema_changes === true;
@@ -389,10 +329,10 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         throw new CliError<CliCode>({
           code: 'invalid-input',
           message: `The agent "${name}" exists ${known.organization ? `held to the organization ${known.organization}` : 'with no organization'}, and an agent keeps the organization it was added with, so --organization ${input.organization} cannot apply to it.`,
-          hint: 'Leave --organization out, or remove the agent and set it up again with it.',
+          hint: 'Leave --organization out, or delete the agent and set it up again with it.',
           exitCode: ExitCode.usage,
           details: { flag: '--organization' },
-          next: [ctx.next(['agent', 'remove', name], 'Remove it first')]
+          next: [ctx.next(['agent', 'delete', name], 'Delete it first')]
         });
       }
       // The flag on an agent that exists grants through this plan; leaving it out never narrows one.
@@ -406,11 +346,12 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       });
       const settings = hosts.includes('claude') ? planClaudeSettings(ctx.cwd) : undefined;
       const forAgent = agentRows(name, agent, schemaChanges, asked, input.organization);
+      const binding = bindingRow(bound, name);
       const lines = [
         `directory: ${ctx.cwd}`,
         ...alignColumns([
           ...forAgent.rows,
-          bindingRow(bound, name),
+          binding,
           ...mcps.map(({ entry, action }) => mcpRow(action, entry)),
           ...(settings ? [settingsRow(settings)] : [])
         ]),
@@ -429,11 +370,12 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         hosts,
         agent,
         schemaChanges,
+        binding,
         mcps,
         ...(settings ? { settings } : {})
       };
     },
-    async apply(input, { session, who, name, hosts, agent, schemaChanges, mcps, settings }, ctx) {
+    async apply(input, { session, who, name, hosts, agent, schemaChanges, binding, mcps, settings }, ctx) {
       // A question on a terminal can stay open: the files the plan was made from are checked and read again first.
       checkWrites(ctx.cwd, writesOf(ctx.cwd, hosts));
       const claudeOnPath = onPath('claude', ctx.env);
@@ -516,7 +458,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         text: [
           `Set up agent ${name} (${schemaChanges ? 'may change the schema' : 'read only'}) for this directory.`,
           ...(schemaChanges ? [`! ${SCHEMA_CHANGES_SCOPE}`] : []),
-          `= ${PROJECT_FILE}  agent: ${name}`,
+          `${binding[0]} ${binding[1]}  ${binding[2]}`,
           ...hostLines,
           `Commands still act as you unless they say --as ${name}. Next, add the skill: ${SKILLS.command}`,
           `! ${SHELL_LIMIT}`

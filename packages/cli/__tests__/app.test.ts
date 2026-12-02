@@ -7,6 +7,7 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
+import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
 
 type Seen = { host: string; bearer?: string; query: string };
@@ -72,7 +73,7 @@ async function run(argv: string[], input?: string) {
   const stderr = sink();
   const stdin = new PassThrough();
   if (input !== undefined) stdin.end(input);
-  const code = await createConstructiveCli().run(argv, { stdin, stdout: stdout.stream, stderr: stderr.stream, env: process.env, cwd: project });
+  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin, stdout: stdout.stream, stderr: stderr.stream, env: process.env, cwd: project });
   const out = stdout.text();
   return { code, out, err: stderr.text(), json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }

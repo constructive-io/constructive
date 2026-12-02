@@ -11,14 +11,14 @@ export const CLI_ERROR_CODES = {
     exit: '4, or 1 when no access token could be minted for a moment',
     meaning:
       'The agent cannot act now: its key ended or was refused, its context names another backend, or no token could be minted (retryable; the key is unchanged). ' +
-      'meta.next holds the steps you take without --as: agent renew, or agent remove and agent add.'
+      'meta.next holds the steps you take without --as: agent renew, or agent delete and agent add.'
   },
   'backend-error': { exit: '1', meaning: 'The backend failed during the sign-in: retry later, and tell its operator if it lasts.' },
   'context-conflict': { exit: '2', meaning: '--context names a context while a CONSTRUCTIVE_* variable chooses another backend, so nothing ran: unset the variable, or leave out --context.' },
   'context-in-use': {
     exit: '1',
     meaning:
-      'The command would drop a credential that is still valid, so nothing changed. meta.next ends it first: agent remove <name> for each agent in error.details.agents, ' +
+      'The command would drop a credential that is still valid, so nothing changed. meta.next ends it first: agent delete <name> for each agent in error.details.agents, ' +
       'which needs the sign-in, then logout --context <name> for a session other endpoints issued. Or store the backend under another --name.'
   },
   'credential-rejected': { exit: '4', meaning: 'The backend rejected the stored credential (revoked, or ended early): sign in again with login.' },

@@ -8,6 +8,7 @@ import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
 import { versionRequest } from '../src/commands/account';
+import { jsonArgv } from '../test-utils/argv';
 import { storeSignedIn } from '../test-utils/sessions';
 import { shellWords } from '../test-utils/shell-words';
 
@@ -71,7 +72,7 @@ async function run(argv: string[], stdinText?: string) {
   const stdout = new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } });
   const stdin = new PassThrough();
   if (stdinText !== undefined) stdin.end(stdinText);
-  const code = await createConstructiveCli().run(argv, { stdin, stdout, stderr: new PassThrough(), env: process.env, cwd: project });
+  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin, stdout, stderr: new PassThrough(), env: process.env, cwd: project });
   return { code, out, json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }
 
@@ -79,7 +80,7 @@ describe('api query and api mutate', () => {
   it('declares one effect per command', async () => {
     const { json } = await run(['--llms', '--json']);
     const effects = Object.fromEntries(json.commands.map((command: { name: string; effect: string }) => [command.name, command.effect]));
-    expect(effects).toMatchObject({ 'api query': 'read', 'api mutate': 'write', 'api search': 'read', 'api describe': 'read' });
+    expect(effects).toMatchObject({ 'api query': 'read', 'api mutate': 'destructive', 'api search': 'read', 'api describe': 'read' });
   });
 
   it('runs a query at once on the api plane, with the session credential', async () => {
@@ -503,7 +504,7 @@ describe('api search and api describe', () => {
   it('keeps the list short with --limit, and names the command that shows the rest', async () => {
     const { json } = await run(['api', 'search', 'database', '--limit', '1']);
     expect(json.data.matches).toHaveLength(1);
-    expect(json.meta.next[0].command).toBe('constructive api search database --limit 6');
+    expect(json.meta.next[0].command).toBe('constructive api search database --json --limit 6');
   });
 
   it('describes a type with its fields and their types', async () => {

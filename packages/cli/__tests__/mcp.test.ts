@@ -11,6 +11,7 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { mcpOptions } from '../src/commands/mcp';
 import { configureTools } from '../src/session';
+import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
@@ -49,7 +50,7 @@ async function run(argv: string[]) {
   let err = '';
   const stdout = new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } });
   const stderr = new Writable({ write(chunk, _encoding, done) { err += chunk; done(); } });
-  const code = await createConstructiveCli().run(argv, { stdin: new PassThrough(), stdout, stderr, env, cwd: project });
+  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin: new PassThrough(), stdout, stderr, env, cwd: project });
   const envelope = (text: string) => (text.trimStart().startsWith('{') ? JSON.parse(text) : undefined);
   return { code, out, err, json: envelope(out), error: envelope(err) };
 }

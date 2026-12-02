@@ -49,7 +49,7 @@ describe('passthrough commands', () => {
   it.each(['server', 'explorer', 'codegen'])('answers %s --schema and --help without starting anything (review M3 L6)', async (name) => {
     mockRunCodegenHandler.mockClear();
     const schema = io();
-    expect(await createConstructiveCli().run([name, '--schema'], schema)).toBe(0);
+    expect(await createConstructiveCli().run([name, '--schema', '--json'], schema)).toBe(0);
     expect(JSON.parse(printed(schema.stdout)).data).toMatchObject({ command: name, passthrough: true, input: null });
 
     const help = io();

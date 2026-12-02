@@ -65,14 +65,16 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
     version: getPackageJson(__dirname).version,
     description: 'Use Constructive from a terminal or an agent.',
     globals: GLOBALS,
+    actsForAgent: (globals) => globals.as !== undefined,
     notes: [
       `Sign in first with "${CLI_NAME} login"; "${CLI_NAME} status" names whatever is still missing.`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
       'Every change has a plan: on exit 3 the plan, with what it acts on, where and as whom, is in error.details.plan. Show it to the person, and once they approve, run the --approve <id> step in meta.next: it applies that plan and no other.',
       `These have no plan, so they change at once and refuse --dry-run: ${noPlan.join(', ')}. ` +
         "They change only the person's sign-in or stored contexts, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",
-      `Without a terminal, every command prints one JSON envelope, but ${passthrough.join(', ')}, which take their own flags and print their own output; ` +
-        'meta.next lists the commands to run next, each with argv to run as it is and placeholders to fill first.',
+      `Pass --json: every command then prints one JSON envelope on stdout, but ${passthrough.join(', ')}, which take their own flags and print their own output. ` +
+        'Without it a command prints text. meta.next lists the commands to run next, each with argv to run as it is and placeholders to fill first; ' +
+        'error.userActionRequired (exit 3 and 4) means only the person can take the next step.',
       `"${CLI_NAME} setup agent" sets a project up for an agent host in one plan: an agent of the person, its name in the project binding (.constructive/project.json), and the MCP entry that runs the tools as that agent.`,
       'A command acts as the person who signed in unless it says --as <name>; then it acts as that agent of the person, with its own key, and it may not change the schema unless the person grants it.',
       `"${CLI_NAME} mcp" serves only the tools that read unless --write (as the person) or an agent that may change the schema (--as) says otherwise; each tool that writes asks the host to get the person's approval of every call. Use --read-only for a host that cannot ask.`

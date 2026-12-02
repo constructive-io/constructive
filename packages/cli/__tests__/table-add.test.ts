@@ -9,6 +9,7 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { OWNER_NODE, OWNER_ONLY_RULE } from '../src/commands/access';
 import { tableAddNext, tableAddText, tableBlueprint } from '../src/commands/tools';
+import { jsonArgv } from '../test-utils/argv';
 
 const RULE = JSON.stringify(OWNER_ONLY_RULE);
 
@@ -94,7 +95,7 @@ describe('table add on the command line', () => {
   async function run(argv: string[]) {
     let out = '';
     const stdout = new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } });
-    const code = await createConstructiveCli().run(argv, { stdin: new PassThrough(), stdout, stderr: new PassThrough(), env, cwd: project });
+    const code = await createConstructiveCli().run(jsonArgv(argv), { stdin: new PassThrough(), stdout, stderr: new PassThrough(), env, cwd: project });
     return { code, json: JSON.parse(out) };
   }
 

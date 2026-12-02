@@ -1,10 +1,11 @@
-import { COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic } from '@agentic-kit/command';
+import { AGENT_VARIABLES, COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic } from '@agentic-kit/command';
 import { alignColumns, TOOL_FAILURE_CODES, TOOL_FAILURE_MEANINGS } from '@agentic-kit/harness';
 import { STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
 
 import { OWNER_NODE, OWNER_ONLY_RULE, RULE_SHAPE } from './commands/access';
-import { HOST_SETUP, SHELL_LIMIT, SKILLS, WRITES_BY_HAND } from './commands/setup';
+import { SHELL_LIMIT, SKILLS, WRITES_BY_HAND } from './commands/setup';
 import { CLI_ERROR_CODES } from './errors';
+import { HOST_SETUP } from './hosts';
 import { CLI_NAME } from './session';
 
 const code = (text: string): string => `\`${text}\``;
@@ -36,6 +37,8 @@ ${table([
     ['CONSTRUCTIVE_API_KEY', 'optional: the API key of that account'],
     [STASH_DIR_ENV, `keeps the store in <dir>/.${STASH_NAME}/, and turns off the update check`],
     ['CI', 'turns prompts off, as --no-input does, and the update check'],
+    [AGENT_VARIABLES.join(', '), 'an agent runs the command: no prompt, so a change stops for --approve'],
+    ['NO_COLOR', 'prompts without styles, as --no-color does'],
     ['DEBUG', 'adds the stack trace of an unexpected error']
   ])}
 
@@ -54,10 +57,10 @@ ${table([
     [String(ExitCode.usage), 'bad input; nothing ran', '<command> --schema'],
     [String(ExitCode.approvalRequired), 'needs approval; nothing changed', 'show error.details.plan, then run the --approve step'],
     [String(ExitCode.signInRequired), 'sign in first', 'meta.next holds the sign-in step'],
-    [String(ExitCode.interrupted), 'interrupted (Ctrl-C)', 'a change may be partly made: check the state first']
+    [String(ExitCode.interrupted), 'canceled at a prompt, or interrupted (Ctrl-C)', 'a cancel changed nothing; after Ctrl-C during a change, check the state first']
   ])}
 
-A failure also has a code: \`error.code\` in JSON, and \`Error (<code>)\` in text. A code means the same in every command.
+Exit 3 and 4 say that only a person can take the next step, so a script tells "ask the person" from "failed" without reading the output; in JSON, \`error.userActionRequired\` is true for them. A failure also has a code: \`error.code\` in JSON, and \`Error (<code>)\` in text. A code means the same in every command.
 
 The codes of the command line:
 
@@ -74,37 +77,42 @@ ${list(TOOL_FAILURE_CODES.map((name) => `${code(name)}: ${TOOL_FAILURE_MEANINGS[
 function output(commands: CommandDefinition[]): string {
   const own = commands.filter((command) => 'passthrough' in command);
   const serve = commands.filter((command) => 'serve' in command);
-  return `On a terminal, a command prints text, then a \`Next:\` block of the commands to run next; warnings and errors go to stderr. Without a terminal, or with \`--json\`, it prints one JSON envelope on stdout:
+  return `A command prints text, unless \`--json\` asks for JSON. stdout holds only the answer: what a read found, or the ID of what a change made when stdout is not a terminal, so \`id=$(${CLI_NAME} db create shop --yes)\` keeps the database ID alone. The receipt of a change, its plan, the prompts, the warnings, the errors and the \`Next:\` block of the commands to run next go to stderr.
+
+With \`--json\` (or \`--format json\`), stdout holds one JSON envelope, for a success and for a failure, indented on a terminal and on one line otherwise:
 
 ${list([
     'Success: `{"ok": true, "data": ..., "meta": {"command": ..., "next": [...], "warnings": [...]}}`',
-    `Failure: \`{"ok": false, "error": {"code": ..., "message": ..., "cause": ..., "hint": ..., "retryable": ..., "details": ...}, "meta": {"command": ..., "next": [...]}}\`. \`${CLI_NAME} help exit-codes\` lists the codes.`
+    `Failure: \`{"ok": false, "error": {"code": ..., "message": ..., "cause": ..., "hint": ..., "retryable": ..., "userActionRequired": ..., "details": ...}, "meta": {"command": ..., "next": [...]}}\`. \`${CLI_NAME} help exit-codes\` lists the codes.`
   ])}
 
-\`--format text\` prints text without a terminal. \`--fields id,owner.name\` keeps only these paths of \`data\`, in each item of a list too. On a read, a path that matches nothing fails with \`invalid-input\`; after a change it is only a warning.
+\`--fields id,owner.name\` keeps only these paths of \`data\`, in each item of a list too. On a read, a path that matches nothing fails with \`invalid-input\`; after a change it is only a warning.
 
-Each step in \`meta.next\` has \`command\` (quoted for POSIX shells), \`argv\` (the exact words, the CLI name first), \`placeholders\` (the words of \`argv\` to replace first, such as \`<name>\`) and \`why\`. A step keeps \`--context\`, \`--as\` and \`--cwd\`, so it acts on the same backend, as the same agent, in the same directory.
+Each step in \`meta.next\` has \`command\` (quoted for POSIX shells), \`argv\` (the exact words, the CLI name first), \`placeholders\` (the words of \`argv\` to replace first, such as \`<name>\`) and \`why\`; the step that applies a plan also has \`when\`: only after a person approves the plan. A step keeps \`--context\`, \`--as\` and \`--cwd\`, so it acts on the same backend, as the same agent, in the same directory, and a step that runs the same command again keeps the flags you gave, \`--json\` among them.
 
 ${names(own)} take their own flags and print their own output. ${names(serve)} keeps stdout for its protocol, so its errors go to stderr.
 
 \`--help\`, \`--version\`, \`--schema\` and \`--llms\` print to stdout: \`--schema\` the JSON Schema of a command's input (and of its output, when it declares one), \`--llms\` a Markdown index for agents, and \`--llms --json\` the full manifest.
 
-A command never prompts without a terminal, with \`--no-input\` or \`--tty false\`, or when \`CI\` is set: a missing value fails with \`missing-input\` (exit 2), and \`error.details.missing\` names the flags. \`--input '<json>'\`, \`--input @file.json\` or \`--input -\` gives the whole input as JSON; flags override its keys.`;
+A command never prompts when stdin or stderr is not a terminal, with \`--json\`, \`--no-input\` or \`--tty false\`, when \`CI\` is set, or when an agent runs it (${and(AGENT_VARIABLES.map(code))} is set): a missing value fails with \`missing-input\` (exit 2), and \`error.details.missing\` names the flags. \`--no-color\` or \`NO_COLOR\` prints prompts without styles. \`--input '<json>'\`, \`--input @file.json\` or \`--input -\` gives the whole input as JSON; flags override its keys.`;
 }
 
 function approval(commands: CommandDefinition[]): string {
   const atOnce = commands.filter((command) => 'immediate' in command);
   const ownWrites = commands.filter((command) => 'passthrough' in command && command.effect !== 'read');
   const serve = commands.filter((command) => 'serve' in command);
-  return `A command's effect is \`read\`, \`write\` or \`destructive\` (it can lose data). Every write or destructive command has a plan, except the few below, and the command line runs the approval, so no command can skip it:
+  return `A command's effect is \`read\`, \`write\` or \`destructive\` (it can lose data, or change who may do what). Every write or destructive command has a plan, except the few below, and the command line runs the approval, so no command can skip it:
 
 ${block([
     'command -> plan -+-> --dry-run ........ print the plan and its id, change nothing',
-    '                 +-> terminal ......... ask: y applies, n cancels (exit 1)',
     '                 +-> --approve <id> ... apply, while the plan has that id',
     '                 +-> --yes, -y ........ apply any plan',
-    '                 +-> no terminal ...... stop: exit 3, the plan in error.details.plan'
+    '                 +-> your terminal .... a write: apply, and print a receipt',
+    '                 |                      destructive, or --as an agent: ask; n cancels (exit 130)',
+    '                 +-> anything else .... stop: exit 3, the plan in error.details.plan'
   ])}
+
+"Your terminal" is a run whose stdin and stderr are terminals, with no \`--json\`, \`--no-input\`, \`CI\` or agent variable (\`${CLI_NAME} help output\`). An agent never sees a prompt, so every change it makes stops for the person's approval.
 
 After a dry run or an exit 3, the step in \`meta.next\` is the same command with \`--approve <id>\`, where the id (\`error.details.planId\`) names that plan: show the plan to the person first. The step applies the change only while the plan is the same; if anything changed since, it stops with \`plan-changed\` and the new plan, for the person to see. \`--yes\` applies whatever the plan is now, for a script that shows no plan to anyone. When the change needs a secret, such as your password for a new agent key, the step without a terminal adds \`--password-stdin\`, so the secret is piped in and never given as a flag value. An account with a second factor then stops with \`second-factor-required\`, exit 4, and the step after it gives the code with \`--code-stdin\`.
 
@@ -126,13 +134,13 @@ ${block([
 
 ${list([
     '`agent add <name>` adds one, after you approve its plan. The key needs a fresh sign-in, so it asks for your password, or reads it from stdin with `--password-stdin`. By default the agent may read the schema and the access of every database of your organizations, and may not change the schema; `--organization <id>` holds it to one organization, and `--allow-schema-changes` lets it change the schema.',
-    'Whoever holds the key acts as the agent until the key ends, you renew it, or you remove the agent. `agent list` shows when each key ends.',
+    'Whoever holds the key acts as the agent until the key ends, you renew it, or you delete the agent. `agent list` shows when each key ends.',
     '`agent renew <name>` gives it a new 30-day key for the same principal, so it keeps its grants, and revokes the old key. It asks for your password too.',
-    '`agent grant <name> --schema-changes` lets it add, change and delete tables, fields, relations and rules (a delete loses data). It widens what the agent may do, so it has a plan. `agent revoke <name> --schema-changes` stops that at once.',
-    '`agent remove <name>` deletes the principal, which ends its key and tokens at once. `logout` does not: each agent keeps its key until it ends or you remove the agent.'
+    '`agent grant <name> --schema-changes` lets it add, change and delete tables, fields, relations and rules (a delete loses data). It widens what the agent may do, so it asks you on a terminal too. `agent revoke <name> --schema-changes` stops that at once.',
+    '`agent delete <name>` deletes the principal, which ends its key and tokens at once. `logout` does not: each agent keeps its key until it ends or you delete the agent.'
   ])}
 
-A command acts as you unless it says \`--as <name>\`. Then it acts as that agent, and every next step keeps \`--as\`; \`whoami\` and \`status\` say which agent acts, what it may do and when its key ends. \`login\`, \`logout\`, the \`context\` commands and the \`agent\` commands always act as you. ${SHELL_LIMIT}
+A command acts as you unless it says \`--as <name>\`. Then it acts as that agent: on your terminal each change it makes asks you first, and every next step keeps \`--as\`; \`whoami\` and \`status\` say which agent acts, what it may do and when its key ends. \`login\`, \`logout\`, the \`context\` commands and the \`agent\` commands always act as you. ${SHELL_LIMIT}
 
 ${list([
     'When the backend refuses the agent\'s token before it ends, a read or a plan gets one new token and runs again. A change that is being applied does not run again by itself, since part of it may be made: it fails with `signed-out` (exit 1, retryable).',
@@ -183,7 +191,7 @@ export function helpTopics(commands: CommandDefinition[]): HelpTopic[] {
   return [
     { name: 'environment', summary: 'The environment variables the CLI reads', body: ENVIRONMENT, section: 'ENVIRONMENT' },
     { name: 'exit-codes', summary: 'The exit codes and the error codes', body: EXIT_CODES, section: 'EXIT STATUS' },
-    { name: 'output', summary: 'What a command prints: text on a terminal, else JSON', body: output(commands) },
+    { name: 'output', summary: 'What a command prints: text, or JSON with --json', body: output(commands) },
     { name: 'approval', summary: 'How a change is planned and approved', body: approval(commands) },
     { name: 'agents', summary: 'Agents: their own key, --as, setup agent and MCP', body: agents() },
     { name: 'rules', summary: 'The shape of an access rule', body: RULES },
