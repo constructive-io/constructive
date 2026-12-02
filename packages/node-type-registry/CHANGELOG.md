@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.1](https://github.com/constructive-io/constructive/compare/node-type-registry@2.0.0...node-type-registry@2.0.1) (2026-12-02)
+
+**Note:** Version bump only for package node-type-registry
+
 # [2.0.0](https://github.com/constructive-io/constructive/compare/node-type-registry@1.24.1...node-type-registry@2.0.0) (2026-12-02)
 
 - feat(agentic)!: the agent kit: the shared session, the MCP server and the typed command layer (#2094) ([9665130](https://github.com/constructive-io/constructive/commit/9665130cccf87e504a3f3dc57c86f5af91e5609d)), closes [#2094](https://github.com/constructive-io/constructive/issues/2094) [constructive-db#4504](https://github.com/constructive-db/issues/4504)

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.0.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.0.0...@constructive-io/cli@10.0.1) (2026-12-02)
+
+**Note:** Version bump only for package @constructive-io/cli
+
 # [10.0.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@8.24.2...@constructive-io/cli@10.0.0) (2026-12-02)
 
 - feat(cli)!: the constructive CLI uses the platform from a terminal or an agent (#2095) ([87424d0](https://github.com/constructive-io/constructive/commit/87424d0815527b4096dba62370e351f67dc65fa3)), closes [#2095](https://github.com/constructive-io/constructive/issues/2095) [constructive-db#4504](https://github.com/constructive-db/issues/4504)

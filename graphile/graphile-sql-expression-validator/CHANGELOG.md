@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.15.11](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.15.10...graphile-sql-expression-validator@3.15.11) (2026-12-02)
+
+**Note:** Version bump only for package graphile-sql-expression-validator
+
 ## [3.15.10](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.15.9...graphile-sql-expression-validator@3.15.10) (2026-11-26)
 
 ### Bug Fixes
