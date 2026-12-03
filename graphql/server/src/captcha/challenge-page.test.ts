@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import http from 'node:http';
 import { runInNewContext } from 'node:vm';
 
 import { svcCache } from '@pgpmjs/server-utils';
@@ -24,13 +26,33 @@ const CSP =
 
 type AuthSettings = { enableCaptcha?: boolean; captchaSiteKey?: string | null };
 
-let app: Express;
+let listener: http.Server;
+let server: Server;
 
 const route = (host: string, authSettings: AuthSettings): void => {
   svcCache.set(host, { apiId: 'app-api', databaseId: DATABASE_ID, isPublic: true, authSettings } as never);
 };
 
-const get = (path: string, host = REALM_ON) => request(app).get(path).set('Host', host);
+const get = (path: string, host = REALM_ON) => request(listener).get(path).set('Host', host);
+
+/**
+ * Builds a server and serves the requests of the test from it on a loopback address.
+ *
+ * `request(app)` would listen on every interface instead. On macOS that
+ * listener can be given a port another process already holds on loopback, and
+ * the request then reaches that process. Port 1 refuses every connection, so
+ * a request that tried the database would fail loudly.
+ */
+const startServer = async (): Promise<void> => {
+  server = new Server({ pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' } });
+  listener = http.createServer((server as unknown as { app: Express }).app).listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+};
+
+const stopServer = async (): Promise<void> => {
+  await new Promise<void>((resolve) => listener.close(() => resolve()));
+  await server.close();
+};
 
 type Turnstile = { render: jest.Mock; reset: jest.Mock; remove: jest.Mock };
 
@@ -117,7 +139,6 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
 };
 
 describe('the challenge page', () => {
-  let server: Server;
   const saved = { secret: process.env.CAPTCHA_SECRET_KEY, oldSecret: process.env.RECAPTCHA_SECRET_KEY };
 
   beforeAll(() => {
@@ -132,15 +153,13 @@ describe('the challenge page', () => {
     }
   });
 
-  beforeEach(() => {
-    // Port 1 refuses every connection, so a request that tried the database would fail loudly.
-    server = new Server({ pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' } });
-    app = (server as unknown as { app: Express }).app;
+  beforeEach(async () => {
+    await startServer();
     route(REALM_ON, { enableCaptcha: true, captchaSiteKey: SITE_KEY });
   });
 
   afterEach(async () => {
-    await server.close();
+    await stopServer();
     svcCache.clear();
   });
 
