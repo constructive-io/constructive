@@ -137,6 +137,18 @@ class Server {
       );
     }
 
+    const unsetCaptchaSettings: string[] = [];
+    if (!effectiveOpts.captcha?.secretKey?.trim()) unsetCaptchaSettings.push('CAPTCHA_SECRET_KEY');
+    if (!effectiveOpts.captcha?.siteKey?.trim()) unsetCaptchaSettings.push('CAPTCHA_SITE_KEY');
+    if (unsetCaptchaSettings.length > 0) {
+      log.warn(
+        `[captcha] ${unsetCaptchaSettings.join(' and ')} ${unsetCaptchaSettings.length === 1 ? 'is' : 'are'} not set. ` +
+          'A realm with enable_captcha on will have its gated calls refused until ' +
+          (unsetCaptchaSettings.length === 1 ? 'it is' : 'both are') +
+          '. A realm with the check off is not affected.'
+      );
+    }
+
     healthz(app);
     app.get('/version', version(effectiveOpts.server?.commit));
     if (observabilityEnabled) {

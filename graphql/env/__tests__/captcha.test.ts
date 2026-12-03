@@ -12,6 +12,27 @@ describe('captcha environment variables', () => {
     });
   });
 
+  it('parses CAPTCHA_SITE_KEY and trims surrounding whitespace', () => {
+    expect(getGraphQLEnvVars({ CAPTCHA_SITE_KEY: ' 0x4AAAAAAA ' }).captcha).toEqual({
+      siteKey: '0x4AAAAAAA'
+    });
+  });
+
+  it('omits captcha when CAPTCHA_SITE_KEY is blank and no other captcha variable is set', () => {
+    expect(getGraphQLEnvVars({ CAPTCHA_SITE_KEY: '   ' }).captcha).toBeUndefined();
+  });
+
+  it('preserves CAPTCHA_SITE_KEY through getEnvOptions', () => {
+    const opts = getEnvOptions({}, process.cwd(), {
+      CAPTCHA_SECRET_KEY: 'test-secret',
+      CAPTCHA_SITE_KEY: '0x4AAAAAAA'
+    });
+    expect(opts.captcha).toEqual({
+      secretKey: 'test-secret',
+      siteKey: '0x4AAAAAAA'
+    });
+  });
+
   it.each([
     ['blank', '', ['']],
     ['whitespace only', '   ', ['']],

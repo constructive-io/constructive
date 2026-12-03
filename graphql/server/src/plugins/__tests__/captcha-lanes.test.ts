@@ -39,23 +39,25 @@ jest.mock('@constructive-io/graphql-env', () => ({
   getEnvOptions: jest.fn(jest.requireActual('@constructive-io/graphql-env').getEnvOptions)
 }));
 
+import type { AuthSettings } from '@constructive-io/express-context';
 import * as graphqlEnv from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
+import { createHash } from 'crypto';
 import type { Request, Response as ExpressResponse } from 'express';
 import { readFileSync } from 'fs';
 import type { GraphileConfig } from 'graphile-config';
 import { DocumentNode, ExecutionResult, Kind, ObjectTypeDefinitionNode, parse } from 'graphql';
-import http from 'http';
-import type { AddressInfo } from 'net';
 import { join } from 'path';
 
-import { verifyCaptchaToken } from '../../captcha/providers';
+import { widgetOf } from '../../captcha/providers';
 import { graphile } from '../../middleware/graphile';
 import { CAPTCHA_PROTECTED_FIELDS, protectedMutationFields } from '../captcha-plugin';
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
+const SITE_KEY = '0x4AAAAAAAsite-key-of-this-server';
+const DEFAULT_HOST = 'app.tenant.example';
 const SIGN_UP = parse('mutation { signUp { result { accessToken } } }');
 
 const schemaPath = join(__dirname, '..', '..', '..', '..', '..', 'sdk', 'constructive-sdk', 'schemas', 'auth.graphql');
@@ -97,9 +99,15 @@ describe('the fields the gate stops', () => {
   });
 });
 
-type Outbound = { url: string; secret: string | null; response: string | null };
+type Outbound = { url: string; secret: string | null; response: string | null; remoteip: string | null };
 
-type GateCall = { enableCaptcha?: boolean; token?: string; document?: DocumentNode };
+type GateCall = {
+  authSettings?: AuthSettings;
+  token?: string;
+  document?: DocumentNode;
+  hostname?: string;
+  clientIp?: string | null;
+};
 
 /**
  * The plugin's `execute` hook, typed by what this test hands it: a plain
@@ -111,7 +119,7 @@ type Execute = (
   event: { args: { document: DocumentNode; operationName?: string; requestContext: object } }
 ) => Promise<ExecutionResult>;
 
-const siteverifyAnswer = (success: boolean, hostname = 'example.com'): Promise<Response> =>
+const siteverifyAnswer = (success: boolean, hostname = DEFAULT_HOST): Promise<Response> =>
   Promise.resolve(
     new Response(
       JSON.stringify(
@@ -121,14 +129,31 @@ const siteverifyAnswer = (success: boolean, hostname = 'example.com'): Promise<R
     )
   );
 
+const REALM_WITH_SERVER_KEY: AuthSettings = { enableCaptcha: true, captchaSiteKey: SITE_KEY };
+
+/**
+ * Runs one gated request through the plugin's `execute` hook.
+ * `authSettings` is the realm's settings as routing hands them to the request.
+ * Omitting it means a realm with the check on and the server's site key, so a
+ * test that passes it can name an absent key as `undefined`, `null` or `''`.
+ * `clientIp: null` is a request that carries no client IP.
+ */
 const gate = async (
   plugin: GraphileConfig.Plugin,
-  { enableCaptcha = true, token, document = SIGN_UP }: GateCall = {}
+  {
+    authSettings = REALM_WITH_SERVER_KEY,
+    token,
+    document = SIGN_UP,
+    hostname = DEFAULT_HOST,
+    clientIp = '203.0.113.10' as string | null
+  }: GateCall = {}
 ) => {
   let executed: ExecutionResult | undefined;
   const req = {
     get: (name: string) => (name === 'x-captcha-token' ? token : undefined),
-    api: { authSettings: { enableCaptcha } }
+    hostname,
+    clientIp: clientIp ?? undefined,
+    api: { authSettings }
   };
   const result = await (plugin.grafast.middleware.execute as Execute)(
     async () => {
@@ -159,7 +184,6 @@ const gateBuiltFor = async (options: ConstructiveOptions): Promise<GraphileConfi
 };
 
 describe('the captcha gate', () => {
-  const realFetch = globalThis.fetch;
   let outbound: Outbound[];
   let siteverify: (token: string | null, init?: RequestInit) => Promise<Response>;
   let withSecret: GraphileConfig.Plugin;
@@ -176,15 +200,20 @@ describe('the captcha gate', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const params = new URLSearchParams(String(init?.body));
-      outbound.push({ url, secret: params.get('secret'), response: params.get('response') });
+      outbound.push({
+        url,
+        secret: params.get('secret'),
+        response: params.get('response'),
+        remoteip: params.get('remoteip')
+      });
       if (url !== SITEVERIFY_URL) throw new Error(`unexpected outbound request to ${url}`);
       return siteverify(params.get('response'), init);
     });
 
-    withSecret = await gateBuiltFor({ captcha: { secretKey: SECRET } });
-    withoutSecret = await gateBuiltFor({});
+    withSecret = await gateBuiltFor({ captcha: { secretKey: SECRET, siteKey: SITE_KEY } });
+    withoutSecret = await gateBuiltFor({ captcha: { siteKey: SITE_KEY } });
     expectingLaunchql = await gateBuiltFor({
-      captcha: { secretKey: SECRET, expectedHostnames: ['launchql.dev'] }
+      captcha: { secretKey: SECRET, siteKey: SITE_KEY, expectedHostnames: ['launchql.dev'] }
     });
   });
 
@@ -205,12 +234,144 @@ describe('the captcha gate', () => {
 
     it('lets the mutation run for a token the verifier accepts', async () => {
       expect(await gate(withSecret, { token: 'good-token' })).toEqual({ codes: [], ran: true });
-      expect(outbound).toEqual([{ url: SITEVERIFY_URL, secret: SECRET, response: 'good-token' }]);
+      expect(outbound).toEqual([
+        { url: SITEVERIFY_URL, secret: SECRET, response: 'good-token', remoteip: '203.0.113.10' }
+      ]);
+    });
+
+    it('passes the hostname of the request to the verifier as the host a token must come from', async () => {
+      siteverify = async () => siteverifyAnswer(true, 'tenant-42.app.constructive.io');
+
+      expect(await gate(withSecret, { token: 'good-token', hostname: 'tenant-42.app.constructive.io' })).toEqual({
+        codes: [],
+        ran: true
+      });
+      siteverify = async () => siteverifyAnswer(true, 'example.com');
+
+      expect(await gate(withSecret, { token: 'good-token', hostname: 'tenant-42.app.constructive.io' })).toEqual({
+        codes: ['CAPTCHA_FAILED'],
+        ran: false
+      });
+    });
+
+    it('omits remoteip when the request carries no client IP', async () => {
+      await gate(withSecret, { token: 'good-token', clientIp: null });
+
+      expect(outbound[0].remoteip).toBeNull();
+    });
+
+    /** Silences the three log levels for one test. Restores only its own spies: the suite's `fetch` spy must survive. */
+    const captureLogs = () => {
+      const silent = (): void => undefined;
+      const info = jest.spyOn(Logger.prototype, 'info').mockImplementation(silent);
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(silent);
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(silent);
+      return {
+        info,
+        warn,
+        error,
+        restore: () => {
+          info.mockRestore();
+          warn.mockRestore();
+          error.mockRestore();
+        }
+      };
+    };
+
+    it.each([
+      ['a blank key', ''],
+      ['a null key', null],
+      ['an undefined key', undefined],
+      ['a whitespace key', '   ']
+    ])('refuses, at error level and without calling the verifier, when the realm has %s', async (_case, captchaSiteKey) => {
+      const logs = captureLogs();
+
+      try {
+        expect(
+          await gate(withSecret, {
+            token: 'good-token',
+            authSettings: { enableCaptcha: true, captchaSiteKey }
+          })
+        ).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(outbound).toEqual([]);
+        expect(logs.error).toHaveBeenCalledTimes(1);
+        expect(String(logs.error.mock.calls[0][0])).toContain('site-key-missing');
+        expect(logs.warn).not.toHaveBeenCalled();
+        expect(logs.info).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('refuses a token whose widget belongs to a site key this server does not verify for, and logs no raw key', async () => {
+      const logs = captureLogs();
+      const foreignKey = '0x4AAAAAAAanother-site-key';
+
+      try {
+        expect(
+          await gate(withSecret, {
+            token: 'good-token',
+            authSettings: { enableCaptcha: true, captchaSiteKey: foreignKey }
+          })
+        ).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(outbound).toEqual([]);
+        expect(logs.error).toHaveBeenCalledTimes(1);
+        const line = String(logs.error.mock.calls[0][0]);
+        expect(line).toContain('site-key-foreign');
+        expect(line).not.toContain(foreignKey);
+        expect(line).not.toContain(SITE_KEY);
+        expect(logs.warn).not.toHaveBeenCalled();
+        expect(logs.info).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('accepts the realm site key when it differs from the server setting only in surrounding whitespace', async () => {
+      expect(
+        await gate(withSecret, {
+          token: 'good-token',
+          authSettings: { enableCaptcha: true, captchaSiteKey: `  ${SITE_KEY}  ` }
+        })
+      ).toEqual({ codes: [], ran: true });
+    });
+
+    it('refuses, with and without a token and without calling the verifier, on a server that has no site key setting while the realm has one', async () => {
+      const logs = captureLogs();
+      const plugin = await gateBuiltFor({ captcha: { secretKey: SECRET } });
+
+      try {
+        expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(await gate(plugin)).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(outbound).toEqual([]);
+        expect(logs.error).toHaveBeenCalledTimes(2);
+        const line = String(logs.error.mock.calls[0][0]);
+        expect(line).toContain('site-key-foreign');
+        expect(line).toContain('server=unset');
+        expect(line).not.toContain(SITE_KEY);
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('skips hostname comparison when the realm uses a Cloudflare test site key', async () => {
+      const testKey = '1x00000000000000000000AA';
+      const plugin = await gateBuiltFor({
+        captcha: { secretKey: SECRET, siteKey: testKey, expectedHostnames: ['launchql.dev'] }
+      });
+      siteverify = async () => siteverifyAnswer(true, 'example.com');
+
+      expect(
+        await gate(plugin, { token: 'good-token', authSettings: { enableCaptcha: true, captchaSiteKey: testKey } })
+      ).toEqual({ codes: [], ran: true });
     });
 
     it('refuses a token the verifier rejects', async () => {
       expect(await gate(withSecret, { token: 'bad-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
-      expect(outbound).toEqual([{ url: SITEVERIFY_URL, secret: SECRET, response: 'bad-token' }]);
+      expect(outbound).toEqual([
+        { url: SITEVERIFY_URL, secret: SECRET, response: 'bad-token', remoteip: '203.0.113.10' }
+      ]);
     });
 
     it('refuses when the verifier cannot be reached', async () => {
@@ -235,8 +396,43 @@ describe('the captcha gate', () => {
     });
 
     it('skips the check when the tenant has it off', async () => {
-      expect(await gate(withSecret, { enableCaptcha: false })).toEqual({ codes: [], ran: true });
+      expect(
+        await gate(withSecret, { authSettings: { enableCaptcha: false, captchaSiteKey: SITE_KEY } })
+      ).toEqual({ codes: [], ran: true });
       expect(outbound).toEqual([]);
+    });
+
+    it('skips the site key check too when the tenant has it off and has no site key', async () => {
+      const logs = captureLogs();
+
+      try {
+        expect(
+          await gate(withSecret, { authSettings: { enableCaptcha: false, captchaSiteKey: null } })
+        ).toEqual({ codes: [], ran: true });
+        expect(outbound).toEqual([]);
+        expect(logs.error).not.toHaveBeenCalled();
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('reads no site key for a document with no gated field, so a realm without one can still sign in', async () => {
+      const logs = captureLogs();
+      const plugin = await gateBuiltFor({ captcha: { secretKey: SECRET } });
+
+      try {
+        expect(
+          await gate(plugin, {
+            document: parse('mutation { signIn(input: { email: "user@example.com", password: "pw" }) { result { accessToken } } }'),
+            authSettings: { enableCaptcha: true, captchaSiteKey: null }
+          })
+        ).toEqual({ codes: [], ran: true });
+        expect(outbound).toEqual([]);
+        expect(logs.error).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
     });
 
     it('logs a rejected token at warn with the verifier error code, and keeps a missing token unlogged', async () => {
@@ -281,12 +477,66 @@ describe('the captcha gate', () => {
         expect(await gate(expectingLaunchql, { token: 'good-token' })).toEqual({ codes: [], ran: true });
       });
 
-      it('answers with the code, and not a thrown message, when the list holds an entry that is not a string', async () => {
+      it('lets the mutation run for a token solved on a host in the list although the request came from another host, because the two rules are alternatives', async () => {
+        siteverify = async () => siteverifyAnswer(true, 'launchql.dev');
+
+        expect(await gate(expectingLaunchql, { token: 'good-token', hostname: 'app.other.example' })).toEqual({
+          codes: [],
+          ran: true
+        });
+      });
+
+      it('refuses a token solved on a subdomain of the request host, because the request host rule is an exact match', async () => {
+        siteverify = async () => siteverifyAnswer(true, `auth.${DEFAULT_HOST}`);
+
+        expect(await gate(expectingLaunchql, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+      });
+
+      it.each([
+        ['is not a string', ['launchql.dev', 42]],
+        ['is empty', ['']],
+        ['has a wildcard prefix', ['*.launchql.dev']],
+        ['includes a port', ['launchql.dev:443']],
+        ['is a bare string and not a list', 'launchql.dev']
+      ])('refuses every token with the code, and not a thrown message, when an entry in the list %s', async (_case, expectedHostnames) => {
+        const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
         const plugin = await gateBuiltFor({
-          captcha: { secretKey: SECRET, expectedHostnames: ['launchql.dev', 42] as unknown as string[] }
+          captcha: { secretKey: SECRET, siteKey: SITE_KEY, expectedHostnames: expectedHostnames as string[] }
         });
 
-        expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        try {
+          expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+          expect(outbound).toEqual([]);
+          expect(error).toHaveBeenCalledTimes(1);
+          expect(String(error.mock.calls[0][0])).toContain('hostname-list');
+        } finally {
+          error.mockRestore();
+        }
+      });
+
+      it.each([
+        ['blank', ''],
+        ['spaces only', '   '],
+        ['commas only', ',,'],
+        ['trailing comma', 'launchql.dev,']
+      ])('refuses every token when CAPTCHA_EXPECTED_HOSTNAMES is %s, as the environment parser hands it on', async (_case, raw) => {
+        const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        const plugin = await gateBuiltFor({
+          captcha: graphqlEnv.getGraphQLEnvVars({
+            CAPTCHA_SECRET_KEY: SECRET,
+            CAPTCHA_SITE_KEY: SITE_KEY,
+            CAPTCHA_EXPECTED_HOSTNAMES: raw
+          }).captcha
+        });
+
+        try {
+          expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+          expect(outbound).toEqual([]);
+          expect(error).toHaveBeenCalledTimes(1);
+          expect(String(error.mock.calls[0][0])).toContain('hostname-list');
+        } finally {
+          error.mockRestore();
+        }
       });
     });
   });
@@ -301,22 +551,50 @@ describe('the captcha gate', () => {
       expect(outbound).toHaveLength(1);
     });
 
-    it('refuses one token for two sign-ups under aliases, which GraphQL runs twice', async () => {
-      const document = parse(
+    it.each([
+      [
+        2,
         'mutation { a: signUp { result { accessToken } } b: signUp { result { accessToken } } }'
-      );
+      ],
+      [
+        3,
+        'mutation { signUp { result { accessToken } } forgotPassword(input: { email: "user@example.com" }) { result } requestMagicLink(input: { email: "new@example.com" }) { result } }'
+      ]
+    ])('refuses %i gated fields in one operation with CAPTCHA_FAILED, with or without a token, and warns with the count', async (count, query) => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
-      expect(await gate(withSecret, { token: 'good-token', document })).toEqual({ codes: ['CAPTCHA_REQUIRED'], ran: false });
-      expect(outbound).toEqual([]);
+      try {
+        expect(await gate(withSecret, { token: 'good-token', document: parse(query) })).toEqual({
+          codes: ['CAPTCHA_FAILED'],
+          ran: false
+        });
+        expect(await gate(withSecret, { document: parse(query) })).toEqual({
+          codes: ['CAPTCHA_FAILED'],
+          ran: false
+        });
+        expect(outbound).toEqual([]);
+        expect(error).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledTimes(2);
+        for (const call of warn.mock.calls) {
+          expect(String(call[0])).toContain(`${count} gated fields in one operation`);
+          expect(String(call[0])).not.toContain(`${count + 1} gated fields`);
+        }
+      } finally {
+        warn.mockRestore();
+        error.mockRestore();
+      }
     });
   });
 
   describe('how the server hands the gate its settings', () => {
     it('builds the gate with the captcha settings a caller passes as a server option', async () => {
-      const plugin = await gateBuiltFor({ captcha: { secretKey: 'caller-secret' } });
+      const plugin = await gateBuiltFor({ captcha: { secretKey: 'caller-secret', siteKey: SITE_KEY } });
 
       expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: [], ran: true });
-      expect(outbound).toEqual([{ url: SITEVERIFY_URL, secret: 'caller-secret', response: 'good-token' }]);
+      expect(outbound).toEqual([
+        { url: SITEVERIFY_URL, secret: 'caller-secret', response: 'good-token', remoteip: '203.0.113.10' }
+      ]);
     });
 
     it('reads nothing from the environment while it handles a request', async () => {
@@ -328,186 +606,56 @@ describe('the captcha gate', () => {
     });
   });
 
-  describe('checking a token', () => {
-    const check = () => verifyCaptchaToken('good-token', { secretKey: SECRET });
+  describe('the site key a realm names', () => {
+    const sha256Prefix = (value: string): string => createHash('sha256').update(value).digest('hex').slice(0, 12);
 
-    it('accepts a token the verifier answers success for', async () => {
-      expect(await check()).toEqual({ outcome: 'accepted' });
-      expect(outbound).toEqual([{ url: SITEVERIFY_URL, secret: SECRET, response: 'good-token' }]);
-    });
-
-    it('refuses with the verifier error codes when the answer is a rejection', async () => {
-      siteverify = async () => siteverifyAnswer(false);
-
-      expect(await check()).toEqual({ outcome: 'refused', reason: 'rejected', detail: 'invalid-input-response' });
-    });
-
-    it('refuses without a request when the secret is not set', async () => {
-      expect(await verifyCaptchaToken('good-token')).toEqual({ outcome: 'refused', reason: 'missing-secret' });
-      expect(await verifyCaptchaToken('good-token', {})).toEqual({ outcome: 'refused', reason: 'missing-secret' });
-      expect(outbound).toEqual([]);
-    });
-
-    it('refuses when the service answers with an error status', async () => {
-      siteverify = async () => new Response('upstream unavailable', { status: 503 });
-
-      expect(await check()).toEqual({ outcome: 'refused', reason: 'unreachable', detail: 'HTTP 503' });
-    });
-
-    it('refuses a redirect without following it to the target', async () => {
-      let targetRequests = 0;
-      const target = http.createServer((_req, res) => {
-        targetRequests += 1;
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ success: true, hostname: 'example.com' }));
+    it.each([
+      ['no auth settings', undefined],
+      ['no captchaSiteKey', {}],
+      ['a null captchaSiteKey', { captchaSiteKey: null }],
+      ['a blank captchaSiteKey', { captchaSiteKey: '   ' }]
+    ])('is reported missing when the realm has %s', (_case, authSettings) => {
+      expect(widgetOf(authSettings, { siteKey: SITE_KEY })).toEqual({
+        outcome: 'refused',
+        reason: 'site-key-missing'
       });
-      await new Promise<void>((resolve) => target.listen(0, '127.0.0.1', resolve));
-      const targetPort = (target.address() as AddressInfo).port;
+    });
 
-      const stub = http.createServer((_req, res) => {
-        res.writeHead(307, { location: `http://127.0.0.1:${targetPort}/sink` });
-        res.end();
+    it('is the realm key, trimmed, when it equals the server key', () => {
+      expect(widgetOf({ captchaSiteKey: `  ${SITE_KEY}  ` }, { siteKey: `  ${SITE_KEY}  ` })).toEqual({
+        outcome: 'accepted',
+        siteKey: SITE_KEY
       });
-      await new Promise<void>((resolve) => stub.listen(0, '127.0.0.1', resolve));
-      const stubPort = (stub.address() as AddressInfo).port;
+    });
 
-      try {
-        siteverify = (_token, init) => realFetch(`http://127.0.0.1:${stubPort}/siteverify`, init);
+    it('names both keys by SHA-256 prefix and never in raw form when the server holds a different key', () => {
+      const serverKey = '0x4AAAAAAAanother-server-key';
+      const result = widgetOf({ captchaSiteKey: SITE_KEY }, { siteKey: serverKey });
 
-        expect(await check()).toEqual({ outcome: 'refused', reason: 'unreachable', detail: 'HTTP 307' });
-        expect(targetRequests).toBe(0);
-      } finally {
-        await new Promise<void>((resolve) => stub.close(() => resolve()));
-        await new Promise<void>((resolve) => target.close(() => resolve()));
-      }
+      expect(result).toEqual({
+        outcome: 'refused',
+        reason: 'site-key-foreign',
+        detail: `realm=sha256:${sha256Prefix(SITE_KEY)} server=sha256:${sha256Prefix(serverKey)}`
+      });
+      expect(JSON.stringify(result)).not.toContain(SITE_KEY);
+      expect(JSON.stringify(result)).not.toContain(serverKey);
     });
 
     it.each([
-      ['a body that is not JSON', async () => new Response('<html>login</html>', { status: 200 })],
-      ['a JSON body that is not an object', async () => new Response('true', { status: 200 })],
-      ['an object without a boolean success', async () => new Response('{"hostname":"example.com"}', { status: 200 })]
-    ])('refuses an answer it cannot read: %s', async (_case, answer) => {
-      siteverify = answer;
-
-      expect(await check()).toEqual({ outcome: 'refused', reason: 'malformed' });
+      ['a blank key', '   '],
+      ['no key', undefined]
+    ])('names the server key as unset when the server holds %s', (_case, serverKey) => {
+      expect(widgetOf({ captchaSiteKey: SITE_KEY }, { siteKey: serverKey })).toEqual({
+        outcome: 'refused',
+        reason: 'site-key-foreign',
+        detail: `realm=sha256:${sha256Prefix(SITE_KEY)} server=unset`
+      });
     });
 
-    it('refuses, instead of throwing, when the answer cannot be read after it arrived', async () => {
-      siteverify = async () =>
-        ({
-          ok: true,
-          json: async () =>
-            Object.defineProperty({}, 'success', {
-              get() {
-                throw new Error('unreadable field');
-              }
-            })
-        }) as Response;
+    it('is compared exactly, so a key that differs from the server key in one character is foreign', () => {
+      const near = `${SITE_KEY.slice(0, -1)}z`;
 
-      expect(await check()).toEqual({ outcome: 'refused', reason: 'malformed' });
-    });
-
-    describe('with a list of expected hostnames', () => {
-      const reportedFrom = async (hostname: string, expectedHostnames: unknown) => {
-        siteverify = async () => siteverifyAnswer(true, hostname);
-
-        return verifyCaptchaToken('good-token', { secretKey: SECRET, expectedHostnames: expectedHostnames as string[] });
-      };
-
-      it.each([
-        ['auth.launchql.dev', ['launchql.dev']],
-        ['launchql.dev', ['launchql.dev']],
-        ['x.auth.launchql.dev', ['auth.launchql.dev']],
-        ['app.constructive.sh', ['launchql.dev', 'constructive.sh']],
-        ['AUTH.LaunchQL.dev', ['launchql.dev']],
-        ['my-app-1.launchql.dev', ['my-app-1.launchql.dev']],
-        ['localhost', ['localhost']]
-      ])('accepts a token the verifier reports from %s when the list is %j', async (hostname, list) => {
-        expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'accepted' });
-      });
-
-      it.each([
-        ['example.com', ['launchql.dev']],
-        ['evillaunchql.dev', ['launchql.dev']],
-        ['launchql.dev.attacker.example', ['launchql.dev']],
-        ['launchql.dev', ['auth.launchql.dev']],
-        ['auth.launchql.dev.', ['launchql.dev']],
-        ['launchql.dev.', ['launchql.dev']]
-      ])('refuses a token the verifier reports from %s when the list is %j', async (hostname, list) => {
-        expect(await reportedFrom(hostname, list)).toEqual({ outcome: 'refused', reason: 'hostname', detail: hostname });
-      });
-
-      it('accepts a token from any host when the list is empty, which means no hostname rule by design', async () => {
-        expect(await reportedFrom('example.com', [])).toEqual({ outcome: 'accepted' });
-      });
-
-      it.each([
-        ['is empty', ['launchql.dev', '']],
-        ['is blank', ['launchql.dev', ' ']],
-        ['is not a string', ['launchql.dev', 42]],
-        ['has a leading dot', ['.launchql.dev']],
-        ['has a trailing dot', ['launchql.dev.']],
-        ['is a bare wildcard', ['*.']],
-        ['has a wildcard prefix', ['*.launchql.dev']],
-        ['includes a port', ['launchql.dev:443']],
-        ['includes a scheme', ['https://launchql.dev']],
-        ['includes a path', ['launchql.dev/login']],
-        ['is joined by semicolons', ['launchql.dev;constructive.sh']],
-        ['contains consecutive dots', ['launchql..dev']],
-        ['starts a label with a hyphen', ['-launchql.dev']],
-        ['ends a label with a hyphen', ['launchql-.dev']],
-        ['contains spaces', ['launchql.dev constructive.sh']]
-      ])('refuses a token with hostname-list when an entry %s', async (_case, expectedHostnames) => {
-        expect(await reportedFrom('auth.launchql.dev', expectedHostnames)).toEqual({
-          outcome: 'refused',
-          reason: 'hostname-list'
-        });
-      });
-
-      it('refuses even a matching trailing-dot hostname when the entry has a trailing dot', async () => {
-        expect(await reportedFrom('launchql.dev.', ['launchql.dev.'])).toEqual({
-          outcome: 'refused',
-          reason: 'hostname-list'
-        });
-      });
-
-      it.each([
-        ['its only entry is empty', ['']],
-        ['it is one hostname and not a list', 'launchql.dev'],
-        ['it is a number', 5]
-      ])('refuses a token from any host when the list is not a list of hostnames because %s', async (_case, expectedHostnames) => {
-        expect(await reportedFrom('auth.launchql.dev', expectedHostnames)).toEqual({
-          outcome: 'refused',
-          reason: 'hostname-list'
-        });
-      });
-
-      it.each([
-        ['blank', ''],
-        ['spaces only', '   '],
-        ['commas only', ',,'],
-        ['trailing comma', 'launchql.dev,']
-      ])('refuses every token when CAPTCHA_EXPECTED_HOSTNAMES is %s', async (_case, raw) => {
-        const settings = graphqlEnv.getGraphQLEnvVars({
-          CAPTCHA_SECRET_KEY: SECRET,
-          CAPTCHA_EXPECTED_HOSTNAMES: raw
-        }).captcha;
-        siteverify = async () => siteverifyAnswer(true, 'auth.launchql.dev');
-
-        expect(await verifyCaptchaToken('good-token', settings)).toEqual({
-          outcome: 'refused',
-          reason: 'hostname-list'
-        });
-      });
-
-      it('refuses a token whose answer reports no hostname when the list is ["launchql.dev"]', async () => {
-        siteverify = async () => new Response('{"success":true}', { status: 200 });
-
-        expect(await verifyCaptchaToken('good-token', { secretKey: SECRET, expectedHostnames: ['launchql.dev'] })).toEqual({
-          outcome: 'refused',
-          reason: 'hostname'
-        });
-      });
+      expect(widgetOf({ captchaSiteKey: near }, { siteKey: SITE_KEY }).outcome).toBe('refused');
     });
   });
 });

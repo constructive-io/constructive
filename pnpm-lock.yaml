@@ -2212,6 +2212,9 @@ importers:
       '@agentic-kit/ollama':
         specifier: workspace:*
         version: link:../../agentic/ollama/dist
+      '@constructive-io/captcha':
+        specifier: workspace:^
+        version: link:../../packages/captcha/dist
       '@constructive-io/csrf':
         specifier: workspace:^
         version: link:../../packages/csrf/dist

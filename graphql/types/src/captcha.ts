@@ -8,10 +8,18 @@ export interface CaptchaOptions {
    */
   secretKey?: string;
   /**
+   * The Turnstile site key paired with `secretKey`, from `CAPTCHA_SITE_KEY`.
+   * A realm whose `captcha_site_key` differs from it has its gated calls
+   * refused, and so does every realm while this is unset.
+   */
+  siteKey?: string;
+  /**
    * The hostnames a token may come from, from `CAPTCHA_EXPECTED_HOSTNAMES` as
-   * a comma-separated list. An entry covers itself and its subdomains. While
-   * the list is empty the server accepts a token from any hostname. A list
-   * that holds anything other than valid hostnames refuses every token.
+   * a comma-separated list. An entry covers itself and its subdomains. A token
+   * solved on the host of the request is also accepted. While the list is
+   * empty and the request names no host, the server accepts a token from any
+   * hostname. A list that holds anything other than valid hostnames refuses
+   * every token.
    */
   expectedHostnames?: string[];
 }

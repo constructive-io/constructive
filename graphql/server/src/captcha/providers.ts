@@ -1,88 +1,49 @@
+import type { TurnstileRefusal } from '@constructive-io/captcha';
+import type { AuthSettings } from '@constructive-io/express-context';
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
+import { createHash } from 'crypto';
 
-const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+export type WidgetRefusal = 'site-key-missing' | 'site-key-foreign';
 
-const SITEVERIFY_TIMEOUT_MS = 5000;
+/** The site key of the widget a realm's page must render, or the reason the server cannot verify for that realm. */
+export type WidgetResolution =
+  | { outcome: 'accepted'; siteKey: string }
+  | { outcome: 'refused'; reason: WidgetRefusal; detail?: string };
+
+/** Why the server refused a token or a realm's widget. The client gets one code for all of them, `CAPTCHA_FAILED`. */
+export type CaptchaRefusal = TurnstileRefusal | WidgetRefusal;
+
+const KEY_FINGERPRINT_LENGTH = 12;
+
+const fingerprint = (key: string): string => createHash('sha256').update(key).digest('hex').slice(0, KEY_FINGERPRINT_LENGTH);
 
 /**
- * Why the server refused a token. The client gets one code for all of them,
- * `CAPTCHA_FAILED`. The reason tells the server log which one it was.
+ * A Turnstile secret key belongs to one widget, and a widget has one site
+ * key. The server holds a single secret key, so it can verify a token only
+ * from the widget whose site key is `settings.siteKey`. A realm that names
+ * another site key is refused here, before its token is sent anywhere.
+ *
+ * A refusal names both keys by SHA-256 prefix only. The detail goes to the
+ * server log, and a log line must never carry a key: a site key and a secret
+ * key look alike there, and a realm admin types the realm's key.
  */
-export type CaptchaRefusal =
-  | 'missing-secret'
-  | 'unreachable'
-  | 'malformed'
-  | 'rejected'
-  | 'hostname'
-  | 'hostname-list';
-
-/** The `detail` of a refusal goes into the server log, so it must never hold the secret or the token. */
-export type CaptchaVerdict =
-  | { outcome: 'accepted' }
-  | { outcome: 'refused'; reason: CaptchaRefusal; detail?: string };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
-const HOSTNAME_PATTERN =
-  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
-
-const isHostname = (entry: unknown): entry is string => {
-  if (typeof entry !== 'string') return false;
-  const trimmed = entry.trim();
-  return trimmed.length > 0 && trimmed.length <= 253 && HOSTNAME_PATTERN.test(trimmed);
-};
-
-const hostnameRefusal = (hostname: string, expected: unknown): CaptchaVerdict | undefined => {
-  if (expected == null || (Array.isArray(expected) && expected.length === 0)) return undefined;
-  if (!Array.isArray(expected) || !expected.every(isHostname)) {
-    return { outcome: 'refused', reason: 'hostname-list' };
+export const widgetOf = (
+  authSettings: Pick<AuthSettings, 'captchaSiteKey'> | undefined,
+  settings?: CaptchaOptions
+): WidgetResolution => {
+  const realmKey = typeof authSettings?.captchaSiteKey === 'string' ? authSettings.captchaSiteKey.trim() : '';
+  if (!realmKey) {
+    return { outcome: 'refused', reason: 'site-key-missing' };
   }
-  const host = hostname.toLowerCase();
-  const names = expected.map((entry) => entry.trim().toLowerCase());
-  if (names.some((name) => host === name || host.endsWith(`.${name}`))) return undefined;
-  return { outcome: 'refused', reason: 'hostname', ...(hostname && { detail: hostname }) };
-};
 
-const readSiteverifyAnswer = (body: unknown, settings?: CaptchaOptions): CaptchaVerdict => {
-  if (!isRecord(body) || typeof body.success !== 'boolean') {
-    return { outcome: 'refused', reason: 'malformed' };
-  }
-  if (!body.success) {
-    const codes = body['error-codes'];
+  const serverKey = typeof settings?.siteKey === 'string' ? settings.siteKey.trim() : '';
+  if (realmKey !== serverKey) {
     return {
       outcome: 'refused',
-      reason: 'rejected',
-      ...(Array.isArray(codes) && { detail: codes.filter((code) => typeof code === 'string').join(', ') })
+      reason: 'site-key-foreign',
+      detail: `realm=sha256:${fingerprint(realmKey)} server=${serverKey ? `sha256:${fingerprint(serverKey)}` : 'unset'}`
     };
   }
-  const hostname = typeof body.hostname === 'string' ? body.hostname : '';
-  return hostnameRefusal(hostname, settings?.expectedHostnames) ?? { outcome: 'accepted' };
-};
 
-export const verifyCaptchaToken = async (token: string, settings?: CaptchaOptions): Promise<CaptchaVerdict> => {
-  const secretKey = settings?.secretKey;
-  if (!secretKey) return { outcome: 'refused', reason: 'missing-secret' };
-
-  const signal = AbortSignal.timeout(SITEVERIFY_TIMEOUT_MS);
-  let res: Response;
-  try {
-    res = await fetch(TURNSTILE_SITEVERIFY_URL, {
-      method: 'POST',
-      body: new URLSearchParams({ secret: secretKey, response: token }),
-      redirect: 'manual',
-      signal
-    });
-  } catch {
-    return { outcome: 'refused', reason: 'unreachable' };
-  }
-  if (!res.ok) return { outcome: 'refused', reason: 'unreachable', detail: `HTTP ${res.status}` };
-
-  try {
-    const body: unknown = await res.json();
-    return readSiteverifyAnswer(body, settings);
-  } catch {
-    // The timeout also covers reading the answer.
-    return { outcome: 'refused', reason: signal.aborted ? 'unreachable' : 'malformed' };
-  }
+  return { outcome: 'accepted', siteKey: realmKey };
 };

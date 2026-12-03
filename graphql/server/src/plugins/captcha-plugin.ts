@@ -1,5 +1,6 @@
 import '../middleware/types'; // for Request type
 
+import { verifyTurnstileToken } from '@constructive-io/captcha';
 import type { ConstructiveError } from '@constructive-io/errors';
 import { errors } from '@constructive-io/errors';
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
@@ -9,7 +10,7 @@ import type { GraphileConfig } from 'graphile-config';
 import type { DocumentNode, ExecutionResult, SelectionSetNode } from 'graphql';
 import { getOperationAST, GraphQLError, Kind } from 'graphql';
 
-import { CaptchaRefusal, verifyCaptchaToken } from '../captcha/providers';
+import { CaptchaRefusal, widgetOf } from '../captcha/providers';
 
 const log = new Logger('captcha');
 
@@ -30,22 +31,31 @@ export const CAPTCHA_PROTECTED_FIELDS: ReadonlySet<string> = new Set([
   'sendVerificationEmail'
 ]);
 
+/**
+ * The sentence logged for each reason. The log line starts with the reason
+ * itself, so one grep finds every refusal of a kind across servers.
+ */
 const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn'; message: string }> = {
-  'missing-secret': {
+  token_missing: { level: 'warn', message: 'the token is blank or longer than Turnstile allows' },
+  'missing-secret': { level: 'error', message: 'enable_captcha is true but CAPTCHA_SECRET_KEY is not set' },
+  'site-key-missing': { level: 'error', message: 'enable_captcha is true but the realm has no captcha_site_key' },
+  'site-key-foreign': {
     level: 'error',
-    message: 'enable_captcha is true but CAPTCHA_SECRET_KEY is not set; refusing the request'
+    message: "the realm's captcha_site_key is not the CAPTCHA_SITE_KEY this server verifies for"
   },
-  unreachable: { level: 'error', message: 'could not reach the Turnstile siteverify service; refusing the request' },
-  malformed: { level: 'error', message: 'could not read the Turnstile siteverify answer; refusing the request' },
+  unreachable: { level: 'error', message: 'could not reach the Turnstile siteverify service' },
+  malformed: { level: 'error', message: 'could not read the Turnstile siteverify answer' },
   hostname: {
     level: 'warn',
-    message: 'the token comes from a hostname outside CAPTCHA_EXPECTED_HOSTNAMES; refusing the request'
+    message: 'the token was solved on a host that is neither the host of this request nor under CAPTCHA_EXPECTED_HOSTNAMES'
   },
-  'hostname-list': {
-    level: 'error',
-    message: 'CAPTCHA_EXPECTED_HOSTNAMES is not a list of valid hostnames; refusing every token'
-  },
-  rejected: { level: 'warn', message: 'verification failed' }
+  'hostname-list': { level: 'error', message: 'CAPTCHA_EXPECTED_HOSTNAMES is not a list of valid hostnames' },
+  rejected: { level: 'warn', message: 'Turnstile rejected the token' }
+};
+
+const logRefusal = (reason: CaptchaRefusal, detail?: string): void => {
+  const { level, message } = REFUSAL_LOG[reason];
+  log[level](`[captcha] ${reason}: ${message}${detail ? `: ${detail}` : ''}; refusing the request`);
 };
 
 /** The response for a refused request: no data, the registered error. */
@@ -115,14 +125,32 @@ export const createCaptchaPlugin = (settings?: CaptchaOptions): GraphileConfig.P
         if (req?.api?.authSettings?.enableCaptcha && args.document) {
           const fields = protectedMutationFields(args.document, args.operationName);
           if (fields.length > 0) {
-            const token = req.get(CAPTCHA_HEADER);
-            // A token is good for one action, so it cannot cover several.
-            if (!token || fields.length > 1) return refuse(errors.CAPTCHA_REQUIRED());
+            const widget = widgetOf(req.api.authSettings, settings);
+            if (widget.outcome === 'refused') {
+              logRefusal(widget.reason, widget.detail);
+              return refuse(errors.CAPTCHA_FAILED());
+            }
 
-            const verdict = await verifyCaptchaToken(token, settings);
+            // A token is good for one action, so an operation with several gated
+            // fields can never pass. Asking for a token would send the client
+            // to solve a check that cannot let the request through.
+            if (fields.length > 1) {
+              log.warn(`[captcha] ${fields.length} gated fields in one operation; refusing the request`);
+              return refuse(errors.CAPTCHA_FAILED());
+            }
+
+            const token = req.get(CAPTCHA_HEADER);
+            if (!token) return refuse(errors.CAPTCHA_REQUIRED());
+
+            const verdict = await verifyTurnstileToken(token, {
+              secretKey: settings?.secretKey,
+              expectedHostname: req.hostname,
+              expectedHostnames: settings?.expectedHostnames,
+              siteKey: widget.siteKey,
+              remoteip: req.clientIp
+            });
             if (verdict.outcome === 'refused') {
-              const { level, message } = REFUSAL_LOG[verdict.reason];
-              log[level](`[captcha] ${message}${verdict.detail ? `: ${verdict.detail}` : ''}`);
+              logRefusal(verdict.reason, verdict.detail);
               return refuse(errors.CAPTCHA_FAILED());
             }
 

@@ -48,6 +48,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
     DEVSMS_BASE_URL,
 
     CAPTCHA_SECRET_KEY,
+    CAPTCHA_SITE_KEY,
     CAPTCHA_EXPECTED_HOSTNAMES
   } = env;
 
@@ -57,6 +58,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
   const graphiql = parseEnvBoolean(GRAPHILE_GRAPHIQL);
   const smsRequestTimeoutMs = parseEnvNumber(SMS_REQUEST_TIMEOUT_MS);
   const smsDryRun = parseEnvBoolean(SEND_SMS_DRY_RUN);
+  const captchaSiteKey = CAPTCHA_SITE_KEY?.trim();
   const captchaHostnames =
     CAPTCHA_EXPECTED_HOSTNAMES !== undefined
       ? CAPTCHA_EXPECTED_HOSTNAMES.split(',').map((host) => host.trim())
@@ -155,9 +157,10 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
         })
       }
     }),
-    ...((CAPTCHA_SECRET_KEY || captchaHostnames !== undefined) && {
+    ...((CAPTCHA_SECRET_KEY || captchaSiteKey || captchaHostnames !== undefined) && {
       captcha: {
         ...(CAPTCHA_SECRET_KEY && { secretKey: CAPTCHA_SECRET_KEY }),
+        ...(captchaSiteKey && { siteKey: captchaSiteKey }),
         ...(captchaHostnames !== undefined && { expectedHostnames: captchaHostnames })
       }
     })
