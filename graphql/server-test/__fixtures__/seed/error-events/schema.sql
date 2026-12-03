@@ -11,8 +11,9 @@
 CREATE SCHEMA "simple-pets-auth-private";
 GRANT USAGE ON SCHEMA "simple-pets-auth-private" TO administrator, authenticated, anonymous;
 
--- Two fixed credentials: a human session and a principal session owned by the
--- same human (jwt.claims.user_id stays the human; principal_id is the agent).
+-- Three fixed credentials: a human session, a principal session owned by the
+-- same human (jwt.claims.user_id stays the human; principal_id is the agent),
+-- and a read_only key of the human.
 CREATE FUNCTION "simple-pets-auth-private".authenticate(token_str text)
 RETURNS TABLE (
   id uuid,
@@ -29,7 +30,7 @@ RETURNS TABLE (
     'aaaaaaaa-0000-4000-8000-000000000001'::uuid,
     'bbbbbbbb-0000-4000-8000-000000000001'::uuid,
     NULL::uuid,
-    'full'::text,
+    CASE token_str WHEN 'read-only-token' THEN 'read_only' ELSE 'full' END,
     'session'::text,
     CASE token_str
       WHEN 'principal-token' THEN 'cccccccc-0000-4000-8000-000000000001'::uuid
@@ -38,7 +39,7 @@ RETURNS TABLE (
     NULL::uuid,
     NULL::uuid,
     NULL::text
-  WHERE token_str IN ('human-token', 'principal-token');
+  WHERE token_str IN ('human-token', 'principal-token', 'read-only-token');
 $$ LANGUAGE sql STABLE;
 
 -- ─── Mutation that refuses widening ──────────────────────────────────────────

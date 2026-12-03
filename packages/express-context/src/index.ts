@@ -70,7 +70,12 @@ export { createBillingClient } from './billing-client';
 
 // pgSettings builder
 export type { PgSettingsInput } from './pg-settings';
-export { buildPgSettings } from './pg-settings';
+export {
+  buildPgSettings,
+  READ_ONLY_ACCESS_LEVEL,
+  readOnlyPgSettings,
+  withoutReadOnly
+} from './pg-settings';
 
 // withPgClient helper
 export { withPgClient } from './pg-client';

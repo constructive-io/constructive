@@ -45,7 +45,10 @@ export const connect = ({ withEventsModule }: { withEventsModule: boolean }) =>
   );
 
 /** Issue the mutation that is refused with PRINCIPAL_CHILD_WIDENS. */
-export const refuse = (request: supertest.Agent, token?: 'human-token' | 'principal-token') => {
+export const refuse = (
+  request: supertest.Agent,
+  token?: 'human-token' | 'principal-token' | 'read-only-token'
+) => {
   const req = request
     .post('/graphql')
     .set('Host', HOST)

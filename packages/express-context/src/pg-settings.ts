@@ -12,6 +12,35 @@
 
 import type { ApiStructure, ConstructiveAPIToken } from './types';
 
+/** The `access_level` of a credential that may only read. */
+export const READ_ONLY_ACCESS_LEVEL = 'read_only';
+
+/**
+ * The setting that makes a read_only credential's transaction read-only, or
+ * nothing for any other credential.
+ *
+ * pgSettings are applied with `set_config(..., true)` inside the transaction
+ * they govern, so this must be `transaction_read_only`:
+ * `default_transaction_read_only` only affects transactions that start later,
+ * which left a read_only credential able to write.
+ */
+export function readOnlyPgSettings(
+  token: Pick<ConstructiveAPIToken, 'access_level'> | null | undefined
+): Record<string, string> {
+  return token?.access_level === READ_ONLY_ACCESS_LEVEL ? { transaction_read_only: 'on' } : {};
+}
+
+/**
+ * The request's pgSettings for a write the server makes on its own account
+ * under the request's claims (e.g. recording a refusal), which the caller's
+ * read-only credential must not block.
+ */
+export function withoutReadOnly(settings: Record<string, string>): Record<string, string> {
+  const rest = { ...settings };
+  delete rest.transaction_read_only;
+  return rest;
+}
+
 export interface PgSettingsInput {
   /** Resolved API config (provides role names, database_id) */
   api: ApiStructure;
@@ -88,5 +117,5 @@ export function buildPgSettings(input: PgSettingsInput): Record<string, string> 
     settings['jwt.claims.ip_address'] = clientIp;
   }
 
-  return settings;
+  return { ...settings, ...readOnlyPgSettings(token) };
 }

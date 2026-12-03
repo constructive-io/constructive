@@ -25,6 +25,8 @@ import { Logger } from '@pgpmjs/logger';
 import express, { Request, Response,Router } from 'express';
 import { escapeIdentifier } from 'pg';
 
+import { isWriteRefusal } from '../errors/write-refusal';
+
 const log = new Logger('agentic-server');
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -126,10 +128,10 @@ const providerFailure = (result: { stopReason?: string; errorMessage?: string })
     ? result.errorMessage ?? result.stopReason
     : null;
 
-/** Row-level security refusing the write is the caller's answer, not a server fault. */
+/** RLS, a missing grant or a read_only credential refusing the write is the caller's answer, not a server fault. */
 const sendRouteError = (res: Response, err: any): void => {
   if (res.headersSent) return;
-  if (err?.code === '42501') {
+  if (isWriteRefusal(err)) {
     res.status(403).json({ error: 'Forbidden' });
     return;
   }

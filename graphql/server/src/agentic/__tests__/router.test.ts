@@ -442,6 +442,20 @@ describe('agentic-server router', () => {
       expect(res.body).toEqual({ error: 'Forbidden' });
     });
 
+    it('answers 403 when a read_only credential tries to write', async () => {
+      const ctx = createMockConstructiveContext({
+        insertError: Object.assign(new Error('cannot execute INSERT in a read-only transaction'), { code: '25006' })
+      });
+      const request = makeRequest(createTestApp(ctx));
+
+      const res = await request
+        .post(`/v1/orgs/${ENTITY_ID}/threads`)
+        .send({ title: 'read only' });
+
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: 'Forbidden' });
+    });
+
     describe('when the model provider fails', () => {
       beforeEach(() => { mockStreamFailure.message = 'fetch failed'; });
       afterEach(() => { mockStreamFailure.message = null; });
