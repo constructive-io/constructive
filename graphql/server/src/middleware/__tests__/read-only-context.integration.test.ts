@@ -15,7 +15,7 @@ import type {
 import { buildContext } from '@constructive-io/express-context';
 import { randomUUID } from 'crypto';
 import type { Request } from 'express';
-import { getPgPool, teardownPgPools } from 'pg-cache';
+import { teardownPgPools } from 'pg-cache';
 import { getConnections, PgTestClient } from 'pgsql-test';
 
 const USER_ID = 'bbbbbbbb-0000-4000-8000-000000000031';
@@ -71,12 +71,13 @@ describe('express-context lanes for a read_only credential (PostgreSQL)', () => 
   let api: ApiStructure;
 
   beforeAll(async () => {
-    ({ pg, db, teardown } = await getConnections({}, []));
+    let manager: Awaited<ReturnType<typeof getConnections>>['manager'];
+    ({ pg, db, teardown, manager } = await getConnections({}, []));
     await pg.query(SCHEMA_SQL);
     api = {
       apiId: randomUUID(),
       databaseId: randomUUID(),
-      tenantPool: getPgPool(pg.config),
+      tenantPool: manager.getPool(pg.config),
       roleName: 'authenticated',
       anonRole: 'anonymous',
       schema: ['bookkeeping'],
@@ -85,6 +86,8 @@ describe('express-context lanes for a read_only credential (PostgreSQL)', () => 
     } as unknown as ApiStructure;
   });
 
+  // buildContext opens the routing pool itself (through pg-cache); the stubbed
+  // loaders never use it, but it is closed before the database is dropped.
   afterAll(async () => {
     await teardownPgPools();
     await teardown();
