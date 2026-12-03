@@ -23,7 +23,7 @@ const HOST = 'app.test.constructive.io';
 const DATABASE_ID = '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9';
 const SETTINGS = '"simple-pets-auth-private".app_settings_auth';
 const SITE_KEY = 'site-key-of-the-realm';
-const OTHER_SITE_KEY = 'site-key-set-later';
+const OTHER_SITE_KEY = 'site-key-of-another-widget';
 
 /** The policy the plan names, written out so a change to the server's copy fails here. */
 const CSP =
@@ -35,7 +35,10 @@ describe('the challenge page', () => {
   let pg: PgTestClient;
   let request: supertest.Agent;
   let teardown: () => Promise<void>;
-  const savedSecret = process.env.CAPTCHA_SECRET_KEY;
+  const savedCaptchaEnvironment = {
+    CAPTCHA_SECRET_KEY: process.env.CAPTCHA_SECRET_KEY,
+    CAPTCHA_SITE_KEY: process.env.CAPTCHA_SITE_KEY
+  };
 
   const get = (path: string, host = HOST) => request.get(path).set('Host', host);
 
@@ -53,7 +56,9 @@ describe('the challenge page', () => {
   };
 
   beforeAll(async () => {
+    // The server verifies for SITE_KEY, and the realm's row names the same key.
     process.env.CAPTCHA_SECRET_KEY = 'secret-must-stay-on-the-server';
+    process.env.CAPTCHA_SITE_KEY = SITE_KEY;
     ({ pg, request, teardown } = await getConnections(
       {
         schemas,
@@ -74,8 +79,10 @@ describe('the challenge page', () => {
   });
 
   afterAll(async () => {
-    if (savedSecret === undefined) delete process.env.CAPTCHA_SECRET_KEY;
-    else process.env.CAPTCHA_SECRET_KEY = savedSecret;
+    for (const [name, value] of Object.entries(savedCaptchaEnvironment)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     await teardown();
   });
 
@@ -166,14 +173,21 @@ describe('the challenge page', () => {
     });
   });
 
-  it('carries the site key the realm has now, once the server drops its cache', async () => {
+  it('answers 404 once the realm changes to a site key the server does not verify for, and 200 again once it changes back', async () => {
     await setCheck(true, OTHER_SITE_KEY);
+    const foreign = await get('/captcha');
 
+    expect(foreign.status).toBe(404);
+    expect(foreign.headers['cache-control']).toBe('no-store');
+    expect(foreign.text).not.toContain(OTHER_SITE_KEY);
+    expect(foreign.text).not.toContain(SITE_KEY);
+
+    await setCheck(true, SITE_KEY);
     const res = await get('/captcha');
 
     expect(res.status).toBe(200);
-    expect(res.text).toContain(`data-sitekey="${OTHER_SITE_KEY}"`);
-    expect(res.text).not.toContain(SITE_KEY);
+    expect(res.text).toContain(`data-sitekey="${SITE_KEY}"`);
+    expect(res.text).not.toContain(OTHER_SITE_KEY);
   });
 
   it('answers 404 on a host that resolves to no API', async () => {

@@ -1,6 +1,9 @@
 import '../middleware/types'; // for Request type
 
+import type { CaptchaOptions } from '@constructive-io/graphql-types';
 import type { Request, RequestHandler, Response } from 'express';
+
+import { logRefusal, widgetOf } from './providers';
 
 /**
  * The headers of the page and of its script. The policy lets scripts, frames
@@ -187,10 +190,23 @@ const renderPage = (siteKey: string): string => `<!doctype html>
 </html>
 `;
 
-const siteKeyOf = (req: Request): string | null => {
-  const { enableCaptcha, captchaSiteKey } = req.api?.authSettings ?? {};
-  const siteKey = captchaSiteKey?.trim();
-  return enableCaptcha && siteKey ? siteKey : null;
+/**
+ * The site key the page renders with, or null when both routes answer 404.
+ *
+ * A realm with the check off gets the 404 of any unknown route, and nothing
+ * is logged. A realm with the check on and a site key this server cannot
+ * verify for is a misconfiguration, so the 404 comes with an error line. The
+ * page would offer a challenge whose token the gate can only refuse.
+ */
+const siteKeyOf = (req: Request, settings?: CaptchaOptions): string | null => {
+  if (!req.api?.authSettings?.enableCaptcha) return null;
+
+  const widget = widgetOf(req.api.authSettings, settings);
+  if (widget.outcome === 'refused') {
+    logRefusal(widget.reason, `answering 404 on GET ${req.path} for ${req.hostname ?? 'a request without a host'}`, widget.detail);
+    return null;
+  }
+  return widget.siteKey;
 };
 
 const notFound = (res: Response): void => {
@@ -198,8 +214,8 @@ const notFound = (res: Response): void => {
   res.set('Cache-Control', 'no-store').status(404).end();
 };
 
-export const challengePage: RequestHandler = (req, res) => {
-  const siteKey = siteKeyOf(req);
+export const createChallengePage = (settings?: CaptchaOptions): RequestHandler => (req, res) => {
+  const siteKey = siteKeyOf(req, settings);
   if (!siteKey) {
     notFound(res);
     return;
@@ -208,8 +224,8 @@ export const challengePage: RequestHandler = (req, res) => {
   res.type('html').send(renderPage(siteKey));
 };
 
-export const challengeScript: RequestHandler = (req, res) => {
-  if (!siteKeyOf(req)) {
+export const createChallengeScript = (settings?: CaptchaOptions): RequestHandler => (req, res) => {
+  if (!siteKeyOf(req, settings)) {
     notFound(res);
     return;
   }

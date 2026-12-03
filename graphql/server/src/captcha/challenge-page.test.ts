@@ -2,7 +2,9 @@ import { once } from 'node:events';
 import http from 'node:http';
 import { runInNewContext } from 'node:vm';
 
+import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
+import { createHash } from 'crypto';
 import type { Express } from 'express';
 import request from 'supertest';
 
@@ -12,6 +14,7 @@ const REALM_ON = 'app.test.constructive.io';
 const REALM_OFF = 'off.test.constructive.io';
 const DATABASE_ID = '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9';
 const SITE_KEY = 'site-key-of-the-realm';
+const OTHER_SITE_KEY = 'site-key-of-another-widget';
 const TOKEN = 'a-token+with/chars=';
 const TURNSTILE_API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
@@ -26,8 +29,8 @@ const CSP =
 
 type AuthSettings = { enableCaptcha?: boolean; captchaSiteKey?: string | null };
 
-let listener: http.Server;
 let server: Server;
+let listener: http.Server;
 
 const route = (host: string, authSettings: AuthSettings): void => {
   svcCache.set(host, { apiId: 'app-api', databaseId: DATABASE_ID, isPublic: true, authSettings } as never);
@@ -36,15 +39,16 @@ const route = (host: string, authSettings: AuthSettings): void => {
 const get = (path: string, host = REALM_ON) => request(listener).get(path).set('Host', host);
 
 /**
- * Builds a server and serves the requests of the test from it on a loopback address.
+ * Builds a server that verifies for `siteKey` and serves the requests of the
+ * test from it on a loopback address.
  *
  * `request(app)` would listen on every interface instead. On macOS that
  * listener can be given a port another process already holds on loopback, and
  * the request then reaches that process. Port 1 refuses every connection, so
  * a request that tried the database would fail loudly.
  */
-const startServer = async (): Promise<void> => {
-  server = new Server({ pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' } });
+const startServer = async (siteKey = SITE_KEY): Promise<void> => {
+  server = new Server({ pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' }, captcha: { siteKey } });
   listener = http.createServer((server as unknown as { app: Express }).app).listen(0, '127.0.0.1');
   await once(listener, 'listening');
 };
@@ -163,18 +167,28 @@ describe('the challenge page', () => {
     svcCache.clear();
   });
 
-  it('answers 200 with HTML that carries the site key of the realm the host resolved to', async () => {
-    route('other.test.constructive.io', { enableCaptcha: true, captchaSiteKey: 'site-key-of-the-other-realm' });
+  /** Silences `error` and `warn` for one test and hands back what they were called with. Restores only its own spies. */
+  const captureLogs = () => {
+    const silent = (): void => undefined;
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(silent);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(silent);
+    return {
+      error,
+      warn,
+      lines: (): string[] => error.mock.calls.map((call) => String(call[0])),
+      restore: () => {
+        error.mockRestore();
+        warn.mockRestore();
+      }
+    };
+  };
 
+  it('answers 200 with HTML that carries the site key the server verifies for', async () => {
     const res = await get('/captcha');
-    const other = await get('/captcha', 'other.test.constructive.io');
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/^text\/html/);
     expect(res.text).toContain(`data-sitekey="${SITE_KEY}"`);
-    expect(res.text).not.toContain('site-key-of-the-other-realm');
-    expect(other.text).toContain('data-sitekey="site-key-of-the-other-realm"');
-    expect(other.text).not.toContain(SITE_KEY);
   });
 
   it.each([
@@ -227,10 +241,14 @@ describe('the challenge page', () => {
   });
 
   it('escapes a site key that would otherwise end its attribute', async () => {
-    route(REALM_ON, { enableCaptcha: true, captchaSiteKey: 'k"><script>alert(1)</script>' });
+    const hostileKey = 'k"><script>alert(1)</script>';
+    await stopServer();
+    await startServer(hostileKey);
+    route(REALM_ON, { enableCaptcha: true, captchaSiteKey: hostileKey });
 
     const res = await get('/captcha');
 
+    expect(res.status).toBe(200);
     expect(res.text).toContain('data-sitekey="k&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"');
     expect(res.text).not.toContain('<script>alert(1)');
   });
@@ -249,11 +267,38 @@ describe('the challenge page', () => {
     expect(res.text).toContain('<button id="retry" type="button" hidden>Retry</button>');
   });
 
+  describe('on a realm with the check off', () => {
+    beforeEach(() => {
+      route(REALM_OFF, { enableCaptcha: false, captchaSiteKey: SITE_KEY });
+    });
+
+    it.each([
+      ['the page', '/captcha'],
+      ['the script', '/captcha.js']
+    ])('answers 404 on %s, uncached, with no site key, no page policy and nothing logged', async (_what, path) => {
+      const logs = captureLogs();
+
+      try {
+        const res = await get(path, REALM_OFF);
+
+        expect(res.status).toBe(404);
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.text).not.toContain(SITE_KEY);
+        expect(res.headers['content-security-policy']).toBeUndefined();
+        expect(res.headers['referrer-policy']).toBeUndefined();
+        expect(logs.error).not.toHaveBeenCalled();
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+  });
+
   describe.each([
-    ['the check off', { enableCaptcha: false, captchaSiteKey: SITE_KEY }],
-    ['the check on and no site key', { enableCaptcha: true }],
-    ['the check on and a blank site key', { enableCaptcha: true, captchaSiteKey: '   ' }]
-  ])('on a realm with %s', (_what, authSettings) => {
+    ['no site key', { enableCaptcha: true }],
+    ['a null site key', { enableCaptcha: true, captchaSiteKey: null }],
+    ['a blank site key', { enableCaptcha: true, captchaSiteKey: '   ' }]
+  ])('on a realm with the check on and %s', (_what, authSettings) => {
     beforeEach(() => {
       route(REALM_OFF, authSettings);
     });
@@ -261,14 +306,58 @@ describe('the challenge page', () => {
     it.each([
       ['the page', '/captcha'],
       ['the script', '/captcha.js']
-    ])('answers 404 on %s, uncached, with no site key and no page policy', async (_what, path) => {
-      const res = await get(path, REALM_OFF);
+    ])('answers 404 on %s, uncached, with no page policy, and logs site-key-missing at error', async (_what, path) => {
+      const logs = captureLogs();
 
-      expect(res.status).toBe(404);
-      expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.text).not.toContain(SITE_KEY);
-      expect(res.headers['content-security-policy']).toBeUndefined();
-      expect(res.headers['referrer-policy']).toBeUndefined();
+      try {
+        const res = await get(path, REALM_OFF);
+
+        expect(res.status).toBe(404);
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.text).not.toContain(SITE_KEY);
+        expect(res.headers['content-security-policy']).toBeUndefined();
+        expect(res.headers['referrer-policy']).toBeUndefined();
+        expect(logs.lines()).toEqual([expect.stringContaining('[captcha] site-key-missing:')]);
+        expect(logs.lines()[0]).toContain(`answering 404 on GET ${path} for ${REALM_OFF}`);
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+  });
+
+  describe('on a realm with the check on and a site key the server does not verify for', () => {
+    beforeEach(() => {
+      route(REALM_OFF, { enableCaptcha: true, captchaSiteKey: OTHER_SITE_KEY });
+    });
+
+    it.each([
+      ['the page', '/captcha'],
+      ['the script', '/captcha.js']
+    ])('answers 404 on %s, uncached, sends neither site key, and logs site-key-foreign at error without either key', async (_what, path) => {
+      const logs = captureLogs();
+
+      try {
+        const res = await get(path, REALM_OFF);
+
+        expect(res.status).toBe(404);
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.text).not.toContain(OTHER_SITE_KEY);
+        expect(res.text).not.toContain(SITE_KEY);
+        expect(res.headers['content-security-policy']).toBeUndefined();
+        expect(res.headers['referrer-policy']).toBeUndefined();
+
+        expect(logs.lines()).toEqual([expect.stringContaining('[captcha] site-key-foreign:')]);
+        const line = logs.lines()[0];
+        expect(line).toContain(`answering 404 on GET ${path} for ${REALM_OFF}`);
+        expect(line).toContain(`realm=sha256:${createHash('sha256').update(OTHER_SITE_KEY).digest('hex').slice(0, 12)}`);
+        expect(line).toContain(`server=sha256:${createHash('sha256').update(SITE_KEY).digest('hex').slice(0, 12)}`);
+        expect(line).not.toContain(OTHER_SITE_KEY);
+        expect(line).not.toContain(SITE_KEY);
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
     });
   });
 
