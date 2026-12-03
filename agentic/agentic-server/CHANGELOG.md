@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.31.4](https://github.com/constructive-io/constructive/compare/agentic-server@0.31.3...agentic-server@0.31.4) (2026-12-02)
+
+**Note:** Version bump only for package agentic-server
+
+## [0.31.3](https://github.com/constructive-io/constructive/compare/agentic-server@0.31.2...agentic-server@0.31.3) (2026-12-02)
+
+### Bug Fixes
+
+- **llm-env:** default CHAT_MODEL to qwen2.5:0.5b instead of llama3 ([#2127](https://github.com/constructive-io/constructive/issues/2127)) ([163c46b](https://github.com/constructive-io/constructive/commit/163c46bb55696454bfb81e0afad3bbd3d72bf283))
+
 ## [0.31.2](https://github.com/constructive-io/constructive/compare/agentic-server@0.31.1...agentic-server@0.31.2) (2026-11-23)
 
 ### Bug Fixes

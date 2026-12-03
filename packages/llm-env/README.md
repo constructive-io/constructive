@@ -22,7 +22,7 @@ const opts = getEnvOptions();
 // opts.embedding.model     → EMBEDDER_MODEL     || 'embeddinggemma-2:440m'
 // opts.embedding.baseUrl   → EMBEDDER_BASE_URL  || 'http://localhost:11434'
 // opts.chat.provider       → CHAT_PROVIDER      || 'ollama'
-// opts.chat.model          → CHAT_MODEL         || 'llama3'
+// opts.chat.model          → CHAT_MODEL         || 'qwen2.5:0.5b'
 // opts.chat.baseUrl        → CHAT_BASE_URL      || 'http://localhost:11434'
 
 // With runtime overrides
@@ -37,5 +37,5 @@ const custom = getEnvOptions({ embedding: { model: 'mxbai-embed-large' } });
 | `EMBEDDER_MODEL` | `embeddinggemma-2:440m` | Embedding model identifier |
 | `EMBEDDER_BASE_URL` | `http://localhost:11434` | Embedding provider URL |
 | `CHAT_PROVIDER` | `ollama` | Chat provider name |
-| `CHAT_MODEL` | `llama3` | Chat model identifier |
+| `CHAT_MODEL` | `qwen2.5:0.5b` | Chat model identifier |
 | `CHAT_BASE_URL` | `http://localhost:11434` | Chat provider URL |

@@ -318,7 +318,7 @@ export function createLlmRagPlugin(
                   ? [...new Set(chunkTables.map((table) => table.embeddingModel))]
                   : [undefined];
                 for (const model of models) {
-                  const { embedding: vector } = await embedder(prompt, model);
+                  const { embedding: vector } = await embedder(prompt, model, 'query');
                   vectorsByModel.set(model, `[${vector.join(',')}]`);
                 }
                 const embedLatency = Date.now() - startEmbed;

@@ -1,4 +1,4 @@
-import type { AnyHarnessTool, ConfirmPreview, PlanTableAccess, PlanTarget } from '@agentic-kit/harness';
+import { type AnyHarnessTool, type ConfirmPreview, type PlanTableAccess, type PlanTarget, requireApproval } from '@agentic-kit/harness';
 import type { BlueprintPolicy } from 'node-type-registry';
 
 import { type TableAccessInput, tablePolicyFromBlueprint } from '../access';
@@ -49,9 +49,11 @@ import { updateRecordsReady, updateRecordsTool } from './update-records';
  *
  * Plain `HarnessTool`s: a harness gets them by mapping them into its own tool
  * shape, which is the adapter's job, so this package stays free of any harness
- * dependency (see `toPiTool` in `@agentic-kit/pi` for that binding).
+ * dependency (see `toPiTool` in `@agentic-kit/pi` for that binding). Each tool
+ * that changes something checks at apply that its plan is still the one the
+ * person approved (`requireApproval`), when a gated host gives it a call id.
  */
-export const constructiveDbTools: readonly AnyHarnessTool[] = [
+export const servedTools = gated({
   provisionDatabaseTool,
   replaceDatabaseTool,
   describeSchemaTool,
@@ -79,7 +81,14 @@ export const constructiveDbTools: readonly AnyHarnessTool[] = [
   explainAccessTool,
   setAccessTool,
   describePolicyTypeTool,
-];
+});
+
+export const constructiveDbTools: readonly AnyHarnessTool[] = Object.values(servedTools);
+
+/** The tools by name, each that changes something wrapped by `requireApproval`, so no unwrapped one leaves the package. */
+function gated<T extends Record<string, object>>(tools: T): T {
+  return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, requireApproval(tool as AnyHarnessTool)])) as T;
+}
 
 /**
  * What a plan names that the tool's check resolved: its target, the access of the tables it creates or changes, what
@@ -151,6 +160,12 @@ const blueprintAccess = ({ definition, related }: Pick<ProvisionBlueprintReady, 
 const project = (_params: unknown, cwd: string) => projectReady(cwd);
 const onDatabase = (check: (params: any, cwd: string) => Promise<Result<ProjectContext>>) => targeting(check, (context) => databaseTarget(context));
 
+// A call on an existing table (and field) names it by id, so a plan made for one cannot apply to one that replaced it.
+const onTable = ({ context, table, field }: { context: ProjectContext; table: { id: string }; field?: { id: string } }): PlanTarget => ({
+  ...databaseTarget(context),
+  table: { id: table.id, schemaId: context.schemaId, ...(field ? { fieldId: field.id } : {}) },
+});
+
 /**
  * The check each db tool runs first, before it changes anything, by tool name,
  * for the gate to run on the same parsed params; its target is what the plan
@@ -165,21 +180,18 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [listTemplatesTool.name, targeting(project, accountTarget)],
   [provisionBlueprintTool.name, targeting(provisionBlueprintReady, (context) => databaseTarget(context), blueprintAccess)],
   [addRelationTool.name, targeting(addRelationReady, (context) => databaseTarget(context), undefined, newRelationNotes)],
-  [deleteTableTool.name, targeting(deleteTableReady, ({ context, table }) => ({
-    ...databaseTarget(context),
-    table: { id: table.id, schemaId: context.schemaId },
-  }))],
-  [createFieldTool.name, targeting(createFieldReady, ({ context }) => databaseTarget(context), undefined, newFieldNote)],
-  [updateFieldTool.name, targeting(updateFieldReady, ({ context }) => databaseTarget(context))],
-  [retypeFieldTool.name, targeting(retypeFieldReady, ({ context }) => databaseTarget(context))],
-  [deleteFieldTool.name, targeting(deleteFieldReady, ({ context }) => databaseTarget(context))],
-  [addPoliciesTool.name, targeting(addPoliciesReady, ({ context }) => databaseTarget(context), addPoliciesPlan)],
+  [deleteTableTool.name, targeting(deleteTableReady, onTable)],
+  [createFieldTool.name, targeting(createFieldReady, onTable, undefined, newFieldNote)],
+  [updateFieldTool.name, targeting(updateFieldReady, onTable)],
+  [retypeFieldTool.name, targeting(retypeFieldReady, onTable)],
+  [deleteFieldTool.name, targeting(deleteFieldReady, onTable)],
+  [addPoliciesTool.name, targeting(addPoliciesReady, onTable, addPoliciesPlan)],
   [applyTemplateTool.name, targeting(applyTemplateReady, ({ context }) => databaseTarget(context), blueprintAccess)],
   [createTemplateTool.name, targeting((_params, cwd) => ownedProjectReady(cwd), accountTarget)],
   [updateTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
   [deleteTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
-  [addRecordsTool.name, targeting(addRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
-  [updateRecordsTool.name, targeting(updateRecordsReady, ({ context, userId }) => databaseTarget(context, userId))],
+  [addRecordsTool.name, targeting(addRecordsReady, (ready) => databaseTarget(ready.context, ready))],
+  [updateRecordsTool.name, targeting(updateRecordsReady, (ready) => databaseTarget(ready.context, ready))],
   [
     deleteRecordsTool.name,
     async (params, cwd) => {
@@ -201,5 +213,5 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
     },
   ],
   [explainAccessTool.name, onDatabase(project)],
-  [setAccessTool.name, targeting(setAccessReady, ({ context }) => databaseTarget(context), setAccessPlan)],
+  [setAccessTool.name, targeting(setAccessReady, onTable, setAccessPlan)],
 ]);

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools, constructiveGateDeps } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
 
 // The project has one table, "tasks", with the field "title", and a template
@@ -71,7 +71,7 @@ let backend: FakeBackend;
 
 beforeEach(async () => {
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-schema-checks-'));
-  writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\n`);
+  writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
   configureHost({
     account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
@@ -186,7 +186,7 @@ describe('no plan for a change that cannot work', () => {
   it('does not resolve a schema-qualified relation endpoint to an existing table in a different schema', async () => {
     const input = { name: 'todo', description: 'Todo', definition: {
       tables: [{ table_name: 'notes', policies: [{ $type: 'AuthzAllowAll' }] }],
-      relations: [{ $type: 'RelationBelongsTo', source_table: 'notes', target_table: 'users', target_schema: 'app_private', field_name: 'parent_id' }],
+      relations: [{ $type: 'RelationBelongsTo', source_table: 'notes', target_table: 'users', target_schema: 'app_private', field_name: 'parent_id', delete_action: 'c' }],
     } };
     await backend.close();
     backend = await startFakeBackend((request) => /schemas/.test(request.query)
@@ -222,7 +222,7 @@ describe('no plan for a change that cannot work', () => {
         description: 'Notes',
         definition: {
           tables: [{ table_name: 'notes', policies: [{ $type: 'AuthzAppMembership' }] }],
-          relations: [{ $type: 'RelationBelongsTo', source_table: 'notes', target_table: 'no_such_table', field_name: 'thing_id' }],
+          relations: [{ $type: 'RelationBelongsTo', source_table: 'notes', target_table: 'no_such_table', field_name: 'thing_id', delete_action: 'c' }],
         },
       },
       'not-found',

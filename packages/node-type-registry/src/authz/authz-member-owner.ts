@@ -27,7 +27,7 @@ export const AuthzMemberOwner: NodeTypeDefinition = {
       },
       sel_field: {
         type: 'string',
-        description: 'SPRT column to select for the entity match',
+        description: 'Member list column to use for the entity match',
         default: 'entity_id'
       },
       ...TEAM_KIND,

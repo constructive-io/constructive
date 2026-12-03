@@ -1,9 +1,9 @@
 // The cwd decision, made explicit.
 //
 // `@agentic-kit/pi`'s control-plane tools resolve their tenant through
-// `resolveProjectContext(cwd)`, which reads database binding metadata from
-// `<cwd>/.env` and authenticates through the host. The coding lane never
-// establishes project context in its git clone.
+// `resolveProjectContext(cwd)`, which reads the database binding from
+// `<cwd>/.constructive/project.json` and authenticates through the host. The
+// coding lane never establishes project context in its git clone.
 //
 // It is still legitimate to want both lanes in one run (edit the repo *and*
 // change the schema), so the context is materialized in a directory beside the
@@ -14,12 +14,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface ProjectContextRequest {
-  /** Where the `.env` is written. Must be outside `workTree`. */
+  /** Where the binding is written. Must be outside `workTree`. */
   dir: string;
   /** The git clone the agent edits. */
   workTree: string;
   databaseId: string;
-  /** Written as `DATABASE_NAME`, which the record tools need. */
+  /** The database's name, which the record tools need. */
   databaseName?: string;
 }
 
@@ -52,14 +52,11 @@ export async function materializeProjectContext(
     throw new ProjectContextInsideWorkTreeError(request.dir, request.workTree);
   }
   if (!request.databaseId) {
-    throw new Error('a project context needs DATABASE_ID');
+    throw new Error('a project context needs a database id');
   }
 
-  await mkdir(request.dir, { recursive: true, mode: 0o700 });
-  const lines = [
-    `DATABASE_ID=${request.databaseId}`,
-    ...(request.databaseName ? [`DATABASE_NAME=${request.databaseName}`] : [])
-  ];
-  await writeFile(path.join(request.dir, '.env'), `${lines.join('\n')}\n`, { mode: 0o600 });
+  const binding = { database: { id: request.databaseId, ...(request.databaseName ? { name: request.databaseName } : {}) } };
+  await mkdir(path.join(request.dir, '.constructive'), { recursive: true, mode: 0o700 });
+  await writeFile(path.join(request.dir, '.constructive', 'project.json'), `${JSON.stringify(binding, null, 2)}\n`, { mode: 0o600 });
   return request.dir;
 }

@@ -35,7 +35,7 @@ import { HandlerCreationError } from '../errors/api-errors';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithGraphQLError } from '../errors/graphql-response';
 import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
-import { CaptchaPlugin } from '../plugins/captcha-plugin';
+import { createCaptchaPlugin } from '../plugins/captcha-plugin';
 import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
@@ -191,7 +191,7 @@ const buildPreset = (
       ...(configuredPreset.plugins ?? []),
       AuthCookiePlugin,
       RequestProtectionPlugin,
-      CaptchaPlugin,
+      createCaptchaPlugin(serverOptions.captcha),
       createErrorEventsPlugin(pool),
       {
         name: 'WebSocketSubscriptionOnlyPlugin',

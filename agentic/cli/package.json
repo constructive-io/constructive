@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/cli",
-  "version": "0.21.0",
+  "version": "0.23.1",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "agent — the pi coding agent with the Constructive harness baked in, purely a shell",
   "main": "index.js",
@@ -34,10 +34,9 @@
   "dependencies": {
     "@agentic-kit/harness": "workspace:*",
     "@agentic-kit/pi": "workspace:*",
-    "@constructive-io/sdk": "workspace:^",
-    "@earendil-works/pi-coding-agent": "1.4.0",
-    "appstash": "^0.8.0",
-    "inquirerer": "^4.9.8"
+    "@agentic-kit/session": "workspace:^",
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "inquirerer": "^4.10.1"
   },
   "keywords": [
     "agentic-kit",

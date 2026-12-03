@@ -57,6 +57,7 @@ export const DataFileRef: NodeTypeDefinition = {
       },
       enforce_fk: {
         type: 'boolean',
+        const: false,
         description: 'Strict mode: a real foreign key beside the column. Not implemented yet, so the backend refuses true.',
         default: false
       }

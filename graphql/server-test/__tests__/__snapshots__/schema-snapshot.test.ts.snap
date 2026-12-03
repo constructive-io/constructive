@@ -889,6 +889,23 @@ type MetaRefTable {
   name: String!
 }
 
+"""
+A companion link between two tables (history, translations, chunks, realtime subscribers)
+"""
+type MetaRelatedTable {
+  """
+  What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)
+  """
+  kind: String!
+
+  """GraphQL type name of the linked table"""
+  name: String!
+  schemaName: String!
+
+  """PostgreSQL name of the linked table"""
+  tableName: String!
+}
+
 """Table relations"""
 type MetaRelations {
   belongsTo: [MetaBelongsToRelation!]!
@@ -1046,7 +1063,14 @@ type MetaStorageUpload {
 
 """Information about a database table"""
 type MetaTable {
+  """
+  Companion tables that belong to this one (empty for a companion or a table without companions)
+  """
+  companions: [MetaRelatedTable!]!
   constraints: MetaConstraints!
+
+  """The table this one is a companion of (null for a primary table)"""
+  derivedFrom: MetaRelatedTable
 
   """Description written for this table, or null"""
   description: String

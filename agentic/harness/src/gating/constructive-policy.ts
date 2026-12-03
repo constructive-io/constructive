@@ -12,7 +12,7 @@ import { buildConfirmPrompt } from './prompts';
  */
 export type GateReadiness =
   | { kind: 'blocked'; failure: ToolFailure }
-  | { kind: 'ready'; target: PlanTarget; access?: PlanTableAccess[]; notes?: string[]; preview?: ConfirmPreview };
+  | { kind: 'ready'; target: PlanTarget; access?: PlanTableAccess[]; notes?: string[]; preview?: ConfirmPreview; input: Record<string, unknown> | undefined };
 
 /**
  * Host capabilities the Constructive database policy needs. These are
@@ -29,7 +29,8 @@ export type ConstructiveGateDeps = {
    * Why the call cannot run now, or what it acts on when it can. It must be
    * the check the tool itself makes before it changes anything (the same
    * project context, plane and sign-in), so the gate and the tool cannot
-   * disagree; the target it resolved goes into the plan.
+   * disagree; the target it resolved goes into the plan, and the input as the
+   * tool parses it goes into the decision.
    */
   precondition(
     toolName: string,
@@ -61,9 +62,9 @@ export function createConstructiveGatePolicy(deps: ConstructiveGateDeps): GatePo
     },
 
     resolvePrompt: async (event, cwd) => {
-      const input = event.input;
-      const ready = await deps.precondition(event.toolName, input, cwd);
+      const ready = await deps.precondition(event.toolName, event.input, cwd);
       if (ready.kind === 'blocked') return { kind: 'blocked', failure: ready.failure };
+      const { input } = ready;
 
       const prompt = buildConfirmPrompt(event.toolName, input, {
         target: ready.target,
@@ -78,10 +79,10 @@ export function createConstructiveGatePolicy(deps: ConstructiveGateDeps): GatePo
         const preview = await deps.resolveTemplatePreview(cwd, blueprintName, displayName);
         if (preview) {
           const tables = preview.kind === 'template' ? templateTableLines(preview.tables).map((line) => `    ${line}`) : [];
-          return { kind: 'ask', prompt: { ...prompt, message: [prompt.message, ...tables].join('\n'), preview } };
+          return { kind: 'ask', prompt: { ...prompt, message: [prompt.message, ...tables].join('\n'), preview }, input };
         }
       }
-      return { kind: 'ask', prompt };
+      return { kind: 'ask', prompt, input };
     },
   };
 }

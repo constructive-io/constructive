@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/permissions@0.2.2...@agentic-kit/permissions@0.2.3) (2026-12-02)
+
+**Note:** Version bump only for package @agentic-kit/permissions
+
 ## [0.2.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/permissions@0.2.1...@agentic-kit/permissions@0.2.2) (2026-11-26)
 
 ### Features

@@ -1,7 +1,7 @@
 import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { configureHost, type ToolsHost } from './host';
-import { constructiveDbTools } from './tools';
+import { constructiveDbTools, servedTools } from './tools';
 
 export { constructiveDbTools };
 
@@ -84,6 +84,7 @@ export {
   type ModulesClient,
   type ProjectContext,
   type ProjectContextFailureCode,
+  readEnv,
   resolveDataToken,
   resolveProjectContext,
   type ResolveResult,
@@ -121,13 +122,14 @@ export {
   type ToolsHost,
 } from './host';
 export {
-  archiveBindingKeys,
-  ARCHIVED_BINDING_KEYS,
-  type EnvVars,
-  mergeEnv,
-  provisionEnvVars,
-  readEnv,
-} from './provision-database/env-file';
+  type ArchivedEntry,
+  type BoundDatabase,
+  type PendingTicket,
+  PROJECT_FILE,
+  type ProjectFile,
+  readProjectFile,
+  updateProjectFile,
+} from './project-file';
 export {
   loadProvisionManifest,
   parseProvisionManifest,
@@ -169,34 +171,44 @@ export {
 } from './schema-model';
 export { accessState, asWritten, grantWords, planRule, ruleWords, type WrittenRule } from './table-access';
 export { toolSchema } from './tool-schema';
-export { describePolicyTypeTool, explainAccessTool, type ExplainedRule, type ExplainedTable, setAccessTool } from './tools/access';
-export { type AddPoliciesDetails, addPoliciesTool } from './tools/add-policies';
-export { addRecordsTool } from './tools/add-records';
-export { type AddRelationDetails, addRelationTool } from './tools/add-relation';
-export { type CreateApiKeyDetails, createApiKeyTool } from './tools/create-api-key';
-export { type DescribeSchemaDetails, describeSchemaTool } from './tools/describe-schema';
-export { createEntityTypeTool, deleteEntityTypeTool, type EntityTypesDetails, type EntityTypeSummary, listEntityTypesTool } from './tools/entity-types';
-export {
-  createFieldTool,
-  deleteFieldTool,
-  deleteTableTool,
-  type MutationDetails,
-  retypeFieldTool,
-  updateFieldTool,
-} from './tools/mutations';
-export { type ProvisionBlueprintDetails, provisionBlueprintTool } from './tools/provision-blueprint';
-export { provisionDatabaseTool, replaceDatabaseTool } from './tools/provision-database';
-export { type RunCodegenDetails, type RunCodegenTimings, runCodegenTool } from './tools/run-codegen';
-export {
+export { type ExplainedRule, type ExplainedTable } from './tools/access';
+export { type AddPoliciesDetails } from './tools/add-policies';
+export { type AddRelationDetails } from './tools/add-relation';
+export { type CreateApiKeyDetails } from './tools/create-api-key';
+export { type DescribeSchemaDetails } from './tools/describe-schema';
+export { type EntityTypesDetails, type EntityTypeSummary } from './tools/entity-types';
+export { type MutationDetails } from './tools/mutations';
+export { type ProvisionBlueprintDetails } from './tools/provision-blueprint';
+export { type RunCodegenDetails, type RunCodegenTimings } from './tools/run-codegen';
+export { type CreateTemplateDetails, createTemplatePreviewTables, type ListTemplatesDetails, type TemplateDetails } from './tools/templates';
+export const {
+  addPoliciesTool,
+  addRecordsTool,
+  addRelationTool,
   applyTemplateTool,
-  type CreateTemplateDetails,
-  createTemplatePreviewTables,
+  createApiKeyTool,
+  createEntityTypeTool,
+  createFieldTool,
   createTemplateTool,
+  deleteEntityTypeTool,
+  deleteFieldTool,
+  deleteRecordsTool,
+  deleteTableTool,
   deleteTemplateTool,
-  type ListTemplatesDetails,
+  describePolicyTypeTool,
+  describeSchemaTool,
+  explainAccessTool,
+  listEntityTypesTool,
   listTemplatesTool,
-  type TemplateDetails,
-  updateTemplateTool,
-} from './tools/templates';
+  provisionBlueprintTool,
+  provisionDatabaseTool,
+  replaceDatabaseTool,
+  retypeFieldTool,
+  runCodegenTool,
+  setAccessTool,
+  updateFieldTool,
+  updateRecordsTool,
+  updateTemplateTool
+} = servedTools;
 
 export default constructiveDbTools;

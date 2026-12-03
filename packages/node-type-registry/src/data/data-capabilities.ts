@@ -5,7 +5,7 @@ export const DataCapabilities: NodeTypeDefinition = {
   slug: 'data_capabilities',
   category: 'data',
   display_name: 'Row Capabilities',
-  description: 'Per-row required permissions. A profile compiles a person to bits so no policy joins a profiles table; this compiles a row to bits so no policy joins a grant table either — the row carries the mask an actor must hold, and an AuthzEntityMembership policy with mask_column checks it as one bitwise subset test against the SPRT. The mask only narrows: it takes access away from someone membership already lets in, and never grants access to a non-member. Zero requires nothing, which is what an unclassified row defaults to. In direct mode the writer sets the mask and the subset guard bounds it to bits the writer holds; in derived mode it is copied from a mapping row (classification -> mask) by generated triggers, so authors edit one classification instead of every document.',
+  description: 'Per-row required permissions. A profile compiles a person to bits so no policy joins a profiles table; this compiles a row to bits so no policy joins a grant table either — the row stores which permissions are required, and an AuthzEntityMembership policy with mask_column checks that the user has all of them. The mask only narrows: it takes access away from someone membership already lets in, and never grants access to a non-member. Zero requires nothing, which is what an unclassified row defaults to. In direct mode the writer sets the mask and the subset guard bounds it to bits the writer holds; in derived mode it is copied from a mapping row (classification -> mask) by generated triggers, so authors edit one classification instead of every document.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -16,8 +16,19 @@ export const DataCapabilities: NodeTypeDefinition = {
         default: 'required_capabilities'
       },
       capabilities: {
-        type: 'string',
-        description: 'Selects the capabilities module whose bit numbering the mask is measured in, by scope (e.g. "app", "org") or by table prefix. Required only when the database has more than one; several with no selector raises naming the candidates.'
+        type: 'object',
+        description: 'Selector for the capabilities module whose bit numbering the mask is measured in, e.g. {"scope": "org"}. Every key given must match exactly one module; none or several raises naming the candidates. Required only when the database has more than one.',
+        properties: {
+          scope: {
+            type: 'string',
+            description: 'Scope the module is installed at ("app", "org", or an entity type prefix).'
+          },
+          prefix: {
+            type: 'string',
+            description: 'Table prefix of the module instance; rarely needed since prefix follows scope.'
+          }
+        },
+        additionalProperties: false
       },
       default: {
         type: 'array',

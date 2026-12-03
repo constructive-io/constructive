@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.24.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.24.3...@constructive-io/graphql-dev-server@3.24.4) (2026-12-02)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.24.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.24.2...@constructive-io/graphql-dev-server@3.24.3) (2026-12-02)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
 ## [3.24.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.24.1...@constructive-io/graphql-dev-server@3.24.2) (2026-11-30)
 
 **Note:** Version bump only for package @constructive-io/graphql-dev-server

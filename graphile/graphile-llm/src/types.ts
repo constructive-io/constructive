@@ -21,7 +21,9 @@ export interface EmbeddingResult {
 /**
  * A function that converts text into a vector embedding with token usage.
  */
-export type EmbedderFunction = (text: string, model?: string) => Promise<EmbeddingResult>;
+export type EmbedderFunction = (text: string, model?: string, intent?: EmbeddingIntent) => Promise<EmbeddingResult>;
+
+export type EmbeddingIntent = 'query' | 'document';
 
 /**
  * Configuration for an embedding provider.
@@ -93,7 +95,7 @@ export type ChatFunction = (messages: ChatMessage[], options?: ChatOptions) => P
 export interface ChatConfig {
   /** Upstream dialect the gateway should use: 'ollama', 'openai', ... */
   provider: string;
-  /** Model identifier (e.g. 'llama3', 'gpt-4o') */
+  /** Model identifier (e.g. 'qwen2.5:0.5b', 'gpt-4o') */
   model?: string;
 }
 

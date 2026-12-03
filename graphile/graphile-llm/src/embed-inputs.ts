@@ -17,6 +17,7 @@ import { GraphQLError, type GraphQLInputType, type GraphQLSchema } from 'graphql
 
 import type { LlmRequestScope } from './embedder';
 import { llmConfigStore, resolveRequestScope } from './embedder';
+import type { EmbeddingIntent } from './types';
 
 export type QuotaPolicy = 'degrade' | 'throw';
 
@@ -58,14 +59,14 @@ export interface Embedded {
 }
 
 export interface VectorEmbedder {
-  (text: string): Promise<number[] | null>;
+  (text: string, intent?: EmbeddingIntent): Promise<number[] | null>;
   /** Embed with `model` when given, else the request's; reports the model used. */
-  withModel?: (text: string, model?: string) => Promise<Embedded | null>;
+  withModel?: (text: string, model?: string, intent?: EmbeddingIntent) => Promise<Embedded | null>;
 }
 
-const embedWith = async (embed: VectorEmbedder, text: string, model?: string): Promise<Embedded | null> => {
-  if (embed.withModel) return embed.withModel(text, model);
-  const vector = await embed(text);
+const embedWith = async (embed: VectorEmbedder, text: string, model?: string, intent?: EmbeddingIntent): Promise<Embedded | null> => {
+  if (embed.withModel) return embed.withModel(text, model, intent);
+  const vector = await embed(text, intent);
   return vector ? { vector } : null;
 };
 
@@ -76,12 +77,12 @@ export function embedField<T extends object>(rule: EmbedRule, spec: T): T {
 /** `build.llmEmbedder` resolves to `{ embedding }`; an empty or missing vector is a failed embed. */
 export function toVectorEmbedder(raw: unknown): VectorEmbedder | null {
   if (typeof raw !== 'function') return null;
-  const withModel = async (text: string, model?: string): Promise<Embedded | null> => {
-    const result = await raw(text, model);
+  const withModel = async (text: string, model?: string, intent?: EmbeddingIntent): Promise<Embedded | null> => {
+    const result = await raw(text, model, intent);
     const vector = result?.embedding;
     return isNonEmptyVector(vector) ? { vector, model: result.model ?? model } : null;
   };
-  return Object.assign(async (text: string) => (await withModel(text))?.vector ?? null, { withModel });
+  return Object.assign(async (text: string, intent?: EmbeddingIntent) => (await withModel(text, undefined, intent))?.vector ?? null, { withModel });
 }
 
 function isNonEmptyVector(value: unknown): boolean {
@@ -97,15 +98,15 @@ function forRequest(embedder: VectorEmbedder | null, graphqlContext: unknown): V
   let scope: Promise<LlmRequestScope> | undefined;
   // One search may name the same text for several columns of one model.
   const memo = new Map<string, Promise<Embedded | null>>();
-  const withModel = (text: string, model?: string): Promise<Embedded | null> => {
-    const memoKey = JSON.stringify([model ?? null, text]);
+  const withModel = (text: string, model?: string, intent?: EmbeddingIntent): Promise<Embedded | null> => {
+    const memoKey = JSON.stringify([model ?? null, text, intent ?? null]);
     let pending = memo.get(memoKey);
     if (!pending) {
       pending = (async () => {
         scope ??= resolveRequestScope(graphqlContext);
         const resolved = await scope;
         const startTime = Date.now();
-        const embedded = await llmConfigStore.run(resolved, () => embedWith(embedder, text, model));
+        const embedded = await llmConfigStore.run(resolved, () => embedWith(embedder, text, model, intent));
         if (embedded) {
           console.log(
             `[graphile-llm] embed: model=${embedded.model ?? 'default'}, dims=${embedded.vector.length}, latency=${Date.now() - startTime}ms`
@@ -117,7 +118,7 @@ function forRequest(embedder: VectorEmbedder | null, graphqlContext: unknown): V
     }
     return pending;
   };
-  return Object.assign(async (text: string) => (await withModel(text))?.vector ?? null, { withModel });
+  return Object.assign(async (text: string, intent?: EmbeddingIntent) => (await withModel(text, undefined, intent))?.vector ?? null, { withModel });
 }
 
 export function createEmbedIndex(graphql: any) {
@@ -213,7 +214,7 @@ export function createEmbedIndex(graphql: any) {
         );
       }
       // The filter field this input sits under searches one column.
-      const embedded = await embedWith(embed, text, columns?.[0]?.model);
+      const embedded = await embedWith(embed, text, columns?.[0]?.model, 'query');
       if (embedded) {
         next[rule.into] = embedded.vector;
         // The label is the model that made this vector, whatever the client sent.
@@ -234,7 +235,7 @@ export function createEmbedIndex(graphql: any) {
       // the request model's, for a column nothing is known about.
       const models = [...new Set<string | undefined>(columns?.length ? columns.map((c) => c.model) : [undefined])];
       const byModel = new Map<string | undefined, Embedded | null>(
-        await Promise.all(models.map(async (m) => [m, await embedWith(embed, text, m)] as const))
+        await Promise.all(models.map(async (m) => [m, await embedWith(embed, text, m, 'query')] as const))
       );
       if (rule.onQuotaExceeded === 'throw' && models.some((m) => !byModel.get(m))) {
         throw new Error(
@@ -290,7 +291,7 @@ export function createEmbedIndex(graphql: any) {
           'Set defaultEmbedder in GraphileLlmPreset options or EMBEDDER_PROVIDER env var.'
         );
       }
-      const embedded = await embedWith(embed, text, rule.model);
+      const embedded = await embedWith(embed, text, rule.model, 'document');
       if (!embedded) {
         throw new Error(
           `EMBED_FAILED: Cannot embed ${fieldName} — the embedding provider returned no vector.`

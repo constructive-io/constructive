@@ -1,5 +1,5 @@
 import { constructiveGateDeps, type ConstructiveGateResolvers } from '@agentic-kit/db-tools';
-import { type ConfirmPreview, type PlanTarget, planTargetLines } from '@agentic-kit/harness';
+import { type ConfirmPreview, planBody, type PlanTarget } from '@agentic-kit/harness';
 import {
   type ConfirmGate as HarnessConfirmGate,
   createConfirmGate as createHarnessConfirmGate,
@@ -64,7 +64,7 @@ export function createConfirmGate(options: ConfirmGateOptions): ConfirmGate {
         confirmTool: (toolCallId, title, message, preview, target) =>
           ui.confirmTool
             ? ui.confirmTool(toolCallId, title, message, preview, target)
-            : ui.confirm(title, [...planTargetLines(target), '', message].join('\n')),
+            : ui.confirm(title, planBody({ message, target })),
         notifyToolSkipped: (toolCallId) => ui.notifyToolSkipped?.(toolCallId),
       };
       return gate.onToolCall(
