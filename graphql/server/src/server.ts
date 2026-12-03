@@ -5,7 +5,7 @@ import { getEnvOptions } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { middleware as parseDomains } from '@constructive-io/url-domains';
 import { Logger } from '@pgpmjs/logger';
-import { healthz, poweredBy, svcCache, trustProxy } from '@pgpmjs/server-utils';
+import { healthz, poweredBy, refuseUpgrade, RequestDrain, svcCache, trustProxy } from '@pgpmjs/server-utils';
 import { PgpmOptions } from '@pgpmjs/types';
 import cookieParser from 'cookie-parser';
 import express, { Express, NextFunction, Request, RequestHandler, Response } from 'express';
@@ -47,7 +47,7 @@ import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
 import { createPlatformRefusalRecorder, installRefusalRecorder } from './refusals/recorder';
 import type { ShutdownTimings } from './shutdown';
-import { refuseUpgrade, RequestDrain, resolveShutdownTimings, stopOnSignals } from './shutdown';
+import { resolveShutdownTimings, stopOnSignals } from './shutdown';
 
 const log = new Logger('server');
 const LISTENER_RETRY_MS = 5000;

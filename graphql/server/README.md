@@ -218,6 +218,10 @@ handler after calling `disableCloseOnSignal()`. The shutdown ends with the
 process-wide Graphile caches and pools, so it is meant for the only server in
 a process.
 
+The draining and signal handling live in `@pgpmjs/server-utils`
+(`RequestDrain`, `stopOnSignals`). `cnc explorer` uses them with the same
+settings, so a pod that runs both containers stops as quickly as the server.
+
 ## Testing
 
 Use `supertest` or your HTTP client of choice against `/graphql`. For RLS-aware tests, provide a `Bearer` token and ensure the API's auth function is available.
