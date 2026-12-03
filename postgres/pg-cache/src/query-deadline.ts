@@ -32,19 +32,21 @@ const PG_LOCAL_READ_TIMEOUT = 'Query read timeout';
  */
 export const applyQueryDeadline = (
   client: pg.ClientBase,
-  timeoutMillis: number,
-  onTimeout?: (error: Error) => void
+  getTimeoutMillis: () => number,
+  onConnectionError: (error: Error & { code?: string }) => void,
+  onTimeout?: (timeoutMillis: number) => void
 ): void => {
-  if (!Number.isFinite(timeoutMillis) || timeoutMillis <= 0) return;
-  // Node fires a longer timer after 1 ms; a deadline that long means "practically never".
-  const delay = Math.min(timeoutMillis, MAX_TIMER_DELAY);
-
+  let connectionError: Error | undefined;
+  client.on('error', (error: Error) => {
+    connectionError ??= error;
+    onConnectionError(error);
+  });
   const query = client.query as (...args: unknown[]) => unknown;
   const destroy = (error: Error): void => {
     (client as unknown as { connection: { stream: { destroy(error?: Error): void } } })
       .connection.stream.destroy(error);
   };
-  const expire = (): void => {
+  const expire = (timeoutMillis: number): void => {
     const error = Object.assign(
       new Error(
         `Query read timeout: PostgreSQL did not answer within ${timeoutMillis} ms; the connection was closed`
@@ -52,7 +54,7 @@ export const applyQueryDeadline = (
       // The same code a dead socket reports when TCP gives up on it.
       { code: 'ETIMEDOUT' }
     );
-    onTimeout?.(error);
+    onTimeout?.(timeoutMillis);
     destroy(error);
   };
 
@@ -60,15 +62,24 @@ export const applyQueryDeadline = (
     if (config == null || typeof (config as { submit?: unknown }).submit === 'function') {
       return query.call(this, config, values, callback);
     }
-    const timer = setTimeout(expire, delay);
+    const timeoutMillis = getTimeoutMillis();
+    const enabled = Number.isFinite(timeoutMillis) && timeoutMillis > 0;
+    const timer = enabled
+      ? setTimeout(expire, Math.min(timeoutMillis, MAX_TIMER_DELAY), timeoutMillis)
+      : undefined;
     // The open socket keeps the process alive while a query is pending; the
     // timer alone must not (a client may be unref()ed).
-    timer.unref();
+    timer?.unref();
     const settle = (err?: unknown): void => {
       clearTimeout(timer);
       // A caller's own `query_timeout` fails the query but leaves it unanswered
       // on the connection, exactly what this deadline exists to clear.
-      if (err instanceof Error && err.message === PG_LOCAL_READ_TIMEOUT) destroy(err);
+      if (!(err instanceof Error)) return;
+      if (enabled && err.message === PG_LOCAL_READ_TIMEOUT) destroy(err);
+      if ((err as Error & { severity?: string }).severity === 'FATAL') connectionError ??= err;
+      // A failed ROLLBACK can replace the original connection error with a
+      // generic failure on the unusable client.
+      if (connectionError && connectionError !== err) err.cause ??= connectionError;
     };
     const settling = (cb: QueryCallback): QueryCallback => (err, result) => {
       settle(err);

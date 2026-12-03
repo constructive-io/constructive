@@ -123,15 +123,25 @@ passed to it, then from the environment:
 | `keepAliveInitialDelayMillis` | `PG_POOL_KEEPALIVE_INITIAL_DELAY_MS` | `10000` |
 | `queryTimeoutMillis` | `PG_POOL_QUERY_TIMEOUT_MS` | `0` (no limit) |
 
-TCP keepalive is always on, so a connection whose server vanished without
-closing it fails about 20 seconds after it went quiet instead of never.
+TCP keepalive is always on for the default TCP driver. With the default delay,
+an idle connection whose server vanished without closing it typically fails
+after about 20 seconds. A cached pool keeps the delay it was created with and
+warns if a later caller requests a different delay.
 
 `queryTimeoutMillis` bounds how long a query may wait for PostgreSQL. When it
 passes, the query fails and its connection is closed rather than returned to
 the pool, so the next caller gets a fresh connection. It catches connections
 that went silent; it is not a statement timeout, so keep it above the longest
-statement the pool may run. The GraphQL server sets it to just above the
-highest `statement_timeout` a request can have.
+statement the pool may run. The GraphQL server defaults to 130 seconds, just
+above the highest request `statement_timeout`, and the same deadline also
+applies to schema introspection on that pool. Standalone `pgpm deploy` has no
+query deadline unless `PG_POOL_QUERY_TIMEOUT_MS` is set in its environment.
+
+When a pool is reused, the shortest positive deadline requested for that
+cached pool applies to queries started from then on, including on existing
+clients. A later lookup cannot extend or disable it; `0` means no deadline
+when no caller of that pool requests one. A custom pool driver controls its
+own connection settings.
 
 ## API Reference
 

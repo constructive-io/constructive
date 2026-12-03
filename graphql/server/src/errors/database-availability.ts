@@ -63,5 +63,6 @@ export const isDatabaseUnavailableError = (error: unknown, depth = 0): boolean =
   ) {
     return true;
   }
-  return isDatabaseUnavailableError(error.cause, depth + 1);
+  return isDatabaseUnavailableError(error.cause, depth + 1) ||
+    isDatabaseUnavailableError((error as Error & { originalError?: unknown }).originalError, depth + 1);
 };

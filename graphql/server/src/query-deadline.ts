@@ -11,7 +11,7 @@ import { getPgQueryTimeout } from 'pg-cache';
  * statement_timeout, which a tenant can raise up to the platform ceiling. The
  * deadline only has to catch a connection that went silent (a vanished
  * server, a black-holed network path, a frozen database), so it sits just
- * above that ceiling and never cuts a statement PostgreSQL would still allow.
+ * above that ceiling. It also bounds schema introspection on the same pool.
  * PG_POOL_QUERY_TIMEOUT_MS overrides it; 0 turns it off.
  */
 export const DEFAULT_QUERY_TIMEOUT_MS = PROTECTION_BOUNDS.statementTimeoutMs.max + 10_000;

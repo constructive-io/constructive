@@ -8,6 +8,11 @@ import { pgCache } from './lru';
 import { applyQueryDeadline } from './query-deadline';
 
 const log = new Logger('pg-cache');
+const poolPolicies = new WeakMap<pg.Pool, {
+  queryTimeoutMillis: number;
+  keepAliveInitialDelayMillis: number;
+  warnedAboutKeepAlive: boolean;
+}>();
 
 export const buildConnectionString = (
   user: string,
@@ -66,8 +71,13 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
   const { user, password, host, port, database } = config;
   const connectionString = buildConnectionString(user, password, host, port, database);
   const poolConfig = getPgPoolConfig(pgConfig.pool);
-  const queryTimeoutMillis = getPgQueryTimeout(pgConfig.pool);
   const pgPool = new pg.Pool({ connectionString, ...poolConfig });
+  const policy = {
+    queryTimeoutMillis: getPgQueryTimeout(pgConfig.pool),
+    keepAliveInitialDelayMillis: poolConfig.keepAliveInitialDelayMillis ?? 10000,
+    warnedAboutKeepAlive: false
+  };
+  poolPolicies.set(pgPool, policy);
 
   /**
    * IMPORTANT: Pool-level error handler for idle connection errors.
@@ -143,12 +153,14 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
    * deadline, when one is set (see `applyQueryDeadline`).
    */
   pgPool.on('connect', (client) => {
-    client.on('error', (err: Error & { code?: string }) => {
-      log.debug(`Pool ${database} client connection error [${err.code || 'unknown'}]: ${err.message}`);
-    });
-    applyQueryDeadline(client, queryTimeoutMillis, () => {
-      log.warn(`Pool ${database}: no answer from PostgreSQL within ${queryTimeoutMillis} ms; closing the connection`);
-    });
+    applyQueryDeadline(
+      client,
+      () => policy.queryTimeoutMillis,
+      (err) => log.debug(`Pool ${database} client connection error [${err.code || 'unknown'}]: ${err.message}`),
+      (queryTimeoutMillis) => {
+        log.warn(`Pool ${database}: no answer from PostgreSQL within ${queryTimeoutMillis} ms; closing the connection`);
+      }
+    );
   });
 
   return pgPool;
@@ -159,7 +171,24 @@ export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig })
   const { database } = config;
   if (pgCache.has(database)) {
     const cached = pgCache.get(database);
-    if (cached) return cached;
+    if (cached) {
+      const policy = poolPolicies.get(cached);
+      if (policy) {
+        const requested = getPgQueryTimeout(pgConfig.pool);
+        if (Number.isFinite(requested) && requested > 0 &&
+          (!(policy.queryTimeoutMillis > 0) || requested < policy.queryTimeoutMillis)) {
+          policy.queryTimeoutMillis = requested;
+        }
+        const keepAliveDelay = pgConfig.pool?.keepAliveInitialDelayMillis ??
+          parseEnvNumber(process.env.PG_POOL_KEEPALIVE_INITIAL_DELAY_MS);
+        if (keepAliveDelay !== undefined && keepAliveDelay !== policy.keepAliveInitialDelayMillis &&
+          !policy.warnedAboutKeepAlive) {
+          policy.warnedAboutKeepAlive = true;
+          log.warn(`Pool ${database} already has TCP keepalive configured with a ${policy.keepAliveInitialDelayMillis} ms delay; ignoring later delay ${keepAliveDelay} ms`);
+        }
+      }
+      return cached;
+    }
   }
 
   // Route through the registered driver (default = pg.Pool over TCP). A custom

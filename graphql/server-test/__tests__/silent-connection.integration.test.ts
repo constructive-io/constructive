@@ -17,6 +17,7 @@
 import { getEnvOptions } from '@constructive-io/graphql-env';
 import net from 'net';
 import path from 'path';
+import { setTimeout as delay } from 'timers/promises';
 import type { PgTestClient } from 'pgsql-test/test-client';
 import type supertest from 'supertest';
 
@@ -58,6 +59,11 @@ const startProxy = async (target: { host: string; port: number }) => {
       for (const pair of pairs) pair.silent = true;
       return pairs.size;
     },
+    closeSilenced: () => {
+      for (const pair of pairs) {
+        if (pair.silent) pair.client.destroy();
+      }
+    },
     close: async () => {
       for (const pair of pairs) {
         pair.client.destroy();
@@ -82,6 +88,22 @@ describe('a database connection that goes silent', () => {
       .send({ query: '{ connectionLossProbe(seconds: 0) }' });
   const served = (response: { body: { errors?: unknown[]; data?: { connectionLossProbe?: string } } }) =>
     !response.body.errors && response.body.data?.connectionLossProbe === 'done';
+
+  const awaitRunningProbe = async (functionName: string) => {
+    const deadline = Date.now() + QUERY_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      await pg.query('SELECT pg_stat_clear_snapshot()');
+      const { rows } = await pg.query(
+        `SELECT pid FROM pg_stat_activity
+         WHERE datname = current_database() AND state = 'active'
+           AND wait_event = 'PgSleep' AND query LIKE $1 AND pid <> pg_backend_pid()`,
+        [`%${functionName}%`]
+      );
+      if (rows.length) return;
+      await delay(25);
+    }
+    throw new Error('The probe never reached PostgreSQL');
+  };
 
   beforeAll(async () => {
     // The database the test clients connect to, resolved as they resolve it.
@@ -158,5 +180,47 @@ describe('a database connection that goes silent', () => {
 
     // Later requests go through new connections, which relay normally.
     expect(served(await probe())).toBe(true);
+    proxy.closeSilenced();
+  });
+
+  it.each([
+    {
+      operation: 'query',
+      query: '{ connectionLossProbe(seconds: 20) }',
+      functionName: 'connection_loss_probe',
+      status: 503,
+      code: 'DATABASE_CONNECTION_LOST',
+      retryable: true
+    },
+    {
+      operation: 'mutation',
+      query: 'mutation { connectionLossMutationProbe(input: { seconds: 20 }) { result } }',
+      functionName: 'connection_loss_mutation_probe',
+      status: 200,
+      code: 'MUTATION_OUTCOME_UNKNOWN',
+      retryable: false
+    }
+  ])('reports connection loss during an in-flight $operation', async ({
+    query, functionName, status, code, retryable
+  }) => {
+    expect(served(await probe())).toBe(true);
+    const inFlight = request.post('/graphql').set('Host', HOST).send({ query })
+      .timeout(QUERY_TIMEOUT_MS * 6).then(response => response);
+    try {
+      await Promise.race([
+        awaitRunningProbe(functionName),
+        inFlight.then(response => {
+          throw new Error(`The request finished before the probe reached PostgreSQL: ${JSON.stringify(response.body)}`);
+        })
+      ]);
+      expect(proxy.silence()).toBeGreaterThan(0);
+      const response = await inFlight;
+      expect(response.status).toBe(status);
+      expect(response.headers['retry-after']).toBe(retryable ? '5' : undefined);
+      expect(response.body.errors?.[0]?.extensions).toMatchObject({ code, retryable });
+    } finally {
+      proxy.closeSilenced();
+      await Promise.allSettled([inFlight]);
+    }
   });
 });

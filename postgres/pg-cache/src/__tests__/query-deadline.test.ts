@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto';
 import net from 'net';
 import pg from 'pg';
 
-import { defaultPgPoolFactory, getPgPoolConfig, getPgQueryTimeout } from '../index';
+import { defaultPgPoolFactory, getPgPool, getPgPoolConfig, getPgQueryTimeout, pgCache } from '../index';
 
 /**
  * Stands in for PostgreSQL: completes the startup handshake, then answers
@@ -137,7 +137,9 @@ describe('query deadline', () => {
     // What a caller does next (@dataplan/pg issues a ROLLBACK on the same
     // client) fails at once instead of waiting out another deadline.
     const next = Date.now();
-    await expect(within(client.query('ROLLBACK'), 3000)).rejects.toThrow();
+    const rollback = within(client.query('ROLLBACK'), 3000);
+    await expect(rollback).rejects.toThrow();
+    await expect(rollback).rejects.toMatchObject({ cause: { code: 'ETIMEDOUT' } });
     expect(Date.now() - next).toBeLessThan(250);
 
     // Released without an error, as @dataplan/pg does: the pool still drops it.
@@ -238,6 +240,34 @@ describe('query deadline', () => {
       client.release(true);
       await pending;
     });
+  });
+
+  it('enforces the shortest deadline requested for a cached pool on existing clients', async () => {
+    fake = await startFakePostgres();
+    const config = {
+      host: '127.0.0.1',
+      port: fake.port,
+      user: 'postgres',
+      password: 'x',
+      database: `query_deadline_${randomUUID()}`
+    };
+    pool = getPgPool({ ...config, pool: { queryTimeoutMillis: 0 } });
+    const client = await pool.connect();
+    try {
+      expect(getPgPool({ ...config, pool: { queryTimeoutMillis: 1000 } })).toBe(pool);
+      expect(getPgPool({ ...config, pool: { queryTimeoutMillis: 200 } })).toBe(pool);
+      expect(getPgPool({ ...config, pool: { queryTimeoutMillis: 3000 } })).toBe(pool);
+      expect(getPgPool({ ...config, pool: { queryTimeoutMillis: 0 } })).toBe(pool);
+      await expect(within(client.query('SELECT 1'), 2000)).rejects.toMatchObject({
+        code: 'ETIMEDOUT',
+        message: expect.stringContaining('did not answer within 200 ms')
+      });
+    } finally {
+      client.release();
+      pgCache.delete(config.database);
+      await pgCache.waitForDisposals();
+      pool = undefined;
+    }
   });
 });
 
