@@ -27,6 +27,8 @@ const metaSchemas = [
 const HOST = 'app.test.constructive.io';
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
+/** The `captcha_site_key` row of the seed, which is the realm's site key. */
+const SITE_KEY = 'site-key';
 const TOKEN = 'X-Captcha-Token';
 const ID = '00000000-0000-4000-8000-000000000001';
 
@@ -64,21 +66,30 @@ const NOT_GATED: Array<[field: string, selection: string, recorded: string]> = [
 const codes = (res: supertest.Response): string[] => 
   (res.body?.errors ?? []).map((e: { extensions?: { code?: string } }) => e.extensions?.code);
 
-type CaptchaEnvironment = { CAPTCHA_SECRET_KEY?: string; CAPTCHA_EXPECTED_HOSTNAMES?: string };
+type CaptchaEnvironment = { CAPTCHA_SECRET_KEY?: string; CAPTCHA_SITE_KEY?: string; CAPTCHA_EXPECTED_HOSTNAMES?: string };
+
+/** A server that can verify for the realm: the secret, and the site key the realm's row names. */
+const VERIFYING_SERVER: CaptchaEnvironment = { CAPTCHA_SECRET_KEY: SECRET, CAPTCHA_SITE_KEY: SITE_KEY };
 
 let request: supertest.Agent;
 let pg: PgTestClient;
 let fetchSpy: jest.SpyInstance;
 let verifications: Array<{ secret: string | null; response: string | null }>;
+let clientAddresses: Array<string | null>;
 let verifierDown: boolean;
 let reportedHostname: string;
 const saved: CaptchaEnvironment = {
   CAPTCHA_SECRET_KEY: process.env.CAPTCHA_SECRET_KEY,
+  CAPTCHA_SITE_KEY: process.env.CAPTCHA_SITE_KEY,
   CAPTCHA_EXPECTED_HOSTNAMES: process.env.CAPTCHA_EXPECTED_HOSTNAMES
 };
 const teardowns: Array<() => Promise<void>> = [];
 
-const CAPTCHA_VARIABLES = ['CAPTCHA_SECRET_KEY', 'CAPTCHA_EXPECTED_HOSTNAMES'] as const;
+const CAPTCHA_VARIABLES: Array<keyof CaptchaEnvironment> = [
+  'CAPTCHA_SECRET_KEY',
+  'CAPTCHA_SITE_KEY',
+  'CAPTCHA_EXPECTED_HOSTNAMES'
+];
 
 const setEnvironment = (values: CaptchaEnvironment): void => {
   for (const name of CAPTCHA_VARIABLES) {
@@ -98,6 +109,7 @@ const stubVerifier = (): jest.SpyInstance => {
     const params = new URLSearchParams(String(init?.body));
     const response = params.get('response');
     verifications.push({ secret: params.get('secret'), response });
+    clientAddresses.push(params.get('remoteip'));
     const success = params.get('secret') === SECRET && response?.startsWith('good') && !spent.has(response);
     if (success) spent.add(response);
     return new Response(
@@ -166,8 +178,10 @@ const expectRefused = async (res: supertest.Response, code = 'CAPTCHA_REQUIRED',
 
 beforeEach(async () => {
   verifications = [];
+  clientAddresses = [];
   verifierDown = false;
-  reportedHostname = 'example.com';
+  // A token is solved on the page this host serves, so that is what the verifier reports.
+  reportedHostname = HOST;
   await pg.query('DELETE FROM "simple-pets-auth-private".gated_calls');
 });
 
@@ -180,7 +194,7 @@ afterAll(async () => {
 });
 
 describe('captcha gate on a server with a verification secret', () => {
-  beforeAll(() => startServer({ CAPTCHA_SECRET_KEY: SECRET }));
+  beforeAll(() => startServer(VERIFYING_SERVER));
 
   it('serves this host with the tenant auth settings that turn captcha on', async () => {
     const res = await post(SIGN_IN);
@@ -229,6 +243,34 @@ describe('captcha gate on a server with a verification secret', () => {
 
     it('is also 200 for a refused token, so the client learns that the token failed', async () => {
       await expectRefused(await post(SIGN_UP, { Accept: 'application/json', [TOKEN]: 'bad-token' }), 'CAPTCHA_FAILED', 200);
+    });
+  });
+
+  describe('the host a token was solved on, and the address it came from', () => {
+    it('accepts a token the verifier reports as solved on the host the request was sent to', async () => {
+      const res = await post(SIGN_UP, { [TOKEN]: 'good-own-host' });
+
+      expect(res.body.errors).toBeUndefined();
+      expect(await gatedCalls()).toEqual(['sign_up']);
+    });
+
+    it('refuses a token the verifier reports as solved on another host', async () => {
+      reportedHostname = 'evil.example';
+
+      await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-other-host' }), 'CAPTCHA_FAILED');
+      expect(verifications).toEqual([{ secret: SECRET, response: 'good-other-host' }]);
+    });
+
+    it('refuses a token the verifier reports as solved on a subdomain of this host', async () => {
+      reportedHostname = `auth.${HOST}`;
+
+      await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-subdomain-host' }), 'CAPTCHA_FAILED');
+    });
+
+    it('sends the address the request came from to the verifier as remoteip', async () => {
+      await post(SIGN_UP, { [TOKEN]: 'good-address' });
+
+      expect(clientAddresses).toEqual([expect.stringMatching(/^(::ffff:)?127\.0\.0\.1$|^::1$/)]);
     });
   });
 
@@ -311,10 +353,18 @@ describe('captcha gate on a server with a verification secret', () => {
     await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-unreachable' }), 'CAPTCHA_FAILED');
   });
 
-  it('refuses one token spent on two gated fields', async () => {
+  it('refuses one token spent on two gated fields, with the failure code and not a request for a token', async () => {
     const res = await post(`mutation { a: ${SIGN_UP_FIELD} b: ${SIGN_UP_FIELD} }`, { [TOKEN]: 'good-twice' });
 
-    await expectRefused(res);
+    await expectRefused(res, 'CAPTCHA_FAILED');
+    expect(verifications).toEqual([]);
+  });
+
+  it('refuses two gated fields sent without a token the same way', async () => {
+    const res = await post(`mutation { a: ${SIGN_UP_FIELD} b: ${SIGN_UP_FIELD} }`);
+
+    await expectRefused(res, 'CAPTCHA_FAILED');
+    expect(verifications).toEqual([]);
   });
 
   it('accepts one token for a sign-up the document selects twice, which runs once', async () => {
@@ -368,7 +418,7 @@ describe('captcha gate on a server with a verification secret', () => {
 });
 
 describe('captcha gate on a server with no verification secret', () => {
-  beforeAll(() => startServer({}));
+  beforeAll(() => startServer({ CAPTCHA_SITE_KEY: SITE_KEY }));
 
   it('refuses a token the verifier would accept, without calling the verifier', async () => {
     await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-no-secret' }), 'CAPTCHA_FAILED');
@@ -376,10 +426,33 @@ describe('captcha gate on a server with no verification secret', () => {
   });
 });
 
+describe("captcha gate on a server whose site key is not the realm's", () => {
+  beforeAll(() => startServer({ CAPTCHA_SECRET_KEY: SECRET, CAPTCHA_SITE_KEY: 'another-site-key' }));
+
+  it('refuses a token the verifier would accept, without calling the verifier', async () => {
+    await expectRefused(await post(SIGN_UP, { [TOKEN]: 'good-foreign-site-key' }), 'CAPTCHA_FAILED');
+    expect(verifications).toEqual([]);
+  });
+
+  it('refuses a request without a token too, instead of asking for one', async () => {
+    await expectRefused(await post(SIGN_UP), 'CAPTCHA_FAILED');
+    expect(verifications).toEqual([]);
+  });
+
+  it('lets a call that is not gated run without a token', async () => {
+    const res = await post(SIGN_IN);
+
+    expect(res.body.data.signIn.result.accessToken).toBe('session-token');
+    expect(verifications).toEqual([]);
+  });
+});
+
 describe('captcha gate on a server that expects launchql.dev', () => {
-  beforeAll(() => startServer({ CAPTCHA_SECRET_KEY: SECRET, CAPTCHA_EXPECTED_HOSTNAMES: 'launchql.dev' }));
+  beforeAll(() => startServer({ ...VERIFYING_SERVER, CAPTCHA_EXPECTED_HOSTNAMES: 'launchql.dev' }));
 
   it('refuses a token the verifier reports from another hostname', async () => {
+    reportedHostname = 'example.com';
+
     const res = await post(SIGN_UP, { [TOKEN]: 'good-other-host' });
 
     await expectRefused(res, 'CAPTCHA_FAILED');
