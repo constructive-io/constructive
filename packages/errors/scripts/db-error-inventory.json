@@ -2835,6 +2835,14 @@
     "n_generated": 1,
     "class": "public"
   },
+  "EXECUTION_IN_FLIGHT": {
+    "count": 3,
+    "dynamic": false,
+    "sample": "EXECUTION_IN_FLIGHT",
+    "n_source": 1,
+    "n_generated": 2,
+    "class": "public"
+  },
   "EXECUTION_LOG_ENTITY_REQUIRED": {
     "count": 2,
     "dynamic": false,
