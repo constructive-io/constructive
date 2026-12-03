@@ -17,10 +17,12 @@ export type GateToolCallEvent = {
  * What happens to a gated call. `ask` puts the prompt in front of a human,
  * and the call runs only if they approve. `blocked` stops the call with the
  * failure, which says what is missing and the next step; the tool is not
- * called. No decision lets a gated call run unasked.
+ * called. No decision lets a gated call run unasked. `input` is the call's
+ * input as the tool parses it, which an approval binds: every host binds the
+ * same value, whatever form its raw arguments took.
  */
 export type GateDecision =
-  | { kind: 'ask'; prompt: ConfirmPrompt }
+  | { kind: 'ask'; prompt: ConfirmPrompt; input: Record<string, unknown> | undefined }
   | { kind: 'blocked'; failure: ToolFailure };
 
 /**

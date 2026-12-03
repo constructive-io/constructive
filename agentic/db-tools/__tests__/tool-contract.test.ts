@@ -14,6 +14,8 @@ import {
 
 import { constructiveDbTools, constructiveGateDeps, toolSchema } from '../src';
 import { configureHost, type ToolsHost } from '../src/host';
+import type { ProjectFile } from '../src/project-file';
+import { writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const packageRoot = path.join(__dirname, '..');
@@ -57,14 +59,15 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['update_template', { templateName: 'CRM', patch: { description: 'Contacts' } }, 'write'],
   ['delete_template', { templateName: 'CRM' }, 'destructive'],
   ['add_records', { table_name: 'posts', records: [{ title: 'Hello' }] }, 'write'],
-  ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'write'],
+  ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'destructive'],
+  ['delete_records', { tables: [{ table_name: 'posts', sample: true }] }, 'destructive'],
   ['list_entity_types', {}, 'read'],
   ['create_entity_type', { name: 'team' }, 'write'],
   ['delete_entity_type', { entity_type_id: UUID }, 'destructive'],
   ['create_api_key', { key_name: 'deploy bot' }, 'write'],
   ['run_codegen', {}, 'write'],
   ['explain_access', { table_name: 'posts' }, 'read'],
-  ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'write'],
+  ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'destructive'],
   ['describe_policy_type', { type: 'AuthzMemberOwner' }, 'read'],
 ];
 
@@ -105,6 +108,7 @@ describe('the Constructive gate policy', () => {
     'delete_template',
     'add_records',
     'update_records',
+    'delete_records',
     'create_entity_type',
     'delete_entity_type',
     'create_api_key',
@@ -234,20 +238,19 @@ describe('tool failures without a network', () => {
   });
   afterEach(() => rmSync(cwd, { recursive: true, force: true }));
 
-  const bound = (env: string) => writeFileSync(path.join(cwd, '.env'), env);
-  const BINDING = `DATABASE_ID=${UUID}\nDATABASE_NAME=myapp\n`;
+  const BINDING: ProjectFile = { database: { id: UUID, name: 'myapp' } };
 
   const throws = (message: string) => (): never => {
     throw new Error(message);
   };
-  type Scenario = { host: ToolsHost; env?: string };
+  type Scenario = { host: ToolsHost; binding?: ProjectFile };
   const SCENARIOS: Record<string, Scenario> = {
-    'no .env': { host: SIGNED_IN },
-    'no DATABASE_ID': { host: SIGNED_IN, env: 'DATABASE_NAME=myapp\n' },
-    'signed out': { host: { ...SIGNED_IN, account: () => null }, env: BINDING },
-    'no backend': { host: { ...SIGNED_IN, backendConfig: () => null }, env: BINDING },
-    'backend settings throw': { host: { ...SIGNED_IN, backendConfig: throws('Invalid API endpoint URL: not a url') }, env: BINDING },
-    'account throws': { host: { ...SIGNED_IN, account: throws('the keychain is locked') }, env: BINDING },
+    'no binding': { host: SIGNED_IN },
+    'no database id': { host: SIGNED_IN, binding: { database: { name: 'myapp' } } as ProjectFile },
+    'signed out': { host: { ...SIGNED_IN, account: () => null }, binding: BINDING },
+    'no backend': { host: { ...SIGNED_IN, backendConfig: () => null }, binding: BINDING },
+    'backend settings throw': { host: { ...SIGNED_IN, backendConfig: throws('Invalid API endpoint URL: not a url') }, binding: BINDING },
+    'account throws': { host: { ...SIGNED_IN, account: throws('the keychain is locked') }, binding: BINDING },
   };
 
   // provision_database and replace_database need no project, so they reach the
@@ -258,8 +261,8 @@ describe('tool failures without a network', () => {
   const everyContextTool = (scenario: string, code: ToolFailureCode): Row[] =>
     CONTEXT_TOOLS.map(([name, params]) => [scenario, name, params, code]);
   const ROWS: Row[] = [
-    ...everyContextTool('no .env', 'no-env'),
-    ...everyContextTool('no DATABASE_ID', 'missing-credentials'),
+    ...everyContextTool('no binding', 'not-bound'),
+    ...everyContextTool('no database id', 'missing-credentials'),
     ...everyContextTool('signed out', 'signed-out'),
     ...everyContextTool('no backend', 'no-backend'),
     ...everyContextTool('backend settings throw', 'no-backend'),
@@ -268,19 +271,19 @@ describe('tool failures without a network', () => {
     ['no backend', 'provision_database', { database_name: 'myapp' }, 'no-backend'],
     ['backend settings throw', 'provision_database', { database_name: 'myapp' }, 'no-backend'],
     ['account throws', 'provision_database', { database_name: 'myapp' }, 'signed-out'],
-    ['no .env', 'update_field', { table_name: 'posts', field_name: 'title' }, 'invalid-input'],
-    ['no .env', 'add_relation', { source_table: 'posts', target_table: 'users' }, 'invalid-input'],
-    ['no .env', 'add_relation', { relation_type: 'many_to_many', source_table: 'posts', target_table: 'tags' }, 'invalid-input'],
-    ['no .env', 'create_entity_type', { name: '  ' }, 'invalid-input'],
-    ['no .env', 'create_api_key', { key_name: '   ' }, 'invalid-input'],
-    ['no .env', 'add_records', { table_name: 'posts', records: [] }, 'invalid-input'],
-    ['no .env', 'update_records', { table_name: 'posts', records: [] }, 'invalid-input'],
+    ['no binding', 'update_field', { table_name: 'posts', field_name: 'title' }, 'invalid-input'],
+    ['no binding', 'add_relation', { source_table: 'posts', target_table: 'users' }, 'invalid-input'],
+    ['no binding', 'add_relation', { relation_type: 'many_to_many', source_table: 'posts', target_table: 'tags' }, 'invalid-input'],
+    ['no binding', 'create_entity_type', { name: '  ' }, 'invalid-input'],
+    ['no binding', 'create_api_key', { key_name: '   ' }, 'invalid-input'],
+    ['no binding', 'add_records', { table_name: 'posts', records: [] }, 'invalid-input'],
+    ['no binding', 'update_records', { table_name: 'posts', records: [] }, 'invalid-input'],
   ];
 
   it.each(ROWS)('%s: %s %j fails with %s', async (scenario, name, params, code) => {
-    const { host, env } = SCENARIOS[scenario];
+    const { host, binding } = SCENARIOS[scenario];
     configureHost(host);
-    if (env) bound(env);
+    if (binding) writeBinding(cwd, binding);
 
     const tool = byName(name);
     const result = await tool.execute(tool.parameters.parse(params), { cwd });
@@ -292,7 +295,7 @@ describe('tool failures without a network', () => {
     expect(TOOL_FAILURE_CODES).toContain(result.failure.code);
     expectTextNamesNoTool(result.failure);
     // No database yet: the call that makes one, with its name left to choose.
-    if (code === 'no-env') expect(result.failure.calls).toEqual([suggests('provision_database', {}, ['database_name'])]);
+    if (code === 'not-bound') expect(result.failure.calls).toEqual([suggests('provision_database', {}, ['database_name'])]);
     expect(result.failure.message).not.toBe('');
     const text = result.content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
     expect(text).toContain(result.failure.message);

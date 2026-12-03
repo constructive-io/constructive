@@ -26,7 +26,7 @@ import { createAgenticServer } from 'agentic-server';
 const app = createAgenticServer({
   providerType: 'ollama',
   providerBaseUrl: 'http://localhost:11434',
-  defaultModel: 'llama3',
+  defaultModel: 'qwen2.5:0.5b',
   // Optional: record usage. Fire-and-forget; implementations must never throw.
   inferenceSink: { logInference: (entry) => myBackend.record(entry) },
 });
@@ -37,6 +37,8 @@ app.listen(3001, () => {
 ```
 
 ## Endpoints
+
+Ollama chat requests must set `model` unless the selected provider has a configured `defaultModel`.
 
 | Method | Path | Description |
 |--------|------|-------------|

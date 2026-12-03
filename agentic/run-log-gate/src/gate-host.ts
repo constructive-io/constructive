@@ -13,7 +13,7 @@
 // `notifyToolSkipped` returns void, so its write is queued and `drain()` —
 // awaited when the turn ends — rethrows the first failure rather than losing it.
 
-import { type ApprovalRequest, type GateHost, type PlanTarget, planTargetLines } from '@agentic-kit/harness';
+import { type ApprovalRequest, type GateHost, type PlanTarget, renderPlan } from '@agentic-kit/harness';
 
 import type { RunLogApprovalsOptions } from './approvals';
 import { runLogApprovals } from './approvals';
@@ -51,7 +51,7 @@ export interface RunLogGateHost extends GateHost {
 }
 
 /** The text a human sees: what the call acts on, where and as whom, then the harness's title and its message. */
-export const gatePrompt = (title: string, message: string, target: PlanTarget): string => [...planTargetLines(target), '', title, '', message].join('\n');
+export const gatePrompt = (title: string, message: string, target: PlanTarget): string => renderPlan({ title, message, target });
 
 /** Reason filed for a repeat of a declined call the gate skipped without asking. */
 export const SKIPPED_REASON = 'skipped: a repeat of a tool call the user already declined';

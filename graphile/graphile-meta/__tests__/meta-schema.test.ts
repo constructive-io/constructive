@@ -437,6 +437,8 @@ query MetaContract {
         entityTable
         source
       }
+      derivedFrom { kind name tableName schemaName }
+      companions { kind name tableName schemaName }
     }
   }
 }
@@ -535,7 +537,15 @@ const REQUIRED_META_QUERY_PATHS = [
   'scope.tier',
   'scope.keyColumn',
   'scope.entityTable',
-  'scope.source'
+  'scope.source',
+  'derivedFrom.kind',
+  'derivedFrom.name',
+  'derivedFrom.tableName',
+  'derivedFrom.schemaName',
+  'companions.kind',
+  'companions.name',
+  'companions.tableName',
+  'companions.schemaName'
 ];
 
 function collectSelectionPaths(selections: readonly SelectionNode[], prefix = ''): string[] {
@@ -2571,6 +2581,65 @@ describe('MetaSchemaPlugin', () => {
       const tables = callInitHook(build);
       const tagsField = tables[0].fields.find((f: any) => f.name === 'tags');
       expect(tagsField.enumValues).toBeNull();
+    });
+  });
+
+  describe('companion tables', () => {
+    const tagged = (name: string, derivedFrom: unknown) => ({
+      ...createMockCodec(name, { id: createMockAttribute('uuid') }),
+      extensions: { pg: { schemaName: 'app_public', name }, tags: { derivedFrom } }
+    });
+
+    it('links a companion to its source from the @derivedFrom tag', () => {
+      const build = createMockBuild({
+        post: { codec: createMockCodec('post', { id: createMockAttribute('uuid') }) },
+        post_history: {
+          codec: tagged('post_history', JSON.stringify({ kind: 'history', table: 'post', schema: 'app_public' }))
+        },
+        post_chunks: {
+          codec: tagged('post_chunks', { kind: 'embedding_chunks', table: 'post', schema: 'app_public' })
+        }
+      });
+      const tables = callInitHook(build);
+      const post = tables.find((t: any) => t.tableName === 'post');
+      const history = tables.find((t: any) => t.tableName === 'post_history');
+
+      expect(post.derivedFrom).toBeNull();
+      expect(history.derivedFrom).toEqual({
+        kind: 'history', name: post.name, tableName: 'post', schemaName: 'app_public'
+      });
+      expect(post.companions.map((c: any) => [c.kind, c.tableName])).toEqual([
+        ['history', 'post_history'],
+        ['embedding_chunks', 'post_chunks']
+      ]);
+      expect(history.companions).toEqual([]);
+    });
+
+    it('leaves out a link to a table the API does not expose', () => {
+      const build = createMockBuild({
+        post_history: {
+          codec: tagged('post_history', { kind: 'history', table: 'post', schema: 'app_private' })
+        }
+      });
+      expect(callInitHook(build)[0].derivedFrom).toBeNull();
+    });
+
+    it('keeps schema and table apart when they contain dots', () => {
+      const build = createMockBuild({
+        'post.history': { codec: createMockCodec('post.history', { id: createMockAttribute('uuid') }) },
+        history: {
+          codec: tagged('history', { kind: 'history', table: 'history', schema: 'app_public.post' })
+        }
+      });
+      const history = callInitHook(build).find((t: any) => t.tableName === 'history');
+      expect(history.derivedFrom).toBeNull();
+    });
+
+    it('rejects a malformed @derivedFrom tag', () => {
+      const build = createMockBuild({
+        post_history: { codec: tagged('post_history', 'post') }
+      });
+      expect(() => callInitHook(build)).toThrow(/@derivedFrom tag/);
     });
   });
 

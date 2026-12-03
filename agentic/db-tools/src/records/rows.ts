@@ -1,8 +1,8 @@
-// What add_records and update_records share: the app table a call names, read from the app API's `_meta` as the
-// person signed in to the app; each record's keys as the API's field names, with "@<table>[<index>]" as the id of a
-// sample row the host seeded; and one write per row, with what each row's answer was.
+// What the record tools share: the app tables, read from the app API's `_meta` as the person signed in to the app;
+// each record's keys as the API's field names, with "@<table>[<index>]" as the id of a sample row the host seeded;
+// and one write per row, with what each row's answer was.
 
-import { type HarnessToolResult, listed, nearestName, type ToolFailure } from '@agentic-kit/harness';
+import { type HarnessToolResult, listed, nearestName, plural, type ToolFailure } from '@agentic-kit/harness';
 import { toCamelCaseSingular } from '@constructive-io/graphql-query/generators';
 
 import type { ProjectContext } from '../context';
@@ -68,40 +68,39 @@ const WORDS = {
   },
 } as const;
 
-const UNAVAILABLE =
+export const UNAVAILABLE =
   "The app database is unavailable: the backend answered ACCESS_SUSPENDED, so it was deleted or is suspended. Retrying won't help until it is restored.";
 
-const isSuspended = (errors: readonly GraphQLError[]) => classifyBackendErrors(errors) === 'suspended';
+export const isSuspended = (errors: readonly GraphQLError[]) => classifyBackendErrors(errors) === 'suspended';
 
-export function recordsFailed(failure: ToolFailure, extra: Partial<RecordsDetails> = {}): HarnessToolResult<RecordsDetails> {
+type RecordsFlags = { success: boolean; message: string; needsAuth?: boolean; code?: 'database-unavailable' };
+
+export function recordsFailed<D extends RecordsFlags = RecordsDetails>(failure: ToolFailure, extra: Partial<NoInfer<D>> = {}): HarnessToolResult<D> {
   const flag = failure.code === 'app-signed-out' ? { needsAuth: true } : failure.code === 'database-unavailable' ? { code: failure.code } : {};
-  return failedResult<RecordsDetails>(failure, { success: false, message: failureText(failure), ...flag, ...extra });
+  return failedResult<D>(failure, { success: false, message: failureText(failure), ...flag, ...extra } as D);
 }
 
 export const invalid = (message: string): Result<never> => ({ kind: 'failed', failure: { code: 'invalid-input', message, calls: [DESCRIBE_SCHEMA] } });
 
-export type RecordsReady = {
+/** The app's tables as the person signed in to the app sees them, and the API to reach them. */
+export type AppReady = {
   context: ProjectContext;
   token: string;
   userId?: string;
+  email?: string;
   /** The app's own API, as the person signed in to the app. */
   adapter: ReturnType<typeof statusAdapter>;
   tables: RawMetaTable[];
+};
+
+export type RecordsReady = AppReady & {
   table: RawMetaTable;
   /** The records with each key as the API's field name. */
   records: Record<string, unknown>[];
 };
 
-/**
- * What a records call checks before it writes anything: rows to write, the project, its data endpoint, an app
- * sign-in, the table on the app's API, and every record's keys and seeded-row values.
- */
-export async function recordsReady(
-  verb: Verb,
-  params: { table_name: string; records: Record<string, unknown>[] },
-  cwd: string,
-): Promise<Result<RecordsReady>> {
-  if (params.records.length === 0) return { kind: 'failed', failure: { code: 'invalid-input', message: 'No records provided.' } };
+/** The project, its data endpoint, an app sign-in, and the tables of the app's API; `done` ends a suspended message. */
+export async function appReady(cwd: string, done: string): Promise<Result<AppReady>> {
   const ready = await projectReady(cwd);
   if (ready.kind === 'failed') return ready;
   if (!ready.value.dataEndpoint) {
@@ -109,8 +108,8 @@ export async function recordsReady(
       kind: 'failed',
       failure: {
         code: 'missing-credentials',
-        message: 'Cannot resolve the app data endpoint (DATABASE_NAME missing from .env).',
-        hint: "Add DATABASE_NAME with the database's name to .env, then retry.",
+        message: 'Cannot resolve the app data endpoint (the project binding names no database).',
+        hint: 'Bind this directory to its database again (the person approves it), then retry.',
       },
     };
   }
@@ -123,7 +122,7 @@ export async function recordsReady(
     const meta = await adapter.execute<MetaResponse>(META_QUERY);
     if (!meta.ok) {
       const failure = isSuspended(meta.errors)
-        ? { code: 'database-unavailable' as const, message: `${UNAVAILABLE} No rows were ${WORDS[verb].done.toLowerCase()}.` }
+        ? { code: 'database-unavailable' as const, message: `${UNAVAILABLE} No rows were ${done}.` }
         : failureFromErrors(meta.errors, 'Failed to read schema from the app database');
       return { kind: 'failed', failure };
     }
@@ -131,7 +130,22 @@ export async function recordsReady(
   } catch (err) {
     return { kind: 'failed', failure: failureFromError(err, 'Failed to query the app database schema') };
   }
-  const table = findMetaTable(tables, params.table_name);
+  return { kind: 'ok', value: { context: ready.value, ...session.value, adapter, tables } };
+}
+
+/**
+ * What a records call checks before it writes anything: rows to write, the project, its data endpoint, an app
+ * sign-in, the table on the app's API, and every record's keys and seeded-row values.
+ */
+export async function recordsReady(
+  verb: Verb,
+  params: { table_name: string; records: Record<string, unknown>[] },
+  cwd: string,
+): Promise<Result<RecordsReady>> {
+  if (params.records.length === 0) return { kind: 'failed', failure: { code: 'invalid-input', message: 'No records provided.' } };
+  const ready = await appReady(cwd, WORDS[verb].done.toLowerCase());
+  if (ready.kind === 'failed') return ready;
+  const table = findMetaTable(ready.value.tables, params.table_name);
   if (!table) {
     return {
       kind: 'failed',
@@ -143,7 +157,8 @@ export async function recordsReady(
       },
     };
   }
-  const seeded = await seededIds(params.records, cwd);
+  const named = params.records.some((record) => Object.values(record).some(isRowRef));
+  const seeded = named ? await seededIds(cwd) : ({ kind: 'ok', value: new Map() } as const);
   if (seeded.kind === 'failed') return seeded;
   const records: Record<string, unknown>[] = [];
   for (const [index, record] of params.records.entries()) {
@@ -151,7 +166,7 @@ export async function recordsReady(
     if (row.kind === 'failed') return row;
     records.push(row.value);
   }
-  return { kind: 'ok', value: { context: ready.value, ...session.value, adapter, tables, table, records } };
+  return { kind: 'ok', value: { ...ready.value, table, records } };
 }
 
 export const fieldsOf = (table: RawMetaTable): RawField[] => (table.fields ?? []).filter((f): f is RawField => Boolean(f));
@@ -166,15 +181,16 @@ export function primaryKeyOf(table: RawMetaTable): RawField | undefined {
 
 const ROW_REF = /^@([a-z][a-z0-9_]*)\[(\d+)\]$/i;
 
-const tableKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+export const isRowRef = (value: unknown): value is string => typeof value === 'string' && ROW_REF.test(value);
 
-type SeededIds = ReadonlyMap<string, readonly (string | null)[]>;
+export const tableKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** The ids of the sample rows the host seeded, by `tableKey`, read only when a record names one. */
-async function seededIds(records: readonly Record<string, unknown>[], cwd: string): Promise<Result<SeededIds>> {
-  const named = records.some((record) => Object.values(record).some((value) => typeof value === 'string' && ROW_REF.test(value)));
+export type SeededIds = ReadonlyMap<string, readonly (string | null)[]>;
+
+/** The ids of the sample rows the host seeded, by `tableKey`; none on a host that seeds no rows. */
+export async function seededIds(cwd: string): Promise<Result<SeededIds>> {
   const host = getHost();
-  if (!named || !host.seededRows) return { kind: 'ok', value: new Map() };
+  if (!host.seededRows) return { kind: 'ok', value: new Map() };
   try {
     const rows = (await host.seededRows(cwd)) ?? {};
     return { kind: 'ok', value: new Map(Object.entries(rows).map(([table, ids]) => [tableKey(table), ids])) };
@@ -200,14 +216,8 @@ export function recordAsFields(
   clear: boolean,
 ): Result<Record<string, unknown>> {
   const fields = fieldsOf(table);
-  const names = new Set(fields.flatMap((field) => [field.name, columnOf(field)]));
-  const unknown = Object.keys(record).find((key) => !names.has(key));
-  if (unknown !== undefined) {
-    const columns = fields.map(columnOf);
-    const nearest = nearestName(unknown, columns);
-    const next = nearest ? `use "${nearest}".` : `its columns are ${listed(columns.map((c) => `"${c}"`))}.`;
-    return invalid(`Row ${index} names "${unknown}", which is not a column of ${tableName}: ${next}`);
-  }
+  const unknown = notAColumn(table, tableName, Object.keys(record));
+  if (unknown) return invalid(`Row ${index} names ${unknown}`);
   const row: Record<string, unknown> = {};
   for (const field of fields) {
     const given = [field.name, columnOf(field)].filter((key) => Object.hasOwn(record, key)).map((key) => record[key]);
@@ -217,17 +227,34 @@ export function recordAsFields(
       if (clear) row[field.name] = null;
       continue;
     }
-    const ref = typeof value === 'string' ? value.match(ROW_REF) : null;
-    if (!ref) {
-      row[field.name] = value;
-      continue;
-    }
-    const id = seeded.get(tableKey(ref[1]))?.[Number(ref[2])];
-    if (!id) return invalid(`Row ${index} names "${value}", but no sample row was seeded there: use the row's id.`);
+    const id = seededValue(value, seeded);
+    if (id === undefined) return invalid(`Row ${index} names "${value}", but no sample row was seeded there: use the row's id.`);
     row[field.name] = id;
   }
   return { kind: 'ok', value: row };
 }
+
+/** The value, or the id of the seeded row a "@<table>[<index>]" value names: undefined when none was seeded there. */
+export function seededValue(value: unknown, seeded: SeededIds): unknown {
+  const ref = typeof value === 'string' ? value.match(ROW_REF) : null;
+  return ref ? seeded.get(tableKey(ref[1]))?.[Number(ref[2])] ?? undefined : value;
+}
+
+/** The first key that names no column (or field) of the table, with the column to use instead, as the end of a sentence. */
+export function notAColumn(table: RawMetaTable, tableName: string, keys: readonly string[]): string | undefined {
+  const fields = fieldsOf(table);
+  const names = new Set(fields.flatMap((field) => [field.name, columnOf(field)]));
+  const unknown = keys.find((key) => !names.has(key));
+  if (unknown === undefined) return undefined;
+  const columns = fields.map(columnOf);
+  const nearest = nearestName(unknown, columns);
+  const next = nearest ? `use "${nearest}".` : `its columns are ${listed(columns.map((c) => `"${c}"`))}.`;
+  return `"${unknown}", which is not a column of ${tableName}: ${next}`;
+}
+
+/** The field a key names, by its field name or its column name. */
+export const fieldNamed = (table: RawMetaTable, key: string): RawField | undefined =>
+  fieldsOf(table).find((field) => field.name === key) ?? fieldsOf(table).find((field) => columnOf(field) === key);
 
 /** One write per input, in order, until the database is suspended, and the call's result from each row's answer. */
 export async function writeRecords(
@@ -279,7 +306,7 @@ export async function writeRecords(
   const failed = (failure: ToolFailure) =>
     recordsFailed(failure, { ...(rows.length > 0 ? details : {}), ...(failedRows.length > 0 ? { failedRows } : {}) });
   if (suspended) {
-    const message = rows.length > 0 ? `${UNAVAILABLE} ${rows.length} row(s) were ${done} before it stopped.` : `${UNAVAILABLE} No rows were ${done}.`;
+    const message = rows.length > 0 ? `${UNAVAILABLE} ${plural(rows.length, 'row')} ${rows.length === 1 ? 'was' : 'were'} ${done} before it stopped.` : `${UNAVAILABLE} No rows were ${done}.`;
     return failed({ code: 'database-unavailable', message });
   }
   if (rows.length === 0) {
@@ -295,12 +322,14 @@ export async function writeRecords(
     });
   }
 
-  const message = `${words.done} ${rows.length} row(s) ${words.into} ${tableName}.${verb === 'insert' ? keysLine(rows, primaryKeyOf(rawTable)?.name) : ''}`;
+  const message = `${words.done} ${plural(rows.length, 'row')} ${words.into} ${tableName}.${verb === 'insert' ? keysLine(rows, primaryKeyOf(rawTable)?.name) : ''}`;
   return { content: [{ type: 'text', text: message }], details: { success: true, message, ...details } };
 }
 
 /** The line that gives the new rows' keys, so a later call can point another row at one. */
 function keysLine(rows: readonly Record<string, unknown>[], key: string | undefined): string {
   const keys = key ? rows.map((row) => row[key]).filter((value) => value !== undefined && value !== null) : [];
-  return keys.length ? `\nThe new rows' ${key} values, in insert order: ${keys.map((value) => JSON.stringify(value)).join(', ')}.` : '';
+  const values = keys.map((value) => JSON.stringify(value)).join(', ');
+  if (keys.length === 0) return '';
+  return keys.length === 1 ? `\nThe new row's ${key} value: ${values}.` : `\nThe new rows' ${key} values, in insert order: ${values}.`;
 }

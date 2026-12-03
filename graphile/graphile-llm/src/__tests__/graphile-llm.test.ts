@@ -16,7 +16,7 @@ import { createLlmModulePlugin } from '../../src/plugins/llm-module-plugin';
 import { createLlmRagPlugin } from '../../src/plugins/rag-plugin';
 import { createLlmTextMutationPlugin } from '../../src/plugins/text-mutation-plugin';
 import { createLlmTextSearchPlugin, embedTextInWhere } from '../../src/plugins/text-search-plugin';
-import type { EmbedderFunction } from '../../src/types';
+import type { EmbedderFunction, EmbeddingIntent } from '../../src/types';
 import {
   asTestRequest,
   ensureModel,
@@ -476,6 +476,29 @@ describe('Chat completion abstraction', () => {
       expect(typeof buildChatCompleterFromEnv()).toBe('function');
     });
 
+    it('sends the default Qwen chat model when CHAT_MODEL is unset', async () => {
+      process.env = { ...originalEnv };
+      delete process.env.CHAT_MODEL;
+      const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+        choices: [{ message: { content: 'Hello' } }]
+      })));
+      try {
+        const chat = buildChatCompleterFromEnv()!;
+        await asTestRequest(() => chat([{ role: 'user', content: 'Hi' }]));
+        expect(fetchMock).toHaveBeenCalledWith(
+          `${gateway.url}/v1/chat/completions`,
+          expect.objectContaining({
+            body: JSON.stringify({
+              model: 'qwen2.5:0.5b',
+              messages: [{ role: 'user', content: 'Hi' }]
+            })
+          })
+        );
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+
     it('returns null when neither a gateway nor a provider is configured', () => {
       process.env = { ...originalEnv };
       delete process.env.AGENTIC_SERVER_URL;
@@ -540,7 +563,7 @@ function makeTestSmartTagsPlugin(
 
 describe('RAG plugin schema enrichment', () => {
   const CHUNKS_MODEL = 'chunks-model';
-  const embedCalls: Array<{ text: string; model: string | undefined }> = [];
+  const embedCalls: Array<{ text: string; model: string | undefined; intent?: EmbeddingIntent }> = [];
   let db: PgTestClient;
   let teardown: () => Promise<void>;
   let query: QueryFn;
@@ -563,8 +586,8 @@ describe('RAG plugin schema enrichment', () => {
     });
 
     // Mock embedder that returns a fixed 3-dim vector with token count
-    const mockEmbedder = async (text: string, model?: string) => {
-      embedCalls.push({ text, model });
+    const mockEmbedder = async (text: string, model?: string, intent?: EmbeddingIntent) => {
+      embedCalls.push({ text, model, intent });
       return { embedding: [1, 0, 0], promptTokens: 5 };
     };
 
@@ -794,7 +817,7 @@ describe('RAG plugin schema enrichment', () => {
     `);
 
     expect(result.errors).toBeUndefined();
-    expect(embedCalls).toEqual([{ text: 'Which model embeds me?', model: CHUNKS_MODEL }]);
+    expect(embedCalls).toEqual([{ text: 'Which model embeds me?', model: CHUNKS_MODEL, intent: 'query' }]);
   });
 
   it('embedText executes and returns vector with dimensions', async () => {

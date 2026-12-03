@@ -7,7 +7,7 @@ export const AuthzPeerOwnership: NodeTypeDefinition = {
   slug: 'authz_peer_ownership',
   category: 'authz',
   display_name: 'Peer Ownership',
-  description: 'Peer visibility through shared entity membership. Authorizes access to user-owned rows when the owner and current user are both members of the same entity. Self-joins the SPRT table to find peers.',
+  description: 'Peer visibility through shared entity membership. Authorizes access to user-owned rows when the owner and current user are both members of the same entity.',
   parameter_schema: {
     type: 'object',
     properties: {

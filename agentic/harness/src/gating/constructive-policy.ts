@@ -7,11 +7,12 @@ import { buildConfirmPrompt } from './prompts';
 /**
  * What the precondition step resolved: why the call cannot run, or what it acts
  * on, for a call that creates or changes the access of a table, that access,
- * and what the plan must say that the input does not.
+ * what the plan must say that the input does not, and the card's preview when
+ * only the precondition can build it (the rows a delete removes).
  */
 export type GateReadiness =
   | { kind: 'blocked'; failure: ToolFailure }
-  | { kind: 'ready'; target: PlanTarget; access?: PlanTableAccess[]; notes?: string[] };
+  | { kind: 'ready'; target: PlanTarget; access?: PlanTableAccess[]; notes?: string[]; preview?: ConfirmPreview; input: Record<string, unknown> | undefined };
 
 /**
  * Host capabilities the Constructive database policy needs. These are
@@ -28,7 +29,8 @@ export type ConstructiveGateDeps = {
    * Why the call cannot run now, or what it acts on when it can. It must be
    * the check the tool itself makes before it changes anything (the same
    * project context, plane and sign-in), so the gate and the tool cannot
-   * disagree; the target it resolved goes into the plan.
+   * disagree; the target it resolved goes into the plan, and the input as the
+   * tool parses it goes into the decision.
    */
   precondition(
     toolName: string,
@@ -60,11 +62,16 @@ export function createConstructiveGatePolicy(deps: ConstructiveGateDeps): GatePo
     },
 
     resolvePrompt: async (event, cwd) => {
-      const input = event.input;
-      const ready = await deps.precondition(event.toolName, input, cwd);
+      const ready = await deps.precondition(event.toolName, event.input, cwd);
       if (ready.kind === 'blocked') return { kind: 'blocked', failure: ready.failure };
+      const { input } = ready;
 
-      const prompt = buildConfirmPrompt(event.toolName, input, { target: ready.target, access: ready.access, notes: ready.notes });
+      const prompt = buildConfirmPrompt(event.toolName, input, {
+        target: ready.target,
+        access: ready.access,
+        notes: ready.notes,
+        preview: ready.preview,
+      });
       if (event.toolName === 'create_template') {
         const blueprintName =
           typeof input?.blueprintName === 'string' ? input.blueprintName : undefined;
@@ -72,10 +79,10 @@ export function createConstructiveGatePolicy(deps: ConstructiveGateDeps): GatePo
         const preview = await deps.resolveTemplatePreview(cwd, blueprintName, displayName);
         if (preview) {
           const tables = preview.kind === 'template' ? templateTableLines(preview.tables).map((line) => `    ${line}`) : [];
-          return { kind: 'ask', prompt: { ...prompt, message: [prompt.message, ...tables].join('\n'), preview } };
+          return { kind: 'ask', prompt: { ...prompt, message: [prompt.message, ...tables].join('\n'), preview }, input };
         }
       }
-      return { kind: 'ask', prompt };
+      return { kind: 'ask', prompt, input };
     },
   };
 }

@@ -17,7 +17,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { buildIdentityHeaders, type MeteredIdentity, normalizeGatewayUrl } from '@agentic-kit/metering';
 
 import { getEnvVars, getLlmEnvOptions } from './env';
-import type { EmbedderConfig, EmbedderFunction, EmbeddingResult } from './types';
+import type { EmbedderConfig, EmbedderFunction } from './types';
 
 // ─── Per-request scope ──────────────────────────────────────────────────────
 
@@ -114,7 +114,7 @@ interface GatewayEmbeddingsResponse {
  * Create an embedder that calls the metered gateway's `/v1/embeddings`.
  *
  * The gateway owns the upstream (URL, credentials) and the record of the
- * call; this side sends the model, the text and the request's identity.
+ * call; this side sends the model, the text, optional intent and the request's identity.
  */
 export function createGatewayEmbedder(
   gatewayUrl: string,
@@ -125,12 +125,12 @@ export function createGatewayEmbedder(
 
   // A caller that names a model (a vector column that records its own) gets
   // that one; otherwise the database's, then the deployment's.
-  return async (text: string, named?: string): Promise<EmbeddingResult> => {
+  return async (text, named, intent) => {
     const model = named ?? llmConfigStore.getStore()?.embeddingModel ?? defaultModel;
     const response = await fetch(`${root}/v1/embeddings`, {
       method: 'POST',
       headers: gatewayHeaders(provider),
-      body: JSON.stringify({ model, input: text })
+      body: JSON.stringify({ model, input: text, intent })
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => '');

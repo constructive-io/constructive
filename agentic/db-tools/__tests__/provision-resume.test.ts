@@ -28,7 +28,9 @@ jest.mock('../src/db-probe', () => ({ probeDatabase: jest.fn() }));
 import type { RunCommand } from '../src/app-workspace';
 import { probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
+import type { ProjectFile } from '../src/project-file';
 import { createProvisionDatabaseTool } from '../src/tools/provision-database';
+import { writeBinding } from './fake-backend';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
 const API = 'http://api.localhost:3000/graphql';
@@ -45,19 +47,19 @@ const requested = (ticket: unknown) => ({ requestDatabase: { result: ticket } })
 const graphqlError = (message: string) =>
   Object.assign(new Error(`GraphQL Error: ${message}`), { errors: [{ message }] });
 
-const record = (fields: Partial<Record<'id' | 'name' | 'api' | 'user' | 'attempts', string>> = {}) =>
-  [
-    `PROVISION_TICKET_ID=${fields.id ?? 'a0000000-0000-4000-8000-000000000001'}`,
-    `PROVISION_TICKET_DATABASE_NAME=${fields.name ?? 'myapp'}`,
-    `PROVISION_TICKET_API_ENDPOINT=${fields.api ?? API}`,
-    `PROVISION_TICKET_USER_ID=${fields.user ?? 'b0000000-0000-4000-8000-000000000001'}`,
-    `PROVISION_TICKET_ATTEMPTS=${fields.attempts ?? '1'}`,
-  ].join('\n') + '\n';
+const record = (fields: Partial<{ id: string; name: string; api: string; user: string; attempts: number }> = {}) => ({
+  ticketId: fields.id ?? 'a0000000-0000-4000-8000-000000000001',
+  databaseName: fields.name ?? 'myapp',
+  apiEndpoint: fields.api ?? API,
+  userId: fields.user ?? 'b0000000-0000-4000-8000-000000000001',
+  attempts: fields.attempts ?? 1,
+});
 
 let cwd: string;
-const envFile = () => readFileSync(path.join(cwd, '.env'), 'utf8');
-const envLines = () => envFile().split('\n').filter(Boolean);
-const writeEnv = (content: string) => writeFileSync(path.join(cwd, '.env'), content);
+const bindingPath = () => path.join(cwd, '.constructive', 'project.json');
+const bindingText = () => (existsSync(bindingPath()) ? readFileSync(bindingPath(), 'utf8') : '');
+const binding = (): ProjectFile => (existsSync(bindingPath()) ? JSON.parse(bindingText()) : {});
+const writeProject = (file: ProjectFile) => writeBinding(cwd, file);
 
 // No packages/app, so the prewarm only tries a template clone, which this
 // runner refuses: nothing touches the network or the disk outside cwd.
@@ -98,7 +100,7 @@ describe('provision_database when the sign-in has ended', () => {
   });
 
   it('a recorded ticket whose read is refused is signed-out, and stays recorded', async () => {
-    writeEnv(`KEEP=me\n${record()}`);
+    writeProject({ agent: 'keep', pending: record() });
     mockFindTicket.mockRejectedValue(signedOutError('UNAUTHENTICATED'));
 
     const result = await provision('myapp');
@@ -106,13 +108,13 @@ describe('provision_database when the sign-in has ended', () => {
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(result.details).toMatchObject({ success: false, code: 'signed-out' });
     expect(result.details.message).toMatch(/a0000000-0000-4000-8000-000000000001/);
-    expect(envFile()).toMatch(/PROVISION_TICKET_ID=a0000000-0000-4000-8000-000000000001/);
+    expect(binding().pending?.ticketId).toBe('a0000000-0000-4000-8000-000000000001');
   });
 });
 
 describe('provision_database pending tickets', () => {
   it('records the ticket with its backend and account when it stops waiting, and changes nothing else', async () => {
-    writeEnv('KEEP=me\n');
+    writeProject({ agent: 'keep' });
     mockRequestDatabase.mockResolvedValue(requested(pending('a0000000-0000-4000-8000-000000000001')));
     mockFindTicket.mockResolvedValue(ticketRead(pending('a0000000-0000-4000-8000-000000000001')));
 
@@ -120,11 +122,11 @@ describe('provision_database pending tickets', () => {
 
     expect(result.details).toMatchObject({ success: false, pending: true, ticketId: 'a0000000-0000-4000-8000-000000000001' });
     expect(result.details.message).toMatch(/call again with the same name, "myapp"/);
-    expect(envLines()).toEqual(['KEEP=me', ...record().trim().split('\n')]);
+    expect(binding()).toEqual({ agent: 'keep', pending: record() });
   });
 
   it('resumes the recorded ticket for the same name, backend and account, and clears it once bound', async () => {
-    writeEnv(`KEEP=me\n${record()}`);
+    writeProject({ agent: 'keep', pending: record() });
     mockFindTicket.mockResolvedValue(ticketRead(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
 
     const result = await provision('myapp');
@@ -132,12 +134,11 @@ describe('provision_database pending tickets', () => {
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(mockFindTicket).toHaveBeenCalledWith('a0000000-0000-4000-8000-000000000001');
     expect(result.details).toMatchObject({ success: true, resumed: true, databaseId: 'd0000000-0000-4000-8000-000000000001' });
-    expect(envLines().slice(0, 2)).toEqual(['KEEP=me', 'DATABASE_ID=d0000000-0000-4000-8000-000000000001']);
-    expect(envFile()).not.toMatch(/PROVISION_TICKET/);
+    expect(binding()).toEqual({ agent: 'keep', backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'b0000000-0000-4000-8000-000000000001' } });
   });
 
   it('names a failed ticket, not its stored text, and clears the record', async () => {
-    writeEnv(`KEEP=me\n${record()}`);
+    writeProject({ agent: 'keep', pending: record() });
     mockFindTicket.mockResolvedValue(
       ticketRead({ ...pending('a0000000-0000-4000-8000-000000000001'), status: 'failed', errorMessage: 'provision job crashed' }),
     );
@@ -148,22 +149,22 @@ describe('provision_database pending tickets', () => {
     expect(result.details.success).toBe(false);
     expect(result.details.message).toMatch(/the backend's provisioning job failed \(ticket a0000000-0000-4000-8000-000000000001\)/);
     expect(result.details.message).not.toMatch(/provision job crashed/);
-    expect(envFile()).toBe('KEEP=me\n');
+    expect(binding()).toEqual({ agent: 'keep' });
   });
 
   it('keeps the record when the backend cannot be reached, rather than requesting again', async () => {
-    writeEnv(`KEEP=me\n${record()}`);
+    writeProject({ agent: 'keep', pending: record() });
     mockFindTicket.mockRejectedValue(new TypeError('fetch failed'));
 
     const result = await provision('myapp');
 
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(result.details).toMatchObject({ success: false, pending: true, ticketId: 'a0000000-0000-4000-8000-000000000001' });
-    expect(envLines()).toContain('PROVISION_TICKET_ATTEMPTS=2');
+    expect(binding().pending?.attempts).toBe(2);
   });
 
   it('clears the record and fails clearly when reading the ticket gets an answer that is an error', async () => {
-    writeEnv(`KEEP=me\n${record()}`);
+    writeProject({ agent: 'keep', pending: record() });
     mockFindTicket.mockRejectedValue(graphqlError('jwt expired'));
 
     const result = await provision('myapp');
@@ -171,14 +172,14 @@ describe('provision_database pending tickets', () => {
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(result.details.pending).toBeUndefined();
     expect(result.details.message).toMatch(/a0000000-0000-4000-8000-000000000001 could not be read: the backend answered with an error without a public code/);
-    expect(envFile()).toBe('KEEP=me\n');
+    expect(binding()).toEqual({ agent: 'keep' });
   });
 
   it.each([
     ['another backend', { api: 'http://api.example.test/graphql' }],
     ['another account', { user: 'b0000000-0000-4000-8000-000000000002' }],
   ])('never follows a ticket recorded for %s', async (_case, fields) => {
-    writeEnv(record(fields));
+    writeProject({ pending: record(fields) });
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000002')));
 
     const result = await provision('myapp');
@@ -190,7 +191,7 @@ describe('provision_database pending tickets', () => {
   });
 
   it('does not bind a database the signed-in account does not own', async () => {
-    writeEnv(`KEEP=me\n${record()}`);
+    writeProject({ agent: 'keep', pending: record() });
     mockFindTicket.mockResolvedValue(ticketRead(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
     mockProbe.mockResolvedValue({ status: 'found', databaseId: 'd0000000-0000-4000-8000-000000000001', ownerId: 'b0000000-0000-4000-8000-000000000002' });
 
@@ -198,38 +199,31 @@ describe('provision_database pending tickets', () => {
 
     expect(result.details.success).toBe(false);
     expect(result.details.message).toMatch(/isn't owned by the signed-in account, so it was not bound/);
-    expect(envFile()).toBe('KEEP=me\n');
+    expect(binding()).toEqual({ agent: 'keep' });
   });
 
-  it('writes into the .env as it is when the provision ends, keeping edits made meanwhile', async () => {
-    writeEnv('KEEP=me\n');
+  it('writes into the project file as it is when the provision ends, keeping edits made meanwhile', async () => {
+    writeProject({ agent: 'keep' });
     mockRequestDatabase.mockImplementation(async () => {
-      writeEnv('KEEP=me\nADDED_WHILE_WAITING=yes\n');
+      writeProject({ agent: 'added-while-waiting' });
       return requested(completed('a0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000002'));
     });
 
     await provision('myapp');
 
-    expect(envLines()).toEqual(expect.arrayContaining(['ADDED_WHILE_WAITING=yes', 'DATABASE_ID=d0000000-0000-4000-8000-000000000002']));
+    expect(binding()).toMatchObject({ agent: 'added-while-waiting', database: { id: 'd0000000-0000-4000-8000-000000000002' } });
   });
 
-  it('resumes a quoted and exported ticket without writing the account bearer', async () => {
-    writeEnv(
-      record()
-        .trim()
-        .split('\n')
-        .map((line) => `export ${line.replace('=', '="')}"`)
-        .join('\n') +
-        '\n',
-    );
+  it('resumes a recorded ticket without writing the account bearer', async () => {
+    writeProject({ pending: record() });
     mockFindTicket.mockResolvedValue(ticketRead(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: true, resumed: true });
-    expect(envLines()).toContain('DATABASE_ID=d0000000-0000-4000-8000-000000000001');
-    expect(envFile()).not.toMatch(/ACCESS_TOKEN|account-token|account-api-key/);
-    expect(envFile()).not.toMatch(/PROVISION_TICKET/);
+    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(bindingText()).not.toMatch(/account-token|account-api-key/);
+    expect(binding()).not.toHaveProperty('pending');
   });
 
   it('starts the install while the database is built, and a retry joins it instead of starting a second one', async () => {

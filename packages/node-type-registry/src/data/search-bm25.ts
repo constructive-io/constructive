@@ -21,13 +21,11 @@ export const SearchBm25: NodeTypeDefinition = {
       },
       k1: {
         type: 'number',
-        description: 'BM25 k1 parameter: term frequency saturation (typical: 1.2-2.0)',
-        default: null
+        description: 'BM25 k1 parameter: term frequency saturation (typical: 1.2-2.0)'
       },
       b: {
         type: 'number',
-        description: 'BM25 b parameter: document length normalization (0=none, 1=full, typical: 0.75)',
-        default: null
+        description: 'BM25 b parameter: document length normalization (0=none, 1=full, typical: 0.75)'
       },
       search_score_weight: {
         type: 'number',

@@ -60,7 +60,7 @@ export interface GateRequest {
  * in the desktop extraction (credentials, endpoints, confirm gate, project cwd).
  */
 export interface HarnessContext {
-  /** Project working directory (where `.constructive/` and `.env` live). */
+  /** Project working directory (where `.constructive/` lives). */
   cwd: string;
   endpoints: HarnessEndpoints;
   credentials: HarnessCredentials;

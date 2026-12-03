@@ -1,4 +1,5 @@
 import { failureText, type ToolFailure } from '../tools/tool';
+import { approvalId, recordApproval } from './approval';
 import type { ConstructiveGateDeps } from './constructive-policy';
 import { createConstructiveGatePolicy } from './constructive-policy';
 import { buildDeclineReason, createDeclineGuard } from './decline-guard';
@@ -19,29 +20,6 @@ import type { ConfirmPreview, PlanTarget } from './preview';
  * that cannot run yet also carries the tool's `failure`.
  */
 export type GateResult = { block: true; reason: string; failure?: ToolFailure } | undefined;
-
-const approvedTables = new Map<string, Extract<PlanTarget, { kind: 'database' }>>();
-
-/**
- * Remember the table a person approved for a call, so the tool acts only on that table (`takeApprovedTable`). Every
- * approval path calls it once the call is approved: this gate, and a host that asks through its own approval channel.
- */
-export function rememberApprovedTable(toolCallId: string, cwd: string, target: PlanTarget): void {
-  if (target.kind !== 'database' || !target.table) return;
-  const key = JSON.stringify([cwd, toolCallId]);
-  const approved = structuredClone(target);
-  approvedTables.set(key, approved);
-  setTimeout(() => {
-    if (approvedTables.get(key) === approved) approvedTables.delete(key);
-  }, 60_000).unref();
-}
-
-export function takeApprovedTable(toolCallId: string, cwd: string) {
-  const key = JSON.stringify([cwd, toolCallId]);
-  const target = approvedTables.get(key);
-  approvedTables.delete(key);
-  return target;
-}
 
 export type GateHost = {
   /** Whether a confirmation UI is available (headless hosts return false). */
@@ -101,7 +79,7 @@ export function createConfirmGate(options: ConfirmGateOptions): ConfirmGate {
       if (decision.kind === 'blocked') {
         return { block: true, reason: failureText(decision.failure), failure: decision.failure };
       }
-      const { prompt } = decision;
+      const { prompt, input: parsed } = decision;
 
       if (!host.hasUI) {
         return {
@@ -110,7 +88,8 @@ export function createConfirmGate(options: ConfirmGateOptions): ConfirmGate {
         };
       }
 
-      const target = structuredClone(prompt.target);
+      // The id of the plan as the person sees it, before the host can touch it.
+      const id = approvalId({ action: event.toolName, input: parsed, cwd, plan: prompt });
       const approved = await host.confirmTool(
         event.toolCallId,
         prompt.title,
@@ -122,7 +101,7 @@ export function createConfirmGate(options: ConfirmGateOptions): ConfirmGate {
         declineGuard.recordDecline(event.toolName, input);
         return { block: true, reason: buildDeclineReason(event.toolName) };
       }
-      rememberApprovedTable(event.toolCallId, cwd, target);
+      recordApproval(event.toolCallId, cwd, { id, gate: policy });
       // An approved mutation changes state, so earlier declines may no longer
       // describe the same effect (e.g. a create_template preview derives from
       // the blueprint, not the input) — let them re-prompt with fresh eyes.

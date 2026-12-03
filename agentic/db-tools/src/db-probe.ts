@@ -50,7 +50,7 @@ const document = (databaseId: string, fields: string) => `
 // rejected account credential, an error this probe doesn't know); recovery is
 // a retry or a sign-in, never a reprovision.
 //
-// The probe authenticates with the ACCOUNT bearer, not the project's .env key:
+// The probe authenticates with the ACCOUNT bearer, not an injected project key:
 // the platform api rejects per-database keys, and the singular `database(id:)`
 // field is gone from the current contract, so the lookup goes through the
 // `databases` collection filter.
@@ -137,7 +137,7 @@ export async function probeBoundDatabase(databaseId: string): Promise<DatabasePr
   if (backendRead.kind === 'failed') {
     return { status: 'unreachable', databaseId, cause: 'error', detail: failureText(backendRead.failure) };
   }
-  const accountRead = await readAccount(host);
+  const accountRead = await readAccount(host, backendRead.value);
   if (accountRead.kind === 'failed') {
     return { status: 'unreachable', databaseId, cause: 'auth', detail: failureText(accountRead.failure) };
   }

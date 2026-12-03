@@ -48,7 +48,7 @@ export const updateRecordsTool: HarnessTool<typeof UpdateRecordsZod, RecordsDeta
     "Set columns on rows that are already in the project's app database, each row named by its primary key. Use it to link rows, for example a key column of a row add_records made to a sample row seeded when the app was built.",
   promptSnippet: 'update_records: set columns on existing rows by primary key, such as linking rows. Gated.',
   parameters: UpdateRecordsZod,
-  effect: 'write',
+  effect: 'destructive',
   async execute(params: UpdateRecordsParams, ctx) {
     const ready = await updateRecordsReady(params, ctx.cwd);
     if (ready.kind === 'failed') return recordsFailed(ready.failure);

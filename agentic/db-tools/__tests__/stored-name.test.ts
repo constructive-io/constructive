@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -7,7 +7,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 import { constructiveDbTools } from '../src';
 import { configureHost } from '../src/host';
 import { storedName } from '../src/schema-resolve';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
 import recorded from './fixtures/stored-names-2026-11-25.json';
 
 describe('storedName', () => {
@@ -46,7 +46,7 @@ describe('the tools name what the backend stored', () => {
 
   beforeEach(async () => {
     cwd = mkdtempSync(path.join(os.tmpdir(), 'db-stored-names-'));
-    writeFileSync(path.join(cwd, '.env'), `DATABASE_ID=${DATABASE_ID}\nDATABASE_NAME=mydb\nOWNER_ID=b0000000-0000-4000-8000-00000000000e\n`);
+    writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb', ownerId: 'b0000000-0000-4000-8000-00000000000e' } });
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),

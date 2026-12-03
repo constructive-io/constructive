@@ -24,10 +24,13 @@ export type HostAccount = {
   agent?: PlanAgent;
   accessToken: string;
   apiKey?: string;
+  backend?: HostBackendConfig;
 };
 
 export type HostBackendConfig = {
   apiEndpoint?: string;
+  /** The auth plane, when the host knows it; without it, it is derived only from an `api.` host. */
+  authEndpoint?: string;
   modulesEndpoint?: string;
   agentEndpoint?: string;
   computeEndpoint?: string;
@@ -44,6 +47,7 @@ export function noBackendReason(hint?: string): string {
 export type ActiveDataToken = {
   token: string;
   userId?: string;
+  email?: string;
   expiresAt: number;
   origin?: string;
 };
@@ -64,6 +68,7 @@ export type PreviewToken = {
   accessToken: string;
   accessTokenExpiresAt?: string;
   userId?: string;
+  email?: string;
 };
 
 /**
@@ -104,8 +109,8 @@ export type StepUpRequest = {
 
 /**
  * The database a project is bound to, handed to the host before provisioning
- * writes it to the project's `.env`, so a host that keeps its own record of
- * the binding never ends up with a `.env` it doesn't know about.
+ * writes it to the project's `.constructive/project.json`, so a host that keeps
+ * its own record of the binding never ends up with a binding it doesn't know about.
  */
 export type ProjectBinding = {
   cwd: string;
@@ -136,8 +141,13 @@ export interface ToolsHost {
    * the desktop wording.
    */
   signInHint?: string;
-  /** Harvest an end-user token from the host's app preview, if it has one. */
-  previewToken?(): Promise<PreviewToken | null>;
+  /**
+   * The token of a user of the app of `database`, signed in to the app's own auth plane: harvested from the host's
+   * app preview, or one the host keeps for that database. Null when no one is signed in to that app.
+   */
+  previewToken?(database: { databaseId: string; databaseName: string }): Promise<PreviewToken | null>;
+  /** Host-specific instruction for signing in to the app, in place of the desktop wording, when a record tool finds no one. */
+  appSignInHint?: string;
   /** Treat tokens expiring within this window as already expired. Default 30s. */
   dataTokenSkewMs?: number;
   /**
@@ -192,14 +202,15 @@ export interface ToolsHost {
   prewarmApp?: boolean;
   /**
    * Save a binding in the host's own store. Provisioning calls it before
-   * writing `.env`, on a new binding and on a kept one (`skipped`). If it
-   * throws, `.env` is left alone, the provision ticket stays recorded, and
+   * writing the project file, on a new binding and on a kept one (`skipped`). If it
+   * throws, the binding is left alone, the provision ticket stays recorded, and
    * the call fails with `binding-not-saved`.
    */
   persistBinding?(binding: ProjectBinding): Promise<void>;
   /**
    * The ids of the sample rows the host seeded into the project's database, by table name, in seed order (null for
-   * a row that did not land). A record value "@<table>[<index>]" in add_records or update_records names one of them.
+   * a row that did not land). A value "@<table>[<index>]" in add_records, update_records or delete_records names one of them, and delete_records
+   * can delete every seeded row of a table that is still there.
    * A host that seeds no rows leaves it out, and such a value then fails.
    */
   seededRows?(cwd: string): Promise<Readonly<Record<string, readonly (string | null)[]>> | null>;
@@ -248,9 +259,14 @@ export function readBackendConfig(host: ToolsHost): Result<HostBackendConfig | n
 }
 
 /** The signed-in account, or `signed-out` when the host could not give it (it threw, or its promise rejected). */
-export async function readAccount(host: ToolsHost): Promise<Result<HostAccount | null | undefined>> {
+export async function readAccount(host: ToolsHost, backend?: HostBackendConfig | null): Promise<Result<HostAccount | null | undefined>> {
   try {
-    return { kind: 'ok', value: await host.account() };
+    const account = await host.account();
+    if (account?.backend && (!backend || (Object.keys(account.backend) as Array<keyof HostBackendConfig>)
+      .some((plane) => account.backend[plane] !== backend[plane]))) {
+      return { kind: 'failed', failure: { code: 'signed-out', message: 'The account and backend no longer match. Retry the command.' } };
+    }
+    return { kind: 'ok', value: account };
   } catch (err) {
     return {
       kind: 'failed',
