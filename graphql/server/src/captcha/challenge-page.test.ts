@@ -480,6 +480,26 @@ describe('the challenge page', () => {
       expect(reloads()).toBe(1);
     });
 
+    it.each([
+      ['undefined', undefined],
+      ['null', null]
+    ])('hides the prompt and shows Retry when turnstile.render returns %s', (_label, emptyWidget) => {
+      const broken = fakeTurnstile();
+      broken.render.mockReturnValue(emptyWidget);
+
+      const { navigatedTo, reloads, notice, prompt, retry } = runScript(script, broken);
+
+      expect(prompt.hidden).toBe(true);
+      expect(notice.hidden).toBe(false);
+      expect(notice.textContent).not.toBe('');
+      expect(retry.hidden).toBe(false);
+      expect(navigatedTo).toEqual([]);
+      expect(reloads()).toBe(0);
+
+      retry.click();
+      expect(reloads()).toBe(1);
+    });
+
     it('reloads the page when the user clicks Retry, and never by itself', () => {
       jest.useFakeTimers();
       try {

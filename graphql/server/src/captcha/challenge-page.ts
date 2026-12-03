@@ -103,6 +103,11 @@ const SCRIPT = `(() => {
       });
     } catch {
       showRetry();
+      return;
+    }
+    if (widget == null) {
+      showRetry();
+      return;
     }
   };
 
