@@ -488,6 +488,13 @@ class Server {
       await sampler.stop();
     });
     await attempt(async () => {
+      // A shutdown is draining: let its requests finish (within its grace
+      // period) before the caches and pools close under them.
+      const draining = this.requestDrain?.drained;
+      if (draining) {
+        await draining;
+        return;
+      }
       if (!this.httpServer?.listening) return;
       for (const socket of this.webSockets) socket.destroy();
       await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));

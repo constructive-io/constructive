@@ -3,6 +3,7 @@ import { EventEmitter, once } from 'events';
 import { graphileCache } from 'graphile-cache';
 import http from 'http';
 import type { AddressInfo } from 'net';
+import net from 'net';
 import { disableCloseOnSignal } from 'pg-cache';
 import { PassThrough } from 'stream';
 
@@ -136,6 +137,37 @@ describe('Server.close', () => {
     expect(order).toEqual(['server resources released', 'caches closed']);
     expect(closeCaches).toHaveBeenCalledTimes(1);
     expect(httpServer.listening).toBe(false);
+  });
+
+  it('waits for a drain in progress before it closes the caches', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+    const { port } = httpServer.address() as AddressInfo;
+    // A request still arriving keeps its connection busy, so the drain runs
+    // until its grace period ends.
+    const socket = net.connect(port, '127.0.0.1');
+    socket.on('error', () => {
+      // destroyed by the drain
+    });
+    await once(socket, 'connect');
+    socket.write('GET /healthz HTTP/1.1\r\nHost: localhost\r\n');
+    const requestDrain = (server as unknown as { requestDrain: { drain(graceMs: number): Promise<unknown> } })
+      .requestDrain;
+    const order: string[] = [];
+    const draining = requestDrain.drain(300).then(() => order.push('drained'));
+    jest.spyOn(Server, 'closeCaches').mockImplementation(async () => {
+      order.push('caches closed');
+    });
+
+    await server.close({ closeCaches: true });
+    await draining;
+
+    expect(order).toEqual(['drained', 'caches closed']);
+    socket.destroy();
   });
 
   it('finishes releasing the server and closes the caches when a step fails, then rethrows', async () => {

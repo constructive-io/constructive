@@ -40,10 +40,13 @@ const META_SCHEMAS = [
 ];
 const DELAY_MS = 1000;
 
-// The child loads the built package, as `cnc server` does.
+// The child loads the built package, as `cnc server` does. argv: the entry and
+// the server options; the shutdown timings come from the environment, as in a
+// deployment.
 const CHILD = `
-const { GraphQLServer } = require(process.env.SHUTDOWN_TEST_SERVER_ENTRY);
-GraphQLServer(JSON.parse(process.env.SHUTDOWN_TEST_SERVER_OPTIONS));
+const [entry, options] = process.argv.slice(1);
+const { GraphQLServer } = require(entry);
+GraphQLServer(JSON.parse(options));
 `;
 
 interface Reply {
@@ -180,11 +183,10 @@ describe('SIGTERM to the production server process', () => {
       },
       server: { host: '127.0.0.1', port }
     };
-    child = spawn(process.execPath, ['-e', CHILD], {
+    const entry = require.resolve('@constructive-io/graphql-server');
+    child = spawn(process.execPath, ['-e', CHILD, entry, JSON.stringify(options)], {
       env: {
         ...process.env,
-        SHUTDOWN_TEST_SERVER_ENTRY: require.resolve('@constructive-io/graphql-server'),
-        SHUTDOWN_TEST_SERVER_OPTIONS: JSON.stringify(options),
         GRAPHQL_SHUTDOWN_DELAY_MS: String(DELAY_MS),
         GRAPHQL_SHUTDOWN_GRACE_MS: '15000'
       },

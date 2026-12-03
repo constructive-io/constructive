@@ -37,6 +37,7 @@ export interface DrainResult {
  */
 export class RequestDrain {
   private draining = false;
+  private drainPromise: Promise<DrainResult> | null = null;
   private readonly active = new Set<ServerResponse>();
 
   /**
@@ -69,13 +70,23 @@ export class RequestDrain {
     return this.active.size;
   }
 
+  /** The drain in progress or finished, so other teardown can wait for it; null before `drain()`. */
+  get drained(): Promise<DrainResult> | null {
+    return this.drainPromise;
+  }
+
   /**
    * Stop accepting connections, close idle keep-alive connections and
    * WebSockets, and let in-flight requests finish within `graceMs`. Each of
    * those responses closes its connection. Whatever is still open after
-   * `graceMs` is destroyed.
+   * `graceMs` is destroyed. Later calls return the first drain.
    */
-  async drain(graceMs: number): Promise<DrainResult> {
+  drain(graceMs: number): Promise<DrainResult> {
+    if (!this.drainPromise) this.drainPromise = this.run(graceMs);
+    return this.drainPromise;
+  }
+
+  private async run(graceMs: number): Promise<DrainResult> {
     this.draining = true;
     for (const res of this.active) {
       if (!res.headersSent) res.setHeader('Connection', 'close');

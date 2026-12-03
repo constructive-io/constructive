@@ -10,6 +10,7 @@
 
 import { type ChildProcess, spawn } from 'child_process';
 import { once } from 'events';
+import fs from 'fs';
 import http from 'http';
 import net from 'net';
 import path from 'path';
@@ -19,9 +20,12 @@ jest.setTimeout(60000);
 const ENTRY = path.join(__dirname, '..', 'dist', 'index.js');
 const DELAY_MS = 500;
 
+// argv: the built entry and the explorer options; the shutdown timings come
+// from the environment, as in a deployment.
 const CHILD = `
-const { GraphQLExplorer } = require(process.env.SHUTDOWN_TEST_EXPLORER_ENTRY);
-GraphQLExplorer(JSON.parse(process.env.SHUTDOWN_TEST_EXPLORER_OPTIONS));
+const [entry, options] = process.argv.slice(1);
+const { GraphQLExplorer } = require(entry);
+GraphQLExplorer(JSON.parse(options));
 `;
 
 interface Reply {
@@ -55,6 +59,15 @@ describe('SIGTERM to the explorer process', () => {
   let child: ChildProcess | undefined;
   let output = '';
 
+  beforeAll(() => {
+    if (!fs.existsSync(ENTRY)) {
+      throw new Error(
+        `${ENTRY} is missing. This suite runs the built explorer in a child process: ` +
+          'run `pnpm --filter @constructive-io/graphql-explorer build` first.'
+      );
+    }
+  });
+
   afterAll(async () => {
     if (child && child.exitCode === null && child.signalCode === null) {
       const exited = once(child, 'exit');
@@ -65,11 +78,10 @@ describe('SIGTERM to the explorer process', () => {
 
   it('serves through the delay, then refuses new connections and exits 0', async () => {
     const port = await freePort();
-    child = spawn(process.execPath, ['-e', CHILD], {
+    const options = { server: { host: '127.0.0.1', port } };
+    child = spawn(process.execPath, ['-e', CHILD, ENTRY, JSON.stringify(options)], {
       env: {
         ...process.env,
-        SHUTDOWN_TEST_EXPLORER_ENTRY: ENTRY,
-        SHUTDOWN_TEST_EXPLORER_OPTIONS: JSON.stringify({ server: { host: '127.0.0.1', port } }),
         GRAPHQL_SHUTDOWN_DELAY_MS: String(DELAY_MS),
         GRAPHQL_SHUTDOWN_GRACE_MS: '2000'
       },

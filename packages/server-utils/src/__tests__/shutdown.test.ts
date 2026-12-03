@@ -110,6 +110,17 @@ describe('RequestDrain', () => {
     expect(Date.now() - endedAt).toBeLessThan(1000);
   });
 
+  it('hands later callers the first drain', async () => {
+    expect(drain.drained).toBeNull();
+
+    const first = drain.drain(1000);
+    const second = drain.drain(5);
+
+    expect(second).toBe(first);
+    expect(drain.drained).toBe(first);
+    await expect(first).resolves.toEqual({ abandoned: 0 });
+  });
+
   it('destroys connections still busy when the grace period ends', async () => {
     const stuck = get(port, '/wait/stuck', agent);
     await until(() => started.includes('stuck'));

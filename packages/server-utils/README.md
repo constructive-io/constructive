@@ -19,10 +19,12 @@
   WebSocket sockets, answers in-flight requests with `Connection: close`, and
   destroys whatever is still open after `graceMs`. `server.close()` alone keeps
   serving new requests on open keep-alive connections.
-- `stopOnSignals(target, { timings, cleanupMs })`: on SIGTERM (after
-  `timings.delayMs`) or SIGINT, calls `target.shutdown({ delayMs, graceMs })`
-  and exits 0; exits 1 when that fails, when it takes longer than delay + grace
-  + `cleanupMs`, or on a second signal. Install it once per process.
+- `stopOnSignals(target, { timings, cleanupMs })`: on SIGTERM or SIGINT, calls
+  `target.shutdown({ delayMs, graceMs })` at once (`delayMs` is 0 for SIGINT)
+  and exits 0 when it resolves; exits 1 when it rejects, when it takes longer
+  than delay + grace + `cleanupMs`, or on a second signal. The target does the
+  waiting: it keeps serving for `delayMs`, then drains for up to `graceMs` and
+  releases its resources. Install it once per process.
 - `refuseUpgrade(socket)`: answers a WebSocket upgrade with 503 while draining.
 
 The GraphQL server and the explorer use these with the `server.shutdown`
