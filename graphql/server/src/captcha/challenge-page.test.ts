@@ -17,6 +17,8 @@ const SITE_KEY = 'site-key-of-the-realm';
 const OTHER_SITE_KEY = 'site-key-of-another-widget';
 const TOKEN = 'a-token+with/chars=';
 const TURNSTILE_API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const RETRY_LINE = 'The check could not finish. Wait a moment, then try again.';
+const DONE_LINE = 'Check complete. You can close this window.';
 
 /**
  * The policy the plan names, directive for directive. It is written out here
@@ -484,6 +486,71 @@ describe('the challenge page', () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    // Cloudflare reports an expired token and an unsolved interactive challenge through these two callbacks.
+    const END_OF_CHALLENGE = [
+      ['the token expires (`expired-callback`)', 'expired-callback'],
+      ['an interactive challenge goes unsolved in time (`timeout-callback`)', 'timeout-callback']
+    ];
+    it.each(END_OF_CHALLENGE)('hides the prompt and shows Retry when %s, and nothing reloads or resets by itself', (_what, callback) => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, navigatedTo, notice, prompt, retry, reloads, widgetOptions } = runScript(script);
+
+        widgetOptions()[callback]();
+
+        expect(prompt.hidden).toBe(true);
+        expect(notice.hidden).toBe(false);
+        expect(notice.textContent).not.toBe('');
+        expect(notice.textContent).not.toBe(DONE_LINE);
+        expect(retry.hidden).toBe(false);
+        expect(navigatedTo).toEqual([]);
+        expect(turnstile.reset).not.toHaveBeenCalled();
+        expect(turnstile.remove).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(60_000);
+
+        expect(reloads()).toBe(0);
+        expect(turnstile.reset).not.toHaveBeenCalled();
+
+        retry.click();
+
+        expect(reloads()).toBe(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it.each(END_OF_CHALLENGE)('cancels the reset that an earlier widget error had scheduled when %s', (_what, callback) => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, notice, retry, widgetOptions } = runScript(script);
+
+        widgetOptions()['error-callback']('600010');
+        widgetOptions()[callback]();
+        jest.advanceTimersByTime(5000);
+
+        expect(turnstile.reset).not.toHaveBeenCalled();
+        expect(notice.textContent).toBe(RETRY_LINE);
+        expect(retry.hidden).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it.each(END_OF_CHALLENGE)('leaves the done line and the hidden Retry as they are when %s after a hand-off', (_what, callback) => {
+      const { turnstile, navigatedTo, notice, prompt, retry, widgetOptions } = runScript(script);
+
+      widgetOptions().callback(TOKEN);
+      widgetOptions()[callback]();
+
+      expect(notice.hidden).toBe(false);
+      expect(notice.textContent).toBe(DONE_LINE);
+      expect(prompt.hidden).toBe(true);
+      expect(retry.hidden).toBe(true);
+      expect(navigatedTo).toHaveLength(1);
+      expect(turnstile.reset).not.toHaveBeenCalled();
     });
 
     it('does not reset a widget it already removed when a retry succeeds before the pause ends', () => {

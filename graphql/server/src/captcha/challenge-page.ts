@@ -102,7 +102,10 @@ const SCRIPT = `(() => {
               showRetry();
             }
           }, RETRY_AFTER_ERROR_MS);
-        }
+        },
+        // After either callback the widget holds no token to hand off. The user starts another challenge with Retry.
+        'expired-callback': showRetry,
+        'timeout-callback': showRetry
       });
     } catch {
       showRetry();
