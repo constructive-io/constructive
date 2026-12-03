@@ -1,6 +1,7 @@
 import type { TurnstileRefusal } from '@constructive-io/captcha';
 import type { AuthSettings } from '@constructive-io/express-context';
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
+import { Logger } from '@pgpmjs/logger';
 import { createHash } from 'crypto';
 
 export type WidgetRefusal = 'site-key-missing' | 'site-key-foreign';
@@ -12,6 +13,37 @@ export type WidgetResolution =
 
 /** Why the server refused a token or a realm's widget. The client gets one code for all of them, `CAPTCHA_FAILED`. */
 export type CaptchaRefusal = TurnstileRefusal | WidgetRefusal;
+
+const log = new Logger('captcha');
+
+/** The sentence logged for each reason. */
+const REFUSAL: Record<CaptchaRefusal, { level: 'error' | 'warn'; message: string }> = {
+  token_missing: { level: 'warn', message: 'the token is blank or longer than Turnstile allows' },
+  'missing-secret': { level: 'error', message: 'enable_captcha is true but CAPTCHA_SECRET_KEY is not set' },
+  'site-key-missing': { level: 'error', message: 'enable_captcha is true but the realm has no captcha_site_key' },
+  'site-key-foreign': {
+    level: 'error',
+    message: "the realm's captcha_site_key is not the CAPTCHA_SITE_KEY this server verifies for"
+  },
+  unreachable: { level: 'error', message: 'could not reach the Turnstile siteverify service' },
+  malformed: { level: 'error', message: 'could not read the Turnstile siteverify answer' },
+  hostname: {
+    level: 'warn',
+    message: 'the token was solved on a host that is neither the host of this request nor under CAPTCHA_EXPECTED_HOSTNAMES'
+  },
+  'hostname-list': { level: 'error', message: 'CAPTCHA_EXPECTED_HOSTNAMES is not a list of valid hostnames' },
+  rejected: { level: 'warn', message: 'Turnstile rejected the token' }
+};
+
+/**
+ * `consequence` says what the server did about the refusal, because the gate
+ * and the challenge page refuse differently. The line starts with the reason,
+ * so one grep finds every refusal of a kind across servers.
+ */
+export const logRefusal = (reason: CaptchaRefusal, consequence: string, detail?: string): void => {
+  const { level, message } = REFUSAL[reason];
+  log[level](`[captcha] ${reason}: ${message}${detail ? `: ${detail}` : ''}; ${consequence}`);
+};
 
 const KEY_FINGERPRINT_LENGTH = 12;
 
