@@ -41,6 +41,7 @@ const metaSchemas = [
 
 const HOST = 'app.test.constructive.io';
 const USER_ID = 'bbbbbbbb-0000-4000-8000-000000000002';
+const THREAD_ID = 'eeeeeeee-0000-4000-8000-000000000001';
 const READ_ONLY = { Authorization: 'Bearer read-only-key' };
 const FULL_ACCESS = { Authorization: 'Bearer full-access-key' };
 
@@ -150,6 +151,17 @@ describe('a read_only credential', () => {
 
     expect(res.status).toBe(403);
     expect(await threads()).toBe(before);
+  });
+
+  // Without a user turn nothing is written before the model replies, so only
+  // the handler's own check keeps this from reaching inference.
+  it('cannot post a message through POST /v1/threads/:thread_id/messages, even without a user turn', async () => {
+    const res = await post(`/v1/threads/${THREAD_ID}/messages`, READ_ONLY, {
+      messages: [{ role: 'assistant', content: 'no user turn' }]
+    });
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'Forbidden' });
   });
 });
 
