@@ -72,6 +72,7 @@ export { createBillingClient } from './billing-client';
 export type { PgSettingsInput } from './pg-settings';
 export {
   buildPgSettings,
+  isReadOnlyCredential,
   READ_ONLY_ACCESS_LEVEL,
   readOnlyPgSettings,
   withoutReadOnly

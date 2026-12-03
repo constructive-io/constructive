@@ -20,6 +20,7 @@
 
 import { OllamaAdapter } from '@agentic-kit/ollama';
 import type { AgentChatConfig, AgentChatScope, BillingClient, LlmConfig } from '@constructive-io/express-context';
+import { isReadOnlyCredential } from '@constructive-io/express-context';
 import { getEnvOptions as getLlmEnvOptions } from '@constructive-io/llm-env';
 import { Logger } from '@pgpmjs/logger';
 import express, { Request, Response,Router } from 'express';
@@ -252,6 +253,14 @@ async function handleSendMessage(
   const ctx = req.constructive;
   if (!ctx?.userId) {
     res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+
+  // Posting a message writes it and the reply. Refuse a read_only credential
+  // here: a request without a user turn writes nothing before the reply, so the
+  // read-only transaction alone would stop it only after inference ran.
+  if (isReadOnlyCredential(ctx.token)) {
+    res.status(403).json({ error: 'Forbidden' });
     return;
   }
 

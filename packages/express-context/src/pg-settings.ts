@@ -15,6 +15,13 @@ import type { ApiStructure, ConstructiveAPIToken } from './types';
 /** The `access_level` of a credential that may only read. */
 export const READ_ONLY_ACCESS_LEVEL = 'read_only';
 
+/** Whether the request's credential may only read. */
+export function isReadOnlyCredential(
+  token: Pick<ConstructiveAPIToken, 'access_level'> | null | undefined
+): boolean {
+  return token?.access_level === READ_ONLY_ACCESS_LEVEL;
+}
+
 /**
  * The setting that makes a read_only credential's transaction read-only, or
  * nothing for any other credential.
@@ -27,7 +34,7 @@ export const READ_ONLY_ACCESS_LEVEL = 'read_only';
 export function readOnlyPgSettings(
   token: Pick<ConstructiveAPIToken, 'access_level'> | null | undefined
 ): Record<string, string> {
-  return token?.access_level === READ_ONLY_ACCESS_LEVEL ? { transaction_read_only: 'on' } : {};
+  return isReadOnlyCredential(token) ? { transaction_read_only: 'on' } : {};
 }
 
 /**

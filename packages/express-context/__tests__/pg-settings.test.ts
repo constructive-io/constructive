@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 
-import { buildPgSettings, readOnlyPgSettings, withoutReadOnly } from '../src/pg-settings';
+import { buildPgSettings, isReadOnlyCredential, readOnlyPgSettings, withoutReadOnly } from '../src/pg-settings';
 import type { ApiStructure, ConstructiveAPIToken } from '../src/types';
 
 const api: ApiStructure = {
@@ -127,6 +127,13 @@ describe('read_only credentials', () => {
 
     expect(buildPgSettings({ api, token, requestId: 'r1' })).not.toHaveProperty('transaction_read_only');
     expect(buildPgSettings({ api, token: null, requestId: 'r1' })).not.toHaveProperty('transaction_read_only');
+  });
+
+  it('isReadOnlyCredential is true only for read_only', () => {
+    expect(isReadOnlyCredential({ access_level: 'read_only' })).toBe(true);
+    expect(isReadOnlyCredential({ access_level: 'full_access' })).toBe(false);
+    expect(isReadOnlyCredential({})).toBe(false);
+    expect(isReadOnlyCredential(null)).toBe(false);
   });
 
   it('readOnlyPgSettings answers only for read_only', () => {
