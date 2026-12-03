@@ -132,11 +132,9 @@ const siteverifyAnswer = (success: boolean, hostname = DEFAULT_HOST): Promise<Re
 const REALM_WITH_SERVER_KEY: AuthSettings = { enableCaptcha: true, captchaSiteKey: SITE_KEY };
 
 /**
- * Runs one gated request through the plugin's `execute` hook.
- * `authSettings` is the realm's settings as routing hands them to the request.
- * Omitting it means a realm with the check on and the server's site key, so a
- * test that passes it can name an absent key as `undefined`, `null` or `''`.
- * `clientIp: null` is a request that carries no client IP.
+ * Without `authSettings` the realm has the check on and the server's site
+ * key. Passing it lets a test name an absent key. `clientIp: null` is a
+ * request that carries no client IP.
  */
 const gate = async (
   plugin: GraphileConfig.Plugin,

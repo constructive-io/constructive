@@ -31,10 +31,6 @@ export const CAPTCHA_PROTECTED_FIELDS: ReadonlySet<string> = new Set([
   'sendVerificationEmail'
 ]);
 
-/**
- * The sentence logged for each reason. The log line starts with the reason
- * itself, so one grep finds every refusal of a kind across servers.
- */
 const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn'; message: string }> = {
   token_missing: { level: 'warn', message: 'the token is blank or longer than Turnstile allows' },
   'missing-secret': { level: 'error', message: 'enable_captcha is true but CAPTCHA_SECRET_KEY is not set' },
@@ -53,6 +49,7 @@ const REFUSAL_LOG: Record<CaptchaRefusal, { level: 'error' | 'warn'; message: st
   rejected: { level: 'warn', message: 'Turnstile rejected the token' }
 };
 
+/** The line starts with the reason, so one grep finds every refusal of a kind across servers. */
 const logRefusal = (reason: CaptchaRefusal, detail?: string): void => {
   const { level, message } = REFUSAL_LOG[reason];
   log[level](`[captcha] ${reason}: ${message}${detail ? `: ${detail}` : ''}; refusing the request`);

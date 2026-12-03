@@ -23,9 +23,9 @@ const fingerprint = (key: string): string => createHash('sha256').update(key).di
  * from the widget whose site key is `settings.siteKey`. A realm that names
  * another site key is refused here, before its token is sent anywhere.
  *
- * A refusal names both keys by SHA-256 prefix only. The detail goes to the
- * server log, and a log line must never carry a key: a site key and a secret
- * key look alike there, and a realm admin types the realm's key.
+ * A refusal names both keys by SHA-256 prefix only, because the detail goes
+ * to the server log and a log line must never carry a key. A site key and a
+ * secret key look alike there, and a realm admin types the realm's key.
  */
 export const widgetOf = (
   authSettings: Pick<AuthSettings, 'captchaSiteKey'> | undefined,
