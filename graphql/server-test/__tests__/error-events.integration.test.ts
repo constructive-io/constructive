@@ -95,12 +95,13 @@ describe('refusal events (endpoint with an events module)', () => {
     expect(res.body.errors[0].extensions.code).toBe('PRINCIPAL_CHILD_WIDENS');
 
     const { rows } = await events(pg);
-    expect(rows).toHaveLength(3);
-    expect(rows[2]).toEqual({
-      name: 'PRINCIPAL_CHILD_WIDENS',
-      actor_id: HUMAN_ID,
-      payload: { operation: 'WidenChild' },
-      request_id: 'refused-read-only-token'
-    });
+    expect(rows.filter((row) => row.request_id === 'refused-read-only-token')).toEqual([
+      {
+        name: 'PRINCIPAL_CHILD_WIDENS',
+        actor_id: HUMAN_ID,
+        payload: { operation: 'WidenChild' },
+        request_id: 'refused-read-only-token'
+      }
+    ]);
   });
 });

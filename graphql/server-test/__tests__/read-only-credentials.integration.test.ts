@@ -18,6 +18,7 @@
  */
 
 import path from 'path';
+import type { PgTestClient } from 'pgsql-test/test-client';
 import type supertest from 'supertest';
 
 import { getConnections, seed } from '../src';
@@ -50,11 +51,12 @@ const CREATE_ANIMAL = `
 `;
 
 let request: supertest.Agent;
-let pg: any;
+let pg: PgTestClient;
+let db: PgTestClient;
 let teardown: () => Promise<void>;
 
 beforeAll(async () => {
-  ({ request, pg, teardown } = await getConnections(
+  ({ request, pg, db, teardown } = await getConnections(
     {
       schemas,
       authRole: 'anonymous',
@@ -76,11 +78,23 @@ beforeAll(async () => {
   ));
 });
 
+// The server writes through its own pool and commits, so these savepoints
+// isolate only the test clients; the counts below read committed rows.
+beforeEach(async () => {
+  await pg.beforeEach();
+  await db.beforeEach();
+});
+
+afterEach(async () => {
+  await db.afterEach();
+  await pg.afterEach();
+});
+
 afterAll(async () => {
   await teardown();
 });
 
-const graphql = (headers: Record<string, string>, query: string, variables?: Record<string, unknown>) =>
+const graphql =(headers: Record<string, string>, query: string, variables?: Record<string, unknown>) =>
   request.post('/graphql').set('Host', HOST).set(headers).send({ query, variables });
 
 const post = (url: string, headers: Record<string, string>, body: Record<string, unknown>) =>
