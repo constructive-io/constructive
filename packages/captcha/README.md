@@ -1,0 +1,71 @@
+# @constructive-io/captcha
+
+Verifies a Cloudflare Turnstile token on the server. It has no framework and
+no dependencies: it takes a token and a settings object, and returns a verdict.
+
+## Usage
+
+```ts
+import { verifyTurnstileToken } from '@constructive-io/captcha';
+
+const verdict = await verifyTurnstileToken(token, {
+  secretKey: process.env.CAPTCHA_SECRET_KEY,
+  siteKey,
+  expectedHostname: req.hostname,
+  expectedHostnames: ['launchql.dev'],
+  remoteip: req.clientIp
+});
+
+if (verdict.outcome === 'refused') {
+  log.warn(`[captcha] ${verdict.reason}: ${verdict.detail ?? ''}`);
+}
+```
+
+## Options
+
+| Option | Required | Meaning |
+|---|---|---|
+| `secretKey` | yes | The Turnstile secret key. Without it every token is refused as `missing-secret`. |
+| `siteKey` | no | The site key paired with the secret key. The three site keys Cloudflare publishes for testing skip the hostname check, because they work on any domain. |
+| `expectedHostname` | no | The host the token must have been solved on. An exact match, ignoring case. |
+| `expectedHostnames` | no | Hosts a token may have been solved on. An entry covers itself and its subdomains. |
+| `remoteip` | no | The address the request came from, sent to Cloudflare as `remoteip`. |
+| `signal` | no | An `AbortSignal` that ends the wait early. It is combined with the timeout. |
+| `timeoutMs` | no | How long to wait for the whole answer, headers and body. The default is 5000. |
+
+## Verdict
+
+Every call resolves. It never throws and never rejects.
+
+```ts
+type TurnstileVerdict =
+  | { outcome: 'accepted' }
+  | { outcome: 'refused'; reason: TurnstileRefusal; detail?: string };
+```
+
+| `reason` | When |
+|---|---|
+| `token_missing` | The token is blank, longer than 2048 characters, or not a string. Decided before any request. |
+| `missing-secret` | `secretKey` is blank. Decided before any request. |
+| `hostname-list` | `expectedHostnames` is not an array of valid hostnames. An empty array means no list rule. Decided before any request. |
+| `unreachable` | The request failed, timed out, was aborted, or Cloudflare answered a status other than 2xx. `detail` is `HTTP <status>` when there was one. |
+| `malformed` | The answer is not JSON, or has no boolean `success`. |
+| `rejected` | Cloudflare answered `success: false`. `detail` lists its `error-codes`, and any code Cloudflare does not document appears as `unknown`. |
+| `hostname` | The token was solved on a host that is neither `expectedHostname` nor at or under an entry of `expectedHostnames`. `detail` is the host. |
+
+## What a `detail` can hold
+
+A `detail` goes into a server log. It never holds the secret key or the token.
+It holds a Cloudflare error code, an HTTP status, or a hostname.
+
+## The hostname rule
+
+A token is accepted when its host equals `expectedHostname`, or equals or sits
+under an entry of `expectedHostnames`. With neither option set, any host is
+accepted. The rule is skipped for the site keys `1x00000000000000000000AA`,
+`2x00000000000000000000AB` and `3x00000000000000000000FF`.
+
+`expectedHostname` is the host the server received the request on. A server
+that routes by host has already matched it to a tenant. `expectedHostnames` is
+the list the operator pins, and it is the one to set on a server that does not
+route by host.
