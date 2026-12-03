@@ -7,7 +7,7 @@ import {
   ServerOptions,
   StorageCredentialOptions} from '@pgpmjs/types';
 import deepmerge from 'deepmerge';
-import { PgConfig } from 'pg-env';
+import { PgConfig, PgPoolConfig } from 'pg-env';
 
 import {
   apiDefaults,
@@ -38,8 +38,8 @@ export interface ConstructiveGraphQLOptions {
 export interface ConstructiveOptions extends PgpmOptions, ConstructiveGraphQLOptions {
   /** Test database configuration options */
   db?: Partial<PgTestConnectionOptions>;
-  /** PostgreSQL connection configuration */
-  pg?: Partial<PgConfig>;
+  /** PostgreSQL connection configuration, plus pool settings for pg-cache */
+  pg?: Partial<PgConfig> & { pool?: PgPoolConfig };
   /** PostGraphile/Graphile configuration */
   graphile?: GraphileOptions;
   /** HTTP server configuration */
