@@ -5,7 +5,6 @@ import {
   TURNSTILE_ERROR_CODES,
   TURNSTILE_MAX_TOKEN_LENGTH,
   TURNSTILE_SITEVERIFY_URL,
-  TURNSTILE_TEST_SITE_KEYS,
   verifyTurnstileToken
 } from '../src';
 
@@ -410,21 +409,58 @@ describe('verifyTurnstileToken', () => {
       });
     });
 
-    it.each([...TURNSTILE_TEST_SITE_KEYS])(
-      'skips hostname comparison for Cloudflare test site key %s',
-      async (siteKey) => {
-        responder = async () => jsonResponse({ success: true, hostname: 'example.com' });
+    describe('a testing key', () => {
+      const TESTING_KEY = { metadata: { result_with_testing_key: true } };
+
+      it('skips the hostname rule for an answer that reports one, and says so in the verdict', async () => {
+        responder = async () => jsonResponse({ success: true, hostname: 'example.com', ...TESTING_KEY });
 
         expect(
           await verifyTurnstileToken('good-token', {
             secretKey: SECRET,
-            siteKey,
             expectedHostname: 'auth.tenant.example',
             expectedHostnames: ['launchql.dev']
           })
-        ).toEqual({ outcome: 'accepted' });
-      }
-    );
+        ).toEqual({ outcome: 'accepted', testingKey: true });
+      });
+
+      it('still refuses an unsuccessful answer that reports one, and says so in the verdict', async () => {
+        responder = async () => jsonResponse({ success: false, 'error-codes': ['timeout-or-duplicate'], ...TESTING_KEY });
+
+        expect(await verifyTurnstileToken('good-token', { secretKey: SECRET, expectedHostname: 'auth.tenant.example' })).toEqual({
+          outcome: 'refused',
+          reason: 'rejected',
+          detail: 'timeout-or-duplicate',
+          testingKey: true
+        });
+      });
+
+      it('applies the hostname rule as usual to a token that reports none', async () => {
+        responder = async () => jsonResponse({ success: true, hostname: 'example.com', metadata: { result_with_testing_key: false } });
+
+        expect(await verifyTurnstileToken('good-token', { secretKey: SECRET, expectedHostname: 'auth.tenant.example' })).toEqual({
+          outcome: 'refused',
+          reason: 'hostname',
+          detail: 'example.com'
+        });
+      });
+
+      it.each([
+        ['the string "true"', 'true'],
+        ['the number 1', 1],
+        ['the string "1"', '1'],
+        ['an object', {}],
+        ['null', null]
+      ])('applies the hostname rule as usual when result_with_testing_key is %s', async (_label, value) => {
+        responder = async () => jsonResponse({ success: true, hostname: 'example.com', metadata: { result_with_testing_key: value } });
+
+        expect(await verifyTurnstileToken('good-token', { secretKey: SECRET, expectedHostname: 'auth.tenant.example' })).toEqual({
+          outcome: 'refused',
+          reason: 'hostname',
+          detail: 'example.com'
+        });
+      });
+    });
 
     it.each([
       ['single empty entry', ['']],
@@ -446,24 +482,12 @@ describe('verifyTurnstileToken', () => {
       ['non-array string', 'launchql.dev'],
       ['number', 5],
       ['object', { hostname: 'launchql.dev' }]
-    ])('refuses with hostname-list before any request when expectedHostnames has %s, even for a test site key', async (_label, badList) => {
+    ])('refuses with hostname-list before any request when expectedHostnames has %s', async (_label, badList) => {
       expect(
         await verifyTurnstileToken('good-token', {
           secretKey: SECRET,
-          siteKey: '1x00000000000000000000AA',
           expectedHostname: 'app.example.com',
           expectedHostnames: badList as unknown as string[]
-        })
-      ).toEqual({ outcome: 'refused', reason: 'hostname-list' });
-      expect(captured).toEqual([]);
-    });
-
-    it('refuses with hostname-list before any request for a production site key too', async () => {
-      expect(
-        await verifyTurnstileToken('good-token', {
-          secretKey: SECRET,
-          siteKey: '0x4AAAAAAAproduction-key',
-          expectedHostnames: ['launchql.dev', '']
         })
       ).toEqual({ outcome: 'refused', reason: 'hostname-list' });
       expect(captured).toEqual([]);
@@ -475,20 +499,6 @@ describe('verifyTurnstileToken', () => {
       expect(
         await verifyTurnstileToken('good-token', { secretKey: SECRET, expectedHostnames: ['launchql.dev'] })
       ).toEqual({ outcome: 'refused', reason: 'hostname' });
-    });
-
-    it('does not exempt a key that merely resembles a test site key', async () => {
-      responder = async () => jsonResponse({ success: true, hostname: 'example.com' });
-
-      for (const siteKey of ['1x00000000000000000000aa', '1x00000000000000000000AAA', 'x1x00000000000000000000AA']) {
-        expect(
-          await verifyTurnstileToken('good-token', {
-            secretKey: SECRET,
-            siteKey,
-            expectedHostname: 'app.example.com'
-          })
-        ).toEqual({ outcome: 'refused', reason: 'hostname', detail: 'example.com' });
-      }
     });
   });
 });

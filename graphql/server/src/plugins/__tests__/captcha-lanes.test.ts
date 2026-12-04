@@ -410,7 +410,53 @@ describe('the captcha gate', () => {
       }
     });
 
-    it('skips hostname comparison when the realm uses a Cloudflare test site key', async () => {
+    const testingKeyAnswer = (success: boolean): Promise<Response> =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            success
+              ? { success: true, hostname: 'example.com', metadata: { result_with_testing_key: true } }
+              : { success: false, 'error-codes': ['timeout-or-duplicate'], metadata: { result_with_testing_key: true } }
+          ),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      );
+    const FOREIGN_HOST = 'tenant-42.app.constructive.io';
+
+    it('lets a token from any host through, and warns on each call, when Cloudflare reports a testing key', async () => {
+      siteverify = async () => testingKeyAnswer(true);
+      const logs = captureLogs();
+
+      try {
+        expect(await gate(expectingLaunchql, { token: 'good-token', hostname: FOREIGN_HOST })).toEqual({ codes: [], ran: true });
+        expect(await gate(expectingLaunchql, { token: 'good-token', hostname: FOREIGN_HOST })).toEqual({ codes: [], ran: true });
+
+        expect(logs.warn).toHaveBeenCalledTimes(2);
+        expect(logs.warn.mock.calls.map((call) => String(call[0]))).toEqual([
+          expect.stringContaining('testing key'),
+          expect.stringContaining('testing key')
+        ]);
+        expect(String(logs.warn.mock.calls[0][0])).toContain('does not check for bots');
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('still refuses a token Cloudflare does not accept when it reports a testing key, and warns', async () => {
+      siteverify = async () => testingKeyAnswer(false);
+      const logs = captureLogs();
+
+      try {
+        expect(await gate(expectingLaunchql, { token: 'good-token', hostname: FOREIGN_HOST })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(logs.warn).toHaveBeenCalledTimes(2);
+        expect(String(logs.warn.mock.calls[0][0])).toContain('testing key');
+        expect(String(logs.warn.mock.calls[1][0])).toContain('rejected');
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('applies the hostname rule when the answer reports no testing key, whatever the site key setting', async () => {
       const testKey = '1x00000000000000000000AA';
       const plugin = await gateBuiltFor({
         captcha: { secretKey: SECRET, siteKey: testKey, expectedHostnames: ['launchql.dev'] }
@@ -419,7 +465,19 @@ describe('the captcha gate', () => {
 
       expect(
         await gate(plugin, { token: 'good-token', authSettings: { enableCaptcha: true, captchaSiteKey: testKey } })
-      ).toEqual({ codes: [], ran: true });
+      ).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+    });
+
+    it('does not warn about a testing key when Cloudflare reports none', async () => {
+      siteverify = async () => siteverifyAnswer(true, 'app.launchql.dev');
+      const logs = captureLogs();
+
+      try {
+        expect(await gate(expectingLaunchql, { token: 'good-token' })).toEqual({ codes: [], ran: true });
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
     });
 
     it('refuses a token the verifier rejects', async () => {

@@ -79,19 +79,20 @@ describe('the captcha settings warning at server start', () => {
     expect(warnings[0]).toContain(missing);
   });
 
-  it.each([...TURNSTILE_TEST_SITE_KEYS])('warns once that the hostname rule is skipped when the site key is the test key %s', (siteKey) => {
+  it.each([...TURNSTILE_TEST_SITE_KEYS])('warns once that the site key %s is one Cloudflare publishes for testing', (siteKey) => {
     const warnings = captchaStartupWarnings({ secretKey: 'a-secret', siteKey });
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('CAPTCHA_SITE_KEY');
     expect(warnings[0]).toContain('testing');
-    expect(warnings[0]).toContain('hostname rule is skipped');
+    expect(warnings[0]).toContain('does not check for bots');
+    expect(warnings[0]).not.toContain('hostname rule');
   });
 
   it('warns for a test site key with surrounding whitespace', () => {
     const warnings = captchaStartupWarnings({ secretKey: 'a-secret', siteKey: '  1x00000000000000000000AA  ' });
 
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('hostname rule is skipped');
+    expect(warnings[0]).toContain('testing');
   });
 });
