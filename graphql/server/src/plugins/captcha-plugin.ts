@@ -128,9 +128,14 @@ export const createCaptchaPlugin = (settings?: CaptchaOptions): GraphileConfig.P
               secretKey: settings?.secretKey,
               expectedHostname: routedHostOf(req),
               expectedHostnames: settings?.expectedHostnames,
-              siteKey: widget.siteKey,
               remoteip: req.clientIp
             });
+            // A testing secret accepts any token. One line per answer keeps that visible in a busy log.
+            if (verdict.testingKey) {
+              log.warn(
+                '[captcha] testing-key: CAPTCHA_SECRET_KEY is a Turnstile testing key. It does not check for bots, and the hostname rule is skipped for its tokens.'
+              );
+            }
             if (verdict.outcome === 'refused') {
               logRefusal(verdict.reason, 'refusing the request', verdict.detail);
               return refuse(errors.CAPTCHA_FAILED());

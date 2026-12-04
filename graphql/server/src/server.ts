@@ -163,7 +163,7 @@ class Server {
     if (TURNSTILE_TEST_SITE_KEYS.has(effectiveOpts.captcha?.siteKey?.trim() ?? '')) {
       log.warn(
         '[captcha] CAPTCHA_SITE_KEY is a site key Cloudflare publishes for testing. ' +
-          'It does not check for bots, and the hostname rule is skipped for it.'
+          'It does not check for bots.'
       );
     }
 
