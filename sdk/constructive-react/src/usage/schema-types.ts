@@ -15,6 +15,33 @@ import type {
   AppLimitDefault,
   AppLimitEvent,
   AppLimitWarning,
+  BillingBalance,
+  BillingCustomer,
+  BillingCustomerOverviewRecord,
+  BillingDispute,
+  BillingHealth,
+  BillingInvoice,
+  BillingOperation,
+  BillingPaymentsAfterEndRecord,
+  BillingPrice,
+  BillingProduct,
+  BillingProviderState,
+  BillingRefund,
+  BillingRevenueSummaryRecord,
+  BillingRevenueTrendRecord,
+  BillingSubscription,
+  BillingUsageSummary,
+  ComputeUsageLog,
+  ComputeUsageSummary,
+  CreditPack,
+  InferencePrice,
+  InferenceUsageLog,
+  InferenceUsageSummary,
+  Ledger,
+  Meter,
+  MeterCredit,
+  MeterDefault,
+  MeterSource,
   OrgLimit,
   OrgLimitAggregate,
   OrgLimitCap,
@@ -23,6 +50,31 @@ import type {
   OrgLimitDefault,
   OrgLimitEvent,
   OrgLimitWarning,
+  Plan,
+  PlanCap,
+  PlanLimit,
+  PlanMeterLimit,
+  PlanPricing,
+  PlanSubscription,
+  PlatformComputeUsageLog,
+  PlatformComputeUsageSummary,
+  PlatformDbQueryStatsUsageLog,
+  PlatformDbQueryStatsUsageSummary,
+  PlatformDbTableStatsUsageLog,
+  PlatformDbTableStatsUsageSummary,
+  PlatformInferencePrice,
+  PlatformInferenceUsageLog,
+  PlatformInferenceUsageSummary,
+  PlatformRefusalLog,
+  PlatformRefusalUsageSummary,
+  PlatformStorageUsageLog,
+  PlatformStorageUsageSummary,
+  PlatformTransferUsageLog,
+  PlatformTransferUsageSummary,
+  StorageUsageLog,
+  StorageUsageSummary,
+  TransferUsageLog,
+  TransferUsageSummary,
   BigFloatFilter,
   BigIntFilter,
   BitStringFilter,
@@ -217,6 +269,685 @@ export type AppLimitWarningOrderBy =
   | 'THRESHOLD_VALUE_DESC'
   | 'WARNING_TYPE_ASC'
   | 'WARNING_TYPE_DESC';
+/** Methods to use when ordering `BillingBalance`. */
+export type BillingBalanceOrderBy =
+  | 'CURRENT_USAGE_ASC'
+  | 'CURRENT_USAGE_DESC'
+  | 'EFFECTIVE_LIMIT_ASC'
+  | 'EFFECTIVE_LIMIT_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'NEXT_EXPIRES_AT_ASC'
+  | 'NEXT_EXPIRES_AT_DESC'
+  | 'PERIOD_CREDITS_ASC'
+  | 'PERIOD_CREDITS_DESC'
+  | 'PERIOD_START_ASC'
+  | 'PERIOD_START_DESC'
+  | 'PLAN_LIMIT_ASC'
+  | 'PLAN_LIMIT_DESC'
+  | 'PURCHASED_CREDITS_ASC'
+  | 'PURCHASED_CREDITS_DESC'
+  | 'ROLLOVER_CREDITS_ASC'
+  | 'ROLLOVER_CREDITS_DESC';
+/** Methods to use when ordering `BillingCustomer`. */
+export type BillingCustomerOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'EXTERNAL_CUSTOMER_ID_ASC'
+  | 'EXTERNAL_CUSTOMER_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `BillingDispute`. */
+export type BillingDisputeOrderBy =
+  | 'AMOUNT_ASC'
+  | 'AMOUNT_DESC'
+  | 'CLOSED_AT_ASC'
+  | 'CLOSED_AT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREDITS_REVERSED_ASC'
+  | 'CREDITS_REVERSED_DESC'
+  | 'CREDIT_AMOUNT_ASC'
+  | 'CREDIT_AMOUNT_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'EVIDENCE_DUE_BY_ASC'
+  | 'EVIDENCE_DUE_BY_DESC'
+  | 'EXTERNAL_CHARGE_ID_ASC'
+  | 'EXTERNAL_CHARGE_ID_DESC'
+  | 'EXTERNAL_DISPUTE_ID_ASC'
+  | 'EXTERNAL_DISPUTE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'OPENED_AT_ASC'
+  | 'OPENED_AT_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'REASON_ASC'
+  | 'REASON_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `BillingHealth`. */
+export type BillingHealthOrderBy =
+  | 'CHECKED_AT_ASC'
+  | 'CHECKED_AT_DESC'
+  | 'CHECKS_ASC'
+  | 'CHECKS_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'NEXT_STEP_ASC'
+  | 'NEXT_STEP_DESC'
+  | 'READY_ASC'
+  | 'READY_DESC';
+/** Methods to use when ordering `BillingInvoice`. */
+export type BillingInvoiceOrderBy =
+  | 'AMOUNT_DUE_ASC'
+  | 'AMOUNT_DUE_DESC'
+  | 'AMOUNT_PAID_ASC'
+  | 'AMOUNT_PAID_DESC'
+  | 'BILLING_REASON_ASC'
+  | 'BILLING_REASON_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'EXTERNAL_CUSTOMER_ID_ASC'
+  | 'EXTERNAL_CUSTOMER_ID_DESC'
+  | 'EXTERNAL_INVOICE_ID_ASC'
+  | 'EXTERNAL_INVOICE_ID_DESC'
+  | 'EXTERNAL_SUBSCRIPTION_ID_ASC'
+  | 'EXTERNAL_SUBSCRIPTION_ID_DESC'
+  | 'HOSTED_INVOICE_URL_ASC'
+  | 'HOSTED_INVOICE_URL_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INVOICE_PDF_ASC'
+  | 'INVOICE_PDF_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'PAID_AT_ASC'
+  | 'PAID_AT_DESC'
+  | 'PERIOD_END_ASC'
+  | 'PERIOD_END_DESC'
+  | 'PERIOD_START_ASC'
+  | 'PERIOD_START_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'VOIDED_AT_ASC'
+  | 'VOIDED_AT_DESC';
+/** Methods to use when ordering `BillingOperation`. */
+export type BillingOperationOrderBy =
+  | 'ACTION_ASC'
+  | 'ACTION_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'DEADLINE_AT_ASC'
+  | 'DEADLINE_AT_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ERROR_CODE_ASC'
+  | 'ERROR_CODE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PROVIDER_REFERENCE_ASC'
+  | 'PROVIDER_REFERENCE_DESC'
+  | 'RETRYABLE_ASC'
+  | 'RETRYABLE_DESC'
+  | 'STATE_ASC'
+  | 'STATE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `BillingPrice`. */
+export type BillingPriceOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'EXTERNAL_PRICE_ID_ASC'
+  | 'EXTERNAL_PRICE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC';
+/** Methods to use when ordering `BillingProduct`. */
+export type BillingProductOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'EXTERNAL_PRODUCT_ID_ASC'
+  | 'EXTERNAL_PRODUCT_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC';
+/** Methods to use when ordering `BillingProviderState`. */
+export type BillingProviderStateOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'EXTERNAL_SUBSCRIPTION_ID_ASC'
+  | 'EXTERNAL_SUBSCRIPTION_ID_DESC'
+  | 'GRACE_DEADLINE_AT_ASC'
+  | 'GRACE_DEADLINE_AT_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LAST_CHECKED_AT_ASC'
+  | 'LAST_CHECKED_AT_DESC'
+  | 'LAST_PROVIDER_EVENT_AT_ASC'
+  | 'LAST_PROVIDER_EVENT_AT_DESC'
+  | 'LIFECYCLE_ASC'
+  | 'LIFECYCLE_DESC'
+  | 'NATURAL'
+  | 'PAST_DUE_SINCE_ASC'
+  | 'PAST_DUE_SINCE_DESC'
+  | 'PROVIDER_STATUS_ASC'
+  | 'PROVIDER_STATUS_DESC'
+  | 'REVIEW_REASON_ASC'
+  | 'REVIEW_REASON_DESC'
+  | 'SCHEDULED_EFFECTIVE_AT_ASC'
+  | 'SCHEDULED_EFFECTIVE_AT_DESC'
+  | 'SCHEDULED_PLAN_PRICING_ID_ASC'
+  | 'SCHEDULED_PLAN_PRICING_ID_DESC'
+  | 'SCHEDULED_STATE_ASC'
+  | 'SCHEDULED_STATE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `BillingRefund`. */
+export type BillingRefundOrderBy =
+  | 'AMOUNT_ASC'
+  | 'AMOUNT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREDIT_AMOUNT_ASC'
+  | 'CREDIT_AMOUNT_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'EXTERNAL_CHARGE_ID_ASC'
+  | 'EXTERNAL_CHARGE_ID_DESC'
+  | 'EXTERNAL_REFUND_ID_ASC'
+  | 'EXTERNAL_REFUND_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'REASON_ASC'
+  | 'REASON_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC';
+/** Methods to use when ordering `BillingSubscription`. */
+export type BillingSubscriptionOrderBy =
+  | 'CANCEL_AT_ASC'
+  | 'CANCEL_AT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CURRENT_PERIOD_END_ASC'
+  | 'CURRENT_PERIOD_END_DESC'
+  | 'CURRENT_PERIOD_START_ASC'
+  | 'CURRENT_PERIOD_START_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'EXTERNAL_SUBSCRIPTION_ID_ASC'
+  | 'EXTERNAL_SUBSCRIPTION_ID_DESC'
+  | 'EXTERNAL_SUBSCRIPTION_ITEM_ID_ASC'
+  | 'EXTERNAL_SUBSCRIPTION_ITEM_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `BillingUsageSummary`. */
+export type BillingUsageSummaryOrderBy =
+  | 'CREDITS_CONSUMED_ASC'
+  | 'CREDITS_CONSUMED_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'OVERAGE_UNITS_ASC'
+  | 'OVERAGE_UNITS_DESC'
+  | 'PERIOD_END_ASC'
+  | 'PERIOD_END_DESC'
+  | 'PERIOD_START_ASC'
+  | 'PERIOD_START_DESC'
+  | 'PLAN_LIMIT_ASC'
+  | 'PLAN_LIMIT_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'QUANTITY_USED_ASC'
+  | 'QUANTITY_USED_DESC';
+/** Methods to use when ordering `ComputeUsageLog`. */
+export type ComputeUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'COMPLETED_AT_ASC'
+  | 'COMPLETED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DURATION_MS_ASC'
+  | 'DURATION_MS_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ERROR_ASC'
+  | 'ERROR_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INVOCATION_ID_ASC'
+  | 'INVOCATION_ID_DESC'
+  | 'JOB_ID_ASC'
+  | 'JOB_ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NAMESPACE_ID_ASC'
+  | 'NAMESPACE_ID_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TASK_IDENTIFIER_ASC'
+  | 'TASK_IDENTIFIER_DESC';
+/** Methods to use when ordering `ComputeUsageSummary`. */
+export type ComputeUsageSummaryOrderBy =
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'FAILED_ASC'
+  | 'FAILED_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INVOCATION_CALLS_ASC'
+  | 'INVOCATION_CALLS_DESC'
+  | 'MAX_DURATION_MS_ASC'
+  | 'MAX_DURATION_MS_DESC'
+  | 'MIN_DURATION_MS_ASC'
+  | 'MIN_DURATION_MS_DESC'
+  | 'NAMESPACE_ID_ASC'
+  | 'NAMESPACE_ID_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SUCCESSFUL_ASC'
+  | 'SUCCESSFUL_DESC'
+  | 'TASK_IDENTIFIER_ASC'
+  | 'TASK_IDENTIFIER_DESC'
+  | 'TOTAL_CALLS_ASC'
+  | 'TOTAL_CALLS_DESC'
+  | 'TOTAL_DURATION_MS_ASC'
+  | 'TOTAL_DURATION_MS_DESC'
+  | 'TOTAL_STORAGE_BYTES_ASC'
+  | 'TOTAL_STORAGE_BYTES_DESC';
+/** Methods to use when ordering `CreditPack`. */
+export type CreditPackOrderBy =
+  | 'AMOUNT_ASC'
+  | 'AMOUNT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREDIT_TYPE_ASC'
+  | 'CREDIT_TYPE_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'DISPLAY_NAME_ASC'
+  | 'DISPLAY_NAME_DESC'
+  | 'EXPIRES_AFTER_ASC'
+  | 'EXPIRES_AFTER_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'METER_ID_ASC'
+  | 'METER_ID_DESC'
+  | 'NATURAL'
+  | 'PRICE_ASC'
+  | 'PRICE_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SLUG_ASC'
+  | 'SLUG_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `InferencePrice`. */
+export type InferencePriceOrderBy =
+  | 'CACHE_READ_PER_MILLION_ASC'
+  | 'CACHE_READ_PER_MILLION_DESC'
+  | 'CACHE_WRITE_PER_MILLION_ASC'
+  | 'CACHE_WRITE_PER_MILLION_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'EFFECTIVE_FROM_ASC'
+  | 'EFFECTIVE_FROM_DESC'
+  | 'EFFECTIVE_TO_ASC'
+  | 'EFFECTIVE_TO_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INPUT_PER_MILLION_ASC'
+  | 'INPUT_PER_MILLION_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NATURAL'
+  | 'OUTPUT_PER_MILLION_ASC'
+  | 'OUTPUT_PER_MILLION_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `InferenceUsageLog`. */
+export type InferenceUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ATTEMPT_ASC'
+  | 'ATTEMPT_DESC'
+  | 'CACHE_READ_TOKENS_ASC'
+  | 'CACHE_READ_TOKENS_DESC'
+  | 'CACHE_WRITE_TOKENS_ASC'
+  | 'CACHE_WRITE_TOKENS_DESC'
+  | 'CHUNKS_RETRIEVED_ASC'
+  | 'CHUNKS_RETRIEVED_DESC'
+  | 'COST_ASC'
+  | 'COST_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'EMBEDDING_LATENCY_MS_ASC'
+  | 'EMBEDDING_LATENCY_MS_DESC'
+  | 'EMBEDDING_MODEL_ASC'
+  | 'EMBEDDING_MODEL_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ERROR_TYPE_ASC'
+  | 'ERROR_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INPUT_TOKENS_ASC'
+  | 'INPUT_TOKENS_DESC'
+  | 'INVOCATION_ID_ASC'
+  | 'INVOCATION_ID_DESC'
+  | 'JOB_ID_ASC'
+  | 'JOB_ID_DESC'
+  | 'LATENCY_MS_ASC'
+  | 'LATENCY_MS_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NATURAL'
+  | 'OPERATION_ASC'
+  | 'OPERATION_DESC'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'OUTPUT_TOKENS_ASC'
+  | 'OUTPUT_TOKENS_DESC'
+  | 'PRICE_ID_ASC'
+  | 'PRICE_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'RAG_ENABLED_ASC'
+  | 'RAG_ENABLED_DESC'
+  | 'RAW_USAGE_ASC'
+  | 'RAW_USAGE_DESC'
+  | 'REQUEST_ID_ASC'
+  | 'REQUEST_ID_DESC'
+  | 'RUN_ID_ASC'
+  | 'RUN_ID_DESC'
+  | 'SERVICE_ASC'
+  | 'SERVICE_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TOTAL_TOKENS_ASC'
+  | 'TOTAL_TOKENS_DESC';
+/** Methods to use when ordering `InferenceUsageSummary`. */
+export type InferenceUsageSummaryOrderBy =
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NATURAL'
+  | 'OPERATION_ASC'
+  | 'OPERATION_DESC'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'REQUEST_COUNT_ASC'
+  | 'REQUEST_COUNT_DESC'
+  | 'SERVICE_ASC'
+  | 'SERVICE_DESC'
+  | 'TOTAL_LATENCY_MS_ASC'
+  | 'TOTAL_LATENCY_MS_DESC'
+  | 'TOTAL_TOKENS_ASC'
+  | 'TOTAL_TOKENS_DESC';
+/** Methods to use when ordering `Ledger`. */
+export type LedgerOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DELTA_ASC'
+  | 'DELTA_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ENTRY_TYPE_ASC'
+  | 'ENTRY_TYPE_DESC'
+  | 'IDEMPOTENCY_KEY_ASC'
+  | 'IDEMPOTENCY_KEY_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LEDGER_CLASS_ASC'
+  | 'LEDGER_CLASS_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SOURCE_ID_ASC'
+  | 'SOURCE_ID_DESC'
+  | 'SOURCE_TYPE_ASC'
+  | 'SOURCE_TYPE_DESC'
+  | 'USAGE_AFTER_ASC'
+  | 'USAGE_AFTER_DESC';
+/** Methods to use when ordering `MeterCredit`. */
+export type MeterCreditOrderBy =
+  | 'AMOUNT_ASC'
+  | 'AMOUNT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREDIT_TYPE_ASC'
+  | 'CREDIT_TYPE_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'EXPIRES_AT_ASC'
+  | 'EXPIRES_AT_DESC'
+  | 'EXTERNAL_EVENT_ID_ASC'
+  | 'EXTERNAL_EVENT_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LEDGER_ENTRY_TYPE_ASC'
+  | 'LEDGER_ENTRY_TYPE_DESC'
+  | 'METER_ID_ASC'
+  | 'METER_ID_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'REASON_ASC'
+  | 'REASON_DESC'
+  | 'REMAINING_ASC'
+  | 'REMAINING_DESC';
+/** Methods to use when ordering `MeterDefault`. */
+export type MeterDefaultOrderBy =
+  | 'CATEGORY_METER_ASC'
+  | 'CATEGORY_METER_DESC'
+  | 'CREDIT_COST_ASC'
+  | 'CREDIT_COST_DESC'
+  | 'DEFAULT_PLAN_LIMIT_ASC'
+  | 'DEFAULT_PLAN_LIMIT_DESC'
+  | 'DISPLAY_NAME_ASC'
+  | 'DISPLAY_NAME_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'METER_TYPE_ASC'
+  | 'METER_TYPE_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SLUG_ASC'
+  | 'SLUG_DESC'
+  | 'UNIT_ASC'
+  | 'UNIT_DESC';
+/** Methods to use when ordering `Meter`. */
+export type MeterOrderBy =
+  | 'CATEGORY_METER_ASC'
+  | 'CATEGORY_METER_DESC'
+  | 'CREDIT_COST_ASC'
+  | 'CREDIT_COST_DESC'
+  | 'DISPLAY_NAME_ASC'
+  | 'DISPLAY_NAME_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'METER_TYPE_ASC'
+  | 'METER_TYPE_DESC'
+  | 'NATURAL'
+  | 'PERIOD_INTERVAL_ASC'
+  | 'PERIOD_INTERVAL_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'ROLLOVER_CAP_ASC'
+  | 'ROLLOVER_CAP_DESC'
+  | 'SLUG_ASC'
+  | 'SLUG_DESC'
+  | 'UNIT_ASC'
+  | 'UNIT_DESC';
+/** Methods to use when ordering `MeterSource`. */
+export type MeterSourceOrderBy =
+  | 'AGGREGATION_TYPE_ASC'
+  | 'AGGREGATION_TYPE_DESC'
+  | 'DIMENSION_PATH_ASC'
+  | 'DIMENSION_PATH_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SOURCE_METRIC_ASC'
+  | 'SOURCE_METRIC_DESC';
 /** Methods to use when ordering `OrgLimitAggregate`. */
 export type OrgLimitAggregateOrderBy =
   | 'ENTITY_ID_ASC'
@@ -391,6 +1122,725 @@ export type OrgLimitWarningOrderBy =
   | 'THRESHOLD_VALUE_DESC'
   | 'WARNING_TYPE_ASC'
   | 'WARNING_TYPE_DESC';
+/** Methods to use when ordering `PlanCap`. */
+export type PlanCapOrderBy =
+  | 'CAP_NAME_ASC'
+  | 'CAP_NAME_DESC'
+  | 'CAP_VALUE_ASC'
+  | 'CAP_VALUE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+/** Methods to use when ordering `PlanLimit`. */
+export type PlanLimitOrderBy =
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LIMIT_NAME_ASC'
+  | 'LIMIT_NAME_DESC'
+  | 'MAX_VALUE_ASC'
+  | 'MAX_VALUE_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+/** Methods to use when ordering `PlanMeterLimit`. */
+export type PlanMeterLimitOrderBy =
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PLAN_LIMIT_ASC'
+  | 'PLAN_LIMIT_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+/** Methods to use when ordering `Plan`. */
+export type PlanOrderBy =
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+/** Methods to use when ordering `PlanPricing`. */
+export type PlanPricingOrderBy =
+  | 'BILLING_INTERVAL_ASC'
+  | 'BILLING_INTERVAL_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'DISCOUNT_PERCENT_ASC'
+  | 'DISCOUNT_PERCENT_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PRICE_ASC'
+  | 'PRICE_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'USAGE_TYPE_ASC'
+  | 'USAGE_TYPE_DESC';
+/** Methods to use when ordering `PlanSubscription`. */
+export type PlanSubscriptionOrderBy =
+  | 'ENDS_AT_ASC'
+  | 'ENDS_AT_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'STARTS_AT_ASC'
+  | 'STARTS_AT_DESC';
+/** Methods to use when ordering `PlatformComputeUsageLog`. */
+export type PlatformComputeUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'COMPLETED_AT_ASC'
+  | 'COMPLETED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DURATION_MS_ASC'
+  | 'DURATION_MS_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ERROR_ASC'
+  | 'ERROR_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INVOCATION_ID_ASC'
+  | 'INVOCATION_ID_DESC'
+  | 'JOB_ID_ASC'
+  | 'JOB_ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NAMESPACE_ID_ASC'
+  | 'NAMESPACE_ID_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TASK_IDENTIFIER_ASC'
+  | 'TASK_IDENTIFIER_DESC';
+/** Methods to use when ordering `PlatformComputeUsageSummary`. */
+export type PlatformComputeUsageSummaryOrderBy =
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'FAILED_ASC'
+  | 'FAILED_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INVOCATION_CALLS_ASC'
+  | 'INVOCATION_CALLS_DESC'
+  | 'MAX_DURATION_MS_ASC'
+  | 'MAX_DURATION_MS_DESC'
+  | 'MIN_DURATION_MS_ASC'
+  | 'MIN_DURATION_MS_DESC'
+  | 'NAMESPACE_ID_ASC'
+  | 'NAMESPACE_ID_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SUCCESSFUL_ASC'
+  | 'SUCCESSFUL_DESC'
+  | 'TASK_IDENTIFIER_ASC'
+  | 'TASK_IDENTIFIER_DESC'
+  | 'TOTAL_CALLS_ASC'
+  | 'TOTAL_CALLS_DESC'
+  | 'TOTAL_DURATION_MS_ASC'
+  | 'TOTAL_DURATION_MS_DESC'
+  | 'TOTAL_STORAGE_BYTES_ASC'
+  | 'TOTAL_STORAGE_BYTES_DESC';
+/** Methods to use when ordering `PlatformDbQueryStatsUsageLog`. */
+export type PlatformDbQueryStatsUsageLogOrderBy =
+  | 'CAPTURED_AT_ASC'
+  | 'CAPTURED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'READ_TIME_MS_ASC'
+  | 'READ_TIME_MS_DESC'
+  | 'WRITE_TIME_MS_ASC'
+  | 'WRITE_TIME_MS_DESC';
+/** Methods to use when ordering `PlatformDbQueryStatsUsageSummary`. */
+export type PlatformDbQueryStatsUsageSummaryOrderBy =
+  | 'AVG_READ_TIME_MS_ASC'
+  | 'AVG_READ_TIME_MS_DESC'
+  | 'AVG_WRITE_TIME_MS_ASC'
+  | 'AVG_WRITE_TIME_MS_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MAX_READ_TIME_MS_ASC'
+  | 'MAX_READ_TIME_MS_DESC'
+  | 'MAX_WRITE_TIME_MS_ASC'
+  | 'MAX_WRITE_TIME_MS_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SAMPLE_COUNT_ASC'
+  | 'SAMPLE_COUNT_DESC';
+/** Methods to use when ordering `PlatformDbTableStatsUsageLog`. */
+export type PlatformDbTableStatsUsageLogOrderBy =
+  | 'CAPTURED_AT_ASC'
+  | 'CAPTURED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SCHEMA_NAME_ASC'
+  | 'SCHEMA_NAME_DESC'
+  | 'SIZE_BYTES_ASC'
+  | 'SIZE_BYTES_DESC'
+  | 'TABLE_NAME_ASC'
+  | 'TABLE_NAME_DESC'
+  | 'TOTAL_DELETES_ASC'
+  | 'TOTAL_DELETES_DESC'
+  | 'TOTAL_READS_ASC'
+  | 'TOTAL_READS_DESC'
+  | 'TOTAL_UPDATES_ASC'
+  | 'TOTAL_UPDATES_DESC'
+  | 'TOTAL_WRITES_ASC'
+  | 'TOTAL_WRITES_DESC';
+/** Methods to use when ordering `PlatformDbTableStatsUsageSummary`. */
+export type PlatformDbTableStatsUsageSummaryOrderBy =
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MAX_READS_ASC'
+  | 'MAX_READS_DESC'
+  | 'MAX_SIZE_BYTES_ASC'
+  | 'MAX_SIZE_BYTES_DESC'
+  | 'MAX_WRITES_ASC'
+  | 'MAX_WRITES_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SAMPLE_COUNT_ASC'
+  | 'SAMPLE_COUNT_DESC'
+  | 'SCHEMA_NAME_ASC'
+  | 'SCHEMA_NAME_DESC'
+  | 'TABLE_NAME_ASC'
+  | 'TABLE_NAME_DESC';
+/** Methods to use when ordering `PlatformInferencePrice`. */
+export type PlatformInferencePriceOrderBy =
+  | 'CACHE_READ_PER_MILLION_ASC'
+  | 'CACHE_READ_PER_MILLION_DESC'
+  | 'CACHE_WRITE_PER_MILLION_ASC'
+  | 'CACHE_WRITE_PER_MILLION_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'EFFECTIVE_FROM_ASC'
+  | 'EFFECTIVE_FROM_DESC'
+  | 'EFFECTIVE_TO_ASC'
+  | 'EFFECTIVE_TO_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INPUT_PER_MILLION_ASC'
+  | 'INPUT_PER_MILLION_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NATURAL'
+  | 'OUTPUT_PER_MILLION_ASC'
+  | 'OUTPUT_PER_MILLION_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `PlatformInferenceUsageLog`. */
+export type PlatformInferenceUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ATTEMPT_ASC'
+  | 'ATTEMPT_DESC'
+  | 'CACHE_READ_TOKENS_ASC'
+  | 'CACHE_READ_TOKENS_DESC'
+  | 'CACHE_WRITE_TOKENS_ASC'
+  | 'CACHE_WRITE_TOKENS_DESC'
+  | 'CHUNKS_RETRIEVED_ASC'
+  | 'CHUNKS_RETRIEVED_DESC'
+  | 'COST_ASC'
+  | 'COST_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'EMBEDDING_LATENCY_MS_ASC'
+  | 'EMBEDDING_LATENCY_MS_DESC'
+  | 'EMBEDDING_MODEL_ASC'
+  | 'EMBEDDING_MODEL_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ERROR_TYPE_ASC'
+  | 'ERROR_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'INPUT_TOKENS_ASC'
+  | 'INPUT_TOKENS_DESC'
+  | 'INVOCATION_ID_ASC'
+  | 'INVOCATION_ID_DESC'
+  | 'JOB_ID_ASC'
+  | 'JOB_ID_DESC'
+  | 'LATENCY_MS_ASC'
+  | 'LATENCY_MS_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NATURAL'
+  | 'OPERATION_ASC'
+  | 'OPERATION_DESC'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'OUTPUT_TOKENS_ASC'
+  | 'OUTPUT_TOKENS_DESC'
+  | 'PRICE_ID_ASC'
+  | 'PRICE_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'RAG_ENABLED_ASC'
+  | 'RAG_ENABLED_DESC'
+  | 'RAW_USAGE_ASC'
+  | 'RAW_USAGE_DESC'
+  | 'REQUEST_ID_ASC'
+  | 'REQUEST_ID_DESC'
+  | 'RUN_ID_ASC'
+  | 'RUN_ID_DESC'
+  | 'SERVICE_ASC'
+  | 'SERVICE_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TOTAL_TOKENS_ASC'
+  | 'TOTAL_TOKENS_DESC';
+/** Methods to use when ordering `PlatformInferenceUsageSummary`. */
+export type PlatformInferenceUsageSummaryOrderBy =
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NATURAL'
+  | 'OPERATION_ASC'
+  | 'OPERATION_DESC'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'REQUEST_COUNT_ASC'
+  | 'REQUEST_COUNT_DESC'
+  | 'SERVICE_ASC'
+  | 'SERVICE_DESC'
+  | 'TOTAL_LATENCY_MS_ASC'
+  | 'TOTAL_LATENCY_MS_DESC'
+  | 'TOTAL_TOKENS_ASC'
+  | 'TOTAL_TOKENS_DESC';
+/** Methods to use when ordering `PlatformRefusalLog`. */
+export type PlatformRefusalLogOrderBy =
+  | 'COUNT_ASC'
+  | 'COUNT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'FIRST_SEEN_AT_ASC'
+  | 'FIRST_SEEN_AT_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LANE_ASC'
+  | 'LANE_DESC'
+  | 'LAST_SEEN_AT_ASC'
+  | 'LAST_SEEN_AT_DESC'
+  | 'MINUTE_BUCKET_ASC'
+  | 'MINUTE_BUCKET_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'REASON_ASC'
+  | 'REASON_DESC'
+  | 'ROUTE_KEY_ASC'
+  | 'ROUTE_KEY_DESC'
+  | 'SOURCE_BUCKET_ASC'
+  | 'SOURCE_BUCKET_DESC';
+/** Methods to use when ordering `PlatformRefusalUsageSummary`. */
+export type PlatformRefusalUsageSummaryOrderBy =
+  | 'COUNT_ASC'
+  | 'COUNT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'DISTINCT_SOURCES_ASC'
+  | 'DISTINCT_SOURCES_DESC'
+  | 'FIRST_SEEN_AT_ASC'
+  | 'FIRST_SEEN_AT_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LANE_ASC'
+  | 'LANE_DESC'
+  | 'LAST_SEEN_AT_ASC'
+  | 'LAST_SEEN_AT_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'REASON_ASC'
+  | 'REASON_DESC'
+  | 'ROUTE_KEY_ASC'
+  | 'ROUTE_KEY_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `PlatformStorageUsageLog`. */
+export type PlatformStorageUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'BUCKET_KEY_ASC'
+  | 'BUCKET_KEY_DESC'
+  | 'CONTENT_TYPE_ASC'
+  | 'CONTENT_TYPE_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DELTA_BYTES_ASC'
+  | 'DELTA_BYTES_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'FILE_COUNT_ASC'
+  | 'FILE_COUNT_DESC'
+  | 'FILE_SIZE_BYTES_ASC'
+  | 'FILE_SIZE_BYTES_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'OPERATION_ASC'
+  | 'OPERATION_DESC'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'SNAPSHOT_AT_ASC'
+  | 'SNAPSHOT_AT_DESC'
+  | 'TOTAL_BYTES_ASC'
+  | 'TOTAL_BYTES_DESC';
+/** Methods to use when ordering `PlatformStorageUsageSummary`. */
+export type PlatformStorageUsageSummaryOrderBy =
+  | 'BUCKET_KEY_ASC'
+  | 'BUCKET_KEY_DESC'
+  | 'BYTES_DOWNLOADED_ASC'
+  | 'BYTES_DOWNLOADED_DESC'
+  | 'BYTES_UPLOADED_ASC'
+  | 'BYTES_UPLOADED_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'DELETES_ASC'
+  | 'DELETES_DESC'
+  | 'DOWNLOADS_ASC'
+  | 'DOWNLOADS_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PEAK_BYTES_ASC'
+  | 'PEAK_BYTES_DESC'
+  | 'PEAK_FILE_COUNT_ASC'
+  | 'PEAK_FILE_COUNT_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'UPLOADS_ASC'
+  | 'UPLOADS_DESC';
+/** Methods to use when ordering `PlatformTransferUsageLog`. */
+export type PlatformTransferUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'BYTES_TRANSFERRED_ASC'
+  | 'BYTES_TRANSFERRED_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DIRECTION_ASC'
+  | 'DIRECTION_DESC'
+  | 'ENDPOINT_ASC'
+  | 'ENDPOINT_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LATENCY_MS_ASC'
+  | 'LATENCY_MS_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'METHOD_ASC'
+  | 'METHOD_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'STATUS_CODE_ASC'
+  | 'STATUS_CODE_DESC'
+  | 'TRANSFER_TYPE_ASC'
+  | 'TRANSFER_TYPE_DESC';
+/** Methods to use when ordering `PlatformTransferUsageSummary`. */
+export type PlatformTransferUsageSummaryOrderBy =
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'DIRECTION_ASC'
+  | 'DIRECTION_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'FAILED_ASC'
+  | 'FAILED_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MAX_LATENCY_MS_ASC'
+  | 'MAX_LATENCY_MS_DESC'
+  | 'MIN_LATENCY_MS_ASC'
+  | 'MIN_LATENCY_MS_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SUCCESSFUL_ASC'
+  | 'SUCCESSFUL_DESC'
+  | 'TOTAL_BYTES_ASC'
+  | 'TOTAL_BYTES_DESC'
+  | 'TOTAL_LATENCY_MS_ASC'
+  | 'TOTAL_LATENCY_MS_DESC'
+  | 'TOTAL_REQUESTS_ASC'
+  | 'TOTAL_REQUESTS_DESC'
+  | 'TRANSFER_TYPE_ASC'
+  | 'TRANSFER_TYPE_DESC';
+/** Methods to use when ordering `StorageUsageLog`. */
+export type StorageUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'BUCKET_KEY_ASC'
+  | 'BUCKET_KEY_DESC'
+  | 'CONTENT_TYPE_ASC'
+  | 'CONTENT_TYPE_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DELTA_BYTES_ASC'
+  | 'DELTA_BYTES_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'FILE_COUNT_ASC'
+  | 'FILE_COUNT_DESC'
+  | 'FILE_SIZE_BYTES_ASC'
+  | 'FILE_SIZE_BYTES_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'OPERATION_ASC'
+  | 'OPERATION_DESC'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'SNAPSHOT_AT_ASC'
+  | 'SNAPSHOT_AT_DESC'
+  | 'TOTAL_BYTES_ASC'
+  | 'TOTAL_BYTES_DESC';
+/** Methods to use when ordering `StorageUsageSummary`. */
+export type StorageUsageSummaryOrderBy =
+  | 'BUCKET_KEY_ASC'
+  | 'BUCKET_KEY_DESC'
+  | 'BYTES_DOWNLOADED_ASC'
+  | 'BYTES_DOWNLOADED_DESC'
+  | 'BYTES_UPLOADED_ASC'
+  | 'BYTES_UPLOADED_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'DELETES_ASC'
+  | 'DELETES_DESC'
+  | 'DOWNLOADS_ASC'
+  | 'DOWNLOADS_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PEAK_BYTES_ASC'
+  | 'PEAK_BYTES_DESC'
+  | 'PEAK_FILE_COUNT_ASC'
+  | 'PEAK_FILE_COUNT_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'UPLOADS_ASC'
+  | 'UPLOADS_DESC';
+/** Methods to use when ordering `TransferUsageLog`. */
+export type TransferUsageLogOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'BYTES_TRANSFERRED_ASC'
+  | 'BYTES_TRANSFERRED_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DIRECTION_ASC'
+  | 'DIRECTION_DESC'
+  | 'ENDPOINT_ASC'
+  | 'ENDPOINT_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LATENCY_MS_ASC'
+  | 'LATENCY_MS_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'METHOD_ASC'
+  | 'METHOD_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRINCIPAL_ID_ASC'
+  | 'PRINCIPAL_ID_DESC'
+  | 'STATUS_CODE_ASC'
+  | 'STATUS_CODE_DESC'
+  | 'TRANSFER_TYPE_ASC'
+  | 'TRANSFER_TYPE_DESC';
+/** Methods to use when ordering `TransferUsageSummary`. */
+export type TransferUsageSummaryOrderBy =
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATE_ASC'
+  | 'DATE_DESC'
+  | 'DIRECTION_ASC'
+  | 'DIRECTION_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ENTITY_TYPE_ASC'
+  | 'ENTITY_TYPE_DESC'
+  | 'FAILED_ASC'
+  | 'FAILED_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MAX_LATENCY_MS_ASC'
+  | 'MAX_LATENCY_MS_DESC'
+  | 'MIN_LATENCY_MS_ASC'
+  | 'MIN_LATENCY_MS_DESC'
+  | 'NATURAL'
+  | 'ORGANIZATION_ID_ASC'
+  | 'ORGANIZATION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SUCCESSFUL_ASC'
+  | 'SUCCESSFUL_DESC'
+  | 'TOTAL_BYTES_ASC'
+  | 'TOTAL_BYTES_DESC'
+  | 'TOTAL_LATENCY_MS_ASC'
+  | 'TOTAL_LATENCY_MS_DESC'
+  | 'TOTAL_REQUESTS_ASC'
+  | 'TOTAL_REQUESTS_DESC'
+  | 'TRANSFER_TYPE_ASC'
+  | 'TRANSFER_TYPE_DESC';
 /** A filter to be used against `AppLimitCap` object types. All fields are combined with a logical ‘and.’ */
 export interface AppLimitCapFilter {
   /** Checks for all expressions in this list. */
@@ -959,6 +2409,626 @@ export interface AppLimitWarningPatch {
   /** Threshold type: absolute (fixed count) or percentage (of max) */
   warningType?: string;
 }
+/** A filter to be used against `BillingBalance` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingBalanceFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingBalanceFilter[];
+  /** Filter by the object’s `currentUsage` field. */
+  currentUsage?: BigFloatFilter;
+  /** Filter by the object’s `effectiveLimit` field. */
+  effectiveLimit?: BigFloatFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Filter by the object’s `nextExpiresAt` field. */
+  nextExpiresAt?: DatetimeFilter;
+  /** Negates the expression. */
+  not?: BillingBalanceFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingBalanceFilter[];
+  /** Filter by the object’s `periodCredits` field. */
+  periodCredits?: BigFloatFilter;
+  /** Filter by the object’s `periodStart` field. */
+  periodStart?: DatetimeFilter;
+  /** Filter by the object’s `planLimit` field. */
+  planLimit?: BigFloatFilter;
+  /** Filter by the object’s `purchasedCredits` field. */
+  purchasedCredits?: BigFloatFilter;
+  /** Filter by the object’s `rolloverCredits` field. */
+  rolloverCredits?: BigFloatFilter;
+}
+/** A filter to be used against `BillingCustomer` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingCustomerFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingCustomerFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `externalCustomerId` field. */
+  externalCustomerId?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: BillingCustomerFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingCustomerFilter[];
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `BillingDispute` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingDisputeFilter {
+  /** Filter by the object’s `amount` field. */
+  amount?: BigIntFilter;
+  /** Checks for all expressions in this list. */
+  and?: BillingDisputeFilter[];
+  /** Filter by the object’s `closedAt` field. */
+  closedAt?: DatetimeFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `creditAmount` field. */
+  creditAmount?: BigIntFilter;
+  /** Filter by the object’s `creditsReversed` field. */
+  creditsReversed?: BooleanFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `evidenceDueBy` field. */
+  evidenceDueBy?: DatetimeFilter;
+  /** Filter by the object’s `externalChargeId` field. */
+  externalChargeId?: StringFilter;
+  /** Filter by the object’s `externalDisputeId` field. */
+  externalDisputeId?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: BillingDisputeFilter;
+  /** Filter by the object’s `openedAt` field. */
+  openedAt?: DatetimeFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingDisputeFilter[];
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `reason` field. */
+  reason?: StringFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `BillingHealth` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingHealthFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingHealthFilter[];
+  /** Filter by the object’s `checkedAt` field. */
+  checkedAt?: DatetimeFilter;
+  /** Filter by the object’s `checks` field. */
+  checks?: JSONFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `nextStep` field. */
+  nextStep?: StringFilter;
+  /** Negates the expression. */
+  not?: BillingHealthFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingHealthFilter[];
+  /** Filter by the object’s `ready` field. */
+  ready?: BooleanFilter;
+}
+/** A filter to be used against `BillingInvoice` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingInvoiceFilter {
+  /** Filter by the object’s `amountDue` field. */
+  amountDue?: BigIntFilter;
+  /** Filter by the object’s `amountPaid` field. */
+  amountPaid?: BigIntFilter;
+  /** Checks for all expressions in this list. */
+  and?: BillingInvoiceFilter[];
+  /** Filter by the object’s `billingReason` field. */
+  billingReason?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `externalCustomerId` field. */
+  externalCustomerId?: StringFilter;
+  /** Filter by the object’s `externalInvoiceId` field. */
+  externalInvoiceId?: StringFilter;
+  /** Filter by the object’s `externalSubscriptionId` field. */
+  externalSubscriptionId?: StringFilter;
+  /** Filter by the object’s `hostedInvoiceUrl` field. */
+  hostedInvoiceUrl?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `invoicePdf` field. */
+  invoicePdf?: StringFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: BillingInvoiceFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingInvoiceFilter[];
+  /** Filter by the object’s `paidAt` field. */
+  paidAt?: DatetimeFilter;
+  /** Filter by the object’s `periodEnd` field. */
+  periodEnd?: DatetimeFilter;
+  /** Filter by the object’s `periodStart` field. */
+  periodStart?: DatetimeFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `voidedAt` field. */
+  voidedAt?: DatetimeFilter;
+}
+/** A filter to be used against `BillingOperation` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingOperationFilter {
+  /** Filter by the object’s `action` field. */
+  action?: StringFilter;
+  /** Checks for all expressions in this list. */
+  and?: BillingOperationFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `deadlineAt` field. */
+  deadlineAt?: DatetimeFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `errorCode` field. */
+  errorCode?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: BillingOperationFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingOperationFilter[];
+  /** Filter by the object’s `providerReference` field. */
+  providerReference?: StringFilter;
+  /** Filter by the object’s `retryable` field. */
+  retryable?: BooleanFilter;
+  /** Filter by the object’s `state` field. */
+  state?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `BillingPrice` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingPriceFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingPriceFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `externalPriceId` field. */
+  externalPriceId?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: BillingPriceFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingPriceFilter[];
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+}
+/** A filter to be used against `BillingProduct` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingProductFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingProductFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `externalProductId` field. */
+  externalProductId?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: BillingProductFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingProductFilter[];
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+}
+/** A filter to be used against `BillingProviderState` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingProviderStateFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingProviderStateFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `externalSubscriptionId` field. */
+  externalSubscriptionId?: StringFilter;
+  /** Filter by the object’s `graceDeadlineAt` field. */
+  graceDeadlineAt?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `lastCheckedAt` field. */
+  lastCheckedAt?: DatetimeFilter;
+  /** Filter by the object’s `lastProviderEventAt` field. */
+  lastProviderEventAt?: DatetimeFilter;
+  /** Filter by the object’s `lifecycle` field. */
+  lifecycle?: StringFilter;
+  /** Negates the expression. */
+  not?: BillingProviderStateFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingProviderStateFilter[];
+  /** Filter by the object’s `pastDueSince` field. */
+  pastDueSince?: DatetimeFilter;
+  /** Filter by the object’s `providerStatus` field. */
+  providerStatus?: StringFilter;
+  /** Filter by the object’s `reviewReason` field. */
+  reviewReason?: StringFilter;
+  /** Filter by the object’s `scheduledEffectiveAt` field. */
+  scheduledEffectiveAt?: DatetimeFilter;
+  /** Filter by the object’s `scheduledPlanPricingId` field. */
+  scheduledPlanPricingId?: UUIDFilter;
+  /** Filter by the object’s `scheduledState` field. */
+  scheduledState?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `BillingRefund` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingRefundFilter {
+  /** Filter by the object’s `amount` field. */
+  amount?: BigIntFilter;
+  /** Checks for all expressions in this list. */
+  and?: BillingRefundFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `creditAmount` field. */
+  creditAmount?: BigIntFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `externalChargeId` field. */
+  externalChargeId?: StringFilter;
+  /** Filter by the object’s `externalRefundId` field. */
+  externalRefundId?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: BillingRefundFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingRefundFilter[];
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `reason` field. */
+  reason?: StringFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+}
+/** A filter to be used against `BillingSubscription` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingSubscriptionFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingSubscriptionFilter[];
+  /** Filter by the object’s `cancelAt` field. */
+  cancelAt?: DatetimeFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `currentPeriodEnd` field. */
+  currentPeriodEnd?: DatetimeFilter;
+  /** Filter by the object’s `currentPeriodStart` field. */
+  currentPeriodStart?: DatetimeFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `externalSubscriptionId` field. */
+  externalSubscriptionId?: StringFilter;
+  /** Filter by the object’s `externalSubscriptionItemId` field. */
+  externalSubscriptionItemId?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: BillingSubscriptionFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingSubscriptionFilter[];
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `BillingUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface BillingUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: BillingUsageSummaryFilter[];
+  /** Filter by the object’s `creditsConsumed` field. */
+  creditsConsumed?: BigFloatFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: BillingUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: BillingUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `overageUnits` field. */
+  overageUnits?: BigFloatFilter;
+  /** Filter by the object’s `periodEnd` field. */
+  periodEnd?: DatetimeFilter;
+  /** Filter by the object’s `periodStart` field. */
+  periodStart?: DatetimeFilter;
+  /** Filter by the object’s `planLimit` field. */
+  planLimit?: BigFloatFilter;
+  /** Filter by the object’s `quantityUsed` field. */
+  quantityUsed?: BigFloatFilter;
+}
+/** An input for mutations affecting `BillingUsageSummary` */
+export interface BillingUsageSummaryInput {
+  /** Universal credits consumed during this period */
+  creditsConsumed?: string;
+  /** The entity (org, team, user) this summary belongs to */
+  entityId: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  id?: string;
+  /** Which meter this summary tracks */
+  meterSlug: string;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Units consumed beyond the plan limit (quantity_used - plan_limit when positive) */
+  overageUnits?: string;
+  /** End of the billing period this summary covers */
+  periodEnd: string;
+  /** Start of the billing period this summary covers */
+  periodStart: string;
+  /** Plan limit that was in effect during this period */
+  planLimit?: string;
+  /** Total units consumed during this period */
+  quantityUsed?: string;
+}
+/** Represents an update to a `BillingUsageSummary`. Fields that are set will be updated. */
+export interface BillingUsageSummaryPatch {
+  /** Universal credits consumed during this period */
+  creditsConsumed?: string;
+  /** The entity (org, team, user) this summary belongs to */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  id?: string;
+  /** Which meter this summary tracks */
+  meterSlug?: string;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Units consumed beyond the plan limit (quantity_used - plan_limit when positive) */
+  overageUnits?: string;
+  /** End of the billing period this summary covers */
+  periodEnd?: string;
+  /** Start of the billing period this summary covers */
+  periodStart?: string;
+  /** Plan limit that was in effect during this period */
+  planLimit?: string;
+  /** Total units consumed during this period */
+  quantityUsed?: string;
+}
+/** A filter to be used against `ComputeUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface ComputeUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: ComputeUsageLogFilter[];
+  /** Filter by the object’s `completedAt` field. */
+  completedAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `durationMs` field. */
+  durationMs?: IntFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `error` field. */
+  error?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `invocationId` field. */
+  invocationId?: UUIDFilter;
+  /** Filter by the object’s `jobId` field. */
+  jobId?: BigIntFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `namespaceId` field. */
+  namespaceId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: ComputeUsageLogFilter;
+  /** Checks for any expressions in this list. */
+  or?: ComputeUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+  /** Filter by the object’s `taskIdentifier` field. */
+  taskIdentifier?: StringFilter;
+}
+/** An input for mutations affecting `ComputeUsageLog` */
+export interface ComputeUsageLogInput {
+  /** User who triggered this job; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt?: string;
+  /** Tenant database that originated this job */
+  databaseId?: string;
+  /** Wall-clock execution time in milliseconds */
+  durationMs: number;
+  /** Billing entity (org/user/team) attributed for this job */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error message for failed jobs */
+  error?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** FK to function_invocations if invocation-triggered */
+  invocationId?: string;
+  /** FK to app_jobs.jobs (transport layer) */
+  jobId?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Deployment namespace for billing attribution */
+  namespaceId?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this job; equals actor_id for human-triggered jobs, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Job outcome (completed or failed) */
+  status: string;
+  /** Task type (category:name) for grouping metrics */
+  taskIdentifier: string;
+}
+/** Represents an update to a `ComputeUsageLog`. Fields that are set will be updated. */
+export interface ComputeUsageLogPatch {
+  /** User who triggered this job; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt?: string;
+  /** Tenant database that originated this job */
+  databaseId?: string;
+  /** Wall-clock execution time in milliseconds */
+  durationMs?: number;
+  /** Billing entity (org/user/team) attributed for this job */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error message for failed jobs */
+  error?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** FK to function_invocations if invocation-triggered */
+  invocationId?: string;
+  /** FK to app_jobs.jobs (transport layer) */
+  jobId?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Deployment namespace for billing attribution */
+  namespaceId?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this job; equals actor_id for human-triggered jobs, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Job outcome (completed or failed) */
+  status?: string;
+  /** Task type (category:name) for grouping metrics */
+  taskIdentifier?: string;
+}
+/** A filter to be used against `ComputeUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface ComputeUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: ComputeUsageSummaryFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `failed` field. */
+  failed?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `invocationCalls` field. */
+  invocationCalls?: BigIntFilter;
+  /** Filter by the object’s `maxDurationMs` field. */
+  maxDurationMs?: IntFilter;
+  /** Filter by the object’s `minDurationMs` field. */
+  minDurationMs?: IntFilter;
+  /** Filter by the object’s `namespaceId` field. */
+  namespaceId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: ComputeUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: ComputeUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `successful` field. */
+  successful?: BigIntFilter;
+  /** Filter by the object’s `taskIdentifier` field. */
+  taskIdentifier?: StringFilter;
+  /** Filter by the object’s `totalCalls` field. */
+  totalCalls?: BigIntFilter;
+  /** Filter by the object’s `totalDurationMs` field. */
+  totalDurationMs?: BigIntFilter;
+  /** Filter by the object’s `totalStorageBytes` field. */
+  totalStorageBytes?: BigIntFilter;
+}
+/** An input for mutations affecting `ComputeUsageSummary` */
+export interface ComputeUsageSummaryInput {
+  databaseId: string;
+  date: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  invocationCalls?: string;
+  maxDurationMs?: number;
+  minDurationMs?: number;
+  namespaceId?: string;
+  organizationId?: string;
+  successful?: string;
+  taskIdentifier: string;
+  totalCalls?: string;
+  totalDurationMs?: string;
+  totalStorageBytes?: string;
+}
+/** Represents an update to a `ComputeUsageSummary`. Fields that are set will be updated. */
+export interface ComputeUsageSummaryPatch {
+  databaseId?: string;
+  date?: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  invocationCalls?: string;
+  maxDurationMs?: number;
+  minDurationMs?: number;
+  namespaceId?: string;
+  organizationId?: string;
+  successful?: string;
+  taskIdentifier?: string;
+  totalCalls?: string;
+  totalDurationMs?: string;
+  totalStorageBytes?: string;
+}
 export interface CreateAppLimitCapInput {
   /** The `AppLimitCap` to be created by this mutation. */
   appLimitCap: AppLimitCapInput;
@@ -1009,6 +3079,66 @@ export interface CreateAppLimitWarningInput {
   appLimitWarning: AppLimitWarningInput;
   clientMutationId?: string;
 }
+export interface CreateBillingUsageSummaryInput {
+  /** The `BillingUsageSummary` to be created by this mutation. */
+  billingUsageSummary: BillingUsageSummaryInput;
+  clientMutationId?: string;
+}
+export interface CreateComputeUsageLogInput {
+  clientMutationId?: string;
+  /** The `ComputeUsageLog` to be created by this mutation. */
+  computeUsageLog: ComputeUsageLogInput;
+}
+export interface CreateComputeUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `ComputeUsageSummary` to be created by this mutation. */
+  computeUsageSummary: ComputeUsageSummaryInput;
+}
+export interface CreateCreditPackInput {
+  clientMutationId?: string;
+  /** The `CreditPack` to be created by this mutation. */
+  creditPack: CreditPackInput;
+}
+export interface CreateInferencePriceInput {
+  clientMutationId?: string;
+  /** The `InferencePrice` to be created by this mutation. */
+  inferencePrice: InferencePriceInput;
+}
+export interface CreateInferenceUsageLogInput {
+  clientMutationId?: string;
+  /** The `InferenceUsageLog` to be created by this mutation. */
+  inferenceUsageLog: InferenceUsageLogInput;
+}
+export interface CreateInferenceUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `InferenceUsageSummary` to be created by this mutation. */
+  inferenceUsageSummary: InferenceUsageSummaryInput;
+}
+export interface CreateLedgerInput {
+  clientMutationId?: string;
+  /** The `Ledger` to be created by this mutation. */
+  ledger: LedgerInput;
+}
+export interface CreateMeterCreditInput {
+  clientMutationId?: string;
+  /** The `MeterCredit` to be created by this mutation. */
+  meterCredit: MeterCreditInput;
+}
+export interface CreateMeterDefaultInput {
+  clientMutationId?: string;
+  /** The `MeterDefault` to be created by this mutation. */
+  meterDefault: MeterDefaultInput;
+}
+export interface CreateMeterInput {
+  clientMutationId?: string;
+  /** The `Meter` to be created by this mutation. */
+  meter: MeterInput;
+}
+export interface CreateMeterSourceInput {
+  clientMutationId?: string;
+  /** The `MeterSource` to be created by this mutation. */
+  meterSource: MeterSourceInput;
+}
 export interface CreateOrgLimitAggregateInput {
   clientMutationId?: string;
   /** The `OrgLimitAggregate` to be created by this mutation. */
@@ -1048,6 +3178,214 @@ export interface CreateOrgLimitWarningInput {
   clientMutationId?: string;
   /** The `OrgLimitWarning` to be created by this mutation. */
   orgLimitWarning: OrgLimitWarningInput;
+}
+export interface CreatePlanCapInput {
+  clientMutationId?: string;
+  /** The `PlanCap` to be created by this mutation. */
+  planCap: PlanCapInput;
+}
+export interface CreatePlanInput {
+  clientMutationId?: string;
+  /** The `Plan` to be created by this mutation. */
+  plan: PlanInput;
+}
+export interface CreatePlanLimitInput {
+  clientMutationId?: string;
+  /** The `PlanLimit` to be created by this mutation. */
+  planLimit: PlanLimitInput;
+}
+export interface CreatePlanMeterLimitInput {
+  clientMutationId?: string;
+  /** The `PlanMeterLimit` to be created by this mutation. */
+  planMeterLimit: PlanMeterLimitInput;
+}
+export interface CreatePlanPricingInput {
+  clientMutationId?: string;
+  /** The `PlanPricing` to be created by this mutation. */
+  planPricing: PlanPricingInput;
+}
+export interface CreatePlanSubscriptionInput {
+  clientMutationId?: string;
+  /** The `PlanSubscription` to be created by this mutation. */
+  planSubscription: PlanSubscriptionInput;
+}
+export interface CreatePlatformComputeUsageLogInput {
+  clientMutationId?: string;
+  /** The `PlatformComputeUsageLog` to be created by this mutation. */
+  platformComputeUsageLog: PlatformComputeUsageLogInput;
+}
+export interface CreatePlatformComputeUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `PlatformComputeUsageSummary` to be created by this mutation. */
+  platformComputeUsageSummary: PlatformComputeUsageSummaryInput;
+}
+export interface CreatePlatformDbQueryStatsUsageLogInput {
+  clientMutationId?: string;
+  /** The `PlatformDbQueryStatsUsageLog` to be created by this mutation. */
+  platformDbQueryStatsUsageLog: PlatformDbQueryStatsUsageLogInput;
+}
+export interface CreatePlatformDbQueryStatsUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `PlatformDbQueryStatsUsageSummary` to be created by this mutation. */
+  platformDbQueryStatsUsageSummary: PlatformDbQueryStatsUsageSummaryInput;
+}
+export interface CreatePlatformDbTableStatsUsageLogInput {
+  clientMutationId?: string;
+  /** The `PlatformDbTableStatsUsageLog` to be created by this mutation. */
+  platformDbTableStatsUsageLog: PlatformDbTableStatsUsageLogInput;
+}
+export interface CreatePlatformDbTableStatsUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `PlatformDbTableStatsUsageSummary` to be created by this mutation. */
+  platformDbTableStatsUsageSummary: PlatformDbTableStatsUsageSummaryInput;
+}
+export interface CreatePlatformInferencePriceInput {
+  clientMutationId?: string;
+  /** The `PlatformInferencePrice` to be created by this mutation. */
+  platformInferencePrice: PlatformInferencePriceInput;
+}
+export interface CreatePlatformInferenceUsageLogInput {
+  clientMutationId?: string;
+  /** The `PlatformInferenceUsageLog` to be created by this mutation. */
+  platformInferenceUsageLog: PlatformInferenceUsageLogInput;
+}
+export interface CreatePlatformInferenceUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `PlatformInferenceUsageSummary` to be created by this mutation. */
+  platformInferenceUsageSummary: PlatformInferenceUsageSummaryInput;
+}
+export interface CreatePlatformRefusalLogInput {
+  clientMutationId?: string;
+  /** The `PlatformRefusalLog` to be created by this mutation. */
+  platformRefusalLog: PlatformRefusalLogInput;
+}
+export interface CreatePlatformRefusalUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `PlatformRefusalUsageSummary` to be created by this mutation. */
+  platformRefusalUsageSummary: PlatformRefusalUsageSummaryInput;
+}
+export interface CreatePlatformStorageUsageLogInput {
+  clientMutationId?: string;
+  /** The `PlatformStorageUsageLog` to be created by this mutation. */
+  platformStorageUsageLog: PlatformStorageUsageLogInput;
+}
+export interface CreatePlatformStorageUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `PlatformStorageUsageSummary` to be created by this mutation. */
+  platformStorageUsageSummary: PlatformStorageUsageSummaryInput;
+}
+export interface CreatePlatformTransferUsageLogInput {
+  clientMutationId?: string;
+  /** The `PlatformTransferUsageLog` to be created by this mutation. */
+  platformTransferUsageLog: PlatformTransferUsageLogInput;
+}
+export interface CreatePlatformTransferUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `PlatformTransferUsageSummary` to be created by this mutation. */
+  platformTransferUsageSummary: PlatformTransferUsageSummaryInput;
+}
+export interface CreateStorageUsageLogInput {
+  clientMutationId?: string;
+  /** The `StorageUsageLog` to be created by this mutation. */
+  storageUsageLog: StorageUsageLogInput;
+}
+export interface CreateStorageUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `StorageUsageSummary` to be created by this mutation. */
+  storageUsageSummary: StorageUsageSummaryInput;
+}
+export interface CreateTransferUsageLogInput {
+  clientMutationId?: string;
+  /** The `TransferUsageLog` to be created by this mutation. */
+  transferUsageLog: TransferUsageLogInput;
+}
+export interface CreateTransferUsageSummaryInput {
+  clientMutationId?: string;
+  /** The `TransferUsageSummary` to be created by this mutation. */
+  transferUsageSummary: TransferUsageSummaryInput;
+}
+/** A filter to be used against `CreditPack` object types. All fields are combined with a logical ‘and.’ */
+export interface CreditPackFilter {
+  /** Filter by the object’s `amount` field. */
+  amount?: BigIntFilter;
+  /** Checks for all expressions in this list. */
+  and?: CreditPackFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `creditType` field. */
+  creditType?: StringFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `displayName` field. */
+  displayName?: StringFilter;
+  /** Filter by the object’s `expiresAfter` field. */
+  expiresAfter?: IntervalFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `meter` relation. */
+  meter?: MeterFilter;
+  /** Filter by the object’s `meterId` field. */
+  meterId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: CreditPackFilter;
+  /** Checks for any expressions in this list. */
+  or?: CreditPackFilter[];
+  /** Filter by the object’s `price` field. */
+  price?: BigIntFilter;
+  /** Filter by the object’s `slug` field. */
+  slug?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** An input for mutations affecting `CreditPack` */
+export interface CreditPackInput {
+  /** Credits granted by the pack */
+  amount: string;
+  createdAt?: string;
+  creditType?: string;
+  currency?: string;
+  /** Description of the credit pack */
+  description?: string;
+  /** Human-readable credit pack name */
+  displayName: string;
+  /** Time after purchase when credits expire; NULL means never */
+  expiresAfter?: IntervalInput;
+  id?: string;
+  isActive?: boolean;
+  /** Meter receiving the purchased credits */
+  meterId: string;
+  /** Price in minor currency units */
+  price: string;
+  /** Stable identifier for the credit pack */
+  slug: string;
+  updatedAt?: string;
+}
+/** Represents an update to a `CreditPack`. Fields that are set will be updated. */
+export interface CreditPackPatch {
+  /** Credits granted by the pack */
+  amount?: string;
+  createdAt?: string;
+  creditType?: string;
+  currency?: string;
+  /** Description of the credit pack */
+  description?: string;
+  /** Human-readable credit pack name */
+  displayName?: string;
+  /** Time after purchase when credits expire; NULL means never */
+  expiresAfter?: IntervalInput;
+  id?: string;
+  isActive?: boolean;
+  /** Meter receiving the purchased credits */
+  meterId?: string;
+  /** Price in minor currency units */
+  price?: string;
+  /** Stable identifier for the credit pack */
+  slug?: string;
+  updatedAt?: string;
 }
 export interface DeleteAppLimitCapInput {
   clientMutationId?: string;
@@ -1091,6 +3429,62 @@ export interface DeleteAppLimitWarningInput {
   clientMutationId?: string;
   id: string;
 }
+export interface DeleteBillingUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteComputeUsageLogInput {
+  clientMutationId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeleteComputeUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteCreditPackInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteInferencePriceInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteInferenceUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeleteInferenceUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteLedgerInput {
+  clientMutationId?: string;
+  createdAt: string;
+  /** Unique identifier for each ledger entry */
+  id: string;
+}
+export interface DeleteMeterCreditInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteMeterDefaultInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteMeterInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteMeterSourceInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface DeleteOrgLimitAggregateInput {
   clientMutationId?: string;
   id: string;
@@ -1124,6 +3518,509 @@ export interface DeleteOrgLimitInput {
 export interface DeleteOrgLimitWarningInput {
   clientMutationId?: string;
   id: string;
+}
+export interface DeletePlanCapInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlanInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlanLimitInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlanMeterLimitInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlanPricingInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlanSubscriptionInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformComputeUsageLogInput {
+  clientMutationId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeletePlatformComputeUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformDbQueryStatsUsageLogInput {
+  /** Metric capture timestamp (partition key) */
+  capturedAt: string;
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeletePlatformDbQueryStatsUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformDbTableStatsUsageLogInput {
+  /** Metric capture timestamp (partition key) */
+  capturedAt: string;
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeletePlatformDbTableStatsUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformInferencePriceInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformInferenceUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeletePlatformInferenceUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformRefusalLogInput {
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** Minute the refusals occurred in (partition key) */
+  minuteBucket: string;
+}
+export interface DeletePlatformRefusalUsageSummaryInput {
+  clientMutationId?: string;
+  /** Day the refusals occurred on (partition key) */
+  date: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeletePlatformStorageUsageLogInput {
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** Operation timestamp (partition key) */
+  snapshotAt: string;
+}
+export interface DeletePlatformStorageUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformTransferUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeletePlatformTransferUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteStorageUsageLogInput {
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** Operation timestamp (partition key) */
+  snapshotAt: string;
+}
+export interface DeleteStorageUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteTransferUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface DeleteTransferUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface GrantBillingCreditsInput {
+  amount?: string;
+  clientMutationId?: string;
+  creditType?: string;
+  entityId?: string;
+  expiresAt?: string;
+  meterSlug?: string;
+  operationId?: string;
+  reason?: string;
+}
+/** A filter to be used against `InferencePrice` object types. All fields are combined with a logical ‘and.’ */
+export interface InferencePriceFilter {
+  /** Checks for all expressions in this list. */
+  and?: InferencePriceFilter[];
+  /** Filter by the object’s `cacheReadPerMillion` field. */
+  cacheReadPerMillion?: BigFloatFilter;
+  /** Filter by the object’s `cacheWritePerMillion` field. */
+  cacheWritePerMillion?: BigFloatFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `effectiveFrom` field. */
+  effectiveFrom?: DatetimeFilter;
+  /** Filter by the object’s `effectiveTo` field. */
+  effectiveTo?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `inputPerMillion` field. */
+  inputPerMillion?: BigFloatFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Negates the expression. */
+  not?: InferencePriceFilter;
+  /** Checks for any expressions in this list. */
+  or?: InferencePriceFilter[];
+  /** Filter by the object’s `outputPerMillion` field. */
+  outputPerMillion?: BigFloatFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** An input for mutations affecting `InferencePrice` */
+export interface InferencePriceInput {
+  /** Rate per million cache-read input tokens; NULL prices them at the input rate */
+  cacheReadPerMillion?: string;
+  /** Rate per million cache-write input tokens; NULL prices them at the input rate */
+  cacheWritePerMillion?: string;
+  createdAt?: string;
+  /** ISO 4217 currency the rates are quoted in */
+  currency?: string;
+  /** First instant this rate applies to (compared against inference_log.created_at) */
+  effectiveFrom?: string;
+  /** Exclusive end of the window; NULL while current */
+  effectiveTo?: string;
+  id?: string;
+  /** Rate per million uncached input tokens */
+  inputPerMillion: string;
+  /** Source of the rate (price sheet URL, contract reference) */
+  metadata?: unknown;
+  /** Model identifier exactly as inference_log.model records it */
+  model: string;
+  /** Rate per million output tokens */
+  outputPerMillion: string;
+  /** Provider identifier exactly as inference_log.provider records it */
+  provider: string;
+  updatedAt?: string;
+}
+/** Represents an update to a `InferencePrice`. Fields that are set will be updated. */
+export interface InferencePricePatch {
+  /** Rate per million cache-read input tokens; NULL prices them at the input rate */
+  cacheReadPerMillion?: string;
+  /** Rate per million cache-write input tokens; NULL prices them at the input rate */
+  cacheWritePerMillion?: string;
+  createdAt?: string;
+  /** ISO 4217 currency the rates are quoted in */
+  currency?: string;
+  /** First instant this rate applies to (compared against inference_log.created_at) */
+  effectiveFrom?: string;
+  /** Exclusive end of the window; NULL while current */
+  effectiveTo?: string;
+  id?: string;
+  /** Rate per million uncached input tokens */
+  inputPerMillion?: string;
+  /** Source of the rate (price sheet URL, contract reference) */
+  metadata?: unknown;
+  /** Model identifier exactly as inference_log.model records it */
+  model?: string;
+  /** Rate per million output tokens */
+  outputPerMillion?: string;
+  /** Provider identifier exactly as inference_log.provider records it */
+  provider?: string;
+  updatedAt?: string;
+}
+/** A filter to be used against `InferenceUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface InferenceUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: InferenceUsageLogFilter[];
+  /** Filter by the object’s `attempt` field. */
+  attempt?: IntFilter;
+  /** Filter by the object’s `cacheReadTokens` field. */
+  cacheReadTokens?: BigIntFilter;
+  /** Filter by the object’s `cacheWriteTokens` field. */
+  cacheWriteTokens?: BigIntFilter;
+  /** Filter by the object’s `chunksRetrieved` field. */
+  chunksRetrieved?: IntFilter;
+  /** Filter by the object’s `cost` field. */
+  cost?: BigFloatFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `embeddingLatencyMs` field. */
+  embeddingLatencyMs?: IntFilter;
+  /** Filter by the object’s `embeddingModel` field. */
+  embeddingModel?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `errorType` field. */
+  errorType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `inputTokens` field. */
+  inputTokens?: BigIntFilter;
+  /** Filter by the object’s `invocationId` field. */
+  invocationId?: UUIDFilter;
+  /** Filter by the object’s `jobId` field. */
+  jobId?: BigIntFilter;
+  /** Filter by the object’s `latencyMs` field. */
+  latencyMs?: IntFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Negates the expression. */
+  not?: InferenceUsageLogFilter;
+  /** Filter by the object’s `operation` field. */
+  operation?: StringFilter;
+  /** Checks for any expressions in this list. */
+  or?: InferenceUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `outputTokens` field. */
+  outputTokens?: BigIntFilter;
+  /** Filter by the object’s `priceId` field. */
+  priceId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `ragEnabled` field. */
+  ragEnabled?: BooleanFilter;
+  /** Filter by the object’s `rawUsage` field. */
+  rawUsage?: JSONFilter;
+  /** Filter by the object’s `requestId` field. */
+  requestId?: UUIDFilter;
+  /** Filter by the object’s `runId` field. */
+  runId?: UUIDFilter;
+  /** Filter by the object’s `service` field. */
+  service?: StringFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+  /** Filter by the object’s `totalTokens` field. */
+  totalTokens?: BigIntFilter;
+}
+/** An input for mutations affecting `InferenceUsageLog` */
+export interface InferenceUsageLogInput {
+  /** User who initiated this inference request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Attempt number of the invocation that made this call; retries are visible here without multiplying the customer charge */
+  attempt?: number;
+  /** Cached input tokens read (discounted, Anthropic/OpenAI) */
+  cacheReadTokens?: string;
+  /** Cached input tokens written (separately priced, Anthropic) */
+  cacheWriteTokens?: string;
+  /** Number of RAG chunks retrieved (NULL if rag_enabled=false) */
+  chunksRetrieved?: number;
+  /** Provider cost of this call in the catalog currency (internal COGS, not a customer charge); priced on insert from the price catalog, NULL when no price covered the provider/model at created_at — unknown, never free */
+  cost?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this inference request */
+  databaseId?: string;
+  /** Embedding computation latency in milliseconds */
+  embeddingLatencyMs?: number;
+  /** Embedding model used for RAG retrieval */
+  embeddingModel?: string;
+  /** Billing entity (org/user/team) attributed for this request */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error classification when status != success */
+  errorType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Number of input/prompt tokens consumed */
+  inputTokens?: string;
+  /** function_invocations row whose execution made this model call (the task the customer was charged for); NULL when served outside an invocation */
+  invocationId?: string;
+  /** app_jobs.jobs row that transported the invocation, when it was asynchronous */
+  jobId?: string;
+  /** End-to-end latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** LLM model name — provider cost dimension for margin reporting; customers are charged per task, not per model */
+  model: string;
+  /** Specific action within the service (chat, rag, generate, transcribe, detect, etc.). Used for detailed cost attribution and per-endpoint metering. */
+  operation: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Number of output/completion tokens generated */
+  outputTokens?: string;
+  /** Price catalog row that produced cost; NULL when unpriced */
+  priceId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Inference provider (ollama, openai, anthropic, vllm, etc.) */
+  provider?: string;
+  /** Whether RAG retrieval was used for this request */
+  ragEnabled?: boolean;
+  /** Raw provider usage response payload for audit, debugging, and reprocessing */
+  rawUsage?: unknown;
+  /** Per-request correlation ID for grouping related events and distributed tracing */
+  requestId?: string;
+  /** Agent run this call belongs to, when made by an agent */
+  runId?: string;
+  /** AI service category (llm, embedding, tts, stt, ocr, image_gen, search, compute). Used for dashboard grouping and billing rollups. */
+  service: string;
+  /** Request outcome (success, quota_exceeded, provider_error, timeout, aborted) */
+  status?: string;
+  /** Total tokens (input + output) */
+  totalTokens?: string;
+}
+/** Represents an update to a `InferenceUsageLog`. Fields that are set will be updated. */
+export interface InferenceUsageLogPatch {
+  /** User who initiated this inference request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Attempt number of the invocation that made this call; retries are visible here without multiplying the customer charge */
+  attempt?: number;
+  /** Cached input tokens read (discounted, Anthropic/OpenAI) */
+  cacheReadTokens?: string;
+  /** Cached input tokens written (separately priced, Anthropic) */
+  cacheWriteTokens?: string;
+  /** Number of RAG chunks retrieved (NULL if rag_enabled=false) */
+  chunksRetrieved?: number;
+  /** Provider cost of this call in the catalog currency (internal COGS, not a customer charge); priced on insert from the price catalog, NULL when no price covered the provider/model at created_at — unknown, never free */
+  cost?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this inference request */
+  databaseId?: string;
+  /** Embedding computation latency in milliseconds */
+  embeddingLatencyMs?: number;
+  /** Embedding model used for RAG retrieval */
+  embeddingModel?: string;
+  /** Billing entity (org/user/team) attributed for this request */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error classification when status != success */
+  errorType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Number of input/prompt tokens consumed */
+  inputTokens?: string;
+  /** function_invocations row whose execution made this model call (the task the customer was charged for); NULL when served outside an invocation */
+  invocationId?: string;
+  /** app_jobs.jobs row that transported the invocation, when it was asynchronous */
+  jobId?: string;
+  /** End-to-end latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** LLM model name — provider cost dimension for margin reporting; customers are charged per task, not per model */
+  model?: string;
+  /** Specific action within the service (chat, rag, generate, transcribe, detect, etc.). Used for detailed cost attribution and per-endpoint metering. */
+  operation?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Number of output/completion tokens generated */
+  outputTokens?: string;
+  /** Price catalog row that produced cost; NULL when unpriced */
+  priceId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Inference provider (ollama, openai, anthropic, vllm, etc.) */
+  provider?: string;
+  /** Whether RAG retrieval was used for this request */
+  ragEnabled?: boolean;
+  /** Raw provider usage response payload for audit, debugging, and reprocessing */
+  rawUsage?: unknown;
+  /** Per-request correlation ID for grouping related events and distributed tracing */
+  requestId?: string;
+  /** Agent run this call belongs to, when made by an agent */
+  runId?: string;
+  /** AI service category (llm, embedding, tts, stt, ocr, image_gen, search, compute). Used for dashboard grouping and billing rollups. */
+  service?: string;
+  /** Request outcome (success, quota_exceeded, provider_error, timeout, aborted) */
+  status?: string;
+  /** Total tokens (input + output) */
+  totalTokens?: string;
+}
+/** A filter to be used against `InferenceUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface InferenceUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: InferenceUsageSummaryFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Negates the expression. */
+  not?: InferenceUsageSummaryFilter;
+  /** Filter by the object’s `operation` field. */
+  operation?: StringFilter;
+  /** Checks for any expressions in this list. */
+  or?: InferenceUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `requestCount` field. */
+  requestCount?: BigIntFilter;
+  /** Filter by the object’s `service` field. */
+  service?: StringFilter;
+  /** Filter by the object’s `totalLatencyMs` field. */
+  totalLatencyMs?: BigIntFilter;
+  /** Filter by the object’s `totalTokens` field. */
+  totalTokens?: BigIntFilter;
+}
+/** An input for mutations affecting `InferenceUsageSummary` */
+export interface InferenceUsageSummaryInput {
+  databaseId: string;
+  date: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  model: string;
+  operation: string;
+  organizationId?: string;
+  requestCount?: string;
+  service: string;
+  totalLatencyMs?: string;
+  totalTokens?: string;
+}
+/** Represents an update to a `InferenceUsageSummary`. Fields that are set will be updated. */
+export interface InferenceUsageSummaryPatch {
+  databaseId?: string;
+  date?: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  model?: string;
+  operation?: string;
+  organizationId?: string;
+  requestCount?: string;
+  service?: string;
+  totalLatencyMs?: string;
+  totalTokens?: string;
 }
 /** A filter to be used against Interval fields. All fields are combined with a logical ‘and.’ */
 export interface IntervalFilter {
@@ -1168,6 +4065,417 @@ export interface IntervalInput {
   seconds?: number;
   /** A quantity of years. */
   years?: number;
+}
+/** A filter to be used against `Ledger` object types. All fields are combined with a logical ‘and.’ */
+export interface LedgerFilter {
+  /** Checks for all expressions in this list. */
+  and?: LedgerFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `delta` field. */
+  delta?: BigFloatFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `entryType` field. */
+  entryType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `idempotencyKey` field. */
+  idempotencyKey?: StringFilter;
+  /** Filter by the object’s `ledgerClass` field. */
+  ledgerClass?: StringFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: LedgerFilter;
+  /** Checks for any expressions in this list. */
+  or?: LedgerFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `sourceId` field. */
+  sourceId?: StringFilter;
+  /** Filter by the object’s `sourceType` field. */
+  sourceType?: StringFilter;
+  /** Filter by the object’s `usageAfter` field. */
+  usageAfter?: BigFloatFilter;
+}
+/** An input for mutations affecting `Ledger` */
+export interface LedgerInput {
+  createdAt?: string;
+  /** Change amount (positive = grant/credit, negative = consumption/debit) */
+  delta: string;
+  /** The entity this ledger entry belongs to */
+  entityId: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Specific type: increment, decrement, credit_purchase, credit_restore, credit_refund, credit_dispute, plan_grant, reset, adjustment */
+  entryType?: string;
+  /** Unique identifier for each ledger entry */
+  id?: string;
+  /** Caller-supplied key, scoped to (entity_id, meter_slug); record_usage records a given key at most once */
+  idempotencyKey?: string;
+  /** Classification: usage, grant, adjustment, refund, unmetered (no meter configured for the slug), refused (quota exceeded, nothing charged) */
+  ledgerClass?: string;
+  /** Additional context (reason, source, Stripe receipt, etc.) */
+  metadata?: unknown;
+  /** Which meter this entry is for */
+  meterSlug: string;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Identifier of the source row (invocation id, inference log id, ...) within source_type */
+  sourceId?: string;
+  /** Kind of work this entry was recorded for (invocation, inference, resource_rollup, ...) */
+  sourceType?: string;
+  /** Running total of usage after this entry */
+  usageAfter: string;
+}
+/** Represents an update to a `Ledger`. Fields that are set will be updated. */
+export interface LedgerPatch {
+  createdAt?: string;
+  /** Change amount (positive = grant/credit, negative = consumption/debit) */
+  delta?: string;
+  /** The entity this ledger entry belongs to */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Specific type: increment, decrement, credit_purchase, credit_restore, credit_refund, credit_dispute, plan_grant, reset, adjustment */
+  entryType?: string;
+  /** Unique identifier for each ledger entry */
+  id?: string;
+  /** Caller-supplied key, scoped to (entity_id, meter_slug); record_usage records a given key at most once */
+  idempotencyKey?: string;
+  /** Classification: usage, grant, adjustment, refund, unmetered (no meter configured for the slug), refused (quota exceeded, nothing charged) */
+  ledgerClass?: string;
+  /** Additional context (reason, source, Stripe receipt, etc.) */
+  metadata?: unknown;
+  /** Which meter this entry is for */
+  meterSlug?: string;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Identifier of the source row (invocation id, inference log id, ...) within source_type */
+  sourceId?: string;
+  /** Kind of work this entry was recorded for (invocation, inference, resource_rollup, ...) */
+  sourceType?: string;
+  /** Running total of usage after this entry */
+  usageAfter?: string;
+}
+/** A filter to be used against `MeterCredit` object types. All fields are combined with a logical ‘and.’ */
+export interface MeterCreditFilter {
+  /** Filter by the object’s `amount` field. */
+  amount?: BigIntFilter;
+  /** Checks for all expressions in this list. */
+  and?: MeterCreditFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `creditType` field. */
+  creditType?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `expiresAt` field. */
+  expiresAt?: DatetimeFilter;
+  /** Filter by the object’s `externalEventId` field. */
+  externalEventId?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `ledgerEntryType` field. */
+  ledgerEntryType?: StringFilter;
+  /** Filter by the object’s `meter` relation. */
+  meter?: MeterFilter;
+  /** Filter by the object’s `meterId` field. */
+  meterId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: MeterCreditFilter;
+  /** Checks for any expressions in this list. */
+  or?: MeterCreditFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `reason` field. */
+  reason?: StringFilter;
+  /** Filter by the object’s `remaining` field. */
+  remaining?: BigFloatFilter;
+}
+/** An input for mutations affecting `MeterCredit` */
+export interface MeterCreditInput {
+  /** Number of credits to grant (positive to add, negative to revoke) */
+  amount: string;
+  /** When this credit was granted */
+  createdAt?: string;
+  /** Credit behavior: permanent (survives reset), period (zeroed on reset), or rollover (unused portion carries forward) */
+  creditType?: string;
+  /** Entity this credit applies to */
+  entityId: string;
+  /** Membership prefix identifying the entity kind (org, team, app) */
+  entityType?: string;
+  /** When this credit expires. NULL means the credit never expires. */
+  expiresAt?: string;
+  /** Provider event or transaction ID this grant was derived from; unique per provider so redelivery is idempotent */
+  externalEventId?: string;
+  id?: string;
+  /** Ledger entry_type the credit trigger writes for this grant; NULL defaults to credit_purchase */
+  ledgerEntryType?: string;
+  /** FK to meters — which meter definition this credit applies to */
+  meterId: string;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Billing provider that originated this grant (e.g. stripe); NULL for internal grants */
+  provider?: string;
+  /** Optional reason for the credit grant (promo code, admin grant, etc.) */
+  reason?: string;
+  /** Unconsumed credits left on this grant; NULL means untouched (equal to amount). Drawn down by record_usage, voided on expiry. */
+  remaining?: string;
+}
+/** Represents an update to a `MeterCredit`. Fields that are set will be updated. */
+export interface MeterCreditPatch {
+  /** Number of credits to grant (positive to add, negative to revoke) */
+  amount?: string;
+  /** When this credit was granted */
+  createdAt?: string;
+  /** Credit behavior: permanent (survives reset), period (zeroed on reset), or rollover (unused portion carries forward) */
+  creditType?: string;
+  /** Entity this credit applies to */
+  entityId?: string;
+  /** Membership prefix identifying the entity kind (org, team, app) */
+  entityType?: string;
+  /** When this credit expires. NULL means the credit never expires. */
+  expiresAt?: string;
+  /** Provider event or transaction ID this grant was derived from; unique per provider so redelivery is idempotent */
+  externalEventId?: string;
+  id?: string;
+  /** Ledger entry_type the credit trigger writes for this grant; NULL defaults to credit_purchase */
+  ledgerEntryType?: string;
+  /** FK to meters — which meter definition this credit applies to */
+  meterId?: string;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Billing provider that originated this grant (e.g. stripe); NULL for internal grants */
+  provider?: string;
+  /** Optional reason for the credit grant (promo code, admin grant, etc.) */
+  reason?: string;
+  /** Unconsumed credits left on this grant; NULL means untouched (equal to amount). Drawn down by record_usage, voided on expiry. */
+  remaining?: string;
+}
+/** A filter to be used against `MeterDefault` object types. All fields are combined with a logical ‘and.’ */
+export interface MeterDefaultFilter {
+  /** Checks for all expressions in this list. */
+  and?: MeterDefaultFilter[];
+  /** Filter by the object’s `categoryMeter` field. */
+  categoryMeter?: StringFilter;
+  /** Filter by the object’s `creditCost` field. */
+  creditCost?: BigFloatFilter;
+  /** Filter by the object’s `defaultPlanLimit` field. */
+  defaultPlanLimit?: BigIntFilter;
+  /** Filter by the object’s `displayName` field. */
+  displayName?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `meterType` field. */
+  meterType?: StringFilter;
+  /** Negates the expression. */
+  not?: MeterDefaultFilter;
+  /** Checks for any expressions in this list. */
+  or?: MeterDefaultFilter[];
+  /** Filter by the object’s `slug` field. */
+  slug?: StringFilter;
+  /** Filter by the object’s `unit` field. */
+  unit?: StringFilter;
+}
+/** An input for mutations affecting `MeterDefault` */
+export interface MeterDefaultInput {
+  /** Slug of the category pool meter (usage_pool) this meter belongs to, enabling the per-task -> category -> universal waterfall for default-provisioned meters. NULL skips the category pool. */
+  categoryMeter?: string;
+  /** Universal credits consumed per unit of this meter. NULL disables universal credit fallback. */
+  creditCost?: string;
+  /** Default plan_limit value for new entity balances. 0 means no quota; -1 (negative) means unlimited. */
+  defaultPlanLimit?: string;
+  /** Human-readable name for the default meter */
+  displayName?: string;
+  id?: string;
+  /** Whether this default meter is actively provisioned for new entities */
+  isActive?: boolean;
+  /** Type of meter: quota, boolean, usage_pool, or counter */
+  meterType?: string;
+  /** Meter slug that matches the slug in the meters table */
+  slug: string;
+  /** Unit of measurement for this meter (e.g. tokens, requests, images, compute_ms, credits) */
+  unit?: string;
+}
+/** Represents an update to a `MeterDefault`. Fields that are set will be updated. */
+export interface MeterDefaultPatch {
+  /** Slug of the category pool meter (usage_pool) this meter belongs to, enabling the per-task -> category -> universal waterfall for default-provisioned meters. NULL skips the category pool. */
+  categoryMeter?: string;
+  /** Universal credits consumed per unit of this meter. NULL disables universal credit fallback. */
+  creditCost?: string;
+  /** Default plan_limit value for new entity balances. 0 means no quota; -1 (negative) means unlimited. */
+  defaultPlanLimit?: string;
+  /** Human-readable name for the default meter */
+  displayName?: string;
+  id?: string;
+  /** Whether this default meter is actively provisioned for new entities */
+  isActive?: boolean;
+  /** Type of meter: quota, boolean, usage_pool, or counter */
+  meterType?: string;
+  /** Meter slug that matches the slug in the meters table */
+  slug?: string;
+  /** Unit of measurement for this meter (e.g. tokens, requests, images, compute_ms, credits) */
+  unit?: string;
+}
+/** A filter to be used against `Meter` object types. All fields are combined with a logical ‘and.’ */
+export interface MeterFilter {
+  /** Checks for all expressions in this list. */
+  and?: MeterFilter[];
+  /** Filter by the object’s `categoryMeter` field. */
+  categoryMeter?: StringFilter;
+  /** Filter by the object’s `creditCost` field. */
+  creditCost?: BigFloatFilter;
+  /** Filter by the object’s `creditPacks` relation. */
+  creditPacks?: MeterToManyCreditPackFilter;
+  /** `creditPacks` exist. */
+  creditPacksExist?: boolean;
+  /** Filter by the object’s `displayName` field. */
+  displayName?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `meterCredits` relation. */
+  meterCredits?: MeterToManyMeterCreditFilter;
+  /** `meterCredits` exist. */
+  meterCreditsExist?: boolean;
+  /** Filter by the object’s `meterType` field. */
+  meterType?: StringFilter;
+  /** Negates the expression. */
+  not?: MeterFilter;
+  /** Checks for any expressions in this list. */
+  or?: MeterFilter[];
+  /** Filter by the object’s `periodInterval` field. */
+  periodInterval?: IntervalFilter;
+  /** Filter by the object’s `rolloverCap` field. */
+  rolloverCap?: BigIntFilter;
+  /** Filter by the object’s `slug` field. */
+  slug?: StringFilter;
+  /** Filter by the object’s `unit` field. */
+  unit?: StringFilter;
+}
+/** An input for mutations affecting `Meter` */
+export interface MeterInput {
+  /** Slug of the category pool meter this meter belongs to. When set, usage overflow charges the category pool before falling through to universal credits. NULL means skip category pool and fall through directly to universal. */
+  categoryMeter?: string;
+  /** Universal credits consumed per unit of this meter. NULL disables universal credit fallback. */
+  creditCost?: string;
+  /** Human-readable name for the meter */
+  displayName?: string;
+  id?: string;
+  /** Whether this meter is currently active */
+  isActive?: boolean;
+  /** Type of meter: quota (consumable), boolean (feature flag), usage_pool (category aggregator), or counter */
+  meterType?: string;
+  /** Reset cadence for this meter (e.g. 1 month, 1 year). NULL means no periodic reset. */
+  periodInterval?: IntervalInput;
+  /** Maximum unused units that carry forward on rollover reset. NULL means unlimited rollover. */
+  rolloverCap?: string;
+  /** Unique identifier for the meter (e.g. api_requests, storage_gb, seats) */
+  slug: string;
+  /** Unit of measurement for this meter (e.g. tokens, characters, audio_seconds, pages, images, megapixels, bytes, requests, compute_ms, credits) */
+  unit?: string;
+}
+/** Represents an update to a `Meter`. Fields that are set will be updated. */
+export interface MeterPatch {
+  /** Slug of the category pool meter this meter belongs to. When set, usage overflow charges the category pool before falling through to universal credits. NULL means skip category pool and fall through directly to universal. */
+  categoryMeter?: string;
+  /** Universal credits consumed per unit of this meter. NULL disables universal credit fallback. */
+  creditCost?: string;
+  /** Human-readable name for the meter */
+  displayName?: string;
+  id?: string;
+  /** Whether this meter is currently active */
+  isActive?: boolean;
+  /** Type of meter: quota (consumable), boolean (feature flag), usage_pool (category aggregator), or counter */
+  meterType?: string;
+  /** Reset cadence for this meter (e.g. 1 month, 1 year). NULL means no periodic reset. */
+  periodInterval?: IntervalInput;
+  /** Maximum unused units that carry forward on rollover reset. NULL means unlimited rollover. */
+  rolloverCap?: string;
+  /** Unique identifier for the meter (e.g. api_requests, storage_gb, seats) */
+  slug?: string;
+  /** Unit of measurement for this meter (e.g. tokens, characters, audio_seconds, pages, images, megapixels, bytes, requests, compute_ms, credits) */
+  unit?: string;
+}
+/** A filter to be used against `MeterSource` object types. All fields are combined with a logical ‘and.’ */
+export interface MeterSourceFilter {
+  /** Filter by the object’s `aggregationType` field. */
+  aggregationType?: StringFilter;
+  /** Checks for all expressions in this list. */
+  and?: MeterSourceFilter[];
+  /** Filter by the object’s `dimensionPath` field. */
+  dimensionPath?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: MeterSourceFilter;
+  /** Checks for any expressions in this list. */
+  or?: MeterSourceFilter[];
+  /** Filter by the object’s `sourceMetric` field. */
+  sourceMetric?: StringFilter;
+}
+/** An input for mutations affecting `MeterSource` */
+export interface MeterSourceInput {
+  /** How the plane's period reader aggregates the column: sum, peak, sum_counter_delta (day-over-day delta of a cumulative counter, reset-guarded), peak_bytes_to_gb (largest daily total, in GB). A pair the reader does not serve fails reconciliation. */
+  aggregationType?: string;
+  /** Summary column the plane's period reader serves (e.g. max_reads, avg_read_time_ms, max_size_bytes, peak_bytes); with aggregation_type it must be one of the (dimension, aggregation) pairs that reader lists */
+  dimensionPath: string;
+  id?: string;
+  /** Soft-delete flag. Inactive sources are skipped during reconciliation. */
+  isActive?: boolean;
+  /** Slug of the billing meter this source feeds (matches meters.slug in the billing module) */
+  meterSlug: string;
+  /** Source table type: table_usage (db_table_stats_usage_summary), query_time (db_query_stats_usage_summary), object_storage (storage_usage_summary of every plane holding this database's bytes), or row_count (trigger-based, skipped by reconcile) */
+  sourceMetric: string;
+}
+/** Represents an update to a `MeterSource`. Fields that are set will be updated. */
+export interface MeterSourcePatch {
+  /** How the plane's period reader aggregates the column: sum, peak, sum_counter_delta (day-over-day delta of a cumulative counter, reset-guarded), peak_bytes_to_gb (largest daily total, in GB). A pair the reader does not serve fails reconciliation. */
+  aggregationType?: string;
+  /** Summary column the plane's period reader serves (e.g. max_reads, avg_read_time_ms, max_size_bytes, peak_bytes); with aggregation_type it must be one of the (dimension, aggregation) pairs that reader lists */
+  dimensionPath?: string;
+  id?: string;
+  /** Soft-delete flag. Inactive sources are skipped during reconciliation. */
+  isActive?: boolean;
+  /** Slug of the billing meter this source feeds (matches meters.slug in the billing module) */
+  meterSlug?: string;
+  /** Source table type: table_usage (db_table_stats_usage_summary), query_time (db_query_stats_usage_summary), object_storage (storage_usage_summary of every plane holding this database's bytes), or row_count (trigger-based, skipped by reconcile) */
+  sourceMetric?: string;
+}
+/** A filter to be used against many `CreditPack` object types. All fields are combined with a logical ‘and.’ */
+export interface MeterToManyCreditPackFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: CreditPackFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: CreditPackFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: CreditPackFilter;
+}
+/** A filter to be used against many `MeterCredit` object types. All fields are combined with a logical ‘and.’ */
+export interface MeterToManyMeterCreditFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: MeterCreditFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: MeterCreditFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: MeterCreditFilter;
 }
 /** A filter to be used against `OrgLimitAggregate` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgLimitAggregateFilter {
@@ -1688,6 +4996,1634 @@ export interface OrgLimitWarningPatch {
   /** Threshold type: absolute (fixed count) or percentage (of max) */
   warningType?: string;
 }
+/** A filter to be used against `PlanCap` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanCapFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanCapFilter[];
+  /** Filter by the object’s `capName` field. */
+  capName?: StringFilter;
+  /** Filter by the object’s `capValue` field. */
+  capValue?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlanCapFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanCapFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+}
+/** An input for mutations affecting `PlanCap` */
+export interface PlanCapInput {
+  /** Name of the cap/feature flag this plan sets (must match a name in caps_defaults or limit_caps) */
+  capName: string;
+  /** Cap value to set when this plan is applied. Convention: 0=disabled, 1=enabled, N=numeric cap, negative=unlimited */
+  capValue?: string;
+  id?: string;
+  /** Reference to the plan this cap setting belongs to */
+  planId: string;
+}
+/** Represents an update to a `PlanCap`. Fields that are set will be updated. */
+export interface PlanCapPatch {
+  /** Name of the cap/feature flag this plan sets (must match a name in caps_defaults or limit_caps) */
+  capName?: string;
+  /** Cap value to set when this plan is applied. Convention: 0=disabled, 1=enabled, N=numeric cap, negative=unlimited */
+  capValue?: string;
+  id?: string;
+  /** Reference to the plan this cap setting belongs to */
+  planId?: string;
+}
+/** A filter to be used against `Plan` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanFilter[];
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlanFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanFilter[];
+  /** Filter by the object’s `planCaps` relation. */
+  planCaps?: PlanToManyPlanCapFilter;
+  /** `planCaps` exist. */
+  planCapsExist?: boolean;
+  /** Filter by the object’s `planLimits` relation. */
+  planLimits?: PlanToManyPlanLimitFilter;
+  /** `planLimits` exist. */
+  planLimitsExist?: boolean;
+  /** Filter by the object’s `planMeterLimits` relation. */
+  planMeterLimits?: PlanToManyPlanMeterLimitFilter;
+  /** `planMeterLimits` exist. */
+  planMeterLimitsExist?: boolean;
+  /** Filter by the object’s `planPricings` relation. */
+  planPricings?: PlanToManyPlanPricingFilter;
+  /** `planPricings` exist. */
+  planPricingsExist?: boolean;
+  /** Filter by the object’s `planSubscriptions` relation. */
+  planSubscriptions?: PlanToManyPlanSubscriptionFilter;
+  /** `planSubscriptions` exist. */
+  planSubscriptionsExist?: boolean;
+}
+/** An input for mutations affecting `Plan` */
+export interface PlanInput {
+  /** Human-readable description of the plan tier */
+  description?: string;
+  id?: string;
+  /** Whether this plan can currently be applied to entities */
+  isActive?: boolean;
+  /** Unique name identifier of the plan (e.g. free, pro, enterprise) */
+  name: string;
+}
+/** A filter to be used against `PlanLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanLimitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanLimitFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `limitName` field. */
+  limitName?: StringFilter;
+  /** Filter by the object’s `maxValue` field. */
+  maxValue?: BigIntFilter;
+  /** Negates the expression. */
+  not?: PlanLimitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanLimitFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+}
+/** An input for mutations affecting `PlanLimit` */
+export interface PlanLimitInput {
+  id?: string;
+  /** Name of the limit this plan sets (must match the name field in a limits table) */
+  limitName: string;
+  /** Maximum value to set on the limit when this plan is applied; negative means unlimited */
+  maxValue: string;
+  /** Reference to the plan this limit configuration belongs to */
+  planId: string;
+}
+/** Represents an update to a `PlanLimit`. Fields that are set will be updated. */
+export interface PlanLimitPatch {
+  id?: string;
+  /** Name of the limit this plan sets (must match the name field in a limits table) */
+  limitName?: string;
+  /** Maximum value to set on the limit when this plan is applied; negative means unlimited */
+  maxValue?: string;
+  /** Reference to the plan this limit configuration belongs to */
+  planId?: string;
+}
+/** A filter to be used against `PlanMeterLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanMeterLimitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanMeterLimitFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: PlanMeterLimitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanMeterLimitFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `planLimit` field. */
+  planLimit?: BigIntFilter;
+}
+/** An input for mutations affecting `PlanMeterLimit` */
+export interface PlanMeterLimitInput {
+  id?: string;
+  /** Slug of the billing meter this plan sets a quota for (must match a slug in the meters table) */
+  meterSlug: string;
+  /** Reference to the plan this meter limit belongs to */
+  planId: string;
+  /** Billing quota to set on the balance when this plan is applied; negative means unlimited */
+  planLimit: string;
+}
+/** Represents an update to a `PlanMeterLimit`. Fields that are set will be updated. */
+export interface PlanMeterLimitPatch {
+  id?: string;
+  /** Slug of the billing meter this plan sets a quota for (must match a slug in the meters table) */
+  meterSlug?: string;
+  /** Reference to the plan this meter limit belongs to */
+  planId?: string;
+  /** Billing quota to set on the balance when this plan is applied; negative means unlimited */
+  planLimit?: string;
+}
+/** Represents an update to a `Plan`. Fields that are set will be updated. */
+export interface PlanPatch {
+  /** Human-readable description of the plan tier */
+  description?: string;
+  id?: string;
+  /** Whether this plan can currently be applied to entities */
+  isActive?: boolean;
+  /** Unique name identifier of the plan (e.g. free, pro, enterprise) */
+  name?: string;
+}
+/** A filter to be used against `PlanPricing` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanPricingFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanPricingFilter[];
+  /** Filter by the object’s `billingInterval` field. */
+  billingInterval?: StringFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `discountPercent` field. */
+  discountPercent?: BigFloatFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Negates the expression. */
+  not?: PlanPricingFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanPricingFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `price` field. */
+  price?: BigIntFilter;
+  /** Filter by the object’s `usageType` field. */
+  usageType?: StringFilter;
+}
+/** An input for mutations affecting `PlanPricing` */
+export interface PlanPricingInput {
+  /** Billing cycle identifier passed to the provider (e.g. month, year, one_time) */
+  billingInterval: string;
+  /** ISO 4217 currency code (lowercase) */
+  currency?: string;
+  /** Discount percentage off the base price (0-100); NULL means no discount */
+  discountPercent?: string;
+  id?: string;
+  /** Whether this pricing option is currently available */
+  isActive?: boolean;
+  /** Reference to the plan this pricing belongs to */
+  planId: string;
+  /** Price in smallest currency unit (e.g. cents); negative means contact-sales. Under usage_type licensed this is the flat amount charged per billing_interval. Under metered the per-credit charge is not stored here but derives from database_settings.credits_per_cent (one minor unit buys credits_per_cent universal credits, the unit meters.credit_cost converts usage into), so this column is 0 for a metered row. */
+  price: string;
+  /** How price is charged: licensed (flat recurring amount per billing_interval) or metered (amount charged per universal credit consumed, billed at the end of the interval). A plan may carry one of each on the same interval: a licensed base price plus a metered overage price. */
+  usageType?: string;
+}
+/** Represents an update to a `PlanPricing`. Fields that are set will be updated. */
+export interface PlanPricingPatch {
+  /** Billing cycle identifier passed to the provider (e.g. month, year, one_time) */
+  billingInterval?: string;
+  /** ISO 4217 currency code (lowercase) */
+  currency?: string;
+  /** Discount percentage off the base price (0-100); NULL means no discount */
+  discountPercent?: string;
+  id?: string;
+  /** Whether this pricing option is currently available */
+  isActive?: boolean;
+  /** Reference to the plan this pricing belongs to */
+  planId?: string;
+  /** Price in smallest currency unit (e.g. cents); negative means contact-sales. Under usage_type licensed this is the flat amount charged per billing_interval. Under metered the per-credit charge is not stored here but derives from database_settings.credits_per_cent (one minor unit buys credits_per_cent universal credits, the unit meters.credit_cost converts usage into), so this column is 0 for a metered row. */
+  price?: string;
+  /** How price is charged: licensed (flat recurring amount per billing_interval) or metered (amount charged per universal credit consumed, billed at the end of the interval). A plan may carry one of each on the same interval: a licensed base price plus a metered overage price. */
+  usageType?: string;
+}
+/** A filter to be used against `PlanSubscription` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanSubscriptionFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanSubscriptionFilter[];
+  /** Filter by the object’s `endsAt` field. */
+  endsAt?: DatetimeFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Negates the expression. */
+  not?: PlanSubscriptionFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanSubscriptionFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `startsAt` field. */
+  startsAt?: DatetimeFilter;
+}
+/** An input for mutations affecting `PlanSubscription` */
+export interface PlanSubscriptionInput {
+  /** When the subscription expires (NULL = no expiration) */
+  endsAt?: string;
+  /** The entity (org, team, user) this subscription belongs to */
+  entityId: string;
+  /** Membership prefix identifying the entity kind (org, team, app) */
+  entityType?: string;
+  id?: string;
+  /** Whether the subscription is currently active */
+  isActive?: boolean;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Reference to the plan this subscription is for */
+  planId: string;
+  /** When the subscription becomes active */
+  startsAt?: string;
+}
+/** Represents an update to a `PlanSubscription`. Fields that are set will be updated. */
+export interface PlanSubscriptionPatch {
+  /** When the subscription expires (NULL = no expiration) */
+  endsAt?: string;
+  /** The entity (org, team, user) this subscription belongs to */
+  entityId?: string;
+  /** Membership prefix identifying the entity kind (org, team, app) */
+  entityType?: string;
+  id?: string;
+  /** Whether the subscription is currently active */
+  isActive?: boolean;
+  /** Resolved billable organization via get_organization_id */
+  organizationId?: string;
+  /** Reference to the plan this subscription is for */
+  planId?: string;
+  /** When the subscription becomes active */
+  startsAt?: string;
+}
+/** A filter to be used against many `PlanCap` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanCapFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanCapFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanCapFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanCapFilter;
+}
+/** A filter to be used against many `PlanLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanLimitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanLimitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanLimitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanLimitFilter;
+}
+/** A filter to be used against many `PlanMeterLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanMeterLimitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanMeterLimitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanMeterLimitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanMeterLimitFilter;
+}
+/** A filter to be used against many `PlanPricing` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanPricingFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanPricingFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanPricingFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanPricingFilter;
+}
+/** A filter to be used against many `PlanSubscription` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanSubscriptionFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanSubscriptionFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanSubscriptionFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanSubscriptionFilter;
+}
+/** A filter to be used against `PlatformComputeUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformComputeUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformComputeUsageLogFilter[];
+  /** Filter by the object’s `completedAt` field. */
+  completedAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `durationMs` field. */
+  durationMs?: IntFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `error` field. */
+  error?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `invocationId` field. */
+  invocationId?: UUIDFilter;
+  /** Filter by the object’s `jobId` field. */
+  jobId?: BigIntFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `namespaceId` field. */
+  namespaceId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformComputeUsageLogFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformComputeUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+  /** Filter by the object’s `taskIdentifier` field. */
+  taskIdentifier?: StringFilter;
+}
+/** An input for mutations affecting `PlatformComputeUsageLog` */
+export interface PlatformComputeUsageLogInput {
+  /** User who triggered this job; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt?: string;
+  /** Tenant database that originated this job */
+  databaseId?: string;
+  /** Wall-clock execution time in milliseconds */
+  durationMs: number;
+  /** Billing entity (org/user/team) attributed for this job */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error message for failed jobs */
+  error?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** FK to function_invocations if invocation-triggered */
+  invocationId?: string;
+  /** FK to app_jobs.jobs (transport layer) */
+  jobId?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Deployment namespace for billing attribution */
+  namespaceId?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this job; equals actor_id for human-triggered jobs, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Job outcome (completed or failed) */
+  status: string;
+  /** Task type (category:name) for grouping metrics */
+  taskIdentifier: string;
+}
+/** Represents an update to a `PlatformComputeUsageLog`. Fields that are set will be updated. */
+export interface PlatformComputeUsageLogPatch {
+  /** User who triggered this job; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt?: string;
+  /** Tenant database that originated this job */
+  databaseId?: string;
+  /** Wall-clock execution time in milliseconds */
+  durationMs?: number;
+  /** Billing entity (org/user/team) attributed for this job */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error message for failed jobs */
+  error?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** FK to function_invocations if invocation-triggered */
+  invocationId?: string;
+  /** FK to app_jobs.jobs (transport layer) */
+  jobId?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Deployment namespace for billing attribution */
+  namespaceId?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this job; equals actor_id for human-triggered jobs, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Job outcome (completed or failed) */
+  status?: string;
+  /** Task type (category:name) for grouping metrics */
+  taskIdentifier?: string;
+}
+/** A filter to be used against `PlatformComputeUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformComputeUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformComputeUsageSummaryFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `failed` field. */
+  failed?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `invocationCalls` field. */
+  invocationCalls?: BigIntFilter;
+  /** Filter by the object’s `maxDurationMs` field. */
+  maxDurationMs?: IntFilter;
+  /** Filter by the object’s `minDurationMs` field. */
+  minDurationMs?: IntFilter;
+  /** Filter by the object’s `namespaceId` field. */
+  namespaceId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformComputeUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformComputeUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `successful` field. */
+  successful?: BigIntFilter;
+  /** Filter by the object’s `taskIdentifier` field. */
+  taskIdentifier?: StringFilter;
+  /** Filter by the object’s `totalCalls` field. */
+  totalCalls?: BigIntFilter;
+  /** Filter by the object’s `totalDurationMs` field. */
+  totalDurationMs?: BigIntFilter;
+  /** Filter by the object’s `totalStorageBytes` field. */
+  totalStorageBytes?: BigIntFilter;
+}
+/** An input for mutations affecting `PlatformComputeUsageSummary` */
+export interface PlatformComputeUsageSummaryInput {
+  databaseId: string;
+  date: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  invocationCalls?: string;
+  maxDurationMs?: number;
+  minDurationMs?: number;
+  namespaceId?: string;
+  organizationId?: string;
+  successful?: string;
+  taskIdentifier: string;
+  totalCalls?: string;
+  totalDurationMs?: string;
+  totalStorageBytes?: string;
+}
+/** Represents an update to a `PlatformComputeUsageSummary`. Fields that are set will be updated. */
+export interface PlatformComputeUsageSummaryPatch {
+  databaseId?: string;
+  date?: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  invocationCalls?: string;
+  maxDurationMs?: number;
+  minDurationMs?: number;
+  namespaceId?: string;
+  organizationId?: string;
+  successful?: string;
+  taskIdentifier?: string;
+  totalCalls?: string;
+  totalDurationMs?: string;
+  totalStorageBytes?: string;
+}
+/** A filter to be used against `PlatformDbQueryStatsUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformDbQueryStatsUsageLogFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformDbQueryStatsUsageLogFilter[];
+  /** Filter by the object’s `capturedAt` field. */
+  capturedAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformDbQueryStatsUsageLogFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformDbQueryStatsUsageLogFilter[];
+  /** Filter by the object’s `readTimeMs` field. */
+  readTimeMs?: BigFloatFilter;
+  /** Filter by the object’s `writeTimeMs` field. */
+  writeTimeMs?: BigFloatFilter;
+}
+/** An input for mutations affecting `PlatformDbQueryStatsUsageLog` */
+export interface PlatformDbQueryStatsUsageLogInput {
+  /** Metric capture timestamp (partition key) */
+  capturedAt?: string;
+  /** Tenant database these metrics describe */
+  databaseId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Total execution time for SELECT queries (ms) */
+  readTimeMs?: string;
+  /** Total execution time for INSERT/UPDATE/DELETE queries (ms) */
+  writeTimeMs?: string;
+}
+/** Represents an update to a `PlatformDbQueryStatsUsageLog`. Fields that are set will be updated. */
+export interface PlatformDbQueryStatsUsageLogPatch {
+  /** Metric capture timestamp (partition key) */
+  capturedAt?: string;
+  /** Tenant database these metrics describe */
+  databaseId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Total execution time for SELECT queries (ms) */
+  readTimeMs?: string;
+  /** Total execution time for INSERT/UPDATE/DELETE queries (ms) */
+  writeTimeMs?: string;
+}
+/** A filter to be used against `PlatformDbQueryStatsUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformDbQueryStatsUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformDbQueryStatsUsageSummaryFilter[];
+  /** Filter by the object’s `avgReadTimeMs` field. */
+  avgReadTimeMs?: BigFloatFilter;
+  /** Filter by the object’s `avgWriteTimeMs` field. */
+  avgWriteTimeMs?: BigFloatFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `maxReadTimeMs` field. */
+  maxReadTimeMs?: BigFloatFilter;
+  /** Filter by the object’s `maxWriteTimeMs` field. */
+  maxWriteTimeMs?: BigFloatFilter;
+  /** Negates the expression. */
+  not?: PlatformDbQueryStatsUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformDbQueryStatsUsageSummaryFilter[];
+  /** Filter by the object’s `sampleCount` field. */
+  sampleCount?: IntFilter;
+}
+/** An input for mutations affecting `PlatformDbQueryStatsUsageSummary` */
+export interface PlatformDbQueryStatsUsageSummaryInput {
+  avgReadTimeMs?: string;
+  avgWriteTimeMs?: string;
+  databaseId: string;
+  date: string;
+  id?: string;
+  maxReadTimeMs?: string;
+  maxWriteTimeMs?: string;
+  sampleCount?: number;
+}
+/** Represents an update to a `PlatformDbQueryStatsUsageSummary`. Fields that are set will be updated. */
+export interface PlatformDbQueryStatsUsageSummaryPatch {
+  avgReadTimeMs?: string;
+  avgWriteTimeMs?: string;
+  databaseId?: string;
+  date?: string;
+  id?: string;
+  maxReadTimeMs?: string;
+  maxWriteTimeMs?: string;
+  sampleCount?: number;
+}
+/** A filter to be used against `PlatformDbTableStatsUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformDbTableStatsUsageLogFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformDbTableStatsUsageLogFilter[];
+  /** Filter by the object’s `capturedAt` field. */
+  capturedAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformDbTableStatsUsageLogFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformDbTableStatsUsageLogFilter[];
+  /** Filter by the object’s `schemaName` field. */
+  schemaName?: StringFilter;
+  /** Filter by the object’s `sizeBytes` field. */
+  sizeBytes?: BigIntFilter;
+  /** Filter by the object’s `tableName` field. */
+  tableName?: StringFilter;
+  /** Filter by the object’s `totalDeletes` field. */
+  totalDeletes?: BigIntFilter;
+  /** Filter by the object’s `totalReads` field. */
+  totalReads?: BigIntFilter;
+  /** Filter by the object’s `totalUpdates` field. */
+  totalUpdates?: BigIntFilter;
+  /** Filter by the object’s `totalWrites` field. */
+  totalWrites?: BigIntFilter;
+}
+/** An input for mutations affecting `PlatformDbTableStatsUsageLog` */
+export interface PlatformDbTableStatsUsageLogInput {
+  /** Metric capture timestamp (partition key) */
+  capturedAt?: string;
+  /** Tenant database these metrics describe */
+  databaseId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** PostgreSQL schema name */
+  schemaName: string;
+  /** Total relation size in bytes (pg_total_relation_size) */
+  sizeBytes?: string;
+  /** PostgreSQL table name */
+  tableName: string;
+  /** Total rows deleted (n_tup_del) */
+  totalDeletes?: string;
+  /** Total sequential + index scans (seq_scan + idx_scan) */
+  totalReads?: string;
+  /** Total rows updated (n_tup_upd) */
+  totalUpdates?: string;
+  /** Total rows inserted (n_tup_ins) */
+  totalWrites?: string;
+}
+/** Represents an update to a `PlatformDbTableStatsUsageLog`. Fields that are set will be updated. */
+export interface PlatformDbTableStatsUsageLogPatch {
+  /** Metric capture timestamp (partition key) */
+  capturedAt?: string;
+  /** Tenant database these metrics describe */
+  databaseId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** PostgreSQL schema name */
+  schemaName?: string;
+  /** Total relation size in bytes (pg_total_relation_size) */
+  sizeBytes?: string;
+  /** PostgreSQL table name */
+  tableName?: string;
+  /** Total rows deleted (n_tup_del) */
+  totalDeletes?: string;
+  /** Total sequential + index scans (seq_scan + idx_scan) */
+  totalReads?: string;
+  /** Total rows updated (n_tup_upd) */
+  totalUpdates?: string;
+  /** Total rows inserted (n_tup_ins) */
+  totalWrites?: string;
+}
+/** A filter to be used against `PlatformDbTableStatsUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformDbTableStatsUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformDbTableStatsUsageSummaryFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `maxReads` field. */
+  maxReads?: BigIntFilter;
+  /** Filter by the object’s `maxSizeBytes` field. */
+  maxSizeBytes?: BigIntFilter;
+  /** Filter by the object’s `maxWrites` field. */
+  maxWrites?: BigIntFilter;
+  /** Negates the expression. */
+  not?: PlatformDbTableStatsUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformDbTableStatsUsageSummaryFilter[];
+  /** Filter by the object’s `sampleCount` field. */
+  sampleCount?: IntFilter;
+  /** Filter by the object’s `schemaName` field. */
+  schemaName?: StringFilter;
+  /** Filter by the object’s `tableName` field. */
+  tableName?: StringFilter;
+}
+/** An input for mutations affecting `PlatformDbTableStatsUsageSummary` */
+export interface PlatformDbTableStatsUsageSummaryInput {
+  databaseId: string;
+  date: string;
+  id?: string;
+  maxReads?: string;
+  maxSizeBytes?: string;
+  maxWrites?: string;
+  sampleCount?: number;
+  schemaName: string;
+  tableName: string;
+}
+/** Represents an update to a `PlatformDbTableStatsUsageSummary`. Fields that are set will be updated. */
+export interface PlatformDbTableStatsUsageSummaryPatch {
+  databaseId?: string;
+  date?: string;
+  id?: string;
+  maxReads?: string;
+  maxSizeBytes?: string;
+  maxWrites?: string;
+  sampleCount?: number;
+  schemaName?: string;
+  tableName?: string;
+}
+/** A filter to be used against `PlatformInferencePrice` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInferencePriceFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInferencePriceFilter[];
+  /** Filter by the object’s `cacheReadPerMillion` field. */
+  cacheReadPerMillion?: BigFloatFilter;
+  /** Filter by the object’s `cacheWritePerMillion` field. */
+  cacheWritePerMillion?: BigFloatFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `effectiveFrom` field. */
+  effectiveFrom?: DatetimeFilter;
+  /** Filter by the object’s `effectiveTo` field. */
+  effectiveTo?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `inputPerMillion` field. */
+  inputPerMillion?: BigFloatFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInferencePriceFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInferencePriceFilter[];
+  /** Filter by the object’s `outputPerMillion` field. */
+  outputPerMillion?: BigFloatFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** An input for mutations affecting `PlatformInferencePrice` */
+export interface PlatformInferencePriceInput {
+  /** Rate per million cache-read input tokens; NULL prices them at the input rate */
+  cacheReadPerMillion?: string;
+  /** Rate per million cache-write input tokens; NULL prices them at the input rate */
+  cacheWritePerMillion?: string;
+  createdAt?: string;
+  /** ISO 4217 currency the rates are quoted in */
+  currency?: string;
+  /** First instant this rate applies to (compared against inference_log.created_at) */
+  effectiveFrom?: string;
+  /** Exclusive end of the window; NULL while current */
+  effectiveTo?: string;
+  id?: string;
+  /** Rate per million uncached input tokens */
+  inputPerMillion: string;
+  /** Source of the rate (price sheet URL, contract reference) */
+  metadata?: unknown;
+  /** Model identifier exactly as inference_log.model records it */
+  model: string;
+  /** Rate per million output tokens */
+  outputPerMillion: string;
+  /** Provider identifier exactly as inference_log.provider records it */
+  provider: string;
+  updatedAt?: string;
+}
+/** Represents an update to a `PlatformInferencePrice`. Fields that are set will be updated. */
+export interface PlatformInferencePricePatch {
+  /** Rate per million cache-read input tokens; NULL prices them at the input rate */
+  cacheReadPerMillion?: string;
+  /** Rate per million cache-write input tokens; NULL prices them at the input rate */
+  cacheWritePerMillion?: string;
+  createdAt?: string;
+  /** ISO 4217 currency the rates are quoted in */
+  currency?: string;
+  /** First instant this rate applies to (compared against inference_log.created_at) */
+  effectiveFrom?: string;
+  /** Exclusive end of the window; NULL while current */
+  effectiveTo?: string;
+  id?: string;
+  /** Rate per million uncached input tokens */
+  inputPerMillion?: string;
+  /** Source of the rate (price sheet URL, contract reference) */
+  metadata?: unknown;
+  /** Model identifier exactly as inference_log.model records it */
+  model?: string;
+  /** Rate per million output tokens */
+  outputPerMillion?: string;
+  /** Provider identifier exactly as inference_log.provider records it */
+  provider?: string;
+  updatedAt?: string;
+}
+/** A filter to be used against `PlatformInferenceUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInferenceUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformInferenceUsageLogFilter[];
+  /** Filter by the object’s `attempt` field. */
+  attempt?: IntFilter;
+  /** Filter by the object’s `cacheReadTokens` field. */
+  cacheReadTokens?: BigIntFilter;
+  /** Filter by the object’s `cacheWriteTokens` field. */
+  cacheWriteTokens?: BigIntFilter;
+  /** Filter by the object’s `chunksRetrieved` field. */
+  chunksRetrieved?: IntFilter;
+  /** Filter by the object’s `cost` field. */
+  cost?: BigFloatFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `embeddingLatencyMs` field. */
+  embeddingLatencyMs?: IntFilter;
+  /** Filter by the object’s `embeddingModel` field. */
+  embeddingModel?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `errorType` field. */
+  errorType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `inputTokens` field. */
+  inputTokens?: BigIntFilter;
+  /** Filter by the object’s `invocationId` field. */
+  invocationId?: UUIDFilter;
+  /** Filter by the object’s `jobId` field. */
+  jobId?: BigIntFilter;
+  /** Filter by the object’s `latencyMs` field. */
+  latencyMs?: IntFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInferenceUsageLogFilter;
+  /** Filter by the object’s `operation` field. */
+  operation?: StringFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInferenceUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `outputTokens` field. */
+  outputTokens?: BigIntFilter;
+  /** Filter by the object’s `priceId` field. */
+  priceId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `ragEnabled` field. */
+  ragEnabled?: BooleanFilter;
+  /** Filter by the object’s `rawUsage` field. */
+  rawUsage?: JSONFilter;
+  /** Filter by the object’s `requestId` field. */
+  requestId?: UUIDFilter;
+  /** Filter by the object’s `runId` field. */
+  runId?: UUIDFilter;
+  /** Filter by the object’s `service` field. */
+  service?: StringFilter;
+  /** Filter by the object’s `status` field. */
+  status?: StringFilter;
+  /** Filter by the object’s `totalTokens` field. */
+  totalTokens?: BigIntFilter;
+}
+/** An input for mutations affecting `PlatformInferenceUsageLog` */
+export interface PlatformInferenceUsageLogInput {
+  /** User who initiated this inference request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Attempt number of the invocation that made this call; retries are visible here without multiplying the customer charge */
+  attempt?: number;
+  /** Cached input tokens read (discounted, Anthropic/OpenAI) */
+  cacheReadTokens?: string;
+  /** Cached input tokens written (separately priced, Anthropic) */
+  cacheWriteTokens?: string;
+  /** Number of RAG chunks retrieved (NULL if rag_enabled=false) */
+  chunksRetrieved?: number;
+  /** Provider cost of this call in the catalog currency (internal COGS, not a customer charge); priced on insert from the price catalog, NULL when no price covered the provider/model at created_at — unknown, never free */
+  cost?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this inference request */
+  databaseId?: string;
+  /** Embedding computation latency in milliseconds */
+  embeddingLatencyMs?: number;
+  /** Embedding model used for RAG retrieval */
+  embeddingModel?: string;
+  /** Billing entity (org/user/team) attributed for this request */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error classification when status != success */
+  errorType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Number of input/prompt tokens consumed */
+  inputTokens?: string;
+  /** function_invocations row whose execution made this model call (the task the customer was charged for); NULL when served outside an invocation */
+  invocationId?: string;
+  /** app_jobs.jobs row that transported the invocation, when it was asynchronous */
+  jobId?: string;
+  /** End-to-end latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** LLM model name — provider cost dimension for margin reporting; customers are charged per task, not per model */
+  model: string;
+  /** Specific action within the service (chat, rag, generate, transcribe, detect, etc.). Used for detailed cost attribution and per-endpoint metering. */
+  operation: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Number of output/completion tokens generated */
+  outputTokens?: string;
+  /** Price catalog row that produced cost; NULL when unpriced */
+  priceId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Inference provider (ollama, openai, anthropic, vllm, etc.) */
+  provider?: string;
+  /** Whether RAG retrieval was used for this request */
+  ragEnabled?: boolean;
+  /** Raw provider usage response payload for audit, debugging, and reprocessing */
+  rawUsage?: unknown;
+  /** Per-request correlation ID for grouping related events and distributed tracing */
+  requestId?: string;
+  /** Agent run this call belongs to, when made by an agent */
+  runId?: string;
+  /** AI service category (llm, embedding, tts, stt, ocr, image_gen, search, compute). Used for dashboard grouping and billing rollups. */
+  service: string;
+  /** Request outcome (success, quota_exceeded, provider_error, timeout, aborted) */
+  status?: string;
+  /** Total tokens (input + output) */
+  totalTokens?: string;
+}
+/** Represents an update to a `PlatformInferenceUsageLog`. Fields that are set will be updated. */
+export interface PlatformInferenceUsageLogPatch {
+  /** User who initiated this inference request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Attempt number of the invocation that made this call; retries are visible here without multiplying the customer charge */
+  attempt?: number;
+  /** Cached input tokens read (discounted, Anthropic/OpenAI) */
+  cacheReadTokens?: string;
+  /** Cached input tokens written (separately priced, Anthropic) */
+  cacheWriteTokens?: string;
+  /** Number of RAG chunks retrieved (NULL if rag_enabled=false) */
+  chunksRetrieved?: number;
+  /** Provider cost of this call in the catalog currency (internal COGS, not a customer charge); priced on insert from the price catalog, NULL when no price covered the provider/model at created_at — unknown, never free */
+  cost?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this inference request */
+  databaseId?: string;
+  /** Embedding computation latency in milliseconds */
+  embeddingLatencyMs?: number;
+  /** Embedding model used for RAG retrieval */
+  embeddingModel?: string;
+  /** Billing entity (org/user/team) attributed for this request */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Error classification when status != success */
+  errorType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Number of input/prompt tokens consumed */
+  inputTokens?: string;
+  /** function_invocations row whose execution made this model call (the task the customer was charged for); NULL when served outside an invocation */
+  invocationId?: string;
+  /** app_jobs.jobs row that transported the invocation, when it was asynchronous */
+  jobId?: string;
+  /** End-to-end latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** LLM model name — provider cost dimension for margin reporting; customers are charged per task, not per model */
+  model?: string;
+  /** Specific action within the service (chat, rag, generate, transcribe, detect, etc.). Used for detailed cost attribution and per-endpoint metering. */
+  operation?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Number of output/completion tokens generated */
+  outputTokens?: string;
+  /** Price catalog row that produced cost; NULL when unpriced */
+  priceId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Inference provider (ollama, openai, anthropic, vllm, etc.) */
+  provider?: string;
+  /** Whether RAG retrieval was used for this request */
+  ragEnabled?: boolean;
+  /** Raw provider usage response payload for audit, debugging, and reprocessing */
+  rawUsage?: unknown;
+  /** Per-request correlation ID for grouping related events and distributed tracing */
+  requestId?: string;
+  /** Agent run this call belongs to, when made by an agent */
+  runId?: string;
+  /** AI service category (llm, embedding, tts, stt, ocr, image_gen, search, compute). Used for dashboard grouping and billing rollups. */
+  service?: string;
+  /** Request outcome (success, quota_exceeded, provider_error, timeout, aborted) */
+  status?: string;
+  /** Total tokens (input + output) */
+  totalTokens?: string;
+}
+/** A filter to be used against `PlatformInferenceUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInferenceUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInferenceUsageSummaryFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInferenceUsageSummaryFilter;
+  /** Filter by the object’s `operation` field. */
+  operation?: StringFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInferenceUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `requestCount` field. */
+  requestCount?: BigIntFilter;
+  /** Filter by the object’s `service` field. */
+  service?: StringFilter;
+  /** Filter by the object’s `totalLatencyMs` field. */
+  totalLatencyMs?: BigIntFilter;
+  /** Filter by the object’s `totalTokens` field. */
+  totalTokens?: BigIntFilter;
+}
+/** An input for mutations affecting `PlatformInferenceUsageSummary` */
+export interface PlatformInferenceUsageSummaryInput {
+  databaseId: string;
+  date: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  model: string;
+  operation: string;
+  organizationId?: string;
+  requestCount?: string;
+  service: string;
+  totalLatencyMs?: string;
+  totalTokens?: string;
+}
+/** Represents an update to a `PlatformInferenceUsageSummary`. Fields that are set will be updated. */
+export interface PlatformInferenceUsageSummaryPatch {
+  databaseId?: string;
+  date?: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  model?: string;
+  operation?: string;
+  organizationId?: string;
+  requestCount?: string;
+  service?: string;
+  totalLatencyMs?: string;
+  totalTokens?: string;
+}
+/** A filter to be used against `PlatformRefusalLog` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformRefusalLogFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformRefusalLogFilter[];
+  /** Filter by the object’s `count` field. */
+  count?: BigIntFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `firstSeenAt` field. */
+  firstSeenAt?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `lane` field. */
+  lane?: StringFilter;
+  /** Filter by the object’s `lastSeenAt` field. */
+  lastSeenAt?: DatetimeFilter;
+  /** Filter by the object’s `minuteBucket` field. */
+  minuteBucket?: DatetimeFilter;
+  /** Negates the expression. */
+  not?: PlatformRefusalLogFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformRefusalLogFilter[];
+  /** Filter by the object’s `reason` field. */
+  reason?: StringFilter;
+  /** Filter by the object’s `routeKey` field. */
+  routeKey?: StringFilter;
+  /** Filter by the object’s `sourceBucket` field. */
+  sourceBucket?: StringFilter;
+}
+/** An input for mutations affecting `PlatformRefusalLog` */
+export interface PlatformRefusalLogInput {
+  /** Refusals counted in this bucket */
+  count: string;
+  /** Tenant database that was refused (attribution only; NULL when the refusal preceded resolution) */
+  databaseId?: string;
+  /** Earliest refusal folded into this bucket */
+  firstSeenAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Serving lane that refused: graphql, sync or static */
+  lane: string;
+  /** Latest refusal folded into this bucket */
+  lastSeenAt: string;
+  /** Minute the refusals occurred in (partition key) */
+  minuteBucket?: string;
+  /** Refusal reason (rate_limited, concurrency_saturated, queue_timeout, request_too_large, query_too_deep, query_too_costly, page_size_too_large, anonymous_not_callable, route_rate_limited) */
+  reason: string;
+  /** Route or API the refused request addressed */
+  routeKey: string;
+  /** Anonymized source network (/24 IPv4, /48 IPv6), unknown, or overflow — never a raw address */
+  sourceBucket: string;
+}
+/** Represents an update to a `PlatformRefusalLog`. Fields that are set will be updated. */
+export interface PlatformRefusalLogPatch {
+  /** Refusals counted in this bucket */
+  count?: string;
+  /** Tenant database that was refused (attribution only; NULL when the refusal preceded resolution) */
+  databaseId?: string;
+  /** Earliest refusal folded into this bucket */
+  firstSeenAt?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Serving lane that refused: graphql, sync or static */
+  lane?: string;
+  /** Latest refusal folded into this bucket */
+  lastSeenAt?: string;
+  /** Minute the refusals occurred in (partition key) */
+  minuteBucket?: string;
+  /** Refusal reason (rate_limited, concurrency_saturated, queue_timeout, request_too_large, query_too_deep, query_too_costly, page_size_too_large, anonymous_not_callable, route_rate_limited) */
+  reason?: string;
+  /** Route or API the refused request addressed */
+  routeKey?: string;
+  /** Anonymized source network (/24 IPv4, /48 IPv6), unknown, or overflow — never a raw address */
+  sourceBucket?: string;
+}
+/** A filter to be used against `PlatformRefusalUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformRefusalUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformRefusalUsageSummaryFilter[];
+  /** Filter by the object’s `count` field. */
+  count?: BigIntFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `distinctSources` field. */
+  distinctSources?: IntFilter;
+  /** Filter by the object’s `firstSeenAt` field. */
+  firstSeenAt?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `lane` field. */
+  lane?: StringFilter;
+  /** Filter by the object’s `lastSeenAt` field. */
+  lastSeenAt?: DatetimeFilter;
+  /** Negates the expression. */
+  not?: PlatformRefusalUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformRefusalUsageSummaryFilter[];
+  /** Filter by the object’s `reason` field. */
+  reason?: StringFilter;
+  /** Filter by the object’s `routeKey` field. */
+  routeKey?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** An input for mutations affecting `PlatformRefusalUsageSummary` */
+export interface PlatformRefusalUsageSummaryInput {
+  /** Total refusals that day */
+  count?: string;
+  /** Tenant database that was refused (attribution only) */
+  databaseId?: string;
+  /** Day the refusals occurred on (partition key) */
+  date: string;
+  /** Distinct anonymized source networks that produced the refusals */
+  distinctSources?: number;
+  firstSeenAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  lane: string;
+  lastSeenAt: string;
+  reason: string;
+  routeKey: string;
+  updatedAt?: string;
+}
+/** Represents an update to a `PlatformRefusalUsageSummary`. Fields that are set will be updated. */
+export interface PlatformRefusalUsageSummaryPatch {
+  /** Total refusals that day */
+  count?: string;
+  /** Tenant database that was refused (attribution only) */
+  databaseId?: string;
+  /** Day the refusals occurred on (partition key) */
+  date?: string;
+  /** Distinct anonymized source networks that produced the refusals */
+  distinctSources?: number;
+  firstSeenAt?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  lane?: string;
+  lastSeenAt?: string;
+  reason?: string;
+  routeKey?: string;
+  updatedAt?: string;
+}
+/** A filter to be used against `PlatformStorageUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformStorageUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformStorageUsageLogFilter[];
+  /** Filter by the object’s `bucketKey` field. */
+  bucketKey?: StringFilter;
+  /** Filter by the object’s `contentType` field. */
+  contentType?: StringFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `deltaBytes` field. */
+  deltaBytes?: BigIntFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `fileCount` field. */
+  fileCount?: IntFilter;
+  /** Filter by the object’s `fileSizeBytes` field. */
+  fileSizeBytes?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: PlatformStorageUsageLogFilter;
+  /** Filter by the object’s `operation` field. */
+  operation?: StringFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformStorageUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `snapshotAt` field. */
+  snapshotAt?: DatetimeFilter;
+  /** Filter by the object’s `totalBytes` field. */
+  totalBytes?: BigIntFilter;
+}
+/** An input for mutations affecting `PlatformStorageUsageLog` */
+export interface PlatformStorageUsageLogInput {
+  /** User who performed this storage operation; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Storage bucket identifier */
+  bucketKey: string;
+  /** MIME type of the file */
+  contentType?: string;
+  /** Tenant database that owns this storage */
+  databaseId?: string;
+  /** Change in bytes from this operation (positive = added, negative = removed) */
+  deltaBytes?: string;
+  /** Billing entity (org/user/team) that owns this storage */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Total file count after this operation */
+  fileCount?: number;
+  /** Size of the individual file in this operation */
+  fileSizeBytes?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Storage operation (upload, download, delete, snapshot) */
+  operation: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this operation; equals actor_id for human-triggered operations, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Operation timestamp (partition key) */
+  snapshotAt?: string;
+  /** Total storage consumption after this operation */
+  totalBytes?: string;
+}
+/** Represents an update to a `PlatformStorageUsageLog`. Fields that are set will be updated. */
+export interface PlatformStorageUsageLogPatch {
+  /** User who performed this storage operation; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Storage bucket identifier */
+  bucketKey?: string;
+  /** MIME type of the file */
+  contentType?: string;
+  /** Tenant database that owns this storage */
+  databaseId?: string;
+  /** Change in bytes from this operation (positive = added, negative = removed) */
+  deltaBytes?: string;
+  /** Billing entity (org/user/team) that owns this storage */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Total file count after this operation */
+  fileCount?: number;
+  /** Size of the individual file in this operation */
+  fileSizeBytes?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Storage operation (upload, download, delete, snapshot) */
+  operation?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this operation; equals actor_id for human-triggered operations, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Operation timestamp (partition key) */
+  snapshotAt?: string;
+  /** Total storage consumption after this operation */
+  totalBytes?: string;
+}
+/** A filter to be used against `PlatformStorageUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformStorageUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformStorageUsageSummaryFilter[];
+  /** Filter by the object’s `bucketKey` field. */
+  bucketKey?: StringFilter;
+  /** Filter by the object’s `bytesDownloaded` field. */
+  bytesDownloaded?: BigIntFilter;
+  /** Filter by the object’s `bytesUploaded` field. */
+  bytesUploaded?: BigIntFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `deletes` field. */
+  deletes?: BigIntFilter;
+  /** Filter by the object’s `downloads` field. */
+  downloads?: BigIntFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformStorageUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformStorageUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `peakBytes` field. */
+  peakBytes?: BigIntFilter;
+  /** Filter by the object’s `peakFileCount` field. */
+  peakFileCount?: IntFilter;
+  /** Filter by the object’s `uploads` field. */
+  uploads?: BigIntFilter;
+}
+/** An input for mutations affecting `PlatformStorageUsageSummary` */
+export interface PlatformStorageUsageSummaryInput {
+  bucketKey: string;
+  bytesDownloaded?: string;
+  bytesUploaded?: string;
+  databaseId: string;
+  date: string;
+  deletes?: string;
+  downloads?: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  organizationId?: string;
+  peakBytes?: string;
+  peakFileCount?: number;
+  uploads?: string;
+}
+/** Represents an update to a `PlatformStorageUsageSummary`. Fields that are set will be updated. */
+export interface PlatformStorageUsageSummaryPatch {
+  bucketKey?: string;
+  bytesDownloaded?: string;
+  bytesUploaded?: string;
+  databaseId?: string;
+  date?: string;
+  deletes?: string;
+  downloads?: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  organizationId?: string;
+  peakBytes?: string;
+  peakFileCount?: number;
+  uploads?: string;
+}
+/** A filter to be used against `PlatformTransferUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformTransferUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformTransferUsageLogFilter[];
+  /** Filter by the object’s `bytesTransferred` field. */
+  bytesTransferred?: BigIntFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `direction` field. */
+  direction?: StringFilter;
+  /** Filter by the object’s `endpoint` field. */
+  endpoint?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `latencyMs` field. */
+  latencyMs?: IntFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `method` field. */
+  method?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformTransferUsageLogFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformTransferUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `statusCode` field. */
+  statusCode?: IntFilter;
+  /** Filter by the object’s `transferType` field. */
+  transferType?: StringFilter;
+}
+/** An input for mutations affecting `PlatformTransferUsageLog` */
+export interface PlatformTransferUsageLogInput {
+  /** User who initiated this request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Total bytes transferred in this request */
+  bytesTransferred?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this transfer */
+  databaseId?: string;
+  /** Transfer direction (inbound or outbound) */
+  direction: string;
+  /** Request endpoint path or operation name */
+  endpoint?: string;
+  /** Billing entity (org/user/team) attributed for this transfer */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Request-response latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** HTTP method (GET, POST, etc.) or protocol operation */
+  method?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** HTTP response status code */
+  statusCode?: number;
+  /** Request type (api, graphql, webhook, file_download, file_upload) */
+  transferType: string;
+}
+/** Represents an update to a `PlatformTransferUsageLog`. Fields that are set will be updated. */
+export interface PlatformTransferUsageLogPatch {
+  /** User who initiated this request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Total bytes transferred in this request */
+  bytesTransferred?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this transfer */
+  databaseId?: string;
+  /** Transfer direction (inbound or outbound) */
+  direction?: string;
+  /** Request endpoint path or operation name */
+  endpoint?: string;
+  /** Billing entity (org/user/team) attributed for this transfer */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Request-response latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** HTTP method (GET, POST, etc.) or protocol operation */
+  method?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** HTTP response status code */
+  statusCode?: number;
+  /** Request type (api, graphql, webhook, file_download, file_upload) */
+  transferType?: string;
+}
+/** A filter to be used against `PlatformTransferUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformTransferUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformTransferUsageSummaryFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `direction` field. */
+  direction?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `failed` field. */
+  failed?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `maxLatencyMs` field. */
+  maxLatencyMs?: IntFilter;
+  /** Filter by the object’s `minLatencyMs` field. */
+  minLatencyMs?: IntFilter;
+  /** Negates the expression. */
+  not?: PlatformTransferUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformTransferUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `successful` field. */
+  successful?: BigIntFilter;
+  /** Filter by the object’s `totalBytes` field. */
+  totalBytes?: BigIntFilter;
+  /** Filter by the object’s `totalLatencyMs` field. */
+  totalLatencyMs?: BigIntFilter;
+  /** Filter by the object’s `totalRequests` field. */
+  totalRequests?: BigIntFilter;
+  /** Filter by the object’s `transferType` field. */
+  transferType?: StringFilter;
+}
+/** An input for mutations affecting `PlatformTransferUsageSummary` */
+export interface PlatformTransferUsageSummaryInput {
+  databaseId: string;
+  date: string;
+  direction: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  maxLatencyMs?: number;
+  minLatencyMs?: number;
+  organizationId?: string;
+  successful?: string;
+  totalBytes?: string;
+  totalLatencyMs?: string;
+  totalRequests?: string;
+  transferType: string;
+}
+/** Represents an update to a `PlatformTransferUsageSummary`. Fields that are set will be updated. */
+export interface PlatformTransferUsageSummaryPatch {
+  databaseId?: string;
+  date?: string;
+  direction?: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  maxLatencyMs?: number;
+  minLatencyMs?: number;
+  organizationId?: string;
+  successful?: string;
+  totalBytes?: string;
+  totalLatencyMs?: string;
+  totalRequests?: string;
+  transferType?: string;
+}
 export interface ProvisionBucketInput {
   /** The logical bucket key (e.g., "public", "private") */
   bucketKey: string;
@@ -1705,6 +6641,10 @@ export interface SeedAppLimitDefaultsInput {
   clientMutationId?: string;
   defaults?: unknown;
 }
+export interface SeedMeterDefaultsInput {
+  clientMutationId?: string;
+  defaults?: unknown;
+}
 export interface SeedOrgLimitCapsDefaultsInput {
   clientMutationId?: string;
   defaults?: unknown;
@@ -1712,6 +6652,379 @@ export interface SeedOrgLimitCapsDefaultsInput {
 export interface SeedOrgLimitDefaultsInput {
   clientMutationId?: string;
   defaults?: unknown;
+}
+export interface SeedPlanInput {
+  clientMutationId?: string;
+  planConfig?: unknown;
+  planName?: string;
+}
+/** A filter to be used against `StorageUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface StorageUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: StorageUsageLogFilter[];
+  /** Filter by the object’s `bucketKey` field. */
+  bucketKey?: StringFilter;
+  /** Filter by the object’s `contentType` field. */
+  contentType?: StringFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `deltaBytes` field. */
+  deltaBytes?: BigIntFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `fileCount` field. */
+  fileCount?: IntFilter;
+  /** Filter by the object’s `fileSizeBytes` field. */
+  fileSizeBytes?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: StorageUsageLogFilter;
+  /** Filter by the object’s `operation` field. */
+  operation?: StringFilter;
+  /** Checks for any expressions in this list. */
+  or?: StorageUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `snapshotAt` field. */
+  snapshotAt?: DatetimeFilter;
+  /** Filter by the object’s `totalBytes` field. */
+  totalBytes?: BigIntFilter;
+}
+/** An input for mutations affecting `StorageUsageLog` */
+export interface StorageUsageLogInput {
+  /** User who performed this storage operation; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Storage bucket identifier */
+  bucketKey: string;
+  /** MIME type of the file */
+  contentType?: string;
+  /** Tenant database that owns this storage */
+  databaseId?: string;
+  /** Change in bytes from this operation (positive = added, negative = removed) */
+  deltaBytes?: string;
+  /** Billing entity (org/user/team) that owns this storage */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Total file count after this operation */
+  fileCount?: number;
+  /** Size of the individual file in this operation */
+  fileSizeBytes?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Storage operation (upload, download, delete, snapshot) */
+  operation: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this operation; equals actor_id for human-triggered operations, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Operation timestamp (partition key) */
+  snapshotAt?: string;
+  /** Total storage consumption after this operation */
+  totalBytes?: string;
+}
+/** Represents an update to a `StorageUsageLog`. Fields that are set will be updated. */
+export interface StorageUsageLogPatch {
+  /** User who performed this storage operation; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Storage bucket identifier */
+  bucketKey?: string;
+  /** MIME type of the file */
+  contentType?: string;
+  /** Tenant database that owns this storage */
+  databaseId?: string;
+  /** Change in bytes from this operation (positive = added, negative = removed) */
+  deltaBytes?: string;
+  /** Billing entity (org/user/team) that owns this storage */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Total file count after this operation */
+  fileCount?: number;
+  /** Size of the individual file in this operation */
+  fileSizeBytes?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Metadata */
+  metadata?: unknown;
+  /** Storage operation (upload, download, delete, snapshot) */
+  operation?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this operation; equals actor_id for human-triggered operations, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** Operation timestamp (partition key) */
+  snapshotAt?: string;
+  /** Total storage consumption after this operation */
+  totalBytes?: string;
+}
+/** A filter to be used against `StorageUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface StorageUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: StorageUsageSummaryFilter[];
+  /** Filter by the object’s `bucketKey` field. */
+  bucketKey?: StringFilter;
+  /** Filter by the object’s `bytesDownloaded` field. */
+  bytesDownloaded?: BigIntFilter;
+  /** Filter by the object’s `bytesUploaded` field. */
+  bytesUploaded?: BigIntFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `deletes` field. */
+  deletes?: BigIntFilter;
+  /** Filter by the object’s `downloads` field. */
+  downloads?: BigIntFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: StorageUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: StorageUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `peakBytes` field. */
+  peakBytes?: BigIntFilter;
+  /** Filter by the object’s `peakFileCount` field. */
+  peakFileCount?: IntFilter;
+  /** Filter by the object’s `uploads` field. */
+  uploads?: BigIntFilter;
+}
+/** An input for mutations affecting `StorageUsageSummary` */
+export interface StorageUsageSummaryInput {
+  bucketKey: string;
+  bytesDownloaded?: string;
+  bytesUploaded?: string;
+  databaseId: string;
+  date: string;
+  deletes?: string;
+  downloads?: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  organizationId?: string;
+  peakBytes?: string;
+  peakFileCount?: number;
+  uploads?: string;
+}
+/** Represents an update to a `StorageUsageSummary`. Fields that are set will be updated. */
+export interface StorageUsageSummaryPatch {
+  bucketKey?: string;
+  bytesDownloaded?: string;
+  bytesUploaded?: string;
+  databaseId?: string;
+  date?: string;
+  deletes?: string;
+  downloads?: string;
+  entityId?: string;
+  entityType?: string;
+  id?: string;
+  organizationId?: string;
+  peakBytes?: string;
+  peakFileCount?: number;
+  uploads?: string;
+}
+/** A filter to be used against `TransferUsageLog` object types. All fields are combined with a logical ‘and.’ */
+export interface TransferUsageLogFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: TransferUsageLogFilter[];
+  /** Filter by the object’s `bytesTransferred` field. */
+  bytesTransferred?: BigIntFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `direction` field. */
+  direction?: StringFilter;
+  /** Filter by the object’s `endpoint` field. */
+  endpoint?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `latencyMs` field. */
+  latencyMs?: IntFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Filter by the object’s `method` field. */
+  method?: StringFilter;
+  /** Negates the expression. */
+  not?: TransferUsageLogFilter;
+  /** Checks for any expressions in this list. */
+  or?: TransferUsageLogFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `statusCode` field. */
+  statusCode?: IntFilter;
+  /** Filter by the object’s `transferType` field. */
+  transferType?: StringFilter;
+}
+/** An input for mutations affecting `TransferUsageLog` */
+export interface TransferUsageLogInput {
+  /** User who initiated this request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Total bytes transferred in this request */
+  bytesTransferred?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this transfer */
+  databaseId?: string;
+  /** Transfer direction (inbound or outbound) */
+  direction: string;
+  /** Request endpoint path or operation name */
+  endpoint?: string;
+  /** Billing entity (org/user/team) attributed for this transfer */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Request-response latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** HTTP method (GET, POST, etc.) or protocol operation */
+  method?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** HTTP response status code */
+  statusCode?: number;
+  /** Request type (api, graphql, webhook, file_download, file_upload) */
+  transferType: string;
+}
+/** Represents an update to a `TransferUsageLog`. Fields that are set will be updated. */
+export interface TransferUsageLogPatch {
+  /** User who initiated this request; NULL only when no human actor was proven */
+  actorId?: string;
+  /** Total bytes transferred in this request */
+  bytesTransferred?: string;
+  /** Request timestamp (partition key) */
+  createdAt?: string;
+  /** Tenant database that originated this transfer */
+  databaseId?: string;
+  /** Transfer direction (inbound or outbound) */
+  direction?: string;
+  /** Request endpoint path or operation name */
+  endpoint?: string;
+  /** Billing entity (org/user/team) attributed for this transfer */
+  entityId?: string;
+  /** Entity type prefix (org, team, app, etc.) for interpreting entity_id */
+  entityType?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id?: string;
+  /** Request-response latency in milliseconds */
+  latencyMs?: number;
+  /** Metadata */
+  metadata?: unknown;
+  /** HTTP method (GET, POST, etc.) or protocol operation */
+  method?: string;
+  /** Resolved billable organization. Populated via get_organization_id from entity_id. */
+  organizationId?: string;
+  /** Principal that triggered this request; equals actor_id for human-triggered requests, differs when an agent/API-key acts on behalf of a user */
+  principalId?: string;
+  /** HTTP response status code */
+  statusCode?: number;
+  /** Request type (api, graphql, webhook, file_download, file_upload) */
+  transferType?: string;
+}
+/** A filter to be used against `TransferUsageSummary` object types. All fields are combined with a logical ‘and.’ */
+export interface TransferUsageSummaryFilter {
+  /** Checks for all expressions in this list. */
+  and?: TransferUsageSummaryFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DateFilter;
+  /** Filter by the object’s `direction` field. */
+  direction?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `failed` field. */
+  failed?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `maxLatencyMs` field. */
+  maxLatencyMs?: IntFilter;
+  /** Filter by the object’s `minLatencyMs` field. */
+  minLatencyMs?: IntFilter;
+  /** Negates the expression. */
+  not?: TransferUsageSummaryFilter;
+  /** Checks for any expressions in this list. */
+  or?: TransferUsageSummaryFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `successful` field. */
+  successful?: BigIntFilter;
+  /** Filter by the object’s `totalBytes` field. */
+  totalBytes?: BigIntFilter;
+  /** Filter by the object’s `totalLatencyMs` field. */
+  totalLatencyMs?: BigIntFilter;
+  /** Filter by the object’s `totalRequests` field. */
+  totalRequests?: BigIntFilter;
+  /** Filter by the object’s `transferType` field. */
+  transferType?: StringFilter;
+}
+/** An input for mutations affecting `TransferUsageSummary` */
+export interface TransferUsageSummaryInput {
+  databaseId: string;
+  date: string;
+  direction: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  maxLatencyMs?: number;
+  minLatencyMs?: number;
+  organizationId?: string;
+  successful?: string;
+  totalBytes?: string;
+  totalLatencyMs?: string;
+  totalRequests?: string;
+  transferType: string;
+}
+/** Represents an update to a `TransferUsageSummary`. Fields that are set will be updated. */
+export interface TransferUsageSummaryPatch {
+  databaseId?: string;
+  date?: string;
+  direction?: string;
+  entityId?: string;
+  entityType?: string;
+  failed?: string;
+  id?: string;
+  maxLatencyMs?: number;
+  minLatencyMs?: number;
+  organizationId?: string;
+  successful?: string;
+  totalBytes?: string;
+  totalLatencyMs?: string;
+  totalRequests?: string;
+  transferType?: string;
 }
 export interface UpdateAppLimitCapInput {
   /** An object where the defined keys will be set on the `AppLimitCap` being updated. */
@@ -1775,6 +7088,86 @@ export interface UpdateAppLimitWarningInput {
   clientMutationId?: string;
   id: string;
 }
+export interface UpdateBillingUsageSummaryInput {
+  /** An object where the defined keys will be set on the `BillingUsageSummary` being updated. */
+  billingUsageSummaryPatch: BillingUsageSummaryPatch;
+  clientMutationId?: string;
+  id: string;
+}
+export interface UpdateComputeUsageLogInput {
+  clientMutationId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt: string;
+  /** An object where the defined keys will be set on the `ComputeUsageLog` being updated. */
+  computeUsageLogPatch: ComputeUsageLogPatch;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+}
+export interface UpdateComputeUsageSummaryInput {
+  clientMutationId?: string;
+  /** An object where the defined keys will be set on the `ComputeUsageSummary` being updated. */
+  computeUsageSummaryPatch: ComputeUsageSummaryPatch;
+  id: string;
+}
+export interface UpdateCreditPackInput {
+  clientMutationId?: string;
+  /** An object where the defined keys will be set on the `CreditPack` being updated. */
+  creditPackPatch: CreditPackPatch;
+  id: string;
+}
+export interface UpdateInferencePriceInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `InferencePrice` being updated. */
+  inferencePricePatch: InferencePricePatch;
+}
+export interface UpdateInferenceUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `InferenceUsageLog` being updated. */
+  inferenceUsageLogPatch: InferenceUsageLogPatch;
+}
+export interface UpdateInferenceUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `InferenceUsageSummary` being updated. */
+  inferenceUsageSummaryPatch: InferenceUsageSummaryPatch;
+}
+export interface UpdateLedgerInput {
+  clientMutationId?: string;
+  createdAt: string;
+  /** Unique identifier for each ledger entry */
+  id: string;
+  /** An object where the defined keys will be set on the `Ledger` being updated. */
+  ledgerPatch: LedgerPatch;
+}
+export interface UpdateMeterCreditInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `MeterCredit` being updated. */
+  meterCreditPatch: MeterCreditPatch;
+}
+export interface UpdateMeterDefaultInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `MeterDefault` being updated. */
+  meterDefaultPatch: MeterDefaultPatch;
+}
+export interface UpdateMeterInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `Meter` being updated. */
+  meterPatch: MeterPatch;
+}
+export interface UpdateMeterSourceInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `MeterSource` being updated. */
+  meterSourcePatch: MeterSourcePatch;
+}
 export interface UpdateOrgLimitAggregateInput {
   clientMutationId?: string;
   id: string;
@@ -1824,6 +7217,186 @@ export interface UpdateOrgLimitWarningInput {
   id: string;
   /** An object where the defined keys will be set on the `OrgLimitWarning` being updated. */
   orgLimitWarningPatch: OrgLimitWarningPatch;
+}
+export interface UpdatePlanCapInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlanCap` being updated. */
+  planCapPatch: PlanCapPatch;
+}
+export interface UpdatePlanInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `Plan` being updated. */
+  planPatch: PlanPatch;
+}
+export interface UpdatePlanLimitInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlanLimit` being updated. */
+  planLimitPatch: PlanLimitPatch;
+}
+export interface UpdatePlanMeterLimitInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlanMeterLimit` being updated. */
+  planMeterLimitPatch: PlanMeterLimitPatch;
+}
+export interface UpdatePlanPricingInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlanPricing` being updated. */
+  planPricingPatch: PlanPricingPatch;
+}
+export interface UpdatePlanSubscriptionInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlanSubscription` being updated. */
+  planSubscriptionPatch: PlanSubscriptionPatch;
+}
+export interface UpdatePlatformComputeUsageLogInput {
+  clientMutationId?: string;
+  /** Job completion timestamp (partition key) */
+  completedAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformComputeUsageLog` being updated. */
+  platformComputeUsageLogPatch: PlatformComputeUsageLogPatch;
+}
+export interface UpdatePlatformComputeUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformComputeUsageSummary` being updated. */
+  platformComputeUsageSummaryPatch: PlatformComputeUsageSummaryPatch;
+}
+export interface UpdatePlatformDbQueryStatsUsageLogInput {
+  /** Metric capture timestamp (partition key) */
+  capturedAt: string;
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformDbQueryStatsUsageLog` being updated. */
+  platformDbQueryStatsUsageLogPatch: PlatformDbQueryStatsUsageLogPatch;
+}
+export interface UpdatePlatformDbQueryStatsUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformDbQueryStatsUsageSummary` being updated. */
+  platformDbQueryStatsUsageSummaryPatch: PlatformDbQueryStatsUsageSummaryPatch;
+}
+export interface UpdatePlatformDbTableStatsUsageLogInput {
+  /** Metric capture timestamp (partition key) */
+  capturedAt: string;
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformDbTableStatsUsageLog` being updated. */
+  platformDbTableStatsUsageLogPatch: PlatformDbTableStatsUsageLogPatch;
+}
+export interface UpdatePlatformDbTableStatsUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformDbTableStatsUsageSummary` being updated. */
+  platformDbTableStatsUsageSummaryPatch: PlatformDbTableStatsUsageSummaryPatch;
+}
+export interface UpdatePlatformInferencePriceInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformInferencePrice` being updated. */
+  platformInferencePricePatch: PlatformInferencePricePatch;
+}
+export interface UpdatePlatformInferenceUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformInferenceUsageLog` being updated. */
+  platformInferenceUsageLogPatch: PlatformInferenceUsageLogPatch;
+}
+export interface UpdatePlatformInferenceUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformInferenceUsageSummary` being updated. */
+  platformInferenceUsageSummaryPatch: PlatformInferenceUsageSummaryPatch;
+}
+export interface UpdatePlatformRefusalLogInput {
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** Minute the refusals occurred in (partition key) */
+  minuteBucket: string;
+  /** An object where the defined keys will be set on the `PlatformRefusalLog` being updated. */
+  platformRefusalLogPatch: PlatformRefusalLogPatch;
+}
+export interface UpdatePlatformRefusalUsageSummaryInput {
+  clientMutationId?: string;
+  /** Day the refusals occurred on (partition key) */
+  date: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformRefusalUsageSummary` being updated. */
+  platformRefusalUsageSummaryPatch: PlatformRefusalUsageSummaryPatch;
+}
+export interface UpdatePlatformStorageUsageLogInput {
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformStorageUsageLog` being updated. */
+  platformStorageUsageLogPatch: PlatformStorageUsageLogPatch;
+  /** Operation timestamp (partition key) */
+  snapshotAt: string;
+}
+export interface UpdatePlatformStorageUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformStorageUsageSummary` being updated. */
+  platformStorageUsageSummaryPatch: PlatformStorageUsageSummaryPatch;
+}
+export interface UpdatePlatformTransferUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformTransferUsageLog` being updated. */
+  platformTransferUsageLogPatch: PlatformTransferUsageLogPatch;
+}
+export interface UpdatePlatformTransferUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformTransferUsageSummary` being updated. */
+  platformTransferUsageSummaryPatch: PlatformTransferUsageSummaryPatch;
+}
+export interface UpdateStorageUsageLogInput {
+  clientMutationId?: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** Operation timestamp (partition key) */
+  snapshotAt: string;
+  /** An object where the defined keys will be set on the `StorageUsageLog` being updated. */
+  storageUsageLogPatch: StorageUsageLogPatch;
+}
+export interface UpdateStorageUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `StorageUsageSummary` being updated. */
+  storageUsageSummaryPatch: StorageUsageSummaryPatch;
+}
+export interface UpdateTransferUsageLogInput {
+  clientMutationId?: string;
+  /** Request timestamp (partition key) */
+  createdAt: string;
+  /** Unique identifier (uuidv7 provides temporal ordering) */
+  id: string;
+  /** An object where the defined keys will be set on the `TransferUsageLog` being updated. */
+  transferUsageLogPatch: TransferUsageLogPatch;
+}
+export interface UpdateTransferUsageSummaryInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `TransferUsageSummary` being updated. */
+  transferUsageSummaryPatch: TransferUsageSummaryPatch;
 }
 /** Root meta schema type */
 export interface MetaSchema {
@@ -1899,6 +7472,209 @@ export interface AppLimitConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+export interface BillingAccountStatusRecord {
+  availableActions?: string[] | null;
+  billingEnabled?: boolean | null;
+  canManage?: boolean | null;
+  creditsPerCent?: number | null;
+  deletionBlockedReason?: string | null;
+  lifecycle?: string | null;
+  reviewReason?: string | null;
+}
+/** A connection to a list of `BillingBalance` values. */
+export interface BillingBalanceConnection {
+  edges: BillingBalanceEdge[];
+  nodes: BillingBalance[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingCustomerOverviewRecord` values. */
+export interface BillingCustomerOverviewConnection {
+  edges: BillingCustomerOverviewEdge[];
+  nodes: BillingCustomerOverviewRecord[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingCustomer` values. */
+export interface BillingCustomerConnection {
+  edges: BillingCustomerEdge[];
+  nodes: BillingCustomer[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingDispute` values. */
+export interface BillingDisputeConnection {
+  edges: BillingDisputeEdge[];
+  nodes: BillingDispute[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingHealth` values. */
+export interface BillingHealthConnection {
+  edges: BillingHealthEdge[];
+  nodes: BillingHealth[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingInvoice` values. */
+export interface BillingInvoiceConnection {
+  edges: BillingInvoiceEdge[];
+  nodes: BillingInvoice[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingOperation` values. */
+export interface BillingOperationConnection {
+  edges: BillingOperationEdge[];
+  nodes: BillingOperation[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingPaymentsAfterEndRecord` values. */
+export interface BillingPaymentsAfterEndConnection {
+  edges: BillingPaymentsAfterEndEdge[];
+  nodes: BillingPaymentsAfterEndRecord[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingPrice` values. */
+export interface BillingPriceConnection {
+  edges: BillingPriceEdge[];
+  nodes: BillingPrice[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingProduct` values. */
+export interface BillingProductConnection {
+  edges: BillingProductEdge[];
+  nodes: BillingProduct[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingProviderState` values. */
+export interface BillingProviderStateConnection {
+  edges: BillingProviderStateEdge[];
+  nodes: BillingProviderState[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingRefund` values. */
+export interface BillingRefundConnection {
+  edges: BillingRefundEdge[];
+  nodes: BillingRefund[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingRevenueSummaryRecord` values. */
+export interface BillingRevenueSummaryConnection {
+  edges: BillingRevenueSummaryEdge[];
+  nodes: BillingRevenueSummaryRecord[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingRevenueTrendRecord` values. */
+export interface BillingRevenueTrendConnection {
+  edges: BillingRevenueTrendEdge[];
+  nodes: BillingRevenueTrendRecord[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingSubscription` values. */
+export interface BillingSubscriptionConnection {
+  edges: BillingSubscriptionEdge[];
+  nodes: BillingSubscription[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `BillingUsageSummary` values. */
+export interface BillingUsageSummaryConnection {
+  edges: BillingUsageSummaryEdge[];
+  nodes: BillingUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+export interface BillingUsageSyncStatusRecord {
+  lastRunAt?: string | null;
+  pending?: string | null;
+  reported?: string | null;
+}
+/** A connection to a list of `ComputeUsageLog` values. */
+export interface ComputeUsageLogConnection {
+  edges: ComputeUsageLogEdge[];
+  nodes: ComputeUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `ComputeUsageSummary` values. */
+export interface ComputeUsageSummaryConnection {
+  edges: ComputeUsageSummaryEdge[];
+  nodes: ComputeUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `CreditPack` values. */
+export interface CreditPackConnection {
+  edges: CreditPackEdge[];
+  nodes: CreditPack[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `InferencePrice` values. */
+export interface InferencePriceConnection {
+  edges: InferencePriceEdge[];
+  nodes: InferencePrice[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `InferenceUsageLog` values. */
+export interface InferenceUsageLogConnection {
+  edges: InferenceUsageLogEdge[];
+  nodes: InferenceUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `InferenceUsageSummary` values. */
+export interface InferenceUsageSummaryConnection {
+  edges: InferenceUsageSummaryEdge[];
+  nodes: InferenceUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `Ledger` values. */
+export interface LedgerConnection {
+  edges: LedgerEdge[];
+  nodes: Ledger[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `MeterCredit` values. */
+export interface MeterCreditConnection {
+  edges: MeterCreditEdge[];
+  nodes: MeterCredit[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `MeterDefault` values. */
+export interface MeterDefaultConnection {
+  edges: MeterDefaultEdge[];
+  nodes: MeterDefault[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `MeterSource` values. */
+export interface MeterSourceConnection {
+  edges: MeterSourceEdge[];
+  nodes: MeterSource[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `Meter` values. */
+export interface MeterConnection {
+  edges: MeterEdge[];
+  nodes: Meter[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
 /** A connection to a list of `OrgLimitAggregate` values. */
 export interface OrgLimitAggregateConnection {
   edges: OrgLimitAggregateEdge[];
@@ -1952,6 +7728,181 @@ export interface OrgLimitWarningConnection {
 export interface OrgLimitConnection {
   edges: OrgLimitEdge[];
   nodes: OrgLimit[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlanCap` values. */
+export interface PlanCapConnection {
+  edges: PlanCapEdge[];
+  nodes: PlanCap[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlanLimit` values. */
+export interface PlanLimitConnection {
+  edges: PlanLimitEdge[];
+  nodes: PlanLimit[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlanMeterLimit` values. */
+export interface PlanMeterLimitConnection {
+  edges: PlanMeterLimitEdge[];
+  nodes: PlanMeterLimit[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlanPricing` values. */
+export interface PlanPricingConnection {
+  edges: PlanPricingEdge[];
+  nodes: PlanPricing[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlanSubscription` values. */
+export interface PlanSubscriptionConnection {
+  edges: PlanSubscriptionEdge[];
+  nodes: PlanSubscription[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `Plan` values. */
+export interface PlanConnection {
+  edges: PlanEdge[];
+  nodes: Plan[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformComputeUsageLog` values. */
+export interface PlatformComputeUsageLogConnection {
+  edges: PlatformComputeUsageLogEdge[];
+  nodes: PlatformComputeUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformComputeUsageSummary` values. */
+export interface PlatformComputeUsageSummaryConnection {
+  edges: PlatformComputeUsageSummaryEdge[];
+  nodes: PlatformComputeUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformDbQueryStatsUsageLog` values. */
+export interface PlatformDbQueryStatsUsageLogConnection {
+  edges: PlatformDbQueryStatsUsageLogEdge[];
+  nodes: PlatformDbQueryStatsUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformDbQueryStatsUsageSummary` values. */
+export interface PlatformDbQueryStatsUsageSummaryConnection {
+  edges: PlatformDbQueryStatsUsageSummaryEdge[];
+  nodes: PlatformDbQueryStatsUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformDbTableStatsUsageLog` values. */
+export interface PlatformDbTableStatsUsageLogConnection {
+  edges: PlatformDbTableStatsUsageLogEdge[];
+  nodes: PlatformDbTableStatsUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformDbTableStatsUsageSummary` values. */
+export interface PlatformDbTableStatsUsageSummaryConnection {
+  edges: PlatformDbTableStatsUsageSummaryEdge[];
+  nodes: PlatformDbTableStatsUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformInferencePrice` values. */
+export interface PlatformInferencePriceConnection {
+  edges: PlatformInferencePriceEdge[];
+  nodes: PlatformInferencePrice[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformInferenceUsageLog` values. */
+export interface PlatformInferenceUsageLogConnection {
+  edges: PlatformInferenceUsageLogEdge[];
+  nodes: PlatformInferenceUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformInferenceUsageSummary` values. */
+export interface PlatformInferenceUsageSummaryConnection {
+  edges: PlatformInferenceUsageSummaryEdge[];
+  nodes: PlatformInferenceUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformRefusalLog` values. */
+export interface PlatformRefusalLogConnection {
+  edges: PlatformRefusalLogEdge[];
+  nodes: PlatformRefusalLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformRefusalUsageSummary` values. */
+export interface PlatformRefusalUsageSummaryConnection {
+  edges: PlatformRefusalUsageSummaryEdge[];
+  nodes: PlatformRefusalUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformStorageUsageLog` values. */
+export interface PlatformStorageUsageLogConnection {
+  edges: PlatformStorageUsageLogEdge[];
+  nodes: PlatformStorageUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformStorageUsageSummary` values. */
+export interface PlatformStorageUsageSummaryConnection {
+  edges: PlatformStorageUsageSummaryEdge[];
+  nodes: PlatformStorageUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformTransferUsageLog` values. */
+export interface PlatformTransferUsageLogConnection {
+  edges: PlatformTransferUsageLogEdge[];
+  nodes: PlatformTransferUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformTransferUsageSummary` values. */
+export interface PlatformTransferUsageSummaryConnection {
+  edges: PlatformTransferUsageSummaryEdge[];
+  nodes: PlatformTransferUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `StorageUsageLog` values. */
+export interface StorageUsageLogConnection {
+  edges: StorageUsageLogEdge[];
+  nodes: StorageUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `StorageUsageSummary` values. */
+export interface StorageUsageSummaryConnection {
+  edges: StorageUsageSummaryEdge[];
+  nodes: StorageUsageSummary[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `TransferUsageLog` values. */
+export interface TransferUsageLogConnection {
+  edges: TransferUsageLogEdge[];
+  nodes: TransferUsageLog[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `TransferUsageSummary` values. */
+export interface TransferUsageSummaryConnection {
+  edges: TransferUsageSummaryEdge[];
+  nodes: TransferUsageSummary[];
   pageInfo: PageInfo;
   totalCount: number;
 }
@@ -2015,6 +7966,78 @@ export interface CreateAppLimitWarningPayload {
   appLimitWarningEdge?: AppLimitWarningEdge | null;
   clientMutationId?: string | null;
 }
+export interface CreateBillingUsageSummaryPayload {
+  /** The `BillingUsageSummary` that was created by this mutation. */
+  billingUsageSummary?: BillingUsageSummary | null;
+  billingUsageSummaryEdge?: BillingUsageSummaryEdge | null;
+  clientMutationId?: string | null;
+}
+export interface CreateComputeUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `ComputeUsageLog` that was created by this mutation. */
+  computeUsageLog?: ComputeUsageLog | null;
+  computeUsageLogEdge?: ComputeUsageLogEdge | null;
+}
+export interface CreateComputeUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `ComputeUsageSummary` that was created by this mutation. */
+  computeUsageSummary?: ComputeUsageSummary | null;
+  computeUsageSummaryEdge?: ComputeUsageSummaryEdge | null;
+}
+export interface CreateCreditPackPayload {
+  clientMutationId?: string | null;
+  /** The `CreditPack` that was created by this mutation. */
+  creditPack?: CreditPack | null;
+  creditPackEdge?: CreditPackEdge | null;
+}
+export interface CreateInferencePricePayload {
+  clientMutationId?: string | null;
+  /** The `InferencePrice` that was created by this mutation. */
+  inferencePrice?: InferencePrice | null;
+  inferencePriceEdge?: InferencePriceEdge | null;
+}
+export interface CreateInferenceUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `InferenceUsageLog` that was created by this mutation. */
+  inferenceUsageLog?: InferenceUsageLog | null;
+  inferenceUsageLogEdge?: InferenceUsageLogEdge | null;
+}
+export interface CreateInferenceUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `InferenceUsageSummary` that was created by this mutation. */
+  inferenceUsageSummary?: InferenceUsageSummary | null;
+  inferenceUsageSummaryEdge?: InferenceUsageSummaryEdge | null;
+}
+export interface CreateLedgerPayload {
+  clientMutationId?: string | null;
+  /** The `Ledger` that was created by this mutation. */
+  ledger?: Ledger | null;
+  ledgerEdge?: LedgerEdge | null;
+}
+export interface CreateMeterPayload {
+  clientMutationId?: string | null;
+  /** The `Meter` that was created by this mutation. */
+  meter?: Meter | null;
+  meterEdge?: MeterEdge | null;
+}
+export interface CreateMeterCreditPayload {
+  clientMutationId?: string | null;
+  /** The `MeterCredit` that was created by this mutation. */
+  meterCredit?: MeterCredit | null;
+  meterCreditEdge?: MeterCreditEdge | null;
+}
+export interface CreateMeterDefaultPayload {
+  clientMutationId?: string | null;
+  /** The `MeterDefault` that was created by this mutation. */
+  meterDefault?: MeterDefault | null;
+  meterDefaultEdge?: MeterDefaultEdge | null;
+}
+export interface CreateMeterSourcePayload {
+  clientMutationId?: string | null;
+  /** The `MeterSource` that was created by this mutation. */
+  meterSource?: MeterSource | null;
+  meterSourceEdge?: MeterSourceEdge | null;
+}
 export interface CreateOrgLimitPayload {
   clientMutationId?: string | null;
   /** The `OrgLimit` that was created by this mutation. */
@@ -2062,6 +8085,156 @@ export interface CreateOrgLimitWarningPayload {
   /** The `OrgLimitWarning` that was created by this mutation. */
   orgLimitWarning?: OrgLimitWarning | null;
   orgLimitWarningEdge?: OrgLimitWarningEdge | null;
+}
+export interface CreatePlanPayload {
+  clientMutationId?: string | null;
+  /** The `Plan` that was created by this mutation. */
+  plan?: Plan | null;
+  planEdge?: PlanEdge | null;
+}
+export interface CreatePlanCapPayload {
+  clientMutationId?: string | null;
+  /** The `PlanCap` that was created by this mutation. */
+  planCap?: PlanCap | null;
+  planCapEdge?: PlanCapEdge | null;
+}
+export interface CreatePlanLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanLimit` that was created by this mutation. */
+  planLimit?: PlanLimit | null;
+  planLimitEdge?: PlanLimitEdge | null;
+}
+export interface CreatePlanMeterLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanMeterLimit` that was created by this mutation. */
+  planMeterLimit?: PlanMeterLimit | null;
+  planMeterLimitEdge?: PlanMeterLimitEdge | null;
+}
+export interface CreatePlanPricingPayload {
+  clientMutationId?: string | null;
+  /** The `PlanPricing` that was created by this mutation. */
+  planPricing?: PlanPricing | null;
+  planPricingEdge?: PlanPricingEdge | null;
+}
+export interface CreatePlanSubscriptionPayload {
+  clientMutationId?: string | null;
+  /** The `PlanSubscription` that was created by this mutation. */
+  planSubscription?: PlanSubscription | null;
+  planSubscriptionEdge?: PlanSubscriptionEdge | null;
+}
+export interface CreatePlatformComputeUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformComputeUsageLog` that was created by this mutation. */
+  platformComputeUsageLog?: PlatformComputeUsageLog | null;
+  platformComputeUsageLogEdge?: PlatformComputeUsageLogEdge | null;
+}
+export interface CreatePlatformComputeUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformComputeUsageSummary` that was created by this mutation. */
+  platformComputeUsageSummary?: PlatformComputeUsageSummary | null;
+  platformComputeUsageSummaryEdge?: PlatformComputeUsageSummaryEdge | null;
+}
+export interface CreatePlatformDbQueryStatsUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbQueryStatsUsageLog` that was created by this mutation. */
+  platformDbQueryStatsUsageLog?: PlatformDbQueryStatsUsageLog | null;
+  platformDbQueryStatsUsageLogEdge?: PlatformDbQueryStatsUsageLogEdge | null;
+}
+export interface CreatePlatformDbQueryStatsUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbQueryStatsUsageSummary` that was created by this mutation. */
+  platformDbQueryStatsUsageSummary?: PlatformDbQueryStatsUsageSummary | null;
+  platformDbQueryStatsUsageSummaryEdge?: PlatformDbQueryStatsUsageSummaryEdge | null;
+}
+export interface CreatePlatformDbTableStatsUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbTableStatsUsageLog` that was created by this mutation. */
+  platformDbTableStatsUsageLog?: PlatformDbTableStatsUsageLog | null;
+  platformDbTableStatsUsageLogEdge?: PlatformDbTableStatsUsageLogEdge | null;
+}
+export interface CreatePlatformDbTableStatsUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbTableStatsUsageSummary` that was created by this mutation. */
+  platformDbTableStatsUsageSummary?: PlatformDbTableStatsUsageSummary | null;
+  platformDbTableStatsUsageSummaryEdge?: PlatformDbTableStatsUsageSummaryEdge | null;
+}
+export interface CreatePlatformInferencePricePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferencePrice` that was created by this mutation. */
+  platformInferencePrice?: PlatformInferencePrice | null;
+  platformInferencePriceEdge?: PlatformInferencePriceEdge | null;
+}
+export interface CreatePlatformInferenceUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferenceUsageLog` that was created by this mutation. */
+  platformInferenceUsageLog?: PlatformInferenceUsageLog | null;
+  platformInferenceUsageLogEdge?: PlatformInferenceUsageLogEdge | null;
+}
+export interface CreatePlatformInferenceUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferenceUsageSummary` that was created by this mutation. */
+  platformInferenceUsageSummary?: PlatformInferenceUsageSummary | null;
+  platformInferenceUsageSummaryEdge?: PlatformInferenceUsageSummaryEdge | null;
+}
+export interface CreatePlatformRefusalLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformRefusalLog` that was created by this mutation. */
+  platformRefusalLog?: PlatformRefusalLog | null;
+  platformRefusalLogEdge?: PlatformRefusalLogEdge | null;
+}
+export interface CreatePlatformRefusalUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformRefusalUsageSummary` that was created by this mutation. */
+  platformRefusalUsageSummary?: PlatformRefusalUsageSummary | null;
+  platformRefusalUsageSummaryEdge?: PlatformRefusalUsageSummaryEdge | null;
+}
+export interface CreatePlatformStorageUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformStorageUsageLog` that was created by this mutation. */
+  platformStorageUsageLog?: PlatformStorageUsageLog | null;
+  platformStorageUsageLogEdge?: PlatformStorageUsageLogEdge | null;
+}
+export interface CreatePlatformStorageUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformStorageUsageSummary` that was created by this mutation. */
+  platformStorageUsageSummary?: PlatformStorageUsageSummary | null;
+  platformStorageUsageSummaryEdge?: PlatformStorageUsageSummaryEdge | null;
+}
+export interface CreatePlatformTransferUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformTransferUsageLog` that was created by this mutation. */
+  platformTransferUsageLog?: PlatformTransferUsageLog | null;
+  platformTransferUsageLogEdge?: PlatformTransferUsageLogEdge | null;
+}
+export interface CreatePlatformTransferUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformTransferUsageSummary` that was created by this mutation. */
+  platformTransferUsageSummary?: PlatformTransferUsageSummary | null;
+  platformTransferUsageSummaryEdge?: PlatformTransferUsageSummaryEdge | null;
+}
+export interface CreateStorageUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `StorageUsageLog` that was created by this mutation. */
+  storageUsageLog?: StorageUsageLog | null;
+  storageUsageLogEdge?: StorageUsageLogEdge | null;
+}
+export interface CreateStorageUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `StorageUsageSummary` that was created by this mutation. */
+  storageUsageSummary?: StorageUsageSummary | null;
+  storageUsageSummaryEdge?: StorageUsageSummaryEdge | null;
+}
+export interface CreateTransferUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `TransferUsageLog` that was created by this mutation. */
+  transferUsageLog?: TransferUsageLog | null;
+  transferUsageLogEdge?: TransferUsageLogEdge | null;
+}
+export interface CreateTransferUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `TransferUsageSummary` that was created by this mutation. */
+  transferUsageSummary?: TransferUsageSummary | null;
+  transferUsageSummaryEdge?: TransferUsageSummaryEdge | null;
 }
 export interface DeleteAppLimitPayload {
   /** The `AppLimit` that was deleted by this mutation. */
@@ -2123,6 +8296,78 @@ export interface DeleteAppLimitWarningPayload {
   appLimitWarningEdge?: AppLimitWarningEdge | null;
   clientMutationId?: string | null;
 }
+export interface DeleteBillingUsageSummaryPayload {
+  /** The `BillingUsageSummary` that was deleted by this mutation. */
+  billingUsageSummary?: BillingUsageSummary | null;
+  billingUsageSummaryEdge?: BillingUsageSummaryEdge | null;
+  clientMutationId?: string | null;
+}
+export interface DeleteComputeUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `ComputeUsageLog` that was deleted by this mutation. */
+  computeUsageLog?: ComputeUsageLog | null;
+  computeUsageLogEdge?: ComputeUsageLogEdge | null;
+}
+export interface DeleteComputeUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `ComputeUsageSummary` that was deleted by this mutation. */
+  computeUsageSummary?: ComputeUsageSummary | null;
+  computeUsageSummaryEdge?: ComputeUsageSummaryEdge | null;
+}
+export interface DeleteCreditPackPayload {
+  clientMutationId?: string | null;
+  /** The `CreditPack` that was deleted by this mutation. */
+  creditPack?: CreditPack | null;
+  creditPackEdge?: CreditPackEdge | null;
+}
+export interface DeleteInferencePricePayload {
+  clientMutationId?: string | null;
+  /** The `InferencePrice` that was deleted by this mutation. */
+  inferencePrice?: InferencePrice | null;
+  inferencePriceEdge?: InferencePriceEdge | null;
+}
+export interface DeleteInferenceUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `InferenceUsageLog` that was deleted by this mutation. */
+  inferenceUsageLog?: InferenceUsageLog | null;
+  inferenceUsageLogEdge?: InferenceUsageLogEdge | null;
+}
+export interface DeleteInferenceUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `InferenceUsageSummary` that was deleted by this mutation. */
+  inferenceUsageSummary?: InferenceUsageSummary | null;
+  inferenceUsageSummaryEdge?: InferenceUsageSummaryEdge | null;
+}
+export interface DeleteLedgerPayload {
+  clientMutationId?: string | null;
+  /** The `Ledger` that was deleted by this mutation. */
+  ledger?: Ledger | null;
+  ledgerEdge?: LedgerEdge | null;
+}
+export interface DeleteMeterPayload {
+  clientMutationId?: string | null;
+  /** The `Meter` that was deleted by this mutation. */
+  meter?: Meter | null;
+  meterEdge?: MeterEdge | null;
+}
+export interface DeleteMeterCreditPayload {
+  clientMutationId?: string | null;
+  /** The `MeterCredit` that was deleted by this mutation. */
+  meterCredit?: MeterCredit | null;
+  meterCreditEdge?: MeterCreditEdge | null;
+}
+export interface DeleteMeterDefaultPayload {
+  clientMutationId?: string | null;
+  /** The `MeterDefault` that was deleted by this mutation. */
+  meterDefault?: MeterDefault | null;
+  meterDefaultEdge?: MeterDefaultEdge | null;
+}
+export interface DeleteMeterSourcePayload {
+  clientMutationId?: string | null;
+  /** The `MeterSource` that was deleted by this mutation. */
+  meterSource?: MeterSource | null;
+  meterSourceEdge?: MeterSourceEdge | null;
+}
 export interface DeleteOrgLimitPayload {
   clientMutationId?: string | null;
   /** The `OrgLimit` that was deleted by this mutation. */
@@ -2171,6 +8416,160 @@ export interface DeleteOrgLimitWarningPayload {
   orgLimitWarning?: OrgLimitWarning | null;
   orgLimitWarningEdge?: OrgLimitWarningEdge | null;
 }
+export interface DeletePlanPayload {
+  clientMutationId?: string | null;
+  /** The `Plan` that was deleted by this mutation. */
+  plan?: Plan | null;
+  planEdge?: PlanEdge | null;
+}
+export interface DeletePlanCapPayload {
+  clientMutationId?: string | null;
+  /** The `PlanCap` that was deleted by this mutation. */
+  planCap?: PlanCap | null;
+  planCapEdge?: PlanCapEdge | null;
+}
+export interface DeletePlanLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanLimit` that was deleted by this mutation. */
+  planLimit?: PlanLimit | null;
+  planLimitEdge?: PlanLimitEdge | null;
+}
+export interface DeletePlanMeterLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanMeterLimit` that was deleted by this mutation. */
+  planMeterLimit?: PlanMeterLimit | null;
+  planMeterLimitEdge?: PlanMeterLimitEdge | null;
+}
+export interface DeletePlanPricingPayload {
+  clientMutationId?: string | null;
+  /** The `PlanPricing` that was deleted by this mutation. */
+  planPricing?: PlanPricing | null;
+  planPricingEdge?: PlanPricingEdge | null;
+}
+export interface DeletePlanSubscriptionPayload {
+  clientMutationId?: string | null;
+  /** The `PlanSubscription` that was deleted by this mutation. */
+  planSubscription?: PlanSubscription | null;
+  planSubscriptionEdge?: PlanSubscriptionEdge | null;
+}
+export interface DeletePlatformComputeUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformComputeUsageLog` that was deleted by this mutation. */
+  platformComputeUsageLog?: PlatformComputeUsageLog | null;
+  platformComputeUsageLogEdge?: PlatformComputeUsageLogEdge | null;
+}
+export interface DeletePlatformComputeUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformComputeUsageSummary` that was deleted by this mutation. */
+  platformComputeUsageSummary?: PlatformComputeUsageSummary | null;
+  platformComputeUsageSummaryEdge?: PlatformComputeUsageSummaryEdge | null;
+}
+export interface DeletePlatformDbQueryStatsUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbQueryStatsUsageLog` that was deleted by this mutation. */
+  platformDbQueryStatsUsageLog?: PlatformDbQueryStatsUsageLog | null;
+  platformDbQueryStatsUsageLogEdge?: PlatformDbQueryStatsUsageLogEdge | null;
+}
+export interface DeletePlatformDbQueryStatsUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbQueryStatsUsageSummary` that was deleted by this mutation. */
+  platformDbQueryStatsUsageSummary?: PlatformDbQueryStatsUsageSummary | null;
+  platformDbQueryStatsUsageSummaryEdge?: PlatformDbQueryStatsUsageSummaryEdge | null;
+}
+export interface DeletePlatformDbTableStatsUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbTableStatsUsageLog` that was deleted by this mutation. */
+  platformDbTableStatsUsageLog?: PlatformDbTableStatsUsageLog | null;
+  platformDbTableStatsUsageLogEdge?: PlatformDbTableStatsUsageLogEdge | null;
+}
+export interface DeletePlatformDbTableStatsUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbTableStatsUsageSummary` that was deleted by this mutation. */
+  platformDbTableStatsUsageSummary?: PlatformDbTableStatsUsageSummary | null;
+  platformDbTableStatsUsageSummaryEdge?: PlatformDbTableStatsUsageSummaryEdge | null;
+}
+export interface DeletePlatformInferencePricePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferencePrice` that was deleted by this mutation. */
+  platformInferencePrice?: PlatformInferencePrice | null;
+  platformInferencePriceEdge?: PlatformInferencePriceEdge | null;
+}
+export interface DeletePlatformInferenceUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferenceUsageLog` that was deleted by this mutation. */
+  platformInferenceUsageLog?: PlatformInferenceUsageLog | null;
+  platformInferenceUsageLogEdge?: PlatformInferenceUsageLogEdge | null;
+}
+export interface DeletePlatformInferenceUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferenceUsageSummary` that was deleted by this mutation. */
+  platformInferenceUsageSummary?: PlatformInferenceUsageSummary | null;
+  platformInferenceUsageSummaryEdge?: PlatformInferenceUsageSummaryEdge | null;
+}
+export interface DeletePlatformRefusalLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformRefusalLog` that was deleted by this mutation. */
+  platformRefusalLog?: PlatformRefusalLog | null;
+  platformRefusalLogEdge?: PlatformRefusalLogEdge | null;
+}
+export interface DeletePlatformRefusalUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformRefusalUsageSummary` that was deleted by this mutation. */
+  platformRefusalUsageSummary?: PlatformRefusalUsageSummary | null;
+  platformRefusalUsageSummaryEdge?: PlatformRefusalUsageSummaryEdge | null;
+}
+export interface DeletePlatformStorageUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformStorageUsageLog` that was deleted by this mutation. */
+  platformStorageUsageLog?: PlatformStorageUsageLog | null;
+  platformStorageUsageLogEdge?: PlatformStorageUsageLogEdge | null;
+}
+export interface DeletePlatformStorageUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformStorageUsageSummary` that was deleted by this mutation. */
+  platformStorageUsageSummary?: PlatformStorageUsageSummary | null;
+  platformStorageUsageSummaryEdge?: PlatformStorageUsageSummaryEdge | null;
+}
+export interface DeletePlatformTransferUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformTransferUsageLog` that was deleted by this mutation. */
+  platformTransferUsageLog?: PlatformTransferUsageLog | null;
+  platformTransferUsageLogEdge?: PlatformTransferUsageLogEdge | null;
+}
+export interface DeletePlatformTransferUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformTransferUsageSummary` that was deleted by this mutation. */
+  platformTransferUsageSummary?: PlatformTransferUsageSummary | null;
+  platformTransferUsageSummaryEdge?: PlatformTransferUsageSummaryEdge | null;
+}
+export interface DeleteStorageUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `StorageUsageLog` that was deleted by this mutation. */
+  storageUsageLog?: StorageUsageLog | null;
+  storageUsageLogEdge?: StorageUsageLogEdge | null;
+}
+export interface DeleteStorageUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `StorageUsageSummary` that was deleted by this mutation. */
+  storageUsageSummary?: StorageUsageSummary | null;
+  storageUsageSummaryEdge?: StorageUsageSummaryEdge | null;
+}
+export interface DeleteTransferUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `TransferUsageLog` that was deleted by this mutation. */
+  transferUsageLog?: TransferUsageLog | null;
+  transferUsageLogEdge?: TransferUsageLogEdge | null;
+}
+export interface DeleteTransferUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `TransferUsageSummary` that was deleted by this mutation. */
+  transferUsageSummary?: TransferUsageSummary | null;
+  transferUsageSummaryEdge?: TransferUsageSummaryEdge | null;
+}
+export interface GrantBillingCreditsPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
+}
 export interface ProvisionBucketPayload {
   /** The logical bucket row whose reconciliation was requested. */
   bucketId: string;
@@ -2188,6 +8587,10 @@ export interface SeedAppLimitDefaultsPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
+export interface SeedMeterDefaultsPayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
+}
 export interface SeedOrgLimitCapsDefaultsPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
@@ -2195,6 +8598,10 @@ export interface SeedOrgLimitCapsDefaultsPayload {
 export interface SeedOrgLimitDefaultsPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface SeedPlanPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
 }
 export interface UpdateAppLimitPayload {
   /** The `AppLimit` that was updated by this mutation. */
@@ -2256,6 +8663,78 @@ export interface UpdateAppLimitWarningPayload {
   appLimitWarningEdge?: AppLimitWarningEdge | null;
   clientMutationId?: string | null;
 }
+export interface UpdateBillingUsageSummaryPayload {
+  /** The `BillingUsageSummary` that was updated by this mutation. */
+  billingUsageSummary?: BillingUsageSummary | null;
+  billingUsageSummaryEdge?: BillingUsageSummaryEdge | null;
+  clientMutationId?: string | null;
+}
+export interface UpdateComputeUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `ComputeUsageLog` that was updated by this mutation. */
+  computeUsageLog?: ComputeUsageLog | null;
+  computeUsageLogEdge?: ComputeUsageLogEdge | null;
+}
+export interface UpdateComputeUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `ComputeUsageSummary` that was updated by this mutation. */
+  computeUsageSummary?: ComputeUsageSummary | null;
+  computeUsageSummaryEdge?: ComputeUsageSummaryEdge | null;
+}
+export interface UpdateCreditPackPayload {
+  clientMutationId?: string | null;
+  /** The `CreditPack` that was updated by this mutation. */
+  creditPack?: CreditPack | null;
+  creditPackEdge?: CreditPackEdge | null;
+}
+export interface UpdateInferencePricePayload {
+  clientMutationId?: string | null;
+  /** The `InferencePrice` that was updated by this mutation. */
+  inferencePrice?: InferencePrice | null;
+  inferencePriceEdge?: InferencePriceEdge | null;
+}
+export interface UpdateInferenceUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `InferenceUsageLog` that was updated by this mutation. */
+  inferenceUsageLog?: InferenceUsageLog | null;
+  inferenceUsageLogEdge?: InferenceUsageLogEdge | null;
+}
+export interface UpdateInferenceUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `InferenceUsageSummary` that was updated by this mutation. */
+  inferenceUsageSummary?: InferenceUsageSummary | null;
+  inferenceUsageSummaryEdge?: InferenceUsageSummaryEdge | null;
+}
+export interface UpdateLedgerPayload {
+  clientMutationId?: string | null;
+  /** The `Ledger` that was updated by this mutation. */
+  ledger?: Ledger | null;
+  ledgerEdge?: LedgerEdge | null;
+}
+export interface UpdateMeterPayload {
+  clientMutationId?: string | null;
+  /** The `Meter` that was updated by this mutation. */
+  meter?: Meter | null;
+  meterEdge?: MeterEdge | null;
+}
+export interface UpdateMeterCreditPayload {
+  clientMutationId?: string | null;
+  /** The `MeterCredit` that was updated by this mutation. */
+  meterCredit?: MeterCredit | null;
+  meterCreditEdge?: MeterCreditEdge | null;
+}
+export interface UpdateMeterDefaultPayload {
+  clientMutationId?: string | null;
+  /** The `MeterDefault` that was updated by this mutation. */
+  meterDefault?: MeterDefault | null;
+  meterDefaultEdge?: MeterDefaultEdge | null;
+}
+export interface UpdateMeterSourcePayload {
+  clientMutationId?: string | null;
+  /** The `MeterSource` that was updated by this mutation. */
+  meterSource?: MeterSource | null;
+  meterSourceEdge?: MeterSourceEdge | null;
+}
 export interface UpdateOrgLimitPayload {
   clientMutationId?: string | null;
   /** The `OrgLimit` that was updated by this mutation. */
@@ -2304,9 +8783,163 @@ export interface UpdateOrgLimitWarningPayload {
   orgLimitWarning?: OrgLimitWarning | null;
   orgLimitWarningEdge?: OrgLimitWarningEdge | null;
 }
+export interface UpdatePlanPayload {
+  clientMutationId?: string | null;
+  /** The `Plan` that was updated by this mutation. */
+  plan?: Plan | null;
+  planEdge?: PlanEdge | null;
+}
+export interface UpdatePlanCapPayload {
+  clientMutationId?: string | null;
+  /** The `PlanCap` that was updated by this mutation. */
+  planCap?: PlanCap | null;
+  planCapEdge?: PlanCapEdge | null;
+}
+export interface UpdatePlanLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanLimit` that was updated by this mutation. */
+  planLimit?: PlanLimit | null;
+  planLimitEdge?: PlanLimitEdge | null;
+}
+export interface UpdatePlanMeterLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanMeterLimit` that was updated by this mutation. */
+  planMeterLimit?: PlanMeterLimit | null;
+  planMeterLimitEdge?: PlanMeterLimitEdge | null;
+}
+export interface UpdatePlanPricingPayload {
+  clientMutationId?: string | null;
+  /** The `PlanPricing` that was updated by this mutation. */
+  planPricing?: PlanPricing | null;
+  planPricingEdge?: PlanPricingEdge | null;
+}
+export interface UpdatePlanSubscriptionPayload {
+  clientMutationId?: string | null;
+  /** The `PlanSubscription` that was updated by this mutation. */
+  planSubscription?: PlanSubscription | null;
+  planSubscriptionEdge?: PlanSubscriptionEdge | null;
+}
+export interface UpdatePlatformComputeUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformComputeUsageLog` that was updated by this mutation. */
+  platformComputeUsageLog?: PlatformComputeUsageLog | null;
+  platformComputeUsageLogEdge?: PlatformComputeUsageLogEdge | null;
+}
+export interface UpdatePlatformComputeUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformComputeUsageSummary` that was updated by this mutation. */
+  platformComputeUsageSummary?: PlatformComputeUsageSummary | null;
+  platformComputeUsageSummaryEdge?: PlatformComputeUsageSummaryEdge | null;
+}
+export interface UpdatePlatformDbQueryStatsUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbQueryStatsUsageLog` that was updated by this mutation. */
+  platformDbQueryStatsUsageLog?: PlatformDbQueryStatsUsageLog | null;
+  platformDbQueryStatsUsageLogEdge?: PlatformDbQueryStatsUsageLogEdge | null;
+}
+export interface UpdatePlatformDbQueryStatsUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbQueryStatsUsageSummary` that was updated by this mutation. */
+  platformDbQueryStatsUsageSummary?: PlatformDbQueryStatsUsageSummary | null;
+  platformDbQueryStatsUsageSummaryEdge?: PlatformDbQueryStatsUsageSummaryEdge | null;
+}
+export interface UpdatePlatformDbTableStatsUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbTableStatsUsageLog` that was updated by this mutation. */
+  platformDbTableStatsUsageLog?: PlatformDbTableStatsUsageLog | null;
+  platformDbTableStatsUsageLogEdge?: PlatformDbTableStatsUsageLogEdge | null;
+}
+export interface UpdatePlatformDbTableStatsUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformDbTableStatsUsageSummary` that was updated by this mutation. */
+  platformDbTableStatsUsageSummary?: PlatformDbTableStatsUsageSummary | null;
+  platformDbTableStatsUsageSummaryEdge?: PlatformDbTableStatsUsageSummaryEdge | null;
+}
+export interface UpdatePlatformInferencePricePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferencePrice` that was updated by this mutation. */
+  platformInferencePrice?: PlatformInferencePrice | null;
+  platformInferencePriceEdge?: PlatformInferencePriceEdge | null;
+}
+export interface UpdatePlatformInferenceUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferenceUsageLog` that was updated by this mutation. */
+  platformInferenceUsageLog?: PlatformInferenceUsageLog | null;
+  platformInferenceUsageLogEdge?: PlatformInferenceUsageLogEdge | null;
+}
+export interface UpdatePlatformInferenceUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformInferenceUsageSummary` that was updated by this mutation. */
+  platformInferenceUsageSummary?: PlatformInferenceUsageSummary | null;
+  platformInferenceUsageSummaryEdge?: PlatformInferenceUsageSummaryEdge | null;
+}
+export interface UpdatePlatformRefusalLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformRefusalLog` that was updated by this mutation. */
+  platformRefusalLog?: PlatformRefusalLog | null;
+  platformRefusalLogEdge?: PlatformRefusalLogEdge | null;
+}
+export interface UpdatePlatformRefusalUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformRefusalUsageSummary` that was updated by this mutation. */
+  platformRefusalUsageSummary?: PlatformRefusalUsageSummary | null;
+  platformRefusalUsageSummaryEdge?: PlatformRefusalUsageSummaryEdge | null;
+}
+export interface UpdatePlatformStorageUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformStorageUsageLog` that was updated by this mutation. */
+  platformStorageUsageLog?: PlatformStorageUsageLog | null;
+  platformStorageUsageLogEdge?: PlatformStorageUsageLogEdge | null;
+}
+export interface UpdatePlatformStorageUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformStorageUsageSummary` that was updated by this mutation. */
+  platformStorageUsageSummary?: PlatformStorageUsageSummary | null;
+  platformStorageUsageSummaryEdge?: PlatformStorageUsageSummaryEdge | null;
+}
+export interface UpdatePlatformTransferUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformTransferUsageLog` that was updated by this mutation. */
+  platformTransferUsageLog?: PlatformTransferUsageLog | null;
+  platformTransferUsageLogEdge?: PlatformTransferUsageLogEdge | null;
+}
+export interface UpdatePlatformTransferUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformTransferUsageSummary` that was updated by this mutation. */
+  platformTransferUsageSummary?: PlatformTransferUsageSummary | null;
+  platformTransferUsageSummaryEdge?: PlatformTransferUsageSummaryEdge | null;
+}
+export interface UpdateStorageUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `StorageUsageLog` that was updated by this mutation. */
+  storageUsageLog?: StorageUsageLog | null;
+  storageUsageLogEdge?: StorageUsageLogEdge | null;
+}
+export interface UpdateStorageUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `StorageUsageSummary` that was updated by this mutation. */
+  storageUsageSummary?: StorageUsageSummary | null;
+  storageUsageSummaryEdge?: StorageUsageSummaryEdge | null;
+}
+export interface UpdateTransferUsageLogPayload {
+  clientMutationId?: string | null;
+  /** The `TransferUsageLog` that was updated by this mutation. */
+  transferUsageLog?: TransferUsageLog | null;
+  transferUsageLogEdge?: TransferUsageLogEdge | null;
+}
+export interface UpdateTransferUsageSummaryPayload {
+  clientMutationId?: string | null;
+  /** The `TransferUsageSummary` that was updated by this mutation. */
+  transferUsageSummary?: TransferUsageSummary | null;
+  transferUsageSummaryEdge?: TransferUsageSummaryEdge | null;
+}
 /** Information about a database table */
 export interface MetaTable {
+  /** Companion tables that belong to this one (empty for a companion or a table without companions) */
+  companions: MetaRelatedTable[];
   constraints: MetaConstraints;
+  /** The table this one is a companion of (null for a primary table) */
+  derivedFrom?: MetaRelatedTable | null;
   /** Description written for this table, or null */
   description?: string | null;
   fields: MetaField[];
@@ -2408,6 +9041,168 @@ export interface AppLimitEdge {
   /** The `AppLimit` at the end of the edge. */
   node?: AppLimit | null;
 }
+/** A `BillingBalance` edge in the connection. */
+export interface BillingBalanceEdge {
+  cursor?: string | null;
+  /** The `BillingBalance` at the end of the edge. */
+  node?: BillingBalance | null;
+}
+/** A `BillingCustomerOverviewRecord` edge in the connection. */
+export interface BillingCustomerOverviewEdge {
+  cursor?: string | null;
+  /** The `BillingCustomerOverviewRecord` at the end of the edge. */
+  node?: BillingCustomerOverviewRecord | null;
+}
+/** A `BillingCustomer` edge in the connection. */
+export interface BillingCustomerEdge {
+  cursor?: string | null;
+  /** The `BillingCustomer` at the end of the edge. */
+  node?: BillingCustomer | null;
+}
+/** A `BillingDispute` edge in the connection. */
+export interface BillingDisputeEdge {
+  cursor?: string | null;
+  /** The `BillingDispute` at the end of the edge. */
+  node?: BillingDispute | null;
+}
+/** A `BillingHealth` edge in the connection. */
+export interface BillingHealthEdge {
+  cursor?: string | null;
+  /** The `BillingHealth` at the end of the edge. */
+  node?: BillingHealth | null;
+}
+/** A `BillingInvoice` edge in the connection. */
+export interface BillingInvoiceEdge {
+  cursor?: string | null;
+  /** The `BillingInvoice` at the end of the edge. */
+  node?: BillingInvoice | null;
+}
+/** A `BillingOperation` edge in the connection. */
+export interface BillingOperationEdge {
+  cursor?: string | null;
+  /** The `BillingOperation` at the end of the edge. */
+  node?: BillingOperation | null;
+}
+/** A `BillingPaymentsAfterEndRecord` edge in the connection. */
+export interface BillingPaymentsAfterEndEdge {
+  cursor?: string | null;
+  /** The `BillingPaymentsAfterEndRecord` at the end of the edge. */
+  node?: BillingPaymentsAfterEndRecord | null;
+}
+/** A `BillingPrice` edge in the connection. */
+export interface BillingPriceEdge {
+  cursor?: string | null;
+  /** The `BillingPrice` at the end of the edge. */
+  node?: BillingPrice | null;
+}
+/** A `BillingProduct` edge in the connection. */
+export interface BillingProductEdge {
+  cursor?: string | null;
+  /** The `BillingProduct` at the end of the edge. */
+  node?: BillingProduct | null;
+}
+/** A `BillingProviderState` edge in the connection. */
+export interface BillingProviderStateEdge {
+  cursor?: string | null;
+  /** The `BillingProviderState` at the end of the edge. */
+  node?: BillingProviderState | null;
+}
+/** A `BillingRefund` edge in the connection. */
+export interface BillingRefundEdge {
+  cursor?: string | null;
+  /** The `BillingRefund` at the end of the edge. */
+  node?: BillingRefund | null;
+}
+/** A `BillingRevenueSummaryRecord` edge in the connection. */
+export interface BillingRevenueSummaryEdge {
+  cursor?: string | null;
+  /** The `BillingRevenueSummaryRecord` at the end of the edge. */
+  node?: BillingRevenueSummaryRecord | null;
+}
+/** A `BillingRevenueTrendRecord` edge in the connection. */
+export interface BillingRevenueTrendEdge {
+  cursor?: string | null;
+  /** The `BillingRevenueTrendRecord` at the end of the edge. */
+  node?: BillingRevenueTrendRecord | null;
+}
+/** A `BillingSubscription` edge in the connection. */
+export interface BillingSubscriptionEdge {
+  cursor?: string | null;
+  /** The `BillingSubscription` at the end of the edge. */
+  node?: BillingSubscription | null;
+}
+/** A `BillingUsageSummary` edge in the connection. */
+export interface BillingUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `BillingUsageSummary` at the end of the edge. */
+  node?: BillingUsageSummary | null;
+}
+/** A `ComputeUsageLog` edge in the connection. */
+export interface ComputeUsageLogEdge {
+  cursor?: string | null;
+  /** The `ComputeUsageLog` at the end of the edge. */
+  node?: ComputeUsageLog | null;
+}
+/** A `ComputeUsageSummary` edge in the connection. */
+export interface ComputeUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `ComputeUsageSummary` at the end of the edge. */
+  node?: ComputeUsageSummary | null;
+}
+/** A `CreditPack` edge in the connection. */
+export interface CreditPackEdge {
+  cursor?: string | null;
+  /** The `CreditPack` at the end of the edge. */
+  node?: CreditPack | null;
+}
+/** A `InferencePrice` edge in the connection. */
+export interface InferencePriceEdge {
+  cursor?: string | null;
+  /** The `InferencePrice` at the end of the edge. */
+  node?: InferencePrice | null;
+}
+/** A `InferenceUsageLog` edge in the connection. */
+export interface InferenceUsageLogEdge {
+  cursor?: string | null;
+  /** The `InferenceUsageLog` at the end of the edge. */
+  node?: InferenceUsageLog | null;
+}
+/** A `InferenceUsageSummary` edge in the connection. */
+export interface InferenceUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `InferenceUsageSummary` at the end of the edge. */
+  node?: InferenceUsageSummary | null;
+}
+/** A `Ledger` edge in the connection. */
+export interface LedgerEdge {
+  cursor?: string | null;
+  /** The `Ledger` at the end of the edge. */
+  node?: Ledger | null;
+}
+/** A `MeterCredit` edge in the connection. */
+export interface MeterCreditEdge {
+  cursor?: string | null;
+  /** The `MeterCredit` at the end of the edge. */
+  node?: MeterCredit | null;
+}
+/** A `MeterDefault` edge in the connection. */
+export interface MeterDefaultEdge {
+  cursor?: string | null;
+  /** The `MeterDefault` at the end of the edge. */
+  node?: MeterDefault | null;
+}
+/** A `MeterSource` edge in the connection. */
+export interface MeterSourceEdge {
+  cursor?: string | null;
+  /** The `MeterSource` at the end of the edge. */
+  node?: MeterSource | null;
+}
+/** A `Meter` edge in the connection. */
+export interface MeterEdge {
+  cursor?: string | null;
+  /** The `Meter` at the end of the edge. */
+  node?: Meter | null;
+}
 /** A `OrgLimitAggregate` edge in the connection. */
 export interface OrgLimitAggregateEdge {
   cursor?: string | null;
@@ -2455,6 +9250,166 @@ export interface OrgLimitEdge {
   cursor?: string | null;
   /** The `OrgLimit` at the end of the edge. */
   node?: OrgLimit | null;
+}
+/** A `PlanCap` edge in the connection. */
+export interface PlanCapEdge {
+  cursor?: string | null;
+  /** The `PlanCap` at the end of the edge. */
+  node?: PlanCap | null;
+}
+/** A `PlanLimit` edge in the connection. */
+export interface PlanLimitEdge {
+  cursor?: string | null;
+  /** The `PlanLimit` at the end of the edge. */
+  node?: PlanLimit | null;
+}
+/** A `PlanMeterLimit` edge in the connection. */
+export interface PlanMeterLimitEdge {
+  cursor?: string | null;
+  /** The `PlanMeterLimit` at the end of the edge. */
+  node?: PlanMeterLimit | null;
+}
+/** A `PlanPricing` edge in the connection. */
+export interface PlanPricingEdge {
+  cursor?: string | null;
+  /** The `PlanPricing` at the end of the edge. */
+  node?: PlanPricing | null;
+}
+/** A `PlanSubscription` edge in the connection. */
+export interface PlanSubscriptionEdge {
+  cursor?: string | null;
+  /** The `PlanSubscription` at the end of the edge. */
+  node?: PlanSubscription | null;
+}
+/** A `Plan` edge in the connection. */
+export interface PlanEdge {
+  cursor?: string | null;
+  /** The `Plan` at the end of the edge. */
+  node?: Plan | null;
+}
+/** A `PlatformComputeUsageLog` edge in the connection. */
+export interface PlatformComputeUsageLogEdge {
+  cursor?: string | null;
+  /** The `PlatformComputeUsageLog` at the end of the edge. */
+  node?: PlatformComputeUsageLog | null;
+}
+/** A `PlatformComputeUsageSummary` edge in the connection. */
+export interface PlatformComputeUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `PlatformComputeUsageSummary` at the end of the edge. */
+  node?: PlatformComputeUsageSummary | null;
+}
+/** A `PlatformDbQueryStatsUsageLog` edge in the connection. */
+export interface PlatformDbQueryStatsUsageLogEdge {
+  cursor?: string | null;
+  /** The `PlatformDbQueryStatsUsageLog` at the end of the edge. */
+  node?: PlatformDbQueryStatsUsageLog | null;
+}
+/** A `PlatformDbQueryStatsUsageSummary` edge in the connection. */
+export interface PlatformDbQueryStatsUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `PlatformDbQueryStatsUsageSummary` at the end of the edge. */
+  node?: PlatformDbQueryStatsUsageSummary | null;
+}
+/** A `PlatformDbTableStatsUsageLog` edge in the connection. */
+export interface PlatformDbTableStatsUsageLogEdge {
+  cursor?: string | null;
+  /** The `PlatformDbTableStatsUsageLog` at the end of the edge. */
+  node?: PlatformDbTableStatsUsageLog | null;
+}
+/** A `PlatformDbTableStatsUsageSummary` edge in the connection. */
+export interface PlatformDbTableStatsUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `PlatformDbTableStatsUsageSummary` at the end of the edge. */
+  node?: PlatformDbTableStatsUsageSummary | null;
+}
+/** A `PlatformInferencePrice` edge in the connection. */
+export interface PlatformInferencePriceEdge {
+  cursor?: string | null;
+  /** The `PlatformInferencePrice` at the end of the edge. */
+  node?: PlatformInferencePrice | null;
+}
+/** A `PlatformInferenceUsageLog` edge in the connection. */
+export interface PlatformInferenceUsageLogEdge {
+  cursor?: string | null;
+  /** The `PlatformInferenceUsageLog` at the end of the edge. */
+  node?: PlatformInferenceUsageLog | null;
+}
+/** A `PlatformInferenceUsageSummary` edge in the connection. */
+export interface PlatformInferenceUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `PlatformInferenceUsageSummary` at the end of the edge. */
+  node?: PlatformInferenceUsageSummary | null;
+}
+/** A `PlatformRefusalLog` edge in the connection. */
+export interface PlatformRefusalLogEdge {
+  cursor?: string | null;
+  /** The `PlatformRefusalLog` at the end of the edge. */
+  node?: PlatformRefusalLog | null;
+}
+/** A `PlatformRefusalUsageSummary` edge in the connection. */
+export interface PlatformRefusalUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `PlatformRefusalUsageSummary` at the end of the edge. */
+  node?: PlatformRefusalUsageSummary | null;
+}
+/** A `PlatformStorageUsageLog` edge in the connection. */
+export interface PlatformStorageUsageLogEdge {
+  cursor?: string | null;
+  /** The `PlatformStorageUsageLog` at the end of the edge. */
+  node?: PlatformStorageUsageLog | null;
+}
+/** A `PlatformStorageUsageSummary` edge in the connection. */
+export interface PlatformStorageUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `PlatformStorageUsageSummary` at the end of the edge. */
+  node?: PlatformStorageUsageSummary | null;
+}
+/** A `PlatformTransferUsageLog` edge in the connection. */
+export interface PlatformTransferUsageLogEdge {
+  cursor?: string | null;
+  /** The `PlatformTransferUsageLog` at the end of the edge. */
+  node?: PlatformTransferUsageLog | null;
+}
+/** A `PlatformTransferUsageSummary` edge in the connection. */
+export interface PlatformTransferUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `PlatformTransferUsageSummary` at the end of the edge. */
+  node?: PlatformTransferUsageSummary | null;
+}
+/** A `StorageUsageLog` edge in the connection. */
+export interface StorageUsageLogEdge {
+  cursor?: string | null;
+  /** The `StorageUsageLog` at the end of the edge. */
+  node?: StorageUsageLog | null;
+}
+/** A `StorageUsageSummary` edge in the connection. */
+export interface StorageUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `StorageUsageSummary` at the end of the edge. */
+  node?: StorageUsageSummary | null;
+}
+/** A `TransferUsageLog` edge in the connection. */
+export interface TransferUsageLogEdge {
+  cursor?: string | null;
+  /** The `TransferUsageLog` at the end of the edge. */
+  node?: TransferUsageLog | null;
+}
+/** A `TransferUsageSummary` edge in the connection. */
+export interface TransferUsageSummaryEdge {
+  cursor?: string | null;
+  /** The `TransferUsageSummary` at the end of the edge. */
+  node?: TransferUsageSummary | null;
+}
+/** A companion link between two tables (history, translations, chunks, realtime subscribers) */
+export interface MetaRelatedTable {
+  /** What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  schemaName: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
 }
 /** Table constraints */
 export interface MetaConstraints {

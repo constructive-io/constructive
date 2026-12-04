@@ -299,13 +299,13 @@ export type UserSelect = {
   posts?: {
     select: PostSelect;
     first?: number;
-    filter?: PostFilter;
+    where?: PostFilter;
     orderBy?: PostsOrderBy[];
   };
   comments?: {
     select: CommentSelect;
     first?: number;
-    filter?: CommentFilter;
+    where?: CommentFilter;
     orderBy?: CommentsOrderBy[];
   };
 };
@@ -322,7 +322,7 @@ export type PostSelect = {
   comments?: {
     select: CommentSelect;
     first?: number;
-    filter?: CommentFilter;
+    where?: CommentFilter;
     orderBy?: CommentsOrderBy[];
   };
 };
@@ -459,9 +459,22 @@ export const connectionFieldsMap = {
     "comments": "Comment"
   },
   "Post": {
-    "comments": "Comment"
+    "comments": "Comment",
+    "author": {
+      one: "User"
+    }
+  },
+  "Comment": {
+    "post": {
+      one: "Post"
+    },
+    "author": {
+      one: "User"
+    }
   }
-} as Record<string, Record<string, string>>;"
+} as Record<string, Record<string, string | {
+  one: string;
+}>>;"
 `;
 
 exports[`generateInputTypesFile generates complete types file for single table 1`] = `
@@ -776,7 +789,9 @@ export interface DeleteUserInput {
   id: string;
 }
 // ============ Connection Fields Map ============
-export const connectionFieldsMap = {} as Record<string, Record<string, string>>;"
+export const connectionFieldsMap = {} as Record<string, Record<string, string | {
+  one: string;
+}>>;"
 `;
 
 exports[`generateInputTypesFile generates custom input types from TypeRegistry 1`] = `
@@ -1091,7 +1106,9 @@ export interface DeleteUserInput {
   id: string;
 }
 // ============ Connection Fields Map ============
-export const connectionFieldsMap = {} as Record<string, Record<string, string>>;
+export const connectionFieldsMap = {} as Record<string, Record<string, string | {
+  one: string;
+}>>;
 // ============ Custom Input Types (from schema) ============
 export interface LoginInput {
   email: string;
@@ -1418,7 +1435,9 @@ export interface DeleteUserInput {
   id: string;
 }
 // ============ Connection Fields Map ============
-export const connectionFieldsMap = {} as Record<string, Record<string, string>>;
+export const connectionFieldsMap = {} as Record<string, Record<string, string | {
+  one: string;
+}>>;
 // ============ Custom Input Types (from schema) ============
 export interface LoginInput {
   email: string;
@@ -1722,7 +1741,7 @@ export type UserSelect = {
   posts?: {
     select: PostSelect;
     first?: number;
-    filter?: PostFilter;
+    where?: PostFilter;
     orderBy?: PostsOrderBy[];
   };
   profile?: {
@@ -1815,9 +1834,19 @@ export interface DeleteProfileInput {
 // ============ Connection Fields Map ============
 export const connectionFieldsMap = {
   "User": {
-    "posts": "Post"
+    "posts": "Post",
+    "profile": {
+      one: "Profile"
+    }
+  },
+  "Profile": {
+    "user": {
+      one: "User"
+    }
   }
-} as Record<string, Record<string, string>>;"
+} as Record<string, Record<string, string | {
+  one: string;
+}>>;"
 `;
 
 exports[`generateInputTypesFile generates types with manyToMany relations 1`] = `
@@ -2104,7 +2133,7 @@ export type PostSelect = {
   comments?: {
     select: CommentSelect;
     first?: number;
-    filter?: CommentFilter;
+    where?: CommentFilter;
     orderBy?: CommentsOrderBy[];
   };
 };
@@ -2115,7 +2144,7 @@ export type CategorySelect = {
   posts?: {
     select: PostSelect;
     first?: number;
-    filter?: PostFilter;
+    where?: PostFilter;
     orderBy?: PostsOrderBy[];
   };
 };
@@ -2192,12 +2221,17 @@ export interface DeleteCategoryInput {
 // ============ Connection Fields Map ============
 export const connectionFieldsMap = {
   "Post": {
-    "comments": "Comment"
+    "comments": "Comment",
+    "author": {
+      one: "User"
+    }
   },
   "Category": {
     "posts": "Post"
   }
-} as Record<string, Record<string, string>>;"
+} as Record<string, Record<string, string | {
+  one: string;
+}>>;"
 `;
 
 exports[`generateInputTypesFile handles empty tables array 1`] = `
@@ -2434,5 +2468,7 @@ export interface UUIDListFilter {
   anyGreaterThanOrEqualTo?: string;
 }
 // ============ Connection Fields Map ============
-export const connectionFieldsMap = {} as Record<string, Record<string, string>>;"
+export const connectionFieldsMap = {} as Record<string, Record<string, string | {
+  one: string;
+}>>;"
 `;
