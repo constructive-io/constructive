@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.7](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-codegen-integration@2.21.6...@constructive-io/examples-codegen-integration@2.21.7) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/examples-codegen-integration
+
 ## [2.21.6](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-codegen-integration@2.21.5...@constructive-io/examples-codegen-integration@2.21.6) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/examples-codegen-integration

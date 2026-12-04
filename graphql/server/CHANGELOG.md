@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.37.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.6...@constructive-io/graphql-server@5.37.7) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server:** keep open WebSockets out of the HTTP request budget ([#2132](https://github.com/constructive-io/constructive/issues/2132)) ([0ab7e4c](https://github.com/constructive-io/constructive/commit/0ab7e4c301041a59b51302b534e22d843f16e132))
+
 ## [5.37.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.5...@constructive-io/graphql-server@5.37.6) (2026-12-04)
 
 ### Bug Fixes

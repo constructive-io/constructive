@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.23.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.22.6...@constructive-io/sdk@1.23.0) (2026-12-04)
+
+### Features
+
+- **sdk:** generate billing and usage-log ORM for the usage target ([#2135](https://github.com/constructive-io/constructive/issues/2135)) ([a032c06](https://github.com/constructive-io/constructive/commit/a032c0630b0daffd22183f191a3bd7da74e54ea0))
+
 ## [1.22.6](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.22.5...@constructive-io/sdk@1.22.6) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/sdk
