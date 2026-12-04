@@ -4,7 +4,7 @@ import { EventEmitter } from 'events';
 import type { NextFunction, Request, Response } from 'express';
 
 import { installRefusalRecorder } from '../../refusals/recorder';
-import { createAdmissionControlMiddleware } from '../admission-control';
+import { clientSocketLimit, createAdmissionControlMiddleware } from '../admission-control';
 
 jest.mock('../websocket', () => ({
   isWebSocketUpgrade: (req: Request) => req.headers.upgrade === 'websocket'
@@ -78,26 +78,130 @@ const send = (
   return { res, next, done };
 };
 
+/** A WebSocket upgrade request whose socket can be closed by the test. */
+const upgradeReq = (init: FakeReqInit = {}): { req: Request; socket: EventEmitter } => {
+  const req = fakeReq(init);
+  req.headers.upgrade = 'websocket';
+  const socket = Object.assign(new EventEmitter(), { remoteAddress: init.ip ?? '10.0.0.1' });
+  Object.assign(req, { method: 'GET', socket });
+  return { req, socket };
+};
+
+/** Upgrade until one is refused; returns the admitted sockets and the refusal. */
+const openSockets = async (
+  middleware: ReturnType<typeof createAdmissionControlMiddleware>,
+  init: FakeReqInit,
+  attempts: number
+): Promise<{ open: EventEmitter[]; refused?: FakeResponse }> => {
+  const open: EventEmitter[] = [];
+  for (let i = 0; i < attempts; i++) {
+    const { req, socket } = upgradeReq(init);
+    const upgrade = send(middleware, req);
+    await upgrade.done;
+    if (upgrade.next.mock.calls.length === 0) return { open, refused: upgrade.res };
+    open.push(socket);
+  }
+  return { open };
+};
+
+describe('clientSocketLimit', () => {
+  it.each([
+    [1, 1],
+    [2, 2],
+    [8, 8],
+    [9, 8],
+    [16, 8],
+    [17, 9],
+    [50, 25],
+    [500, 250]
+  ])('gives one client %i of %i sockets', (limit, share) => {
+    expect(clientSocketLimit(limit)).toBe(share);
+  });
+});
+
 describe('createAdmissionControlMiddleware', () => {
-  it('holds a shared concurrency slot until an upgraded socket closes', async () => {
+  it('keeps open sockets out of the request budget', async () => {
     const middleware = createAdmissionControlMiddleware({ trustedProxyHops: 0 });
     const bounds = protection({ maxConcurrentRequests: 1, maxQueueWaitMs: 0 });
-    const req = fakeReq({ protection: bounds });
-    req.headers.upgrade = 'websocket';
-    const socket = Object.assign(new EventEmitter(), { remoteAddress: '10.0.0.1' });
-    Object.assign(req, { socket });
+    const { req, socket } = upgradeReq({ protection: bounds });
     const upgrade = send(middleware, req);
     await upgrade.done;
     expect(upgrade.next).toHaveBeenCalledTimes(1);
+
+    const request = send(middleware, fakeReq({ protection: bounds }));
+    await request.done;
+    expect(request.next).toHaveBeenCalledTimes(1);
+    request.res.emit('finish');
+    socket.emit('close');
+  });
+
+  it('holds a socket slot until the socket closes, and refuses upgrades past the budget', async () => {
+    const middleware = createAdmissionControlMiddleware({ trustedProxyHops: 0 });
+    const bounds = protection({ maxConcurrentRequests: 1, maxQueueWaitMs: 0 });
+    const { req, socket } = upgradeReq({ protection: bounds, ip: '10.0.0.1' });
+    const upgrade = send(middleware, req);
+    await upgrade.done;
+    // The upgrade response is detached from the socket; its `close` does not end the socket.
     upgrade.res.emit('close');
-    const refused = send(middleware, fakeReq({ protection: bounds }));
+
+    const refused = send(middleware, upgradeReq({ protection: bounds, ip: '10.0.0.2' }).req);
     await refused.done;
     expect(refused.res.captured.status).toBe(429);
+    expect(refused.res.captured.body.errors[0].extensions.code).toBe('CONCURRENCY_LIMIT_REACHED');
+    expect(refused.res.captured.headers['Retry-After']).toBe('1');
+
     socket.emit('close');
-    const accepted = send(middleware, fakeReq({ protection: bounds }));
+    // The refused upgrade gave back its client slot as well, or this would be refused.
+    const accepted = send(middleware, upgradeReq({ protection: bounds, ip: '10.0.0.2' }).req);
     await accepted.done;
     expect(accepted.next).toHaveBeenCalledTimes(1);
-    accepted.res.emit('finish');
+  });
+
+  it('limits each client address to its share of the sockets', async () => {
+    const middleware = createAdmissionControlMiddleware({ trustedProxyHops: 0 });
+    const bounds = protection({ maxConcurrentRequests: 20, maxQueueWaitMs: 0 });
+    const first = await openSockets(middleware, { protection: bounds, ip: '10.0.0.1' }, 11);
+    expect(first.open).toHaveLength(10);
+    expect(first.refused?.captured.status).toBe(429);
+    expect(first.refused?.captured.body.errors[0].extensions.code).toBe('CONCURRENCY_LIMIT_REACHED');
+
+    const second = await openSockets(middleware, { protection: bounds, ip: '10.0.0.2' }, 11);
+    expect(second.open).toHaveLength(10);
+
+    // Twenty sockets fill the database's budget, whichever client asks next.
+    const third = await openSockets(middleware, { protection: bounds, ip: '10.0.0.3' }, 1);
+    expect(third.open).toHaveLength(0);
+
+    first.open[0].emit('close');
+    const again = await openSockets(middleware, { protection: bounds, ip: '10.0.0.3' }, 1);
+    expect(again.open).toHaveLength(1);
+    for (const socket of [...first.open, ...second.open, ...again.open]) socket.emit('close');
+  });
+
+  it('gives back both slots of a socket that hangs up while queued', async () => {
+    const middleware = createAdmissionControlMiddleware({ trustedProxyHops: 0 });
+    const bounds = protection({ maxConcurrentRequests: 1, maxQueueWaitMs: 60_000 });
+    const held = await openSockets(middleware, { protection: bounds, ip: '10.0.0.1' }, 1);
+    const { req, socket } = upgradeReq({ protection: bounds, ip: '10.0.0.2' });
+    const queued = send(middleware, req);
+    // Let it take its client slot and join the database's queue before hanging up.
+    await new Promise(resolve => setImmediate(resolve));
+    const settled = await Promise.race([
+      queued.done.then(() => 'settled'),
+      new Promise(resolve => setImmediate(() => resolve('waiting')))
+    ]);
+    expect(settled).toBe('waiting');
+    socket.emit('close');
+    await queued.done;
+    expect(queued.next).not.toHaveBeenCalled();
+    expect(queued.res.captured.status).toBeUndefined();
+
+    // Had the queue kept the dead waiter, the freed slot would go to it; had the
+    // client slot leaked, this address (share of 1) would be refused.
+    held.open[0].emit('close');
+    const accepted = await openSockets(middleware, { protection: bounds, ip: '10.0.0.2' }, 1);
+    expect(accepted.open).toHaveLength(1);
+    accepted.open[0].emit('close');
   });
 
   it('admits a request under both bounds', async () => {
