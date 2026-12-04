@@ -95,6 +95,37 @@ export function checkBackendName(name: string): string {
   return checked;
 }
 
+/** The targets of an app context; a record with any of them is an app's, never a backend. */
+const APP_TARGETS = ['app', 'admin', 'storage'];
+/** The planes a backend context carries; a record with any of them is a backend's. */
+const BACKEND_TARGETS = ['api', 'modules', 'agent', 'compute'];
+
+/**
+ * Whether `name` is an `app_` context stored before the prefix was reserved: its targets are a backend's, not an
+ * app's. Such a record keeps its sign-out, agent and removal paths, so its keys can still be revoked. An app context
+ * never matches, so it never acts as a backend.
+ */
+export function isLegacyBackendContext(store: ConfigStore, name: string): boolean {
+  if (!isAppContextName(name) || !isContextName(name)) return false;
+  let targets: unknown;
+  try {
+    targets = store.loadContext(name)?.targets;
+  } catch {
+    // A record that cannot be read is not shown as a backend; the readers that need it report the failure.
+    return false;
+  }
+  if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return false;
+  const has = (target: string) => Object.prototype.hasOwnProperty.call(targets, target);
+  return BACKEND_TARGETS.some(has) && !APP_TARGETS.some(has);
+}
+
+/** A stored backend name: a valid name, or an existing `app_` context that is a legacy backend record. */
+export function checkStoredBackendName(store: ConfigStore, name: string): string {
+  const checked = checkContextName(name);
+  if (isAppContextName(checked) && !isLegacyBackendContext(store, checked)) throw new ContextNameError(checked, 'reserved');
+  return checked;
+}
+
 export interface AccountSession {
   userId: string;
   email: string;
@@ -134,7 +165,9 @@ type StoredCredentials = Parameters<ConfigStore['setCredentials']>[1] & { authEn
 export function currentContextName(store: ConfigStore): string | null {
   const name = store.loadSettings().currentContext;
   // A name this package never writes, such as one another tool stored, is no context of ours: nothing is chosen.
-  if (!isContextName(name) || isAppContextName(name)) return null;
+  // An app context is never a backend; a legacy `app_` backend record still is one, so its session keeps working.
+  if (!isContextName(name)) return null;
+  if (isAppContextName(name) && !isLegacyBackendContext(store, name)) return null;
   return store.loadContext(name) ? name : null;
 }
 
@@ -146,7 +179,7 @@ function ensureContextName(store: ConfigStore): string {
 }
 
 export function loadSession(store: ConfigStore, context?: string): AccountSession | null {
-  const contextName = context === undefined ? currentContextName(store) : checkBackendName(context);
+  const contextName = context === undefined ? currentContextName(store) : checkStoredBackendName(store, context);
   if (!contextName) return null;
   const creds = store.getCredentials(contextName) as StoredCredentials | null;
   if (!creds?.token || !creds.userId) return null;
@@ -182,10 +215,10 @@ export function saveSession(store: ConfigStore, session: AccountSession, context
     ...(session.issuedFor ? { issuedFor: session.issuedFor } : {}),
     ...(session.issuedFor || session.authEndpoint ? { authEndpoint: session.issuedFor?.authEndpoint ?? session.authEndpoint } : {})
   };
-  store.setCredentials(context === undefined ? ensureContextName(store) : checkBackendName(context), credentials);
+  store.setCredentials(context === undefined ? ensureContextName(store) : checkStoredBackendName(store, context), credentials);
 }
 
 export function clearSession(store: ConfigStore, context?: string): void {
-  const contextName = context === undefined ? currentContextName(store) : checkBackendName(context);
+  const contextName = context === undefined ? currentContextName(store) : checkStoredBackendName(store, context);
   if (contextName) store.removeCredentials(contextName);
 }

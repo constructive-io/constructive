@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { AccountSession, clearSession, currentContextName, loadSession, openStore, saveSession, stashDirectories } from '../src/account-store';
+import { AccountSession, clearSession, ContextNameError, currentContextName, loadSession, openStore, saveSession, stashDirectories } from '../src/account-store';
 import {
   addBackend,
   backendFromEndpoints,
@@ -235,5 +235,32 @@ describe('reserved app context names', () => {
     expect(() => selectBackend(s, 'app_myapp.local')).toThrow('starts with "app_", which is kept for app contexts');
     expect(() => removeBackend(s, 'app_myapp.local')).toThrow('starts with "app_", which is kept for app contexts');
     expect(() => addBackend(s, LOCAL, 'app_other.local')).toThrow('starts with "app_", which is kept for app contexts');
+  });
+
+  it('keeps a backend stored before the prefix was reserved usable, so its session and key can be revoked', () => {
+    const s = bareStore();
+    s.createContext('app_team', {
+      endpoint: LOCAL.apiEndpoint,
+      targets: {
+        api: { endpoint: LOCAL.apiEndpoint },
+        auth: { endpoint: LOCAL.authEndpoint },
+        modules: { endpoint: LOCAL.modulesEndpoint },
+        agent: { endpoint: LOCAL.agentEndpoint },
+        compute: { endpoint: LOCAL.computeEndpoint }
+      }
+    });
+    s.setCurrentContext('app_team');
+    saveSession(s, session, 'app_team');
+
+    expect(currentContextName(s)).toBe('app_team');
+    expect(readBackend(s, 'app_team')).toMatchObject({ name: 'app_team', status: 'complete' });
+    expect(listBackends(s)).toContainEqual(expect.objectContaining({ name: 'app_team', status: 'complete' }));
+    expect(loadSession(s, 'app_team')).toEqual(session);
+    // Storing or choosing the name again stays refused: only the record that already exists keeps working.
+    expect(() => addBackend(s, LOCAL, 'app_team')).toThrow(ContextNameError);
+
+    expect(() => removeBackend(s, 'app_team')).toThrow(ContextInUseError);
+    clearSession(s, 'app_team');
+    expect(removeBackend(s, 'app_team')).toBe(true);
   });
 });

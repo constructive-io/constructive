@@ -795,6 +795,31 @@ describe('secrets', () => {
   });
 });
 
+describe('a backend stored before app_ was reserved', () => {
+  it('keeps its agents readable and removable, so their keys can be ended', async () => {
+    const backend = auth.backend();
+    const endpoints = {
+      api: backend.apiEndpoint,
+      auth: backend.authEndpoint,
+      modules: backend.modulesEndpoint,
+      agent: backend.agentEndpoint,
+      compute: backend.computeEndpoint
+    };
+    store.createContext('app_team', {
+      endpoint: backend.apiEndpoint,
+      targets: Object.fromEntries(Object.entries(endpoints).map(([plane, endpoint]) => [plane, { endpoint }]))
+    });
+    saveSession(store, person(), 'app_team');
+    const session = resolveSession({ store, env: {}, context: 'app_team' });
+    if (session.kind !== 'signed-in') throw new Error(`expected signed-in, got ${session.kind}`);
+
+    await createAgent({ store, session, password: 'pw', name: 'helper', allowSchemaChanges: false });
+
+    expect(listAgents({ store, context: 'app_team' }).map((agent) => agent.name)).toContain('helper');
+    await expect(removeAgent({ store, session, name: 'helper' })).resolves.toMatchObject({ name: 'helper' });
+  });
+});
+
 describe('the fake api plane', () => {
   const listDatabases = (bearer: string | undefined) =>
     fetch(auth.endpoint, {

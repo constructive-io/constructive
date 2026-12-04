@@ -1,7 +1,7 @@
 import { deriveSubdomainEndpoint, isAppContextName } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
 
-import { checkBackendName, ContextNameError, currentContextName, loadSession } from './account-store';
+import { checkBackendName, checkStoredBackendName, ContextNameError, currentContextName, isLegacyBackendContext, loadSession } from './account-store';
 import { listAgentNames } from './agent-store';
 
 /** Every Constructive plane a binary talks to, one GraphQL endpoint each, as text: what a record on disk holds. */
@@ -197,7 +197,7 @@ function fromTargets(name: string, current: boolean, targets: Targets): NamedBac
 
 /** One stored context, or null when there is none with that name. */
 export function readBackend(store: ConfigStore, name: string): NamedBackendContext | null {
-  const ctx = store.loadContext(checkBackendName(name));
+  const ctx = store.loadContext(checkStoredBackendName(store, name));
   return ctx ? fromTargets(name, name === currentContextName(store), ctx.targets) : null;
 }
 
@@ -206,9 +206,10 @@ export function listBackends(store: ConfigStore): BackendContext[] {
   const current = store.loadSettings().currentContext;
   return store.listContexts().flatMap((ctx): BackendContext[] => {
     const name = String(ctx.name);
-    if (isAppContextName(name)) return [];
+    // An app context is not a backend; an `app_` record stored before the prefix was reserved still is one.
+    if (isAppContextName(name) && !isLegacyBackendContext(store, name)) return [];
     try {
-      checkBackendName(name);
+      checkStoredBackendName(store, name);
     } catch (err) {
       if (!(err instanceof ContextNameError)) throw err;
       return [{ name, current: name === current, status: 'invalid-name', reason: err.message }];
@@ -298,7 +299,7 @@ export function selectBackend(store: ConfigStore, name: string): void {
  * sign-in), then while a session is filed under it (`signOut` first, which revokes its key).
  */
 export function removeBackend(store: ConfigStore, name: string): boolean {
-  const agents = listAgentNames(store, checkBackendName(name));
+  const agents = listAgentNames(store, checkStoredBackendName(store, name));
   if (agents.length) throw new ContextInUseError(name, 'remove', agents);
   if (store.getCredentials(name)) throw new ContextInUseError(name, 'remove');
   return store.deleteContext(name);

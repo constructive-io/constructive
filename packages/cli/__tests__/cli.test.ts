@@ -730,6 +730,27 @@ describe('login', () => {
     }
   });
 
+  it('signs out of a backend stored before app_ was reserved, and revokes its key', async () => {
+    const auth = await fakeAuth(signedIn);
+    try {
+      const store = openStore(stash);
+      store.createContext('app_team', {
+        endpoint: auth.endpoint,
+        targets: Object.fromEntries(['api', 'auth', 'modules', 'agent', 'compute'].map((plane) => [plane, { endpoint: auth.endpoint }]))
+      });
+      storeSignedIn(store, 'app_team', { apiKey: 'key-x', keyId: 'kid-x' });
+
+      const out = await run(['logout', '--context', 'app_team']);
+
+      expect(out.code).toBe(0);
+      expect(out.json.data).toMatchObject({ context: 'app_team', signedOut: true, key: { kind: 'revoked', keyId: 'kid-x' } });
+      expect(auth.ops.at(-1)).toBe('revokeApiKey kid-x');
+      expect(store.getCredentials('app_team')).toBeNull();
+    } finally {
+      await auth.close();
+    }
+  });
+
   it('tells a wrong password from an unreachable backend', async () => {
     const auth = await fakeAuth(() => ({ signIn: { result: null } }));
     try {
