@@ -6,7 +6,7 @@ Relevance-ranked search using BM25 scoring via the `pg_textsearch` extension. Be
 
 The BM25 adapter:
 1. **Gathers** BM25 index information during the Graphile gather phase (via `Bm25CodecPlugin`)
-2. **Detects** text columns that have a BM25 index (stored in the `bm25IndexStore`)
+2. **Detects** text columns that have a BM25 index (from `build.input.pgBm25Indexes`)
 3. **Registers** a `Bm25SearchInput` type (`{ query: String!, indexName: String }`)
 4. **Generates** BM25 score as a computed field and orderBy enum
 
@@ -78,4 +78,6 @@ enum DocumentsOrderBy {
 
 ## Index Discovery
 
-The adapter reads from `bm25IndexStore`, which is populated during the Graphile gather phase by `Bm25CodecPlugin`. The gather hook introspects `pg_am` and `pg_class` to find indexes with access method `bm25`, then maps them back to table columns.
+`Bm25CodecPlugin` reads the BM25 indexes from the build's own introspection result during the Graphile gather phase: the `pg_index` rows whose index class uses the `bm25` access method, mapped to the table columns they cover. It runs no extra query (stock and CNC scoped introspection both include the index, index class and access method rows), and a failed introspection fails the build as usual. The result is passed to the schema phase as `build.input.pgBm25Indexes` (by pgService, then `schema.table.column`), so every build sees exactly the indexes of the catalog it introspected, even while other builds run in the same process.
+
+The exported `bm25IndexStore` Map is deprecated: the adapter no longer reads it, and it only mirrors the most recent gather in the process. To supply indexes yourself, pass `createBm25Adapter({ bm25IndexStore })`.

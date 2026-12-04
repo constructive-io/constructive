@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.38.4](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.3...@constructive-io/express-context@0.38.4) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,express-context:** keep read_only credentials from writing ([#2130](https://github.com/constructive-io/constructive/issues/2130)) ([e913347](https://github.com/constructive-io/constructive/commit/e913347a2f1ae904e4369585edfb4cd8273cd338))
+
 ## [0.38.3](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.2...@constructive-io/express-context@0.38.3) (2026-12-03)
 
 **Note:** Version bump only for package @constructive-io/express-context
