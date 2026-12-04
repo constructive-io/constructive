@@ -629,7 +629,7 @@ describe('the captcha gate', () => {
         expect(await gateOverHttp(withSecret, headers)).toEqual({ codes: [], ran: true });
       });
 
-      it('refuses a token solved on another host when X-Forwarded-Host is empty and no hostname list is set, so an empty header cannot drop the host rule', async () => {
+      it('refuses a token solved on another host when the first entry of X-Forwarded-Host is empty and no hostname list is set, so that header cannot drop the host rule', async () => {
         const logs = captureLogs();
         solveOn(FORWARDED_HOST);
 

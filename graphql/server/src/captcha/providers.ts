@@ -85,7 +85,7 @@ export const widgetOf = (
  * The host the api middleware routed the request on, which is the `Host`
  * header without its port. It is not `req.hostname`. On a server that trusts
  * its proxy, Express takes `req.hostname` from `X-Forwarded-Host`, which the
- * caller writes, and an empty value there leaves no host at all.
+ * caller writes. A value whose first entry is empty, as `,x`, leaves no host.
  */
 export const routedHostOf = (req: Pick<Request, 'get'>): string =>
   (req.get('host') || '').toLowerCase().replace(/:\d+$/, '');
