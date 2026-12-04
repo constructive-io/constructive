@@ -80,18 +80,26 @@ describe('WebSocket admission', () => {
   /**
    * Connect from `client` and complete the graphql-transport-ws handshake
    * without credentials; resolves `'open'`, or the HTTP status of a refused
-   * upgrade. Open sockets are closed after each test.
+   * upgrade, and rejects if the socket fails or closes before the ack. Open
+   * sockets are closed after each test.
    */
   function connect(client: string): Promise<'open' | number> {
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(server.graphqlUrl.replace('http:', 'ws:'), 'graphql-transport-ws', {
         headers: { Host: HOST, 'X-Forwarded-For': client }
       });
-      socket.on('error', () => {});
+      let settled = false;
+      const settle = (outcome: () => void) => {
+        if (settled) return;
+        settled = true;
+        outcome();
+      };
+      let failure: Error | undefined;
+      socket.on('error', error => { failure = error; });
       socket.once('unexpected-response', (_req, response) => {
         response.resume();
         socket.terminate();
-        resolve(response.statusCode ?? 0);
+        settle(() => resolve(response.statusCode ?? 0));
       });
       socket.once('open', () => {
         open.push(socket);
@@ -99,8 +107,13 @@ describe('WebSocket admission', () => {
       });
       socket.once('message', data => {
         const message = JSON.parse(data.toString());
-        if (message.type === 'connection_ack') resolve('open');
-        else reject(new Error(`Expected connection_ack, got ${data}`));
+        settle(() => message.type === 'connection_ack'
+          ? resolve('open')
+          : reject(new Error(`Expected connection_ack, got ${data}`)));
+      });
+      // ws reports an error with a 'close' after it, so this settles both.
+      socket.once('close', (code, reason) => {
+        settle(() => reject(failure ?? new Error(`Socket closed before connection_ack: ${code} ${reason}`)));
       });
     });
   }

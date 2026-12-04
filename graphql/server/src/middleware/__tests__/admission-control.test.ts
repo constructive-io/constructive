@@ -178,16 +178,26 @@ describe('createAdmissionControlMiddleware', () => {
     for (const socket of [...first.open, ...second.open, ...again.open]) socket.emit('close');
   });
 
-  it('gives back the client slot of a socket that hangs up while queued', async () => {
+  it('gives back both slots of a socket that hangs up while queued', async () => {
     const middleware = createAdmissionControlMiddleware({ trustedProxyHops: 0 });
     const bounds = protection({ maxConcurrentRequests: 1, maxQueueWaitMs: 60_000 });
     const held = await openSockets(middleware, { protection: bounds, ip: '10.0.0.1' }, 1);
     const { req, socket } = upgradeReq({ protection: bounds, ip: '10.0.0.2' });
     const queued = send(middleware, req);
+    // Let it take its client slot and join the database's queue before hanging up.
+    await new Promise(resolve => setImmediate(resolve));
+    const settled = await Promise.race([
+      queued.done.then(() => 'settled'),
+      new Promise(resolve => setImmediate(() => resolve('waiting')))
+    ]);
+    expect(settled).toBe('waiting');
     socket.emit('close');
     await queued.done;
     expect(queued.next).not.toHaveBeenCalled();
+    expect(queued.res.captured.status).toBeUndefined();
 
+    // Had the queue kept the dead waiter, the freed slot would go to it; had the
+    // client slot leaked, this address (share of 1) would be refused.
     held.open[0].emit('close');
     const accepted = await openSockets(middleware, { protection: bounds, ip: '10.0.0.2' }, 1);
     expect(accepted.open).toHaveLength(1);
