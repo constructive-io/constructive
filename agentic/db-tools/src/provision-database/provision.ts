@@ -18,7 +18,7 @@ import { prewarmAppWorkspace, run, type RunCommand } from '../app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../db-probe';
 import { failureText, noBackendFailure, type Result, suggest } from '../failure';
 import { answersSignedOut, thrownText } from '../graphql-http';
-import { getHost, type ProjectBinding, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
+import { backendEnvironment, getHost, type ProjectBinding, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
 import {
   abandonedTickets,
   archivePendingTicket,
@@ -35,7 +35,6 @@ import {
 import {
   derivePlaneEndpoints,
   endpointContext,
-  endpointEnvironment,
   endpointsFile,
   writeEndpointContextAtomic,
 } from '../run-codegen/endpoints';
@@ -918,7 +917,7 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
 async function writeEndpointsFileForBinding(r: Run, databaseName: string): Promise<string | null> {
   try {
     const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
-    const environment = endpointEnvironment(r.apiEndpoint);
+    const environment = backendEnvironment(r.host, r.apiEndpoint);
     await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), endpointContext(environment, databaseName, targets));
     return null;
   } catch (err) {

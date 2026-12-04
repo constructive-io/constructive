@@ -22,11 +22,10 @@ import {
 import type { ProjectContext } from '../context';
 import { failedResult, failureText, type Result } from '../failure';
 import { classifyBackendErrors, postGraphQL } from '../graphql-http';
-import { getHost } from '../host';
+import { backendEnvironment, getHost } from '../host';
 import { projectReady } from '../ready';
 import { normalizeSdkBarrels } from '../run-codegen/barrels';
 import { endpointEnvironments, missingEndpointsFileFailure } from '../run-codegen/endpoint-file';
-import { endpointEnvironment } from '../run-codegen/endpoints';
 
 
 const RunCodegenZod = strictObject('the input', {});
@@ -157,7 +156,7 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       ),
     };
   }
-  const environment = endpointEnvironment(ready.value.controlApiEndpoint);
+  const environment = backendEnvironment(getHost(), ready.value.controlApiEndpoint);
   if (!(await endpointEnvironments(cwd)).includes(environment)) {
     return { kind: 'failed', failure: missingEndpointsFileFailure(environment) };
   }
@@ -296,7 +295,7 @@ export function createRunCodegenTool(
       const tCodegen = Date.now();
       const codegen = await runCodegenWithRetry(
         appDir,
-        { CONSTRUCTIVE_ENV: endpointEnvironment(ready.value.context.controlApiEndpoint) },
+        { CONSTRUCTIVE_ENV: backendEnvironment(getHost(), ready.value.context.controlApiEndpoint) },
         exec,
         composed,
       );

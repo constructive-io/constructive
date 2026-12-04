@@ -14,6 +14,7 @@
 import type { PlanAgent, ToolCallSuggestion } from '@agentic-kit/harness';
 
 import { failureText, noBackendFailure, type Result, suggest } from './failure';
+import { endpointEnvironment } from './run-codegen/endpoints';
 import { thrownText } from './graphql-http';
 
 export type HostAccount = {
@@ -29,6 +30,11 @@ export type HostAccount = {
 
 export type HostBackendConfig = {
   apiEndpoint?: string;
+  /**
+   * The deployment this backend is, as the endpoints file is named: `local`, `staging`, `prod`. Absent, the
+   * environment falls back to the api endpoint's host (`endpointEnvironment`), which serves custom backends.
+   */
+  environment?: string;
   /** The auth plane, when the host knows it; without it, it is derived only from an `api.` host. */
   authEndpoint?: string;
   modulesEndpoint?: string;
@@ -276,6 +282,20 @@ export async function readAccount(host: ToolsHost, backend?: HostBackendConfig |
         hint: host.signInHint ?? 'Sign in again, then retry.',
       },
     };
+  }
+}
+
+/**
+ * The environment the host's backend is, for endpoints-file resolution everywhere (provisioning, run_codegen,
+ * context, get_endpoints): the host-supplied name when the backend config carries one, else the api endpoint's
+ * host-derived fallback. A config that cannot be read falls back too — the read failure surfaces where the
+ * backend is used.
+ */
+export function backendEnvironment(host: ToolsHost, apiEndpoint: string): string {
+  try {
+    return endpointEnvironment(apiEndpoint, host.backendConfig()?.environment);
+  } catch {
+    return endpointEnvironment(apiEndpoint);
   }
 }
 

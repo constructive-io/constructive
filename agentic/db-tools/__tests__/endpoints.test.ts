@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost } from '../src/host';
+import { writeBinding } from './fake-backend';
 import { derivePlaneEndpoints, endpointEnvironment, endpointsFile } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
 
@@ -23,6 +24,18 @@ describe('derivePlaneEndpoints', () => {
     expect(targets.storage.endpoint).toBe('https://storage-myapp.example.com:8443/graphql');
   });
 
+  it('never copies userinfo, query or fragment of the control endpoint into a target', () => {
+    const targets = derivePlaneEndpoints('http://user:secret@api.example.com/graphql?token=abc#frag', 'myapp');
+
+    for (const target of Object.values(targets)) {
+      expect(target.endpoint).not.toContain('user');
+      expect(target.endpoint).not.toContain('secret');
+      expect(target.endpoint).not.toContain('token');
+      expect(target.endpoint).not.toContain('#');
+    }
+    expect(targets.app.endpoint).toBe('http://api-myapp.example.com/graphql');
+  });
+
   it('throws when the api endpoint is not a URL', () => {
     expect(() => derivePlaneEndpoints('not a url', 'myapp')).toThrow();
   });
@@ -37,6 +50,12 @@ describe('endpointEnvironment and endpointsFile', () => {
   ])('%s is the environment %s', (endpoint, environment) => {
     expect(endpointEnvironment(endpoint)).toBe(environment);
     expect(endpointsFile(environment)).toBe(`.constructive/endpoints/${environment}.json`);
+  });
+
+  it('a host-supplied environment name always wins over the endpoint host', () => {
+    expect(endpointEnvironment('http://api.localhost/graphql', 'local')).toBe('local');
+    expect(endpointEnvironment('https://api.constructive.io/graphql', 'prod')).toBe('prod');
+    expect(endpointEnvironment('http://api.localhost/graphql', 'staging')).toBe('staging');
   });
 });
 
@@ -140,5 +159,40 @@ describe('get_endpoints', () => {
 
     expect(result.details.success).toBe(false);
     expect(result.failure?.message).toContain('No endpoints file for constructive.io');
+  });
+
+  it('the host-supplied environment name wins over the endpoint host', async () => {
+    configureHost({
+      account: () => null,
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql', environment: 'prod' }),
+    });
+
+    const result = await getEndpointsTool.execute({}, { cwd });
+
+    expect(result.details.success).toBe(false);
+    expect(result.failure?.message).toContain('No endpoints file for prod');
+  });
+
+  it('refuses a file written for another database instead of serving the old one', async () => {
+    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'renamed' } } as never);
+
+    const result = await getEndpointsTool.execute({}, { cwd });
+
+    expect(result.details.success).toBe(false);
+    expect(result.failure).toMatchObject({
+      code: 'not-bound',
+      hint: 'Call provision_database to bind the database again.',
+    });
+    expect(result.failure?.message).toContain('is for database myapp');
+    expect(result.failure?.message).toContain('renamed');
+  });
+
+  it('serves the file when the binding names the same database', async () => {
+    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+
+    const result = await getEndpointsTool.execute({}, { cwd });
+
+    expect(result.details.success).toBe(true);
+    expect(result.details.endpoints).toHaveLength(4);
   });
 });

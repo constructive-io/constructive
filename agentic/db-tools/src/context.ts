@@ -84,6 +84,10 @@ export const CONTEXT_ENV_KEYS = [
   'DATABASE_ID',
   'DATABASE_NAME',
   'OWNER_ID',
+  // The control api endpoint of the backend the injected key belongs to. It is
+  // a pin for the DATA plane alone: control-plane requests never leave the
+  // host's backend, and the account bearer never goes to a pin.
+  'API_ENDPOINT',
 ] as const;
 
 export type ContextEnvKey = (typeof CONTEXT_ENV_KEYS)[number];
@@ -161,7 +165,7 @@ export async function resolveProjectContext(
         calls: [NEW_DATABASE],
       });
     }
-    env = { ACCESS_TOKEN: undefined, DATABASE_ID: database.id, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
+    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: database.id, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
     boundBackend = file.value?.backend;
   } else {
     env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
@@ -276,13 +280,33 @@ export async function resolveProjectContext(
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
   let dataEndpoint = '';
   if (typeof input === 'string') {
-    const environment = endpointEnvironment(controlApiEndpoint);
+    const environment = endpointEnvironment(controlApiEndpoint, backend?.environment);
     const endpoints = await readEndpointRegistry(input, environment);
     if (endpoints.kind === 'failed') {
       if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
     } else {
-      dataEndpoint = endpoints.value.context.targets.app?.endpoint ?? '';
+      // A stale file targets the database the folder was bound to before; never
+      // serve its endpoints as this binding's. Binding again rewrites it.
+      const fileDatabase = endpoints.value.context.metadata?.databaseName;
+      if (fileDatabase !== databaseName) {
+        const stale = {
+          code: 'not-bound' as const,
+          message: `The endpoints file ${endpoints.value.file} is for database ${fileDatabase ?? '(none)'}, but this project is bound to ${databaseName || `database ${databaseId}`}.`,
+          hint: 'Call provision_database to bind the database again.',
+        };
+        if (options.plane === 'data') return unresolved('not-bound', stale);
+      } else {
+        dataEndpoint = endpoints.value.context.targets.app?.endpoint ?? '';
+      }
     }
+  } else if (databaseName) {
+    // An injected context has no project folder and no endpoints file. Its data
+    // plane is the documented local derivation — the per-database vhost of the
+    // control api endpoint (api.example.com becomes api-<db>.example.com) — of
+    // the endpoint pin when the source carries one, since the injected key
+    // belongs to that backend, and of the host's backend otherwise. No request
+    // is made for it.
+    dataEndpoint = deriveSubdomainEndpoint(env.API_ENDPOINT ?? controlApiEndpoint, `api-${databaseName}`);
   }
 
   const schema = await resolveSchemaId(apiClient, databaseId);
@@ -407,6 +431,11 @@ export function deriveSubdomainEndpoint(baseEndpoint: string, firstLabel: string
     const labels = url.hostname.split('.');
     labels[0] = firstLabel;
     url.hostname = labels.join('.');
+    // A derived endpoint never carries credentials or one-off state of the URL it came from.
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
     return url.toString();
   } catch {
     return '';

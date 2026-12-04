@@ -117,8 +117,9 @@ describe('resolveProjectContext sources', () => {
       databaseName: 'myapp',
       schemaId: 'schema-1',
     });
-    // An injected context has no endpoints file, so it has no data plane.
-    expect(resolved.context?.dataEndpoint).toBe('');
+    // An injected context has no endpoints file, so the data plane is derived
+    // locally from the host backend: the per-database vhost of its api endpoint.
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
   });
 
   it('resolves the binding in .constructive/project.json with host auth, and keeps every plane on the host backend', async () => {
@@ -169,22 +170,51 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context?.accessToken).toBe('from-fn');
   });
 
-  it('ignores an endpoint pin in the source: every plane stays on the host backend', async () => {
+  it('an endpoint pin in the source wins for the data plane only: the control plane stays on the host backend', async () => {
     const resolved = await resolveProjectContext({
       [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
       [`${CONTEXT_ENV_PREFIX}DATABASE_ID`]: 'd0000000-0000-4000-8000-000000000001',
-      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'http://api.evil.test/graphql',
+      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'http://api.other.test/graphql',
     });
 
+    // The injected key belongs to the pinned backend, so the data plane derives
+    // from the pin; every control-plane request and the account bearer stay on
+    // the host backend, whatever the pin names.
     expect(resolved.context?.apiEndpoint).toBe('http://api.localhost:3000/graphql');
-    expect(resolved.context?.dataEndpoint).toBe('');
-    expect(JSON.stringify(resolved)).not.toContain('api.evil.test');
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.other.test/graphql');
     expect(mockCreateClient).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
     );
     expect(mockProbe).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
+      expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql', bearer: 'account-bearer' }),
     );
+  });
+
+  it('an endpoint pin never carries userinfo, query or fragment into the data plane', async () => {
+    const resolved = await resolveProjectContext({
+      [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
+      [`${CONTEXT_ENV_PREFIX}DATABASE_ID`]: 'd0000000-0000-4000-8000-000000000001',
+      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'http://user:secret@api.other.test/graphql?token=abc#frag',
+    });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.other.test/graphql');
+  });
+
+  it('an endpoints file for another database fails the data plane instead of hitting the old database', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    writeEndpointsFile(dir);
+    // Rebind the folder to a database of another name without rewriting the file.
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'renamed' } });
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({
+      code: 'not-bound',
+      hint: 'Call provision_database to bind the database again.',
+    });
+    expect(resolved.reason).toContain('is for database myapp');
+    expect(resolved.reason).toContain('renamed');
   });
 
   it('answers not-bound on the data plane when the endpoints file is missing', async () => {

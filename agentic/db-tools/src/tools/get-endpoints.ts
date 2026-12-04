@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { failedResult, failureText, noBackendFailure } from '../failure';
 import { getHost, readBackendConfig } from '../host';
+import { readProjectFile } from '../project-file';
 import { readEndpointRegistry } from '../run-codegen/endpoint-file';
 import { endpointEnvironment } from '../run-codegen/endpoints';
 
@@ -50,7 +51,7 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
       const apiEndpoint = backendRead.value?.apiEndpoint;
       if (!apiEndpoint) return failure(noBackendFailure(host.signInHint));
       try {
-        environment = endpointEnvironment(apiEndpoint);
+        environment = endpointEnvironment(apiEndpoint, backendRead.value?.environment);
       } catch (err) {
         return failure({ code: 'no-backend', message: `The backend api endpoint is not a URL: ${err instanceof Error ? err.message : String(err)}` });
       }
@@ -58,6 +59,17 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
 
     const read = await readEndpointRegistry(ctx.cwd, environment);
     if (read.kind === 'failed') return failure(read.failure);
+    // A stale file targets the database the folder was bound to before; never serve it as this binding's.
+    const project = await readProjectFile(ctx.cwd);
+    const boundName = project.kind === 'ok' ? project.value?.database?.name : undefined;
+    const fileDatabase = read.value.context.metadata?.databaseName;
+    if (boundName && fileDatabase !== boundName) {
+      return failure({
+        code: 'not-bound',
+        message: `The endpoints file ${read.value.file} is for database ${fileDatabase ?? '(none)'}, but this project is bound to ${boundName}.`,
+        hint: 'Call provision_database to bind the database again.',
+      });
+    }
     const endpoints = read.value.registry
       .filter({ ...(params.name !== undefined ? { name: params.name } : {}), ...(params.kind !== undefined ? { kind: params.kind } : {}), ...(params.tags ? { tags: params.tags } : {}), ...(params.anyTags ? { anyTags: params.anyTags } : {}) })
       .map(({ name, endpoint, kind, tags }) => ({ name, endpoint, ...(kind !== undefined ? { kind } : {}), ...(tags !== undefined ? { tags } : {}) }));

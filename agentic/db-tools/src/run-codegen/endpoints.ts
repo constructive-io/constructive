@@ -19,10 +19,13 @@ export type EndpointContext = {
 };
 
 /**
- * The environment a backend is, by the host of its api endpoint: `local` on this machine, else the host without its
- * first label (api.example.com is "example.com").
+ * The environment an endpoints file is named for. A host that knows its deployment names it (`local`, `staging`,
+ * `prod`); the fallback reads the host of the api endpoint — `local` on this machine, else the host without its
+ * first label (api.example.com is "example.com") — which serves custom backends and the CLI, where no deployment
+ * name is ever configured.
  */
-export function endpointEnvironment(apiEndpoint: string): string {
+export function endpointEnvironment(apiEndpoint: string, hostEnvironment?: string): string {
+  if (hostEnvironment) return hostEnvironment;
   const { hostname } = new URL(apiEndpoint);
   const labels = hostname.split('.');
   if (labels[labels.length - 1] === 'localhost' || /^127(\.\d{1,3}){3}$/.test(hostname) || hostname === '[::1]') return 'local';
@@ -45,6 +48,12 @@ export function derivePlaneEndpoints(apiEndpoint: string, databaseName: string):
     const labels = url.hostname.split('.');
     labels[0] = `${label}-${databaseName}`;
     url.hostname = labels.join('.');
+    // An endpoints file never carries credentials or one-off state: userinfo,
+    // query and fragment of the control endpoint do not belong to any plane.
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
     return { endpoint: url.toString(), kind: 'graphql', tags };
   };
   return {

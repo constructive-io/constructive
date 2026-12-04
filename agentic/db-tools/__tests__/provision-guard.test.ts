@@ -525,6 +525,19 @@ describe('the endpoints file of a binding', () => {
     expect(readEndpoints().targets.app.endpoint).toBe('http://api-myapp.localhost:3000/graphql');
   });
 
+  it('names the file for the host-supplied environment when the backend config carries one', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+    useHost({ backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql', environment: 'prod' }) });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    const prodFile = path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'prod.json');
+    expect(existsSync(prodFile)).toBe(true);
+    expect(JSON.parse(readFileSync(prodFile, 'utf8')).name).toBe('prod');
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
   it('keeps the binding and fails the call when the file cannot be written', async () => {
     writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
     mkdirSync(path.join(cwd, 'packages'), { recursive: true });
