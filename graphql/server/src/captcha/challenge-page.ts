@@ -3,7 +3,7 @@ import '../middleware/types'; // for Request type
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
 import type { Request, RequestHandler, Response } from 'express';
 
-import { logRefusal, widgetOf } from './providers';
+import { logRefusal, routedHostOf, widgetOf } from './providers';
 
 /**
  * The headers of the page and of its script. The policy lets scripts, frames
@@ -206,7 +206,7 @@ const siteKeyOf = (req: Request, settings?: CaptchaOptions): string | null => {
 
   const widget = widgetOf(req.api.authSettings, settings);
   if (widget.outcome === 'refused') {
-    logRefusal(widget.reason, `answering 404 on GET ${req.path} for ${req.hostname ?? 'a request without a host'}`, widget.detail);
+    logRefusal(widget.reason, `answering 404 on GET ${req.path} for ${routedHostOf(req) || 'a request without a host'}`, widget.detail);
     return null;
   }
   return widget.siteKey;
