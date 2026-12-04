@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -45,6 +45,7 @@ describe('a gated call never runs unasked', () => {
     // create_api_key acts on the data plane, where another account's live
     // database serves as it does in the Preview, so its check passes: the gate asks.
     backend = await startFakeBackend(({ query }) => projectAnswer(query, 'OTHER-ACCOUNT') ?? { data: {} });
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     const delivered: string[] = [];
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
@@ -120,6 +121,7 @@ describe('the plan names what the call acts on', () => {
 
   beforeEach(async () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
@@ -298,6 +300,7 @@ describe('a refused sign-in is signed-out, whatever request it answers', () => {
 
   it.each(SIGNED_OUT_ANSWERS)('describe_schema: the database check passes, and the schema read answers %s', async (_case, refused) => {
     backend = await startFakeBackend((request) => (/schemas/.test(request.query) ? refused : (projectAnswer(request.query, 'ME') ?? namedAnswer(request))));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     signedInHost();
     bind();
     const describe = constructiveDbTools.find((tool) => tool.name === 'describe_schema');
@@ -312,6 +315,7 @@ describe('a refused sign-in is signed-out, whatever request it answers', () => {
 
   it.each(SIGNED_OUT_ANSWERS.filter(([name]) => name.endsWith('NOT_AUTHENTICATED')))('the database check itself answers %s', async (_case, refused) => {
     backend = await startFakeBackend((request) => (/ProbeDatabase/.test(request.query) ? refused : (projectAnswer(request.query, 'ME') ?? namedAnswer(request))));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     signedInHost();
     bind();
 
@@ -325,6 +329,7 @@ describe('the account a plan names', () => {
   it('names the agent the person acts as, for a change to the database and for a new one', async () => {
     const agent = { name: 'shop', principalId: 'p-1' };
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
       account: () => ({ userId: 'ME', email: 'me@example.com', accessToken: 'agent-bearer', agent }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
@@ -341,6 +346,7 @@ describe('the account a plan names', () => {
 
   it('carries the email the host gives beside the user id', async () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
       account: () => ({ userId: 'ME', email: 'me@example.com', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),

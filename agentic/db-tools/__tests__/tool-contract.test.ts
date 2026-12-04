@@ -66,6 +66,7 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['delete_entity_type', { entity_type_id: UUID }, 'destructive'],
   ['create_api_key', { key_name: 'deploy bot' }, 'write'],
   ['run_codegen', {}, 'write'],
+  ['get_endpoints', {}, 'read'],
   ['explain_access', { table_name: 'posts' }, 'read'],
   ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'destructive'],
   ['describe_policy_type', { type: 'AuthzMemberOwner' }, 'read'],
@@ -256,7 +257,7 @@ describe('tool failures without a network', () => {
   // provision_database and replace_database need no project, so they reach the
   // backend in most of these scenarios; they run only in the ones that stop
   // before that. describe_policy_type reads only the registry.
-  const CONTEXT_TOOLS = CALLS.filter(([name]) => !['provision_database', 'replace_database', 'describe_policy_type'].includes(name));
+  const CONTEXT_TOOLS = CALLS.filter(([name]) => !['provision_database', 'replace_database', 'describe_policy_type', 'get_endpoints'].includes(name));
   type Row = [scenario: string, tool: string, params: Record<string, unknown>, code: ToolFailureCode];
   const everyContextTool = (scenario: string, code: ToolFailureCode): Row[] =>
     CONTEXT_TOOLS.map(([name, params]) => [scenario, name, params, code]);

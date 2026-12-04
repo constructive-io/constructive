@@ -25,6 +25,7 @@ import {
   deleteTableTool,
   deleteTemplateTool,
   describeSchemaTool,
+  getEndpointsTool,
   type FieldBlueprint,
   fieldsAddedByNodes,
   listEntityTypesTool,
@@ -201,6 +202,32 @@ export const toolEntries: ToolCommandEntry[] = [
   toolCommand(describeSchemaTool, {
     name: 'schema show',
     summary: 'Show the tables, fields and rules'
+  }),
+  toolCommand(getEndpointsTool, {
+    name: 'endpoints',
+    summary: 'List the endpoints of the project app',
+    input: z.object({
+      env: z.string().optional().describe('Environment name (default: the one of the active backend)'),
+      name: z.string().optional().describe('Target name to match exactly'),
+      kind: z.string().optional().describe('Endpoint kind to match exactly'),
+      tag: z.array(z.string()).optional().describe('A tag that must match, as key:value; a key alone matches any value. Repeatable'),
+      anyTag: z.array(z.string()).optional().describe('A tag of which at least one must match. Repeatable')
+    }),
+    mapInput: ({ env, name, kind, tag, anyTag }) => ({
+      ...(env !== undefined ? { env } : {}),
+      ...(name !== undefined ? { name } : {}),
+      ...(kind !== undefined ? { kind } : {}),
+      ...(tag ? { tags: tag } : {}),
+      ...(anyTag ? { anyTags: anyTag } : {})
+    }),
+    toInput: (params) => ({
+      ...(params.env !== undefined ? { env: params.env as string } : {}),
+      ...(params.name !== undefined ? { name: params.name as string } : {}),
+      ...(params.kind !== undefined ? { kind: params.kind as string } : {}),
+      ...(Array.isArray(params.tags) ? { tag: params.tags as string[] } : {}),
+      ...(Array.isArray(params.anyTags) ? { anyTag: params.anyTags as string[] } : {})
+    }),
+    examples: [{ command: `${CLI_NAME} endpoints --tag role:data --json`, description: 'The data endpoint of the app, as JSON' }]
   }),
   toolCommand(provisionBlueprintTool, {
     name: 'table add',

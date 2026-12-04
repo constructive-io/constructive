@@ -20,6 +20,7 @@ const IN_SCOPE = [
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
   'context list', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
+  'endpoints',
   'app login', 'app logout', 'records add', 'records update', 'records delete',
   'schema show', 'table add', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -18,6 +18,10 @@ export type FakeBackend = {
   close(): Promise<void>;
 };
 
+// Tests close one backend and start another mid-test; reusing the port keeps the endpoints file of the project,
+// which carries the data plane URL, valid across the restart. The first server of a process takes a random port.
+let reusablePort: number | undefined;
+
 /** A GraphQL backend on localhost that answers each request with `answer`. */
 export async function startFakeBackend(answer: (request: SeenRequest) => GraphQLAnswer): Promise<FakeBackend> {
   const requests: SeenRequest[] = [];
@@ -34,8 +38,14 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
       res.end(JSON.stringify(sent));
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(reusablePort ?? 0, '127.0.0.1', () => resolve());
+  }).catch(async () => {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  });
   const { port } = server.address() as AddressInfo;
+  reusablePort = port;
   return {
     endpoint: (host = 'api.localhost') => `http://${host}:${port}/graphql`,
     requests,
@@ -58,4 +68,30 @@ export function projectAnswer(query: string, ownerId: string): GraphQLAnswer | u
   }
   if (/schemas/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }] } } };
   return undefined;
+}
+
+/** The endpoints file provisioning writes, with the data plane on the fake backend; the tests write it themselves. */
+export function writeEndpointsFile(cwd: string, appEndpoint: string): void {
+  const auth = appEndpoint.replace('api-mydb.', 'auth-mydb.');
+  const admin = appEndpoint.replace('api-mydb.', 'admin-mydb.');
+  const storage = appEndpoint.replace('api-mydb.', 'storage-mydb.');
+  const context = {
+    name: 'local',
+    endpoint: appEndpoint,
+    targets: {
+      app: { endpoint: appEndpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
+      auth: { endpoint: auth, kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
+      admin: { endpoint: admin, kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
+      storage: { endpoint: storage, kind: 'graphql', tags: ['role:storage'] },
+    },
+    metadata: { databaseName: 'mydb' },
+  };
+  const file = path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(context));
+}
+
+/** Remove the endpoints file of a project, for a test of a binding without one. */
+export function removeEndpointsFile(cwd: string): void {
+  rmSync(path.join(cwd, 'packages', 'app', '.constructive', 'endpoints'), { recursive: true, force: true });
 }

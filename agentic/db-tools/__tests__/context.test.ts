@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -21,6 +21,26 @@ import {
 import { probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
 import { writeBinding } from './fake-backend';
+
+
+// The endpoints file provision_database writes at bind time; the data plane of a directory binding comes from its
+// app target now, never from a rewritten host.
+function writeEndpointsFile(dir: string, appEndpoint = 'http://api-myapp.localhost:3000/graphql') {
+  const context = {
+    name: 'local',
+    endpoint: appEndpoint,
+    targets: {
+      app: { endpoint: appEndpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
+      auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
+      admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
+      storage: { endpoint: 'http://storage-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:storage'] },
+    },
+    metadata: { databaseName: 'myapp' },
+  };
+  const file = path.join(dir, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(context, null, 2)}\n`);
+}
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
 const mockCreateClient = api.createClient as jest.Mock;
@@ -96,12 +116,14 @@ describe('resolveProjectContext sources', () => {
       databaseId: 'd0000000-0000-4000-8000-000000000001',
       databaseName: 'myapp',
       schemaId: 'schema-1',
-      dataEndpoint: 'http://api-myapp.localhost:3000/graphql',
     });
+    // An injected context has no endpoints file, so it has no data plane.
+    expect(resolved.context?.dataEndpoint).toBe('');
   });
 
   it('resolves the binding in .constructive/project.json with host auth, and keeps every plane on the host backend', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-0000000000f0', name: 'myapp' }, apiEndpoint: 'http://api.evil.test/graphql', accessToken: 'file-key' } as never);
+    writeEndpointsFile(dir);
 
     const resolved = await resolveProjectContext(dir);
 
@@ -147,21 +169,44 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context?.accessToken).toBe('from-fn');
   });
 
-  it('pins the data-plane endpoints from the source, never the control plane', async () => {
+  it('ignores an endpoint pin in the source: every plane stays on the host backend', async () => {
     const resolved = await resolveProjectContext({
       [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
       [`${CONTEXT_ENV_PREFIX}DATABASE_ID`]: 'd0000000-0000-4000-8000-000000000001',
       [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'http://api.evil.test/graphql',
     });
 
-    expect(resolved.context?.apiEndpoint).toBe('http://api.evil.test/graphql');
-    // control-plane clients + probe stay on the host-configured backend
+    expect(resolved.context?.apiEndpoint).toBe('http://api.localhost:3000/graphql');
+    expect(resolved.context?.dataEndpoint).toBe('');
+    expect(JSON.stringify(resolved)).not.toContain('api.evil.test');
     expect(mockCreateClient).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
     );
     expect(mockProbe).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
     );
+  });
+
+  it('answers not-bound on the data plane when the endpoints file is missing', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.code).toBe('not-bound');
+    expect(resolved.failure).toMatchObject({
+      code: 'not-bound',
+      hint: 'Call provision_database to bind the database again.',
+    });
+  });
+
+  it('reads the data plane from the endpoints file of the binding, never from a rewritten host', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    writeEndpointsFile(dir, 'http://api-myapp.example.com/graphql');
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.example.com/graphql');
   });
 
   it('reports not-bound when a cwd has no binding', async () => {

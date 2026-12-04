@@ -32,6 +32,15 @@ import {
   recordPendingTicket,
   updateProjectFile,
 } from '../project-file';
+import {
+  endpointContext,
+  endpointEnvironment,
+  endpointsFile,
+  readEndpointRows,
+  requireEndpointTargets,
+  targetsFromRows,
+  writeEndpointContextAtomic,
+} from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
 import { loadProvisionManifest } from './manifest';
 import { selectProvisionRequest } from './preset-match';
@@ -458,6 +467,9 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
       note = ` Could not refresh the binding in ${PROJECT_FILE}: ${thrownText(err)}.`;
     }
   }
+  const endpointsProblem = await writeEndpointsFileForBinding(r, bound, databaseName);
+  if (endpointsProblem) return endpointsFileFailure(databaseName, bound, endpointsProblem, { skipped: true });
+
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
   return {
     success: true,
@@ -900,7 +912,36 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
   return { databaseId: done.databaseId, yours: true, ...(done.createdAt ? { createdAt: done.createdAt } : {}) };
 }
 
+/**
+ * Write the app's endpoints file for the database being bound: the route rows of the platform api plane, once, as the
+ * target map the file carries. Returns why it could not be written, or null when the file is in place.
+ */
+async function writeEndpointsFileForBinding(r: Run, databaseId: string, databaseName: string): Promise<string | null> {
+  try {
+    const rows = await readEndpointRows({ apiEndpoint: r.apiEndpoint, bearer: r.bearer, databaseId });
+    const targets = requireEndpointTargets(targetsFromRows(rows, r.apiEndpoint));
+    const environment = endpointEnvironment(r.apiEndpoint);
+    await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), endpointContext(environment, databaseName, targets));
+    return null;
+  } catch (err) {
+    return thrownText(err);
+  }
+}
+
+// A bound database whose endpoints file could not be written fails the call; the binding stays, and binding again
+// rewrites the file.
+function endpointsFileFailure(databaseName: string, databaseId: string, reason: string, extra?: Partial<Outcome>): Outcome {
+  return refuse(
+    'failed',
+    {
+      message: `Bound ${databaseName}, but could not write its endpoints file: ${reason}. Call provision_database again.`,
+    },
+    { databaseId, ...extra },
+  );
+}
+
 // ---- binding ---------------------------------------------------------------
+
 
 async function saveBinding(r: Run, binding: ProjectBinding, ticket?: PendingTicket): Promise<Outcome | null> {
   if (!r.host.persistBinding) return null;
@@ -992,6 +1033,13 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
       { message: `Database provisioned (ID: ${databaseId}) but writing ${PROJECT_FILE} failed: ${thrownText(err)}` },
       { databaseId },
     );
+  }
+
+  const endpointsProblem = await writeEndpointsFileForBinding(r, databaseId, r.name);
+  if (endpointsProblem) {
+    return endpointsFileFailure(r.name, databaseId, endpointsProblem, {
+      ...(bind.replaced ? { replaced: bind.replaced } : {}),
+    });
   }
 
   // Settle the concurrent prewarm so the scaffold + install are in place before

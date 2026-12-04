@@ -7,11 +7,24 @@ import path from 'node:path';
 const mockRequestDatabase = jest.fn();
 const mockFindTicket = jest.fn();
 const mockListOwn = jest.fn();
+
+// The route rows a bound database serves on Local k8s: one active route of a published API each for the data
+// (api), auth, admin and storage planes, at path / on the per-database host.
+const mockFindRoutes = jest.fn();
+const routeRow = (api: string) => ({
+  path: '/',
+  priority: 0,
+  isActive: true,
+  targetApi: { name: api, isPublished: true },
+  domain: { hostname: `${api}-myapp.localhost` },
+});
+const routeRows = () => ({ routes: { nodes: [routeRow('api'), routeRow('auth'), routeRow('admin'), routeRow('storage')] } });
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
     createClient: () => ({
       mutation: { requestDatabase: (...args: unknown[]) => ({ unwrap: () => mockRequestDatabase(...args) }) },
+      route: { findMany: (...args: unknown[]) => ({ unwrap: () => mockFindRoutes(...args) }) },
     }),
   },
   modules: {
@@ -98,6 +111,8 @@ beforeEach(() => {
   mockFindTicket.mockReset();
   mockListOwn.mockReset();
   mockListOwn.mockResolvedValue(listed());
+  mockFindRoutes.mockReset();
+  mockFindRoutes.mockResolvedValue(routeRows());
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => found(databaseId));
   persistBinding = jest.fn(async (): Promise<void> => undefined);
@@ -489,5 +504,86 @@ describe('a refused request', () => {
       appWorkspacePrepared: true,
       message: expect.stringContaining('packages/app is ready for the next attempt.'),
     });
+  });
+});
+
+describe('the endpoints file of a binding', () => {
+  const endpointsPath = () => path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
+  const readEndpoints = () => JSON.parse(readFileSync(endpointsPath(), 'utf8'));
+
+  it('writes the four targets the route rows give when a database is provisioned', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    expect(readEndpoints()).toEqual({
+      name: 'local',
+      endpoint: 'http://api-myapp.localhost/graphql',
+      targets: {
+        app: { endpoint: 'http://api-myapp.localhost/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] },
+        auth: { endpoint: 'http://auth-myapp.localhost/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
+        admin: { endpoint: 'http://admin-myapp.localhost/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
+        storage: { endpoint: 'http://storage-myapp.localhost/graphql', kind: 'graphql', tags: ['role:storage'] },
+      },
+      metadata: { databaseName: 'myapp' },
+    });
+  });
+
+  it('writes the file when a live binding is kept', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    expect(readEndpoints().targets.app.endpoint).toBe('http://api-myapp.localhost/graphql');
+  });
+
+  it('keeps the binding and fails the call when the rows cannot be read', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+    mockFindRoutes.mockRejectedValue(new Error('permission denied for table route'));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.message).toContain('Bound myapp, but could not write its endpoints file:');
+    expect(result.details.message).toContain('Call provision_database again.');
+    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
+  it('keeps the binding and fails the call when the rows give no storage target', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+    mockFindRoutes.mockResolvedValue({ routes: { nodes: [routeRow('api'), routeRow('auth'), routeRow('admin')] } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.message).toContain('no storage target');
+    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+
+  it('leaves inactive routes and unpublished APIs out of the file', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+    mockFindRoutes.mockResolvedValue({
+      routes: {
+        nodes: [
+          { ...routeRow('api'), isActive: false, domain: { hostname: 'api-stale.localhost' } },
+          { ...routeRow('auth'), targetApi: { name: 'auth', isPublished: false }, domain: { hostname: 'auth-stale.localhost' } },
+          { ...routeRow('api'), priority: 1 },
+          routeRow('auth'),
+          routeRow('admin'),
+          routeRow('storage'),
+        ],
+      },
+    });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    const written = readEndpoints();
+    expect(written.targets.app.endpoint).toBe('http://api-myapp.localhost/graphql');
+    expect(written.targets.auth.endpoint).toBe('http://auth-myapp.localhost/graphql');
+    expect(JSON.stringify(written)).not.toContain('stale');
   });
 });

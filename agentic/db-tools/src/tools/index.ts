@@ -17,6 +17,7 @@ import { addRelationReady, addRelationTool } from './add-relation';
 import { createApiKeyReady, createApiKeyTool } from './create-api-key';
 import { deleteRecordsPlan, deleteRecordsTool } from './delete-records';
 import { describeSchemaTool } from './describe-schema';
+import { getEndpointsTool } from './get-endpoints';
 import { createEntityTypeReady, createEntityTypeTool, deleteEntityTypeReady, deleteEntityTypeTool, listEntityTypesTool } from './entity-types';
 import {
   createFieldReady,
@@ -57,6 +58,7 @@ export const servedTools = gated({
   provisionDatabaseTool,
   replaceDatabaseTool,
   describeSchemaTool,
+  getEndpointsTool,
   listTemplatesTool,
   provisionBlueprintTool,
   addRelationTool,

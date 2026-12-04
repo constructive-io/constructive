@@ -52,7 +52,7 @@ Each command has one effect: `read` changes nothing, `write` changes something, 
 | Account | `whoami`, `status` | `login`, `logout` | |
 | Agents | `agent list` | `agent add <name>`, `agent renew <name>`, `agent revoke <name> --schema-changes` | `agent grant <name> --schema-changes`, `agent delete <name>` |
 | Backends | `context list` | `context add <api-endpoint>`, `context use <name>`, `context remove <name>` | |
-| Database | `db list`, `db status` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>`, `db delete [name-or-id]` |
+| Database | `db list`, `db status`, `endpoints` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>`, `db delete [name-or-id]` |
 | App and rows | | `app login`, `app logout`, `records add <table>` | `records update <table>`, `records delete <table>` |
 | Schema | `schema show` | `table add <name> --rule <rule>`, `field add <table> <name>`, `field update <table> <name>`, `relation add <source> <target>`, `blueprint apply` | `table delete <name>`, `field retype <table> <name> --type <type>`, `field delete <table> <name>` |
 | Access | `access types [type]`, `access explain [table]` | `access add <table> --rule <rule>` | `access set <table> --rule <rule>` |

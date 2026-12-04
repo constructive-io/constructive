@@ -1,9 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-
 import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import { api, auth, modules } from '@constructive-io/sdk';
-import { parseDotenv } from '12factor-env/dotenv';
 
 import { probeDatabase, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure } from './failure';
@@ -16,7 +12,9 @@ import {
   replaceCall,
   reprovisionAdvice,
 } from './host';
-import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import { readEndpointRegistry } from './run-codegen/endpoint-file';
+import { endpointEnvironment } from './run-codegen/endpoints';
+import { isDatabaseName, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -53,7 +51,8 @@ export type ProjectContextFailureCode =
   | 'db-suspended'
   | 'account-mismatch'
   | 'backend-unreachable'
-  | 'schema-unresolved';
+  | 'schema-unresolved'
+  | 'failed';
 
 export type ResolveResult = {
   context: ProjectContext | null;
@@ -83,8 +82,6 @@ function unresolved(code: ProjectContextFailureCode, why: Why, cause?: Unreachab
 export const CONTEXT_ENV_KEYS = [
   'ACCESS_TOKEN',
   'DATABASE_ID',
-  'API_ENDPOINT',
-  'MODULES_ENDPOINT',
   'DATABASE_NAME',
   'OWNER_ID',
 ] as const;
@@ -117,25 +114,11 @@ export function fromEnvironment(
   return environment;
 }
 
-export function readEnv(content: string): Record<string, string> {
-  return parseDotenv(content);
-}
-
-export async function fromEnvFile(cwd: string): Promise<ContextSource | null> {
-  try {
-    return readEnv(await readFile(path.join(cwd, '.env'), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 /** The value checks of an injected context: a value that is not of its form is never used, sent or shown. */
 const CONTEXT_FORMS: Partial<Record<ContextEnvKey, (value: string) => boolean>> = {
   DATABASE_ID: isUuid,
   OWNER_ID: isUuid,
   DATABASE_NAME: isDatabaseName,
-  API_ENDPOINT: isEndpoint,
-  MODULES_ENDPOINT: isEndpoint,
 };
 
 const invalidContextKeys = (env: Record<ContextEnvKey, string | undefined>): string[] =>
@@ -178,7 +161,7 @@ export async function resolveProjectContext(
         calls: [NEW_DATABASE],
       });
     }
-    env = { ACCESS_TOKEN: undefined, DATABASE_ID: database.id, API_ENDPOINT: undefined, MODULES_ENDPOINT: undefined, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
+    env = { ACCESS_TOKEN: undefined, DATABASE_ID: database.id, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
     boundBackend = file.value?.backend;
   } else {
     env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
@@ -230,8 +213,8 @@ export async function resolveProjectContext(
       calls: [NEW_DATABASE],
     });
   }
-  const apiEndpoint = env.API_ENDPOINT || controlApiEndpoint;
-  const modulesEndpoint = env.MODULES_ENDPOINT || controlModulesEndpoint;
+  const apiEndpoint = controlApiEndpoint;
+  const modulesEndpoint = controlModulesEndpoint;
   const controlHeaders = { Authorization: `Bearer ${accountBearer}` };
 
   const apiClient = api.createClient({ endpoint: controlApiEndpoint, headers: controlHeaders });
@@ -291,9 +274,16 @@ export async function resolveProjectContext(
 
   const databaseName = env.DATABASE_NAME || probe.name || '';
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
-  const dataEndpoint = databaseName
-    ? deriveSubdomainEndpoint(apiEndpoint, `api-${databaseName}`)
-    : '';
+  let dataEndpoint = '';
+  if (typeof input === 'string') {
+    const environment = endpointEnvironment(controlApiEndpoint);
+    const endpoints = await readEndpointRegistry(input, environment);
+    if (endpoints.kind === 'failed') {
+      if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
+    } else {
+      dataEndpoint = endpoints.value.context.targets.app?.endpoint ?? '';
+    }
+  }
 
   const schema = await resolveSchemaId(apiClient, databaseId);
   if ('failure' in schema) return unresolved('schema-unresolved', schema.failure);

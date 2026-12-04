@@ -79,12 +79,10 @@ export {
   type ContextEnvKey,
   type ContextSource,
   deriveSubdomainEndpoint,
-  fromEnvFile,
   fromEnvironment,
   type ModulesClient,
   type ProjectContext,
   type ProjectContextFailureCode,
-  readEnv,
   resolveDataToken,
   resolveProjectContext,
   type ResolveResult,
@@ -95,6 +93,25 @@ export {
   probeDatabase,
   type UnreachableCause,
 } from './db-probe';
+export {
+  endpointEnvironment,
+  endpointsFile,
+  type EndpointContext,
+  type EndpointRouteRow,
+  type EndpointTarget,
+  type EndpointTargetName,
+  type EndpointTargets,
+  readEndpointRows,
+  requireEndpointTargets,
+  targetsFromRows,
+  writeEndpointContextAtomic,
+} from './run-codegen/endpoints';
+export {
+  endpointEnvironments,
+  type EndpointRegistryRead,
+  missingEndpointsFileFailure,
+  readEndpointRegistry,
+} from './run-codegen/endpoint-file';
 export { failureFromErrors,type FailureMeaning } from './failure';
 export { constructiveGateDeps, type ConstructiveGateResolvers } from './gate';
 export {
@@ -198,6 +215,7 @@ export const {
   describePolicyTypeTool,
   describeSchemaTool,
   explainAccessTool,
+  getEndpointsTool,
   listEntityTypesTool,
   listTemplatesTool,
   provisionBlueprintTool,

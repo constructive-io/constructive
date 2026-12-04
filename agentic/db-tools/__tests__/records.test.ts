@@ -6,7 +6,7 @@ import { configureHost, type ToolsHost } from '../src/host';
 import { recordAsFields } from '../src/records/rows';
 import { addRecordsTool } from '../src/tools/add-records';
 import { updateRecordsTool } from '../src/tools/update-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding, writeEndpointsFile } from './fake-backend';
 
 const DEAL = '019a1d47-0000-7000-8000-000000000001';
 const ROOM = '019a1d47-0000-7000-8000-000000000002';
@@ -83,6 +83,7 @@ beforeEach(async () => {
   backend = await startFakeBackend(({ host: to, query, variables }) =>
     projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : { data: {} }),
   );
+  writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost(host());
 });
 afterEach(async () => {
