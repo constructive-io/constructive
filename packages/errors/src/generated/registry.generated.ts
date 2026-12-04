@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
  *
- * Source of truth: the constructive-db error audit (917 distinct codes
+ * Source of truth: the constructive-db error audit (918 distinct codes
  * raised via EXCEPTION/THROW across deploy sources + generated output).
  * Regenerate with `python3 scripts/generate-registry.py` (see README.md).
  *
@@ -10,7 +10,7 @@
  * codes carry their raw message (with %-args rendered as {{argN}}). Curated
  * entries in `registry.ts` override anything here (typed context + refined copy).
  *
- * Counts: 917 total, 677 public, 240 internal.
+ * Counts: 918 total, 678 public, 240 internal.
  */
 import { defineError, type DefinedError } from '../define';
 import type { ErrorContext } from '../types';
@@ -382,6 +382,7 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'EVENT_TRACKER_UNKNOWN_EVENT': defineError({ code: 'EVENT_TRACKER_UNKNOWN_EVENT', class: 'public', http: 400, message: 'Event tracker unknown event.' }),
   'EVENT_TRACKER_WATCH_FIELD_NOT_FOUND': defineError({ code: 'EVENT_TRACKER_WATCH_FIELD_NOT_FOUND', class: 'public', http: 404, message: 'Event tracker watch field not found.' }),
   'EXECUTION_DEADLINE_EXCEEDS_RETENTION': defineError({ code: 'EXECUTION_DEADLINE_EXCEEDS_RETENTION', class: 'public', http: 400, message: 'Execution deadline exceeds retention.' }),
+  'EXECUTION_IN_FLIGHT': defineError({ code: 'EXECUTION_IN_FLIGHT', class: 'public', http: 400, message: 'Execution in flight.' }),
   'EXECUTION_LOG_ENTITY_REQUIRED': defineError({ code: 'EXECUTION_LOG_ENTITY_REQUIRED', class: 'internal', http: 500, message: 'Execution log entity required.' }),
   'EXECUTION_LOG_FOREIGN_DATABASE': defineError({ code: 'EXECUTION_LOG_FOREIGN_DATABASE', class: 'internal', http: 500, message: 'Execution log foreign database.' }),
   'EXECUTION_NOT_FOUND': defineError({ code: 'EXECUTION_NOT_FOUND', class: 'internal', http: 500, message: 'Execution not found.' }),
@@ -1303,6 +1304,7 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'EVENT_TRACKER_UNKNOWN_EVENT': { class: 'public', dynamic: false, generatedOnly: false },
   'EVENT_TRACKER_WATCH_FIELD_NOT_FOUND': { class: 'public', dynamic: false, generatedOnly: false },
   'EXECUTION_DEADLINE_EXCEEDS_RETENTION': { class: 'public', dynamic: false, generatedOnly: false },
+  'EXECUTION_IN_FLIGHT': { class: 'public', dynamic: false, generatedOnly: false },
   'EXECUTION_LOG_ENTITY_REQUIRED': { class: 'internal', dynamic: false, generatedOnly: false },
   'EXECUTION_LOG_FOREIGN_DATABASE': { class: 'internal', dynamic: false, generatedOnly: false },
   'EXECUTION_NOT_FOUND': { class: 'internal', dynamic: false, generatedOnly: false },
@@ -1865,4 +1867,4 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
 };
 
 /** Total number of codes collected from constructive-db. */
-export const GENERATED_CODE_COUNT = 917;
+export const GENERATED_CODE_COUNT = 918;

@@ -6,7 +6,7 @@ export const AuthzNotReadOnly: NodeTypeDefinition = {
   slug: 'authz_not_read_only',
   category: 'authz',
   display_name: 'Not Read-Only',
-  description: 'Restrictive policy that blocks read-only members from mutations. Checks actor_id + is_read_only IS NOT TRUE on the SPRT. Designed to run as a restrictive counterpart after a permissive AuthzEntityMembership policy has already verified membership.',
+  description: 'Blocks changes by users marked read-only in the member list. Pair it with AuthzEntityMembership to check that the user is a member in the first place.',
   parameter_schema: {
     type: 'object',
     properties: {

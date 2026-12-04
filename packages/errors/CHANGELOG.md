@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.27.3](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.27.2...@constructive-io/errors@0.27.3) (2026-12-03)
+
+### Bug Fixes
+
+- **errors:** add EXECUTION_IN_FLIGHT with a cancel-the-run-first message ([#2131](https://github.com/constructive-io/constructive/issues/2131)) ([5ac22a5](https://github.com/constructive-io/constructive/commit/5ac22a5fd2124531d32765e7cffd6e22b3771a94))
+
+## [0.27.2](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.27.1...@constructive-io/errors@0.27.2) (2026-12-02)
+
+**Note:** Version bump only for package @constructive-io/errors
+
 ## [0.27.1](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.27.0...@constructive-io/errors@0.27.1) (2026-11-30)
 
 ### Bug Fixes

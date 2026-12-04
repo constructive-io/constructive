@@ -773,7 +773,7 @@ export const setAccessTool: HarnessTool<typeof SetAccessZod, SetAccessDetails> =
     'Replace every access rule of a table with a list of rules, in one change; the grants stay, and the columns the rules need are added. The plan marks each rule as kept, added or removed.',
   promptSnippet: 'set_access: replace the access rules of a table with a list of rules. Gated.',
   parameters: SetAccessZod,
-  effect: 'write',
+  effect: 'destructive',
   async execute(params, ctx) {
     const ready = await setAccessReady(params, ctx.cwd);
     if (ready.kind === 'failed') return fail(ready.failure, {});

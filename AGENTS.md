@@ -2,6 +2,13 @@
 
 This guide helps AI agents quickly navigate the Constructive monorepo. Constructive provides tooling for building secure, role-aware GraphQL APIs backed by PostgreSQL.
 
+## ⚠️ PERMISSIVE LICENSES ONLY
+
+> **Only BSD, MIT, Apache-2.0, ISC, or similarly permissive licenses are allowed.**
+> **NO LGPL, GPL, AGPL, MPL, or any other copyleft license.**
+>
+> Verify the license before adding any dependency, model, or vendored or copied code.
+
 ## Quick Start
 
 **Most important packages to know first:**

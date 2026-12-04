@@ -36,6 +36,7 @@ import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../err
 import { respondWithGraphQLError } from '../errors/graphql-response';
 import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
 import { CaptchaPlugin } from '../plugins/captcha-plugin';
+import { DatabaseConnectionLossPlugin } from '../plugins/database-connection-loss-plugin';
 import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
@@ -192,6 +193,7 @@ const buildPreset = (
       AuthCookiePlugin,
       RequestProtectionPlugin,
       CaptchaPlugin,
+      DatabaseConnectionLossPlugin,
       createErrorEventsPlugin(pool),
       {
         name: 'WebSocketSubscriptionOnlyPlugin',

@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.31.3](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.2...pg-cache@3.31.3) (2026-12-03)
+
+### Bug Fixes
+
+- **pg-cache,graphql-server:** give up on a database connection that went silent ([#2120](https://github.com/constructive-io/constructive/issues/2120)) ([c9d0eec](https://github.com/constructive-io/constructive/commit/c9d0eec1be58fdbd3524115fa8c349e3f2914140))
+
+## [3.31.2](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.1...pg-cache@3.31.2) (2026-12-02)
+
+**Note:** Version bump only for package pg-cache
+
 ## [3.31.1](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.0...pg-cache@3.31.1) (2026-11-30)
 
 **Note:** Version bump only for package pg-cache

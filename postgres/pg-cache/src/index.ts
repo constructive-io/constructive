@@ -16,7 +16,8 @@ export {
   buildConnectionString,
   defaultPgPoolFactory,
   getPgPool,
-  getPgPoolConfig
+  getPgPoolConfig,
+  getPgQueryTimeout
 } from './pg';
 
 // Re-export types

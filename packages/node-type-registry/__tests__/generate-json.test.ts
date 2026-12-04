@@ -18,6 +18,23 @@ describe('json artifacts', () => {
     expect(artifacts['node-types.json'].nodeTypes).toEqual(allNodeTypes);
   });
 
+  it('publishes the membership help copy shown in Desktop', () => {
+    const nodes = artifacts['node-types.json'].nodeTypes;
+    expect(nodes.find((node) => node.name === 'AuthzEntityMembership')?.description).toBe(
+      'Checks whether the user belongs to the organization or group linked to this record.'
+    );
+    expect(nodes.find((node) => node.name === 'AuthzAppMembership')?.description).toBe(
+      'Checks whether the user is a member of the app. You can also require a specific permission.'
+    );
+    const related = nodes.find((node) => node.name === 'AuthzRelatedEntityMembership');
+    expect(related?.description).toBe(
+      'Checks membership through a linked table, such as whether the user belongs to the organization linked there.'
+    );
+    expect(related?.parameter_schema.properties?.obj_field?.description).toBe(
+      'Choose the column on the linked table that identifies the organization, group, or other membership target.'
+    );
+  });
+
   it('is pure JSON data (round-trips with no loss)', () => {
     for (const payload of Object.values(artifacts)) {
       expect(JSON.parse(JSON.stringify(payload))).toEqual(payload);

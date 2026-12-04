@@ -123,7 +123,7 @@ describe('llmDefaults', () => {
     expect(llmDefaults.embedding.model).toBe('embeddinggemma-2:440m');
     expect(llmDefaults.embedding.baseUrl).toBe('http://localhost:11434');
     expect(llmDefaults.chat.provider).toBe('ollama');
-    expect(llmDefaults.chat.model).toBe('llama3');
+    expect(llmDefaults.chat.model).toBe('qwen2.5:0.5b');
     expect(llmDefaults.chat.baseUrl).toBe('http://localhost:11434');
   });
 });

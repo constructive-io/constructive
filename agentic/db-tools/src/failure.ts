@@ -81,7 +81,7 @@ export function noRowCreated(action: string, check?: ToolCallSuggestion): ToolFa
  * A project binding with values that are not of their form (`keys`, in `where`): none of them is used, sent or shown,
  * so the project acts as bound to no database until the person fixes them.
  */
-export function invalidBinding(keys: readonly string[], where = '.env'): ToolFailure {
+export function invalidBinding(keys: readonly string[], where: string): ToolFailure {
   return {
     code: 'missing-credentials',
     message:
@@ -94,7 +94,7 @@ export function invalidBinding(keys: readonly string[], where = '.env'): ToolFai
 // provision_database fills a missing OWNER_ID when it keeps a live binding.
 export const MISSING_OWNER: ToolFailure = {
   code: 'missing-credentials',
-  message: 'The project binding has no owner: OWNER_ID is missing from .env and the backend reported none.',
+  message: 'The project binding has no owner, and the backend reported none.',
   hint: "Bind the directory again under the project's database name to refresh the binding, then retry.",
   calls: [suggest('provision_database', {}, "Refresh the binding: give the project's database name", ['database_name'])],
 };

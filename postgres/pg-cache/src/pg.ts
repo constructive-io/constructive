@@ -5,8 +5,14 @@ import { getPgEnvOptions, PgConfig, PgPoolConfig } from 'pg-env';
 
 import { getActivePgPoolFactory, PgPoolFactory } from './driver';
 import { pgCache } from './lru';
+import { applyQueryDeadline } from './query-deadline';
 
 const log = new Logger('pg-cache');
+const poolPolicies = new WeakMap<pg.Pool, {
+  queryTimeoutMillis: number;
+  keepAliveInitialDelayMillis: number;
+  warnedAboutKeepAlive: boolean;
+}>();
 
 export const buildConnectionString = (
   user: string,
@@ -24,14 +30,36 @@ export const buildConnectionString = (
  * - PG_POOL_MAX: Maximum clients per pool (default: 5)
  * - PG_POOL_IDLE_TIMEOUT_MS: Close idle clients after ms (default: 30000)
  * - PG_POOL_CONNECTION_TIMEOUT_MS: Fail connect() after ms (default: 5000)
+ * - PG_POOL_KEEPALIVE_INITIAL_DELAY_MS: Start TCP keepalive probes after ms
+ *   without traffic (default: 10000). Node sends up to 10 probes one second
+ *   apart, so a connection whose server vanished fails about 20 s after it
+ *   went quiet instead of never.
+ *
+ * The query deadline (PG_POOL_QUERY_TIMEOUT_MS) is not a node-postgres pool
+ * option; see `getPgQueryTimeout`.
  */
 export function getPgPoolConfig(overrides?: PgPoolConfig): pg.PoolConfig {
   return {
     max: overrides?.max ?? parseEnvNumber(process.env.PG_POOL_MAX) ?? 5,
     idleTimeoutMillis: overrides?.idleTimeoutMillis ?? parseEnvNumber(process.env.PG_POOL_IDLE_TIMEOUT_MS) ?? 30000,
     connectionTimeoutMillis: overrides?.connectionTimeoutMillis ?? parseEnvNumber(process.env.PG_POOL_CONNECTION_TIMEOUT_MS) ?? 5000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis:
+      overrides?.keepAliveInitialDelayMillis ?? parseEnvNumber(process.env.PG_POOL_KEEPALIVE_INITIAL_DELAY_MS) ?? 10000,
     ...(overrides?.allowExitOnIdle !== undefined && { allowExitOnIdle: overrides.allowExitOnIdle }),
   };
+}
+
+/**
+ * How long a query on a pool's connection may wait for PostgreSQL before the
+ * connection is given up (see `applyQueryDeadline`): `overrides`, then
+ * PG_POOL_QUERY_TIMEOUT_MS, then `fallback` (default 0, no limit). The
+ * limit is off by default because pg-cache also serves migrations whose
+ * statements may run for a long time; a server that bounds its statements
+ * passes its own fallback.
+ */
+export function getPgQueryTimeout(overrides?: PgPoolConfig, fallback = 0): number {
+  return overrides?.queryTimeoutMillis ?? parseEnvNumber(process.env.PG_POOL_QUERY_TIMEOUT_MS) ?? fallback;
 }
 
 /**
@@ -44,6 +72,12 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
   const connectionString = buildConnectionString(user, password, host, port, database);
   const poolConfig = getPgPoolConfig(pgConfig.pool);
   const pgPool = new pg.Pool({ connectionString, ...poolConfig });
+  const policy = {
+    queryTimeoutMillis: getPgQueryTimeout(pgConfig.pool),
+    keepAliveInitialDelayMillis: poolConfig.keepAliveInitialDelayMillis ?? 10000,
+    warnedAboutKeepAlive: false
+  };
+  poolPolicies.set(pgPool, policy);
 
   /**
    * IMPORTANT: Pool-level error handler for idle connection errors.
@@ -114,11 +148,19 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
    * query on that client), and the pool discards the broken client when it is
    * released. An idle client's error also reaches the pool handler above, so
    * this one logs at debug level instead of reporting it twice.
+   *
+   * The same hook bounds every query on the client by the pool's query
+   * deadline, when one is set (see `applyQueryDeadline`).
    */
   pgPool.on('connect', (client) => {
-    client.on('error', (err: Error & { code?: string }) => {
-      log.debug(`Pool ${database} client connection error [${err.code || 'unknown'}]: ${err.message}`);
-    });
+    applyQueryDeadline(
+      client,
+      () => policy.queryTimeoutMillis,
+      (err) => log.debug(`Pool ${database} client connection error [${err.code || 'unknown'}]: ${err.message}`),
+      (queryTimeoutMillis) => {
+        log.warn(`Pool ${database}: no answer from PostgreSQL within ${queryTimeoutMillis} ms; closing the connection`);
+      }
+    );
   });
 
   return pgPool;
@@ -129,7 +171,24 @@ export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig })
   const { database } = config;
   if (pgCache.has(database)) {
     const cached = pgCache.get(database);
-    if (cached) return cached;
+    if (cached) {
+      const policy = poolPolicies.get(cached);
+      if (policy) {
+        const requested = getPgQueryTimeout(pgConfig.pool);
+        if (Number.isFinite(requested) && requested > 0 &&
+          (!(policy.queryTimeoutMillis > 0) || requested < policy.queryTimeoutMillis)) {
+          policy.queryTimeoutMillis = requested;
+        }
+        const keepAliveDelay = pgConfig.pool?.keepAliveInitialDelayMillis ??
+          parseEnvNumber(process.env.PG_POOL_KEEPALIVE_INITIAL_DELAY_MS);
+        if (keepAliveDelay !== undefined && keepAliveDelay !== policy.keepAliveInitialDelayMillis &&
+          !policy.warnedAboutKeepAlive) {
+          policy.warnedAboutKeepAlive = true;
+          log.warn(`Pool ${database} already has TCP keepalive configured with a ${policy.keepAliveInitialDelayMillis} ms delay; ignoring later delay ${keepAliveDelay} ms`);
+        }
+      }
+      return cached;
+    }
   }
 
   // Route through the registered driver (default = pg.Pool over TCP). A custom

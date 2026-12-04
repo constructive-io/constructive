@@ -6,6 +6,7 @@
 // HTTP status it arrived with.
 
 import { listed } from '@agentic-kit/harness';
+import { type ErrorContext, format, getDefinition } from '@constructive-io/errors';
 import {
   createFetch,
   type GraphQLAdapter,
@@ -219,27 +220,45 @@ export function classifyBackendErrors(errors: readonly GraphQLError[]): BackendE
 // code has a digit in its first word, so it is never named.
 const PUBLIC_CODE = /^[A-Z]+(?:_[A-Z0-9]+)*$/;
 
-// One error in fixed words: a logged error by its id, else its public code, else its HTTP status.
+// GraphQL refuses a query it cannot run before it reads any data, with a location in the query and no field path. Its
+// words describe the caller's own query, so they are shown.
+const queryLocation = (error: GraphQLError): { line: number; column: number } | undefined => {
+  const [first] = (error as { locations?: Array<{ line: number; column: number }> }).locations ?? [];
+  return first && !(error as { path?: unknown }).path && !error.extensions?.errorId && !codeOf(error) ? first : undefined;
+};
+
+// One error in fixed words: a logged error by its id, else the words of a refused query, else the words the backend's
+// error registry (@constructive-io/errors) ships for a public code, written for the person who sees them, else its
+// public code, else its HTTP status.
 function errorWords(error: GraphQLError): string {
   const id = error?.extensions?.errorId;
-  if (typeof id === 'string') return `an internal error (error id ${id})`;
+  if (typeof id === 'string') return `with an internal error (error id ${id})`;
+  const at = queryLocation(error);
+  if (at) return `with the query error at line ${at.line}, column ${at.column} (${error.message})`;
   const code = codeOf(error);
-  if (code && PUBLIC_CODE.test(code)) return `the code ${code}`;
+  if (code && getDefinition(code)?.class === 'public') return `"${format(code, contextOf(error)).replace(/\.$/, '')}"`;
+  if (code && PUBLIC_CODE.test(code)) return `with the code ${code}`;
   const status = statusOf(error);
-  return status === undefined || status === 200 ? 'an error without a public code' : `HTTP ${status}`;
+  return status === undefined || status === 200 ? 'with an error without a public code' : `with HTTP ${status}`;
 }
+
+const contextOf = (error: GraphQLError): ErrorContext => {
+  const context = error?.extensions?.context;
+  return context && typeof context === 'object' ? (context as ErrorContext) : {};
+};
 
 /**
  * What a failed answer was, in fixed words: each error's public code, HTTP status or error id. The text a server writes
- * is never in them, since a server can pass the database's own text through, with internal table names and error
- * codes. Only a request that got no answer keeps its text, which postGraphQL made from the local fetch failure.
+ * is left out, since a server can pass the database's own text through, with internal table names and error codes.
+ * Two texts are kept: a refused query's, which GraphQL writes about the query before it reads any data, and a request
+ * that got no answer, whose text postGraphQL made from the local fetch failure.
  */
 export function answerText(errors: readonly GraphQLError[]): string {
   const list = errors ?? [];
   const unanswered = list.find((error) => codeOf(error) === 'NETWORK' && error?.extensions?.httpStatus === undefined);
   if (unanswered) return `the backend did not answer (${unanswered.message || 'no response'})`;
   const words = [...new Set(list.map(errorWords))];
-  return `the backend answered with ${words.length ? listed(words) : 'an error without a public code'}`;
+  return `the backend answered ${words.length ? listed(words) : 'with an error without a public code'}`;
 }
 
 /** A thrown error in words that hold no server text: an SDK error by its GraphQL errors, any other by its own message. */

@@ -15,7 +15,7 @@
  *   EMBEDDER_MODEL     - Embedding model (default: 'embeddinggemma-2:440m')
  *   EMBEDDER_BASE_URL  - Embedding provider URL (default: 'http://localhost:11434')
  *   CHAT_PROVIDER      - Chat provider name (default: 'ollama')
- *   CHAT_MODEL         - Chat model (default: 'llama3')
+ *   CHAT_MODEL         - Chat model (default: 'qwen2.5:0.5b')
  *   CHAT_BASE_URL      - Chat provider URL (default: 'http://localhost:11434')
  *   AGENTIC_SERVER_URL - Metered LLM gateway root (no default). When set, the
  *                        server embeds and chats through the gateway, which
@@ -59,7 +59,7 @@ export const llmDefaults: ResolvedLlmEnvOptions = {
   },
   chat: {
     provider: 'ollama',
-    model: 'llama3',
+    model: 'qwen2.5:0.5b',
     baseUrl: 'http://localhost:11434'
   },
   gateway: {}

@@ -7,8 +7,7 @@ export const AuthzAppMembership: NodeTypeDefinition = {
   slug: 'authz_app_membership_check',
   category: 'authz',
   display_name: 'App Membership Check',
-  description:
-    'App-level membership check (hardcoded membership_type=1). Verifies the user has app membership (optionally with specific capability) without binding to any entity from the row. Uses EXISTS subquery against SPRT table. For entity-scoped checks (org, channel, etc.), use AuthzEntityMembership instead.',
+  description: 'Checks whether the user is a member of the app. You can also require a specific permission.',
   parameter_schema: {
     type: 'object',
     properties: {

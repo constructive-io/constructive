@@ -5,7 +5,7 @@ import {
   type ToolsHost
 } from '@agentic-kit/db-tools';
 import type { AnyHarnessTool, ConfirmGateOptions, GateHost } from '@agentic-kit/harness';
-import { createConfirmGate, planTargetLines } from '@agentic-kit/harness';
+import { createConfirmGate, renderPlan } from '@agentic-kit/harness';
 
 import { toDshTools } from './dsh-tool';
 import type {
@@ -102,7 +102,7 @@ function approvalHost(
       const outcome = await approval.request({
         toolName: exec.name,
         callId: exec.callId,
-        reason: [...planTargetLines(target), '', title, '', message].join('\n'),
+        reason: renderPlan({ title, message, target }),
         ...(exec.agent === undefined ? {} : { agent: exec.agent })
       });
       return outcome === 'allowed-once';

@@ -1,4 +1,4 @@
-import { type HarnessTool, type HarnessToolResult, identifierParam, listed, type PlanTarget, strictObject, takeApprovedTable, type ToolFailure } from '@agentic-kit/harness';
+import { type HarnessTool, type HarnessToolResult, identifierParam, listed, type PlanTarget, plural, strictObject, type ToolFailure } from '@agentic-kit/harness';
 import { buildPostGraphileDelete, toDeleteMutationName } from '@constructive-io/graphql-query/generators';
 import { z } from 'zod';
 
@@ -48,9 +48,10 @@ export type DeleteRecordsDetails = {
 type TableResult = DeleteRecordsDetails['tables'][number];
 
 /** The plan of a records delete: the exact rows as the target, and the card's preview. */
-export function deleteRecordsPlan({ context, userId, selection, notes }: DeleteRecordsReady): Resolved {
+export function deleteRecordsPlan(ready: DeleteRecordsReady): Resolved {
+  const { context, selection, notes } = ready;
   return {
-    target: { ...databaseTarget(context, userId), rows: selection.tables.map(({ tableName, keys }) => ({ tableName, keys })) },
+    target: { ...databaseTarget(context, ready), rows: selection.tables.map(({ tableName, keys }) => ({ tableName, keys })) },
     preview: { kind: 'delete-records', ...selection },
     ...(notes.length ? { notes } : {}),
   };
@@ -85,7 +86,6 @@ function plannedRows(tables: RawMetaTable[], rows: ReadonlyArray<{ tableName: st
   return { kind: 'ok', value: planned };
 }
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const NO_ROW_DELETED = 'The backend answered without the deleted row, so it does not exist, or this account may not delete it.';
 
@@ -184,9 +184,9 @@ export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecor
     "Delete rows from one or more tables in the project's app database: rows named by primary key, the rows whose columns have given values, the sample rows seeded when the app was built, or every row. One call for every table: the person sees the exact rows first and can keep any table.",
   promptSnippet: 'delete_records: delete rows from one or many tables, by key, by column values, the sample rows, or all rows. Gated.',
   parameters: DeleteRecordsZod,
-  effect: 'write',
+  effect: 'destructive',
   async execute(params: DeleteRecordsParams, ctx) {
-    const approved = ctx.toolCallId ? takeApprovedTable(ctx.toolCallId, ctx.cwd) : undefined;
+    const approved = ctx.approved?.kind === 'database' ? ctx.approved : undefined;
     const fail = (failure: ToolFailure) => recordsFailed<DeleteRecordsDetails>(failure, { deletedCount: 0, tables: [] });
     if (!approved?.rows) {
       // The same checks as the gate, so a call that cannot run fails the same way; a call that can still deletes
@@ -201,7 +201,7 @@ export const deleteRecordsTool: HarnessTool<typeof DeleteRecordsZod, DeleteRecor
 
     const ready = await appReady(ctx.cwd, 'deleted');
     if (ready.kind === 'failed') return fail(ready.failure);
-    if (!sameTarget(approved, databaseTarget(ready.value.context, ready.value.userId))) {
+    if (!sameTarget(approved, databaseTarget(ready.value.context, ready.value))) {
       return fail({
         code: 'failed',
         message: 'The current project or app sign-in does not match the approved delete target, so nothing was deleted.',

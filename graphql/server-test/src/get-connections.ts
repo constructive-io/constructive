@@ -92,7 +92,7 @@ export const getConnections = async (
   // Build options for the HTTP server
   // Merge user-provided server.api options with convenience properties (schemas, authRole)
   const serverOpts = getEnvOptions({
-    pg: { ...pg.config, user: login.user, password: login.password },
+    pg: { ...pg.config, user: login.user, password: login.password, ...input.server?.pg },
     api: {
       // Start with user-provided api options from server.api
       ...input.server?.api,

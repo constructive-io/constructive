@@ -6,6 +6,7 @@ import {
   isNonNullType
 } from 'graphql';
 
+import { linkCompanionTables } from './companion-meta-builders';
 import {
   buildForeignKeyConstraints,
   buildIndexes,
@@ -230,7 +231,9 @@ function buildTableMeta(
     i18n,
     realtime,
     scope,
-    // Settled in collectTablesMeta once every table's relations are built.
+    // Settled in collectTablesMeta once every table is built.
+    derivedFrom: null,
+    companions: [],
     isJunction: false
   };
 }
@@ -282,5 +285,6 @@ export function collectTablesMeta(
   for (const { codec, meta } of built) {
     meta.isJunction = context.emittedJunctions.has(codec);
   }
+  linkCompanionTables(built);
   return built.map(({ meta }) => meta);
 }

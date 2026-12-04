@@ -7,6 +7,7 @@
  * gateway, or `ollama/…` can serve chat but no agent.
  */
 
+import { BadRequestError } from '../src/errors';
 import { transformChatRequest, transformChatResponse } from '../src/transforms';
 import type { ResolvedProvider } from '../src/types';
 
@@ -22,6 +23,17 @@ const weatherTool = {
 };
 
 describe('transformChatRequest for ollama', () => {
+  it('uses the configured default model when the request omits it', () => {
+    const provider = { ...ollama, defaultModel: 'qwen2.5:0.5b' };
+    expect(transformChatRequest(provider, { messages: [] }).model).toBe('qwen2.5:0.5b');
+  });
+
+  it.each([undefined, ''])('rejects a request model of %p when no default is configured', (model) => {
+    expect(() => transformChatRequest(ollama, { model, messages: [] })).toThrow(
+      new BadRequestError('Ollama chat requires a request model or a provider defaultModel')
+    );
+  });
+
   it('forwards tools and tool_choice', () => {
     const body = transformChatRequest(ollama, {
       model: 'qwen3:8b',

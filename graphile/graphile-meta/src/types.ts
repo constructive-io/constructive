@@ -25,6 +25,10 @@ export interface TableMeta {
   i18n: I18nMeta | null;
   realtime: RealtimeMeta | null;
   scope: ScopeMeta | null;
+  /** The table this one is a companion of, or null for a primary table. */
+  derivedFrom: RelatedTableMeta | null;
+  /** The companion tables derived from this one. */
+  companions: RelatedTableMeta[];
   /**
    * Whether a reported many-to-many relation names this table as its junction,
    * either one the many-to-many plugin declares or one detected by
@@ -129,6 +133,20 @@ export interface I18nMeta {
   translationTable: string;
   /** Fields that are translatable */
   translatableFields: I18nFieldMeta[];
+}
+
+/**
+ * A companion link between two tables: a history, translation, chunks or
+ * realtime subscriber table and the table it derives from.
+ */
+export interface RelatedTableMeta {
+  /** How the companion derives from its source ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
+  schemaName: string;
 }
 
 export interface RealtimeMeta {

@@ -30,11 +30,11 @@ the whole point of the coding lane is that editing the clone is free.
 ## Credentials do not go in the clone
 
 `@agentic-kit/pi` resolves tenant context with `resolveProjectContext(cwd)`,
-which reads database binding metadata from `<cwd>/.env` and authenticates
+which reads the database binding from `<cwd>/.constructive/project.json` and authenticates
 through the host. The coding lane runs with the coding tool set and no project
 context in the work tree. A lane that genuinely needs control-plane tools
 calls `materializeProjectContext({ dir, workTree, ... })`, which writes a `0600`
-`.env` **outside** the work tree and throws
+binding file **outside** the work tree and throws
 `ProjectContextInsideWorkTreeError` if asked to do otherwise.
 
 ## Persona
