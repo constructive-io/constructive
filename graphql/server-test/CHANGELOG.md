@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.45.4](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.3...graphql-server-test@3.45.4) (2026-12-04)
+
+### Bug Fixes
+
+- **graphile-search:** read BM25 indexes from each build's own introspection ([#2118](https://github.com/constructive-io/constructive/issues/2118)) ([941729d](https://github.com/constructive-io/constructive/commit/941729d744368b4799013a566fb1d8b70a4d9e9e))
+- **graphql-server:** keep open WebSockets out of the HTTP request budget ([#2132](https://github.com/constructive-io/constructive/issues/2132)) ([0ab7e4c](https://github.com/constructive-io/constructive/commit/0ab7e4c301041a59b51302b534e22d843f16e132))
+
 ## [3.45.3](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.2...graphql-server-test@3.45.3) (2026-12-04)
 
 ### Bug Fixes
