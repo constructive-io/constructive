@@ -4,7 +4,6 @@ import {
   pgpmDefaults,
   PgpmOptions,
   PgTestConnectionOptions,
-  ServerOptions,
   StorageCredentialOptions} from '@pgpmjs/types';
 import deepmerge from 'deepmerge';
 import { PgConfig, PgPoolConfig } from 'pg-env';
@@ -17,6 +16,7 @@ import {
   GraphileFeatureOptions,
   GraphileOptions} from './graphile';
 import { LlmOptions } from './llm';
+import { ConstructiveServerOptions } from './server';
 import { SmsOptions } from './sms';
 
 /**
@@ -42,8 +42,8 @@ export interface ConstructiveOptions extends PgpmOptions, ConstructiveGraphQLOpt
   pg?: Partial<PgConfig> & { pool?: PgPoolConfig };
   /** PostGraphile/Graphile configuration */
   graphile?: GraphileOptions;
-  /** HTTP server configuration */
-  server?: ServerOptions;
+  /** HTTP server configuration, including how the GraphQL server shuts down */
+  server?: ConstructiveServerOptions;
   /** Feature flags and toggles for GraphQL */
   features?: GraphileFeatureOptions;
   /** API configuration options */

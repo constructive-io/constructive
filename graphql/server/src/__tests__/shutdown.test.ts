@@ -1,0 +1,261 @@
+import { svcCache } from '@pgpmjs/server-utils';
+import { EventEmitter, once } from 'events';
+import { graphileCache } from 'graphile-cache';
+import http from 'http';
+import type { AddressInfo } from 'net';
+import net from 'net';
+import { disableCloseOnSignal } from 'pg-cache';
+import { PassThrough } from 'stream';
+
+import { Server } from '../server';
+import { resolveShutdownTimings, stopOnSignals } from '../shutdown';
+
+jest.mock('pg-cache', () => ({
+  ...jest.requireActual('pg-cache'),
+  disableCloseOnSignal: jest.fn()
+}));
+
+interface Reply {
+  status?: number;
+  connection?: string;
+  body?: string;
+  error?: string;
+}
+
+const get = (port: number, path: string, agent: http.Agent): Promise<Reply> =>
+  new Promise(resolve => {
+    http
+      .get({ host: '127.0.0.1', port, path, agent }, res => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', chunk => (body += chunk));
+        res.on('end', () => resolve({ status: res.statusCode, connection: res.headers.connection, body }));
+        res.on('error', error => resolve({ error: (error as NodeJS.ErrnoException).code ?? error.message }));
+      })
+      .on('error', error => resolve({ error: (error as NodeJS.ErrnoException).code ?? error.message }));
+  });
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+describe('resolveShutdownTimings', () => {
+  it('defaults to a 5 s delay and a 15 s grace period', () => {
+    expect(resolveShutdownTimings()).toEqual({ delayMs: 5000, graceMs: 15000 });
+  });
+
+  it('keeps configured values and fills in the rest', () => {
+    expect(resolveShutdownTimings({ delayMs: 0 })).toEqual({ delayMs: 0, graceMs: 15000 });
+    expect(resolveShutdownTimings({ delayMs: 1000, graceMs: 25000 })).toEqual({
+      delayMs: 1000,
+      graceMs: 25000
+    });
+  });
+
+  it('rejects timings the shutdown deadline cannot wait for', () => {
+    expect(() => resolveShutdownTimings({ graceMs: -1 })).toThrow(
+      'server.shutdown.graceMs must be an integer from 0 to 2147483647'
+    );
+    expect(() => resolveShutdownTimings({ delayMs: 0, graceMs: 2_147_483_647 })).toThrow(
+      'server.shutdown.delayMs + server.shutdown.graceMs + 5000 ms of cleanup must be at most 2147483647 ms'
+    );
+  });
+});
+
+describe('Server.shutdown', () => {
+  afterEach(() => {
+    svcCache.clear();
+    graphileCache.clear();
+    jest.restoreAllMocks();
+  });
+
+  it('refuses WebSocket upgrades while draining, then closes caches and pools', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const close = jest.spyOn(server, 'close');
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+
+    const stopping = server.shutdown({ delayMs: 0, graceMs: 1000 });
+    const socket = new PassThrough();
+    let written = '';
+    socket.on('data', chunk => (written += chunk));
+    httpServer.emit('upgrade', { url: '/graphql', headers: {} }, socket, Buffer.alloc(0));
+    await stopping;
+
+    expect(written).toMatch(/^HTTP\/1\.1 503 Service Unavailable\r\n/);
+    expect(httpServer.listening).toBe(false);
+    expect(close).toHaveBeenCalledWith({ closeCaches: true });
+  });
+
+  it('keeps serving during the delay', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+    const { port } = httpServer.address() as AddressInfo;
+
+    const stopping = server.shutdown({ delayMs: 300, graceMs: 1000 });
+    const during = await get(port, '/healthz', new http.Agent());
+    await stopping;
+
+    expect(during.status).toBe(200);
+    expect(await get(port, '/healthz', new http.Agent())).toEqual({ error: 'ECONNREFUSED' });
+  });
+});
+
+describe('Server.close', () => {
+  afterEach(() => {
+    svcCache.clear();
+    graphileCache.clear();
+    jest.restoreAllMocks();
+  });
+
+  it('makes a concurrent close wait for the first one before it closes the caches', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+    const order: string[] = [];
+    const recorder = (server as unknown as { refusalRecorder: { stop(): Promise<void> } }).refusalRecorder;
+    const stopRecorder = recorder.stop.bind(recorder);
+    jest.spyOn(recorder, 'stop').mockImplementation(async () => {
+      await sleep(50);
+      await stopRecorder();
+      order.push('server resources released');
+    });
+    const closeCaches = jest.spyOn(Server, 'closeCaches').mockImplementation(async () => {
+      order.push('caches closed');
+    });
+
+    await Promise.all([server.close(), server.close({ closeCaches: true })]);
+
+    expect(order).toEqual(['server resources released', 'caches closed']);
+    expect(closeCaches).toHaveBeenCalledTimes(1);
+    expect(httpServer.listening).toBe(false);
+  });
+
+  it('waits for a drain in progress before it closes the caches', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+    const { port } = httpServer.address() as AddressInfo;
+    // A request still arriving keeps its connection busy, so the drain runs
+    // until its grace period ends.
+    const socket = net.connect(port, '127.0.0.1');
+    socket.on('error', () => {
+      // destroyed by the drain
+    });
+    await once(socket, 'connect');
+    socket.write('GET /healthz HTTP/1.1\r\nHost: localhost\r\n');
+    const requestDrain = (server as unknown as { requestDrain: { drain(graceMs: number): Promise<unknown> } })
+      .requestDrain;
+    const order: string[] = [];
+    const draining = requestDrain.drain(300).then(() => order.push('drained'));
+    jest.spyOn(Server, 'closeCaches').mockImplementation(async () => {
+      order.push('caches closed');
+    });
+
+    await server.close({ closeCaches: true });
+    await draining;
+
+    expect(order).toEqual(['drained', 'caches closed']);
+    socket.destroy();
+  });
+
+  it('finishes releasing the server and closes the caches when a step fails, then rethrows', async () => {
+    const server = new Server({
+      pg: { database: 'shutdown_test' },
+      server: { host: '127.0.0.1', port: 0 }
+    });
+    const httpServer = server.listen();
+    await once(httpServer, 'listening');
+    const recorder = (server as unknown as { refusalRecorder: { stop(): Promise<void> } }).refusalRecorder;
+    jest.spyOn(recorder, 'stop').mockRejectedValue(new Error('recorder stop failed'));
+    const listeningWhenCachesClosed: boolean[] = [];
+    const closeCaches = jest.spyOn(Server, 'closeCaches').mockImplementation(async () => {
+      listeningWhenCachesClosed.push(httpServer.listening);
+    });
+
+    await expect(server.close({ closeCaches: true })).rejects.toThrow('recorder stop failed');
+    await expect(server.close({ closeCaches: true })).rejects.toThrow('recorder stop failed');
+
+    // The listener closed despite the failed step, before the caches.
+    expect(listeningWhenCachesClosed).toEqual([false, false]);
+    expect(closeCaches).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('stopOnSignals', () => {
+  let signals: EventEmitter;
+  let exit: jest.Mock;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.mocked(disableCloseOnSignal).mockClear();
+    signals = new EventEmitter();
+    exit = jest.fn();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const pending = (): Promise<void> => new Promise<void>(() => {
+    // never settles
+  });
+
+  it('uses the server.shutdown defaults and 5 s for cleanup', () => {
+    const shutdown = jest.fn(pending);
+    stopOnSignals({ shutdown }, { signals, exit });
+
+    signals.emit('SIGTERM');
+    expect(shutdown).toHaveBeenCalledWith({ delayMs: 5000, graceMs: 15000 });
+    jest.advanceTimersByTime(5000 + 15000 + 5000 - 1);
+    expect(exit).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('applies configured timings', () => {
+    const shutdown = jest.fn(pending);
+    stopOnSignals({ shutdown }, { timings: { delayMs: 0, graceMs: 2000 }, signals, exit });
+
+    signals.emit('SIGTERM');
+
+    expect(shutdown).toHaveBeenCalledWith({ delayMs: 0, graceMs: 2000 });
+  });
+
+  it('rejects timings it could not honour before any signal arrives', () => {
+    expect(() =>
+      stopOnSignals({ shutdown: pending }, { timings: { delayMs: 0, graceMs: 2_147_483_647 }, signals, exit })
+    ).toThrow('server.shutdown.delayMs + server.shutdown.graceMs + 5000 ms of cleanup must be at most 2147483647 ms');
+    expect(signals.listenerCount('SIGTERM')).toBe(0);
+  });
+
+  it('takes over pg-cache\'s SIGTERM handling when it installs on the process', () => {
+    const before = process.listenerCount('SIGTERM');
+    const remove = stopOnSignals({ shutdown: pending }, { exit });
+    try {
+      expect(disableCloseOnSignal).toHaveBeenCalledTimes(1);
+      expect(process.listenerCount('SIGTERM')).toBe(before + 1);
+    } finally {
+      remove();
+    }
+    expect(process.listenerCount('SIGTERM')).toBe(before);
+  });
+
+  it('leaves pg-cache alone with another signal source', () => {
+    stopOnSignals({ shutdown: pending }, { signals, exit });
+
+    expect(disableCloseOnSignal).not.toHaveBeenCalled();
+  });
+});

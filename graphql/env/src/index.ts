@@ -3,4 +3,5 @@ export { normalizeGraphileBuildLimits } from './build-limits';
 export { getGraphQLEnvVars } from './env';
 export { normalizeGrafastCacheLimits } from './grafast-cache-limits';
 export { getConstructiveEnvOptions,getEnvOptions } from './merge';
+export { normalizeServerShutdown } from './server-shutdown';
 export type { DevSmsOptions, SmsOptions } from '@constructive-io/graphql-types';

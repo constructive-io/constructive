@@ -114,7 +114,7 @@ jobs:
           - batch: packages-services
             packages: 'packages/postmaster packages/smtppostmaster packages/csv-to-pg packages/cli packages/perf-harness postgres/pgsql-client postgres/pg-ast'
           - batch: graphql
-            packages: 'graphql/query graphql/codegen'
+            packages: 'graphql/query graphql/codegen graphql/explorer'
           - batch: graphile-unit
             packages: 'graphile/graphile-plugin-utils graphile/graphile-realtime-subscriptions graphile/graphile-sql-expression-validator graphile/graphile-storage-registry'
           - batch: agentic

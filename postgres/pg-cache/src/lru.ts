@@ -193,12 +193,28 @@ export const close = async (verbose = false): Promise<void> => {
   return closePromise.promise;
 };
 
-SYS_EVENTS.forEach(event => {
-  process.on(event, () => {
+const signalListeners = SYS_EVENTS.map(event => {
+  const listener = () => {
     log.info(`Received ${event}`);
     close();
-  });
+  };
+  process.on(event, listener);
+  return { event, listener };
 });
+
+/**
+ * Stop closing every pool when the process receives SIGTERM.
+ *
+ * Without other handling, pg-cache ends all pools on SIGTERM. A server that
+ * is still answering requests must not lose its pools that way: it calls this
+ * once at startup, drains its requests on SIGTERM, and then closes the pools
+ * itself with `close()` / `teardownPgPools()`. Repeated calls do nothing.
+ */
+export const disableCloseOnSignal = (): void => {
+  for (const { event, listener } of signalListeners.splice(0)) {
+    process.removeListener(event, listener);
+  }
+};
 
 export const teardownPgPools = async (verbose = false): Promise<void> => {
   return close(verbose);

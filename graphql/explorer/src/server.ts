@@ -1,12 +1,19 @@
-import { getEnvOptions } from '@constructive-io/graphql-env';
+import { getEnvOptions, normalizeServerShutdown } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
+import { SERVER_SHUTDOWN_CLEANUP_MS, serverShutdownDefaults } from '@constructive-io/graphql-types';
 import { middleware as parseDomains } from '@constructive-io/url-domains';
-import { cors, healthz, poweredBy } from '@pgpmjs/server-utils';
+import { cors, healthz, poweredBy, RequestDrain, stopOnSignals } from '@pgpmjs/server-utils';
 import express, { Express, NextFunction, Request, Response } from 'express';
-import { cacheGraphileInstance, createGraphileInstance, graphileCache, GraphileCacheEntry } from 'graphile-cache';
+import {
+  cacheGraphileInstance,
+  closeAllCaches,
+  createGraphileInstance,
+  graphileCache,
+  GraphileCacheEntry
+} from 'graphile-cache';
 import type { GraphileConfig } from 'graphile-config';
 import { makePgService } from 'graphile-settings';
-import { getPgPool } from 'pg-cache';
+import { disableCloseOnSignal, getPgPool } from 'pg-cache';
 import { getPgEnvOptions } from 'pg-env';
 
 import { printDatabases, printSchemas } from './render';
@@ -14,6 +21,7 @@ import { getGraphilePreset } from './settings';
 
 export const GraphQLExplorer = (rawOpts: ConstructiveOptions = {}): Express => {
   const opts = getEnvOptions(rawOpts);
+  const timings = { ...serverShutdownDefaults, ...normalizeServerShutdown(opts.server?.shutdown) };
 
   const { pg, server } = opts;
 
@@ -183,9 +191,26 @@ export const GraphQLExplorer = (rawOpts: ConstructiveOptions = {}): Express => {
     return next();
   });
 
-  app.listen(server.port, server.host, () => {
+  const httpServer = app.listen(server.port, server.host, () => {
     console.log(`app listening at http://${server.host}:${server.port}`);
   });
+
+  // Same shutdown as the GraphQL server (they share a pod in deployments):
+  // keep serving through the delay, drain, then close the Graphile instances
+  // and pools and exit. pg-cache would otherwise end the pools on SIGTERM
+  // while the explorer keeps running until it is killed.
+  const requestDrain = new RequestDrain(httpServer);
+  disableCloseOnSignal();
+  stopOnSignals(
+    {
+      shutdown: async ({ delayMs, graceMs }) => {
+        if (delayMs > 0) await new Promise<void>(resolve => setTimeout(resolve, delayMs));
+        await requestDrain.drain(graceMs);
+        await closeAllCaches();
+      }
+    },
+    { timings, cleanupMs: SERVER_SHUTDOWN_CLEANUP_MS }
+  );
 
   return app;
 };
