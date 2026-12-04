@@ -45,6 +45,9 @@ describe('endpointEnvironment and endpointsFile', () => {
   it.each([
     ['http://api.localhost/graphql', 'local'],
     ['http://api.localhost:3000/graphql', 'local'],
+    ['http://127.0.0.1:4000/graphql', 'local'],
+    ['https://api.launchql.dev/graphql', 'prod'],
+    ['https://api.staging.launchql.dev/graphql', 'staging.launchql.dev'],
     ['https://api.constructive.io/graphql', 'constructive.io'],
     ['https://api.staging.constructive.io/graphql', 'staging.constructive.io'],
   ])('%s is the environment %s', (endpoint, environment) => {

@@ -20,16 +20,18 @@ export type EndpointContext = {
 
 /**
  * The environment an endpoints file is named for. A host that knows its deployment names it (`local`, `staging`,
- * `prod`); the fallback reads the host of the api endpoint — `local` on this machine, else the host without its
- * first label (api.example.com is "example.com") — which serves custom backends and the CLI, where no deployment
- * name is ever configured.
+ * `prod`); the default mapping reads the host of the api endpoint: `local` on this machine (localhost or any
+ * loopback), `prod` on the production backend (api.launchql.dev), else the host without its first label
+ * (api.example.com is "example.com") — which serves custom backends and the CLI, where no deployment name is ever
+ * configured.
  */
 export function endpointEnvironment(apiEndpoint: string, hostEnvironment?: string): string {
   if (hostEnvironment) return hostEnvironment;
   const { hostname } = new URL(apiEndpoint);
   const labels = hostname.split('.');
   if (labels[labels.length - 1] === 'localhost' || /^127(\.\d{1,3}){3}$/.test(hostname) || hostname === '[::1]') return 'local';
-  return (labels.length > 1 ? labels.slice(1) : labels).join('.').toLowerCase();
+  const fallback = (labels.length > 1 ? labels.slice(1) : labels).join('.').toLowerCase();
+  return fallback === 'launchql.dev' ? 'prod' : fallback;
 }
 
 /** Where the endpoints of an environment go, relative to the app. */
