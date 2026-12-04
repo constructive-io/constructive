@@ -6,6 +6,7 @@ import {
   type BackendContext,
   backendFromEndpoints,
   checkBackendName,
+  checkStoredBackendName,
   type ConfigStore,
   ContextInUseError,
   ContextNameError,
@@ -300,8 +301,15 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
   examples: [{ command: `${CLI_NAME} context remove example.com` }],
   async run(input, ctx) {
     personOnly(ctx, 'context remove');
-    const name = checkedName(input.name, '--name');
     const store = openCliStore(ctx.env);
+    let name: string;
+    try {
+      // A legacy `app_` backend record keeps its name here, so removing it signs it out and revokes its key first.
+      name = checkStoredBackendName(store, input.name);
+    } catch (error) {
+      if (!(error instanceof ContextNameError)) throw error;
+      throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--name' } });
+    }
     if (!store.loadContext(name)) throw unknownContext(store, name, ctx);
     const agents = listAgents({ store, context: name }).map((agent) => agent.name);
     if (agents.length) throw agentsInContext(name, agents, ctx);
@@ -355,7 +363,7 @@ const contextExport: ImmediateCommand<typeof ContextExportInput, ContextExportDa
       hint: `Bind the directory again with "${CLI_NAME} db use ${database.name}".`
     });
 
-    let environment = input.env;
+    let environment = input.env?.toLowerCase();
     if (environment !== undefined) {
       if (!stored.includes(environment)) {
         throw new CliError<CliCode>({

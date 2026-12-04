@@ -97,6 +97,16 @@ describe('context export', () => {
     expect(JSON.parse(fs.readFileSync(exportedPath('prod'), 'utf8')).endpoint).toBe('https://api-shop.example.com/graphql');
   });
 
+  it('matches an upper-case --env to the lower-case name the store uses', async () => {
+    writeAppContext('qa');
+
+    const result = await run(['context', 'export', '--env', 'QA']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data).toEqual({ environment: 'qa', context: 'app_shop.qa', file: 'packages/app/.constructive/endpoints/qa.json' });
+    expect(JSON.parse(fs.readFileSync(exportedPath('qa'), 'utf8')).name).toBe('qa');
+  });
+
   it('names the stored environments when --env names a missing one', async () => {
     writeAppContext('local');
 
