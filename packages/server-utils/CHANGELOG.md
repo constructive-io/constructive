@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.31.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/server-utils@3.31.3...@pgpmjs/server-utils@3.31.4) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-explorer,pg-cache:** drain requests on SIGTERM before closing the pools ([#2123](https://github.com/constructive-io/constructive/issues/2123)) ([fdc9451](https://github.com/constructive-io/constructive/commit/fdc945155dfd03641dbf241c7d36b509a5cc6f0d)), closes [constructive-io/constructive-planning#1693](https://github.com/constructive-io/constructive-planning/issues/1693)
+
 ## [3.31.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/server-utils@3.31.2...@pgpmjs/server-utils@3.31.3) (2026-12-03)
 
 **Note:** Version bump only for package @pgpmjs/server-utils

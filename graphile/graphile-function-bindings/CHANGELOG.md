@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.20.5](https://github.com/constructive-io/constructive/compare/graphile-function-bindings@1.20.4...graphile-function-bindings@1.20.5) (2026-12-04)
+
+### Bug Fixes
+
+- stamp the api channel on API-bound function invocations ([#2134](https://github.com/constructive-io/constructive/issues/2134)) ([33c34c0](https://github.com/constructive-io/constructive/commit/33c34c025b6d29f4d8ef6f4e53c504ba5c706743))
+
 ## [1.20.4](https://github.com/constructive-io/constructive/compare/graphile-function-bindings@1.20.3...graphile-function-bindings@1.20.4) (2026-12-03)
 
 **Note:** Version bump only for package graphile-function-bindings

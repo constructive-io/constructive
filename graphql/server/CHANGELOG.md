@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.37.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.5...@constructive-io/graphql-server@5.37.6) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,express-context:** keep read_only credentials from writing ([#2130](https://github.com/constructive-io/constructive/issues/2130)) ([e913347](https://github.com/constructive-io/constructive/commit/e913347a2f1ae904e4369585edfb4cd8273cd338))
+- **graphql-server,graphql-explorer,pg-cache:** drain requests on SIGTERM before closing the pools ([#2123](https://github.com/constructive-io/constructive/issues/2123)) ([fdc9451](https://github.com/constructive-io/constructive/commit/fdc945155dfd03641dbf241c7d36b509a5cc6f0d)), closes [constructive-io/constructive-planning#1693](https://github.com/constructive-io/constructive-planning/issues/1693)
+- stamp the api channel on API-bound function invocations ([#2134](https://github.com/constructive-io/constructive/issues/2134)) ([33c34c0](https://github.com/constructive-io/constructive/commit/33c34c025b6d29f4d8ef6f4e53c504ba5c706743))
+
 ## [5.37.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.4...@constructive-io/graphql-server@5.37.5) (2026-12-03)
 
 ### Bug Fixes

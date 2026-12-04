@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.22.5](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.4...graphile-search@2.22.5) (2026-12-04)
+
+**Note:** Version bump only for package graphile-search
+
 ## [2.22.4](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.3...graphile-search@2.22.4) (2026-12-03)
 
 **Note:** Version bump only for package graphile-search
