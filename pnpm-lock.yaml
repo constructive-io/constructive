@@ -1834,6 +1834,9 @@ importers:
       jest:
         specifier: ^30.4.2
         version: 30.4.2(@types/node@22.19.11)(ts-node@10.9.2(@types/node@22.19.11)(typescript@6.0.3))
+      nested-obj:
+        specifier: ^0.2.3
+        version: 0.2.3
       react:
         specifier: ^19.2.8
         version: 19.2.8
