@@ -118,11 +118,14 @@ export async function readAppEndpoints(
 
   if (store) {
     if (!boundName) {
+      const boundId = project.value?.database?.id;
       return {
         kind: 'failed',
         failure: {
           code: 'not-bound',
-          message: 'This directory is not bound to a database.',
+          message: boundId
+            ? 'This directory is bound to a database without a name. Bind the database again.'
+            : 'This directory is not bound to a database.',
           hint: endpointMissingHint,
         },
       };

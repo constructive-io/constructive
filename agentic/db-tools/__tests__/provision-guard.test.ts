@@ -619,6 +619,26 @@ describe('the endpoints file of a binding', () => {
     expect(readFileSync(endpointsPath(), 'utf8')).toBe(first);
   });
 
+  it('keeps the binding and fails the call when the app context target shape is invalid', async () => {
+    const store = {
+      save: () => {
+        throw new Error('The app context contexts/app_myapp.local.json is not valid: targets has no auth target.');
+      },
+      load: (): null => null,
+      environments: (): string[] => [],
+    };
+    useHost({ endpointStore: () => store as never });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.message).toContain('Bound myapp, but could not store its app context:');
+    expect(result.details.message).toContain('targets has no auth target');
+    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
   it('keeps the binding and fails the call when the app context cannot be stored', async () => {
     const memory = memoryEndpointStore();
     memory.contexts.set('app_myapp.local', { name: 'app_myapp.local' });

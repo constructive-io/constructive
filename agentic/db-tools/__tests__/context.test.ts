@@ -540,6 +540,24 @@ describe('the shared app-context store as the data-plane source', () => {
     expect(resolved.context?.dataEndpoint).toBe(endpoint);
   });
 
+  it('asks to bind again when a bound database has no name and the probe gives none', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
+    mockProbe.mockResolvedValue({ status: 'found', databaseId: 'd0000000-0000-4000-8000-000000000001', ownerId: 'u1', hash: 'h1' });
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointStore: () => ({ save: () => {}, load: () => null, environments: () => [] }),
+    });
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({
+      code: 'not-bound',
+      message: 'This directory is bound to a database without a name. Bind the database again.',
+    });
+  });
+
   it('fails the resolution instead of throwing when the endpoint store hook throws', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
     configureHost({
