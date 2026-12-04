@@ -41,11 +41,35 @@ describe('generated CLI utils', () => {
           '--limit',
           '10',
           '--input.amount=0.10',
+          '--year',
+          '2e3',
+          '--pad',
+          '007',
+          '--price=1234567890.1234567',
           '--name',
           'x',
           '--no-tty',
         ]),
-      ).toEqual(['max', 'input.amount']);
+      ).toEqual(['max', 'price']);
+    });
+  });
+
+  describe('other flags', () => {
+    it('drops an empty nested flag instead of sending an empty string', () => {
+      const out = coerceNestedAnswers(
+        { input: { defaults: '', reason: 'x' } },
+        { 'input.defaults': 'json' },
+      );
+      expect(out).toEqual({ input: { reason: 'x' } });
+    });
+
+    it('reads booleans case-insensitively and rejects anything else', () => {
+      expect(
+        coerceAnswers({ a: 'TRUE', b: 'no', c: true }, { a: 'boolean', b: 'boolean', c: 'boolean' }),
+      ).toEqual({ a: true, b: false, c: true });
+      expect(() => coerceAnswers({ a: 'maybe' }, { a: 'boolean' })).toThrow(
+        '--a must be true or false',
+      );
     });
   });
 

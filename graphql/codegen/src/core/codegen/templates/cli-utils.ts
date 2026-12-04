@@ -52,8 +52,12 @@ export function coerceAnswers(
     switch (fieldType) {
       case 'boolean':
         if (typeof value === 'boolean') break;
-        result[key] =
-          strValue === 'true' || strValue === '1' || strValue === 'yes';
+        {
+          const lowered = strValue.toLowerCase();
+          if (['true', '1', 'yes'].includes(lowered)) result[key] = true;
+          else if (['false', '0', 'no'].includes(lowered)) result[key] = false;
+          else throw new Error(`--${key} must be true or false`);
+        }
         break;
       case 'int':
         if (typeof value === 'number') break;
@@ -127,7 +131,14 @@ export function coerceNestedAnswers(
     const value = objectPath.get(answers, path);
     if (value === undefined || value === null) continue;
     const coerced = coerceAnswers({ [path]: value }, { [path]: fieldType })[path];
-    objectPath.set(answers, path, coerced);
+    if (coerced === undefined) {
+      // an empty flag (`--input.x=`) means "not provided": drop it
+      const parts = path.split('.');
+      const parent = parts.length > 1 ? objectPath.get(answers, parts.slice(0, -1).join('.')) : answers;
+      delete (parent as Record<string, unknown>)[parts[parts.length - 1]];
+    } else {
+      objectPath.set(answers, path, coerced);
+    }
   }
   return answers;
 }
@@ -148,8 +159,21 @@ export function ensureOk<T>(result: T): T {
 }
 
 /**
- * Names of flags whose value minimist would change by parsing it as a number
- * (integers past Number.MAX_SAFE_INTEGER, long decimals, leading zeros).
+ * True when a plain decimal number cannot be held exactly by a JS number:
+ * an integer past Number.MAX_SAFE_INTEGER or more than 15 significant digits.
+ * Values a JS number holds exactly ('10', '0.30', '1e2') are not lossy.
+ */
+function isLossyNumber(value: string): boolean {
+  const match = /^[-+]?(\d+)(?:\.(\d*))?$/.exec(value);
+  if (!match) return false;
+  const fraction = (match[2] ?? '').replace(/0+$/, '');
+  if (fraction === '') return !Number.isSafeInteger(Number(match[1]));
+  return (match[1] + fraction).replace(/^0+/, '').length > 15;
+}
+
+/**
+ * Names of flags whose value minimist would round by parsing it as a number
+ * (integers past Number.MAX_SAFE_INTEGER, decimals too long for a double).
  * Pass the result as minimist's `string` option so the exact text survives;
  * each command then coerces it by its own field schema.
  */
@@ -163,9 +187,7 @@ export function lossyNumericFlags(args: string[]): string[] {
     const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
     const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1);
     if (!name || value === undefined) continue;
-    if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(value) && String(Number(value)) !== value) {
-      flags.add(name);
-    }
+    if (isLossyNumber(value)) flags.add(name);
   }
   return [...flags];
 }
