@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS compute_public.function_invocations (
   api_binding_id uuid REFERENCES compute_public.function_api_bindings (id),
   task_identifier text NOT NULL,
   payload jsonb,
+  channel text NOT NULL CHECK (channel IN ('api', 'graph', 'cron', 'sync', 'page', 'webhook', 'trigger', 'worker')),
   status text NOT NULL DEFAULT 'pending',
   result jsonb,
   error jsonb,

@@ -135,6 +135,7 @@ async function handleInvoke(req: Request, res: Response): Promise<void> {
       task_identifier: binding.task_identifier,
       function_definition_id: binding.function_definition_id,
       api_binding_id: binding.id,
+      channel: 'api',
       status: 'pending',
       payload: JSON.stringify(payload),
     };
