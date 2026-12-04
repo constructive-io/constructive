@@ -115,21 +115,21 @@ export async function readAppEndpoints(
   const project = await readProjectFile(cwd);
   if (project.kind === 'failed') return { kind: 'failed', failure: project.failure };
   const boundName = project.value?.database?.name ?? fallbackDatabaseName;
+  if (!boundName) {
+    const boundId = project.value?.database?.id;
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'not-bound',
+        message: boundId
+          ? 'This directory is bound to a database without a name. Bind the database again.'
+          : 'This directory is not bound to a database.',
+        hint: endpointMissingHint,
+      },
+    };
+  }
 
   if (store) {
-    if (!boundName) {
-      const boundId = project.value?.database?.id;
-      return {
-        kind: 'failed',
-        failure: {
-          code: 'not-bound',
-          message: boundId
-            ? 'This directory is bound to a database without a name. Bind the database again.'
-            : 'This directory is not bound to a database.',
-          hint: endpointMissingHint,
-        },
-      };
-    }
     let stored: ReturnType<HostEndpointStore['load']>;
     try {
       stored = store.load(boundName, environment);
@@ -188,6 +188,6 @@ export async function readAppEndpoints(
 export async function exportAppEndpoints(cwd: string, databaseName: string, environment: string, store: HostEndpointStore): Promise<string> {
   const stored = store.load(databaseName, environment);
   if (!stored) throw new Error(`No app context is stored for ${databaseName} in ${environment}.`);
-  await writeEndpointContextAtomic(path.join(cwd, 'packages', 'app'), stored.context);
+  await writeEndpointContextAtomic(path.join(cwd, 'packages', 'app'), stored.context, cwd);
   return path.join('packages', 'app', endpointsFile(environment));
 }

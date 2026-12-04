@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost } from '../src/host';
-import { derivePlaneEndpoints, endpointEnvironment, endpointsFile } from '../src/run-codegen/endpoints';
+import { derivePlaneEndpoints, endpointContext, endpointEnvironment, endpointsFile, writeEndpointContextAtomic } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
-import { writeBinding } from './fake-backend';
+import { DATABASE_ID, writeBinding } from './fake-backend';
 
 describe('derivePlaneEndpoints', () => {
   it('swaps the first host label for the per-database vhost of each plane, with no request', () => {
@@ -39,6 +39,14 @@ describe('derivePlaneEndpoints', () => {
   it('throws when the api endpoint is not a URL', () => {
     expect(() => derivePlaneEndpoints('not a url', 'myapp')).toThrow();
   });
+
+  it('refuses a host that takes no per-database vhost instead of returning the control endpoint as a plane', () => {
+    expect(() => derivePlaneEndpoints('http://127.0.0.1:3000/graphql', 'myapp')).toThrow(/takes no per-database vhost/);
+  });
+
+  it('keeps a control endpoint that already carries the database vhost', () => {
+    expect(derivePlaneEndpoints('http://api-myapp.localhost/graphql', 'myapp').app.endpoint).toBe('http://api-myapp.localhost/graphql');
+  });
 });
 
 describe('endpointEnvironment and endpointsFile', () => {
@@ -59,6 +67,45 @@ describe('endpointEnvironment and endpointsFile', () => {
     expect(endpointEnvironment('http://api.localhost/graphql', 'local')).toBe('local');
     expect(endpointEnvironment('https://api.constructive.io/graphql', 'prod')).toBe('prod');
     expect(endpointEnvironment('http://api.localhost/graphql', 'staging')).toBe('staging');
+  });
+
+  it('lower-cases a host-supplied name, the form the store and the endpoints file use', () => {
+    expect(endpointEnvironment('http://api.localhost/graphql', 'QA')).toBe('qa');
+    expect(endpointEnvironment('https://api.constructive.io/graphql', 'Prod')).toBe('prod');
+  });
+});
+
+describe('writeEndpointContextAtomic', () => {
+  const context = endpointContext('local', 'myapp', derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+
+  it('refuses to write through a link that leaves the project', async () => {
+    const cwd = mkdtempSync(path.join(os.tmpdir(), 'db-tools-endpoints-write-'));
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'db-tools-endpoints-outside-'));
+    try {
+      mkdirSync(path.join(cwd, 'packages', 'app'), { recursive: true });
+      symlinkSync(outside, path.join(cwd, 'packages', 'app', '.constructive'));
+
+      await expect(writeEndpointContextAtomic(path.join(cwd, 'packages', 'app'), context, cwd)).rejects.toThrow(/links outside the project/);
+      expect(existsSync(path.join(outside, 'endpoints', 'local.json'))).toBe(false);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses to write when packages/app itself links out of the project', async () => {
+    const cwd = mkdtempSync(path.join(os.tmpdir(), 'db-tools-endpoints-write-'));
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'db-tools-endpoints-outside-'));
+    try {
+      mkdirSync(path.join(cwd, 'packages'), { recursive: true });
+      symlinkSync(outside, path.join(cwd, 'packages', 'app'));
+
+      await expect(writeEndpointContextAtomic(path.join(cwd, 'packages', 'app'), context, cwd)).rejects.toThrow(/links outside the project/);
+      expect(existsSync(path.join(outside, '.constructive', 'endpoints', 'local.json'))).toBe(false);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
 
@@ -88,6 +135,7 @@ describe('get_endpoints', () => {
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
     });
+    writeBinding(cwd, { database: { id: DATABASE_ID, name: 'myapp' } } as never);
     writeContext();
   });
 
@@ -134,6 +182,19 @@ describe('get_endpoints', () => {
     expect(result.failure).toMatchObject({
       code: 'not-bound',
       message: 'No endpoints file for local in packages/app.',
+      hint: 'Call provision_database to bind the database again.',
+    });
+  });
+
+  it('fails not-bound for an unbound directory that still holds an endpoints file', async () => {
+    rmSync(path.join(cwd, '.constructive', 'project.json'));
+
+    const result = await getEndpointsTool.execute({}, { cwd });
+
+    expect(result.details.success).toBe(false);
+    expect(result.failure).toMatchObject({
+      code: 'not-bound',
+      message: 'This directory is not bound to a database.',
       hint: 'Call provision_database to bind the database again.',
     });
   });

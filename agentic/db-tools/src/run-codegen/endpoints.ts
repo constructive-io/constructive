@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /** One endpoint of an endpoints file: what speaks at the URL, and tags a reader filters by. */
@@ -26,7 +26,7 @@ export type EndpointContext = {
  * configured.
  */
 export function endpointEnvironment(apiEndpoint: string, hostEnvironment?: string): string {
-  if (hostEnvironment) return hostEnvironment;
+  if (hostEnvironment) return hostEnvironment.toLowerCase();
   const { hostname } = new URL(apiEndpoint);
   const labels = hostname.split('.');
   if (labels[labels.length - 1] === 'localhost' || /^127(\.\d{1,3}){3}$/.test(hostname) || hostname === '[::1]') return 'local';
@@ -48,8 +48,17 @@ export function derivePlaneEndpoints(apiEndpoint: string, databaseName: string):
   const derive = (label: string, tags: string[]): EndpointTarget => {
     const url = new URL(control.toString());
     const labels = url.hostname.split('.');
+    const first = labels[0];
     labels[0] = `${label}-${databaseName}`;
     url.hostname = labels.join('.');
+    // A host that takes no vhost (an IP literal, for one) leaves the assignment unchanged: every plane would be
+    // the control endpoint, which is not a plane. Refuse it instead of writing an app context that sends app
+    // traffic to the platform API.
+    if (url.hostname === control.hostname && labels[0] !== first) {
+      throw new Error(
+        `Cannot derive the ${label} endpoint from ${apiEndpoint}: its host takes no per-database vhost. Use a hostname such as api.example.com.`,
+      );
+    }
     // An endpoints file never carries credentials or one-off state: userinfo,
     // query and fragment of the control endpoint do not belong to any plane.
     url.username = '';
@@ -75,10 +84,47 @@ export function endpointContext(environment: string, databaseName: string, targe
   };
 }
 
-/** Write the context atomically inside the app: readers only ever see no file or the whole file. */
-export async function writeEndpointContextAtomic(appDir: string, context: EndpointContext): Promise<void> {
+/** Whether `target` is `root` or inside it, by the words of the two paths. */
+const within = (root: string, target: string): boolean => {
+  const relative = path.relative(root, target);
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+};
+
+/**
+ * The real path of `dir` with its parts that do not exist yet appended: the deepest existing ancestor is resolved,
+ * so a link on the way is followed before anything is created.
+ */
+async function resolvedDir(dir: string): Promise<string> {
+  const missing: string[] = [];
+  let at = dir;
+  for (;;) {
+    try {
+      return path.join(await realpath(at), ...missing.reverse());
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+      const parent = path.dirname(at);
+      if (parent === at) return path.join(at, ...missing.reverse());
+      missing.push(path.basename(at));
+      at = parent;
+    }
+  }
+}
+
+/**
+ * Write the context atomically inside the app: readers only ever see no file or the whole file. The write is refused
+ * when the endpoints directory resolves outside `projectRoot`, so a link cannot put the file outside the project.
+ */
+export async function writeEndpointContextAtomic(
+  appDir: string,
+  context: EndpointContext,
+  projectRoot: string = appDir,
+): Promise<void> {
   const file = path.join(appDir, endpointsFile(context.name));
-  await mkdir(path.dirname(file), { recursive: true });
+  const dir = await resolvedDir(path.dirname(file));
+  if (!within(await resolvedDir(projectRoot), dir)) {
+    throw new Error(`${endpointsFile(context.name)} was not written: its directory links outside the project.`);
+  }
+  await mkdir(dir, { recursive: true });
   const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
   try {
     await writeFile(temporary, `${JSON.stringify(context, null, 2)}\n`);

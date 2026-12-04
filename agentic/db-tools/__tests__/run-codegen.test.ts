@@ -41,8 +41,9 @@ const ENDPOINTS_CONTEXT = {
   metadata: { databaseName: 'myapp' },
 };
 
-function writeEndpoints() {
-  write(path.join(appDir, '.constructive', 'endpoints', 'local.json'), `${JSON.stringify(ENDPOINTS_CONTEXT, null, 2)}\n`);
+function writeEndpoints(databaseName = 'myapp') {
+  const context = { ...ENDPOINTS_CONTEXT, metadata: { databaseName } };
+  write(path.join(appDir, '.constructive', 'endpoints', 'local.json'), `${JSON.stringify(context, null, 2)}\n`);
 }
 
 const STUB = '// stub until codegen runs\nexport {};\n';
@@ -313,6 +314,22 @@ describe('run_codegen without an endpoints file', () => {
       hint: 'Call provision_database to bind the database again.',
     });
     expect(result.details.success).toBe(false);
+  });
+
+  it('refuses an endpoints file written for another database, before anything runs', async () => {
+    composedApp({ nodeModules: true });
+    writeEndpoints('renamed');
+    const { exec, calls } = fakeExec();
+
+    const result = await createRunCodegenTool(exec).execute({}, { cwd });
+
+    expect(calls).toEqual([]);
+    expect(result.failure).toMatchObject({
+      code: 'not-bound',
+      hint: 'Call provision_database to bind the database again.',
+    });
+    expect(result.failure?.message).toContain('is for database renamed');
+    expect(result.failure?.message).toContain('myapp');
   });
 });
 

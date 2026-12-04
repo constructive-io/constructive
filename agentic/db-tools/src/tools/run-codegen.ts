@@ -25,7 +25,7 @@ import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { backendEnvironment, getHost } from '../host';
 import { projectReady } from '../ready';
 import { normalizeSdkBarrels } from '../run-codegen/barrels';
-import { endpointEnvironments, missingEndpointsFileFailure } from '../run-codegen/endpoint-file';
+import { readAppEndpoints } from '../run-codegen/endpoint-file';
 
 
 const RunCodegenZod = strictObject('the input', {});
@@ -157,9 +157,8 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
     };
   }
   const environment = backendEnvironment(getHost(), ready.value.controlApiEndpoint);
-  if (!(await endpointEnvironments(cwd)).includes(environment)) {
-    return { kind: 'failed', failure: missingEndpointsFileFailure(environment) };
-  }
+  const endpoints = await readAppEndpoints(cwd, environment, undefined, ready.value.databaseName);
+  if (endpoints.kind === 'failed') return endpoints;
   return { kind: 'ok', value: { context: ready.value, app, preparesApp, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
 }
 
