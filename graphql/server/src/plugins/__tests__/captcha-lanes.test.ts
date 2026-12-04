@@ -153,8 +153,7 @@ const gate = async (
 ) => {
   let executed: ExecutionResult | undefined;
   const req = {
-    get: (name: string) => (name === 'x-captcha-token' ? token : undefined),
-    hostname,
+    get: (name: string) => (name === 'x-captcha-token' ? token : name === 'host' ? hostname : undefined),
     clientIp: clientIp ?? undefined,
     api: { authSettings }
   };

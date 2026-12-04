@@ -10,7 +10,7 @@ import type { GraphileConfig } from 'graphile-config';
 import type { DocumentNode, ExecutionResult, SelectionSetNode } from 'graphql';
 import { getOperationAST, GraphQLError, Kind } from 'graphql';
 
-import { logRefusal, widgetOf } from '../captcha/providers';
+import { logRefusal, routedHostOf, widgetOf } from '../captcha/providers';
 
 const log = new Logger('captcha');
 
@@ -117,7 +117,7 @@ export const createCaptchaPlugin = (settings?: CaptchaOptions): GraphileConfig.P
 
             const verdict = await verifyTurnstileToken(token, {
               secretKey: settings?.secretKey,
-              expectedHostname: req.hostname,
+              expectedHostname: routedHostOf(req),
               expectedHostnames: settings?.expectedHostnames,
               siteKey: widget.siteKey,
               remoteip: req.clientIp
