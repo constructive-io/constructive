@@ -75,6 +75,13 @@ function matches(target: NamedEndpoint, query: EndpointQuery): boolean {
  * data that lacks one fails here and not at the first request.
  */
 export function createEndpointRegistry<T extends string>(targetNames: readonly T[], context: EndpointContext<T>): EndpointRegistry<T> {
+  // Every target in the data, required or not: a truthy value that is not a non-empty endpoint string
+  // (a malformed file, a hand-edit) fails here, never as a URL the first request goes to.
+  for (const [name, target] of Object.entries(context.targets ?? {})) {
+    if (!target || typeof target !== 'object' || typeof (target as EndpointTarget).endpoint !== 'string' || (target as EndpointTarget).endpoint.length === 0) {
+      throw new EndpointRegistryError(`The endpoints of "${context.name}" have no usable ${name} target: its endpoint is not a non-empty string. Generate the endpoints file of this environment again.`);
+    }
+  }
   const missing = targetNames.filter((name) => !context.targets?.[name]?.endpoint);
   if (missing.length > 0) {
     throw new EndpointRegistryError(`The endpoints of "${context.name}" have no ${missing.join(', ')} target. Generate the endpoints file of this environment again.`);

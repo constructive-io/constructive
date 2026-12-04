@@ -82,4 +82,34 @@ describe('generated endpoints', () => {
       built.clean();
     }
   });
+
+  it('refuses a target whose endpoint is a truthy value that is not a string', () => {
+    const malformed = { ...DATA, targets: { ...DATA.targets, app: { ...DATA.targets.app, endpoint: { url: 'x' } } } };
+    const built = build(malformed, "import data from './prod.json';\nimport { defineEndpoints } from './endpoints';\nexport const endpoints = defineEndpoints(data as never);\n");
+    try {
+      expect(() => built.load()).toThrow('The endpoints of "prod" have no usable app target: its endpoint is not a non-empty string.');
+    } finally {
+      built.clean();
+    }
+  });
+
+  it('refuses a malformed target the project has no SDK for either: every target in the data is validated', () => {
+    const malformed = { ...DATA, targets: { ...DATA.targets, files: { endpoint: 42 } } };
+    const built = build(malformed, "import data from './prod.json';\nimport { defineEndpoints } from './endpoints';\nexport const endpoints = defineEndpoints(data as never);\n");
+    try {
+      expect(() => built.load()).toThrow('have no usable files target');
+    } finally {
+      built.clean();
+    }
+  });
+
+  it('refuses a target that is not an object at all', () => {
+    const malformed = { ...DATA, targets: { ...DATA.targets, auth: 'https://auth-crm.example.com/graphql' } };
+    const built = build(malformed, "import data from './prod.json';\nimport { defineEndpoints } from './endpoints';\nexport const endpoints = defineEndpoints(data as never);\n");
+    try {
+      expect(() => built.load()).toThrow('have no usable auth target');
+    } finally {
+      built.clean();
+    }
+  });
 });
