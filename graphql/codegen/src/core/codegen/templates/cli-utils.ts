@@ -16,6 +16,7 @@ export type FieldType =
   | 'string'
   | 'boolean'
   | 'int'
+  | 'bigint'
   | 'float'
   | 'json'
   | 'uuid'
@@ -68,17 +69,13 @@ export function coerceAnswers(
           result[key] = isNaN(parsed) ? undefined : parsed;
         }
         break;
+      case 'bigint':
+        // BigInt / BigFloat travel as strings: a JS number cannot hold them exactly
+        result[key] = strValue;
+        break;
       case 'json':
         if (typeof value === 'object') break;
-        if (strValue === '') {
-          result[key] = undefined;
-        } else {
-          try {
-            result[key] = JSON.parse(strValue);
-          } catch {
-            result[key] = undefined;
-          }
-        }
+        result[key] = parseJsonFlag(key, strValue);
         break;
       case 'uuid':
         // Empty UUIDs become undefined
@@ -103,6 +100,74 @@ export function coerceAnswers(
   }
 
   return result;
+}
+
+/**
+ * Parse a JSON flag value, failing loudly when it is not valid JSON so a
+ * mistyped argument is never silently dropped or sent as text.
+ */
+export function parseJsonFlag(name: string, value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new Error(`--${name} must be valid JSON`);
+  }
+}
+
+/**
+ * Coerce nested CLI answers using a schema keyed by dot-notation paths
+ * (e.g. { 'input.metadata': 'json', 'input.amount': 'bigint' }).
+ * Used by custom operation commands, whose arguments are nested input objects.
+ */
+export function coerceNestedAnswers(
+  answers: Record<string, unknown>,
+  schema: FieldSchema,
+): Record<string, unknown> {
+  for (const [path, fieldType] of Object.entries(schema)) {
+    const value = objectPath.get(answers, path);
+    if (value === undefined || value === null) continue;
+    const coerced = coerceAnswers({ [path]: value }, { [path]: fieldType })[path];
+    objectPath.set(answers, path, coerced);
+  }
+  return answers;
+}
+
+/**
+ * Throw when an ORM result reports failure, so the command exits non-zero
+ * instead of printing `ok: false` and reporting success to the shell.
+ */
+export function ensureOk<T>(result: T): T {
+  const failed = result as { ok?: boolean; errors?: { message?: string }[] } | null;
+  if (failed && typeof failed === 'object' && failed.ok === false) {
+    const messages = (failed.errors ?? [])
+      .map((e) => e?.message)
+      .filter((m): m is string => !!m);
+    throw new Error(messages.length > 0 ? messages.join('\n') : 'Request failed');
+  }
+  return result;
+}
+
+/**
+ * Names of flags whose value minimist would change by parsing it as a number
+ * (integers past Number.MAX_SAFE_INTEGER, long decimals, leading zeros).
+ * Pass the result as minimist's `string` option so the exact text survives;
+ * each command then coerces it by its own field schema.
+ */
+export function lossyNumericFlags(args: string[]): string[] {
+  const flags = new Set<string>();
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') break;
+    if (!arg.startsWith('--')) continue;
+    const eq = arg.indexOf('=');
+    const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
+    const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1);
+    if (!name || value === undefined) continue;
+    if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(value) && String(Number(value)) !== value) {
+      flags.add(name);
+    }
+  }
+  return [...flags];
 }
 
 /**
