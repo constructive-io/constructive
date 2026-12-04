@@ -100,6 +100,13 @@ from `0` to `2147483647`, and together with 5000 ms of cleanup they must not
 exceed `2147483647`. The explorer (`cnc explorer`) uses the same settings. See
 the `@constructive-io/graphql-server` README for the shutdown sequence.
 
+### WebSockets
+- `GRAPHQL_WS_CREDENTIAL_RECHECK_MS` - How often the GraphQL server checks the credentials of an open WebSocket again, once a subscription on it has authenticated (default `60000`)
+
+Maps to `server.websockets.credentialRecheckMs`. It must be an integer from
+`1000` to `2147483647`. A socket whose credentials are no longer accepted is
+closed with 4403.
+
 ### Schema Build Limits
 - `GRAPHILE_BUILD_CONCURRENCY` - Handler builds that may run at once in the process (default `2`, at least `1`)
 - `GRAPHILE_BUILD_QUEUE_MAX` - Builds that may wait for a slot (default `64`; `0` refuses at once while every slot is busy)
