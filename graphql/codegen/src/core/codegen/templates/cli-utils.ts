@@ -43,8 +43,8 @@ export function coerceAnswers(
 
     const strValue = String(value);
 
-    // Empty strings become undefined for non-string types
-    if (strValue === '' && fieldType !== 'string') {
+    // Empty (or blank) strings become undefined for non-string types
+    if (strValue.trim() === '' && fieldType !== 'string') {
       result[key] = undefined;
       continue;
     }

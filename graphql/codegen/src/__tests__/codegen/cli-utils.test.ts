@@ -83,6 +83,10 @@ describe('generated CLI utils', () => {
       expect(
         coerceAnswers({ a: '007', b: 2000, c: '0.30' }, { a: 'int', b: 'int', c: 'float' }),
       ).toEqual({ a: 7, b: 2000, c: 0.3 });
+      expect(coerceAnswers({ a: ' ', b: '  ' }, { a: 'int', b: 'float' })).toEqual({
+        a: undefined,
+        b: undefined,
+      });
       expect(() => coerceAnswers({ a: 'abc' }, { a: 'int' })).toThrow('--a must be an integer');
       expect(() => coerceAnswers({ a: '1.5' }, { a: 'int' })).toThrow('--a must be an integer');
       expect(() => coerceNestedAnswers({ input: { maxTicks: 'abc' } }, { 'input.maxTicks': 'int' })).toThrow(
