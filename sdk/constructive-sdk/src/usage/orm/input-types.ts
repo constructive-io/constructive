@@ -1842,13 +1842,13 @@ export type AppLimitCreditCodeSelect = {
   appLimitCreditCodeItemsByCreditCodeId?: {
     select: AppLimitCreditCodeItemSelect;
     first?: number;
-    filter?: AppLimitCreditCodeItemFilter;
+    where?: AppLimitCreditCodeItemFilter;
     orderBy?: AppLimitCreditCodeItemOrderBy[];
   };
   appLimitCreditRedemptionsByCreditCodeId?: {
     select: AppLimitCreditRedemptionSelect;
     first?: number;
-    filter?: AppLimitCreditRedemptionFilter;
+    where?: AppLimitCreditRedemptionFilter;
     orderBy?: AppLimitCreditRedemptionOrderBy[];
   };
 };
@@ -1894,13 +1894,13 @@ export type AppLimitDefaultSelect = {
   appLimitCreditCodeItemsByDefaultLimitId?: {
     select: AppLimitCreditCodeItemSelect;
     first?: number;
-    filter?: AppLimitCreditCodeItemFilter;
+    where?: AppLimitCreditCodeItemFilter;
     orderBy?: AppLimitCreditCodeItemOrderBy[];
   };
   appLimitCreditsByDefaultLimitId?: {
     select: AppLimitCreditSelect;
     first?: number;
-    filter?: AppLimitCreditFilter;
+    where?: AppLimitCreditFilter;
     orderBy?: AppLimitCreditOrderBy[];
   };
 };
@@ -2272,13 +2272,13 @@ export type MeterSelect = {
   creditPacks?: {
     select: CreditPackSelect;
     first?: number;
-    filter?: CreditPackFilter;
+    where?: CreditPackFilter;
     orderBy?: CreditPackOrderBy[];
   };
   meterCredits?: {
     select: MeterCreditSelect;
     first?: number;
-    filter?: MeterCreditFilter;
+    where?: MeterCreditFilter;
     orderBy?: MeterCreditOrderBy[];
   };
 };
@@ -2385,7 +2385,7 @@ export type OrgLimitDefaultSelect = {
   orgLimitCreditsByDefaultLimitId?: {
     select: OrgLimitCreditSelect;
     first?: number;
-    filter?: OrgLimitCreditFilter;
+    where?: OrgLimitCreditFilter;
     orderBy?: OrgLimitCreditOrderBy[];
   };
 };
@@ -2429,31 +2429,31 @@ export type PlanSelect = {
   planCaps?: {
     select: PlanCapSelect;
     first?: number;
-    filter?: PlanCapFilter;
+    where?: PlanCapFilter;
     orderBy?: PlanCapOrderBy[];
   };
   planLimits?: {
     select: PlanLimitSelect;
     first?: number;
-    filter?: PlanLimitFilter;
+    where?: PlanLimitFilter;
     orderBy?: PlanLimitOrderBy[];
   };
   planMeterLimits?: {
     select: PlanMeterLimitSelect;
     first?: number;
-    filter?: PlanMeterLimitFilter;
+    where?: PlanMeterLimitFilter;
     orderBy?: PlanMeterLimitOrderBy[];
   };
   planPricings?: {
     select: PlanPricingSelect;
     first?: number;
-    filter?: PlanPricingFilter;
+    where?: PlanPricingFilter;
     orderBy?: PlanPricingOrderBy[];
   };
   planSubscriptions?: {
     select: PlanSubscriptionSelect;
     first?: number;
-    filter?: PlanSubscriptionFilter;
+    where?: PlanSubscriptionFilter;
     orderBy?: PlanSubscriptionOrderBy[];
   };
 };
@@ -8880,16 +8880,54 @@ export const connectionFieldsMap = {
     appLimitCreditCodeItemsByCreditCodeId: 'AppLimitCreditCodeItem',
     appLimitCreditRedemptionsByCreditCodeId: 'AppLimitCreditRedemption',
   },
+  AppLimitCreditCodeItem: {
+    creditCode: {
+      one: 'AppLimitCreditCode',
+    },
+    defaultLimit: {
+      one: 'AppLimitDefault',
+    },
+  },
+  AppLimitCredit: {
+    defaultLimit: {
+      one: 'AppLimitDefault',
+    },
+  },
+  AppLimitCreditRedemption: {
+    creditCode: {
+      one: 'AppLimitCreditCode',
+    },
+  },
   AppLimitDefault: {
     appLimitCreditCodeItemsByDefaultLimitId: 'AppLimitCreditCodeItem',
     appLimitCreditsByDefaultLimitId: 'AppLimitCredit',
+  },
+  CreditPack: {
+    meter: {
+      one: 'Meter',
+    },
   },
   Meter: {
     creditPacks: 'CreditPack',
     meterCredits: 'MeterCredit',
   },
+  MeterCredit: {
+    meter: {
+      one: 'Meter',
+    },
+  },
+  OrgLimitCredit: {
+    defaultLimit: {
+      one: 'OrgLimitDefault',
+    },
+  },
   OrgLimitDefault: {
     orgLimitCreditsByDefaultLimitId: 'OrgLimitCredit',
+  },
+  PlanCap: {
+    plan: {
+      one: 'Plan',
+    },
   },
   Plan: {
     planCaps: 'PlanCap',
@@ -8898,7 +8936,36 @@ export const connectionFieldsMap = {
     planPricings: 'PlanPricing',
     planSubscriptions: 'PlanSubscription',
   },
-} as Record<string, Record<string, string>>;
+  PlanLimit: {
+    plan: {
+      one: 'Plan',
+    },
+  },
+  PlanMeterLimit: {
+    plan: {
+      one: 'Plan',
+    },
+  },
+  PlanPricing: {
+    plan: {
+      one: 'Plan',
+    },
+  },
+  PlanSubscription: {
+    plan: {
+      one: 'Plan',
+    },
+  },
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface GrantBillingCreditsInput {
   amount?: string;
