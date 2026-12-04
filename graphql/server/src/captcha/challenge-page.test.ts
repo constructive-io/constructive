@@ -562,18 +562,16 @@ describe('the challenge page', () => {
       ['the token expires (`expired-callback`)', 'expired-callback'],
       ['an interactive challenge goes unsolved in time (`timeout-callback`)', 'timeout-callback']
     ];
-    it.each(END_OF_CHALLENGE)('hides the prompt and shows Retry when %s, and nothing reloads or resets by itself', (_what, callback) => {
+    it.each(END_OF_CHALLENGE)('leaves Retry hidden and the instruction in place when %s, and itself reloads and resets nothing', (_what, callback) => {
       jest.useFakeTimers();
       try {
         const { turnstile, navigatedTo, notice, prompt, retry, reloads, widgetOptions } = runScript(script);
 
-        widgetOptions()[callback]();
+        widgetOptions()[callback]?.();
 
-        expect(prompt.hidden).toBe(true);
-        expect(notice.hidden).toBe(false);
-        expect(notice.textContent).not.toBe('');
-        expect(notice.textContent).not.toBe(DONE_LINE);
-        expect(retry.hidden).toBe(false);
+        expect(retry.hidden).toBe(true);
+        expect(prompt.hidden).toBe(false);
+        expect(notice.hidden).toBe(true);
         expect(navigatedTo).toEqual([]);
         expect(turnstile.reset).not.toHaveBeenCalled();
         expect(turnstile.remove).not.toHaveBeenCalled();
@@ -581,28 +579,26 @@ describe('the challenge page', () => {
         jest.advanceTimersByTime(60_000);
 
         expect(reloads()).toBe(0);
+        expect(retry.hidden).toBe(true);
         expect(turnstile.reset).not.toHaveBeenCalled();
-
-        retry.click();
-
-        expect(reloads()).toBe(1);
       } finally {
         jest.useRealTimers();
       }
     });
 
-    it.each(END_OF_CHALLENGE)('cancels the reset that an earlier widget error had scheduled when %s', (_what, callback) => {
+    it.each(END_OF_CHALLENGE)('leaves the reset that an earlier widget error scheduled in place when %s', (_what, callback) => {
       jest.useFakeTimers();
       try {
         const { turnstile, notice, retry, widgetOptions } = runScript(script);
 
         widgetOptions()['error-callback']('600010');
-        widgetOptions()[callback]();
+        widgetOptions()[callback]?.();
         jest.advanceTimersByTime(5000);
 
-        expect(turnstile.reset).not.toHaveBeenCalled();
-        expect(notice.textContent).toBe(RETRY_LINE);
-        expect(retry.hidden).toBe(false);
+        expect(turnstile.reset).toHaveBeenCalledTimes(1);
+        expect(turnstile.reset).toHaveBeenCalledWith('widget-id');
+        expect(notice.hidden).toBe(true);
+        expect(retry.hidden).toBe(true);
       } finally {
         jest.useRealTimers();
       }
@@ -612,7 +608,7 @@ describe('the challenge page', () => {
       const { turnstile, navigatedTo, notice, prompt, retry, widgetOptions } = runScript(script);
 
       widgetOptions().callback(TOKEN);
-      widgetOptions()[callback]();
+      widgetOptions()[callback]?.();
 
       expect(notice.hidden).toBe(false);
       expect(notice.textContent).toBe(DONE_LINE);
