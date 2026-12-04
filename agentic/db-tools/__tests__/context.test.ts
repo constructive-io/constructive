@@ -232,11 +232,64 @@ describe('resolveProjectContext sources', () => {
 
   it('reads the data plane from the endpoints file of the binding, never from a rewritten host', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    writeEndpointsFile(dir, 'http://api-myapp.example.com/graphql');
+    writeEndpointsFile(dir, 'http://api-myapp.localhost:3000/graphql');
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
 
-    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.example.com/graphql');
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
+  });
+
+  it('accepts any first-label sibling of a backend endpoint, with the same scheme, port and path', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    writeEndpointsFile(dir, 'http://storage-myapp.localhost:3000/graphql');
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://storage-myapp.localhost:3000/graphql');
+  });
+
+  it('accepts a configured backend endpoint exactly', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    writeEndpointsFile(dir, 'http://api.localhost:3000/graphql');
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://api.localhost:3000/graphql');
+  });
+
+  it.each([
+    ['a foreign host', 'http://api-myapp.example.com/graphql'],
+    ['a foreign host on the backend port', 'http://evil.test:3000/graphql'],
+    ['userinfo', 'http://user:secret@api-myapp.localhost:3000/graphql'],
+    ['a trailing-dot host', 'http://api-myapp.localhost.:3000/graphql'],
+    ['a non-http scheme', 'ftp://api-myapp.localhost:3000/graphql'],
+    ['a query the derivation would strip', 'http://api-myapp.localhost:3000/graphql?token=abc'],
+    ['a different port than the backend', 'http://api-myapp.localhost:9999/graphql'],
+  ])('refuses the endpoints file app target with %s, before any token use', async (_label, target) => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    writeEndpointsFile(dir, target);
+    mockProbe.mockClear();
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure?.message).toContain('is not an endpoint of this backend');
+    expect(resolved.failure?.message).toContain('Nothing was sent to it');
+    expect(resolved.failure?.hint).toBe('Call provision_database to bind the database again.');
+    // The control plane never leaves the host backend, and nothing resolves the data plane.
+    for (const call of mockProbe.mock.calls) {
+      expect(JSON.stringify(call)).not.toContain(target);
+    }
+  });
+
+  it('refuses a foreign endpoints file host on the control plane too: no context carries it', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    writeEndpointsFile(dir, 'http://evil.test/graphql');
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context).toBeNull();
+    expect(JSON.stringify(resolved.context)).not.toContain('evil.test');
   });
 
   it('reports not-bound when a cwd has no binding', async () => {

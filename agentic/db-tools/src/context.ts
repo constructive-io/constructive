@@ -6,6 +6,7 @@ import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_D
 import {
   DEFAULT_DATA_TOKEN_SKEW_MS,
   getHost,
+  type HostBackendConfig,
   type PreviewToken,
   readAccount,
   readBackendConfig,
@@ -296,7 +297,17 @@ export async function resolveProjectContext(
         };
         if (options.plane === 'data') return unresolved('not-bound', stale);
       } else {
-        dataEndpoint = endpoints.value.context.targets.app?.endpoint ?? '';
+        // The endpoints file is file-controlled input: its app target receives app bearer tokens, so it
+        // must be an endpoint of this backend — a configured one or a derivable sibling host. A foreign
+        // host fails closed here, before any token use, whatever plane resolved.
+        const target = endpoints.value.context.targets.app?.endpoint ?? '';
+        if (target && !backendEndpointTarget(target, backend)) {
+          return unresolved('failed', {
+            message: `The endpoints file ${endpoints.value.file} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
+            hint: 'Call provision_database to bind the database again.',
+          });
+        }
+        dataEndpoint = target;
       }
     }
   } else if (databaseName) {
@@ -420,6 +431,56 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
     origin: 'harvest',
   });
   return { token: preview.accessToken, userId: preview.userId, email: preview.email };
+}
+
+const isIpHost = (hostname: string): boolean => /^\d+(\.\d+){3}$/.test(hostname) || hostname.includes(':');
+
+/**
+ * Whether `host` is a first-label sibling of `baseHost` — what deriveSubdomainEndpoint can produce:
+ * one non-empty label in place of the base's first, the rest of the host unchanged. IP and apex
+ * (single-label) bases never expand: no label swap of them is a host of the same backend.
+ */
+function isSiblingHost(host: string, baseHost: string): boolean {
+  if (isIpHost(baseHost)) return false;
+  const labels = baseHost.split('.');
+  if (labels.length < 2) return false;
+  const suffix = labels.slice(1).join('.');
+  if (!host.endsWith(`.${suffix}`)) return false;
+  const first = host.slice(0, host.length - suffix.length - 1);
+  return first.length > 0 && !first.includes('.');
+}
+
+/**
+ * Whether a file-controlled endpoint URL may ever receive a token, given the host's backend config:
+ * plain http/https, no userinfo, no trailing-dot host, no query or fragment (a derivation strips them),
+ * and either a configured backend endpoint exactly or a sibling host of one with the same scheme, port
+ * and path — the shape of `graphqlTarget` in desktop. Anything else is foreign: a rewritten or tampered
+ * endpoints file must never send a bearer where the host did not put it.
+ */
+export function backendEndpointTarget(candidate: string, backend: HostBackendConfig | null | undefined): boolean {
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (url.username || url.password) return false;
+  if (url.hostname.endsWith('.')) return false;
+  if (url.search || url.hash) return false;
+  const configured = [backend?.apiEndpoint, backend?.authEndpoint, backend?.modulesEndpoint, backend?.agentEndpoint, backend?.computeEndpoint].filter((endpoint): endpoint is string => Boolean(endpoint));
+  for (const endpoint of configured) {
+    let base: URL;
+    try {
+      base = new URL(endpoint);
+    } catch {
+      continue;
+    }
+    const same = url.protocol === base.protocol && url.port === base.port && url.pathname === base.pathname;
+    if (same && url.hostname === base.hostname) return true;
+    if (same && isSiblingHost(url.hostname, base.hostname)) return true;
+  }
+  return false;
 }
 
 // Per-DB endpoints are deterministic on the provisioning subdomain (= DATABASE_NAME):
