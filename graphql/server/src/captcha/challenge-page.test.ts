@@ -49,8 +49,12 @@ const get = (path: string, host = REALM_ON) => request(listener).get(path).set('
  * the request then reaches that process. Port 1 refuses every connection, so
  * a request that tried the database would fail loudly.
  */
-const startServer = async (siteKey = SITE_KEY): Promise<void> => {
-  server = new Server({ pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' }, captcha: { siteKey } });
+const startServer = async (siteKey = SITE_KEY, trustsProxy = false): Promise<void> => {
+  server = new Server({
+    pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' },
+    ...(trustsProxy && { server: { trustProxy: true } }),
+    captcha: { siteKey }
+  });
   listener = http.createServer((server as unknown as { app: Express }).app).listen(0, '127.0.0.1');
   await once(listener, 'listening');
 };
@@ -356,6 +360,32 @@ describe('the challenge page', () => {
         expect(line).toContain(`server=sha256:${createHash('sha256').update(SITE_KEY).digest('hex').slice(0, 12)}`);
         expect(line).not.toContain(OTHER_SITE_KEY);
         expect(line).not.toContain(SITE_KEY);
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+  });
+
+  describe('on a server that trusts its proxy', () => {
+    const FORWARDED_HOST = 'other.example';
+
+    beforeEach(async () => {
+      await stopServer();
+      await startServer(SITE_KEY, true);
+      route(REALM_ON, { enableCaptcha: true, captchaSiteKey: '   ' });
+    });
+
+    it('names the host of the Host header, and not of X-Forwarded-Host, in the 404 line for a realm with a blank site key', async () => {
+      const logs = captureLogs();
+
+      try {
+        const res = await get('/captcha').set('X-Forwarded-Host', FORWARDED_HOST);
+
+        expect(res.status).toBe(404);
+        expect(logs.lines()).toEqual([expect.stringContaining('[captcha] site-key-missing:')]);
+        expect(logs.lines()[0]).toContain(`answering 404 on GET /captcha for ${REALM_ON}`);
+        expect(logs.lines()[0]).not.toContain(FORWARDED_HOST);
         expect(logs.warn).not.toHaveBeenCalled();
       } finally {
         logs.restore();
