@@ -1,3 +1,4 @@
+import { getNodeEnv } from '@pgpmjs/env';
 import { Logger } from '@pgpmjs/logger';
 import type { Pool } from 'pg';
 
@@ -109,7 +110,7 @@ const checkLogin = (pool: Pool): Promise<LoginCheck | undefined> => {
  */
 export const validateServerLogin = async (
   pool: Pool,
-  refuse = process.env.NODE_ENV === 'production'
+  refuse = getNodeEnv() === 'production'
 ): Promise<void> => {
   const login = await checkLogin(pool);
   if (!login?.reason) return;
