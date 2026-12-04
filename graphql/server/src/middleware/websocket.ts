@@ -103,14 +103,15 @@ export function forwardWebSocketUpgrade(req: Request, res: Response, instance: G
   if (!upgrade) return false;
   upgrades.delete(req);
   const { socket, head } = upgrade;
-  if (!instance.httpServer.listenerCount('upgrade')) {
-    res.status(404).end();
-    return true;
-  }
   // Retired between the cache lookup and here: the client retries and reaches
-  // the handler that replaces it.
+  // the handler that replaces it. Checked first, because releasing the handler
+  // also removes its upgrade listener.
   if (retiredEntries.has(instance)) {
     res.status(503).set('Retry-After', '1').end();
+    return true;
+  }
+  if (!instance.httpServer.listenerCount('upgrade')) {
+    res.status(404).end();
     return true;
   }
   res.detachSocket(socket as Socket);

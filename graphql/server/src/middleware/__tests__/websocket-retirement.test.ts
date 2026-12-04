@@ -97,4 +97,23 @@ describe('retiring a handler with open WebSockets', () => {
     expect(written()).toMatch(/^HTTP\/1\.1 503 /);
     expect(written()).toMatch(/\r\nRetry-After: 1\r\n/i);
   });
+
+  it('refuses with 503 even once the release removed the upgrade listener', () => {
+    const { entry, upgrades } = handler();
+    retire(entry);
+    (entry.httpServer as unknown as EventEmitter).removeListener('upgrade', upgrades);
+
+    const { written } = upgrade(entry);
+
+    expect(written()).toMatch(/^HTTP\/1\.1 503 /);
+  });
+
+  it('answers 404 for a live handler that does not accept upgrades', () => {
+    const { entry, upgrades } = handler();
+    (entry.httpServer as unknown as EventEmitter).removeListener('upgrade', upgrades);
+
+    const { written } = upgrade(entry);
+
+    expect(written()).toMatch(/^HTTP\/1\.1 404 /);
+  });
 });
