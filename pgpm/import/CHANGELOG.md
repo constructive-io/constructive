@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.12.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.12.3...@pgpmjs/import@0.12.4) (2026-12-04)
+
+**Note:** Version bump only for package @pgpmjs/import
+
 ## [0.12.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.12.2...@pgpmjs/import@0.12.3) (2026-12-03)
 
 **Note:** Version bump only for package @pgpmjs/import

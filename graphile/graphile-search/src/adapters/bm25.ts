@@ -5,7 +5,8 @@
  * BM25 relevance scoring. Wraps the same SQL logic as graphile-bm25.
  *
  * Requires the Bm25CodecPlugin to be loaded first (for index discovery).
- * The adapter reads from the bm25IndexStore populated during the gather phase.
+ * The adapter reads the BM25 indexes of the current build from
+ * `build.input.pgBm25Indexes`, which that plugin sets during the gather phase.
  *
  * Supports chunk-aware querying via @hasChunks smart tag: when the parent
  * table has chunks with a BM25 index, the adapter includes a lateral
@@ -15,7 +16,6 @@
 
 import type { SQL } from 'pg-sql2';
 
-import { bm25IndexStore as moduleBm25IndexStore } from '../codecs/bm25-codec';
 import type { FilterApplyResult,SearchableColumn, SearchAdapter } from '../types';
 import { type ChunksInfo,getChunksInfo } from './chunks';
 
@@ -48,10 +48,13 @@ export interface Bm25AdapterOptions {
   filterPrefix?: string;
 
   /**
-   * External BM25 index store. If not provided, the adapter will attempt
-   * to read from the build object's `pgBm25IndexStore`.
+   * External BM25 index store, keyed by "schemaName.tableName.columnName".
+   * If not provided, the adapter uses a non-empty `pgBm25IndexStore` set on
+   * the build object by a build hook, and otherwise the indexes that
+   * Bm25CodecPlugin found in the current build's introspection
+   * (`build.input.pgBm25Indexes`).
    */
-  bm25IndexStore?: Map<string, Bm25IndexInfo>;
+  bm25IndexStore?: ReadonlyMap<string, Bm25IndexInfo>;
 }
 
 export function createBm25Adapter(
@@ -59,14 +62,19 @@ export function createBm25Adapter(
 ): SearchAdapter {
   const { filterPrefix = 'bm25', bm25IndexStore } = options;
 
-  function getIndexStore(build: any): Map<string, Bm25IndexInfo> | undefined {
+  function getIndexStore(
+    build: any,
+    serviceName: string,
+  ): ReadonlyMap<string, Bm25IndexInfo> | undefined {
     if (bm25IndexStore) return bm25IndexStore;
-    // Try build.pgBm25IndexStore (set by standalone Bm25SearchPlugin's build hook)
-    const buildStore = build.pgBm25IndexStore as Map<string, Bm25IndexInfo> | undefined;
+    // A build hook may provide its own store; it takes precedence, as before
+    const buildStore = build.pgBm25IndexStore as ReadonlyMap<string, Bm25IndexInfo> | undefined;
     if (buildStore && buildStore.size > 0) return buildStore;
-    // Fall back to module-level store populated by Bm25CodecPlugin's gather phase
-    if (moduleBm25IndexStore && moduleBm25IndexStore.size > 0) return moduleBm25IndexStore;
-    return undefined;
+    // Indexes from this build's own introspection, set by Bm25CodecPlugin
+    const indexesByService = build.input?.pgBm25Indexes as
+      | ReadonlyMap<string, ReadonlyMap<string, Bm25IndexInfo>>
+      | undefined;
+    return indexesByService?.get(serviceName);
   }
 
   function getBm25IndexForAttribute(
@@ -74,11 +82,11 @@ export function createBm25Adapter(
     attributeName: string,
     build: any,
   ): Bm25IndexInfo | undefined {
-    const store = getIndexStore(build);
-    if (!store) return undefined;
-
     const pg = codec?.extensions?.pg;
     if (!pg) return undefined;
+
+    const store = getIndexStore(build, pg.serviceName ?? 'main');
+    if (!store) return undefined;
 
     const key = `${pg.schemaName}.${pg.name}.${attributeName}`;
     return store.get(key);

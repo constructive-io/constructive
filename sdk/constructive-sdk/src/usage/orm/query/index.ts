@@ -6,9 +6,70 @@
 import { OrmClient } from '../client';
 import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
+import type {
+  BillingAccountStatusRecord,
+  BillingUsageSyncStatusRecord,
+  BillingAccountStatusRecordSelect,
+  BillingUsageSyncStatusRecordSelect,
+} from '../input-types';
 import { connectionFieldsMap } from '../input-types';
+export interface BillingAccountStatusVariables {
+  entityId?: string;
+}
 export function createQueryOperations(client: OrmClient) {
   return {
+    billingAccountStatus: <S extends BillingAccountStatusRecordSelect>(
+      args: BillingAccountStatusVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, BillingAccountStatusRecordSelect>
+    ) =>
+      new QueryBuilder<{
+        billingAccountStatus: InferSelectResult<BillingAccountStatusRecord, S> | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'BillingAccountStatus',
+        fieldName: 'billingAccountStatus',
+        ...buildCustomDocument(
+          'query',
+          'BillingAccountStatus',
+          'billingAccountStatus',
+          options.select,
+          args,
+          [
+            {
+              name: 'entityId',
+              type: 'UUID',
+            },
+          ],
+          connectionFieldsMap,
+          'BillingAccountStatusRecord'
+        ),
+      }),
+    billingUsageSyncStatus: <S extends BillingUsageSyncStatusRecordSelect>(
+      options: {
+        select: S;
+      } & StrictSelect<S, BillingUsageSyncStatusRecordSelect>
+    ) =>
+      new QueryBuilder<{
+        billingUsageSyncStatus: InferSelectResult<BillingUsageSyncStatusRecord, S> | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'BillingUsageSyncStatus',
+        fieldName: 'billingUsageSyncStatus',
+        ...buildCustomDocument(
+          'query',
+          'BillingUsageSyncStatus',
+          'billingUsageSyncStatus',
+          options.select,
+          undefined,
+          [],
+          connectionFieldsMap,
+          'BillingUsageSyncStatusRecord'
+        ),
+      }),
     captureAppLimitDefaults: (options?: { select?: Record<string, unknown> }) =>
       new QueryBuilder<{
         captureAppLimitDefaults: unknown | null;

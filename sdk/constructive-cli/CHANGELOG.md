@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.23.6](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.23.5...@constructive-sdk/cli@1.23.6) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
 ## [1.23.5](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.23.4...@constructive-sdk/cli@1.23.5) (2026-12-03)
 
 **Note:** Version bump only for package @constructive-sdk/cli
