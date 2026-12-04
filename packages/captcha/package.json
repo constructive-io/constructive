@@ -21,7 +21,7 @@
   },
   "scripts": {
     "clean": "makage clean",
-    "prepack": "npm run build",
+    "prepack": "echo skipped",
     "build": "makage build",
     "build:dev": "makage build --dev",
     "lint": "eslint . --fix",
