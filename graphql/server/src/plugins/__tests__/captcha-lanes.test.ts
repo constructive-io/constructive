@@ -340,6 +340,24 @@ describe('the captcha gate', () => {
       }
     });
 
+    it('refuses, at error level and without calling the verifier, a request with no token when the realm has a blank key', async () => {
+      const logs = captureLogs();
+
+      try {
+        expect(await gate(withSecret, { authSettings: { enableCaptcha: true, captchaSiteKey: '' } })).toEqual({
+          codes: ['CAPTCHA_FAILED'],
+          ran: false
+        });
+        expect(outbound).toEqual([]);
+        expect(logs.error).toHaveBeenCalledTimes(1);
+        expect(String(logs.error.mock.calls[0][0])).toContain('site-key-missing');
+        expect(logs.warn).not.toHaveBeenCalled();
+        expect(logs.info).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
     it('refuses a token whose widget belongs to a site key this server does not verify for, and logs no raw key', async () => {
       const logs = captureLogs();
       const foreignKey = '0x4AAAAAAAanother-site-key';
