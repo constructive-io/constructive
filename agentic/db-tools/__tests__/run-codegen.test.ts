@@ -148,6 +148,16 @@ describe('run_codegen on a composed app', () => {
     expect(untouchedFiles()).toEqual(before);
     expect(existsSync(path.join(cwd, 'pnpm-workspace.yaml'))).toBe(false);
     expect(read(path.join(appDir, '.env.local'))).toBe(ENV_LOCAL);
+    expect(JSON.parse(read(path.join(appDir, '.constructive', 'endpoints', 'local.json')))).toEqual({
+      name: 'local',
+      endpoint: 'http://api-myapp.localhost:3000/graphql',
+      targets: {
+        app: { endpoint: 'http://api-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] },
+        auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
+        admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
+      },
+      metadata: { databaseName: 'myapp' },
+    });
     expect(result.details).toMatchObject({
       success: true,
       appKind: 'composed',

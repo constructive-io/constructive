@@ -30,6 +30,7 @@ import {
   generateSkills as generateCliSkills,
 } from './codegen/cli/docs-generator';
 import { resolveDocsConfig } from './codegen/docs-utils';
+import { generateEndpointFiles } from './codegen/endpoints';
 import {
   generateHooksAgentsDocs,
   generateHooksReadme,
@@ -877,6 +878,15 @@ export async function generateMulti(
           [],
           { pruneStaleFiles: false },
         );
+
+        if (writtenTargetNames.some((name) => configs[name]?.endpoints ?? cliOverrides?.endpoints)) {
+          await writeGeneratedFiles(
+            generateEndpointFiles(writtenTargetNames).map((file) => ({ path: file.fileName, content: file.content })),
+            outputRoot,
+            [],
+            { pruneStaleFiles: false },
+          );
+        }
 
         // Write manifest so removeStaleTargetDirs knows which dirs are generated
         fs.writeFileSync(
