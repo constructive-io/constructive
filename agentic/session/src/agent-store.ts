@@ -3,7 +3,7 @@ import { randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { checkContextName, ContextNameError, issuedForOf, storeDirs } from './account-store';
+import { checkBackendName, checkContextName, ContextNameError, issuedForOf, storeDirs } from './account-store';
 import type { BackendEndpoints } from './backend-store';
 
 /**
@@ -64,8 +64,8 @@ export function checkAgentName(name: string): string {
   return name;
 }
 
-const agentDir = (store: ConfigStore, context: string) => path.join(storeDirs(store).config, 'agents', checkContextName(context));
-const tokenDir = (store: ConfigStore, context: string) => path.join(storeDirs(store).cache, 'agents', checkContextName(context));
+const agentDir = (store: ConfigStore, context: string) => path.join(storeDirs(store).config, 'agents', checkBackendName(context));
+const tokenDir = (store: ConfigStore, context: string) => path.join(storeDirs(store).cache, 'agents', checkBackendName(context));
 
 export const agentFile = (store: ConfigStore, context: string, name: string) => path.join(agentDir(store, context), `${checkAgentName(name)}.json`);
 const tokenFile = (store: ConfigStore, context: string, name: string) => path.join(tokenDir(store, context), `${checkAgentName(name)}.json`);

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { AccountSession, clearSession, loadSession, openStore, saveSession, stashDirectories } from '../src/account-store';
+import { AccountSession, clearSession, currentContextName, loadSession, openStore, saveSession, stashDirectories } from '../src/account-store';
 import {
   addBackend,
   backendFromEndpoints,
@@ -208,5 +208,32 @@ describe('backend-store', () => {
     expect(removeBackend(s, 'example.com')).toBe(true);
     expect(listBackends(s).map((b) => b.name)).toEqual(['localhost-3000']);
     expect(removeBackend(s, 'example.com')).toBe(false);
+  });
+});
+
+
+describe('reserved app context names', () => {
+  const appContext = (s: ConfigStore) =>
+    s.createContext('app_myapp.local', {
+      endpoint: 'http://api-myapp.localhost:3000/graphql',
+      targets: {
+        app: { endpoint: 'http://api-myapp.localhost:3000/graphql' },
+        auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql' },
+        admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql' },
+        storage: { endpoint: 'http://storage-myapp.localhost:3000/graphql' }
+      }
+    });
+
+  it('keeps an app context out of backend reads, lists, selection and removal', () => {
+    const s = bareStore();
+    appContext(s);
+    s.setCurrentContext('app_myapp.local');
+
+    expect(currentContextName(s)).toBeNull();
+    expect(listBackends(s)).toEqual([]);
+    expect(() => readBackend(s, 'app_myapp.local')).toThrow('starts with "app_", which is kept for app contexts');
+    expect(() => selectBackend(s, 'app_myapp.local')).toThrow('starts with "app_", which is kept for app contexts');
+    expect(() => removeBackend(s, 'app_myapp.local')).toThrow('starts with "app_", which is kept for app contexts');
+    expect(() => addBackend(s, LOCAL, 'app_other.local')).toThrow('starts with "app_", which is kept for app contexts');
   });
 });

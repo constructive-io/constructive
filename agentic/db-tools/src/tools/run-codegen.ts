@@ -222,7 +222,7 @@ export function createRunCodegenTool(
     label: 'Run codegen',
     description:
       "Generate the typed GraphQL SDK of the project's app (packages/app) from the database: run the project's own code generator (its graphql-codegen.config.ts, or the app's codegen script), retrying transient backend connection resets, and normalize the SDK barrels. " +
-      "Where the host prepares the app, it first creates packages/app from the app template when it is missing, installs the packages; " +
+      'Where the host prepares the app, it first creates packages/app from the app template when it is missing, installs the packages; ' +
       'a composed app (packages/app/.constructive/compose.json) installs from its own lockfile only when its packages are missing. ' +
       'Where the host prepares no app, it runs the codegen of the app that is there and installs nothing, and answers app-missing, with the endpoint to generate from, when there is no app. Run after the schema changes.',
     promptSnippet: "run_codegen: regenerate the typed SDK of the project's app after schema changes. Gated.",

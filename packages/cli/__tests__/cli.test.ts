@@ -18,7 +18,7 @@ import { storeSignedIn } from '../test-utils/sessions';
 const IN_SCOPE = [
   'login', 'logout', 'whoami', 'status',
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
-  'context list', 'context add', 'context use', 'context remove',
+  'context list', 'context export', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
   'app login', 'app logout', 'records add', 'records update', 'records delete',
@@ -147,6 +147,11 @@ describe('context names and the steps built from them', () => {
     const named = await run(['status', '--context', 'a;b']);
     expect(named.code).toBe(2);
     expect(named.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--context' } });
+
+    const appContext = await run(['status', '--context', 'app_x.local']);
+    expect(appContext.code).toBe(2);
+    expect(appContext.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--context' } });
+    expect(appContext.json.error.message).toContain('starts with "app_", which is kept for app contexts');
   });
 
   /** Every file under the stash with its content, to show that a refused command changed nothing. */
@@ -835,7 +840,7 @@ describe('every change command', () => {
   };
   // The only changes with no plan. These run at once: they change the person's own sign-in or stored contexts, which
   // the person typed and a script runs as it is, or only narrow what an agent may do.
-  const AT_ONCE = ['login', 'logout', 'app login', 'app logout', 'agent revoke', 'context add', 'context use', 'context remove'];
+  const AT_ONCE = ['login', 'logout', 'app login', 'app logout', 'agent revoke', 'context export', 'context add', 'context use', 'context remove'];
   // These own their stdio or their flags, so no plan of the layer's can stand before them: codegen takes its own
   // flags, and mcp speaks MCP on stdin and stdout, where its client approves each change.
   const NO_PLAN = ['codegen', 'mcp'];

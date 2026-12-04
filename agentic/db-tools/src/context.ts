@@ -13,9 +13,9 @@ import {
   replaceCall,
   reprovisionAdvice,
 } from './host';
-import { readEndpointRegistry } from './run-codegen/endpoint-file';
-import { endpointEnvironment } from './run-codegen/endpoints';
 import { isDatabaseName, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import { readAppEndpoints } from './run-codegen/endpoint-file';
+import { endpointEnvironment } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -282,33 +282,20 @@ export async function resolveProjectContext(
   let dataEndpoint = '';
   if (typeof input === 'string') {
     const environment = endpointEnvironment(controlApiEndpoint, backend?.environment);
-    const endpoints = await readEndpointRegistry(input, environment);
+    const endpoints = await readAppEndpoints(input, environment, host.endpointStore?.());
     if (endpoints.kind === 'failed') {
       if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
     } else {
-      // A stale file targets the database the folder was bound to before; never
-      // serve its endpoints as this binding's. Binding again rewrites it.
-      const fileDatabase = endpoints.value.context.metadata?.databaseName;
-      if (fileDatabase !== databaseName) {
-        const stale = {
-          code: 'not-bound' as const,
-          message: `The endpoints file ${endpoints.value.file} is for database ${fileDatabase ?? '(none)'}, but this project is bound to ${databaseName || `database ${databaseId}`}.`,
+      // The app endpoint receives app bearer tokens, so it must be an endpoint of this backend — a configured one or
+      // a derivable sibling host. A foreign host fails closed here, before any token use, whatever plane resolved.
+      const target = endpoints.value.context.targets.app?.endpoint ?? '';
+      if (target && !backendEndpointTarget(target, backend)) {
+        return unresolved('failed', {
+          message: `The app context ${endpoints.value.file} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
           hint: 'Call provision_database to bind the database again.',
-        };
-        if (options.plane === 'data') return unresolved('not-bound', stale);
-      } else {
-        // The endpoints file is file-controlled input: its app target receives app bearer tokens, so it
-        // must be an endpoint of this backend — a configured one or a derivable sibling host. A foreign
-        // host fails closed here, before any token use, whatever plane resolved.
-        const target = endpoints.value.context.targets.app?.endpoint ?? '';
-        if (target && !backendEndpointTarget(target, backend)) {
-          return unresolved('failed', {
-            message: `The endpoints file ${endpoints.value.file} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
-            hint: 'Call provision_database to bind the database again.',
-          });
-        }
-        dataEndpoint = target;
+        });
       }
+      dataEndpoint = target;
     }
   } else if (databaseName) {
     // An injected context has no project folder and no endpoints file. Its data

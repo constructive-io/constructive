@@ -1,3 +1,4 @@
+import { isAppContextName } from '@agentic-kit/db-tools';
 import { appstash, ConfigStore, createConfigStore } from 'appstash';
 
 import type { BackendEndpoints } from './backend-store';
@@ -60,10 +61,16 @@ const CONTEXT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
 /** A context name that cannot name a file in the store's contexts directory. */
 export class ContextNameError extends Error {
-  constructor(readonly value: string) {
+  constructor(
+    readonly value: string,
+    readonly reason: 'invalid' | 'reserved' = 'invalid'
+  ) {
+    const shown = value.length > 120 ? `${value.slice(0, 120)}…` : value;
     super(
-      `"${value.length > 120 ? `${value.slice(0, 120)}…` : value}" is not a valid context name. ` +
-        'A context name has 1 to 100 characters: lower-case letters, digits, ".", "-" and "_", starting with a letter or a digit, with no "..".'
+      reason === 'reserved'
+        ? `"${shown}" starts with "app_", which is kept for app contexts, so it names no backend. Run "constructive context list" to see the backends.`
+        : `"${shown}" is not a valid context name. ` +
+            'A context name has 1 to 100 characters: lower-case letters, digits, ".", "-" and "_", starting with a letter or a digit, with no "..".'
     );
     this.name = 'ContextNameError';
   }
@@ -79,6 +86,13 @@ export const isContextName = (name: unknown): name is string => typeof name === 
 export function checkContextName(name: string): string {
   if (!isContextName(name)) throw new ContextNameError(String(name));
   return name;
+}
+
+/** A backend context name: the `app_` prefix is reserved for app endpoint contexts and names no backend. */
+export function checkBackendName(name: string): string {
+  const checked = checkContextName(name);
+  if (isAppContextName(checked)) throw new ContextNameError(checked, 'reserved');
+  return checked;
 }
 
 export interface AccountSession {
@@ -120,7 +134,7 @@ type StoredCredentials = Parameters<ConfigStore['setCredentials']>[1] & { authEn
 export function currentContextName(store: ConfigStore): string | null {
   const name = store.loadSettings().currentContext;
   // A name this package never writes, such as one another tool stored, is no context of ours: nothing is chosen.
-  if (!isContextName(name)) return null;
+  if (!isContextName(name) || isAppContextName(name)) return null;
   return store.loadContext(name) ? name : null;
 }
 
@@ -132,7 +146,7 @@ function ensureContextName(store: ConfigStore): string {
 }
 
 export function loadSession(store: ConfigStore, context?: string): AccountSession | null {
-  const contextName = context === undefined ? currentContextName(store) : checkContextName(context);
+  const contextName = context === undefined ? currentContextName(store) : checkBackendName(context);
   if (!contextName) return null;
   const creds = store.getCredentials(contextName) as StoredCredentials | null;
   if (!creds?.token || !creds.userId) return null;
@@ -168,10 +182,10 @@ export function saveSession(store: ConfigStore, session: AccountSession, context
     ...(session.issuedFor ? { issuedFor: session.issuedFor } : {}),
     ...(session.issuedFor || session.authEndpoint ? { authEndpoint: session.issuedFor?.authEndpoint ?? session.authEndpoint } : {})
   };
-  store.setCredentials(context === undefined ? ensureContextName(store) : checkContextName(context), credentials);
+  store.setCredentials(context === undefined ? ensureContextName(store) : checkBackendName(context), credentials);
 }
 
 export function clearSession(store: ConfigStore, context?: string): void {
-  const contextName = context === undefined ? currentContextName(store) : checkContextName(context);
+  const contextName = context === undefined ? currentContextName(store) : checkBackendName(context);
   if (contextName) store.removeCredentials(contextName);
 }

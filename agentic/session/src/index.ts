@@ -1,7 +1,9 @@
 export {
   type AccountSession,
+  checkBackendName,
   checkContextName,
   ContextNameError,
+  currentContextName,
   openStore,
   saveSession,
   STASH_DIR_ENV,

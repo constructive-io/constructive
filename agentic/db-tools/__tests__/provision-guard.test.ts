@@ -496,6 +496,24 @@ describe('a refused request', () => {
 describe('the endpoints file of a binding', () => {
   const endpointsPath = () => path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
   const readEndpoints = () => JSON.parse(readFileSync(endpointsPath(), 'utf8'));
+  const memoryEndpointStore = () => {
+    const contexts = new Map<string, Record<string, unknown>>();
+    return {
+      contexts,
+      store: {
+        save: (context: Record<string, unknown> & { name: string; metadata: { databaseName: string } }) => {
+          const name = `app_${context.metadata.databaseName}.${context.name}`;
+          if (contexts.has(name)) throw new Error(`Context "${name}" already exists.`);
+          contexts.set(name, { ...context, name });
+        },
+        load: (database: string, environment: string) => {
+          const context = contexts.get(`app_${database}.${environment}`);
+          return context ? { context: { ...context, name: environment }, location: `contexts/app_${database}.${environment}.json` } : null;
+        },
+        environments: (): string[] => []
+      }
+    };
+  };
 
   it('writes the four targets derived from the control endpoint when a database is provisioned', async () => {
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
@@ -546,7 +564,50 @@ describe('the endpoints file of a binding', () => {
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: false, code: 'failed' });
-    expect(result.details.message).toContain('Bound myapp, but could not write its endpoints file:');
+    expect(result.details.message).toContain('Bound myapp, but could not store its app context:');
+    expect(result.details.message).toContain('Call provision_database again.');
+    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
+  it('stores the app context before exporting a byte-equal file for a new database', async () => {
+    const memory = memoryEndpointStore();
+    useHost({ endpointStore: () => memory.store as never });
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    expect(memory.contexts.get('app_myapp.local')).toMatchObject({ name: 'app_myapp.local' });
+    const stored = memory.contexts.get('app_myapp.local')!;
+    const exported = { ...stored, name: 'local' };
+    expect(readFileSync(endpointsPath(), 'utf8')).toBe(`${JSON.stringify(exported, null, 2)}\n`);
+    expect(readEndpoints()).not.toHaveProperty('createdAt');
+    expect(readEndpoints()).not.toHaveProperty('updatedAt');
+  });
+
+  it('stores the app context when a live binding is kept', async () => {
+    const memory = memoryEndpointStore();
+    useHost({ endpointStore: () => memory.store as never });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    expect(memory.contexts.has('app_myapp.local')).toBe(true);
+    expect(readEndpoints().name).toBe('local');
+  });
+
+  it('keeps the binding and fails the call when the app context cannot be stored', async () => {
+    const memory = memoryEndpointStore();
+    memory.contexts.set('app_myapp.local', { name: 'app_myapp.local' });
+    useHost({ endpointStore: () => memory.store as never });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.message).toContain('Bound myapp, but could not store its app context:');
     expect(result.details.message).toContain('Call provision_database again.');
     expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
     expect(existsSync(endpointsPath())).toBe(false);

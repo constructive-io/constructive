@@ -1,7 +1,7 @@
 import type { HostAccount, HostBackendConfig } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
 
-import { checkContextName, currentContextName, loadSession, openStore, stashBaseDir } from './account-store';
+import { checkBackendName, currentContextName, loadSession, openStore, stashBaseDir } from './account-store';
 import { type AgentRecord, AgentRecordUnreadable, checkAgentName, readAgent } from './agent-store';
 import { BackendConfig, BackendEndpoints, backendFromEndpoints, differingPlanes, EndpointError, EndpointProblem, Plane, planeEndpoint, PLANES, readBackend } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv, STASH_DIR_ENV } from './env';
@@ -214,7 +214,7 @@ function prepare({
   env,
   store
 }: ResolveOptions & { env: ConstructiveEnv }): { store: ConfigStore; backend: Exclude<EnvBackend, InvalidOverride>; account: Exclude<EnvAccount, InvalidOverride> } | InvalidOverride {
-  if (context !== undefined) checkContextName(context);
+  if (context !== undefined) checkBackendName(context);
   let opened = store;
   if (!opened) {
     try {

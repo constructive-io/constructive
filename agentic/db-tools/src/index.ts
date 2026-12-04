@@ -93,22 +93,6 @@ export {
   probeDatabase,
   type UnreachableCause,
 } from './db-probe';
-export {
-  derivePlaneEndpoints,
-  endpointEnvironment,
-  endpointsFile,
-  type EndpointContext,
-  type EndpointTarget,
-  type EndpointTargetName,
-  type EndpointTargets,
-  writeEndpointContextAtomic,
-} from './run-codegen/endpoints';
-export {
-  endpointEnvironments,
-  type EndpointRegistryRead,
-  missingEndpointsFileFailure,
-  readEndpointRegistry,
-} from './run-codegen/endpoint-file';
 export { failureFromErrors,type FailureMeaning } from './failure';
 export { constructiveGateDeps, type ConstructiveGateResolvers } from './gate';
 export {
@@ -169,6 +153,34 @@ export {
   resolveProvisionModules,
 } from './provision-database/resolve';
 export { type RecordsDetails } from './records/rows';
+export {
+  endpointEnvironments,
+  type EndpointRegistryRead,
+  exportAppEndpoints,
+  missingEndpointsFileFailure,
+  readAppEndpoints,
+  readEndpointRegistry,
+  validateContext,
+} from './run-codegen/endpoint-file';
+export {
+  APP_CONTEXT_PREFIX,
+  appContextName,
+  type AppstashContextStore,
+  appstashEndpointStore,
+  type HostEndpointStore,
+  InvalidAppContextError,
+  isAppContextName,
+} from './run-codegen/endpoint-store';
+export {
+  derivePlaneEndpoints,
+  type EndpointContext,
+  endpointEnvironment,
+  endpointsFile,
+  type EndpointTarget,
+  type EndpointTargetName,
+  type EndpointTargets,
+  writeEndpointContextAtomic,
+} from './run-codegen/endpoints';
 export {
   accessOf,
   type ColumnDefault,

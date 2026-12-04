@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir,readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -8,7 +8,9 @@ import {
 } from '@constructive-io/graphql-codegen/endpoint-registry';
 
 import type { Result } from '../failure';
-import { type EndpointContext, endpointsFile } from './endpoints';
+import { readProjectFile } from '../project-file';
+import type { HostEndpointStore } from './endpoint-store';
+import { type EndpointContext, endpointsFile, writeEndpointContextAtomic } from './endpoints';
 
 export type EndpointRegistryRead = {
   environment: string;
@@ -35,7 +37,7 @@ function invalidEndpointsFile(file: string, reason: string) {
   };
 }
 
-function validateContext(value: unknown): string | null {
+export function validateContext(value: unknown): string | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 'the root is not an object';
   const context = value as Partial<RegistryEndpointContext<string>>;
   if (typeof context.name !== 'string' || !context.name) return 'name is not a string';
@@ -97,4 +99,78 @@ export async function readEndpointRegistry(cwd: string, environment: string): Pr
   } catch (err) {
     return { kind: 'failed', failure: invalidEndpointsFile(relative, err instanceof Error ? err.message : String(err)) };
   }
+}
+
+/**
+ * Read the app endpoints of the bound database: from the host's shared store when it has one, else from the
+ * project's endpoints file. Both paths return the same registry shape; `file` names the store location or the file.
+ */
+export async function readAppEndpoints(cwd: string, environment: string, store?: HostEndpointStore): Promise<Result<EndpointRegistryRead>> {
+  const project = await readProjectFile(cwd);
+  if (project.kind === 'failed') return { kind: 'failed', failure: project.failure };
+  const boundName = project.value?.database?.name;
+
+  if (store) {
+    if (!boundName) {
+      return {
+        kind: 'failed',
+        failure: {
+          code: 'not-bound',
+          message: 'This directory is not bound to a database.',
+          hint: endpointMissingHint,
+        },
+      };
+    }
+    let stored: ReturnType<HostEndpointStore['load']>;
+    try {
+      stored = store.load(boundName, environment);
+    } catch (err) {
+      return {
+        kind: 'failed',
+        failure: {
+          code: 'failed',
+          message: err instanceof Error ? err.message : String(err),
+        },
+      };
+    }
+    if (!stored) {
+      return {
+        kind: 'failed',
+        failure: {
+          code: 'not-bound',
+          message: `No app context is stored for ${boundName} in ${environment}.`,
+          hint: endpointMissingHint,
+        },
+      };
+    }
+    try {
+      const registry = createEndpointRegistry<string>([], stored.context as RegistryEndpointContext<string>);
+      return { kind: 'ok', value: { environment, file: stored.location, context: stored.context, registry } };
+    } catch (err) {
+      return { kind: 'failed', failure: { code: 'failed', message: err instanceof Error ? err.message : String(err) } };
+    }
+  }
+
+  const read = await readEndpointRegistry(cwd, environment);
+  if (read.kind === 'failed') return read;
+  const fileDatabase = read.value.context.metadata?.databaseName;
+  if (boundName && fileDatabase !== boundName) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'not-bound',
+        message: `The endpoints file ${read.value.file} is for database ${fileDatabase ?? '(none)'}, but this project is bound to ${boundName}.`,
+        hint: endpointMissingHint,
+      },
+    };
+  }
+  return read;
+}
+
+/** Export one stored app context as the endpoints file of the project app. */
+export async function exportAppEndpoints(cwd: string, databaseName: string, environment: string, store: HostEndpointStore): Promise<string> {
+  const stored = store.load(databaseName, environment);
+  if (!stored) throw new Error(`No app context is stored for ${databaseName} in ${environment}.`);
+  await writeEndpointContextAtomic(path.join(cwd, 'packages', 'app'), stored.context);
+  return path.join('packages', 'app', endpointsFile(environment));
 }

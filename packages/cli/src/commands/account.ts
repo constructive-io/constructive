@@ -4,7 +4,7 @@ import { alignColumns } from '@agentic-kit/harness';
 import {
   type AgentIdentity,
   type BackendConfig,
-  checkContextName,
+  checkBackendName,
   ContextInUseError,
   ContextNameError,
   contextNameFor,
@@ -180,7 +180,7 @@ function contextToFile(ctx: CommandContext): string | null {
   const named = ctx.globals.context as string | undefined;
   if (named === undefined) return null;
   try {
-    return checkContextName(named);
+    return checkBackendName(named);
   } catch (error) {
     if (!(error instanceof ContextNameError)) throw error;
     throw usageError('invalid-input', error.message, { flag: '--context' });

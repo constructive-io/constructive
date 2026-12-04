@@ -80,6 +80,14 @@ const signedIn = async (name: string) => {
 };
 
 describe('the mint-only agent credential', () => {
+
+  it('accepts an agent name that begins app_, because only backend names are reserved', async () => {
+    await create('app_helper.local');
+
+    expect(readAgent('app_helper.local').name).toBe('app_helper.local');
+    expect(listAgents({ store, context: auth.context() }).map((agent) => agent.name)).toContain('app_helper.local');
+  });
+
   it('stores no refresh token for an agent, and never asks the backend for one', async () => {
     await create('helper');
     expect(await agentSession({ store, name: 'helper', env: {} })).toMatchObject({ kind: 'signed-in' });

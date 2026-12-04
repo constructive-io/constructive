@@ -3,8 +3,7 @@ import { z } from 'zod';
 
 import { failedResult, failureText, noBackendFailure } from '../failure';
 import { getHost, readBackendConfig } from '../host';
-import { readProjectFile } from '../project-file';
-import { readEndpointRegistry } from '../run-codegen/endpoint-file';
+import { readAppEndpoints } from '../run-codegen/endpoint-file';
 import { endpointEnvironment } from '../run-codegen/endpoints';
 
 const GetEndpointsZod = strictObject('the input', {
@@ -38,8 +37,8 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
   name: 'get_endpoints',
   label: 'Get endpoints',
   description:
-    "Read the project's endpoints file for one environment and filter its tagged endpoint targets by name, kind or tag. Read-only; the file is written when the database is bound, and holds no credentials.",
-  promptSnippet: 'get_endpoints: read and filter the endpoint targets of the project app. Read-only.',
+    'Read the app context of the bound database for one environment (from the shared store, or the project\'s endpoints file on a host without one) and filter its tagged endpoint targets by name, kind or tag. Read-only; linking the database writes it, and it holds no credentials.',
+  promptSnippet: "get_endpoints: read and filter the endpoint targets of the app's app context. Read-only.",
   parameters: GetEndpointsZod,
   effect: 'read',
   async execute(params: Params, ctx) {
@@ -57,28 +56,23 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
       }
     }
 
-    const read = await readEndpointRegistry(ctx.cwd, environment);
-    if (read.kind === 'failed') return failure(read.failure);
-    // A stale file targets the database the folder was bound to before; never serve it as this binding's.
-    const project = await readProjectFile(ctx.cwd);
-    const boundName = project.kind === 'ok' ? project.value?.database?.name : undefined;
-    const fileDatabase = read.value.context.metadata?.databaseName;
-    if (boundName && fileDatabase !== boundName) {
-      return failure({
-        code: 'not-bound',
-        message: `The endpoints file ${read.value.file} is for database ${fileDatabase ?? '(none)'}, but this project is bound to ${boundName}.`,
-        hint: 'Call provision_database to bind the database again.',
-      });
+    let store;
+    try {
+      store = getHost().endpointStore?.();
+    } catch (err) {
+      return failure({ code: 'failed', message: `Could not open the app context store: ${err instanceof Error ? err.message : String(err)}` });
     }
+    const read = await readAppEndpoints(ctx.cwd, environment, store);
+    if (read.kind === 'failed') return failure(read.failure);
     const endpoints = read.value.registry
       .filter({ ...(params.name !== undefined ? { name: params.name } : {}), ...(params.kind !== undefined ? { kind: params.kind } : {}), ...(params.tags ? { tags: params.tags } : {}), ...(params.anyTags ? { anyTags: params.anyTags } : {}) })
       .map(({ name, endpoint, kind, tags }) => ({ name, endpoint, ...(kind !== undefined ? { kind } : {}), ...(tags !== undefined ? { tags } : {}) }));
 
     const text = endpoints.length
       ? alignColumns([
-          ['NAME', 'KIND', 'ENDPOINT', 'TAGS'],
-          ...endpoints.map((target) => [target.name, target.kind ?? '', target.endpoint, (target.tags ?? []).join(' ')]),
-        ]).join('\n')
+        ['NAME', 'KIND', 'ENDPOINT', 'TAGS'],
+        ...endpoints.map((target) => [target.name, target.kind ?? '', target.endpoint, (target.tags ?? []).join(' ')]),
+      ]).join('\n')
       : 'No endpoint matches this query.';
     return {
       content: [{ type: 'text', text }],

@@ -485,3 +485,31 @@ describe('the app sign-in a record tool acts as', () => {
     expect((await resolveDataToken(context)).failure).toMatchObject({ code: 'app-signed-out', hint: 'Sign in to the app with its own account.' });
   });
 });
+
+describe('the shared app-context store as the data-plane source', () => {
+  it('resolves the data endpoint when the store has the context and the project file is absent', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    const endpoint = 'http://api-myapp.localhost:3000/graphql';
+    const context = {
+      name: 'local',
+      endpoint,
+      targets: {
+        app: { endpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
+        auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
+        admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
+        storage: { endpoint: 'http://storage-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:storage'] },
+      },
+      metadata: { databaseName: 'myapp' },
+    };
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointStore: () => ({ save: () => {}, load: () => ({ context, location: 'contexts/app_myapp.local.json' }), environments: () => ['local'] }),
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context?.dataEndpoint).toBe(endpoint);
+    expect(resolved.failure).toBeUndefined();
+  });
+});

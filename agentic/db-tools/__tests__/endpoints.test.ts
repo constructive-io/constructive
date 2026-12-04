@@ -3,9 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost } from '../src/host';
-import { writeBinding } from './fake-backend';
 import { derivePlaneEndpoints, endpointEnvironment, endpointsFile } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
+import { writeBinding } from './fake-backend';
 
 describe('derivePlaneEndpoints', () => {
   it('swaps the first host label for the per-database vhost of each plane, with no request', () => {
@@ -197,5 +197,41 @@ describe('get_endpoints', () => {
 
     expect(result.details.success).toBe(true);
     expect(result.details.endpoints).toHaveLength(4);
+  });
+
+  it('serves the shared store before the project file', async () => {
+    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    const stored = JSON.parse(JSON.stringify(CONTEXT));
+    stored.endpoint = 'http://api-myapp.localhost:3999/graphql';
+    stored.targets.app.endpoint = stored.endpoint;
+    configureHost({
+      account: () => null,
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
+      endpointStore: () => ({
+        save: () => {},
+        load: () => ({ context: stored, location: 'contexts/app_myapp.local.json' }),
+        environments: () => ['local'],
+      }),
+    });
+
+    const result = await getEndpointsTool.execute({}, { cwd });
+
+    expect(result.details.success).toBe(true);
+    expect(result.details.file).toBe('contexts/app_myapp.local.json');
+    expect(result.details.endpoints?.find((target) => target.name === 'app')?.endpoint).toBe(stored.endpoint);
+  });
+
+  it('does not fall back to the project file when the shared store has no context', async () => {
+    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    configureHost({
+      account: () => null,
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
+      endpointStore: () => ({ save: () => {}, load: () => null, environments: () => [] }),
+    });
+
+    const result = await getEndpointsTool.execute({}, { cwd });
+
+    expect(result.details.success).toBe(false);
+    expect(result.failure).toMatchObject({ code: 'not-bound', message: 'No app context is stored for myapp in local.' });
   });
 });

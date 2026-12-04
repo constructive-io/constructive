@@ -32,10 +32,10 @@ import {
   recordPendingTicket,
   updateProjectFile,
 } from '../project-file';
+import { exportAppEndpoints } from '../run-codegen/endpoint-file';
 import {
   derivePlaneEndpoints,
   endpointContext,
-  endpointsFile,
   writeEndpointContextAtomic,
 } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
@@ -910,28 +910,35 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
 }
 
 /**
- * Write the app's endpoints file for the database being bound: the target map derived locally from the control api
- * endpoint, with no request — the app is decoupled from the backend. Returns why it could not be written, or null
- * when the file is in place.
+ * Store the app context of the database being bound and export the app's endpoints file from it. The target map is
+ * derived locally from the control api endpoint, with no request — the app is decoupled from the backend. Returns why
+ * the context or its export could not be written, or null when both are in place.
  */
 async function writeEndpointsFileForBinding(r: Run, databaseName: string): Promise<string | null> {
   try {
     const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
     const environment = backendEnvironment(r.host, r.apiEndpoint);
-    await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), endpointContext(environment, databaseName, targets));
+    const context = endpointContext(environment, databaseName, targets);
+    const store = r.host.endpointStore?.();
+    if (store) {
+      store.save(context);
+      await exportAppEndpoints(r.cwd, databaseName, environment, store);
+    } else {
+      await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), context);
+    }
     return null;
   } catch (err) {
     return thrownText(err);
   }
 }
 
-// A bound database whose endpoints file could not be written fails the call; the binding stays, and binding again
-// rewrites the file.
+// A bound database whose app context or endpoints file could not be written fails the call; the binding stays, and
+// binding again writes both.
 function endpointsFileFailure(databaseName: string, databaseId: string, reason: string, extra?: Partial<Outcome>): Outcome {
   return refuse(
     'failed',
     {
-      message: `Bound ${databaseName}, but could not write its endpoints file: ${reason}. Call provision_database again.`,
+      message: `Bound ${databaseName}, but could not store its app context: ${reason}. Call provision_database again.`,
     },
     { databaseId, ...extra },
   );

@@ -14,8 +14,9 @@
 import type { PlanAgent, ToolCallSuggestion } from '@agentic-kit/harness';
 
 import { failureText, noBackendFailure, type Result, suggest } from './failure';
-import { endpointEnvironment } from './run-codegen/endpoints';
 import { thrownText } from './graphql-http';
+import type { HostEndpointStore } from './run-codegen/endpoint-store';
+import { endpointEnvironment } from './run-codegen/endpoints';
 
 export type HostAccount = {
   userId: string;
@@ -139,6 +140,8 @@ export interface ToolsHost {
   account(): HostAccount | null | undefined | Promise<HostAccount | null | undefined>;
   /** Host-configured backend endpoints (env-aware). */
   backendConfig(): HostBackendConfig | null | undefined;
+  /** The shared store of app endpoint contexts, when the host has one; absent hosts read only the project's endpoints file. */
+  endpointStore?(): HostEndpointStore;
   /** Optional data-plane token broker (see DataAuthBroker). */
   dataAuthBroker?: DataAuthBroker;
   /**
