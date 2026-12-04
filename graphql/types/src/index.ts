@@ -48,3 +48,6 @@ export {
 export {
   DevSmsOptions,
   SmsOptions} from './sms';
+
+// Export captcha types
+export { CaptchaOptions } from './captcha';

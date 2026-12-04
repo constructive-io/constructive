@@ -1,3 +1,4 @@
+import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
 import { createCsrfMiddleware } from '@constructive-io/csrf';
 import type { RefusalRecorder } from '@constructive-io/express-context';
 import { createContextMiddleware, createDefaultRegistry, requestIdMiddleware } from '@constructive-io/express-context';
@@ -144,6 +145,24 @@ class Server {
         `GRAPHQL_OBSERVABILITY_ENABLED was requested but observability remains disabled${
           reasons.length > 0 ? `: ${reasons.join('; ')}` : ''
         }`
+      );
+    }
+
+    const unsetCaptchaSettings: string[] = [];
+    if (!effectiveOpts.captcha?.secretKey?.trim()) unsetCaptchaSettings.push('CAPTCHA_SECRET_KEY');
+    if (!effectiveOpts.captcha?.siteKey?.trim()) unsetCaptchaSettings.push('CAPTCHA_SITE_KEY');
+    if (unsetCaptchaSettings.length > 0) {
+      log.warn(
+        `[captcha] ${unsetCaptchaSettings.join(' and ')} ${unsetCaptchaSettings.length === 1 ? 'is' : 'are'} not set. ` +
+          'A realm with enable_captcha on will have its gated calls refused until ' +
+          (unsetCaptchaSettings.length === 1 ? 'it is' : 'both are') +
+          '. A realm with the check off is not affected.'
+      );
+    }
+    if (TURNSTILE_TEST_SITE_KEYS.has(effectiveOpts.captcha?.siteKey?.trim() ?? '')) {
+      log.warn(
+        '[captcha] CAPTCHA_SITE_KEY is a site key Cloudflare publishes for testing. ' +
+          'It does not check for bots.'
       );
     }
 

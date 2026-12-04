@@ -36,7 +36,7 @@ import { HandlerCreationError } from '../errors/api-errors';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithGraphQLError } from '../errors/graphql-response';
 import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
-import { CaptchaPlugin } from '../plugins/captcha-plugin';
+import { createCaptchaPlugin } from '../plugins/captcha-plugin';
 import { DatabaseConnectionLossPlugin } from '../plugins/database-connection-loss-plugin';
 import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
@@ -201,7 +201,7 @@ const buildPreset = (
       ...(configuredPreset.plugins ?? []),
       AuthCookiePlugin,
       RequestProtectionPlugin,
-      CaptchaPlugin,
+      createCaptchaPlugin(serverOptions.captcha),
       DatabaseConnectionLossPlugin,
       createErrorEventsPlugin(pool),
       {
