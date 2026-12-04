@@ -235,6 +235,30 @@ describe('get_endpoints', () => {
     expect(result.failure).toMatchObject({ code: 'not-bound', message: 'No app context is stored for myapp in local.' });
   });
 
+  it('adds the rebind hint when the stored app context is invalid', async () => {
+    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    configureHost({
+      account: () => null,
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
+      endpointStore: () => ({
+        save: () => {},
+        load: () => {
+          throw new Error('The app context contexts/app_myapp.local.json is not valid: targets has no auth target.');
+        },
+        environments: () => [],
+      }),
+    });
+
+    const result = await getEndpointsTool.execute({}, { cwd });
+
+    expect(result.details.success).toBe(false);
+    expect(result.failure).toMatchObject({
+      code: 'failed',
+      message: 'The app context contexts/app_myapp.local.json is not valid: targets has no auth target.',
+      hint: 'Call provision_database to bind the database again.',
+    });
+  });
+
   it('asks to bind again when the binding has no database name, without using the file name', async () => {
     writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
     const load = jest.fn((): null => null);

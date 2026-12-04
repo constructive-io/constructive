@@ -139,6 +139,7 @@ export async function readAppEndpoints(
         failure: {
           code: 'failed',
           message: err instanceof Error ? err.message : String(err),
+          hint: endpointMissingHint,
         },
       };
     }
@@ -156,7 +157,14 @@ export async function readAppEndpoints(
       const registry = createEndpointRegistry<string>([], stored.context as RegistryEndpointContext<string>);
       return { kind: 'ok', value: { environment, file: stored.location, context: stored.context, registry } };
     } catch (err) {
-      return { kind: 'failed', failure: { code: 'failed', message: err instanceof Error ? err.message : String(err) } };
+      return {
+        kind: 'failed',
+        failure: {
+          code: 'failed',
+          message: err instanceof Error ? err.message : String(err),
+          hint: endpointMissingHint,
+        },
+      };
     }
   }
 

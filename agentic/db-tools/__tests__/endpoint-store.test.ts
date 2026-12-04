@@ -109,6 +109,51 @@ test('replaces a malformed app-shaped context instead of refusing', () => {
   }
 });
 
+test('refuses to overwrite a foreign record without a target object', () => {
+  for (const targets of [undefined, 'not targets', ['app']]) {
+    const { store, contexts } = memoryStore();
+    contexts.set('app_taken.local', {
+      name: 'app_taken.local',
+      endpoint: 'http://api.example.com/graphql',
+      targets,
+    } as never);
+    const endpoints = appstashEndpointStore(store as never);
+
+    expect(() => endpoints.save(contextFor('taken', 'local'))).toThrow('is stored already and is not an app context');
+    expect(contexts.get('app_taken.local')?.endpoint).toBe('http://api.example.com/graphql');
+  }
+});
+
+test('replaces a corrupt record under the app context name', () => {
+  const contexts = new Map<string, Stored>();
+  contexts.set('app_myapp.local', { corrupt: true } as never);
+  const store = {
+    createContext: (name: string, options: { endpoint: string; targets?: Record<string, { endpoint: string }> }) => {
+      const context = {
+        name,
+        endpoint: options.endpoint,
+        targets: options.targets ?? {},
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      };
+      contexts.set(name, context);
+      return context;
+    },
+    loadContext: (name: string) => {
+      const record = contexts.get(name);
+      if (record && (record as { corrupt?: boolean }).corrupt) {
+        throw new Error(`Malformed JSON in contexts/${name}.json: Unexpected token`);
+      }
+      return record ?? null;
+    },
+    listContexts: () => [...contexts.values()],
+  };
+  const endpoints = appstashEndpointStore(store as never);
+
+  expect(() => endpoints.save(contextFor('myapp', 'local'))).not.toThrow();
+  expect(contexts.get('app_myapp.local')?.endpoint).toBe('http://api-myapp.localhost:3000/graphql');
+});
+
 test('refuses to overwrite a stored backend context under an app context name', async () => {
   const { store } = memoryStore();
   store.createContext('app_taken.local', { endpoint: 'http://api.example.com/graphql', targets: {

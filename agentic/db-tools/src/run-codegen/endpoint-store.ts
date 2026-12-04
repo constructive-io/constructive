@@ -69,9 +69,10 @@ function targetShapeError(targets: unknown): string | null {
   return null;
 }
 
-/** A context that clearly belongs to a backend, not to an app: it names a backend plane. */
-function isBackendContextRecord(targets: unknown): boolean {
-  if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return false;
+/** A readable stored record that belongs to another tool, not to an app: no target object, or a backend plane. */
+function isForeignContextRecord(stored: StoredContext): boolean {
+  const targets = stored.targets;
+  if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return true;
   return BACKEND_TARGET_NAMES.some((name) => Object.prototype.hasOwnProperty.call(targets, name));
 }
 
@@ -93,8 +94,14 @@ export function appstashEndpointStore(store: AppstashContextStore, options: Apps
       const name = appContextName(databaseName, context.name);
       const invalid = storedError(context);
       if (invalid) throw new InvalidAppContextError(location(name), invalid);
-      const stored = store.loadContext(name);
-      if (stored && isBackendContextRecord(stored.targets)) {
+      let stored: StoredContext | null = null;
+      try {
+        stored = store.loadContext(name);
+      } catch {
+        // A corrupt file under the reserved name is unusable; replace it.
+        stored = null;
+      }
+      if (stored && isForeignContextRecord(stored)) {
         throw new Error(`A context named "${name}" is stored already and is not an app context, so it was not overwritten.`);
       }
       store.createContext(name, { endpoint: context.endpoint, targets: context.targets as Record<string, EndpointTarget> as Record<string, { endpoint: string }> });
