@@ -6,6 +6,7 @@ import { normalizeGraphileBuildLimits } from './build-limits';
 import { getGraphQLEnvVars } from './env';
 import { normalizeGrafastCacheLimits } from './grafast-cache-limits';
 import { normalizeServerShutdown } from './server-shutdown';
+import { normalizeServerWebSockets } from './server-websockets';
 
 /**
  * Get Constructive environment options by merging:
@@ -68,6 +69,10 @@ export const getEnvOptions = (
   const shutdown = normalizeServerShutdown(options.server?.shutdown);
   if (shutdown !== undefined && options.server) {
     options.server = { ...options.server, shutdown };
+  }
+  const websockets = normalizeServerWebSockets(options.server?.websockets);
+  if (websockets !== undefined && options.server) {
+    options.server = { ...options.server, websockets };
   }
   return options;
 };
