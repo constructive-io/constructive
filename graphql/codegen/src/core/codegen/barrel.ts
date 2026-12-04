@@ -262,9 +262,12 @@ const JS_RESERVED = new Set([
  * target as a namespace.
  *
  * Example output:
- *   export * as admin from './admin';
- *   export * as auth from './auth';
- *   export * as public_ from './public';
+ *   export * as admin from './admin/index';
+ *   export * as auth from './auth/index';
+ *   export * as public_ from './public/index';
+ *
+ * Each import names the target's `index` module, so a generated file at the output root (the endpoint registry's
+ * `endpoints.ts`, for a target named `endpoints`) cannot shadow the target's SDK.
  */
 export function generateMultiTargetBarrel(targetNames: string[]): string {
   const statements: t.Statement[] = [];
@@ -274,7 +277,7 @@ export function generateMultiTargetBarrel(targetNames: string[]): string {
     const exportDecl = t.exportNamedDeclaration(
       null,
       [t.exportNamespaceSpecifier(t.identifier(alias))],
-      t.stringLiteral(`./${name}`),
+      t.stringLiteral(`./${name}/index`),
     );
     statements.push(exportDecl);
   }

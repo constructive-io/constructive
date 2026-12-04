@@ -533,6 +533,8 @@ export interface GenerateMultiOptions {
 export interface GenerateMultiResult {
   results: Array<{ name: string; result: GenerateResult }>;
   hasError: boolean;
+  /** Failures outside a target's own files, such as the endpoint registry written at the output root. */
+  errors?: string[];
 }
 
 interface SharedPgpmSource {
@@ -693,6 +695,7 @@ export async function generateMulti(
   const names = Object.keys(configs);
   const results: Array<{ name: string; result: GenerateResult }> = [];
   let hasError = false;
+  const errors: string[] = [];
 
   const effectiveDryRun = dryRun ?? cliOverrides?.dryRun;
   const isDryRun =
@@ -879,13 +882,18 @@ export async function generateMulti(
           { pruneStaleFiles: false },
         );
 
-        if (writtenTargetNames.some((name) => configs[name]?.endpoints ?? cliOverrides?.endpoints)) {
-          await writeGeneratedFiles(
+        if (writtenTargetNames.some((name) => cliOverrides?.endpoints ?? configs[name]?.endpoints)) {
+          const registryWrite = await writeGeneratedFiles(
             generateEndpointFiles(writtenTargetNames).map((file) => ({ path: file.fileName, content: file.content })),
             outputRoot,
             [],
             { pruneStaleFiles: false },
           );
+          // The SDK files and any registry file already written stay, so the failure can be read and the run retried.
+          if (!registryWrite.success) {
+            hasError = true;
+            errors.push(`Failed to write the endpoint registry: ${(registryWrite.errors ?? []).join(', ')}`);
+          }
         }
 
         // Write manifest so removeStaleTargetDirs knows which dirs are generated
@@ -925,5 +933,5 @@ export async function generateMulti(
     }
   }
 
-  return { results, hasError };
+  return { results, hasError, ...(errors.length ? { errors } : {}) };
 }

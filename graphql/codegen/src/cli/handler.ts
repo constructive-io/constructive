@@ -83,7 +83,7 @@ export async function runCodegenHandler(
         ? { [targetName]: targets[targetName] }
         : targets;
 
-      const { results, hasError } = await generateMulti({
+      const { results, hasError, errors } = await generateMulti({
         configs: selectedTargets,
         cliOverrides: cliOptions as Partial<GraphQLSDKConfigTarget>,
         verbose: args.verbose !== undefined ? Boolean(args.verbose) : undefined,
@@ -96,6 +96,7 @@ export async function runCodegenHandler(
         printResult(result);
       }
 
+      for (const error of errors ?? []) console.error('  -', error);
       if (hasError) process.exit(1);
       return;
     }
@@ -113,7 +114,7 @@ export async function runCodegenHandler(
   const expandedDir = expandSchemaDirToMultiTarget(options);
   const expanded = expandedApi || expandedDir;
   if (expanded) {
-    const { results, hasError } = await generateMulti({
+    const { results, hasError, errors } = await generateMulti({
       configs: expanded,
       verbose: options.verbose,
       dryRun: options.dryRun,
@@ -123,6 +124,7 @@ export async function runCodegenHandler(
       console.log(`\n[${name}]`);
       printResult(result);
     }
+    for (const error of errors ?? []) console.error('  -', error);
     if (hasError) process.exit(1);
     return;
   }
