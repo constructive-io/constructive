@@ -3,23 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost } from '../src/host';
-import { endpointEnvironment, endpointsFile, type EndpointRouteRow, targetsFromRows } from '../src/run-codegen/endpoints';
+import { derivePlaneEndpoints, endpointEnvironment, endpointsFile } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
 
-const row = (api: string, over: Partial<EndpointRouteRow> = {}): EndpointRouteRow => ({
-  path: '/',
-  priority: 0,
-  isActive: true,
-  targetApi: { name: api, isPublished: true },
-  domain: { hostname: `${api}-myapp.localhost` },
-  ...over,
-});
-
-describe('targetsFromRows', () => {
-  it('maps the live API names to the file targets, with /graphql under the route path', () => {
-    const targets = targetsFromRows([row('api'), row('auth'), row('admin'), row('storage'), row('config'), row('usage')], 'http://api.localhost/graphql');
-
-    expect(targets).toEqual({
+describe('derivePlaneEndpoints', () => {
+  it('swaps the first host label for the per-database vhost of each plane, with no request', () => {
+    expect(derivePlaneEndpoints('http://api.localhost/graphql', 'myapp')).toEqual({
       app: { endpoint: 'http://api-myapp.localhost/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] },
       auth: { endpoint: 'http://auth-myapp.localhost/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
       admin: { endpoint: 'http://admin-myapp.localhost/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
@@ -27,23 +16,15 @@ describe('targetsFromRows', () => {
     });
   });
 
-  it('keeps inactive routes and unpublished APIs out, and the highest priority route wins', () => {
-    const targets = targetsFromRows([
-      row('api', { isActive: false, domain: { hostname: 'api-stale.localhost' } }),
-      row('auth', { targetApi: { name: 'auth', isPublished: false }, domain: { hostname: 'auth-stale.localhost' } }),
-      row('api', { priority: 1 }),
-      row('auth'),
-    ], 'http://api.localhost/graphql');
+  it('keeps the protocol, the port, and the path of the control endpoint', () => {
+    const targets = derivePlaneEndpoints('https://api.example.com:8443/graphql', 'myapp');
 
-    expect(targets.app?.endpoint).toBe('http://api-myapp.localhost/graphql');
-    expect(targets.auth?.endpoint).toBe('http://auth-myapp.localhost/graphql');
-    expect(JSON.stringify(targets)).not.toContain('stale');
+    expect(targets.app.endpoint).toBe('https://api-myapp.example.com:8443/graphql');
+    expect(targets.storage.endpoint).toBe('https://storage-myapp.example.com:8443/graphql');
   });
 
-  it('takes the protocol of the control endpoint and appends /graphql under a non-root route path', () => {
-    const targets = targetsFromRows([row('api', { path: '/data' })], 'https://api.example.com/graphql');
-
-    expect(targets.app?.endpoint).toBe('https://api-myapp.localhost/data/graphql');
+  it('throws when the api endpoint is not a URL', () => {
+    expect(() => derivePlaneEndpoints('not a url', 'myapp')).toThrow();
   });
 });
 
