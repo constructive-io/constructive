@@ -11,6 +11,9 @@ import {
 import { Logger } from '@pgpmjs/logger';
 import { type GraphQLError, type GraphQLFormattedError } from 'graphql';
 
+import { isDatabaseUnavailableError } from '../errors/database-availability';
+import { connectionLossOperations } from '../plugins/database-connection-loss-plugin';
+
 const formatErrorLog = new Logger('graphile:formatError');
 
 export const logInternalError = (error: unknown, label?: string): string => {
@@ -122,6 +125,23 @@ const findPostgresError = (error: GraphQLError) => {
 };
 
 export const formatError = (error: GraphQLError): GraphQLFormattedError => {
+  if (isDatabaseUnavailableError(error)) {
+    const operation = connectionLossOperations.get(error);
+    const outcomeUnknown = operation === 'mutation';
+    return {
+      message: outcomeUnknown
+        ? 'The database connection was lost. The outcome of the mutation is unknown.'
+        : 'The database connection was lost.',
+      ...(error.locations ? { locations: error.locations } : {}),
+      ...(error.path ? { path: error.path } : {}),
+      extensions: {
+        code: outcomeUnknown ? 'MUTATION_OUTCOME_UNKNOWN' : 'DATABASE_CONNECTION_LOST',
+        class: 'public',
+        retryable: operation === 'query',
+        errorId: logInternalError(error)
+      }
+    };
+  }
   const { sqlState, raised } = findPostgresError(error);
   const applicationError = raised ? parse(raised) : undefined;
   const { code, context, class: errorClass } = applicationError ?? normalizeError(error);

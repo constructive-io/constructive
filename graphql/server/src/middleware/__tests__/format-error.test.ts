@@ -283,6 +283,7 @@ describe('formatError', () => {
 
   it.each([
     ['42501', 'You do not have permission to do that.'],
+    ['25006', 'You do not have permission to do that.'],
     ['42P01', 'An unexpected error occurred.'],
     ['XX000', 'An unexpected error occurred.'],
   ])('masks native SQLSTATE %s even beneath a P0001 application error', (code, message) => {
@@ -296,7 +297,7 @@ describe('formatError', () => {
     expect(formatError(error)).toEqual({
       message,
       path: ['record'],
-      extensions: code === '42501'
+      extensions: code === '42501' || code === '25006'
         ? { code: 'FORBIDDEN', class: 'public' }
         : { code: 'INTERNAL_SERVER_ERROR', class: 'internal', errorId: expect.stringMatching(/^[0-9a-f]{16}$/) },
     });

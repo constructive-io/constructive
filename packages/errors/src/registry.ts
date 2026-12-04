@@ -713,6 +713,16 @@ export const registry = {
   }),
 
   // ===========================================================================
+  // Flow runs (public) — refusals raised by the graph execution triggers
+  // ===========================================================================
+  EXECUTION_IN_FLIGHT: defineError<{ execution_id?: string }>({
+    code: 'EXECUTION_IN_FLIGHT',
+    class: 'public',
+    http: 409,
+    message: 'This run is still in progress. Cancel the run before deleting it.'
+  }),
+
+  // ===========================================================================
   // Native PostgreSQL constraint violations (public) — synthetic codes mapped
   // from SQLSTATE by parse().
   // ===========================================================================

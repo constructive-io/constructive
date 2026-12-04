@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.33.5](https://github.com/constructive-io/constructive/compare/graphile-settings@6.33.4...graphile-settings@6.33.5) (2026-12-03)
+
+**Note:** Version bump only for package graphile-settings
+
 ## [6.33.4](https://github.com/constructive-io/constructive/compare/graphile-settings@6.33.3...graphile-settings@6.33.4) (2026-12-02)
 
 **Note:** Version bump only for package graphile-settings

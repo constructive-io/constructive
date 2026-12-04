@@ -53,6 +53,12 @@ describe('parse', () => {
     expect(result.context.table).toBe('agent_thread');
   });
 
+  it('maps a write in a read-only transaction (a read_only credential) to FORBIDDEN', () => {
+    const result = parse({ message: 'cannot execute INSERT in a read-only transaction', code: '25006' });
+    expect(result.code).toBe('FORBIDDEN');
+    expect(result.class).toBe('public');
+  });
+
   it('classifies unknown codes as internal', () => {
     const result = parse({ message: 'DATA_INVARIANT_BROKEN', code: 'P0001' });
     expect(result.code).toBe('DATA_INVARIANT_BROKEN');

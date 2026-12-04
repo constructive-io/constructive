@@ -324,6 +324,7 @@ export function createFunctionBindingsPlugin(
                       task_identifier: capturedBinding.taskIdentifier,
                       function_definition_id: capturedBinding.functionDefinitionId,
                       api_binding_id: capturedBinding.bindingId,
+                      channel: 'api',
                       status: 'pending',
                       payload: payload === null ? null : JSON.stringify(payload)
                     };

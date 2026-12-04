@@ -442,6 +442,42 @@ describe('agentic-server router', () => {
       expect(res.body).toEqual({ error: 'Forbidden' });
     });
 
+    it.each([
+      ['batch', false],
+      ['streaming', true]
+    ])('refuses a read_only credential before inference, even without a user turn (%s)', async (_name, stream) => {
+      mockStreamContexts.length = 0;
+      const statements: string[] = [];
+      const ctx = createMockConstructiveContext({
+        token: { user_id: USER_ID, access_level: 'read_only' },
+        onQuery: (sql: string) => statements.push(sql)
+      });
+      const request = makeRequest(createTestApp(ctx));
+
+      const res = await request
+        .post('/v1/threads/thread-001/messages')
+        .send({ messages: [{ role: 'assistant', content: 'no user turn' }], stream });
+
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: 'Forbidden' });
+      expect(mockStreamContexts).toHaveLength(0);
+      expect(statements).toHaveLength(0);
+    });
+
+    it('answers 403 when a read_only credential tries to write', async () => {
+      const ctx = createMockConstructiveContext({
+        insertError: Object.assign(new Error('cannot execute INSERT in a read-only transaction'), { code: '25006' })
+      });
+      const request = makeRequest(createTestApp(ctx));
+
+      const res = await request
+        .post(`/v1/orgs/${ENTITY_ID}/threads`)
+        .send({ title: 'read only' });
+
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: 'Forbidden' });
+    });
+
     describe('when the model provider fails', () => {
       beforeEach(() => { mockStreamFailure.message = 'fetch failed'; });
       afterEach(() => { mockStreamFailure.message = null; });

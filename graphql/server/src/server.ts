@@ -5,7 +5,7 @@ import { getEnvOptions } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { middleware as parseDomains } from '@constructive-io/url-domains';
 import { Logger } from '@pgpmjs/logger';
-import { healthz, poweredBy, svcCache, trustProxy } from '@pgpmjs/server-utils';
+import { healthz, poweredBy, refuseUpgrade, RequestDrain, svcCache, trustProxy } from '@pgpmjs/server-utils';
 import { PgpmOptions } from '@pgpmjs/types';
 import cookieParser from 'cookie-parser';
 import express, { Express, NextFunction, Request, RequestHandler, Response } from 'express';
@@ -45,7 +45,10 @@ import { createRequestProtectionMiddleware } from './middleware/request-protecti
 import { createStandingMiddleware } from './middleware/standing';
 import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
+import { withQueryDeadline } from './query-deadline';
 import { createPlatformRefusalRecorder, installRefusalRecorder } from './refusals/recorder';
+import type { ShutdownTimings } from './shutdown';
+import { resolveShutdownTimings, stopOnSignals } from './shutdown';
 
 const log = new Logger('server');
 const LISTENER_RETRY_MS = 5000;
@@ -75,9 +78,13 @@ const LISTENER_HEARTBEAT_MS = 30000;
  */
 export const GraphQLServer = (rawOpts: ConstructiveOptions | PgpmOptions = {}) => {
   const opts = getEnvOptions(rawOpts);
+  const timings = resolveShutdownTimings(opts.server?.shutdown);
   const app = new Server(opts);
   app.addEventListener();
   app.listen();
+  // Drains requests on SIGTERM/SIGINT and closes the pools after them,
+  // instead of pg-cache closing them under the requests.
+  stopOnSignals(app, { timings });
 };
 
 class Server {
@@ -90,14 +97,17 @@ class Server {
   private listenerConnecting = false;
   private listenerAttempt = 0;
   private shuttingDown = false;
-  private closed = false;
+  private closing: Promise<void> | null = null;
   private httpServer: HttpServer | null = null;
+  private requestDrain: RequestDrain | null = null;
   private webSockets = new Set<Duplex>();
   private debugSampler: DebugSamplerHandle | null = null;
   private refusalRecorder: RefusalRecorder | null = null;
 
   constructor(opts: ConstructiveOptions) {
-    this.opts = getEnvOptions(opts);
+    // Every database pool the server and its middleware open comes from
+    // these options, so each one gets the query deadline.
+    this.opts = withQueryDeadline(getEnvOptions(opts));
     const effectiveOpts = this.opts;
     const observabilityRequested = isGraphqlObservabilityRequested();
     const observabilityEnabled = isGraphqlObservabilityEnabled(effectiveOpts.server?.host);
@@ -272,7 +282,12 @@ class Server {
       log.info(`listening at http://${server?.host}:${server?.port}`)
     );
 
+    const requestDrain = new RequestDrain(httpServer, this.webSockets);
     httpServer.on('upgrade', (req, socket, head) => {
+      if (requestDrain.isDraining) {
+        refuseUpgrade(socket);
+        return;
+      }
       this.webSockets.add(socket);
       socket.once('close', () => this.webSockets.delete(socket));
       routeWebSocketUpgrade(this.app, req, socket, head);
@@ -288,7 +303,28 @@ class Server {
     });
 
     this.httpServer = httpServer;
+    this.requestDrain = requestDrain;
     return httpServer;
+  }
+
+  /**
+   * Stop the way a deployment expects: keep serving for `delayMs` while load
+   * balancers may still route here, then refuse new connections and let
+   * in-flight requests finish for up to `graceMs`, and only then release the
+   * schema listener, Graphile handlers and pools. `GraphQLServer()` calls this
+   * on SIGTERM and SIGINT.
+   */
+  async shutdown({ delayMs, graceMs }: ShutdownTimings): Promise<void> {
+    if (delayMs > 0) {
+      await new Promise<void>(resolve => setTimeout(resolve, delayMs));
+    }
+    if (this.requestDrain) {
+      const { abandoned } = await this.requestDrain.drain(graceMs);
+      if (abandoned > 0) {
+        log.warn(`Closed the connections of ${abandoned} request(s) still running after ${graceMs} ms`);
+      }
+    }
+    await this.close({ closeCaches: true });
   }
 
   async flush(databaseId: string): Promise<void> {
@@ -418,32 +454,69 @@ class Server {
 
   async close(opts: { closeCaches?: boolean } = {}): Promise<void> {
     const { closeCaches = false } = opts;
-    if (this.closed) {
-      if (closeCaches) {
-        await Server.closeCaches({ closePools: true });
-      }
-      return;
+    // Concurrent callers share one teardown, so a later request to close the
+    // process-wide caches cannot overtake the release of this server's own
+    // listener, recorder and HTTP server.
+    if (!this.closing) this.closing = this.releaseResources();
+    let failed = false;
+    let failure: unknown;
+    try {
+      await this.closing;
+    } catch (error) {
+      failed = true;
+      failure = error;
     }
-    this.closed = true;
-    this.shuttingDown = true;
-    await this.removeEventListener();
-    if (this.refusalRecorder) {
-      installRefusalRecorder(null);
-      await this.refusalRecorder.stop();
-      this.refusalRecorder = null;
-    }
-    if (this.debugSampler) {
-      await this.debugSampler.stop();
-      this.debugSampler = null;
-    }
-    if (this.httpServer?.listening) {
-      for (const socket of this.webSockets) socket.destroy();
-      await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
-    }
-    await closeDebugDatabasePools();
+    // Attempt cache and pool cleanup even when releasing the server failed.
     if (closeCaches) {
       await Server.closeCaches({ closePools: true });
     }
+    if (failed) throw failure;
+  }
+
+  /**
+   * Release what this server owns. Every step is attempted even when an
+   * earlier one fails, so the HTTP listener is closed before the caches and
+   * pools are; failures are reported together at the end.
+   */
+  private async releaseResources(): Promise<void> {
+    this.shuttingDown = true;
+    const failures: unknown[] = [];
+    const attempt = async (step: () => Promise<void> | void): Promise<void> => {
+      try {
+        await step();
+      } catch (error) {
+        failures.push(error);
+      }
+    };
+    await attempt(() => this.removeEventListener());
+    await attempt(async () => {
+      const recorder = this.refusalRecorder;
+      if (!recorder) return;
+      installRefusalRecorder(null);
+      this.refusalRecorder = null;
+      await recorder.stop();
+    });
+    await attempt(async () => {
+      const sampler = this.debugSampler;
+      if (!sampler) return;
+      this.debugSampler = null;
+      await sampler.stop();
+    });
+    await attempt(async () => {
+      // A shutdown is draining: let its requests finish (within its grace
+      // period) before the caches and pools close under them.
+      const draining = this.requestDrain?.drained;
+      if (draining) {
+        await draining;
+        return;
+      }
+      if (!this.httpServer?.listening) return;
+      for (const socket of this.webSockets) socket.destroy();
+      await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
+    });
+    await attempt(() => closeDebugDatabasePools());
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, 'Server cleanup failed');
   }
 
   static async closeCaches(opts: { closePools?: boolean } = {}): Promise<void> {

@@ -17,7 +17,7 @@ import type { GetConnectionsInput, GetConnectionsResult } from './types';
  * table/function privileges the seeded schemas grant it, so whatever RLS hides
  * from it stays hidden and a read that silently relied on BYPASSRLS fails here.
  */
-const createServerLogin = async (pg: PgTestClient): Promise<{ user: string; password: string }> => {
+export const createServerLogin = async (pg: PgTestClient): Promise<{ user: string; password: string }> => {
   const user = `server_test_${randomBytes(6).toString('hex')}`;
   const password = randomBytes(18).toString('hex');
   await pg.query(`
@@ -92,7 +92,7 @@ export const getConnections = async (
   // Build options for the HTTP server
   // Merge user-provided server.api options with convenience properties (schemas, authRole)
   const serverOpts = getEnvOptions({
-    pg: { ...pg.config, user: login.user, password: login.password },
+    pg: { ...pg.config, user: login.user, password: login.password, ...input.server?.pg },
     api: {
       // Start with user-provided api options from server.api
       ...input.server?.api,

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.4](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.4.3...graphile-function-source@0.4.4) (2026-12-03)
+
+**Note:** Version bump only for package graphile-function-source
+
 ## [0.4.3](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.4.2...graphile-function-source@0.4.3) (2026-12-02)
 
 **Note:** Version bump only for package graphile-function-source

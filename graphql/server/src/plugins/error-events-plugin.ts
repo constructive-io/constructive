@@ -1,6 +1,7 @@
 import '../middleware/types'; // for Request type
 
 import type { EventsConfig } from '@constructive-io/express-context';
+import { withoutReadOnly } from '@constructive-io/express-context';
 import { Logger } from '@pgpmjs/logger';
 import type { Request } from 'express';
 import type { GraphileConfig } from 'graphile-config';
@@ -78,7 +79,8 @@ export const createErrorEventsPlugin = (pool: Pool): GraphileConfig.Plugin => ({
           const events = await req.constructive?.useModule('events');
           if (!events || !pgSettings) return result;
           const operation = args.operationName ?? getOperationAST(args.document)?.name?.value ?? null;
-          await withPgClient(pool, pgSettings, (client) =>
+          // The server records the refusal; a read_only credential must not stop that write.
+          await withPgClient(pool, withoutReadOnly(pgSettings), (client) =>
             client.query(recordErrorSql(events), [code, actorId, JSON.stringify({ operation })])
           );
         } catch (err) {

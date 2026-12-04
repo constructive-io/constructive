@@ -100,15 +100,55 @@ const service = svcCache.get('my-service');
 
 ### Graceful Shutdown
 
-```typescript
-import { close, teardownPgPools } from 'pg-cache';
+By default pg-cache closes every cached pool when the process receives
+SIGTERM. A process that keeps serving requests after SIGTERM, such as an HTTP
+server that drains them first, turns that off with `disableCloseOnSignal()`
+and closes the pools itself once nothing uses them:
 
-// In your shutdown handler
+```typescript
+import { close, disableCloseOnSignal } from 'pg-cache';
+
+disableCloseOnSignal();
+
 process.on('SIGTERM', async () => {
+  await stopAcceptingAndDrainRequests(); // your server's own drain
   await close(); // or teardownPgPools()
   process.exit(0);
 });
 ```
+
+### Pool Settings
+
+Pools created by `getPgPool` take these settings from `pool` in the config
+passed to it, then from the environment:
+
+| Setting | Environment variable | Default |
+|---|---|---|
+| `max` | `PG_POOL_MAX` | `5` |
+| `idleTimeoutMillis` | `PG_POOL_IDLE_TIMEOUT_MS` | `30000` |
+| `connectionTimeoutMillis` | `PG_POOL_CONNECTION_TIMEOUT_MS` | `5000` |
+| `keepAliveInitialDelayMillis` | `PG_POOL_KEEPALIVE_INITIAL_DELAY_MS` | `10000` |
+| `queryTimeoutMillis` | `PG_POOL_QUERY_TIMEOUT_MS` | `0` (no limit) |
+
+TCP keepalive is always on for the default TCP driver. With the default delay,
+an idle connection whose server vanished without closing it typically fails
+after about 20 seconds. A cached pool keeps the delay it was created with and
+warns if a later caller requests a different delay.
+
+`queryTimeoutMillis` bounds how long a query may wait for PostgreSQL. When it
+passes, the query fails and its connection is closed rather than returned to
+the pool, so the next caller gets a fresh connection. It catches connections
+that went silent; it is not a statement timeout, so keep it above the longest
+statement the pool may run. The GraphQL server defaults to 130 seconds, just
+above the highest request `statement_timeout`, and the same deadline also
+applies to schema introspection on that pool. Standalone `pgpm deploy` has no
+query deadline unless `PG_POOL_QUERY_TIMEOUT_MS` is set in its environment.
+
+When a pool is reused, the shortest positive deadline requested for that
+cached pool applies to queries started from then on, including on existing
+clients. A later lookup cannot extend or disable it; `0` means no deadline
+when no caller of that pool requests one. A custom pool driver controls its
+own connection settings.
 
 ## API Reference
 
@@ -134,6 +174,11 @@ A general-purpose LRU cache for services and objects.
 ### close() / teardownPgPools()
 
 Gracefully close all cached pools and wait for disposal.
+
+### disableCloseOnSignal()
+
+Stop closing all cached pools on SIGTERM. Call it once, at startup, in a
+process that runs its own shutdown and calls `close()` after it.
 
 ## Integration with Other Packages
 

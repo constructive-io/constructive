@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.22.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-explorer@5.22.4...@constructive-io/graphql-explorer@5.22.5) (2026-12-03)
+
+**Note:** Version bump only for package @constructive-io/graphql-explorer
+
 ## [5.22.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-explorer@5.22.3...@constructive-io/graphql-explorer@5.22.4) (2026-12-02)
 
 **Note:** Version bump only for package @constructive-io/graphql-explorer
