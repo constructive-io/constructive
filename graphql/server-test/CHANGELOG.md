@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.45.6](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.5...graphql-server-test@3.45.6) (2026-12-04)
+
+### Bug Fixes
+
+- **codegen:** generated CLI parses JSON args, fails on rejected commands, keeps big numbers exact ([#2141](https://github.com/constructive-io/constructive/issues/2141)) ([670b9d0](https://github.com/constructive-io/constructive/commit/670b9d07c2715e29d373f4b2006827342f4aa20b))
+
 ## [3.45.5](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.4...graphql-server-test@3.45.5) (2026-12-04)
 
 ### Bug Fixes
