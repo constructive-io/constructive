@@ -41,8 +41,8 @@ const route = (host: string, authSettings: AuthSettings): void => {
 const get = (path: string, host = REALM_ON) => request(listener).get(path).set('Host', host);
 
 /**
- * Builds a server that verifies for `siteKey` and serves the requests of the
- * test from it on a loopback address.
+ * Builds a server for `siteKey` and serves the requests of the test from it on
+ * a loopback address. With `secretKey` null, the server cannot verify.
  *
  * `request(app)` would listen on every interface instead. On macOS that
  * listener can be given a port another process already holds on loopback, and
@@ -400,7 +400,7 @@ describe('the challenge page', () => {
   describe('on a server that has no secret', () => {
     beforeEach(async () => {
       await stopServer();
-      // The server merges the environment into its options, so the variable goes for this server only.
+      // The server merges the environment into its options.
       const secret = process.env.CAPTCHA_SECRET_KEY;
       delete process.env.CAPTCHA_SECRET_KEY;
       try {
