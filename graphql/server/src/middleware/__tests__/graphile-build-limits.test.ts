@@ -7,6 +7,7 @@ jest.mock('graphile-cache', () => ({
   cacheGraphileInstance: mockCacheGraphileInstance,
   createGraphileInstance: mockCreateGraphileInstance,
   disposeUncachedEntry: jest.requireActual('graphile-cache').disposeUncachedEntry,
+  cacheEvents: { onEviction: jest.fn() },
   graphileCache: {
     get: mockCacheGet,
     delete: jest.fn(),
