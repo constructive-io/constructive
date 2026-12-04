@@ -8,11 +8,23 @@ const mockRequestDatabase = jest.fn();
 const mockFindTicket = jest.fn();
 const mockListOwn = jest.fn();
 
+// The route rows a bound database serves on Local k8s: one active route of a published API each for the data
+// (api), auth, admin and storage planes, at path / on the per-database host.
+const mockFindRoutes = jest.fn();
+const routeRow = (api: string) => ({
+  path: '/',
+  priority: 0,
+  isActive: true,
+  targetApi: { name: api, isPublished: true },
+  domain: { hostname: `${api}-myapp.localhost` },
+});
+const routeRows = () => ({ routes: { nodes: [routeRow('api'), routeRow('auth'), routeRow('admin'), routeRow('storage')] } });
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
     createClient: () => ({
       mutation: { requestDatabase: (...args: unknown[]) => ({ unwrap: () => mockRequestDatabase(...args) }) },
+      route: { findMany: (...args: unknown[]) => ({ unwrap: () => mockFindRoutes(...args) }) },
     }),
   },
   modules: {
@@ -74,6 +86,8 @@ beforeEach(() => {
   mockFindTicket.mockReset();
   mockListOwn.mockReset();
   mockListOwn.mockResolvedValue({ databaseProvisionModules: { nodes: [] } });
+  mockFindRoutes.mockReset();
+  mockFindRoutes.mockResolvedValue(routeRows());
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => ({ status: 'found', databaseId, ownerId: 'b0000000-0000-4000-8000-000000000001' }));
   configureHost({

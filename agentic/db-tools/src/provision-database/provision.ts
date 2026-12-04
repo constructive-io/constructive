@@ -33,10 +33,12 @@ import {
   updateProjectFile,
 } from '../project-file';
 import {
-  derivePlaneEndpoints,
   endpointContext,
   endpointEnvironment,
   endpointsFile,
+  readEndpointRows,
+  requireEndpointTargets,
+  targetsFromRows,
   writeEndpointContextAtomic,
 } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
@@ -465,7 +467,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
       note = ` Could not refresh the binding in ${PROJECT_FILE}: ${thrownText(err)}.`;
     }
   }
-  const endpointsProblem = await writeEndpointsFileForBinding(r, databaseName);
+  const endpointsProblem = await writeEndpointsFileForBinding(r, bound, databaseName);
   if (endpointsProblem) return endpointsFileFailure(databaseName, bound, endpointsProblem, { skipped: true });
 
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
@@ -911,13 +913,13 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
 }
 
 /**
- * Write the app's endpoints file for the database being bound: the target map derived locally from the control api
- * endpoint, with no request — the app is decoupled from the backend. Returns why it could not be written, or null
- * when the file is in place.
+ * Write the app's endpoints file for the database being bound: the route rows of the platform api plane, once, as the
+ * target map the file carries. Returns why it could not be written, or null when the file is in place.
  */
-async function writeEndpointsFileForBinding(r: Run, databaseName: string): Promise<string | null> {
+async function writeEndpointsFileForBinding(r: Run, databaseId: string, databaseName: string): Promise<string | null> {
   try {
-    const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
+    const rows = await readEndpointRows({ apiEndpoint: r.apiEndpoint, bearer: r.bearer, databaseId });
+    const targets = requireEndpointTargets(targetsFromRows(rows, r.apiEndpoint));
     const environment = endpointEnvironment(r.apiEndpoint);
     await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), endpointContext(environment, databaseName, targets));
     return null;
@@ -1033,7 +1035,7 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     );
   }
 
-  const endpointsProblem = await writeEndpointsFileForBinding(r, r.name);
+  const endpointsProblem = await writeEndpointsFileForBinding(r, databaseId, r.name);
   if (endpointsProblem) {
     return endpointsFileFailure(r.name, databaseId, endpointsProblem, {
       ...(bind.replaced ? { replaced: bind.replaced } : {}),
