@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/captcha",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Cloudflare Turnstile CAPTCHA verification utilities",
   "main": "index.js",
