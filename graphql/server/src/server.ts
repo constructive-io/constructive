@@ -1,3 +1,4 @@
+import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
 import { createCsrfMiddleware } from '@constructive-io/csrf';
 import type { RefusalRecorder } from '@constructive-io/express-context';
 import { createContextMiddleware, createDefaultRegistry, requestIdMiddleware } from '@constructive-io/express-context';
@@ -156,6 +157,12 @@ class Server {
           'A realm with enable_captcha on will have its gated calls refused until ' +
           (unsetCaptchaSettings.length === 1 ? 'it is' : 'both are') +
           '. A realm with the check off is not affected.'
+      );
+    }
+    if (TURNSTILE_TEST_SITE_KEYS.has(effectiveOpts.captcha?.siteKey?.trim() ?? '')) {
+      log.warn(
+        '[captcha] CAPTCHA_SITE_KEY is a site key Cloudflare publishes for testing. ' +
+          'It does not check for bots, and the hostname rule is skipped for it.'
       );
     }
 
