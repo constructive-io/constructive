@@ -198,15 +198,21 @@ const renderPage = (siteKey: string): string => `<!doctype html>
  *
  * A realm with the check off gets the 404 of any unknown route, and nothing
  * is logged. A realm with the check on and a site key this server cannot
- * verify for is a misconfiguration, so the 404 comes with an error line. The
- * page would offer a challenge whose token the gate can only refuse.
+ * verify for is a misconfiguration, and so is a server without a secret, so
+ * the 404 comes with an error line. The page would offer a challenge whose
+ * token the gate can only refuse.
  */
 const siteKeyOf = (req: Request, settings?: CaptchaOptions): string | null => {
   if (!req.api?.authSettings?.enableCaptcha) return null;
 
+  const consequence = `answering 404 on GET ${req.path} for ${routedHostOf(req) || 'a request without a host'}`;
   const widget = widgetOf(req.api.authSettings, settings);
   if (widget.outcome === 'refused') {
-    logRefusal(widget.reason, `answering 404 on GET ${req.path} for ${routedHostOf(req) || 'a request without a host'}`, widget.detail);
+    logRefusal(widget.reason, consequence, widget.detail);
+    return null;
+  }
+  if (!settings?.secretKey?.trim()) {
+    logRefusal('missing-secret', consequence);
     return null;
   }
   return widget.siteKey;
