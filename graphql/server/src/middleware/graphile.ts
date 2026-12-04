@@ -9,7 +9,7 @@ import {
   readOnlyPgSettings
 } from '@constructive-io/express-context';
 import type { ConstructiveOptions, GraphileBuildLimits } from '@constructive-io/graphql-types';
-import { graphileBuildLimitDefaults } from '@constructive-io/graphql-types';
+import { graphileBuildLimitDefaults, serverWebSocketDefaults } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import { parse as parseAcceptLanguage } from 'accept-language-parser';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
@@ -36,7 +36,7 @@ import { HandlerCreationError } from '../errors/api-errors';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithGraphQLError } from '../errors/graphql-response';
 import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
-import { CaptchaPlugin } from '../plugins/captcha-plugin';
+import { createCaptchaPlugin } from '../plugins/captcha-plugin';
 import { DatabaseConnectionLossPlugin } from '../plugins/database-connection-loss-plugin';
 import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
@@ -50,7 +50,12 @@ import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
 import type { ClosableWebSocket } from './websocket';
-import { authenticatedWebSocketRequest, forwardWebSocketUpgrade, rememberWebSocket } from './websocket';
+import {
+  authenticatedWebSocketRequest,
+  forwardWebSocketUpgrade,
+  rememberWebSocket,
+  watchWebSocketCredentials
+} from './websocket';
 
 // =============================================================================
 // Single-Flight Pattern: In-Flight Tracking
@@ -175,6 +180,8 @@ const buildPreset = (
 ): GraphileConfig.Preset => {
   const introspection = makeIntrospectionWiring(pool, schemas, graphileOptions, introspectionRole);
   const configuredPreset = graphileOptions?.preset ?? {};
+  const credentialRecheckMs =
+    serverOptions.server?.websockets?.credentialRecheckMs ?? serverWebSocketDefaults.credentialRecheckMs;
   const grafastCachePreset = createGrafastCacheLimitsPreset(graphileOptions?.grafastCache);
   return {
     ...configuredPreset,
@@ -194,7 +201,7 @@ const buildPreset = (
       ...(configuredPreset.plugins ?? []),
       AuthCookiePlugin,
       RequestProtectionPlugin,
-      CaptchaPlugin,
+      createCaptchaPlugin(serverOptions.captcha),
       DatabaseConnectionLossPlugin,
       createErrorEventsPlugin(pool),
       {
@@ -286,11 +293,31 @@ const buildPreset = (
       explain: graphileOptions?.explain === true,
       context: async (requestContext: Partial<Grafast.RequestContext>) => {
       // In grafserv/express/v4, the request is available at requestContext.expressv4.req
-        const ws = (requestContext as { ws?: { request: IncomingMessage; normalizedConnectionParams?: Record<string, unknown> } }).ws;
+        const ws = (requestContext as {
+          ws?: {
+            request: IncomingMessage;
+            socket?: ClosableWebSocket;
+            normalizedConnectionParams?: Record<string, unknown>;
+          };
+        }).ws;
+        const upgradeRequest = ws?.request;
         const req = ws
           ? await authenticatedWebSocketRequest(ws.request, ws.normalizedConnectionParams, serverOptions)
           : (requestContext as { expressv4?: { req?: Request } })?.expressv4?.req;
-        if (ws && req) ws.request = req;
+        if (ws && req) {
+          ws.request = req;
+          // Claims are fixed for the life of a subscription; keep checking that
+          // the socket's credentials are still accepted.
+          if (upgradeRequest && ws.socket && req.token?.user_id) {
+            const params = ws.normalizedConnectionParams;
+            watchWebSocketCredentials(
+              upgradeRequest,
+              ws.socket,
+              () => authenticatedWebSocketRequest(upgradeRequest, params, serverOptions),
+              credentialRecheckMs
+            );
+          }
+        }
         const langCodes = requestLanguages(req?.headers?.['accept-language']);
         const context: Record<string, string> = {};
 

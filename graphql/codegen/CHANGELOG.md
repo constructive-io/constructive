@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.27.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.27.1...@constructive-io/graphql-codegen@5.27.2) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.27.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.27.0...@constructive-io/graphql-codegen@5.27.1) (2026-12-04)
+
+### Bug Fixes
+
+- **codegen:** generated CLI parses JSON args, fails on rejected commands, keeps big numbers exact ([#2141](https://github.com/constructive-io/constructive/issues/2141)) ([670b9d0](https://github.com/constructive-io/constructive/commit/670b9d07c2715e29d373f4b2006827342f4aa20b))
+
+# [5.27.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.26.7...@constructive-io/graphql-codegen@5.27.0) (2026-12-04)
+
+### Features
+
+- **sdk:** plan catalog in the usage target, and fix nested ORM selections ([#2139](https://github.com/constructive-io/constructive/issues/2139)) ([24118e6](https://github.com/constructive-io/constructive/commit/24118e60933164cf244bf9440d5f64708bd4d761))
+
 ## [5.26.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.26.6...@constructive-io/graphql-codegen@5.26.7) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/graphql-codegen

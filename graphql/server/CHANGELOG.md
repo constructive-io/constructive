@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.38.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.8...@constructive-io/graphql-server@5.38.0) (2026-12-04)
+
+### Bug Fixes
+
+- **captcha:** verify Turnstile tokens and gate the calls that send ([#2117](https://github.com/constructive-io/constructive/issues/2117)) ([a55f549](https://github.com/constructive-io/constructive/commit/a55f5492466913b2672ece0e7d7108088474685a))
+
+### Features
+
+- **captcha:** serve the challenge page the desktop app loads ([#2119](https://github.com/constructive-io/constructive/issues/2119)) ([8bec0dd](https://github.com/constructive-io/constructive/commit/8bec0dd15ea4ebbaf045369890fa32370b30c170)), closes [#2117](https://github.com/constructive-io/constructive/issues/2117)
+
+## [5.37.8](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.7...@constructive-io/graphql-server@5.37.8) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-env:** re-check the credentials of open WebSockets ([#2138](https://github.com/constructive-io/constructive/issues/2138)) ([ce48a0b](https://github.com/constructive-io/constructive/commit/ce48a0b33722055c3bacc0ef81b8eaa6f7c104e1))
+- **graphql-server:** close a retired handler's WebSockets so clients resubscribe ([#2137](https://github.com/constructive-io/constructive/issues/2137)) ([4cdb9e1](https://github.com/constructive-io/constructive/commit/4cdb9e1d1954294538ead4ed350450409dcada3b))
+
 ## [5.37.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.6...@constructive-io/graphql-server@5.37.7) (2026-12-04)
 
 ### Bug Fixes

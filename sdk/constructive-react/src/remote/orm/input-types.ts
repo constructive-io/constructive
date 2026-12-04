@@ -388,7 +388,7 @@ export type MachineSelect = {
   machineSessions?: {
     select: MachineSessionSelect;
     first?: number;
-    filter?: MachineSessionFilter;
+    where?: MachineSessionFilter;
     orderBy?: MachineSessionOrderBy[];
   };
 };
@@ -442,7 +442,7 @@ export type MachineSessionSelect = {
   machineMessagesBySessionId?: {
     select: MachineMessageSelect;
     first?: number;
-    filter?: MachineMessageFilter;
+    where?: MachineMessageFilter;
     orderBy?: MachineMessageOrderBy[];
   };
 };
@@ -869,10 +869,27 @@ export const connectionFieldsMap = {
   Machine: {
     machineSessions: 'MachineSession',
   },
+  MachineMessage: {
+    session: {
+      one: 'MachineSession',
+    },
+  },
   MachineSession: {
     machineMessagesBySessionId: 'MachineMessage',
+    machine: {
+      one: 'Machine',
+    },
   },
-} as Record<string, Record<string, string>>;
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface MachinesEnrollInput {
   clientMutationId?: string;

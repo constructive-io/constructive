@@ -89,9 +89,7 @@ function getTsTypeForField(field: { type: { gqlType: string; isArray: boolean } 
   case 'Boolean':
     return t.tsBooleanKeyword();
   case 'Int':
-  case 'BigInt':
   case 'Float':
-  case 'BigFloat':
     return t.tsNumberKeyword();
   case 'JSON':
   case 'GeoJSON':
@@ -139,8 +137,11 @@ function buildFieldSchemaObject(table: Table): t.ObjectExpression {
         schemaType = 'boolean';
         break;
       case 'Int':
-      case 'BigInt':
         schemaType = 'int';
+        break;
+      case 'BigInt':
+      case 'BigFloat':
+        schemaType = 'bigint';
         break;
       case 'Float':
         schemaType = 'float';
@@ -186,12 +187,23 @@ function buildJsonLog(expr: t.Expression): t.ExpressionStatement {
   );
 }
 
+/**
+ * `<call>.execute().then(ensureOk)` — a failed result throws, so the command
+ * reaches its catch block and exits non-zero.
+ */
+function thenEnsureOk(executeCall: t.Expression): t.Expression {
+  return t.callExpression(
+    t.memberExpression(executeCall, t.identifier('then')),
+    [t.identifier('ensureOk')],
+  );
+}
+
 function buildOrmCall(
   singularName: string,
   methodName: string,
   args: t.ObjectExpression,
 ): t.Expression {
-  return t.callExpression(
+  return thenEnsureOk(t.callExpression(
     t.memberExpression(
       t.callExpression(
         t.memberExpression(
@@ -206,7 +218,7 @@ function buildOrmCall(
       t.identifier('execute'),
     ),
     [],
-  );
+  ));
 }
 
 function buildErrorCatch(errorMessage: string): t.CatchClause {
@@ -607,7 +619,7 @@ function buildListHandler(table: Table, vectorFieldNames: string[], targetName?:
       t.variableDeclarator(
         t.identifier('result'),
         t.awaitExpression(
-          t.callExpression(
+          thenEnsureOk(t.callExpression(
             t.memberExpression(
               t.callExpression(
                 t.memberExpression(
@@ -622,7 +634,7 @@ function buildListHandler(table: Table, vectorFieldNames: string[], targetName?:
               t.identifier('execute'),
             ),
             [],
-          ),
+          )),
         ),
       ),
     ]),
@@ -693,7 +705,7 @@ function buildFindFirstHandler(table: Table, targetName?: string, typeRegistry?:
       t.variableDeclarator(
         t.identifier('result'),
         t.awaitExpression(
-          t.callExpression(
+          thenEnsureOk(t.callExpression(
             t.memberExpression(
               t.callExpression(
                 t.memberExpression(
@@ -705,7 +717,7 @@ function buildFindFirstHandler(table: Table, targetName?: string, typeRegistry?:
               t.identifier('execute'),
             ),
             [],
-          ),
+          )),
         ),
       ),
     ]),
@@ -917,7 +929,7 @@ function buildSearchHandler(
       t.variableDeclarator(
         t.identifier('result'),
         t.awaitExpression(
-          t.callExpression(
+          thenEnsureOk(t.callExpression(
             t.memberExpression(
               t.callExpression(
                 t.memberExpression(
@@ -932,7 +944,7 @@ function buildSearchHandler(
               t.identifier('execute'),
             ),
             [],
-          ),
+          )),
         ),
       ),
     ]),
@@ -981,7 +993,7 @@ function buildGetHandler(table: Table, targetName?: string, typeRegistry?: TypeR
         t.identifier(pkField.name),
         t.tsAsExpression(
           t.memberExpression(t.identifier('answers'), t.identifier(pkField.name)),
-          pkField.gqlType === 'Int' || pkField.gqlType === 'BigInt'
+          pkField.gqlType === 'Int'
             ? t.tsNumberKeyword()
             : t.tsStringKeyword(),
         ),
@@ -1215,7 +1227,7 @@ function buildMutationHandler(
         t.identifier(pkField.name),
         t.tsAsExpression(
           t.memberExpression(t.identifier('answers'), t.identifier(pkField.name)),
-          pkField.gqlType === 'Int' || pkField.gqlType === 'BigInt'
+          pkField.gqlType === 'Int'
             ? t.tsNumberKeyword()
             : t.tsStringKeyword(),
         ),
@@ -1665,7 +1677,7 @@ export function generateTableCommand(table: Table, options?: TableCommandOptions
 
   const utilsPath = options?.targetName ? '../../utils' : '../utils';
   statements.push(
-    createImportDeclaration(utilsPath, ['coerceAnswers', 'parseFindFirstArgs', 'parseFindManyArgs', 'stripUndefined']),
+    createImportDeclaration(utilsPath, ['coerceAnswers', 'ensureOk', 'parseFindFirstArgs', 'parseFindManyArgs', 'stripUndefined']),
   );
   statements.push(
     createImportDeclaration(utilsPath, ['FieldSchema'], true),

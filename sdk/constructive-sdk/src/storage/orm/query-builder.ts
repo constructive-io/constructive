@@ -101,9 +101,15 @@ const ENUM_VALUE_KIND = 'EnumValue' as unknown as EnumValueNode['kind'];
 // Selection Builders
 // ============================================================================
 
+/**
+ * Per entity type, the type each relation field leads to: a plain type name
+ * for a connection (selected through `nodes`), `{ one }` for a single row.
+ */
+export type RelationFieldsMap = Record<string, Record<string, string | { one: string }>>;
+
 export function buildSelections(
   select: Record<string, unknown> | undefined,
-  connectionFieldsMap?: Record<string, Record<string, string>>,
+  connectionFieldsMap?: RelationFieldsMap,
   entityType?: string
 ): FieldNode[] {
   if (!select) {
@@ -128,7 +134,7 @@ export function buildSelections(
         select?: Record<string, unknown>;
         args?: Record<string, unknown>;
         first?: number;
-        filter?: Record<string, unknown>;
+        where?: Record<string, unknown>;
         orderBy?: string[];
         connection?: boolean;
       };
@@ -167,7 +173,8 @@ export function buildSelections(
         );
       }
 
-      const relatedEntityType = entityConnections?.[key];
+      const relation = entityConnections?.[key];
+      const relatedEntityType = typeof relation === 'string' ? relation : relation?.one;
       const nestedSelections = buildSelections(
         nested.select,
         connectionFieldsMap,
@@ -176,14 +183,14 @@ export function buildSelections(
       const isConnection =
         nested.connection === true ||
         nested.first !== undefined ||
-        nested.filter !== undefined ||
-        relatedEntityType !== undefined;
+        nested.where !== undefined ||
+        typeof relation === 'string';
       const args = buildArgs([
         buildOptionalArg('first', nested.first),
-        nested.filter
+        nested.where
           ? t.argument({
-              name: 'filter',
-              value: buildValueAst(nested.filter),
+              name: 'where',
+              value: buildValueAst(nested.where),
             })
           : null,
         buildEnumListArg('orderBy', nested.orderBy),
@@ -233,7 +240,7 @@ export function buildFindManyDocument<TSelect, TWhere>(
   },
   filterTypeName: string,
   orderByTypeName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -325,7 +332,7 @@ export function buildFindFirstDocument<TSelect, TWhere>(
   args: { where?: TWhere; orderBy?: string[] },
   filterTypeName: string,
   orderByTypeName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -399,7 +406,7 @@ export function buildCreateDocument<TSelect, TData>(
   select: TSelect,
   data: TData,
   inputTypeName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -434,7 +441,7 @@ export function buildUpdateDocument<TSelect, TWhere extends { id: string }, TDat
   data: TData,
   inputTypeName: string,
   patchFieldName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -471,7 +478,7 @@ export function buildUpdateByPkDocument<TSelect, TData>(
   inputTypeName: string,
   idFieldName: string,
   patchFieldName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>,
+  connectionFieldsMap?: RelationFieldsMap,
   extraKeys?: Record<string, unknown>
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
@@ -507,7 +514,7 @@ export function buildFindOneDocument<TSelect>(
   select: TSelect,
   idArgName: string,
   idTypeName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -559,7 +566,7 @@ export function buildDeleteDocument<TWhere extends { id: string }, TSelect = und
   where: TWhere,
   inputTypeName: string,
   select?: TSelect,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const entitySelections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -594,7 +601,7 @@ export function buildDeleteByPkDocument<TSelect = undefined>(
   keys: Record<string, unknown>,
   inputTypeName: string,
   select?: TSelect,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const entitySelections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -644,7 +651,7 @@ export function buildCustomDocument<TSelect, TArgs>(
   select: TSelect,
   args: TArgs,
   variableDefinitions: Array<{ name: string; type: string }>,
-  connectionFieldsMap?: Record<string, Record<string, string>>,
+  connectionFieldsMap?: RelationFieldsMap,
   entityType?: string
 ): { document: string; variables: Record<string, unknown> } {
   let actualSelect: TSelect = select;
@@ -913,7 +920,7 @@ export function buildBulkInsertDocument<TSelect, TData>(
   data: TData[],
   inputTypeName: string,
   onConflict?: unknown,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -948,7 +955,7 @@ export function buildBulkUpsertDocument<TSelect, TData>(
   data: TData[],
   inputTypeName: string,
   onConflict: unknown,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -983,7 +990,7 @@ export function buildBulkUpdateDocument<TSelect, TWhere, TData>(
   where: TWhere,
   data: TData,
   inputTypeName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)
@@ -1017,7 +1024,7 @@ export function buildBulkDeleteDocument<TSelect, TWhere>(
   select: TSelect,
   where: TWhere,
   inputTypeName: string,
-  connectionFieldsMap?: Record<string, Record<string, string>>
+  connectionFieldsMap?: RelationFieldsMap
 ): { document: string; variables: Record<string, unknown> } {
   const selections = select
     ? buildSelections(select as Record<string, unknown>, connectionFieldsMap, operationName)

@@ -655,19 +655,19 @@ export type PrincipalSelect = {
   child_principals?: {
     select: PrincipalSelect;
     first?: number;
-    filter?: PrincipalFilter;
+    where?: PrincipalFilter;
     orderBy?: PrincipalOrderBy[];
   };
   principalEntities?: {
     select: PrincipalEntitySelect;
     first?: number;
-    filter?: PrincipalEntityFilter;
+    where?: PrincipalEntityFilter;
     orderBy?: PrincipalEntityOrderBy[];
   };
   principalScopeOverrides?: {
     select: PrincipalScopeOverrideSelect;
     first?: number;
-    filter?: PrincipalScopeOverrideFilter;
+    where?: PrincipalScopeOverrideFilter;
     orderBy?: PrincipalScopeOverrideOrderBy[];
   };
 };
@@ -749,43 +749,43 @@ export type UserSelect = {
   authAuditLog?: {
     select: AuditLogAuthSelect;
     first?: number;
-    filter?: AuditLogAuthFilter;
+    where?: AuditLogAuthFilter;
     orderBy?: AuditLogAuthOrderBy[];
   };
   cryptoAddresses?: {
     select: CryptoAddressSelect;
     first?: number;
-    filter?: CryptoAddressFilter;
+    where?: CryptoAddressFilter;
     orderBy?: CryptoAddressOrderBy[];
   };
   emails?: {
     select: EmailSelect;
     first?: number;
-    filter?: EmailFilter;
+    where?: EmailFilter;
     orderBy?: EmailOrderBy[];
   };
   phoneNumbers?: {
     select: PhoneNumberSelect;
     first?: number;
-    filter?: PhoneNumberFilter;
+    where?: PhoneNumberFilter;
     orderBy?: PhoneNumberOrderBy[];
   };
   principals?: {
     select: PrincipalSelect;
     first?: number;
-    filter?: PrincipalFilter;
+    where?: PrincipalFilter;
     orderBy?: PrincipalOrderBy[];
   };
   scopedPrincipals?: {
     select: PrincipalEntitySelect;
     first?: number;
-    filter?: PrincipalEntityFilter;
+    where?: PrincipalEntityFilter;
     orderBy?: PrincipalEntityOrderBy[];
   };
   webauthnCredentials?: {
     select: WebauthnCredentialSelect;
     first?: number;
-    filter?: WebauthnCredentialFilter;
+    where?: WebauthnCredentialFilter;
     orderBy?: WebauthnCredentialOrderBy[];
   };
 };
@@ -1953,10 +1953,55 @@ export interface DeleteWebauthnCredentialInput {
 }
 // ============ Connection Fields Map ============
 export const connectionFieldsMap = {
+  AuditLogAuth: {
+    actor: {
+      one: 'User',
+    },
+  },
+  CryptoAddress: {
+    owner: {
+      one: 'User',
+    },
+  },
+  Email: {
+    owner: {
+      one: 'User',
+    },
+  },
+  PhoneNumber: {
+    owner: {
+      one: 'User',
+    },
+  },
   Principal: {
     child_principals: 'Principal',
     principalEntities: 'PrincipalEntity',
     principalScopeOverrides: 'PrincipalScopeOverride',
+    owner: {
+      one: 'User',
+    },
+    parentPrincipal: {
+      one: 'Principal',
+    },
+    user: {
+      one: 'User',
+    },
+  },
+  PrincipalEntity: {
+    entity: {
+      one: 'User',
+    },
+    owner: {
+      one: 'User',
+    },
+    principal: {
+      one: 'Principal',
+    },
+  },
+  PrincipalScopeOverride: {
+    principal: {
+      one: 'Principal',
+    },
   },
   User: {
     authAuditLog: 'AuditLogAuth',
@@ -1966,8 +2011,41 @@ export const connectionFieldsMap = {
     principals: 'Principal',
     scopedPrincipals: 'PrincipalEntity',
     webauthnCredentials: 'WebauthnCredential',
+    ownedUserSetting: {
+      one: 'UserSetting',
+    },
+    ownedUserSettingsSecurity: {
+      one: 'UserSettingsSecurity',
+    },
+    roleType: {
+      one: 'RoleType',
+    },
   },
-} as Record<string, Record<string, string>>;
+  UserSetting: {
+    owner: {
+      one: 'User',
+    },
+  },
+  UserSettingsSecurity: {
+    owner: {
+      one: 'User',
+    },
+  },
+  WebauthnCredential: {
+    owner: {
+      one: 'User',
+    },
+  },
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface ApproveDeviceInput {
   approvalToken: string;

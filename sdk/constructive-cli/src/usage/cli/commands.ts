@@ -16,6 +16,33 @@ import appLimitCreditRedemptionCmd from './commands/app-limit-credit-redemption'
 import appLimitDefaultCmd from './commands/app-limit-default';
 import appLimitEventCmd from './commands/app-limit-event';
 import appLimitWarningCmd from './commands/app-limit-warning';
+import billingBalanceCmd from './commands/billing-balance';
+import billingCustomerCmd from './commands/billing-customer';
+import billingCustomerOverviewRecordCmd from './commands/billing-customer-overview-record';
+import billingDisputeCmd from './commands/billing-dispute';
+import billingHealthCmd from './commands/billing-health';
+import billingInvoiceCmd from './commands/billing-invoice';
+import billingOperationCmd from './commands/billing-operation';
+import billingPaymentsAfterEndRecordCmd from './commands/billing-payments-after-end-record';
+import billingPriceCmd from './commands/billing-price';
+import billingProductCmd from './commands/billing-product';
+import billingProviderStateCmd from './commands/billing-provider-state';
+import billingRefundCmd from './commands/billing-refund';
+import billingRevenueSummaryRecordCmd from './commands/billing-revenue-summary-record';
+import billingRevenueTrendRecordCmd from './commands/billing-revenue-trend-record';
+import billingSubscriptionCmd from './commands/billing-subscription';
+import billingUsageSummaryCmd from './commands/billing-usage-summary';
+import computeUsageLogCmd from './commands/compute-usage-log';
+import computeUsageSummaryCmd from './commands/compute-usage-summary';
+import creditPackCmd from './commands/credit-pack';
+import inferencePriceCmd from './commands/inference-price';
+import inferenceUsageLogCmd from './commands/inference-usage-log';
+import inferenceUsageSummaryCmd from './commands/inference-usage-summary';
+import ledgerCmd from './commands/ledger';
+import meterCmd from './commands/meter';
+import meterCreditCmd from './commands/meter-credit';
+import meterDefaultCmd from './commands/meter-default';
+import meterSourceCmd from './commands/meter-source';
 import orgLimitAggregateCmd from './commands/org-limit-aggregate';
 import orgLimitCapCmd from './commands/org-limit-cap';
 import orgLimitCapsDefaultCmd from './commands/org-limit-caps-default';
@@ -24,13 +51,43 @@ import orgLimitCreditCmd from './commands/org-limit-credit';
 import orgLimitDefaultCmd from './commands/org-limit-default';
 import orgLimitEventCmd from './commands/org-limit-event';
 import orgLimitWarningCmd from './commands/org-limit-warning';
+import planCapCmd from './commands/plan-cap';
+import planCmd from './commands/plan';
+import planLimitCmd from './commands/plan-limit';
+import planMeterLimitCmd from './commands/plan-meter-limit';
+import planPricingCmd from './commands/plan-pricing';
+import planSubscriptionCmd from './commands/plan-subscription';
+import platformComputeUsageLogCmd from './commands/platform-compute-usage-log';
+import platformComputeUsageSummaryCmd from './commands/platform-compute-usage-summary';
+import platformDbQueryStatsUsageLogCmd from './commands/platform-db-query-stats-usage-log';
+import platformDbQueryStatsUsageSummaryCmd from './commands/platform-db-query-stats-usage-summary';
+import platformDbTableStatsUsageLogCmd from './commands/platform-db-table-stats-usage-log';
+import platformDbTableStatsUsageSummaryCmd from './commands/platform-db-table-stats-usage-summary';
+import platformInferencePriceCmd from './commands/platform-inference-price';
+import platformInferenceUsageLogCmd from './commands/platform-inference-usage-log';
+import platformInferenceUsageSummaryCmd from './commands/platform-inference-usage-summary';
+import platformRefusalLogCmd from './commands/platform-refusal-log';
+import platformRefusalUsageSummaryCmd from './commands/platform-refusal-usage-summary';
+import platformStorageUsageLogCmd from './commands/platform-storage-usage-log';
+import platformStorageUsageSummaryCmd from './commands/platform-storage-usage-summary';
+import platformTransferUsageLogCmd from './commands/platform-transfer-usage-log';
+import platformTransferUsageSummaryCmd from './commands/platform-transfer-usage-summary';
+import storageUsageLogCmd from './commands/storage-usage-log';
+import storageUsageSummaryCmd from './commands/storage-usage-summary';
+import transferUsageLogCmd from './commands/transfer-usage-log';
+import transferUsageSummaryCmd from './commands/transfer-usage-summary';
+import billingAccountStatusCmd from './commands/billing-account-status';
+import billingUsageSyncStatusCmd from './commands/billing-usage-sync-status';
 import captureAppLimitDefaultsCmd from './commands/capture-app-limit-defaults';
 import captureOrgLimitDefaultsCmd from './commands/capture-org-limit-defaults';
+import grantBillingCreditsCmd from './commands/grant-billing-credits';
 import provisionBucketCmd from './commands/provision-bucket';
 import seedAppLimitCapsDefaultsCmd from './commands/seed-app-limit-caps-defaults';
 import seedAppLimitDefaultsCmd from './commands/seed-app-limit-defaults';
+import seedMeterDefaultsCmd from './commands/seed-meter-defaults';
 import seedOrgLimitCapsDefaultsCmd from './commands/seed-org-limit-caps-defaults';
 import seedOrgLimitDefaultsCmd from './commands/seed-org-limit-defaults';
+import seedPlanCmd from './commands/seed-plan';
 const createCommandMap: () => Record<
   string,
   (
@@ -51,6 +108,33 @@ const createCommandMap: () => Record<
   'app-limit-default': appLimitDefaultCmd,
   'app-limit-event': appLimitEventCmd,
   'app-limit-warning': appLimitWarningCmd,
+  'billing-balance': billingBalanceCmd,
+  'billing-customer': billingCustomerCmd,
+  'billing-customer-overview-record': billingCustomerOverviewRecordCmd,
+  'billing-dispute': billingDisputeCmd,
+  'billing-health': billingHealthCmd,
+  'billing-invoice': billingInvoiceCmd,
+  'billing-operation': billingOperationCmd,
+  'billing-payments-after-end-record': billingPaymentsAfterEndRecordCmd,
+  'billing-price': billingPriceCmd,
+  'billing-product': billingProductCmd,
+  'billing-provider-state': billingProviderStateCmd,
+  'billing-refund': billingRefundCmd,
+  'billing-revenue-summary-record': billingRevenueSummaryRecordCmd,
+  'billing-revenue-trend-record': billingRevenueTrendRecordCmd,
+  'billing-subscription': billingSubscriptionCmd,
+  'billing-usage-summary': billingUsageSummaryCmd,
+  'compute-usage-log': computeUsageLogCmd,
+  'compute-usage-summary': computeUsageSummaryCmd,
+  'credit-pack': creditPackCmd,
+  'inference-price': inferencePriceCmd,
+  'inference-usage-log': inferenceUsageLogCmd,
+  'inference-usage-summary': inferenceUsageSummaryCmd,
+  ledger: ledgerCmd,
+  meter: meterCmd,
+  'meter-credit': meterCreditCmd,
+  'meter-default': meterDefaultCmd,
+  'meter-source': meterSourceCmd,
   'org-limit-aggregate': orgLimitAggregateCmd,
   'org-limit-cap': orgLimitCapCmd,
   'org-limit-caps-default': orgLimitCapsDefaultCmd,
@@ -59,16 +143,46 @@ const createCommandMap: () => Record<
   'org-limit-default': orgLimitDefaultCmd,
   'org-limit-event': orgLimitEventCmd,
   'org-limit-warning': orgLimitWarningCmd,
+  'plan-cap': planCapCmd,
+  plan: planCmd,
+  'plan-limit': planLimitCmd,
+  'plan-meter-limit': planMeterLimitCmd,
+  'plan-pricing': planPricingCmd,
+  'plan-subscription': planSubscriptionCmd,
+  'platform-compute-usage-log': platformComputeUsageLogCmd,
+  'platform-compute-usage-summary': platformComputeUsageSummaryCmd,
+  'platform-db-query-stats-usage-log': platformDbQueryStatsUsageLogCmd,
+  'platform-db-query-stats-usage-summary': platformDbQueryStatsUsageSummaryCmd,
+  'platform-db-table-stats-usage-log': platformDbTableStatsUsageLogCmd,
+  'platform-db-table-stats-usage-summary': platformDbTableStatsUsageSummaryCmd,
+  'platform-inference-price': platformInferencePriceCmd,
+  'platform-inference-usage-log': platformInferenceUsageLogCmd,
+  'platform-inference-usage-summary': platformInferenceUsageSummaryCmd,
+  'platform-refusal-log': platformRefusalLogCmd,
+  'platform-refusal-usage-summary': platformRefusalUsageSummaryCmd,
+  'platform-storage-usage-log': platformStorageUsageLogCmd,
+  'platform-storage-usage-summary': platformStorageUsageSummaryCmd,
+  'platform-transfer-usage-log': platformTransferUsageLogCmd,
+  'platform-transfer-usage-summary': platformTransferUsageSummaryCmd,
+  'storage-usage-log': storageUsageLogCmd,
+  'storage-usage-summary': storageUsageSummaryCmd,
+  'transfer-usage-log': transferUsageLogCmd,
+  'transfer-usage-summary': transferUsageSummaryCmd,
+  'billing-account-status': billingAccountStatusCmd,
+  'billing-usage-sync-status': billingUsageSyncStatusCmd,
   'capture-app-limit-defaults': captureAppLimitDefaultsCmd,
   'capture-org-limit-defaults': captureOrgLimitDefaultsCmd,
+  'grant-billing-credits': grantBillingCreditsCmd,
   'provision-bucket': provisionBucketCmd,
   'seed-app-limit-caps-defaults': seedAppLimitCapsDefaultsCmd,
   'seed-app-limit-defaults': seedAppLimitDefaultsCmd,
+  'seed-meter-defaults': seedMeterDefaultsCmd,
   'seed-org-limit-caps-defaults': seedOrgLimitCapsDefaultsCmd,
   'seed-org-limit-defaults': seedOrgLimitDefaultsCmd,
+  'seed-plan': seedPlanCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  app-limit-cap        appLimitCap CRUD operations\n  app-limit-caps-default appLimitCapsDefault CRUD operations\n  app-limit            appLimit CRUD operations\n  app-limit-credit-code appLimitCreditCode CRUD operations\n  app-limit-credit-code-item appLimitCreditCodeItem CRUD operations\n  app-limit-credit     appLimitCredit CRUD operations\n  app-limit-credit-redemption appLimitCreditRedemption CRUD operations\n  app-limit-default    appLimitDefault CRUD operations\n  app-limit-event      appLimitEvent CRUD operations\n  app-limit-warning    appLimitWarning CRUD operations\n  org-limit-aggregate  orgLimitAggregate CRUD operations\n  org-limit-cap        orgLimitCap CRUD operations\n  org-limit-caps-default orgLimitCapsDefault CRUD operations\n  org-limit            orgLimit CRUD operations\n  org-limit-credit     orgLimitCredit CRUD operations\n  org-limit-default    orgLimitDefault CRUD operations\n  org-limit-event      orgLimitEvent CRUD operations\n  org-limit-warning    orgLimitWarning CRUD operations\n  capture-app-limit-defaults captureAppLimitDefaults\n  capture-org-limit-defaults captureOrgLimitDefaults\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  seed-app-limit-caps-defaults seedAppLimitCapsDefaults\n  seed-app-limit-defaults seedAppLimitDefaults\n  seed-org-limit-caps-defaults seedOrgLimitCapsDefaults\n  seed-org-limit-defaults seedOrgLimitDefaults\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  app-limit-cap        appLimitCap CRUD operations\n  app-limit-caps-default appLimitCapsDefault CRUD operations\n  app-limit            appLimit CRUD operations\n  app-limit-credit-code appLimitCreditCode CRUD operations\n  app-limit-credit-code-item appLimitCreditCodeItem CRUD operations\n  app-limit-credit     appLimitCredit CRUD operations\n  app-limit-credit-redemption appLimitCreditRedemption CRUD operations\n  app-limit-default    appLimitDefault CRUD operations\n  app-limit-event      appLimitEvent CRUD operations\n  app-limit-warning    appLimitWarning CRUD operations\n  billing-balance      billingBalance CRUD operations\n  billing-customer     billingCustomer CRUD operations\n  billing-customer-overview-record billingCustomerOverviewRecord CRUD operations\n  billing-dispute      billingDispute CRUD operations\n  billing-health       billingHealth CRUD operations\n  billing-invoice      billingInvoice CRUD operations\n  billing-operation    billingOperation CRUD operations\n  billing-payments-after-end-record billingPaymentsAfterEndRecord CRUD operations\n  billing-price        billingPrice CRUD operations\n  billing-product      billingProduct CRUD operations\n  billing-provider-state billingProviderState CRUD operations\n  billing-refund       billingRefund CRUD operations\n  billing-revenue-summary-record billingRevenueSummaryRecord CRUD operations\n  billing-revenue-trend-record billingRevenueTrendRecord CRUD operations\n  billing-subscription billingSubscription CRUD operations\n  billing-usage-summary billingUsageSummary CRUD operations\n  compute-usage-log    computeUsageLog CRUD operations\n  compute-usage-summary computeUsageSummary CRUD operations\n  credit-pack          creditPack CRUD operations\n  inference-price      inferencePrice CRUD operations\n  inference-usage-log  inferenceUsageLog CRUD operations\n  inference-usage-summary inferenceUsageSummary CRUD operations\n  ledger               ledger CRUD operations\n  meter                meter CRUD operations\n  meter-credit         meterCredit CRUD operations\n  meter-default        meterDefault CRUD operations\n  meter-source         meterSource CRUD operations\n  org-limit-aggregate  orgLimitAggregate CRUD operations\n  org-limit-cap        orgLimitCap CRUD operations\n  org-limit-caps-default orgLimitCapsDefault CRUD operations\n  org-limit            orgLimit CRUD operations\n  org-limit-credit     orgLimitCredit CRUD operations\n  org-limit-default    orgLimitDefault CRUD operations\n  org-limit-event      orgLimitEvent CRUD operations\n  org-limit-warning    orgLimitWarning CRUD operations\n  plan-cap             planCap CRUD operations\n  plan                 plan CRUD operations\n  plan-limit           planLimit CRUD operations\n  plan-meter-limit     planMeterLimit CRUD operations\n  plan-pricing         planPricing CRUD operations\n  plan-subscription    planSubscription CRUD operations\n  platform-compute-usage-log platformComputeUsageLog CRUD operations\n  platform-compute-usage-summary platformComputeUsageSummary CRUD operations\n  platform-db-query-stats-usage-log platformDbQueryStatsUsageLog CRUD operations\n  platform-db-query-stats-usage-summary platformDbQueryStatsUsageSummary CRUD operations\n  platform-db-table-stats-usage-log platformDbTableStatsUsageLog CRUD operations\n  platform-db-table-stats-usage-summary platformDbTableStatsUsageSummary CRUD operations\n  platform-inference-price platformInferencePrice CRUD operations\n  platform-inference-usage-log platformInferenceUsageLog CRUD operations\n  platform-inference-usage-summary platformInferenceUsageSummary CRUD operations\n  platform-refusal-log platformRefusalLog CRUD operations\n  platform-refusal-usage-summary platformRefusalUsageSummary CRUD operations\n  platform-storage-usage-log platformStorageUsageLog CRUD operations\n  platform-storage-usage-summary platformStorageUsageSummary CRUD operations\n  platform-transfer-usage-log platformTransferUsageLog CRUD operations\n  platform-transfer-usage-summary platformTransferUsageSummary CRUD operations\n  storage-usage-log    storageUsageLog CRUD operations\n  storage-usage-summary storageUsageSummary CRUD operations\n  transfer-usage-log   transferUsageLog CRUD operations\n  transfer-usage-summary transferUsageSummary CRUD operations\n  billing-account-status billingAccountStatus\n  billing-usage-sync-status billingUsageSyncStatus\n  capture-app-limit-defaults captureAppLimitDefaults\n  capture-org-limit-defaults captureOrgLimitDefaults\n  grant-billing-credits grantBillingCredits\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  seed-app-limit-caps-defaults seedAppLimitCapsDefaults\n  seed-app-limit-defaults seedAppLimitDefaults\n  seed-meter-defaults  seedMeterDefaults\n  seed-org-limit-caps-defaults seedOrgLimitCapsDefaults\n  seed-org-limit-defaults seedOrgLimitDefaults\n  seed-plan            seedPlan\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

@@ -7,23 +7,35 @@ import { OrmClient } from '../client';
 import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
 import type {
+  GrantBillingCreditsInput,
   ProvisionBucketInput,
   SeedAppLimitCapsDefaultsInput,
   SeedAppLimitDefaultsInput,
+  SeedMeterDefaultsInput,
   SeedOrgLimitCapsDefaultsInput,
   SeedOrgLimitDefaultsInput,
+  SeedPlanInput,
+  GrantBillingCreditsPayload,
   ProvisionBucketPayload,
   SeedAppLimitCapsDefaultsPayload,
   SeedAppLimitDefaultsPayload,
+  SeedMeterDefaultsPayload,
   SeedOrgLimitCapsDefaultsPayload,
   SeedOrgLimitDefaultsPayload,
+  SeedPlanPayload,
+  GrantBillingCreditsPayloadSelect,
   ProvisionBucketPayloadSelect,
   SeedAppLimitCapsDefaultsPayloadSelect,
   SeedAppLimitDefaultsPayloadSelect,
+  SeedMeterDefaultsPayloadSelect,
   SeedOrgLimitCapsDefaultsPayloadSelect,
   SeedOrgLimitDefaultsPayloadSelect,
+  SeedPlanPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
+export interface GrantBillingCreditsVariables {
+  input: GrantBillingCreditsInput;
+}
 /**
  * Variables for provisionBucket
  * Reconcile an S3 bucket for a logical bucket in the database.
@@ -42,14 +54,49 @@ export interface SeedAppLimitCapsDefaultsVariables {
 export interface SeedAppLimitDefaultsVariables {
   input: SeedAppLimitDefaultsInput;
 }
+export interface SeedMeterDefaultsVariables {
+  input: SeedMeterDefaultsInput;
+}
 export interface SeedOrgLimitCapsDefaultsVariables {
   input: SeedOrgLimitCapsDefaultsInput;
 }
 export interface SeedOrgLimitDefaultsVariables {
   input: SeedOrgLimitDefaultsInput;
 }
+export interface SeedPlanVariables {
+  input: SeedPlanInput;
+}
 export function createMutationOperations(client: OrmClient) {
   return {
+    grantBillingCredits: <S extends GrantBillingCreditsPayloadSelect>(
+      args: GrantBillingCreditsVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, GrantBillingCreditsPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        grantBillingCredits: InferSelectResult<GrantBillingCreditsPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'GrantBillingCredits',
+        fieldName: 'grantBillingCredits',
+        ...buildCustomDocument(
+          'mutation',
+          'GrantBillingCredits',
+          'grantBillingCredits',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'GrantBillingCreditsInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'GrantBillingCreditsPayload'
+        ),
+      }),
     provisionBucket: <S extends ProvisionBucketPayloadSelect>(
       args: ProvisionBucketVariables,
       options: {
@@ -137,6 +184,35 @@ export function createMutationOperations(client: OrmClient) {
           'SeedAppLimitDefaultsPayload'
         ),
       }),
+    seedMeterDefaults: <S extends SeedMeterDefaultsPayloadSelect>(
+      args: SeedMeterDefaultsVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SeedMeterDefaultsPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        seedMeterDefaults: InferSelectResult<SeedMeterDefaultsPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SeedMeterDefaults',
+        fieldName: 'seedMeterDefaults',
+        ...buildCustomDocument(
+          'mutation',
+          'SeedMeterDefaults',
+          'seedMeterDefaults',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SeedMeterDefaultsInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SeedMeterDefaultsPayload'
+        ),
+      }),
     seedOrgLimitCapsDefaults: <S extends SeedOrgLimitCapsDefaultsPayloadSelect>(
       args: SeedOrgLimitCapsDefaultsVariables,
       options: {
@@ -193,6 +269,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'SeedOrgLimitDefaultsPayload'
+        ),
+      }),
+    seedPlan: <S extends SeedPlanPayloadSelect>(
+      args: SeedPlanVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SeedPlanPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        seedPlan: InferSelectResult<SeedPlanPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SeedPlan',
+        fieldName: 'seedPlan',
+        ...buildCustomDocument(
+          'mutation',
+          'SeedPlan',
+          'seedPlan',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SeedPlanInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SeedPlanPayload'
         ),
       }),
   };

@@ -480,7 +480,16 @@ export interface DeleteSqlActionInput {
   id: number;
 }
 // ============ Connection Fields Map ============
-export const connectionFieldsMap = {} as Record<string, Record<string, string>>;
+export const connectionFieldsMap = {} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface ProvisionBucketInput {
   /** The logical bucket key (e.g., "public", "private") */

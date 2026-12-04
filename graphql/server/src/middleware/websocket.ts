@@ -19,7 +19,17 @@ const loaders = createDefaultRegistry();
  */
 export const SERVICE_RESTART_CLOSE_CODE = 1012;
 
-/** The part of a `ws` WebSocket that retiring a handler needs. */
+/**
+ * WebSocket close code 4403, Forbidden in graphql-ws. Clients retry it with the
+ * connection parameters they hold then, so a refreshed token reconnects and
+ * a revoked one is refused when it subscribes again.
+ */
+export const FORBIDDEN_CLOSE_CODE = 4403;
+
+/** Refusals that mean a socket's credentials are no longer accepted. */
+const CREDENTIAL_REFUSALS = new Set(['UNAUTHENTICATED', 'ACCESS_SUSPENDED']);
+
+/** The part of a `ws` WebSocket that closing a socket needs. */
 export interface ClosableWebSocket {
   close(code?: number, reason?: string): void;
 }
@@ -28,6 +38,9 @@ interface ForwardedSocket {
   socket: Duplex;
   /** Known once graphql-ws hands the socket to a subscription. */
   webSocket?: ClosableWebSocket;
+  /** The next check of the credentials a subscription on it authenticated with. */
+  credentialCheck?: ReturnType<typeof setTimeout>;
+  closed?: boolean;
 }
 
 /** Open sockets of each cached handler, until they close. */
@@ -65,7 +78,9 @@ export function closeRetiredSockets(entry: GraphileCacheEntry): number {
   const sockets = socketsByEntry.get(entry);
   socketsByEntry.delete(entry);
   if (!sockets) return 0;
-  for (const { socket, webSocket } of sockets) {
+  for (const forwarded of sockets) {
+    const { socket, webSocket } = forwarded;
+    forget(forwarded);
     try {
       if (webSocket) webSocket.close(SERVICE_RESTART_CLOSE_CODE, 'Service Restart');
       else socket.destroy();
@@ -74,6 +89,57 @@ export function closeRetiredSockets(entry: GraphileCacheEntry): number {
     }
   }
   return sockets.size;
+}
+
+const forget = (forwarded: ForwardedSocket): void => {
+  forwarded.closed = true;
+  clearTimeout(forwarded.credentialCheck);
+  forwarded.credentialCheck = undefined;
+};
+
+const isCredentialRefusal = (error: unknown): boolean => {
+  const code = (error as { extensions?: { code?: unknown } } | null)?.extensions?.code;
+  return typeof code === 'string' && CREDENTIAL_REFUSALS.has(code);
+};
+
+/**
+ * Keep checking the credentials an open socket authenticated with, and close
+ * it with 4403 once they are no longer accepted.
+ *
+ * A subscription's claims are fixed when it starts, and row checks read only
+ * those claims, so without this an expired or revoked session, or a suspended
+ * database, would keep receiving events for as long as its socket stays open.
+ * One check per socket is enough: every subscription on a socket authenticates
+ * with the same connection parameters. `recheck` resolves while the
+ * credentials are accepted and rejects with the refusal otherwise; any other
+ * failure, such as the database being unreachable, keeps the socket and checks
+ * again after the next interval.
+ */
+export function watchWebSocketCredentials(
+  request: IncomingMessage,
+  webSocket: ClosableWebSocket,
+  recheck: () => Promise<unknown>,
+  intervalMs: number
+): void {
+  const forwarded = forwardedByRequest.get(request);
+  if (!forwarded || forwarded.closed || forwarded.credentialCheck) return;
+  if (!forwarded.webSocket) forwarded.webSocket = webSocket;
+  const schedule = (): void => {
+    if (forwarded.closed) return;
+    forwarded.credentialCheck = setTimeout(() => {
+      recheck().then(schedule, (error: unknown) => {
+        if (forwarded.closed) return;
+        if (!isCredentialRefusal(error)) {
+          schedule();
+          return;
+        }
+        forget(forwarded);
+        webSocket.close(FORBIDDEN_CLOSE_CODE, 'Forbidden');
+      });
+    }, intervalMs);
+    forwarded.credentialCheck.unref?.();
+  };
+  schedule();
 }
 
 // Every way a cached handler is retired (eviction by count, heap budget or
@@ -120,7 +186,10 @@ export function forwardWebSocketUpgrade(req: Request, res: Response, instance: G
   socketsByEntry.set(instance, open);
   open.add(forwarded);
   forwardedByRequest.set(req, forwarded);
-  socket.once('close', () => open.delete(forwarded));
+  socket.once('close', () => {
+    forget(forwarded);
+    open.delete(forwarded);
+  });
   instance.httpServer.emit('upgrade', req, socket, head);
   return true;
 }

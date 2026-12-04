@@ -1,3 +1,4 @@
+import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
 import { createCsrfMiddleware } from '@constructive-io/csrf';
 import type { RefusalRecorder } from '@constructive-io/express-context';
 import { createContextMiddleware, createDefaultRegistry, requestIdMiddleware } from '@constructive-io/express-context';
@@ -16,6 +17,7 @@ import { getPgPool } from 'pg-cache';
 import type { Duplex } from 'stream';
 
 import { createAgenticRouter } from './agentic';
+import { createChallengePage, createChallengeScript } from './captcha/challenge-page';
 import { closeDebugDatabasePools } from './diagnostics/debug-db-snapshot';
 import type { DebugSamplerHandle } from './diagnostics/debug-sampler';
 import { startDebugSampler } from './diagnostics/debug-sampler';
@@ -147,6 +149,24 @@ class Server {
       );
     }
 
+    const unsetCaptchaSettings: string[] = [];
+    if (!effectiveOpts.captcha?.secretKey?.trim()) unsetCaptchaSettings.push('CAPTCHA_SECRET_KEY');
+    if (!effectiveOpts.captcha?.siteKey?.trim()) unsetCaptchaSettings.push('CAPTCHA_SITE_KEY');
+    if (unsetCaptchaSettings.length > 0) {
+      log.warn(
+        `[captcha] ${unsetCaptchaSettings.join(' and ')} ${unsetCaptchaSettings.length === 1 ? 'is' : 'are'} not set. ` +
+          'A realm with enable_captcha on will have its gated calls refused until ' +
+          (unsetCaptchaSettings.length === 1 ? 'it is' : 'both are') +
+          '. A realm with the check off is not affected.'
+      );
+    }
+    if (TURNSTILE_TEST_SITE_KEYS.has(effectiveOpts.captcha?.siteKey?.trim() ?? '')) {
+      log.warn(
+        '[captcha] CAPTCHA_SITE_KEY is a site key Cloudflare publishes for testing. ' +
+          'It does not check for bots.'
+      );
+    }
+
     healthz(app);
     app.get('/version', version(effectiveOpts.server?.commit));
     if (observabilityEnabled) {
@@ -184,6 +204,10 @@ class Server {
     app.use(corsForRoutedApi);
     app.use(api);
     app.use(corsForRoutedApi);
+    // After routing, which resolves the realm the host belongs to, and before
+    // authentication, because the user of this page has no account yet.
+    app.get('/captcha', createChallengePage(effectiveOpts.captcha));
+    app.get('/captcha.js', createChallengeScript(effectiveOpts.captcha));
     app.use((req, res, next) => isWebSocketUpgrade(req) ? next() : authenticate(req, res, next));
     app.use(createContextMiddleware({
       pg: effectiveOpts.pg,
