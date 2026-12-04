@@ -97,6 +97,39 @@ jobs:
           retention-days: 1
 
   # =========================================================================
+  # LERNA PUBLISH DRY RUN (runs beside the build; publishes nothing)
+  #
+  # Runs the real `pnpm lerna publish` path for every package (version, publish
+  # lifecycle scripts, pack, upload) in a throwaway clone with no git remote,
+  # against a local Verdaccio registry with no uplink. Fails when a change
+  # would break a release.
+  # =========================================================================
+  lerna-publish-dry-run:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Lerna publish dry run
+        run: .github/scripts/lerna-publish-dry-run.sh
+
+  # =========================================================================
   # TIER 1 – Unit tests (no services needed)
   # =========================================================================
   unit-tests:

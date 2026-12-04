@@ -1,0 +1,13 @@
+# Throwaway local registry for .github/scripts/lerna-publish-dry-run.sh.
+# No uplinks: nothing is proxied to or from npmjs.org.
+storage: /verdaccio/storage/data
+auth:
+  htpasswd:
+    file: /verdaccio/storage/htpasswd
+    max_users: -1
+packages:
+  '**':
+    access: $all
+    publish: $all
+max_body_size: 500mb
+log: { type: stdout, format: pretty, level: warn }
