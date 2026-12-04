@@ -50,6 +50,11 @@ import { OrgLimitCreditModel } from './models/orgLimitCredit';
 import { OrgLimitDefaultModel } from './models/orgLimitDefault';
 import { OrgLimitEventModel } from './models/orgLimitEvent';
 import { OrgLimitWarningModel } from './models/orgLimitWarning';
+import { PlanCapModel } from './models/planCap';
+import { PlanModel } from './models/plan';
+import { PlanLimitModel } from './models/planLimit';
+import { PlanMeterLimitModel } from './models/planMeterLimit';
+import { PlanPricingModel } from './models/planPricing';
 import { PlanSubscriptionModel } from './models/planSubscription';
 import { PlatformComputeUsageLogModel } from './models/platformComputeUsageLog';
 import { PlatformComputeUsageSummaryModel } from './models/platformComputeUsageSummary';
@@ -150,6 +155,11 @@ export function createClient(config: OrmClientConfig) {
     orgLimitDefault: new OrgLimitDefaultModel(client),
     orgLimitEvent: new OrgLimitEventModel(client),
     orgLimitWarning: new OrgLimitWarningModel(client),
+    planCap: new PlanCapModel(client),
+    plan: new PlanModel(client),
+    planLimit: new PlanLimitModel(client),
+    planMeterLimit: new PlanMeterLimitModel(client),
+    planPricing: new PlanPricingModel(client),
     planSubscription: new PlanSubscriptionModel(client),
     platformComputeUsageLog: new PlatformComputeUsageLogModel(client),
     platformComputeUsageSummary: new PlatformComputeUsageSummaryModel(client),

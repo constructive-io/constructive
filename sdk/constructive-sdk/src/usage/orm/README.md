@@ -66,6 +66,11 @@ const db = createClient({
 | `orgLimitDefault` | findMany, findOne, create, update, delete |
 | `orgLimitEvent` | findMany, findOne, create, update, delete |
 | `orgLimitWarning` | findMany, findOne, create, update, delete |
+| `planCap` | findMany, findOne, create, update, delete |
+| `plan` | findMany, findOne, create, update, delete |
+| `planLimit` | findMany, findOne, create, update, delete |
+| `planMeterLimit` | findMany, findOne, create, update, delete |
+| `planPricing` | findMany, findOne, create, update, delete |
 | `planSubscription` | findMany, findOne, create, update, delete |
 | `platformComputeUsageLog` | findMany, findOne, create, update, delete |
 | `platformComputeUsageSummary` | findMany, findOne, create, update, delete |
@@ -1756,6 +1761,170 @@ const updated = await db.orgLimitWarning.update({ where: { id: '<UUID>' }, data:
 const deleted = await db.orgLimitWarning.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
+### `db.planCap`
+
+CRUD operations for PlanCap records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `capName` | String | Yes |
+| `capValue` | BigInt | Yes |
+| `id` | UUID | No |
+| `planId` | UUID | Yes |
+
+**Operations:**
+
+```typescript
+// List all planCap records
+const items = await db.planCap.findMany({ select: { capName: true, capValue: true, id: true, planId: true } }).execute();
+
+// Get one by id
+const item = await db.planCap.findOne({ id: '<UUID>', select: { capName: true, capValue: true, id: true, planId: true } }).execute();
+
+// Create
+const created = await db.planCap.create({ data: { capName: '<String>', capValue: '<BigInt>', planId: '<UUID>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.planCap.update({ where: { id: '<UUID>' }, data: { capName: '<String>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.planCap.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.plan`
+
+CRUD operations for Plan records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `description` | String | Yes |
+| `id` | UUID | No |
+| `isActive` | Boolean | Yes |
+| `name` | String | Yes |
+
+**Operations:**
+
+```typescript
+// List all plan records
+const items = await db.plan.findMany({ select: { description: true, id: true, isActive: true, name: true } }).execute();
+
+// Get one by id
+const item = await db.plan.findOne({ id: '<UUID>', select: { description: true, id: true, isActive: true, name: true } }).execute();
+
+// Create
+const created = await db.plan.create({ data: { description: '<String>', isActive: '<Boolean>', name: '<String>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.plan.update({ where: { id: '<UUID>' }, data: { description: '<String>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.plan.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.planLimit`
+
+CRUD operations for PlanLimit records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `id` | UUID | No |
+| `limitName` | String | Yes |
+| `maxValue` | BigInt | Yes |
+| `planId` | UUID | Yes |
+
+**Operations:**
+
+```typescript
+// List all planLimit records
+const items = await db.planLimit.findMany({ select: { id: true, limitName: true, maxValue: true, planId: true } }).execute();
+
+// Get one by id
+const item = await db.planLimit.findOne({ id: '<UUID>', select: { id: true, limitName: true, maxValue: true, planId: true } }).execute();
+
+// Create
+const created = await db.planLimit.create({ data: { limitName: '<String>', maxValue: '<BigInt>', planId: '<UUID>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.planLimit.update({ where: { id: '<UUID>' }, data: { limitName: '<String>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.planLimit.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.planMeterLimit`
+
+CRUD operations for PlanMeterLimit records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `id` | UUID | No |
+| `meterSlug` | String | Yes |
+| `planId` | UUID | Yes |
+| `planLimit` | BigInt | Yes |
+
+**Operations:**
+
+```typescript
+// List all planMeterLimit records
+const items = await db.planMeterLimit.findMany({ select: { id: true, meterSlug: true, planId: true, planLimit: true } }).execute();
+
+// Get one by id
+const item = await db.planMeterLimit.findOne({ id: '<UUID>', select: { id: true, meterSlug: true, planId: true, planLimit: true } }).execute();
+
+// Create
+const created = await db.planMeterLimit.create({ data: { meterSlug: '<String>', planId: '<UUID>', planLimit: '<BigInt>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.planMeterLimit.update({ where: { id: '<UUID>' }, data: { meterSlug: '<String>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.planMeterLimit.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.planPricing`
+
+CRUD operations for PlanPricing records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `billingInterval` | String | Yes |
+| `currency` | String | Yes |
+| `discountPercent` | BigFloat | Yes |
+| `id` | UUID | No |
+| `isActive` | Boolean | Yes |
+| `planId` | UUID | Yes |
+| `price` | BigInt | Yes |
+| `usageType` | String | Yes |
+
+**Operations:**
+
+```typescript
+// List all planPricing records
+const items = await db.planPricing.findMany({ select: { billingInterval: true, currency: true, discountPercent: true, id: true, isActive: true, planId: true, price: true, usageType: true } }).execute();
+
+// Get one by id
+const item = await db.planPricing.findOne({ id: '<UUID>', select: { billingInterval: true, currency: true, discountPercent: true, id: true, isActive: true, planId: true, price: true, usageType: true } }).execute();
+
+// Create
+const created = await db.planPricing.create({ data: { billingInterval: '<String>', currency: '<String>', discountPercent: '<BigFloat>', isActive: '<Boolean>', planId: '<UUID>', price: '<BigInt>', usageType: '<String>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.planPricing.update({ where: { id: '<UUID>' }, data: { billingInterval: '<String>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.planPricing.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.planSubscription`
 
 CRUD operations for PlanSubscription records.
@@ -2747,4 +2916,19 @@ seedOrgLimitDefaults
 
 ```typescript
 const result = await db.mutation.seedOrgLimitDefaults({ input: { defaults: '<JSON>' } }).execute();
+```
+
+### `db.mutation.seedPlan`
+
+seedPlan
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SeedPlanInput (required) |
+
+```typescript
+const result = await db.mutation.seedPlan({ input: { planConfig: '<JSON>', planName: '<String>' } }).execute();
 ```

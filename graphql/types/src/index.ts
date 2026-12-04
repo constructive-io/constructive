@@ -40,7 +40,9 @@ export {
   ConstructiveServerOptions,
   SERVER_SHUTDOWN_CLEANUP_MS,
   serverShutdownDefaults,
-  ServerShutdownOptions} from './server';
+  ServerShutdownOptions,
+  serverWebSocketDefaults,
+  ServerWebSocketOptions} from './server';
 
 // Export SMS types
 export {

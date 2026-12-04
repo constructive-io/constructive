@@ -283,7 +283,7 @@ describe('public tenant WebSocket subscriptions', () => {
     }
   });
 
-  it('refuses upgrades before the handshake when open sockets exhaust the shared HTTP budget', async () => {
+  it('refuses upgrades before the handshake once open sockets fill their own budget, and keeps serving HTTP', async () => {
     const sockets: WebSocket[] = [];
     try {
       for (let i = 0; i < 2; i++) {
@@ -309,9 +309,10 @@ describe('public tenant WebSocket subscriptions', () => {
         socket.once('open', () => { socket.close(); reject(new Error('Upgrade bypassed admission')); });
       });
       expect(status).toBe(429);
-      const refused = await request.post('/graphql').set('Host', HOST).send({ query: '{ __typename }' });
-      expect(refused.status).toBe(429);
-      expect(refused.body.errors[0].extensions.code).toBe('CONCURRENCY_LIMIT_REACHED');
+      // Open sockets take slots of their own, not the HTTP requests' ones.
+      const served = await request.post('/graphql').set('Host', HOST).send({ query: '{ __typename }' });
+      expect(served.status).toBe(200);
+      expect(served.body.errors).toBeUndefined();
       await new Promise<void>(resolve => {
         sockets[0].once('close', resolve);
         sockets[0].close();

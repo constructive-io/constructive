@@ -25,6 +25,33 @@ import {
   appLimitDefaultKeys,
   appLimitEventKeys,
   appLimitWarningKeys,
+  billingBalanceKeys,
+  billingCustomerKeys,
+  billingCustomerOverviewRecordKeys,
+  billingDisputeKeys,
+  billingHealthKeys,
+  billingInvoiceKeys,
+  billingOperationKeys,
+  billingPaymentsAfterEndRecordKeys,
+  billingPriceKeys,
+  billingProductKeys,
+  billingProviderStateKeys,
+  billingRefundKeys,
+  billingRevenueSummaryRecordKeys,
+  billingRevenueTrendRecordKeys,
+  billingSubscriptionKeys,
+  billingUsageSummaryKeys,
+  computeUsageLogKeys,
+  computeUsageSummaryKeys,
+  creditPackKeys,
+  inferencePriceKeys,
+  inferenceUsageLogKeys,
+  inferenceUsageSummaryKeys,
+  ledgerKeys,
+  meterKeys,
+  meterCreditKeys,
+  meterDefaultKeys,
+  meterSourceKeys,
   orgLimitAggregateKeys,
   orgLimitCapKeys,
   orgLimitCapsDefaultKeys,
@@ -33,6 +60,31 @@ import {
   orgLimitDefaultKeys,
   orgLimitEventKeys,
   orgLimitWarningKeys,
+  planCapKeys,
+  planKeys,
+  planLimitKeys,
+  planMeterLimitKeys,
+  planPricingKeys,
+  planSubscriptionKeys,
+  platformComputeUsageLogKeys,
+  platformComputeUsageSummaryKeys,
+  platformDbQueryStatsUsageLogKeys,
+  platformDbQueryStatsUsageSummaryKeys,
+  platformDbTableStatsUsageLogKeys,
+  platformDbTableStatsUsageSummaryKeys,
+  platformInferencePriceKeys,
+  platformInferenceUsageLogKeys,
+  platformInferenceUsageSummaryKeys,
+  platformRefusalLogKeys,
+  platformRefusalUsageSummaryKeys,
+  platformStorageUsageLogKeys,
+  platformStorageUsageSummaryKeys,
+  platformTransferUsageLogKeys,
+  platformTransferUsageSummaryKeys,
+  storageUsageLogKeys,
+  storageUsageSummaryKeys,
+  transferUsageLogKeys,
+  transferUsageSummaryKeys,
 } from './query-keys';
 /**
 // ============================================================================
@@ -221,6 +273,463 @@ export const invalidate = {
         queryKey: appLimitWarningKeys.detail(id),
       }),
   },
+  /** Invalidate billingBalance queries */ billingBalance: {
+    /** Invalidate all billingBalance queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingBalanceKeys.all,
+      }),
+    /** Invalidate billingBalance list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingBalanceKeys.lists(),
+      }),
+    /** Invalidate a specific billingBalance */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingBalanceKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingCustomer queries */ billingCustomer: {
+    /** Invalidate all billingCustomer queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingCustomerKeys.all,
+      }),
+    /** Invalidate billingCustomer list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingCustomerKeys.lists(),
+      }),
+    /** Invalidate a specific billingCustomer */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingCustomerKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingCustomerOverviewRecord queries */ billingCustomerOverviewRecord: {
+    /** Invalidate all billingCustomerOverviewRecord queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingCustomerOverviewRecordKeys.all,
+      }),
+    /** Invalidate billingCustomerOverviewRecord list queries */ lists: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingCustomerOverviewRecordKeys.lists(),
+      }),
+    /** Invalidate a specific billingCustomerOverviewRecord */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingCustomerOverviewRecordKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingDispute queries */ billingDispute: {
+    /** Invalidate all billingDispute queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingDisputeKeys.all,
+      }),
+    /** Invalidate billingDispute list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingDisputeKeys.lists(),
+      }),
+    /** Invalidate a specific billingDispute */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingDisputeKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingHealth queries */ billingHealth: {
+    /** Invalidate all billingHealth queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingHealthKeys.all,
+      }),
+    /** Invalidate billingHealth list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingHealthKeys.lists(),
+      }),
+    /** Invalidate a specific billingHealth */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingHealthKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingInvoice queries */ billingInvoice: {
+    /** Invalidate all billingInvoice queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingInvoiceKeys.all,
+      }),
+    /** Invalidate billingInvoice list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingInvoiceKeys.lists(),
+      }),
+    /** Invalidate a specific billingInvoice */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingInvoiceKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingOperation queries */ billingOperation: {
+    /** Invalidate all billingOperation queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingOperationKeys.all,
+      }),
+    /** Invalidate billingOperation list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingOperationKeys.lists(),
+      }),
+    /** Invalidate a specific billingOperation */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingOperationKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingPaymentsAfterEndRecord queries */ billingPaymentsAfterEndRecord: {
+    /** Invalidate all billingPaymentsAfterEndRecord queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingPaymentsAfterEndRecordKeys.all,
+      }),
+    /** Invalidate billingPaymentsAfterEndRecord list queries */ lists: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingPaymentsAfterEndRecordKeys.lists(),
+      }),
+    /** Invalidate a specific billingPaymentsAfterEndRecord */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingPaymentsAfterEndRecordKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingPrice queries */ billingPrice: {
+    /** Invalidate all billingPrice queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingPriceKeys.all,
+      }),
+    /** Invalidate billingPrice list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingPriceKeys.lists(),
+      }),
+    /** Invalidate a specific billingPrice */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingPriceKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingProduct queries */ billingProduct: {
+    /** Invalidate all billingProduct queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingProductKeys.all,
+      }),
+    /** Invalidate billingProduct list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingProductKeys.lists(),
+      }),
+    /** Invalidate a specific billingProduct */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingProductKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingProviderState queries */ billingProviderState: {
+    /** Invalidate all billingProviderState queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingProviderStateKeys.all,
+      }),
+    /** Invalidate billingProviderState list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingProviderStateKeys.lists(),
+      }),
+    /** Invalidate a specific billingProviderState */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingProviderStateKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingRefund queries */ billingRefund: {
+    /** Invalidate all billingRefund queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRefundKeys.all,
+      }),
+    /** Invalidate billingRefund list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRefundKeys.lists(),
+      }),
+    /** Invalidate a specific billingRefund */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRefundKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingRevenueSummaryRecord queries */ billingRevenueSummaryRecord: {
+    /** Invalidate all billingRevenueSummaryRecord queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRevenueSummaryRecordKeys.all,
+      }),
+    /** Invalidate billingRevenueSummaryRecord list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRevenueSummaryRecordKeys.lists(),
+      }),
+    /** Invalidate a specific billingRevenueSummaryRecord */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRevenueSummaryRecordKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingRevenueTrendRecord queries */ billingRevenueTrendRecord: {
+    /** Invalidate all billingRevenueTrendRecord queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRevenueTrendRecordKeys.all,
+      }),
+    /** Invalidate billingRevenueTrendRecord list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRevenueTrendRecordKeys.lists(),
+      }),
+    /** Invalidate a specific billingRevenueTrendRecord */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingRevenueTrendRecordKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingSubscription queries */ billingSubscription: {
+    /** Invalidate all billingSubscription queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingSubscriptionKeys.all,
+      }),
+    /** Invalidate billingSubscription list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingSubscriptionKeys.lists(),
+      }),
+    /** Invalidate a specific billingSubscription */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingSubscriptionKeys.detail(id),
+      }),
+  },
+  /** Invalidate billingUsageSummary queries */ billingUsageSummary: {
+    /** Invalidate all billingUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingUsageSummaryKeys.all,
+      }),
+    /** Invalidate billingUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: billingUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific billingUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: billingUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate computeUsageLog queries */ computeUsageLog: {
+    /** Invalidate all computeUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: computeUsageLogKeys.all,
+      }),
+    /** Invalidate computeUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: computeUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific computeUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: computeUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate computeUsageSummary queries */ computeUsageSummary: {
+    /** Invalidate all computeUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: computeUsageSummaryKeys.all,
+      }),
+    /** Invalidate computeUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: computeUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific computeUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: computeUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate creditPack queries */ creditPack: {
+    /** Invalidate all creditPack queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: creditPackKeys.all,
+      }),
+    /** Invalidate creditPack list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: creditPackKeys.lists(),
+      }),
+    /** Invalidate a specific creditPack */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: creditPackKeys.detail(id),
+      }),
+  },
+  /** Invalidate inferencePrice queries */ inferencePrice: {
+    /** Invalidate all inferencePrice queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: inferencePriceKeys.all,
+      }),
+    /** Invalidate inferencePrice list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: inferencePriceKeys.lists(),
+      }),
+    /** Invalidate a specific inferencePrice */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: inferencePriceKeys.detail(id),
+      }),
+  },
+  /** Invalidate inferenceUsageLog queries */ inferenceUsageLog: {
+    /** Invalidate all inferenceUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: inferenceUsageLogKeys.all,
+      }),
+    /** Invalidate inferenceUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: inferenceUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific inferenceUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: inferenceUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate inferenceUsageSummary queries */ inferenceUsageSummary: {
+    /** Invalidate all inferenceUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: inferenceUsageSummaryKeys.all,
+      }),
+    /** Invalidate inferenceUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: inferenceUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific inferenceUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: inferenceUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate ledger queries */ ledger: {
+    /** Invalidate all ledger queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: ledgerKeys.all,
+      }),
+    /** Invalidate ledger list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: ledgerKeys.lists(),
+      }),
+    /** Invalidate a specific ledger */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: ledgerKeys.detail(id),
+      }),
+  },
+  /** Invalidate meter queries */ meter: {
+    /** Invalidate all meter queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterKeys.all,
+      }),
+    /** Invalidate meter list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterKeys.lists(),
+      }),
+    /** Invalidate a specific meter */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: meterKeys.detail(id),
+      }),
+  },
+  /** Invalidate meterCredit queries */ meterCredit: {
+    /** Invalidate all meterCredit queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterCreditKeys.all,
+      }),
+    /** Invalidate meterCredit list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterCreditKeys.lists(),
+      }),
+    /** Invalidate a specific meterCredit */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: meterCreditKeys.detail(id),
+      }),
+  },
+  /** Invalidate meterDefault queries */ meterDefault: {
+    /** Invalidate all meterDefault queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterDefaultKeys.all,
+      }),
+    /** Invalidate meterDefault list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterDefaultKeys.lists(),
+      }),
+    /** Invalidate a specific meterDefault */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: meterDefaultKeys.detail(id),
+      }),
+  },
+  /** Invalidate meterSource queries */ meterSource: {
+    /** Invalidate all meterSource queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterSourceKeys.all,
+      }),
+    /** Invalidate meterSource list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: meterSourceKeys.lists(),
+      }),
+    /** Invalidate a specific meterSource */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: meterSourceKeys.detail(id),
+      }),
+  },
   /** Invalidate orgLimitAggregate queries */ orgLimitAggregate: {
     /** Invalidate all orgLimitAggregate queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -354,6 +863,435 @@ export const invalidate = {
         queryKey: orgLimitWarningKeys.detail(id),
       }),
   },
+  /** Invalidate planCap queries */ planCap: {
+    /** Invalidate all planCap queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planCapKeys.all,
+      }),
+    /** Invalidate planCap list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planCapKeys.lists(),
+      }),
+    /** Invalidate a specific planCap */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: planCapKeys.detail(id),
+      }),
+  },
+  /** Invalidate plan queries */ plan: {
+    /** Invalidate all plan queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planKeys.all,
+      }),
+    /** Invalidate plan list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planKeys.lists(),
+      }),
+    /** Invalidate a specific plan */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: planKeys.detail(id),
+      }),
+  },
+  /** Invalidate planLimit queries */ planLimit: {
+    /** Invalidate all planLimit queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planLimitKeys.all,
+      }),
+    /** Invalidate planLimit list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planLimitKeys.lists(),
+      }),
+    /** Invalidate a specific planLimit */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: planLimitKeys.detail(id),
+      }),
+  },
+  /** Invalidate planMeterLimit queries */ planMeterLimit: {
+    /** Invalidate all planMeterLimit queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planMeterLimitKeys.all,
+      }),
+    /** Invalidate planMeterLimit list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planMeterLimitKeys.lists(),
+      }),
+    /** Invalidate a specific planMeterLimit */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: planMeterLimitKeys.detail(id),
+      }),
+  },
+  /** Invalidate planPricing queries */ planPricing: {
+    /** Invalidate all planPricing queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planPricingKeys.all,
+      }),
+    /** Invalidate planPricing list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planPricingKeys.lists(),
+      }),
+    /** Invalidate a specific planPricing */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: planPricingKeys.detail(id),
+      }),
+  },
+  /** Invalidate planSubscription queries */ planSubscription: {
+    /** Invalidate all planSubscription queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planSubscriptionKeys.all,
+      }),
+    /** Invalidate planSubscription list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: planSubscriptionKeys.lists(),
+      }),
+    /** Invalidate a specific planSubscription */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: planSubscriptionKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformComputeUsageLog queries */ platformComputeUsageLog: {
+    /** Invalidate all platformComputeUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformComputeUsageLogKeys.all,
+      }),
+    /** Invalidate platformComputeUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformComputeUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific platformComputeUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformComputeUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformComputeUsageSummary queries */ platformComputeUsageSummary: {
+    /** Invalidate all platformComputeUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformComputeUsageSummaryKeys.all,
+      }),
+    /** Invalidate platformComputeUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformComputeUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific platformComputeUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformComputeUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformDbQueryStatsUsageLog queries */ platformDbQueryStatsUsageLog: {
+    /** Invalidate all platformDbQueryStatsUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbQueryStatsUsageLogKeys.all,
+      }),
+    /** Invalidate platformDbQueryStatsUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbQueryStatsUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific platformDbQueryStatsUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbQueryStatsUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformDbQueryStatsUsageSummary queries */ platformDbQueryStatsUsageSummary: {
+    /** Invalidate all platformDbQueryStatsUsageSummary queries */ all: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbQueryStatsUsageSummaryKeys.all,
+      }),
+    /** Invalidate platformDbQueryStatsUsageSummary list queries */ lists: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbQueryStatsUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific platformDbQueryStatsUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbQueryStatsUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformDbTableStatsUsageLog queries */ platformDbTableStatsUsageLog: {
+    /** Invalidate all platformDbTableStatsUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbTableStatsUsageLogKeys.all,
+      }),
+    /** Invalidate platformDbTableStatsUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbTableStatsUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific platformDbTableStatsUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbTableStatsUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformDbTableStatsUsageSummary queries */ platformDbTableStatsUsageSummary: {
+    /** Invalidate all platformDbTableStatsUsageSummary queries */ all: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbTableStatsUsageSummaryKeys.all,
+      }),
+    /** Invalidate platformDbTableStatsUsageSummary list queries */ lists: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbTableStatsUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific platformDbTableStatsUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformDbTableStatsUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformInferencePrice queries */ platformInferencePrice: {
+    /** Invalidate all platformInferencePrice queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferencePriceKeys.all,
+      }),
+    /** Invalidate platformInferencePrice list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferencePriceKeys.lists(),
+      }),
+    /** Invalidate a specific platformInferencePrice */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferencePriceKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformInferenceUsageLog queries */ platformInferenceUsageLog: {
+    /** Invalidate all platformInferenceUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferenceUsageLogKeys.all,
+      }),
+    /** Invalidate platformInferenceUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferenceUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific platformInferenceUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferenceUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformInferenceUsageSummary queries */ platformInferenceUsageSummary: {
+    /** Invalidate all platformInferenceUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferenceUsageSummaryKeys.all,
+      }),
+    /** Invalidate platformInferenceUsageSummary list queries */ lists: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferenceUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific platformInferenceUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformInferenceUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformRefusalLog queries */ platformRefusalLog: {
+    /** Invalidate all platformRefusalLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformRefusalLogKeys.all,
+      }),
+    /** Invalidate platformRefusalLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformRefusalLogKeys.lists(),
+      }),
+    /** Invalidate a specific platformRefusalLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformRefusalLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformRefusalUsageSummary queries */ platformRefusalUsageSummary: {
+    /** Invalidate all platformRefusalUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformRefusalUsageSummaryKeys.all,
+      }),
+    /** Invalidate platformRefusalUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformRefusalUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific platformRefusalUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformRefusalUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformStorageUsageLog queries */ platformStorageUsageLog: {
+    /** Invalidate all platformStorageUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformStorageUsageLogKeys.all,
+      }),
+    /** Invalidate platformStorageUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformStorageUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific platformStorageUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformStorageUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformStorageUsageSummary queries */ platformStorageUsageSummary: {
+    /** Invalidate all platformStorageUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformStorageUsageSummaryKeys.all,
+      }),
+    /** Invalidate platformStorageUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformStorageUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific platformStorageUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformStorageUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformTransferUsageLog queries */ platformTransferUsageLog: {
+    /** Invalidate all platformTransferUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformTransferUsageLogKeys.all,
+      }),
+    /** Invalidate platformTransferUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformTransferUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific platformTransferUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformTransferUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformTransferUsageSummary queries */ platformTransferUsageSummary: {
+    /** Invalidate all platformTransferUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformTransferUsageSummaryKeys.all,
+      }),
+    /** Invalidate platformTransferUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformTransferUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific platformTransferUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformTransferUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate storageUsageLog queries */ storageUsageLog: {
+    /** Invalidate all storageUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: storageUsageLogKeys.all,
+      }),
+    /** Invalidate storageUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: storageUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific storageUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: storageUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate storageUsageSummary queries */ storageUsageSummary: {
+    /** Invalidate all storageUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: storageUsageSummaryKeys.all,
+      }),
+    /** Invalidate storageUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: storageUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific storageUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: storageUsageSummaryKeys.detail(id),
+      }),
+  },
+  /** Invalidate transferUsageLog queries */ transferUsageLog: {
+    /** Invalidate all transferUsageLog queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: transferUsageLogKeys.all,
+      }),
+    /** Invalidate transferUsageLog list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: transferUsageLogKeys.lists(),
+      }),
+    /** Invalidate a specific transferUsageLog */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: transferUsageLogKeys.detail(id),
+      }),
+  },
+  /** Invalidate transferUsageSummary queries */ transferUsageSummary: {
+    /** Invalidate all transferUsageSummary queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: transferUsageSummaryKeys.all,
+      }),
+    /** Invalidate transferUsageSummary list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: transferUsageSummaryKeys.lists(),
+      }),
+    /** Invalidate a specific transferUsageSummary */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: transferUsageSummaryKeys.detail(id),
+      }),
+  },
 } as const;
 /**
 
@@ -444,6 +1382,216 @@ export const remove = {
       queryKey: appLimitWarningKeys.detail(id),
     });
   },
+  /** Remove billingBalance from cache */ billingBalance: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingBalanceKeys.detail(id),
+    });
+  },
+  /** Remove billingCustomer from cache */ billingCustomer: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingCustomerKeys.detail(id),
+    });
+  },
+  /** Remove billingCustomerOverviewRecord from cache */ billingCustomerOverviewRecord: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingCustomerOverviewRecordKeys.detail(id),
+    });
+  },
+  /** Remove billingDispute from cache */ billingDispute: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingDisputeKeys.detail(id),
+    });
+  },
+  /** Remove billingHealth from cache */ billingHealth: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingHealthKeys.detail(id),
+    });
+  },
+  /** Remove billingInvoice from cache */ billingInvoice: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingInvoiceKeys.detail(id),
+    });
+  },
+  /** Remove billingOperation from cache */ billingOperation: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingOperationKeys.detail(id),
+    });
+  },
+  /** Remove billingPaymentsAfterEndRecord from cache */ billingPaymentsAfterEndRecord: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingPaymentsAfterEndRecordKeys.detail(id),
+    });
+  },
+  /** Remove billingPrice from cache */ billingPrice: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingPriceKeys.detail(id),
+    });
+  },
+  /** Remove billingProduct from cache */ billingProduct: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingProductKeys.detail(id),
+    });
+  },
+  /** Remove billingProviderState from cache */ billingProviderState: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingProviderStateKeys.detail(id),
+    });
+  },
+  /** Remove billingRefund from cache */ billingRefund: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingRefundKeys.detail(id),
+    });
+  },
+  /** Remove billingRevenueSummaryRecord from cache */ billingRevenueSummaryRecord: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingRevenueSummaryRecordKeys.detail(id),
+    });
+  },
+  /** Remove billingRevenueTrendRecord from cache */ billingRevenueTrendRecord: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingRevenueTrendRecordKeys.detail(id),
+    });
+  },
+  /** Remove billingSubscription from cache */ billingSubscription: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingSubscriptionKeys.detail(id),
+    });
+  },
+  /** Remove billingUsageSummary from cache */ billingUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: billingUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove computeUsageLog from cache */ computeUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: computeUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove computeUsageSummary from cache */ computeUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: computeUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove creditPack from cache */ creditPack: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: creditPackKeys.detail(id),
+    });
+  },
+  /** Remove inferencePrice from cache */ inferencePrice: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: inferencePriceKeys.detail(id),
+    });
+  },
+  /** Remove inferenceUsageLog from cache */ inferenceUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: inferenceUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove inferenceUsageSummary from cache */ inferenceUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: inferenceUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove ledger from cache */ ledger: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: ledgerKeys.detail(id),
+    });
+  },
+  /** Remove meter from cache */ meter: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: meterKeys.detail(id),
+    });
+  },
+  /** Remove meterCredit from cache */ meterCredit: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: meterCreditKeys.detail(id),
+    });
+  },
+  /** Remove meterDefault from cache */ meterDefault: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: meterDefaultKeys.detail(id),
+    });
+  },
+  /** Remove meterSource from cache */ meterSource: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: meterSourceKeys.detail(id),
+    });
+  },
   /** Remove orgLimitAggregate from cache */ orgLimitAggregate: (
     queryClient: QueryClient,
     id: string | number
@@ -503,6 +1651,197 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: orgLimitWarningKeys.detail(id),
+    });
+  },
+  /** Remove planCap from cache */ planCap: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: planCapKeys.detail(id),
+    });
+  },
+  /** Remove plan from cache */ plan: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: planKeys.detail(id),
+    });
+  },
+  /** Remove planLimit from cache */ planLimit: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: planLimitKeys.detail(id),
+    });
+  },
+  /** Remove planMeterLimit from cache */ planMeterLimit: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: planMeterLimitKeys.detail(id),
+    });
+  },
+  /** Remove planPricing from cache */ planPricing: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: planPricingKeys.detail(id),
+    });
+  },
+  /** Remove planSubscription from cache */ planSubscription: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: planSubscriptionKeys.detail(id),
+    });
+  },
+  /** Remove platformComputeUsageLog from cache */ platformComputeUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformComputeUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove platformComputeUsageSummary from cache */ platformComputeUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformComputeUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove platformDbQueryStatsUsageLog from cache */ platformDbQueryStatsUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformDbQueryStatsUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove platformDbQueryStatsUsageSummary from cache */ platformDbQueryStatsUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformDbQueryStatsUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove platformDbTableStatsUsageLog from cache */ platformDbTableStatsUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformDbTableStatsUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove platformDbTableStatsUsageSummary from cache */ platformDbTableStatsUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformDbTableStatsUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove platformInferencePrice from cache */ platformInferencePrice: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformInferencePriceKeys.detail(id),
+    });
+  },
+  /** Remove platformInferenceUsageLog from cache */ platformInferenceUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformInferenceUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove platformInferenceUsageSummary from cache */ platformInferenceUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformInferenceUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove platformRefusalLog from cache */ platformRefusalLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformRefusalLogKeys.detail(id),
+    });
+  },
+  /** Remove platformRefusalUsageSummary from cache */ platformRefusalUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformRefusalUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove platformStorageUsageLog from cache */ platformStorageUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformStorageUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove platformStorageUsageSummary from cache */ platformStorageUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformStorageUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove platformTransferUsageLog from cache */ platformTransferUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformTransferUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove platformTransferUsageSummary from cache */ platformTransferUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformTransferUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove storageUsageLog from cache */ storageUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: storageUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove storageUsageSummary from cache */ storageUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: storageUsageSummaryKeys.detail(id),
+    });
+  },
+  /** Remove transferUsageLog from cache */ transferUsageLog: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: transferUsageLogKeys.detail(id),
+    });
+  },
+  /** Remove transferUsageSummary from cache */ transferUsageSummary: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: transferUsageSummaryKeys.detail(id),
     });
   },
 } as const;

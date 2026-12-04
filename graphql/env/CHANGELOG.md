@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.38.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.38.4...@constructive-io/graphql-env@3.38.5) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-env:** re-check the credentials of open WebSockets ([#2138](https://github.com/constructive-io/constructive/issues/2138)) ([ce48a0b](https://github.com/constructive-io/constructive/commit/ce48a0b33722055c3bacc0ef81b8eaa6f7c104e1))
+
 ## [3.38.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.38.3...@constructive-io/graphql-env@3.38.4) (2026-12-04)
 
 ### Bug Fixes

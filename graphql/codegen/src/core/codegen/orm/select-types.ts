@@ -47,7 +47,7 @@ export interface NestedSelectConfig {
   last?: number;
   after?: string;
   before?: string;
-  filter?: Record<string, unknown>;
+  where?: Record<string, unknown>;
   orderBy?: string[];
 }
 

@@ -109,6 +109,252 @@ export const appLimitWarningKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...appLimitWarningKeys.details(), id] as const,
 } as const;
+export const billingBalanceKeys = {
+  /** All billingBalance queries */ all: ['billingbalance'] as const,
+  /** List query keys */ lists: () => [...billingBalanceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingBalanceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingBalanceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingBalanceKeys.details(), id] as const,
+} as const;
+export const billingCustomerKeys = {
+  /** All billingCustomer queries */ all: ['billingcustomer'] as const,
+  /** List query keys */ lists: () => [...billingCustomerKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingCustomerKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingCustomerKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingCustomerKeys.details(), id] as const,
+} as const;
+export const billingCustomerOverviewRecordKeys = {
+  /** All billingCustomerOverviewRecord queries */ all: ['billingcustomeroverviewrecord'] as const,
+  /** List query keys */ lists: () => [...billingCustomerOverviewRecordKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingCustomerOverviewRecordKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...billingCustomerOverviewRecordKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingCustomerOverviewRecordKeys.details(), id] as const,
+} as const;
+export const billingDisputeKeys = {
+  /** All billingDispute queries */ all: ['billingdispute'] as const,
+  /** List query keys */ lists: () => [...billingDisputeKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingDisputeKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingDisputeKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingDisputeKeys.details(), id] as const,
+} as const;
+export const billingHealthKeys = {
+  /** All billingHealth queries */ all: ['billinghealth'] as const,
+  /** List query keys */ lists: () => [...billingHealthKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingHealthKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingHealthKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingHealthKeys.details(), id] as const,
+} as const;
+export const billingInvoiceKeys = {
+  /** All billingInvoice queries */ all: ['billinginvoice'] as const,
+  /** List query keys */ lists: () => [...billingInvoiceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingInvoiceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingInvoiceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingInvoiceKeys.details(), id] as const,
+} as const;
+export const billingOperationKeys = {
+  /** All billingOperation queries */ all: ['billingoperation'] as const,
+  /** List query keys */ lists: () => [...billingOperationKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingOperationKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingOperationKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingOperationKeys.details(), id] as const,
+} as const;
+export const billingPaymentsAfterEndRecordKeys = {
+  /** All billingPaymentsAfterEndRecord queries */ all: ['billingpaymentsafterendrecord'] as const,
+  /** List query keys */ lists: () => [...billingPaymentsAfterEndRecordKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingPaymentsAfterEndRecordKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...billingPaymentsAfterEndRecordKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingPaymentsAfterEndRecordKeys.details(), id] as const,
+} as const;
+export const billingPriceKeys = {
+  /** All billingPrice queries */ all: ['billingprice'] as const,
+  /** List query keys */ lists: () => [...billingPriceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingPriceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingPriceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingPriceKeys.details(), id] as const,
+} as const;
+export const billingProductKeys = {
+  /** All billingProduct queries */ all: ['billingproduct'] as const,
+  /** List query keys */ lists: () => [...billingProductKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingProductKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingProductKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingProductKeys.details(), id] as const,
+} as const;
+export const billingProviderStateKeys = {
+  /** All billingProviderState queries */ all: ['billingproviderstate'] as const,
+  /** List query keys */ lists: () => [...billingProviderStateKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingProviderStateKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingProviderStateKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingProviderStateKeys.details(), id] as const,
+} as const;
+export const billingRefundKeys = {
+  /** All billingRefund queries */ all: ['billingrefund'] as const,
+  /** List query keys */ lists: () => [...billingRefundKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingRefundKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingRefundKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingRefundKeys.details(), id] as const,
+} as const;
+export const billingRevenueSummaryRecordKeys = {
+  /** All billingRevenueSummaryRecord queries */ all: ['billingrevenuesummaryrecord'] as const,
+  /** List query keys */ lists: () => [...billingRevenueSummaryRecordKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingRevenueSummaryRecordKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...billingRevenueSummaryRecordKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingRevenueSummaryRecordKeys.details(), id] as const,
+} as const;
+export const billingRevenueTrendRecordKeys = {
+  /** All billingRevenueTrendRecord queries */ all: ['billingrevenuetrendrecord'] as const,
+  /** List query keys */ lists: () => [...billingRevenueTrendRecordKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingRevenueTrendRecordKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingRevenueTrendRecordKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingRevenueTrendRecordKeys.details(), id] as const,
+} as const;
+export const billingSubscriptionKeys = {
+  /** All billingSubscription queries */ all: ['billingsubscription'] as const,
+  /** List query keys */ lists: () => [...billingSubscriptionKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingSubscriptionKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingSubscriptionKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingSubscriptionKeys.details(), id] as const,
+} as const;
+export const billingUsageSummaryKeys = {
+  /** All billingUsageSummary queries */ all: ['billingusagesummary'] as const,
+  /** List query keys */ lists: () => [...billingUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...billingUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...billingUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...billingUsageSummaryKeys.details(), id] as const,
+} as const;
+export const computeUsageLogKeys = {
+  /** All computeUsageLog queries */ all: ['computeusagelog'] as const,
+  /** List query keys */ lists: () => [...computeUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...computeUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...computeUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...computeUsageLogKeys.details(), id] as const,
+} as const;
+export const computeUsageSummaryKeys = {
+  /** All computeUsageSummary queries */ all: ['computeusagesummary'] as const,
+  /** List query keys */ lists: () => [...computeUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...computeUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...computeUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...computeUsageSummaryKeys.details(), id] as const,
+} as const;
+export const creditPackKeys = {
+  /** All creditPack queries */ all: ['creditpack'] as const,
+  /** List query keys */ lists: () => [...creditPackKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...creditPackKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...creditPackKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...creditPackKeys.details(), id] as const,
+} as const;
+export const inferencePriceKeys = {
+  /** All inferencePrice queries */ all: ['inferenceprice'] as const,
+  /** List query keys */ lists: () => [...inferencePriceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...inferencePriceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...inferencePriceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...inferencePriceKeys.details(), id] as const,
+} as const;
+export const inferenceUsageLogKeys = {
+  /** All inferenceUsageLog queries */ all: ['inferenceusagelog'] as const,
+  /** List query keys */ lists: () => [...inferenceUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...inferenceUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...inferenceUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...inferenceUsageLogKeys.details(), id] as const,
+} as const;
+export const inferenceUsageSummaryKeys = {
+  /** All inferenceUsageSummary queries */ all: ['inferenceusagesummary'] as const,
+  /** List query keys */ lists: () => [...inferenceUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...inferenceUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...inferenceUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...inferenceUsageSummaryKeys.details(), id] as const,
+} as const;
+export const ledgerKeys = {
+  /** All ledger queries */ all: ['ledger'] as const,
+  /** List query keys */ lists: () => [...ledgerKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...ledgerKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...ledgerKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...ledgerKeys.details(), id] as const,
+} as const;
+export const meterKeys = {
+  /** All meter queries */ all: ['meter'] as const,
+  /** List query keys */ lists: () => [...meterKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...meterKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...meterKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...meterKeys.details(), id] as const,
+} as const;
+export const meterCreditKeys = {
+  /** All meterCredit queries */ all: ['metercredit'] as const,
+  /** List query keys */ lists: () => [...meterCreditKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...meterCreditKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...meterCreditKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...meterCreditKeys.details(), id] as const,
+} as const;
+export const meterDefaultKeys = {
+  /** All meterDefault queries */ all: ['meterdefault'] as const,
+  /** List query keys */ lists: () => [...meterDefaultKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...meterDefaultKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...meterDefaultKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...meterDefaultKeys.details(), id] as const,
+} as const;
+export const meterSourceKeys = {
+  /** All meterSource queries */ all: ['metersource'] as const,
+  /** List query keys */ lists: () => [...meterSourceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...meterSourceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...meterSourceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...meterSourceKeys.details(), id] as const,
+} as const;
 export const orgLimitAggregateKeys = {
   /** All orgLimitAggregate queries */ all: ['orglimitaggregate'] as const,
   /** List query keys */ lists: () => [...orgLimitAggregateKeys.all, 'list'] as const,
@@ -181,12 +427,256 @@ export const orgLimitWarningKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...orgLimitWarningKeys.details(), id] as const,
 } as const;
+export const planCapKeys = {
+  /** All planCap queries */ all: ['plancap'] as const,
+  /** List query keys */ lists: () => [...planCapKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...planCapKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...planCapKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...planCapKeys.details(), id] as const,
+} as const;
+export const planKeys = {
+  /** All plan queries */ all: ['plan'] as const,
+  /** List query keys */ lists: () => [...planKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...planKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...planKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...planKeys.details(), id] as const,
+} as const;
+export const planLimitKeys = {
+  /** All planLimit queries */ all: ['planlimit'] as const,
+  /** List query keys */ lists: () => [...planLimitKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...planLimitKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...planLimitKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...planLimitKeys.details(), id] as const,
+} as const;
+export const planMeterLimitKeys = {
+  /** All planMeterLimit queries */ all: ['planmeterlimit'] as const,
+  /** List query keys */ lists: () => [...planMeterLimitKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...planMeterLimitKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...planMeterLimitKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...planMeterLimitKeys.details(), id] as const,
+} as const;
+export const planPricingKeys = {
+  /** All planPricing queries */ all: ['planpricing'] as const,
+  /** List query keys */ lists: () => [...planPricingKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...planPricingKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...planPricingKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...planPricingKeys.details(), id] as const,
+} as const;
+export const planSubscriptionKeys = {
+  /** All planSubscription queries */ all: ['plansubscription'] as const,
+  /** List query keys */ lists: () => [...planSubscriptionKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...planSubscriptionKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...planSubscriptionKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...planSubscriptionKeys.details(), id] as const,
+} as const;
+export const platformComputeUsageLogKeys = {
+  /** All platformComputeUsageLog queries */ all: ['platformcomputeusagelog'] as const,
+  /** List query keys */ lists: () => [...platformComputeUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformComputeUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformComputeUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformComputeUsageLogKeys.details(), id] as const,
+} as const;
+export const platformComputeUsageSummaryKeys = {
+  /** All platformComputeUsageSummary queries */ all: ['platformcomputeusagesummary'] as const,
+  /** List query keys */ lists: () => [...platformComputeUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformComputeUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformComputeUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformComputeUsageSummaryKeys.details(), id] as const,
+} as const;
+export const platformDbQueryStatsUsageLogKeys = {
+  /** All platformDbQueryStatsUsageLog queries */ all: ['platformdbquerystatsusagelog'] as const,
+  /** List query keys */ lists: () => [...platformDbQueryStatsUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformDbQueryStatsUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformDbQueryStatsUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformDbQueryStatsUsageLogKeys.details(), id] as const,
+} as const;
+export const platformDbQueryStatsUsageSummaryKeys = {
+  /** All platformDbQueryStatsUsageSummary queries */ all: [
+    'platformdbquerystatsusagesummary',
+  ] as const,
+  /** List query keys */ lists: () =>
+    [...platformDbQueryStatsUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformDbQueryStatsUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformDbQueryStatsUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformDbQueryStatsUsageSummaryKeys.details(), id] as const,
+} as const;
+export const platformDbTableStatsUsageLogKeys = {
+  /** All platformDbTableStatsUsageLog queries */ all: ['platformdbtablestatsusagelog'] as const,
+  /** List query keys */ lists: () => [...platformDbTableStatsUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformDbTableStatsUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformDbTableStatsUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformDbTableStatsUsageLogKeys.details(), id] as const,
+} as const;
+export const platformDbTableStatsUsageSummaryKeys = {
+  /** All platformDbTableStatsUsageSummary queries */ all: [
+    'platformdbtablestatsusagesummary',
+  ] as const,
+  /** List query keys */ lists: () =>
+    [...platformDbTableStatsUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformDbTableStatsUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformDbTableStatsUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformDbTableStatsUsageSummaryKeys.details(), id] as const,
+} as const;
+export const platformInferencePriceKeys = {
+  /** All platformInferencePrice queries */ all: ['platforminferenceprice'] as const,
+  /** List query keys */ lists: () => [...platformInferencePriceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformInferencePriceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformInferencePriceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformInferencePriceKeys.details(), id] as const,
+} as const;
+export const platformInferenceUsageLogKeys = {
+  /** All platformInferenceUsageLog queries */ all: ['platforminferenceusagelog'] as const,
+  /** List query keys */ lists: () => [...platformInferenceUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformInferenceUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformInferenceUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformInferenceUsageLogKeys.details(), id] as const,
+} as const;
+export const platformInferenceUsageSummaryKeys = {
+  /** All platformInferenceUsageSummary queries */ all: ['platforminferenceusagesummary'] as const,
+  /** List query keys */ lists: () => [...platformInferenceUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformInferenceUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformInferenceUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformInferenceUsageSummaryKeys.details(), id] as const,
+} as const;
+export const platformRefusalLogKeys = {
+  /** All platformRefusalLog queries */ all: ['platformrefusallog'] as const,
+  /** List query keys */ lists: () => [...platformRefusalLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformRefusalLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformRefusalLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformRefusalLogKeys.details(), id] as const,
+} as const;
+export const platformRefusalUsageSummaryKeys = {
+  /** All platformRefusalUsageSummary queries */ all: ['platformrefusalusagesummary'] as const,
+  /** List query keys */ lists: () => [...platformRefusalUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformRefusalUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformRefusalUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformRefusalUsageSummaryKeys.details(), id] as const,
+} as const;
+export const platformStorageUsageLogKeys = {
+  /** All platformStorageUsageLog queries */ all: ['platformstorageusagelog'] as const,
+  /** List query keys */ lists: () => [...platformStorageUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformStorageUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformStorageUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformStorageUsageLogKeys.details(), id] as const,
+} as const;
+export const platformStorageUsageSummaryKeys = {
+  /** All platformStorageUsageSummary queries */ all: ['platformstorageusagesummary'] as const,
+  /** List query keys */ lists: () => [...platformStorageUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformStorageUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformStorageUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformStorageUsageSummaryKeys.details(), id] as const,
+} as const;
+export const platformTransferUsageLogKeys = {
+  /** All platformTransferUsageLog queries */ all: ['platformtransferusagelog'] as const,
+  /** List query keys */ lists: () => [...platformTransferUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformTransferUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformTransferUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformTransferUsageLogKeys.details(), id] as const,
+} as const;
+export const platformTransferUsageSummaryKeys = {
+  /** All platformTransferUsageSummary queries */ all: ['platformtransferusagesummary'] as const,
+  /** List query keys */ lists: () => [...platformTransferUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformTransferUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformTransferUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformTransferUsageSummaryKeys.details(), id] as const,
+} as const;
+export const storageUsageLogKeys = {
+  /** All storageUsageLog queries */ all: ['storageusagelog'] as const,
+  /** List query keys */ lists: () => [...storageUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...storageUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...storageUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...storageUsageLogKeys.details(), id] as const,
+} as const;
+export const storageUsageSummaryKeys = {
+  /** All storageUsageSummary queries */ all: ['storageusagesummary'] as const,
+  /** List query keys */ lists: () => [...storageUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...storageUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...storageUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...storageUsageSummaryKeys.details(), id] as const,
+} as const;
+export const transferUsageLogKeys = {
+  /** All transferUsageLog queries */ all: ['transferusagelog'] as const,
+  /** List query keys */ lists: () => [...transferUsageLogKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...transferUsageLogKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...transferUsageLogKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...transferUsageLogKeys.details(), id] as const,
+} as const;
+export const transferUsageSummaryKeys = {
+  /** All transferUsageSummary queries */ all: ['transferusagesummary'] as const,
+  /** List query keys */ lists: () => [...transferUsageSummaryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...transferUsageSummaryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...transferUsageSummaryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...transferUsageSummaryKeys.details(), id] as const,
+} as const;
 
 // ============================================================================
 // Custom Query Keys
 // ============================================================================
 
 export const customQueryKeys = {
+  /** Query key for billingAccountStatus */ billingAccountStatus: (variables?: object) =>
+    ['billingAccountStatus', variables] as const,
+  /** Query key for billingUsageSyncStatus */ billingUsageSyncStatus: () =>
+    ['billingUsageSyncStatus'] as const,
   /** Query key for captureAppLimitDefaults */ captureAppLimitDefaults: () =>
     ['captureAppLimitDefaults'] as const,
   /** Query key for captureOrgLimitDefaults */ captureOrgLimitDefaults: () =>
@@ -225,6 +715,33 @@ export const queryKeys = {
   appLimitDefault: appLimitDefaultKeys,
   appLimitEvent: appLimitEventKeys,
   appLimitWarning: appLimitWarningKeys,
+  billingBalance: billingBalanceKeys,
+  billingCustomer: billingCustomerKeys,
+  billingCustomerOverviewRecord: billingCustomerOverviewRecordKeys,
+  billingDispute: billingDisputeKeys,
+  billingHealth: billingHealthKeys,
+  billingInvoice: billingInvoiceKeys,
+  billingOperation: billingOperationKeys,
+  billingPaymentsAfterEndRecord: billingPaymentsAfterEndRecordKeys,
+  billingPrice: billingPriceKeys,
+  billingProduct: billingProductKeys,
+  billingProviderState: billingProviderStateKeys,
+  billingRefund: billingRefundKeys,
+  billingRevenueSummaryRecord: billingRevenueSummaryRecordKeys,
+  billingRevenueTrendRecord: billingRevenueTrendRecordKeys,
+  billingSubscription: billingSubscriptionKeys,
+  billingUsageSummary: billingUsageSummaryKeys,
+  computeUsageLog: computeUsageLogKeys,
+  computeUsageSummary: computeUsageSummaryKeys,
+  creditPack: creditPackKeys,
+  inferencePrice: inferencePriceKeys,
+  inferenceUsageLog: inferenceUsageLogKeys,
+  inferenceUsageSummary: inferenceUsageSummaryKeys,
+  ledger: ledgerKeys,
+  meter: meterKeys,
+  meterCredit: meterCreditKeys,
+  meterDefault: meterDefaultKeys,
+  meterSource: meterSourceKeys,
   orgLimitAggregate: orgLimitAggregateKeys,
   orgLimitCap: orgLimitCapKeys,
   orgLimitCapsDefault: orgLimitCapsDefaultKeys,
@@ -233,6 +750,31 @@ export const queryKeys = {
   orgLimitDefault: orgLimitDefaultKeys,
   orgLimitEvent: orgLimitEventKeys,
   orgLimitWarning: orgLimitWarningKeys,
+  planCap: planCapKeys,
+  plan: planKeys,
+  planLimit: planLimitKeys,
+  planMeterLimit: planMeterLimitKeys,
+  planPricing: planPricingKeys,
+  planSubscription: planSubscriptionKeys,
+  platformComputeUsageLog: platformComputeUsageLogKeys,
+  platformComputeUsageSummary: platformComputeUsageSummaryKeys,
+  platformDbQueryStatsUsageLog: platformDbQueryStatsUsageLogKeys,
+  platformDbQueryStatsUsageSummary: platformDbQueryStatsUsageSummaryKeys,
+  platformDbTableStatsUsageLog: platformDbTableStatsUsageLogKeys,
+  platformDbTableStatsUsageSummary: platformDbTableStatsUsageSummaryKeys,
+  platformInferencePrice: platformInferencePriceKeys,
+  platformInferenceUsageLog: platformInferenceUsageLogKeys,
+  platformInferenceUsageSummary: platformInferenceUsageSummaryKeys,
+  platformRefusalLog: platformRefusalLogKeys,
+  platformRefusalUsageSummary: platformRefusalUsageSummaryKeys,
+  platformStorageUsageLog: platformStorageUsageLogKeys,
+  platformStorageUsageSummary: platformStorageUsageSummaryKeys,
+  platformTransferUsageLog: platformTransferUsageLogKeys,
+  platformTransferUsageSummary: platformTransferUsageSummaryKeys,
+  storageUsageLog: storageUsageLogKeys,
+  storageUsageSummary: storageUsageSummaryKeys,
+  transferUsageLog: transferUsageLogKeys,
+  transferUsageSummary: transferUsageSummaryKeys,
   custom: customQueryKeys,
 } as const;
 /** Type representing all available query key scopes */

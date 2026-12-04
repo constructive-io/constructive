@@ -987,24 +987,21 @@ describe('CLI E2E — search commands against real DB', () => {
 
     // CLI dot-notation sends "[0.1,0.9,0.3]" as a string, not a vector.
     // The GraphQL server should reject it with a type error.
-    // The CLI still exits 0 but returns { ok: false, errors: [...] }.
-    const output = await runCli(
-      distDir,
-      tmpHome,
-      'article',
-      'list',
-      '--where.vectorEmbedding.vector',
-      '[0.1,0.9,0.3]',
-      '--where.vectorEmbedding.distance',
-      '1.0',
-      '--select',
-      'title,embeddingVectorDistance'
-    );
-
-    const raw = JSON.parse(output);
-    expect(raw.ok).toBe(false);
-    expect(raw.errors).toBeDefined();
-    expect(raw.errors.length).toBeGreaterThanOrEqual(1);
+    // The CLI prints that error and exits non-zero.
+    await expect(
+      runCli(
+        distDir,
+        tmpHome,
+        'article',
+        'list',
+        '--where.vectorEmbedding.vector',
+        '[0.1,0.9,0.3]',
+        '--where.vectorEmbedding.distance',
+        '1.0',
+        '--select',
+        'title,embeddingVectorDistance'
+      )
+    ).rejects.toThrow(/CLI exited with code 1[\s\S]*Failed to list records[\s\S]*Float cannot represent/);
   });
 
   // =========================================================================
@@ -1240,7 +1237,10 @@ describe('CLI E2E — embedder / --auto-embed', () => {
     // fail with a dimension mismatch — that's expected and actually proves
     // the embedder is working (converting text to a real vector).
     // We verify the error mentions dimension mismatch, not "no embedder".
-    const output = await runCliWithEnv(
+    // The server rejects the 768-dim vector against a 3-dim column, so the
+    // CLI prints the error and exits non-zero. This proves the embedder
+    // actually ran and produced a real vector (not a string).
+    const failure: Error = await runCliWithEnv(
       distDir,
       tmpHome,
       [
@@ -1257,20 +1257,18 @@ describe('CLI E2E — embedder / --auto-embed', () => {
         EMBEDDER_MODEL: 'nomic-embed-text',
         EMBEDDER_BASE_URL: 'http://localhost:11434'
       }
+    ).then(
+      () => {
+        throw new Error('expected the CLI to exit non-zero');
+      },
+      (err: Error) => err
     );
 
-    // The CLI exits 0 but returns { ok: false } because the server rejects
-    // the 768-dim vector against a 3-dim column. This proves the embedder
-    // actually ran and produced a real vector (not a string).
-    const raw = JSON.parse(output);
-    expect(raw.ok).toBe(false);
-    expect(raw.errors).toBeDefined();
-    expect(raw.errors.length).toBeGreaterThanOrEqual(1);
-
+    expect(failure.message).toContain('CLI exited with code 1');
+    expect(failure.message).toContain('Failed to list records');
     // The error should be about dimension mismatch, not "no embedder"
-    const errorMsg = JSON.stringify(raw.errors);
-    expect(errorMsg).not.toContain('no embedder');
-    expect(errorMsg).not.toContain('EMBEDDER_PROVIDER');
+    expect(failure.message).not.toContain('no embedder');
+    expect(failure.message).not.toContain('EMBEDDER_PROVIDER');
   });
 
   // =========================================================================
@@ -1291,7 +1289,7 @@ describe('CLI E2E — embedder / --auto-embed', () => {
     // The search handler builds { embedding: { vector: query } } and
     // --auto-embed converts the text query to a real vector.
     // Same dimension mismatch expected — proves the pipeline is wired correctly.
-    const output = await runCliWithEnv(
+    const outcome = await runCliWithEnv(
       distDir,
       tmpHome,
       [
@@ -1307,12 +1305,16 @@ describe('CLI E2E — embedder / --auto-embed', () => {
         EMBEDDER_MODEL: 'nomic-embed-text',
         EMBEDDER_BASE_URL: 'http://localhost:11434'
       }
-    );
+    ).catch((err: Error) => err.message);
 
-    // The output should be valid JSON (CLI exits 0 with GraphQL response)
-    const raw = JSON.parse(output);
-    // Either it works (if vectors match) or returns dimension error
-    // Either way, the CLI didn't crash — the embedder resolved and ran
-    expect(raw).toBeDefined();
+    // Either it works (valid JSON) or the server's dimension error is printed
+    // with a non-zero exit. Either way the embedder resolved and ran.
+    expect(outcome).not.toContain('no embedder');
+    expect(outcome).not.toContain('EMBEDDER_PROVIDER');
+    if (outcome.includes('CLI exited with code')) {
+      expect(outcome).toContain('Failed to');
+    } else {
+      expect(JSON.parse(outcome)).toBeDefined();
+    }
   });
 });

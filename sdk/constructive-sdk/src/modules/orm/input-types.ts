@@ -3174,7 +3174,7 @@ export type BlueprintSelect = {
   blueprintConstructions?: {
     select: BlueprintConstructionSelect;
     first?: number;
-    filter?: BlueprintConstructionFilter;
+    where?: BlueprintConstructionFilter;
     orderBy?: BlueprintConstructionOrderBy[];
   };
 };
@@ -3221,13 +3221,13 @@ export type BlueprintTemplateSelect = {
   blueprintTemplatesByForkedFromId?: {
     select: BlueprintTemplateSelect;
     first?: number;
-    filter?: BlueprintTemplateFilter;
+    where?: BlueprintTemplateFilter;
     orderBy?: BlueprintTemplateOrderBy[];
   };
   blueprintsByTemplateId?: {
     select: BlueprintSelect;
     first?: number;
-    filter?: BlueprintFilter;
+    where?: BlueprintFilter;
     orderBy?: BlueprintOrderBy[];
   };
 };
@@ -3257,7 +3257,7 @@ export type CapabilitiesModuleSelect = {
   dataCapabilitiesFields?: {
     select: DataCapabilitiesFieldSelect;
     first?: number;
-    filter?: DataCapabilitiesFieldFilter;
+    where?: DataCapabilitiesFieldFilter;
     orderBy?: DataCapabilitiesFieldOrderBy[];
   };
 };
@@ -3316,31 +3316,31 @@ export type CatalogModuleSelect = {
   apiSurfaceModules?: {
     select: ApiSurfaceModuleSelect;
     first?: number;
-    filter?: ApiSurfaceModuleFilter;
+    where?: ApiSurfaceModuleFilter;
     orderBy?: ApiSurfaceModuleOrderBy[];
   };
   appModules?: {
     select: AppModuleSelect;
     first?: number;
-    filter?: AppModuleFilter;
+    where?: AppModuleFilter;
     orderBy?: AppModuleOrderBy[];
   };
   domainModules?: {
     select: DomainModuleSelect;
     first?: number;
-    filter?: DomainModuleFilter;
+    where?: DomainModuleFilter;
     orderBy?: DomainModuleOrderBy[];
   };
   routeModules?: {
     select: RouteModuleSelect;
     first?: number;
-    filter?: RouteModuleFilter;
+    where?: RouteModuleFilter;
     orderBy?: RouteModuleOrderBy[];
   };
   siteSurfaceModules?: {
     select: SiteSurfaceModuleSelect;
     first?: number;
-    filter?: SiteSurfaceModuleFilter;
+    where?: SiteSurfaceModuleFilter;
     orderBy?: SiteSurfaceModuleOrderBy[];
   };
 };
@@ -3658,7 +3658,7 @@ export type DomainModuleSelect = {
   routeModules?: {
     select: RouteModuleSelect;
     first?: number;
-    filter?: RouteModuleFilter;
+    where?: RouteModuleFilter;
     orderBy?: RouteModuleOrderBy[];
   };
 };
@@ -3855,7 +3855,7 @@ export type FunctionInvocationModuleSelect = {
   webhookModules?: {
     select: WebhookModuleSelect;
     first?: number;
-    filter?: WebhookModuleFilter;
+    where?: WebhookModuleFilter;
     orderBy?: WebhookModuleOrderBy[];
   };
 };
@@ -3886,13 +3886,13 @@ export type FunctionModuleSelect = {
   functionDeploymentModules?: {
     select: FunctionDeploymentModuleSelect;
     first?: number;
-    filter?: FunctionDeploymentModuleFilter;
+    where?: FunctionDeploymentModuleFilter;
     orderBy?: FunctionDeploymentModuleOrderBy[];
   };
   webhookModules?: {
     select: WebhookModuleSelect;
     first?: number;
-    filter?: WebhookModuleFilter;
+    where?: WebhookModuleFilter;
     orderBy?: WebhookModuleOrderBy[];
   };
 };
@@ -3949,7 +3949,7 @@ export type GraphModuleSelect = {
   graphExecutionModules?: {
     select: GraphExecutionModuleSelect;
     first?: number;
-    filter?: GraphExecutionModuleFilter;
+    where?: GraphExecutionModuleFilter;
     orderBy?: GraphExecutionModuleOrderBy[];
   };
 };
@@ -4089,7 +4089,7 @@ export type InfraSecretsModuleSelect = {
   webhookModules?: {
     select: WebhookModuleSelect;
     first?: number;
-    filter?: WebhookModuleFilter;
+    where?: WebhookModuleFilter;
     orderBy?: WebhookModuleOrderBy[];
   };
 };
@@ -4329,37 +4329,37 @@ export type MerkleStoreModuleSelect = {
   contentPresetModules?: {
     select: ContentPresetModuleSelect;
     first?: number;
-    filter?: ContentPresetModuleFilter;
+    where?: ContentPresetModuleFilter;
     orderBy?: ContentPresetModuleOrderBy[];
   };
   dbPresetModules?: {
     select: DbPresetModuleSelect;
     first?: number;
-    filter?: DbPresetModuleFilter;
+    where?: DbPresetModuleFilter;
     orderBy?: DbPresetModuleOrderBy[];
   };
   graphModules?: {
     select: GraphModuleSelect;
     first?: number;
-    filter?: GraphModuleFilter;
+    where?: GraphModuleFilter;
     orderBy?: GraphModuleOrderBy[];
   };
   k8sAdmissionModules?: {
     select: K8sAdmissionModuleSelect;
     first?: number;
-    filter?: K8sAdmissionModuleFilter;
+    where?: K8sAdmissionModuleFilter;
     orderBy?: K8sAdmissionModuleOrderBy[];
   };
   pagesModules?: {
     select: PagesModuleSelect;
     first?: number;
-    filter?: PagesModuleFilter;
+    where?: PagesModuleFilter;
     orderBy?: PagesModuleOrderBy[];
   };
   resourceModules?: {
     select: ResourceModuleSelect;
     first?: number;
-    filter?: ResourceModuleFilter;
+    where?: ResourceModuleFilter;
     orderBy?: ResourceModuleOrderBy[];
   };
 };
@@ -4386,19 +4386,19 @@ export type NamespaceModuleSelect = {
   functionDeploymentModules?: {
     select: FunctionDeploymentModuleSelect;
     first?: number;
-    filter?: FunctionDeploymentModuleFilter;
+    where?: FunctionDeploymentModuleFilter;
     orderBy?: FunctionDeploymentModuleOrderBy[];
   };
   resourceModules?: {
     select: ResourceModuleSelect;
     first?: number;
-    filter?: ResourceModuleFilter;
+    where?: ResourceModuleFilter;
     orderBy?: ResourceModuleOrderBy[];
   };
   webhookModules?: {
     select: WebhookModuleSelect;
     first?: number;
-    filter?: WebhookModuleFilter;
+    where?: WebhookModuleFilter;
     orderBy?: WebhookModuleOrderBy[];
   };
 };
@@ -4899,13 +4899,13 @@ export type SiteSurfaceModuleSelect = {
   emailSenderModules?: {
     select: EmailSenderModuleSelect;
     first?: number;
-    filter?: EmailSenderModuleFilter;
+    where?: EmailSenderModuleFilter;
     orderBy?: EmailSenderModuleOrderBy[];
   };
   pagesModules?: {
     select: PagesModuleSelect;
     first?: number;
-    filter?: PagesModuleFilter;
+    where?: PagesModuleFilter;
     orderBy?: PagesModuleOrderBy[];
   };
 };
@@ -4977,7 +4977,7 @@ export type StorageModuleSelect = {
   fileRefFields?: {
     select: FileRefFieldSelect;
     first?: number;
-    filter?: FileRefFieldFilter;
+    where?: FileRefFieldFilter;
     orderBy?: FileRefFieldOrderBy[];
   };
 };
@@ -18311,12 +18311,33 @@ export interface DeleteWebhookModuleInput {
 }
 // ============ Connection Fields Map ============
 export const connectionFieldsMap = {
+  ApiSurfaceModule: {
+    catalogModule: {
+      one: 'CatalogModule',
+    },
+  },
+  AppModule: {
+    catalogModule: {
+      one: 'CatalogModule',
+    },
+  },
   Blueprint: {
     blueprintConstructions: 'BlueprintConstruction',
+    template: {
+      one: 'BlueprintTemplate',
+    },
+  },
+  BlueprintConstruction: {
+    blueprint: {
+      one: 'Blueprint',
+    },
   },
   BlueprintTemplate: {
     blueprintTemplatesByForkedFromId: 'BlueprintTemplate',
     blueprintsByTemplateId: 'Blueprint',
+    forkedFrom: {
+      one: 'BlueprintTemplate',
+    },
   },
   CapabilitiesModule: {
     dataCapabilitiesFields: 'DataCapabilitiesField',
@@ -18328,8 +18349,44 @@ export const connectionFieldsMap = {
     routeModules: 'RouteModule',
     siteSurfaceModules: 'SiteSurfaceModule',
   },
+  ContentPresetModule: {
+    merkleStoreModule: {
+      one: 'MerkleStoreModule',
+    },
+  },
+  DataCapabilitiesField: {
+    capabilitiesModule: {
+      one: 'CapabilitiesModule',
+    },
+  },
+  DbPresetModule: {
+    merkleStoreModule: {
+      one: 'MerkleStoreModule',
+    },
+  },
   DomainModule: {
     routeModules: 'RouteModule',
+    catalogModule: {
+      one: 'CatalogModule',
+    },
+  },
+  EmailSenderModule: {
+    siteSurfaceModule: {
+      one: 'SiteSurfaceModule',
+    },
+  },
+  FileRefField: {
+    storageModule: {
+      one: 'StorageModule',
+    },
+  },
+  FunctionDeploymentModule: {
+    functionModule: {
+      one: 'FunctionModule',
+    },
+    namespaceModule: {
+      one: 'NamespaceModule',
+    },
   },
   FunctionInvocationModule: {
     webhookModules: 'WebhookModule',
@@ -18338,11 +18395,24 @@ export const connectionFieldsMap = {
     functionDeploymentModules: 'FunctionDeploymentModule',
     webhookModules: 'WebhookModule',
   },
+  GraphExecutionModule: {
+    graphModule: {
+      one: 'GraphModule',
+    },
+  },
   GraphModule: {
     graphExecutionModules: 'GraphExecutionModule',
+    merkleStoreModule: {
+      one: 'MerkleStoreModule',
+    },
   },
   InfraSecretsModule: {
     webhookModules: 'WebhookModule',
+  },
+  K8sAdmissionModule: {
+    merkleStoreModule: {
+      one: 'MerkleStoreModule',
+    },
   },
   MerkleStoreModule: {
     contentPresetModules: 'ContentPresetModule',
@@ -18357,14 +18427,64 @@ export const connectionFieldsMap = {
     resourceModules: 'ResourceModule',
     webhookModules: 'WebhookModule',
   },
+  PagesModule: {
+    merkleStoreModule: {
+      one: 'MerkleStoreModule',
+    },
+    siteSurfaceModule: {
+      one: 'SiteSurfaceModule',
+    },
+  },
+  ResourceModule: {
+    merkleStoreModule: {
+      one: 'MerkleStoreModule',
+    },
+    namespaceModule: {
+      one: 'NamespaceModule',
+    },
+  },
+  RouteModule: {
+    catalogModule: {
+      one: 'CatalogModule',
+    },
+    domainModule: {
+      one: 'DomainModule',
+    },
+  },
   SiteSurfaceModule: {
     emailSenderModules: 'EmailSenderModule',
     pagesModules: 'PagesModule',
+    catalogModule: {
+      one: 'CatalogModule',
+    },
   },
   StorageModule: {
     fileRefFields: 'FileRefField',
   },
-} as Record<string, Record<string, string>>;
+  WebhookModule: {
+    functionInvocationModule: {
+      one: 'FunctionInvocationModule',
+    },
+    functionModule: {
+      one: 'FunctionModule',
+    },
+    infraSecretsModule: {
+      one: 'InfraSecretsModule',
+    },
+    namespaceModule: {
+      one: 'NamespaceModule',
+    },
+  },
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface ConstructBlueprintInput {
   blueprintId?: string;
