@@ -1119,19 +1119,19 @@ export type AgentSelect = {
   agentMessages?: {
     select: AgentMessageSelect;
     first?: number;
-    filter?: AgentMessageFilter;
+    where?: AgentMessageFilter;
     orderBy?: AgentMessageOrderBy[];
   };
   agentThreads?: {
     select: AgentThreadSelect;
     first?: number;
-    filter?: AgentThreadFilter;
+    where?: AgentThreadFilter;
     orderBy?: AgentThreadOrderBy[];
   };
   childAgents?: {
     select: AgentSelect;
     first?: number;
-    filter?: AgentFilter;
+    where?: AgentFilter;
     orderBy?: AgentOrderBy[];
   };
 };
@@ -1195,7 +1195,7 @@ export type AgentPersonaSelect = {
   agentsByPersonaId?: {
     select: AgentSelect;
     first?: number;
-    filter?: AgentFilter;
+    where?: AgentFilter;
     orderBy?: AgentOrderBy[];
   };
 };
@@ -1216,7 +1216,7 @@ export type AgentPlanSelect = {
   agentTasksByPlanId?: {
     select: AgentTaskSelect;
     first?: number;
-    filter?: AgentTaskFilter;
+    where?: AgentTaskFilter;
     orderBy?: AgentTaskOrderBy[];
   };
 };
@@ -1237,7 +1237,7 @@ export type AgentPromptSelect = {
   agentThreadsByPromptTemplateId?: {
     select: AgentThreadSelect;
     first?: number;
-    filter?: AgentThreadFilter;
+    where?: AgentThreadFilter;
     orderBy?: AgentThreadOrderBy[];
   };
 };
@@ -1291,7 +1291,7 @@ export type AgentResourceSelect = {
   agentResourceChunks?: {
     select: AgentResourceChunkSelect;
     first?: number;
-    filter?: AgentResourceChunkFilter;
+    where?: AgentResourceChunkFilter;
     orderBy?: AgentResourceChunkOrderBy[];
   };
 };
@@ -1328,19 +1328,19 @@ export type AgentRunSelect = {
   agentEventsByRunId?: {
     select: AgentEventSelect;
     first?: number;
-    filter?: AgentEventFilter;
+    where?: AgentEventFilter;
     orderBy?: AgentEventOrderBy[];
   };
   agentMessagesByDeliveredRunId?: {
     select: AgentMessageSelect;
     first?: number;
-    filter?: AgentMessageFilter;
+    where?: AgentMessageFilter;
     orderBy?: AgentMessageOrderBy[];
   };
   agentRunWorkspacesByRunId?: {
     select: AgentRunWorkspaceSelect;
     first?: number;
-    filter?: AgentRunWorkspaceFilter;
+    where?: AgentRunWorkspaceFilter;
     orderBy?: AgentRunWorkspaceOrderBy[];
   };
 };
@@ -1421,25 +1421,25 @@ export type AgentThreadSelect = {
   agentMessagesByThreadId?: {
     select: AgentMessageSelect;
     first?: number;
-    filter?: AgentMessageFilter;
+    where?: AgentMessageFilter;
     orderBy?: AgentMessageOrderBy[];
   };
   agentPlansByThreadId?: {
     select: AgentPlanSelect;
     first?: number;
-    filter?: AgentPlanFilter;
+    where?: AgentPlanFilter;
     orderBy?: AgentPlanOrderBy[];
   };
   agentRunsByThreadId?: {
     select: AgentRunSelect;
     first?: number;
-    filter?: AgentRunFilter;
+    where?: AgentRunFilter;
     orderBy?: AgentRunOrderBy[];
   };
   agentThreadsByParentThreadId?: {
     select: AgentThreadSelect;
     first?: number;
-    filter?: AgentThreadFilter;
+    where?: AgentThreadFilter;
     orderBy?: AgentThreadOrderBy[];
   };
 };
@@ -1464,19 +1464,19 @@ export type PlatformAgentSelect = {
   childPlatformAgents?: {
     select: PlatformAgentSelect;
     first?: number;
-    filter?: PlatformAgentFilter;
+    where?: PlatformAgentFilter;
     orderBy?: PlatformAgentOrderBy[];
   };
   platformAgentMessagesByAgentId?: {
     select: PlatformAgentMessageSelect;
     first?: number;
-    filter?: PlatformAgentMessageFilter;
+    where?: PlatformAgentMessageFilter;
     orderBy?: PlatformAgentMessageOrderBy[];
   };
   platformAgentThreadsByAgentId?: {
     select: PlatformAgentThreadSelect;
     first?: number;
-    filter?: PlatformAgentThreadFilter;
+    where?: PlatformAgentThreadFilter;
     orderBy?: PlatformAgentThreadOrderBy[];
   };
 };
@@ -1537,7 +1537,7 @@ export type PlatformAgentPersonaSelect = {
   platformAgentsByPersonaId?: {
     select: PlatformAgentSelect;
     first?: number;
-    filter?: PlatformAgentFilter;
+    where?: PlatformAgentFilter;
     orderBy?: PlatformAgentOrderBy[];
   };
 };
@@ -1557,7 +1557,7 @@ export type PlatformAgentPlanSelect = {
   platformAgentTasksByPlanId?: {
     select: PlatformAgentTaskSelect;
     first?: number;
-    filter?: PlatformAgentTaskFilter;
+    where?: PlatformAgentTaskFilter;
     orderBy?: PlatformAgentTaskOrderBy[];
   };
 };
@@ -1577,7 +1577,7 @@ export type PlatformAgentPromptSelect = {
   platformAgentThreadsByPromptTemplateId?: {
     select: PlatformAgentThreadSelect;
     first?: number;
-    filter?: PlatformAgentThreadFilter;
+    where?: PlatformAgentThreadFilter;
     orderBy?: PlatformAgentThreadOrderBy[];
   };
 };
@@ -1629,7 +1629,7 @@ export type PlatformAgentResourceSelect = {
   platformAgentResourceChunks?: {
     select: PlatformAgentResourceChunkSelect;
     first?: number;
-    filter?: PlatformAgentResourceChunkFilter;
+    where?: PlatformAgentResourceChunkFilter;
     orderBy?: PlatformAgentResourceChunkOrderBy[];
   };
 };
@@ -1666,19 +1666,19 @@ export type PlatformAgentRunSelect = {
   platformAgentEventsByRunId?: {
     select: PlatformAgentEventSelect;
     first?: number;
-    filter?: PlatformAgentEventFilter;
+    where?: PlatformAgentEventFilter;
     orderBy?: PlatformAgentEventOrderBy[];
   };
   platformAgentMessagesByDeliveredRunId?: {
     select: PlatformAgentMessageSelect;
     first?: number;
-    filter?: PlatformAgentMessageFilter;
+    where?: PlatformAgentMessageFilter;
     orderBy?: PlatformAgentMessageOrderBy[];
   };
   platformAgentRunWorkspacesByRunId?: {
     select: PlatformAgentRunWorkspaceSelect;
     first?: number;
-    filter?: PlatformAgentRunWorkspaceFilter;
+    where?: PlatformAgentRunWorkspaceFilter;
     orderBy?: PlatformAgentRunWorkspaceOrderBy[];
   };
 };
@@ -1756,25 +1756,25 @@ export type PlatformAgentThreadSelect = {
   platformAgentMessagesByThreadId?: {
     select: PlatformAgentMessageSelect;
     first?: number;
-    filter?: PlatformAgentMessageFilter;
+    where?: PlatformAgentMessageFilter;
     orderBy?: PlatformAgentMessageOrderBy[];
   };
   platformAgentPlansByThreadId?: {
     select: PlatformAgentPlanSelect;
     first?: number;
-    filter?: PlatformAgentPlanFilter;
+    where?: PlatformAgentPlanFilter;
     orderBy?: PlatformAgentPlanOrderBy[];
   };
   platformAgentRunsByThreadId?: {
     select: PlatformAgentRunSelect;
     first?: number;
-    filter?: PlatformAgentRunFilter;
+    where?: PlatformAgentRunFilter;
     orderBy?: PlatformAgentRunOrderBy[];
   };
   platformAgentThreadsByParentThreadId?: {
     select: PlatformAgentThreadSelect;
     first?: number;
-    filter?: PlatformAgentThreadFilter;
+    where?: PlatformAgentThreadFilter;
     orderBy?: PlatformAgentThreadOrderBy[];
   };
 };
@@ -4739,15 +4739,45 @@ export const connectionFieldsMap = {
     agentMessages: 'AgentMessage',
     agentThreads: 'AgentThread',
     childAgents: 'Agent',
+    parent: {
+      one: 'Agent',
+    },
+    persona: {
+      one: 'AgentPersona',
+    },
+  },
+  AgentEvent: {
+    run: {
+      one: 'AgentRun',
+    },
+  },
+  AgentMessage: {
+    agent: {
+      one: 'Agent',
+    },
+    deliveredRun: {
+      one: 'AgentRun',
+    },
+    thread: {
+      one: 'AgentThread',
+    },
   },
   AgentPersona: {
     agentsByPersonaId: 'Agent',
   },
   AgentPlan: {
     agentTasksByPlanId: 'AgentTask',
+    thread: {
+      one: 'AgentThread',
+    },
   },
   AgentPrompt: {
     agentThreadsByPromptTemplateId: 'AgentThread',
+  },
+  AgentResourceChunk: {
+    agentResource: {
+      one: 'AgentResource',
+    },
   },
   AgentResource: {
     agentResourceChunks: 'AgentResourceChunk',
@@ -4756,26 +4786,78 @@ export const connectionFieldsMap = {
     agentEventsByRunId: 'AgentEvent',
     agentMessagesByDeliveredRunId: 'AgentMessage',
     agentRunWorkspacesByRunId: 'AgentRunWorkspace',
+    thread: {
+      one: 'AgentThread',
+    },
+  },
+  AgentRunWorkspace: {
+    run: {
+      one: 'AgentRun',
+    },
+  },
+  AgentTask: {
+    plan: {
+      one: 'AgentPlan',
+    },
   },
   AgentThread: {
     agentMessagesByThreadId: 'AgentMessage',
     agentPlansByThreadId: 'AgentPlan',
     agentRunsByThreadId: 'AgentRun',
     agentThreadsByParentThreadId: 'AgentThread',
+    agent: {
+      one: 'Agent',
+    },
+    parentThread: {
+      one: 'AgentThread',
+    },
+    promptTemplate: {
+      one: 'AgentPrompt',
+    },
   },
   PlatformAgent: {
     childPlatformAgents: 'PlatformAgent',
     platformAgentMessagesByAgentId: 'PlatformAgentMessage',
     platformAgentThreadsByAgentId: 'PlatformAgentThread',
+    parent: {
+      one: 'PlatformAgent',
+    },
+    persona: {
+      one: 'PlatformAgentPersona',
+    },
+  },
+  PlatformAgentEvent: {
+    run: {
+      one: 'PlatformAgentRun',
+    },
+  },
+  PlatformAgentMessage: {
+    agent: {
+      one: 'PlatformAgent',
+    },
+    deliveredRun: {
+      one: 'PlatformAgentRun',
+    },
+    thread: {
+      one: 'PlatformAgentThread',
+    },
   },
   PlatformAgentPersona: {
     platformAgentsByPersonaId: 'PlatformAgent',
   },
   PlatformAgentPlan: {
     platformAgentTasksByPlanId: 'PlatformAgentTask',
+    thread: {
+      one: 'PlatformAgentThread',
+    },
   },
   PlatformAgentPrompt: {
     platformAgentThreadsByPromptTemplateId: 'PlatformAgentThread',
+  },
+  PlatformAgentResourceChunk: {
+    platformAgentResource: {
+      one: 'PlatformAgentResource',
+    },
   },
   PlatformAgentResource: {
     platformAgentResourceChunks: 'PlatformAgentResourceChunk',
@@ -4784,14 +4866,45 @@ export const connectionFieldsMap = {
     platformAgentEventsByRunId: 'PlatformAgentEvent',
     platformAgentMessagesByDeliveredRunId: 'PlatformAgentMessage',
     platformAgentRunWorkspacesByRunId: 'PlatformAgentRunWorkspace',
+    thread: {
+      one: 'PlatformAgentThread',
+    },
+  },
+  PlatformAgentRunWorkspace: {
+    run: {
+      one: 'PlatformAgentRun',
+    },
+  },
+  PlatformAgentTask: {
+    plan: {
+      one: 'PlatformAgentPlan',
+    },
   },
   PlatformAgentThread: {
     platformAgentMessagesByThreadId: 'PlatformAgentMessage',
     platformAgentPlansByThreadId: 'PlatformAgentPlan',
     platformAgentRunsByThreadId: 'PlatformAgentRun',
     platformAgentThreadsByParentThreadId: 'PlatformAgentThread',
+    agent: {
+      one: 'PlatformAgent',
+    },
+    parentThread: {
+      one: 'PlatformAgentThread',
+    },
+    promptTemplate: {
+      one: 'PlatformAgentPrompt',
+    },
   },
-} as Record<string, Record<string, string>>;
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface ProvisionBucketInput {
   /** The logical bucket key (e.g., "public", "private") */

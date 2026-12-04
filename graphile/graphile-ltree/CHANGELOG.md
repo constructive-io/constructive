@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.20.6](https://github.com/constructive-io/constructive/compare/graphile-ltree@2.20.5...graphile-ltree@2.20.6) (2026-12-04)
+
+**Note:** Version bump only for package graphile-ltree
+
 ## [2.20.5](https://github.com/constructive-io/constructive/compare/graphile-ltree@2.20.4...graphile-ltree@2.20.5) (2026-12-04)
 
 **Note:** Version bump only for package graphile-ltree

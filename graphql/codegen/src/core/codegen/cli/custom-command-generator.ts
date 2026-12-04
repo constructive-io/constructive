@@ -1,7 +1,7 @@
 import * as t from '@babel/types';
 import { toKebabCase } from 'inflekt';
 
-import type { Operation, TypeRef } from '../../../types/schema';
+import type { Argument, Operation, TypeRef, TypeRegistry } from '../../../types/schema';
 import { generateCode } from '../babel-ast';
 import { getGeneratedFileHeader, ucFirst } from '../utils';
 import { buildQuestionsArray } from './arg-mapper';
@@ -138,6 +138,17 @@ function buildDefaultSelectString(
   return '';
 }
 
+/**
+ * `<call>.execute().then(ensureOk)` — a failed result throws, so the command
+ * reaches its catch block and exits non-zero.
+ */
+function thenEnsureOk(executeCall: t.Expression): t.Expression {
+  return t.callExpression(
+    t.memberExpression(executeCall, t.identifier('then')),
+    [t.identifier('ensureOk')],
+  );
+}
+
 function buildOrmCustomCall(
   opKind: 'query' | 'mutation',
   opName: string,
@@ -179,7 +190,7 @@ function buildOrmCustomCall(
     // No arguments: pass { select } as the only param (ORM signature).
     callArgs.push(castSelectWrapper(selectExpr));
   }
-  return t.callExpression(
+  return thenEnsureOk(t.callExpression(
     t.memberExpression(
       t.callExpression(
         t.memberExpression(
@@ -194,10 +205,63 @@ function buildOrmCustomCall(
       t.identifier('execute'),
     ),
     [],
-  );
+  ));
+}
+
+const MAX_INPUT_DEPTH = 4;
+
+function scalarFieldType(name: string | null): string | null {
+  switch (name) {
+  case 'Boolean':
+    return 'boolean';
+  case 'Int':
+    return 'int';
+  case 'Float':
+    return 'float';
+  case 'BigInt':
+  case 'BigFloat':
+    return 'bigint';
+  case 'JSON':
+  case 'GeoJSON':
+    return 'json';
+  default:
+    return null;
+  }
+}
+
+/**
+ * Map every scalar reachable from the operation's arguments that needs
+ * coercion to its dot-notation path, e.g. { 'input.metadata': 'json' }.
+ * List-typed fields are left as-is.
+ */
+function collectFieldSchema(
+  args: Argument[],
+  typeRegistry?: TypeRegistry,
+): Record<string, string> {
+  const schema: Record<string, string> = {};
+  const walk = (ref: TypeRef, path: string, depth: number): void => {
+    const inner = ref.kind === 'NON_NULL' && ref.ofType ? ref.ofType : ref;
+    if (inner.kind === 'SCALAR') {
+      const fieldType = scalarFieldType(inner.name);
+      if (fieldType) schema[path] = fieldType;
+    } else if (inner.kind === 'INPUT_OBJECT' && depth < MAX_INPUT_DEPTH) {
+      const fields =
+        inner.inputFields ??
+        (inner.name ? typeRegistry?.get(inner.name)?.inputFields : undefined) ??
+        [];
+      for (const field of fields) {
+        walk(field.type, `${path}.${field.name}`, depth + 1);
+      }
+    }
+  };
+  for (const arg of args) {
+    walk(arg.type, arg.name, 0);
+  }
+  return schema;
 }
 
 export interface CustomCommandOptions {
+  typeRegistry?: TypeRegistry;
   targetName?: string;
   executorImportPath?: string;
   saveToken?: boolean;
@@ -234,7 +298,12 @@ export function generateCustomCommand(op: Operation, options?: CustomCommandOpti
   );
 
   // Build the list of utils imports needed
-  const utilsImports: string[] = [];
+  const fieldSchema = collectFieldSchema(op.args, options?.typeRegistry);
+  const hasFieldSchema = Object.keys(fieldSchema).length > 0;
+  const utilsImports: string[] = ['ensureOk'];
+  if (hasFieldSchema) {
+    utilsImports.push('coerceNestedAnswers');
+  }
   if (hasInputObjectArg) {
     utilsImports.push('unflattenDotNotation');
   }
@@ -356,6 +425,27 @@ export function generateCustomCommand(op: Operation, options?: CustomCommandOpti
     );
   }
 
+  const answersName = hasInputObjectArg ? 'parsedAnswers' : 'answers';
+  // Coerce JSON / BigInt / numeric / boolean leaves by their GraphQL type:
+  // flags arrive from the shell as text (or as lossy JS numbers).
+  if (hasFieldSchema) {
+    bodyStatements.push(
+      t.variableDeclaration('const', [
+        t.variableDeclarator(
+          t.identifier('coercedAnswers'),
+          t.callExpression(t.identifier('coerceNestedAnswers'), [
+            t.identifier(answersName),
+            t.objectExpression(
+              Object.entries(fieldSchema).map(([path, fieldType]) =>
+                t.objectProperty(t.stringLiteral(path), t.stringLiteral(fieldType)),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   // Cast args to the specific Variables type for this operation.
   // The ORM expects typed variables (e.g. CheckPasswordVariables), and CLI
   // prompt answers are Record<string, unknown>. We cast through `unknown`
@@ -366,9 +456,7 @@ export function generateCustomCommand(op: Operation, options?: CustomCommandOpti
     op.args.length > 0
       ? t.tsAsExpression(
         t.tsAsExpression(
-          hasInputObjectArg
-            ? t.identifier('parsedAnswers')
-            : t.identifier('answers'),
+          t.identifier(hasFieldSchema ? 'coercedAnswers' : answersName),
           t.tsUnknownKeyword(),
         ),
         t.tsTypeReference(t.identifier(variablesTypeName)),

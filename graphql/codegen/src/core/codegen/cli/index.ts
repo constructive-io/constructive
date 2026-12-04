@@ -84,7 +84,9 @@ export function generateCli(options: GenerateCliOptions): GenerateCliResult {
   ];
 
   for (const op of allCustomOps) {
-    const customFile = generateCustomCommand(op);
+    const customFile = generateCustomCommand(op, {
+      typeRegistry: options.typeRegistry,
+    });
     files.push(customFile);
   }
 
@@ -240,6 +242,7 @@ export function generateMultiTargetCli(
         targetName: target.name,
         executorImportPath: '../../executor',
         saveToken: isSaveToken,
+        typeRegistry: target.typeRegistry,
       });
       files.push(customFile);
     }

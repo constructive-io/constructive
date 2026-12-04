@@ -459,13 +459,13 @@ export type BucketSelect = {
   bucketsByDestinationBucketId?: {
     select: BucketSelect;
     first?: number;
-    filter?: BucketFilter;
+    where?: BucketFilter;
     orderBy?: BucketOrderBy[];
   };
   files?: {
     select: FileSelect;
     first?: number;
-    filter?: FileFilter;
+    where?: FileFilter;
     orderBy?: FileOrderBy[];
   };
 };
@@ -529,13 +529,13 @@ export type PlatformBucketSelect = {
   platformBucketsByDestinationBucketId?: {
     select: PlatformBucketSelect;
     first?: number;
-    filter?: PlatformBucketFilter;
+    where?: PlatformBucketFilter;
     orderBy?: PlatformBucketOrderBy[];
   };
   platformFilesByBucketId?: {
     select: PlatformFileSelect;
     first?: number;
-    filter?: PlatformFileFilter;
+    where?: PlatformFileFilter;
     orderBy?: PlatformFileOrderBy[];
   };
 };
@@ -1088,12 +1088,37 @@ export const connectionFieldsMap = {
   Bucket: {
     bucketsByDestinationBucketId: 'Bucket',
     files: 'File',
+    destinationBucket: {
+      one: 'Bucket',
+    },
+  },
+  File: {
+    bucket: {
+      one: 'Bucket',
+    },
   },
   PlatformBucket: {
     platformBucketsByDestinationBucketId: 'PlatformBucket',
     platformFilesByBucketId: 'PlatformFile',
+    destinationBucket: {
+      one: 'PlatformBucket',
+    },
   },
-} as Record<string, Record<string, string>>;
+  PlatformFile: {
+    bucket: {
+      one: 'PlatformBucket',
+    },
+  },
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface FilesRenameInput {
   clientMutationId?: string;

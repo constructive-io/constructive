@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.45.6](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.5...graphql-server-test@3.45.6) (2026-12-04)
+
+### Bug Fixes
+
+- **codegen:** generated CLI parses JSON args, fails on rejected commands, keeps big numbers exact ([#2141](https://github.com/constructive-io/constructive/issues/2141)) ([670b9d0](https://github.com/constructive-io/constructive/commit/670b9d07c2715e29d373f4b2006827342f4aa20b))
+
+## [3.45.5](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.4...graphql-server-test@3.45.5) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-env:** re-check the credentials of open WebSockets ([#2138](https://github.com/constructive-io/constructive/issues/2138)) ([ce48a0b](https://github.com/constructive-io/constructive/commit/ce48a0b33722055c3bacc0ef81b8eaa6f7c104e1))
+- **graphql-server:** close a retired handler's WebSockets so clients resubscribe ([#2137](https://github.com/constructive-io/constructive/issues/2137)) ([4cdb9e1](https://github.com/constructive-io/constructive/commit/4cdb9e1d1954294538ead4ed350450409dcada3b))
+
+## [3.45.4](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.3...graphql-server-test@3.45.4) (2026-12-04)
+
+### Bug Fixes
+
+- **graphile-search:** read BM25 indexes from each build's own introspection ([#2118](https://github.com/constructive-io/constructive/issues/2118)) ([941729d](https://github.com/constructive-io/constructive/commit/941729d744368b4799013a566fb1d8b70a4d9e9e))
+- **graphql-server:** keep open WebSockets out of the HTTP request budget ([#2132](https://github.com/constructive-io/constructive/issues/2132)) ([0ab7e4c](https://github.com/constructive-io/constructive/commit/0ab7e4c301041a59b51302b534e22d843f16e132))
+
 ## [3.45.3](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.2...graphql-server-test@3.45.3) (2026-12-04)
 
 ### Bug Fixes

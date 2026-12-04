@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.16.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.5...@agentic-kit/db-tools@0.16.6) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.16.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.4...@agentic-kit/db-tools@0.16.5) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.16.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.3...@agentic-kit/db-tools@0.16.4) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
 ## [0.16.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.2...@agentic-kit/db-tools@0.16.3) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/db-tools

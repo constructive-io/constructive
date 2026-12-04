@@ -113,6 +113,261 @@ export const appLimitWarningMutationKeys = {
   /** Delete appLimitWarning mutation key */ delete: (id: string | number) =>
     ['mutation', 'applimitwarning', 'delete', id] as const,
 } as const;
+export const billingBalanceMutationKeys = {
+  /** All billingBalance mutation keys */ all: ['mutation', 'billingbalance'] as const,
+  /** Create billingBalance mutation key */ create: () =>
+    ['mutation', 'billingbalance', 'create'] as const,
+  /** Update billingBalance mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingbalance', 'update', id] as const,
+  /** Delete billingBalance mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingbalance', 'delete', id] as const,
+} as const;
+export const billingCustomerMutationKeys = {
+  /** All billingCustomer mutation keys */ all: ['mutation', 'billingcustomer'] as const,
+  /** Create billingCustomer mutation key */ create: () =>
+    ['mutation', 'billingcustomer', 'create'] as const,
+  /** Update billingCustomer mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingcustomer', 'update', id] as const,
+  /** Delete billingCustomer mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingcustomer', 'delete', id] as const,
+} as const;
+export const billingCustomerOverviewRecordMutationKeys = {
+  /** All billingCustomerOverviewRecord mutation keys */ all: [
+    'mutation',
+    'billingcustomeroverviewrecord',
+  ] as const,
+  /** Create billingCustomerOverviewRecord mutation key */ create: () =>
+    ['mutation', 'billingcustomeroverviewrecord', 'create'] as const,
+  /** Update billingCustomerOverviewRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingcustomeroverviewrecord', 'update', id] as const,
+  /** Delete billingCustomerOverviewRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingcustomeroverviewrecord', 'delete', id] as const,
+} as const;
+export const billingDisputeMutationKeys = {
+  /** All billingDispute mutation keys */ all: ['mutation', 'billingdispute'] as const,
+  /** Create billingDispute mutation key */ create: () =>
+    ['mutation', 'billingdispute', 'create'] as const,
+  /** Update billingDispute mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingdispute', 'update', id] as const,
+  /** Delete billingDispute mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingdispute', 'delete', id] as const,
+} as const;
+export const billingHealthMutationKeys = {
+  /** All billingHealth mutation keys */ all: ['mutation', 'billinghealth'] as const,
+  /** Create billingHealth mutation key */ create: () =>
+    ['mutation', 'billinghealth', 'create'] as const,
+  /** Update billingHealth mutation key */ update: (id: string | number) =>
+    ['mutation', 'billinghealth', 'update', id] as const,
+  /** Delete billingHealth mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billinghealth', 'delete', id] as const,
+} as const;
+export const billingInvoiceMutationKeys = {
+  /** All billingInvoice mutation keys */ all: ['mutation', 'billinginvoice'] as const,
+  /** Create billingInvoice mutation key */ create: () =>
+    ['mutation', 'billinginvoice', 'create'] as const,
+  /** Update billingInvoice mutation key */ update: (id: string | number) =>
+    ['mutation', 'billinginvoice', 'update', id] as const,
+  /** Delete billingInvoice mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billinginvoice', 'delete', id] as const,
+} as const;
+export const billingOperationMutationKeys = {
+  /** All billingOperation mutation keys */ all: ['mutation', 'billingoperation'] as const,
+  /** Create billingOperation mutation key */ create: () =>
+    ['mutation', 'billingoperation', 'create'] as const,
+  /** Update billingOperation mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingoperation', 'update', id] as const,
+  /** Delete billingOperation mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingoperation', 'delete', id] as const,
+} as const;
+export const billingPaymentsAfterEndRecordMutationKeys = {
+  /** All billingPaymentsAfterEndRecord mutation keys */ all: [
+    'mutation',
+    'billingpaymentsafterendrecord',
+  ] as const,
+  /** Create billingPaymentsAfterEndRecord mutation key */ create: () =>
+    ['mutation', 'billingpaymentsafterendrecord', 'create'] as const,
+  /** Update billingPaymentsAfterEndRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingpaymentsafterendrecord', 'update', id] as const,
+  /** Delete billingPaymentsAfterEndRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingpaymentsafterendrecord', 'delete', id] as const,
+} as const;
+export const billingPriceMutationKeys = {
+  /** All billingPrice mutation keys */ all: ['mutation', 'billingprice'] as const,
+  /** Create billingPrice mutation key */ create: () =>
+    ['mutation', 'billingprice', 'create'] as const,
+  /** Update billingPrice mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingprice', 'update', id] as const,
+  /** Delete billingPrice mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingprice', 'delete', id] as const,
+} as const;
+export const billingProductMutationKeys = {
+  /** All billingProduct mutation keys */ all: ['mutation', 'billingproduct'] as const,
+  /** Create billingProduct mutation key */ create: () =>
+    ['mutation', 'billingproduct', 'create'] as const,
+  /** Update billingProduct mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingproduct', 'update', id] as const,
+  /** Delete billingProduct mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingproduct', 'delete', id] as const,
+} as const;
+export const billingProviderStateMutationKeys = {
+  /** All billingProviderState mutation keys */ all: ['mutation', 'billingproviderstate'] as const,
+  /** Create billingProviderState mutation key */ create: () =>
+    ['mutation', 'billingproviderstate', 'create'] as const,
+  /** Update billingProviderState mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingproviderstate', 'update', id] as const,
+  /** Delete billingProviderState mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingproviderstate', 'delete', id] as const,
+} as const;
+export const billingRefundMutationKeys = {
+  /** All billingRefund mutation keys */ all: ['mutation', 'billingrefund'] as const,
+  /** Create billingRefund mutation key */ create: () =>
+    ['mutation', 'billingrefund', 'create'] as const,
+  /** Update billingRefund mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingrefund', 'update', id] as const,
+  /** Delete billingRefund mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingrefund', 'delete', id] as const,
+} as const;
+export const billingRevenueSummaryRecordMutationKeys = {
+  /** All billingRevenueSummaryRecord mutation keys */ all: [
+    'mutation',
+    'billingrevenuesummaryrecord',
+  ] as const,
+  /** Create billingRevenueSummaryRecord mutation key */ create: () =>
+    ['mutation', 'billingrevenuesummaryrecord', 'create'] as const,
+  /** Update billingRevenueSummaryRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingrevenuesummaryrecord', 'update', id] as const,
+  /** Delete billingRevenueSummaryRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingrevenuesummaryrecord', 'delete', id] as const,
+} as const;
+export const billingRevenueTrendRecordMutationKeys = {
+  /** All billingRevenueTrendRecord mutation keys */ all: [
+    'mutation',
+    'billingrevenuetrendrecord',
+  ] as const,
+  /** Create billingRevenueTrendRecord mutation key */ create: () =>
+    ['mutation', 'billingrevenuetrendrecord', 'create'] as const,
+  /** Update billingRevenueTrendRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingrevenuetrendrecord', 'update', id] as const,
+  /** Delete billingRevenueTrendRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingrevenuetrendrecord', 'delete', id] as const,
+} as const;
+export const billingSubscriptionMutationKeys = {
+  /** All billingSubscription mutation keys */ all: ['mutation', 'billingsubscription'] as const,
+  /** Create billingSubscription mutation key */ create: () =>
+    ['mutation', 'billingsubscription', 'create'] as const,
+  /** Update billingSubscription mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingsubscription', 'update', id] as const,
+  /** Delete billingSubscription mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingsubscription', 'delete', id] as const,
+} as const;
+export const billingUsageSummaryMutationKeys = {
+  /** All billingUsageSummary mutation keys */ all: ['mutation', 'billingusagesummary'] as const,
+  /** Create billingUsageSummary mutation key */ create: () =>
+    ['mutation', 'billingusagesummary', 'create'] as const,
+  /** Update billingUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'billingusagesummary', 'update', id] as const,
+  /** Delete billingUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'billingusagesummary', 'delete', id] as const,
+} as const;
+export const computeUsageLogMutationKeys = {
+  /** All computeUsageLog mutation keys */ all: ['mutation', 'computeusagelog'] as const,
+  /** Create computeUsageLog mutation key */ create: () =>
+    ['mutation', 'computeusagelog', 'create'] as const,
+  /** Update computeUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'computeusagelog', 'update', id] as const,
+  /** Delete computeUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'computeusagelog', 'delete', id] as const,
+} as const;
+export const computeUsageSummaryMutationKeys = {
+  /** All computeUsageSummary mutation keys */ all: ['mutation', 'computeusagesummary'] as const,
+  /** Create computeUsageSummary mutation key */ create: () =>
+    ['mutation', 'computeusagesummary', 'create'] as const,
+  /** Update computeUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'computeusagesummary', 'update', id] as const,
+  /** Delete computeUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'computeusagesummary', 'delete', id] as const,
+} as const;
+export const creditPackMutationKeys = {
+  /** All creditPack mutation keys */ all: ['mutation', 'creditpack'] as const,
+  /** Create creditPack mutation key */ create: () => ['mutation', 'creditpack', 'create'] as const,
+  /** Update creditPack mutation key */ update: (id: string | number) =>
+    ['mutation', 'creditpack', 'update', id] as const,
+  /** Delete creditPack mutation key */ delete: (id: string | number) =>
+    ['mutation', 'creditpack', 'delete', id] as const,
+} as const;
+export const inferencePriceMutationKeys = {
+  /** All inferencePrice mutation keys */ all: ['mutation', 'inferenceprice'] as const,
+  /** Create inferencePrice mutation key */ create: () =>
+    ['mutation', 'inferenceprice', 'create'] as const,
+  /** Update inferencePrice mutation key */ update: (id: string | number) =>
+    ['mutation', 'inferenceprice', 'update', id] as const,
+  /** Delete inferencePrice mutation key */ delete: (id: string | number) =>
+    ['mutation', 'inferenceprice', 'delete', id] as const,
+} as const;
+export const inferenceUsageLogMutationKeys = {
+  /** All inferenceUsageLog mutation keys */ all: ['mutation', 'inferenceusagelog'] as const,
+  /** Create inferenceUsageLog mutation key */ create: () =>
+    ['mutation', 'inferenceusagelog', 'create'] as const,
+  /** Update inferenceUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'inferenceusagelog', 'update', id] as const,
+  /** Delete inferenceUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'inferenceusagelog', 'delete', id] as const,
+} as const;
+export const inferenceUsageSummaryMutationKeys = {
+  /** All inferenceUsageSummary mutation keys */ all: [
+    'mutation',
+    'inferenceusagesummary',
+  ] as const,
+  /** Create inferenceUsageSummary mutation key */ create: () =>
+    ['mutation', 'inferenceusagesummary', 'create'] as const,
+  /** Update inferenceUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'inferenceusagesummary', 'update', id] as const,
+  /** Delete inferenceUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'inferenceusagesummary', 'delete', id] as const,
+} as const;
+export const ledgerMutationKeys = {
+  /** All ledger mutation keys */ all: ['mutation', 'ledger'] as const,
+  /** Create ledger mutation key */ create: () => ['mutation', 'ledger', 'create'] as const,
+  /** Update ledger mutation key */ update: (id: string | number) =>
+    ['mutation', 'ledger', 'update', id] as const,
+  /** Delete ledger mutation key */ delete: (id: string | number) =>
+    ['mutation', 'ledger', 'delete', id] as const,
+} as const;
+export const meterMutationKeys = {
+  /** All meter mutation keys */ all: ['mutation', 'meter'] as const,
+  /** Create meter mutation key */ create: () => ['mutation', 'meter', 'create'] as const,
+  /** Update meter mutation key */ update: (id: string | number) =>
+    ['mutation', 'meter', 'update', id] as const,
+  /** Delete meter mutation key */ delete: (id: string | number) =>
+    ['mutation', 'meter', 'delete', id] as const,
+} as const;
+export const meterCreditMutationKeys = {
+  /** All meterCredit mutation keys */ all: ['mutation', 'metercredit'] as const,
+  /** Create meterCredit mutation key */ create: () =>
+    ['mutation', 'metercredit', 'create'] as const,
+  /** Update meterCredit mutation key */ update: (id: string | number) =>
+    ['mutation', 'metercredit', 'update', id] as const,
+  /** Delete meterCredit mutation key */ delete: (id: string | number) =>
+    ['mutation', 'metercredit', 'delete', id] as const,
+} as const;
+export const meterDefaultMutationKeys = {
+  /** All meterDefault mutation keys */ all: ['mutation', 'meterdefault'] as const,
+  /** Create meterDefault mutation key */ create: () =>
+    ['mutation', 'meterdefault', 'create'] as const,
+  /** Update meterDefault mutation key */ update: (id: string | number) =>
+    ['mutation', 'meterdefault', 'update', id] as const,
+  /** Delete meterDefault mutation key */ delete: (id: string | number) =>
+    ['mutation', 'meterdefault', 'delete', id] as const,
+} as const;
+export const meterSourceMutationKeys = {
+  /** All meterSource mutation keys */ all: ['mutation', 'metersource'] as const,
+  /** Create meterSource mutation key */ create: () =>
+    ['mutation', 'metersource', 'create'] as const,
+  /** Update meterSource mutation key */ update: (id: string | number) =>
+    ['mutation', 'metersource', 'update', id] as const,
+  /** Delete meterSource mutation key */ delete: (id: string | number) =>
+    ['mutation', 'metersource', 'delete', id] as const,
+} as const;
 export const orgLimitAggregateMutationKeys = {
   /** All orgLimitAggregate mutation keys */ all: ['mutation', 'orglimitaggregate'] as const,
   /** Create orgLimitAggregate mutation key */ create: () =>
@@ -184,12 +439,280 @@ export const orgLimitWarningMutationKeys = {
   /** Delete orgLimitWarning mutation key */ delete: (id: string | number) =>
     ['mutation', 'orglimitwarning', 'delete', id] as const,
 } as const;
+export const planCapMutationKeys = {
+  /** All planCap mutation keys */ all: ['mutation', 'plancap'] as const,
+  /** Create planCap mutation key */ create: () => ['mutation', 'plancap', 'create'] as const,
+  /** Update planCap mutation key */ update: (id: string | number) =>
+    ['mutation', 'plancap', 'update', id] as const,
+  /** Delete planCap mutation key */ delete: (id: string | number) =>
+    ['mutation', 'plancap', 'delete', id] as const,
+} as const;
+export const planMutationKeys = {
+  /** All plan mutation keys */ all: ['mutation', 'plan'] as const,
+  /** Create plan mutation key */ create: () => ['mutation', 'plan', 'create'] as const,
+  /** Update plan mutation key */ update: (id: string | number) =>
+    ['mutation', 'plan', 'update', id] as const,
+  /** Delete plan mutation key */ delete: (id: string | number) =>
+    ['mutation', 'plan', 'delete', id] as const,
+} as const;
+export const planLimitMutationKeys = {
+  /** All planLimit mutation keys */ all: ['mutation', 'planlimit'] as const,
+  /** Create planLimit mutation key */ create: () => ['mutation', 'planlimit', 'create'] as const,
+  /** Update planLimit mutation key */ update: (id: string | number) =>
+    ['mutation', 'planlimit', 'update', id] as const,
+  /** Delete planLimit mutation key */ delete: (id: string | number) =>
+    ['mutation', 'planlimit', 'delete', id] as const,
+} as const;
+export const planMeterLimitMutationKeys = {
+  /** All planMeterLimit mutation keys */ all: ['mutation', 'planmeterlimit'] as const,
+  /** Create planMeterLimit mutation key */ create: () =>
+    ['mutation', 'planmeterlimit', 'create'] as const,
+  /** Update planMeterLimit mutation key */ update: (id: string | number) =>
+    ['mutation', 'planmeterlimit', 'update', id] as const,
+  /** Delete planMeterLimit mutation key */ delete: (id: string | number) =>
+    ['mutation', 'planmeterlimit', 'delete', id] as const,
+} as const;
+export const planPricingMutationKeys = {
+  /** All planPricing mutation keys */ all: ['mutation', 'planpricing'] as const,
+  /** Create planPricing mutation key */ create: () =>
+    ['mutation', 'planpricing', 'create'] as const,
+  /** Update planPricing mutation key */ update: (id: string | number) =>
+    ['mutation', 'planpricing', 'update', id] as const,
+  /** Delete planPricing mutation key */ delete: (id: string | number) =>
+    ['mutation', 'planpricing', 'delete', id] as const,
+} as const;
+export const planSubscriptionMutationKeys = {
+  /** All planSubscription mutation keys */ all: ['mutation', 'plansubscription'] as const,
+  /** Create planSubscription mutation key */ create: () =>
+    ['mutation', 'plansubscription', 'create'] as const,
+  /** Update planSubscription mutation key */ update: (id: string | number) =>
+    ['mutation', 'plansubscription', 'update', id] as const,
+  /** Delete planSubscription mutation key */ delete: (id: string | number) =>
+    ['mutation', 'plansubscription', 'delete', id] as const,
+} as const;
+export const platformComputeUsageLogMutationKeys = {
+  /** All platformComputeUsageLog mutation keys */ all: [
+    'mutation',
+    'platformcomputeusagelog',
+  ] as const,
+  /** Create platformComputeUsageLog mutation key */ create: () =>
+    ['mutation', 'platformcomputeusagelog', 'create'] as const,
+  /** Update platformComputeUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformcomputeusagelog', 'update', id] as const,
+  /** Delete platformComputeUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformcomputeusagelog', 'delete', id] as const,
+} as const;
+export const platformComputeUsageSummaryMutationKeys = {
+  /** All platformComputeUsageSummary mutation keys */ all: [
+    'mutation',
+    'platformcomputeusagesummary',
+  ] as const,
+  /** Create platformComputeUsageSummary mutation key */ create: () =>
+    ['mutation', 'platformcomputeusagesummary', 'create'] as const,
+  /** Update platformComputeUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformcomputeusagesummary', 'update', id] as const,
+  /** Delete platformComputeUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformcomputeusagesummary', 'delete', id] as const,
+} as const;
+export const platformDbQueryStatsUsageLogMutationKeys = {
+  /** All platformDbQueryStatsUsageLog mutation keys */ all: [
+    'mutation',
+    'platformdbquerystatsusagelog',
+  ] as const,
+  /** Create platformDbQueryStatsUsageLog mutation key */ create: () =>
+    ['mutation', 'platformdbquerystatsusagelog', 'create'] as const,
+  /** Update platformDbQueryStatsUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformdbquerystatsusagelog', 'update', id] as const,
+  /** Delete platformDbQueryStatsUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformdbquerystatsusagelog', 'delete', id] as const,
+} as const;
+export const platformDbQueryStatsUsageSummaryMutationKeys = {
+  /** All platformDbQueryStatsUsageSummary mutation keys */ all: [
+    'mutation',
+    'platformdbquerystatsusagesummary',
+  ] as const,
+  /** Create platformDbQueryStatsUsageSummary mutation key */ create: () =>
+    ['mutation', 'platformdbquerystatsusagesummary', 'create'] as const,
+  /** Update platformDbQueryStatsUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformdbquerystatsusagesummary', 'update', id] as const,
+  /** Delete platformDbQueryStatsUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformdbquerystatsusagesummary', 'delete', id] as const,
+} as const;
+export const platformDbTableStatsUsageLogMutationKeys = {
+  /** All platformDbTableStatsUsageLog mutation keys */ all: [
+    'mutation',
+    'platformdbtablestatsusagelog',
+  ] as const,
+  /** Create platformDbTableStatsUsageLog mutation key */ create: () =>
+    ['mutation', 'platformdbtablestatsusagelog', 'create'] as const,
+  /** Update platformDbTableStatsUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformdbtablestatsusagelog', 'update', id] as const,
+  /** Delete platformDbTableStatsUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformdbtablestatsusagelog', 'delete', id] as const,
+} as const;
+export const platformDbTableStatsUsageSummaryMutationKeys = {
+  /** All platformDbTableStatsUsageSummary mutation keys */ all: [
+    'mutation',
+    'platformdbtablestatsusagesummary',
+  ] as const,
+  /** Create platformDbTableStatsUsageSummary mutation key */ create: () =>
+    ['mutation', 'platformdbtablestatsusagesummary', 'create'] as const,
+  /** Update platformDbTableStatsUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformdbtablestatsusagesummary', 'update', id] as const,
+  /** Delete platformDbTableStatsUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformdbtablestatsusagesummary', 'delete', id] as const,
+} as const;
+export const platformInferencePriceMutationKeys = {
+  /** All platformInferencePrice mutation keys */ all: [
+    'mutation',
+    'platforminferenceprice',
+  ] as const,
+  /** Create platformInferencePrice mutation key */ create: () =>
+    ['mutation', 'platforminferenceprice', 'create'] as const,
+  /** Update platformInferencePrice mutation key */ update: (id: string | number) =>
+    ['mutation', 'platforminferenceprice', 'update', id] as const,
+  /** Delete platformInferencePrice mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platforminferenceprice', 'delete', id] as const,
+} as const;
+export const platformInferenceUsageLogMutationKeys = {
+  /** All platformInferenceUsageLog mutation keys */ all: [
+    'mutation',
+    'platforminferenceusagelog',
+  ] as const,
+  /** Create platformInferenceUsageLog mutation key */ create: () =>
+    ['mutation', 'platforminferenceusagelog', 'create'] as const,
+  /** Update platformInferenceUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'platforminferenceusagelog', 'update', id] as const,
+  /** Delete platformInferenceUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platforminferenceusagelog', 'delete', id] as const,
+} as const;
+export const platformInferenceUsageSummaryMutationKeys = {
+  /** All platformInferenceUsageSummary mutation keys */ all: [
+    'mutation',
+    'platforminferenceusagesummary',
+  ] as const,
+  /** Create platformInferenceUsageSummary mutation key */ create: () =>
+    ['mutation', 'platforminferenceusagesummary', 'create'] as const,
+  /** Update platformInferenceUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'platforminferenceusagesummary', 'update', id] as const,
+  /** Delete platformInferenceUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platforminferenceusagesummary', 'delete', id] as const,
+} as const;
+export const platformRefusalLogMutationKeys = {
+  /** All platformRefusalLog mutation keys */ all: ['mutation', 'platformrefusallog'] as const,
+  /** Create platformRefusalLog mutation key */ create: () =>
+    ['mutation', 'platformrefusallog', 'create'] as const,
+  /** Update platformRefusalLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformrefusallog', 'update', id] as const,
+  /** Delete platformRefusalLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformrefusallog', 'delete', id] as const,
+} as const;
+export const platformRefusalUsageSummaryMutationKeys = {
+  /** All platformRefusalUsageSummary mutation keys */ all: [
+    'mutation',
+    'platformrefusalusagesummary',
+  ] as const,
+  /** Create platformRefusalUsageSummary mutation key */ create: () =>
+    ['mutation', 'platformrefusalusagesummary', 'create'] as const,
+  /** Update platformRefusalUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformrefusalusagesummary', 'update', id] as const,
+  /** Delete platformRefusalUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformrefusalusagesummary', 'delete', id] as const,
+} as const;
+export const platformStorageUsageLogMutationKeys = {
+  /** All platformStorageUsageLog mutation keys */ all: [
+    'mutation',
+    'platformstorageusagelog',
+  ] as const,
+  /** Create platformStorageUsageLog mutation key */ create: () =>
+    ['mutation', 'platformstorageusagelog', 'create'] as const,
+  /** Update platformStorageUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformstorageusagelog', 'update', id] as const,
+  /** Delete platformStorageUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformstorageusagelog', 'delete', id] as const,
+} as const;
+export const platformStorageUsageSummaryMutationKeys = {
+  /** All platformStorageUsageSummary mutation keys */ all: [
+    'mutation',
+    'platformstorageusagesummary',
+  ] as const,
+  /** Create platformStorageUsageSummary mutation key */ create: () =>
+    ['mutation', 'platformstorageusagesummary', 'create'] as const,
+  /** Update platformStorageUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformstorageusagesummary', 'update', id] as const,
+  /** Delete platformStorageUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformstorageusagesummary', 'delete', id] as const,
+} as const;
+export const platformTransferUsageLogMutationKeys = {
+  /** All platformTransferUsageLog mutation keys */ all: [
+    'mutation',
+    'platformtransferusagelog',
+  ] as const,
+  /** Create platformTransferUsageLog mutation key */ create: () =>
+    ['mutation', 'platformtransferusagelog', 'create'] as const,
+  /** Update platformTransferUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformtransferusagelog', 'update', id] as const,
+  /** Delete platformTransferUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformtransferusagelog', 'delete', id] as const,
+} as const;
+export const platformTransferUsageSummaryMutationKeys = {
+  /** All platformTransferUsageSummary mutation keys */ all: [
+    'mutation',
+    'platformtransferusagesummary',
+  ] as const,
+  /** Create platformTransferUsageSummary mutation key */ create: () =>
+    ['mutation', 'platformtransferusagesummary', 'create'] as const,
+  /** Update platformTransferUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformtransferusagesummary', 'update', id] as const,
+  /** Delete platformTransferUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformtransferusagesummary', 'delete', id] as const,
+} as const;
+export const storageUsageLogMutationKeys = {
+  /** All storageUsageLog mutation keys */ all: ['mutation', 'storageusagelog'] as const,
+  /** Create storageUsageLog mutation key */ create: () =>
+    ['mutation', 'storageusagelog', 'create'] as const,
+  /** Update storageUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'storageusagelog', 'update', id] as const,
+  /** Delete storageUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'storageusagelog', 'delete', id] as const,
+} as const;
+export const storageUsageSummaryMutationKeys = {
+  /** All storageUsageSummary mutation keys */ all: ['mutation', 'storageusagesummary'] as const,
+  /** Create storageUsageSummary mutation key */ create: () =>
+    ['mutation', 'storageusagesummary', 'create'] as const,
+  /** Update storageUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'storageusagesummary', 'update', id] as const,
+  /** Delete storageUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'storageusagesummary', 'delete', id] as const,
+} as const;
+export const transferUsageLogMutationKeys = {
+  /** All transferUsageLog mutation keys */ all: ['mutation', 'transferusagelog'] as const,
+  /** Create transferUsageLog mutation key */ create: () =>
+    ['mutation', 'transferusagelog', 'create'] as const,
+  /** Update transferUsageLog mutation key */ update: (id: string | number) =>
+    ['mutation', 'transferusagelog', 'update', id] as const,
+  /** Delete transferUsageLog mutation key */ delete: (id: string | number) =>
+    ['mutation', 'transferusagelog', 'delete', id] as const,
+} as const;
+export const transferUsageSummaryMutationKeys = {
+  /** All transferUsageSummary mutation keys */ all: ['mutation', 'transferusagesummary'] as const,
+  /** Create transferUsageSummary mutation key */ create: () =>
+    ['mutation', 'transferusagesummary', 'create'] as const,
+  /** Update transferUsageSummary mutation key */ update: (id: string | number) =>
+    ['mutation', 'transferusagesummary', 'update', id] as const,
+  /** Delete transferUsageSummary mutation key */ delete: (id: string | number) =>
+    ['mutation', 'transferusagesummary', 'delete', id] as const,
+} as const;
 
 // ============================================================================
 // Custom Mutation Keys
 // ============================================================================
 
 export const customMutationKeys = {
+  /** Mutation key for grantBillingCredits */ grantBillingCredits: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'grantBillingCredits', identifier] as const)
+      : (['mutation', 'grantBillingCredits'] as const),
   /** Mutation key for provisionBucket */ provisionBucket: (identifier?: string) =>
     identifier
       ? (['mutation', 'provisionBucket', identifier] as const)
@@ -204,6 +727,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'seedAppLimitDefaults', identifier] as const)
       : (['mutation', 'seedAppLimitDefaults'] as const),
+  /** Mutation key for seedMeterDefaults */ seedMeterDefaults: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'seedMeterDefaults', identifier] as const)
+      : (['mutation', 'seedMeterDefaults'] as const),
   /** Mutation key for seedOrgLimitCapsDefaults */ seedOrgLimitCapsDefaults: (
     identifier?: string
   ) =>
@@ -214,6 +741,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'seedOrgLimitDefaults', identifier] as const)
       : (['mutation', 'seedOrgLimitDefaults'] as const),
+  /** Mutation key for seedPlan */ seedPlan: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'seedPlan', identifier] as const)
+      : (['mutation', 'seedPlan'] as const),
 } as const;
 /**
 
@@ -248,6 +779,33 @@ export const mutationKeys = {
   appLimitDefault: appLimitDefaultMutationKeys,
   appLimitEvent: appLimitEventMutationKeys,
   appLimitWarning: appLimitWarningMutationKeys,
+  billingBalance: billingBalanceMutationKeys,
+  billingCustomer: billingCustomerMutationKeys,
+  billingCustomerOverviewRecord: billingCustomerOverviewRecordMutationKeys,
+  billingDispute: billingDisputeMutationKeys,
+  billingHealth: billingHealthMutationKeys,
+  billingInvoice: billingInvoiceMutationKeys,
+  billingOperation: billingOperationMutationKeys,
+  billingPaymentsAfterEndRecord: billingPaymentsAfterEndRecordMutationKeys,
+  billingPrice: billingPriceMutationKeys,
+  billingProduct: billingProductMutationKeys,
+  billingProviderState: billingProviderStateMutationKeys,
+  billingRefund: billingRefundMutationKeys,
+  billingRevenueSummaryRecord: billingRevenueSummaryRecordMutationKeys,
+  billingRevenueTrendRecord: billingRevenueTrendRecordMutationKeys,
+  billingSubscription: billingSubscriptionMutationKeys,
+  billingUsageSummary: billingUsageSummaryMutationKeys,
+  computeUsageLog: computeUsageLogMutationKeys,
+  computeUsageSummary: computeUsageSummaryMutationKeys,
+  creditPack: creditPackMutationKeys,
+  inferencePrice: inferencePriceMutationKeys,
+  inferenceUsageLog: inferenceUsageLogMutationKeys,
+  inferenceUsageSummary: inferenceUsageSummaryMutationKeys,
+  ledger: ledgerMutationKeys,
+  meter: meterMutationKeys,
+  meterCredit: meterCreditMutationKeys,
+  meterDefault: meterDefaultMutationKeys,
+  meterSource: meterSourceMutationKeys,
   orgLimitAggregate: orgLimitAggregateMutationKeys,
   orgLimitCap: orgLimitCapMutationKeys,
   orgLimitCapsDefault: orgLimitCapsDefaultMutationKeys,
@@ -256,5 +814,30 @@ export const mutationKeys = {
   orgLimitDefault: orgLimitDefaultMutationKeys,
   orgLimitEvent: orgLimitEventMutationKeys,
   orgLimitWarning: orgLimitWarningMutationKeys,
+  planCap: planCapMutationKeys,
+  plan: planMutationKeys,
+  planLimit: planLimitMutationKeys,
+  planMeterLimit: planMeterLimitMutationKeys,
+  planPricing: planPricingMutationKeys,
+  planSubscription: planSubscriptionMutationKeys,
+  platformComputeUsageLog: platformComputeUsageLogMutationKeys,
+  platformComputeUsageSummary: platformComputeUsageSummaryMutationKeys,
+  platformDbQueryStatsUsageLog: platformDbQueryStatsUsageLogMutationKeys,
+  platformDbQueryStatsUsageSummary: platformDbQueryStatsUsageSummaryMutationKeys,
+  platformDbTableStatsUsageLog: platformDbTableStatsUsageLogMutationKeys,
+  platformDbTableStatsUsageSummary: platformDbTableStatsUsageSummaryMutationKeys,
+  platformInferencePrice: platformInferencePriceMutationKeys,
+  platformInferenceUsageLog: platformInferenceUsageLogMutationKeys,
+  platformInferenceUsageSummary: platformInferenceUsageSummaryMutationKeys,
+  platformRefusalLog: platformRefusalLogMutationKeys,
+  platformRefusalUsageSummary: platformRefusalUsageSummaryMutationKeys,
+  platformStorageUsageLog: platformStorageUsageLogMutationKeys,
+  platformStorageUsageSummary: platformStorageUsageSummaryMutationKeys,
+  platformTransferUsageLog: platformTransferUsageLogMutationKeys,
+  platformTransferUsageSummary: platformTransferUsageSummaryMutationKeys,
+  storageUsageLog: storageUsageLogMutationKeys,
+  storageUsageSummary: storageUsageSummaryMutationKeys,
+  transferUsageLog: transferUsageLogMutationKeys,
+  transferUsageSummary: transferUsageSummaryMutationKeys,
   custom: customMutationKeys,
 } as const;

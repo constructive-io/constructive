@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.37.8](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.7...@constructive-io/graphql-server@5.37.8) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-env:** re-check the credentials of open WebSockets ([#2138](https://github.com/constructive-io/constructive/issues/2138)) ([ce48a0b](https://github.com/constructive-io/constructive/commit/ce48a0b33722055c3bacc0ef81b8eaa6f7c104e1))
+- **graphql-server:** close a retired handler's WebSockets so clients resubscribe ([#2137](https://github.com/constructive-io/constructive/issues/2137)) ([4cdb9e1](https://github.com/constructive-io/constructive/commit/4cdb9e1d1954294538ead4ed350450409dcada3b))
+
+## [5.37.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.6...@constructive-io/graphql-server@5.37.7) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server:** keep open WebSockets out of the HTTP request budget ([#2132](https://github.com/constructive-io/constructive/issues/2132)) ([0ab7e4c](https://github.com/constructive-io/constructive/commit/0ab7e4c301041a59b51302b534e22d843f16e132))
+
 ## [5.37.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.5...@constructive-io/graphql-server@5.37.6) (2026-12-04)
 
 ### Bug Fixes

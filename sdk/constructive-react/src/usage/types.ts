@@ -86,6 +86,382 @@ export interface AppLimitWarning {
   thresholdValue: string | null;
   warningType: string | null;
 }
+export interface BillingBalance {
+  currentUsage: string | null;
+  effectiveLimit: string | null;
+  entityId: string | null;
+  id: string | null;
+  meterSlug: string | null;
+  nextExpiresAt: string | null;
+  periodCredits: string | null;
+  periodStart: string | null;
+  planLimit: string | null;
+  purchasedCredits: string | null;
+  rolloverCredits: string | null;
+}
+export interface BillingCustomer {
+  createdAt: string | null;
+  entityId: string | null;
+  externalCustomerId: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  provider: string | null;
+  updatedAt: string | null;
+}
+export interface BillingCustomerOverviewRecord {
+  customerSince: string | null;
+  entityId: string | null;
+  externalCustomerId: string | null;
+  lifecycle: string | null;
+  live: boolean | null;
+  planId: string | null;
+  planStartedAt: string | null;
+  reviewReason: string | null;
+  scheduledEffectiveAt: string | null;
+  scheduledPlanPricingId: string | null;
+  scheduledState: string | null;
+  usagePeak: string | null;
+}
+export interface BillingDispute {
+  amount: string | null;
+  closedAt: string | null;
+  createdAt: string | null;
+  creditAmount: string | null;
+  creditsReversed: boolean | null;
+  currency: string | null;
+  entityId: string | null;
+  evidenceDueBy: string | null;
+  externalChargeId: string | null;
+  externalDisputeId: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  meterSlug: string | null;
+  openedAt: string | null;
+  provider: string | null;
+  reason: string | null;
+  status: string | null;
+  updatedAt: string | null;
+}
+export interface BillingHealth {
+  checkedAt: string | null;
+  checks: unknown | null;
+  databaseId: string | null;
+  id: string | null;
+  nextStep: string | null;
+  ready: boolean | null;
+}
+export interface BillingInvoice {
+  amountDue: string | null;
+  amountPaid: string | null;
+  billingReason: string | null;
+  createdAt: string | null;
+  currency: string | null;
+  entityId: string | null;
+  externalCustomerId: string | null;
+  externalInvoiceId: string | null;
+  externalSubscriptionId: string | null;
+  hostedInvoiceUrl: string | null;
+  id: string | null;
+  invoicePdf: string | null;
+  metadata: unknown | null;
+  paidAt: string | null;
+  periodEnd: string | null;
+  periodStart: string | null;
+  provider: string | null;
+  status: string | null;
+  updatedAt: string | null;
+  voidedAt: string | null;
+}
+export interface BillingOperation {
+  action: string | null;
+  createdAt: string | null;
+  createdBy: string | null;
+  deadlineAt: string | null;
+  entityId: string | null;
+  errorCode: string | null;
+  id: string | null;
+  providerReference: string | null;
+  retryable: boolean | null;
+  state: string | null;
+  updatedAt: string | null;
+}
+export interface BillingPaymentsAfterEndRecord {
+  amountPaid: string | null;
+  currency: string | null;
+  endedAt: string | null;
+  entityId: string | null;
+  externalInvoiceId: string | null;
+  externalSubscriptionId: string | null;
+  hostedInvoiceUrl: string | null;
+  paidAt: string | null;
+}
+export interface BillingPrice {
+  createdAt: string | null;
+  externalPriceId: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  provider: string | null;
+  resourceId: string | null;
+}
+export interface BillingProduct {
+  createdAt: string | null;
+  externalProductId: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  provider: string | null;
+  resourceId: string | null;
+}
+export interface BillingProviderState {
+  createdAt: string | null;
+  entityId: string | null;
+  externalSubscriptionId: string | null;
+  graceDeadlineAt: string | null;
+  id: string | null;
+  lastCheckedAt: string | null;
+  lastProviderEventAt: string | null;
+  lifecycle: string | null;
+  pastDueSince: string | null;
+  providerStatus: string | null;
+  reviewReason: string | null;
+  scheduledEffectiveAt: string | null;
+  scheduledPlanPricingId: string | null;
+  scheduledState: string | null;
+  updatedAt: string | null;
+}
+export interface BillingRefund {
+  amount: string | null;
+  createdAt: string | null;
+  creditAmount: string | null;
+  currency: string | null;
+  entityId: string | null;
+  externalChargeId: string | null;
+  externalRefundId: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  meterSlug: string | null;
+  provider: string | null;
+  reason: string | null;
+  status: string | null;
+}
+export interface BillingRevenueSummaryRecord {
+  currency: string | null;
+  customers: string | null;
+  lifecycle: string | null;
+  mrrMinor: string | null;
+  paying: string | null;
+  planId: string | null;
+}
+export interface BillingRevenueTrendRecord {
+  amountMinor: string | null;
+  currency: string | null;
+  month: string | null;
+}
+export interface BillingSubscription {
+  cancelAt: string | null;
+  createdAt: string | null;
+  currentPeriodEnd: string | null;
+  currentPeriodStart: string | null;
+  entityId: string | null;
+  externalSubscriptionId: string | null;
+  externalSubscriptionItemId: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  provider: string | null;
+  resourceId: string | null;
+  status: string | null;
+  updatedAt: string | null;
+}
+export interface BillingUsageSummary {
+  creditsConsumed: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  meterSlug: string | null;
+  organizationId: string | null;
+  overageUnits: string | null;
+  periodEnd: string | null;
+  periodStart: string | null;
+  planLimit: string | null;
+  quantityUsed: string | null;
+}
+export interface ComputeUsageLog {
+  actorId: string | null;
+  completedAt: string | null;
+  databaseId: string | null;
+  durationMs: number | null;
+  entityId: string | null;
+  entityType: string | null;
+  error: string | null;
+  id: string | null;
+  invocationId: string | null;
+  jobId: string | null;
+  metadata: unknown | null;
+  namespaceId: string | null;
+  organizationId: string | null;
+  principalId: string | null;
+  status: string | null;
+  taskIdentifier: string | null;
+}
+export interface ComputeUsageSummary {
+  databaseId: string | null;
+  date: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  failed: string | null;
+  id: string | null;
+  invocationCalls: string | null;
+  maxDurationMs: number | null;
+  minDurationMs: number | null;
+  namespaceId: string | null;
+  organizationId: string | null;
+  successful: string | null;
+  taskIdentifier: string | null;
+  totalCalls: string | null;
+  totalDurationMs: string | null;
+  totalStorageBytes: string | null;
+}
+export interface CreditPack {
+  amount: string | null;
+  createdAt: string | null;
+  creditType: string | null;
+  currency: string | null;
+  description: string | null;
+  displayName: string | null;
+  expiresAfter: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  meterId: string | null;
+  price: string | null;
+  slug: string | null;
+  updatedAt: string | null;
+}
+export interface InferencePrice {
+  cacheReadPerMillion: string | null;
+  cacheWritePerMillion: string | null;
+  createdAt: string | null;
+  currency: string | null;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  id: string | null;
+  inputPerMillion: string | null;
+  metadata: unknown | null;
+  model: string | null;
+  outputPerMillion: string | null;
+  provider: string | null;
+  updatedAt: string | null;
+}
+export interface InferenceUsageLog {
+  actorId: string | null;
+  attempt: number | null;
+  cacheReadTokens: string | null;
+  cacheWriteTokens: string | null;
+  chunksRetrieved: number | null;
+  cost: string | null;
+  createdAt: string | null;
+  databaseId: string | null;
+  embeddingLatencyMs: number | null;
+  embeddingModel: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  errorType: string | null;
+  id: string | null;
+  inputTokens: string | null;
+  invocationId: string | null;
+  jobId: string | null;
+  latencyMs: number | null;
+  metadata: unknown | null;
+  model: string | null;
+  operation: string | null;
+  organizationId: string | null;
+  outputTokens: string | null;
+  priceId: string | null;
+  principalId: string | null;
+  provider: string | null;
+  ragEnabled: boolean | null;
+  rawUsage: unknown | null;
+  requestId: string | null;
+  runId: string | null;
+  service: string | null;
+  status: string | null;
+  totalTokens: string | null;
+}
+export interface InferenceUsageSummary {
+  databaseId: string | null;
+  date: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  model: string | null;
+  operation: string | null;
+  organizationId: string | null;
+  requestCount: string | null;
+  service: string | null;
+  totalLatencyMs: string | null;
+  totalTokens: string | null;
+}
+export interface Ledger {
+  createdAt: string | null;
+  delta: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  entryType: string | null;
+  id: string | null;
+  idempotencyKey: string | null;
+  ledgerClass: string | null;
+  metadata: unknown | null;
+  meterSlug: string | null;
+  organizationId: string | null;
+  sourceId: string | null;
+  sourceType: string | null;
+  usageAfter: string | null;
+}
+export interface Meter {
+  categoryMeter: string | null;
+  creditCost: string | null;
+  displayName: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  meterType: string | null;
+  periodInterval: string | null;
+  rolloverCap: string | null;
+  slug: string | null;
+  unit: string | null;
+}
+export interface MeterCredit {
+  amount: string | null;
+  createdAt: string | null;
+  creditType: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  expiresAt: string | null;
+  externalEventId: string | null;
+  id: string | null;
+  ledgerEntryType: string | null;
+  meterId: string | null;
+  organizationId: string | null;
+  provider: string | null;
+  reason: string | null;
+  remaining: string | null;
+}
+export interface MeterDefault {
+  categoryMeter: string | null;
+  creditCost: string | null;
+  defaultPlanLimit: string | null;
+  displayName: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  meterType: string | null;
+  slug: string | null;
+  unit: string | null;
+}
+export interface MeterSource {
+  aggregationType: string | null;
+  dimensionPath: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  meterSlug: string | null;
+  sourceMetric: string | null;
+}
 export interface OrgLimitAggregate {
   entityId: string | null;
   entityType: string | null;
@@ -168,6 +544,353 @@ export interface OrgLimitWarning {
   taskIdentifier: string | null;
   thresholdValue: string | null;
   warningType: string | null;
+}
+export interface PlanCap {
+  capName: string | null;
+  capValue: string | null;
+  id: string | null;
+  planId: string | null;
+}
+export interface Plan {
+  description: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  name: string | null;
+}
+export interface PlanLimit {
+  id: string | null;
+  limitName: string | null;
+  maxValue: string | null;
+  planId: string | null;
+}
+export interface PlanMeterLimit {
+  id: string | null;
+  meterSlug: string | null;
+  planId: string | null;
+  planLimit: string | null;
+}
+export interface PlanPricing {
+  billingInterval: string | null;
+  currency: string | null;
+  discountPercent: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  planId: string | null;
+  price: string | null;
+  usageType: string | null;
+}
+export interface PlanSubscription {
+  endsAt: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  organizationId: string | null;
+  planId: string | null;
+  startsAt: string | null;
+}
+export interface PlatformComputeUsageLog {
+  actorId: string | null;
+  completedAt: string | null;
+  databaseId: string | null;
+  durationMs: number | null;
+  entityId: string | null;
+  entityType: string | null;
+  error: string | null;
+  id: string | null;
+  invocationId: string | null;
+  jobId: string | null;
+  metadata: unknown | null;
+  namespaceId: string | null;
+  organizationId: string | null;
+  principalId: string | null;
+  status: string | null;
+  taskIdentifier: string | null;
+}
+export interface PlatformComputeUsageSummary {
+  databaseId: string | null;
+  date: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  failed: string | null;
+  id: string | null;
+  invocationCalls: string | null;
+  maxDurationMs: number | null;
+  minDurationMs: number | null;
+  namespaceId: string | null;
+  organizationId: string | null;
+  successful: string | null;
+  taskIdentifier: string | null;
+  totalCalls: string | null;
+  totalDurationMs: string | null;
+  totalStorageBytes: string | null;
+}
+export interface PlatformDbQueryStatsUsageLog {
+  capturedAt: string | null;
+  databaseId: string | null;
+  id: string | null;
+  readTimeMs: string | null;
+  writeTimeMs: string | null;
+}
+export interface PlatformDbQueryStatsUsageSummary {
+  avgReadTimeMs: string | null;
+  avgWriteTimeMs: string | null;
+  databaseId: string | null;
+  date: string | null;
+  id: string | null;
+  maxReadTimeMs: string | null;
+  maxWriteTimeMs: string | null;
+  sampleCount: number | null;
+}
+export interface PlatformDbTableStatsUsageLog {
+  capturedAt: string | null;
+  databaseId: string | null;
+  id: string | null;
+  schemaName: string | null;
+  sizeBytes: string | null;
+  tableName: string | null;
+  totalDeletes: string | null;
+  totalReads: string | null;
+  totalUpdates: string | null;
+  totalWrites: string | null;
+}
+export interface PlatformDbTableStatsUsageSummary {
+  databaseId: string | null;
+  date: string | null;
+  id: string | null;
+  maxReads: string | null;
+  maxSizeBytes: string | null;
+  maxWrites: string | null;
+  sampleCount: number | null;
+  schemaName: string | null;
+  tableName: string | null;
+}
+export interface PlatformInferencePrice {
+  cacheReadPerMillion: string | null;
+  cacheWritePerMillion: string | null;
+  createdAt: string | null;
+  currency: string | null;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  id: string | null;
+  inputPerMillion: string | null;
+  metadata: unknown | null;
+  model: string | null;
+  outputPerMillion: string | null;
+  provider: string | null;
+  updatedAt: string | null;
+}
+export interface PlatformInferenceUsageLog {
+  actorId: string | null;
+  attempt: number | null;
+  cacheReadTokens: string | null;
+  cacheWriteTokens: string | null;
+  chunksRetrieved: number | null;
+  cost: string | null;
+  createdAt: string | null;
+  databaseId: string | null;
+  embeddingLatencyMs: number | null;
+  embeddingModel: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  errorType: string | null;
+  id: string | null;
+  inputTokens: string | null;
+  invocationId: string | null;
+  jobId: string | null;
+  latencyMs: number | null;
+  metadata: unknown | null;
+  model: string | null;
+  operation: string | null;
+  organizationId: string | null;
+  outputTokens: string | null;
+  priceId: string | null;
+  principalId: string | null;
+  provider: string | null;
+  ragEnabled: boolean | null;
+  rawUsage: unknown | null;
+  requestId: string | null;
+  runId: string | null;
+  service: string | null;
+  status: string | null;
+  totalTokens: string | null;
+}
+export interface PlatformInferenceUsageSummary {
+  databaseId: string | null;
+  date: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  model: string | null;
+  operation: string | null;
+  organizationId: string | null;
+  requestCount: string | null;
+  service: string | null;
+  totalLatencyMs: string | null;
+  totalTokens: string | null;
+}
+export interface PlatformRefusalLog {
+  count: string | null;
+  databaseId: string | null;
+  firstSeenAt: string | null;
+  id: string | null;
+  lane: string | null;
+  lastSeenAt: string | null;
+  minuteBucket: string | null;
+  reason: string | null;
+  routeKey: string | null;
+  sourceBucket: string | null;
+}
+export interface PlatformRefusalUsageSummary {
+  count: string | null;
+  databaseId: string | null;
+  date: string | null;
+  distinctSources: number | null;
+  firstSeenAt: string | null;
+  id: string | null;
+  lane: string | null;
+  lastSeenAt: string | null;
+  reason: string | null;
+  routeKey: string | null;
+  updatedAt: string | null;
+}
+export interface PlatformStorageUsageLog {
+  actorId: string | null;
+  bucketKey: string | null;
+  contentType: string | null;
+  databaseId: string | null;
+  deltaBytes: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  fileCount: number | null;
+  fileSizeBytes: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  operation: string | null;
+  organizationId: string | null;
+  principalId: string | null;
+  snapshotAt: string | null;
+  totalBytes: string | null;
+}
+export interface PlatformStorageUsageSummary {
+  bucketKey: string | null;
+  bytesDownloaded: string | null;
+  bytesUploaded: string | null;
+  databaseId: string | null;
+  date: string | null;
+  deletes: string | null;
+  downloads: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  organizationId: string | null;
+  peakBytes: string | null;
+  peakFileCount: number | null;
+  uploads: string | null;
+}
+export interface PlatformTransferUsageLog {
+  actorId: string | null;
+  bytesTransferred: string | null;
+  createdAt: string | null;
+  databaseId: string | null;
+  direction: string | null;
+  endpoint: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  latencyMs: number | null;
+  metadata: unknown | null;
+  method: string | null;
+  organizationId: string | null;
+  principalId: string | null;
+  statusCode: number | null;
+  transferType: string | null;
+}
+export interface PlatformTransferUsageSummary {
+  databaseId: string | null;
+  date: string | null;
+  direction: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  failed: string | null;
+  id: string | null;
+  maxLatencyMs: number | null;
+  minLatencyMs: number | null;
+  organizationId: string | null;
+  successful: string | null;
+  totalBytes: string | null;
+  totalLatencyMs: string | null;
+  totalRequests: string | null;
+  transferType: string | null;
+}
+export interface StorageUsageLog {
+  actorId: string | null;
+  bucketKey: string | null;
+  contentType: string | null;
+  databaseId: string | null;
+  deltaBytes: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  fileCount: number | null;
+  fileSizeBytes: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  operation: string | null;
+  organizationId: string | null;
+  principalId: string | null;
+  snapshotAt: string | null;
+  totalBytes: string | null;
+}
+export interface StorageUsageSummary {
+  bucketKey: string | null;
+  bytesDownloaded: string | null;
+  bytesUploaded: string | null;
+  databaseId: string | null;
+  date: string | null;
+  deletes: string | null;
+  downloads: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  organizationId: string | null;
+  peakBytes: string | null;
+  peakFileCount: number | null;
+  uploads: string | null;
+}
+export interface TransferUsageLog {
+  actorId: string | null;
+  bytesTransferred: string | null;
+  createdAt: string | null;
+  databaseId: string | null;
+  direction: string | null;
+  endpoint: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  id: string | null;
+  latencyMs: number | null;
+  metadata: unknown | null;
+  method: string | null;
+  organizationId: string | null;
+  principalId: string | null;
+  statusCode: number | null;
+  transferType: string | null;
+}
+export interface TransferUsageSummary {
+  databaseId: string | null;
+  date: string | null;
+  direction: string | null;
+  entityId: string | null;
+  entityType: string | null;
+  failed: string | null;
+  id: string | null;
+  maxLatencyMs: number | null;
+  minLatencyMs: number | null;
+  organizationId: string | null;
+  successful: string | null;
+  totalBytes: string | null;
+  totalLatencyMs: string | null;
+  totalRequests: string | null;
+  transferType: string | null;
 }
 export interface StringFilter {
   isNull?: boolean;
