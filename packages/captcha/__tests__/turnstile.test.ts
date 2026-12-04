@@ -197,12 +197,16 @@ describe('verifyTurnstileToken', () => {
       const port = (stalledBody.address() as AddressInfo).port;
 
       try {
-        responder = (_req, init) => realFetch(`http://127.0.0.1:${port}/siteverify`, init);
+        let headersReceived = false;
+        responder = async (_req, init) => {
+          const res = await realFetch(`http://127.0.0.1:${port}/siteverify`, init);
+          headersReceived = true;
+          return res;
+        };
 
-        expect(await verifyTurnstileToken('good-token', { secretKey: SECRET, timeoutMs: 80 })).toEqual({
-          outcome: 'refused',
-          reason: 'unreachable'
-        });
+        const verdict = await verifyTurnstileToken('good-token', { secretKey: SECRET, timeoutMs: 80 });
+        expect(headersReceived).toBe(true);
+        expect(verdict).toEqual({ outcome: 'refused', reason: 'unreachable' });
       } finally {
         for (const res of sockets) res.destroy();
         await new Promise<void>((resolve) => stalledBody.close(() => resolve()));
