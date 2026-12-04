@@ -49,11 +49,15 @@ const get = (path: string, host = REALM_ON) => request(listener).get(path).set('
  * the request then reaches that process. Port 1 refuses every connection, so
  * a request that tried the database would fail loudly.
  */
-const startServer = async (siteKey = SITE_KEY, trustsProxy = false): Promise<void> => {
+const startServer = async (
+  siteKey = SITE_KEY,
+  trustsProxy = false,
+  secretKey: string | null = 'page-test-secret'
+): Promise<void> => {
   server = new Server({
     pg: { host: '127.0.0.1', port: 1, database: 'captcha_page_route_test' },
     ...(trustsProxy && { server: { trustProxy: true } }),
-    captcha: { siteKey }
+    captcha: { siteKey, ...(secretKey && { secretKey }) }
   });
   listener = http.createServer((server as unknown as { app: Express }).app).listen(0, '127.0.0.1');
   await once(listener, 'listening');
@@ -386,6 +390,41 @@ describe('the challenge page', () => {
         expect(logs.lines()).toEqual([expect.stringContaining('[captcha] site-key-missing:')]);
         expect(logs.lines()[0]).toContain(`answering 404 on GET /captcha for ${REALM_ON}`);
         expect(logs.lines()[0]).not.toContain(FORWARDED_HOST);
+        expect(logs.warn).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+  });
+
+  describe('on a server that has no secret', () => {
+    beforeEach(async () => {
+      await stopServer();
+      // The server merges the environment into its options, so the variable goes for this server only.
+      const secret = process.env.CAPTCHA_SECRET_KEY;
+      delete process.env.CAPTCHA_SECRET_KEY;
+      try {
+        await startServer(SITE_KEY, false, null);
+      } finally {
+        process.env.CAPTCHA_SECRET_KEY = secret;
+      }
+      route(REALM_ON, { enableCaptcha: true, captchaSiteKey: SITE_KEY });
+    });
+
+    it.each([
+      ['the page', '/captcha'],
+      ['the script', '/captcha.js']
+    ])('answers 404 on %s, uncached, sends no site key, and logs missing-secret at error', async (_what, path) => {
+      const logs = captureLogs();
+
+      try {
+        const res = await get(path);
+
+        expect(res.status).toBe(404);
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.text).not.toContain(SITE_KEY);
+        expect(logs.lines()).toEqual([expect.stringContaining('[captcha] missing-secret:')]);
+        expect(logs.lines()[0]).toContain(`answering 404 on GET ${path} for ${REALM_ON}`);
         expect(logs.warn).not.toHaveBeenCalled();
       } finally {
         logs.restore();
