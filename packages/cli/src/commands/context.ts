@@ -356,8 +356,17 @@ const contextExport: ImmediateCommand<typeof ContextExportInput, ContextExportDa
     });
 
     let environment = input.env;
-    if (!stored.length) throw none();
-    if (environment === undefined) {
+    if (environment !== undefined) {
+      if (!stored.includes(environment)) {
+        throw new CliError<CliCode>({
+          code: 'not-found',
+          message: `No app context is stored for ${database.name} in ${environment}. Stored: ${stored.length ? stored.join(', ') : '(none)'}.`,
+          exitCode: ExitCode.usage,
+          details: { flag: '--env', environments: stored }
+        });
+      }
+    } else {
+      if (!stored.length) throw none();
       if (stored.length !== 1) {
         throw new CliError<CliCode>({
           code: 'invalid-input',
@@ -367,13 +376,6 @@ const contextExport: ImmediateCommand<typeof ContextExportInput, ContextExportDa
         });
       }
       environment = stored[0];
-    } else if (!stored.includes(environment)) {
-      throw new CliError<CliCode>({
-        code: 'not-found',
-        message: `No app context is stored for ${database.name} in ${environment}. Stored: ${stored.join(', ')}.`,
-        exitCode: ExitCode.usage,
-        details: { flag: '--env', environments: stored }
-      });
     }
 
     let context: string;

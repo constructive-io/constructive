@@ -86,6 +86,8 @@ export function appstashEndpointStore(store: AppstashContextStore, options: Apps
     save(context) {
       const databaseName = context.metadata.databaseName;
       const name = appContextName(databaseName, context.name);
+      const invalid = storedError(context);
+      if (invalid) throw new InvalidAppContextError(location(name), invalid);
       const stored = store.loadContext(name);
       if (stored && !isAppContextRecord(stored.targets)) {
         throw new Error(`A context named "${name}" is stored already and is not an app context, so it was not overwritten.`);

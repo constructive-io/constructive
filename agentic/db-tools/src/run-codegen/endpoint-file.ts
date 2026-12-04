@@ -104,11 +104,17 @@ export async function readEndpointRegistry(cwd: string, environment: string): Pr
 /**
  * Read the app endpoints of the bound database: from the host's shared store when it has one, else from the
  * project's endpoints file. Both paths return the same registry shape; `file` names the store location or the file.
+ * `fallbackDatabaseName` is the name the caller probed from the backend, for a binding that carries no name.
  */
-export async function readAppEndpoints(cwd: string, environment: string, store?: HostEndpointStore): Promise<Result<EndpointRegistryRead>> {
+export async function readAppEndpoints(
+  cwd: string,
+  environment: string,
+  store?: HostEndpointStore,
+  fallbackDatabaseName?: string,
+): Promise<Result<EndpointRegistryRead>> {
   const project = await readProjectFile(cwd);
   if (project.kind === 'failed') return { kind: 'failed', failure: project.failure };
-  const boundName = project.value?.database?.name;
+  const boundName = project.value?.database?.name ?? fallbackDatabaseName;
 
   if (store) {
     if (!boundName) {

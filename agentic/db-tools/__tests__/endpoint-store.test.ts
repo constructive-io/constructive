@@ -11,7 +11,6 @@ function memoryStore() {
   const contexts = new Map<string, Stored>();
   const store = {
     createContext: (name: string, options: { endpoint: string; targets?: Record<string, { endpoint: string }> }) => {
-      if (contexts.has(name)) throw new Error(`Context "${name}" already exists.`);
       const context = { name, endpoint: options.endpoint, targets: options.targets ?? {}, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
       contexts.set(name, context);
       return context;
@@ -58,6 +57,26 @@ test('saves a complete app context and loads its export shape', async () => {
   expect(loaded?.context).not.toHaveProperty('createdAt');
   expect(loaded?.context).not.toHaveProperty('updatedAt');
   expect(loaded?.context.metadata).toEqual({ databaseName: 'myapp' });
+});
+
+test('saving the same app context again overwrites it like appstash does', () => {
+  const { store, contexts } = memoryStore();
+  const endpoints = appstashEndpointStore(store as never);
+  endpoints.save(contextFor('myapp', 'local'));
+  endpoints.save(endpointContext('local', 'myapp', derivePlaneEndpoints('http://api.example.com/graphql', 'myapp')));
+
+  expect(contexts.size).toBe(1);
+  expect(store.loadContext('app_myapp.local')?.endpoint).toBe('http://api-myapp.example.com/graphql');
+});
+
+test('refuses to save a context without exactly the four app targets', () => {
+  const { store } = memoryStore();
+  const endpoints = appstashEndpointStore(store as never);
+  const context = contextFor('myapp', 'local');
+  const broken = { ...context, targets: { app: context.targets.app } } as unknown as typeof context;
+
+  expect(() => endpoints.save(broken)).toThrow('targets has no auth, admin, storage target');
+  expect(store.loadContext('app_myapp.local')).toBeNull();
 });
 
 test('refuses to overwrite a stored backend context under an app context name', async () => {

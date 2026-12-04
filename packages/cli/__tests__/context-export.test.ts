@@ -106,6 +106,13 @@ describe('context export', () => {
     expect(result.json.error.message).toBe('No app context is stored for shop in qa. Stored: local.');
   });
 
+  it('names the environment when --env is passed and no context is stored', async () => {
+    const result = await run(['context', 'export', '--env', 'local']);
+
+    expect(result.code).toBe(2);
+    expect(result.json.error.message).toBe('No app context is stored for shop in local. Stored: (none).');
+  });
+
   it('says no app context is stored for a bound database with none', async () => {
     const result = await run(['context', 'export']);
 

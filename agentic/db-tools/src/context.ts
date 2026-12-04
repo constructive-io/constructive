@@ -15,6 +15,7 @@ import {
 } from './host';
 import { isDatabaseName, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
 import { readAppEndpoints } from './run-codegen/endpoint-file';
+import type { HostEndpointStore } from './run-codegen/endpoint-store';
 import { endpointEnvironment } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
@@ -282,7 +283,15 @@ export async function resolveProjectContext(
   let dataEndpoint = '';
   if (typeof input === 'string') {
     const environment = endpointEnvironment(controlApiEndpoint, backend?.environment);
-    const endpoints = await readAppEndpoints(input, environment, host.endpointStore?.());
+    let endpointStore: HostEndpointStore | undefined;
+    try {
+      endpointStore = host.endpointStore?.();
+    } catch (err) {
+      return unresolved('failed', {
+        message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
+    const endpoints = await readAppEndpoints(input, environment, endpointStore, databaseName);
     if (endpoints.kind === 'failed') {
       if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
     } else {

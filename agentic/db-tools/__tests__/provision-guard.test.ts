@@ -503,7 +503,14 @@ describe('the endpoints file of a binding', () => {
       store: {
         save: (context: Record<string, unknown> & { name: string; metadata: { databaseName: string } }) => {
           const name = `app_${context.metadata.databaseName}.${context.name}`;
-          if (contexts.has(name)) throw new Error(`Context "${name}" already exists.`);
+          const stored = contexts.get(name);
+          const targets = stored?.targets as Record<string, unknown> | undefined;
+          const appContext =
+            !!targets &&
+            typeof targets === 'object' &&
+            ['app', 'auth', 'admin', 'storage'].every((target) => target in targets) &&
+            Object.keys(targets).length === 4;
+          if (stored && !appContext) throw new Error(`A context named "${name}" is stored already and is not an app context, so it was not overwritten.`);
           contexts.set(name, { ...context, name });
         },
         load: (database: string, environment: string) => {
@@ -596,6 +603,20 @@ describe('the endpoints file of a binding', () => {
     expect(result.details).toMatchObject({ success: true, skipped: true });
     expect(memory.contexts.has('app_myapp.local')).toBe(true);
     expect(readEndpoints().name).toBe('local');
+  });
+
+  it('re-links a bound database and overwrites its app context', async () => {
+    const memory = memoryEndpointStore();
+    useHost({ endpointStore: () => memory.store as never });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    await provision('myapp');
+    const first = readFileSync(endpointsPath(), 'utf8');
+    const second = await provision('myapp');
+
+    expect(second.details).toMatchObject({ success: true, skipped: true });
+    expect(memory.contexts.size).toBe(1);
+    expect(readFileSync(endpointsPath(), 'utf8')).toBe(first);
   });
 
   it('keeps the binding and fails the call when the app context cannot be stored', async () => {

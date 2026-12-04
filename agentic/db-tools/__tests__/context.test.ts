@@ -512,4 +512,47 @@ describe('the shared app-context store as the data-plane source', () => {
     expect(resolved.context?.dataEndpoint).toBe(endpoint);
     expect(resolved.failure).toBeUndefined();
   });
+
+  it('uses the probed database name when the binding carries none', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
+    const endpoint = 'http://api-myapp.localhost:3000/graphql';
+    const context = {
+      name: 'local',
+      endpoint,
+      targets: {
+        app: { endpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
+        auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
+        admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
+        storage: { endpoint: 'http://storage-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:storage'] },
+      },
+      metadata: { databaseName: 'myapp' },
+    };
+    const load = jest.fn(() => ({ context, location: 'contexts/app_myapp.local.json' }));
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointStore: () => ({ save: () => {}, load, environments: () => ['local'] }),
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(load).toHaveBeenCalledWith('myapp', 'local');
+    expect(resolved.context?.dataEndpoint).toBe(endpoint);
+  });
+
+  it('fails the resolution instead of throwing when the endpoint store hook throws', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointStore: () => {
+        throw new Error('stash unavailable');
+      },
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({ code: 'failed', message: 'Could not read the app context store: stash unavailable' });
+  });
 });
