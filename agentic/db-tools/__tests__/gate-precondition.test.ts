@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -157,14 +157,13 @@ describe('the plan names what the call acts on', () => {
     ['delete_field', { table_name: 'posts', field_name: 'body' }, true],
   ] as const)('%s %j changes only what the person approved (replaced while the plan was open: %s)', async (name, input, replaced) => {
     let tableId = 'original';
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/mutation/.test(query)) return { data: { deleteTable: { table: { id: tableId } }, deleteField: { field: { id: `body-of-${tableId}` } } } };
       if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
       if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: `body-of-${tableId}`, name: 'body', tableId }] } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: tableId }] } } };
       return projectAnswer(query, 'ME') ?? { data: {} };
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = constructiveDbTools.find((candidate) => candidate.name === name)!;
     const event = { toolName: tool.name, toolCallId: `${name}-1`, input: { ...input } };
     const blocked = await createConfirmGate(constructiveGateDeps()).onToolCall(event, {
@@ -188,14 +187,13 @@ describe('the plan names what the call acts on', () => {
   });
 
   it('runs an approved call whose host sends a key it leaves out as null', async () => {
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/mutation/.test(query)) return { data: { createField: { field: { id: 'title-of-posts', name: 'title' } } } };
       if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
       if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [] } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: 'original' }] } } };
       return projectAnswer(query, 'ME') ?? { data: {} };
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = constructiveDbTools.find(({ name }) => name === 'create_field')!;
     const event = { toolName: tool.name, toolCallId: 'create-1', input: { table_name: 'posts', field_name: 'title', type: 'text', is_unique: null as boolean | null } };
     const approved = await createConfirmGate(constructiveGateDeps()).onToolCall(event, { ...decliningHost(), confirmTool: async () => true }, cwd);
@@ -208,12 +206,11 @@ describe('the plan names what the call acts on', () => {
   });
 
   it('deletes the table a host approved through its own approval channel', async () => {
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/mutation/.test(query)) return { data: { deleteTable: { table: { id: 'original' } } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: 'original' }] } } };
       return projectAnswer(query, 'ME') ?? { data: {} };
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = constructiveDbTools.find(({ name }) => name === 'delete_table')!;
     const event = { toolName: tool.name, toolCallId: 'delete-2', input: { table_name: 'posts' } };
     const policy = createConstructiveGatePolicy(constructiveGateDeps());
@@ -229,13 +226,12 @@ describe('the plan names what the call acts on', () => {
 
   it('refuses to delete a table replaced after the approval was rechecked', async () => {
     let lookups = 0;
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/\btables\b/.test(query)) {
         return { data: { tables: { nodes: [{ name: 'posts', id: ++lookups <= 2 ? 'original' : 'replacement' }] } } };
       }
       return projectAnswer(query, 'ME') ?? { data: {} };
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = dbTools.deleteTableTool;
     const event = { toolName: tool.name, toolCallId: 'delete-replaced', input: { table_name: 'posts' } };
     const blocked = await createConfirmGate(constructiveGateDeps()).onToolCall(
@@ -251,8 +247,7 @@ describe('the plan names what the call acts on', () => {
   });
 
   it('plans saved template access using the schema where each table will be created', async () => {
-    await backend.close();
-    backend = await startFakeBackend((request) => {
+    backend = await restartFakeBackend(backend, (request) => {
       if (/blueprintTemplates/.test(request.query)) return {
         data: { blueprintTemplates: { nodes: [{ id: 'tpl-1', definition: { tables: [{
           table_name: 'posts',
@@ -270,7 +265,7 @@ describe('the plan names what the call acts on', () => {
         return { data: { tables: { nodes: schema ? [] : [{ name: 'posts' }] } } };
       }
       return projectAnswer(request.query, 'ME') ?? { data: {} };
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const decision = await createConstructiveGatePolicy(constructiveGateDeps()).resolvePrompt({
       toolName: 'apply_template', toolCallId: 'template-1', input: { templateName: 'Blog' },
     }, cwd);

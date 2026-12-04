@@ -461,7 +461,16 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
       await updateProjectFile(r.cwd, (current) => ({ ...current, backend: r.apiEndpoint, database: { id: bound, name: databaseName, ownerId } }));
       note = ` Refreshed the binding in ${PROJECT_FILE}.`;
     } catch (err) {
-      note = ` Could not refresh the binding in ${PROJECT_FILE}: ${thrownText(err)}.`;
+      // The binding still names the old database, so an endpoints file written under the probed name would be refused
+      // by every reader as belonging to another database. Fail instead, and leave the stale binding for a later run.
+      return refuse(
+        'failed',
+        {
+          message: `The database this project is bound to (ID ${bound}) was found on this backend as "${databaseName}", but its binding in ${PROJECT_FILE} could not be refreshed: ${thrownText(err)}. Its app context was not exported.`,
+          hint: 'Fix the binding file or the link it is written through, then call again to refresh it.',
+        },
+        { databaseId: bound, databaseName, ownerId, skipped: true },
+      );
     }
   }
   const endpointsProblem = await writeEndpointsFileForBinding(r, databaseName);
@@ -924,7 +933,7 @@ async function writeEndpointsFileForBinding(r: Run, databaseName: string): Promi
       store.save(context);
       await exportAppEndpoints(r.cwd, databaseName, environment, store);
     } else {
-      await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), context);
+      await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), context, r.cwd);
     }
     return null;
   } catch (err) {

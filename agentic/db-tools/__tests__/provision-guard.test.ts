@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -164,6 +164,23 @@ describe('a binding is DATABASE_ID alone', () => {
     expect(bindingText()).not.toMatch(/account-token/);
     expect(binding()).toEqual({ backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'b0000000-0000-4000-8000-000000000001' } });
     expect(persistBinding).toHaveBeenCalledWith(expect.objectContaining({ databaseId: 'd0000000-0000-4000-8000-000000000001', skipped: true }));
+  });
+
+  it('fails and skips the endpoints export when the stale binding cannot be refreshed', async () => {
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'db-tools-guard-outside-'));
+    try {
+      writeBinding(outside, { backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'oldname' } } as ProjectFile);
+      symlinkSync(path.join(outside, '.constructive'), path.join(cwd, '.constructive'));
+
+      const result = await provision('myapp');
+
+      expect(result.failure).toMatchObject({ code: 'failed' });
+      expect(result.details).toMatchObject({ success: false, skipped: true, databaseId: 'd0000000-0000-4000-8000-000000000001' });
+      expect(result.details.message).toContain('could not be refreshed');
+      expect(existsSync(path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json'))).toBe(false);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('makes one request when two calls race on an unbound project', async () => {

@@ -53,6 +53,22 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
   };
 }
 
+/**
+ * Close `backend` and start another for the rest of a test. `refresh` runs with the new backend so a fixture that
+ * carries its port (the endpoints file) is written again: the replacement reuses the port when it can, but a listener
+ * that took it would leave the fixture stale.
+ */
+export async function restartFakeBackend(
+  backend: FakeBackend,
+  answer: (request: SeenRequest) => GraphQLAnswer,
+  refresh: (next: FakeBackend) => void,
+): Promise<FakeBackend> {
+  await backend.close();
+  const next = await startFakeBackend(answer);
+  refresh(next);
+  return next;
+}
+
 export const DATABASE_ID = '019a1d47-5c2e-7a1b-8f00-112233445566';
 
 /** Bind `cwd` to a database, as provisioning writes the binding. */
