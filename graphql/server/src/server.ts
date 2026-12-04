@@ -17,6 +17,7 @@ import { getPgPool } from 'pg-cache';
 import type { Duplex } from 'stream';
 
 import { createAgenticRouter } from './agentic';
+import { createChallengePage, createChallengeScript } from './captcha/challenge-page';
 import { closeDebugDatabasePools } from './diagnostics/debug-db-snapshot';
 import type { DebugSamplerHandle } from './diagnostics/debug-sampler';
 import { startDebugSampler } from './diagnostics/debug-sampler';
@@ -203,6 +204,10 @@ class Server {
     app.use(corsForRoutedApi);
     app.use(api);
     app.use(corsForRoutedApi);
+    // After routing, which resolves the realm the host belongs to, and before
+    // authentication, because the user of this page has no account yet.
+    app.get('/captcha', createChallengePage(effectiveOpts.captcha));
+    app.get('/captcha.js', createChallengeScript(effectiveOpts.captcha));
     app.use((req, res, next) => isWebSocketUpgrade(req) ? next() : authenticate(req, res, next));
     app.use(createContextMiddleware({
       pg: effectiveOpts.pg,
