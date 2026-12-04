@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.45.5](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.4...graphql-server-test@3.45.5) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-env:** re-check the credentials of open WebSockets ([#2138](https://github.com/constructive-io/constructive/issues/2138)) ([ce48a0b](https://github.com/constructive-io/constructive/commit/ce48a0b33722055c3bacc0ef81b8eaa6f7c104e1))
+- **graphql-server:** close a retired handler's WebSockets so clients resubscribe ([#2137](https://github.com/constructive-io/constructive/issues/2137)) ([4cdb9e1](https://github.com/constructive-io/constructive/commit/4cdb9e1d1954294538ead4ed350450409dcada3b))
+
 ## [3.45.4](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.45.3...graphql-server-test@3.45.4) (2026-12-04)
 
 ### Bug Fixes

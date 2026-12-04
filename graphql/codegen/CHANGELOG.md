@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.27.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.26.7...@constructive-io/graphql-codegen@5.27.0) (2026-12-04)
+
+### Features
+
+- **sdk:** plan catalog in the usage target, and fix nested ORM selections ([#2139](https://github.com/constructive-io/constructive/issues/2139)) ([24118e6](https://github.com/constructive-io/constructive/commit/24118e60933164cf244bf9440d5f64708bd4d761))
+
 ## [5.26.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.26.6...@constructive-io/graphql-codegen@5.26.7) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/graphql-codegen
