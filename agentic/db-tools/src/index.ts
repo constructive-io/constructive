@@ -94,16 +94,13 @@ export {
   type UnreachableCause,
 } from './db-probe';
 export {
+  derivePlaneEndpoints,
   endpointEnvironment,
   endpointsFile,
   type EndpointContext,
-  type EndpointRouteRow,
   type EndpointTarget,
   type EndpointTargetName,
   type EndpointTargets,
-  readEndpointRows,
-  requireEndpointTargets,
-  targetsFromRows,
   writeEndpointContextAtomic,
 } from './run-codegen/endpoints';
 export {
