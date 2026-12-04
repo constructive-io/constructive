@@ -987,24 +987,21 @@ describe('CLI E2E — search commands against real DB', () => {
 
     // CLI dot-notation sends "[0.1,0.9,0.3]" as a string, not a vector.
     // The GraphQL server should reject it with a type error.
-    // The CLI still exits 0 but returns { ok: false, errors: [...] }.
-    const output = await runCli(
-      distDir,
-      tmpHome,
-      'article',
-      'list',
-      '--where.vectorEmbedding.vector',
-      '[0.1,0.9,0.3]',
-      '--where.vectorEmbedding.distance',
-      '1.0',
-      '--select',
-      'title,embeddingVectorDistance'
-    );
-
-    const raw = JSON.parse(output);
-    expect(raw.ok).toBe(false);
-    expect(raw.errors).toBeDefined();
-    expect(raw.errors.length).toBeGreaterThanOrEqual(1);
+    // The CLI prints that error and exits non-zero.
+    await expect(
+      runCli(
+        distDir,
+        tmpHome,
+        'article',
+        'list',
+        '--where.vectorEmbedding.vector',
+        '[0.1,0.9,0.3]',
+        '--where.vectorEmbedding.distance',
+        '1.0',
+        '--select',
+        'title,embeddingVectorDistance'
+      )
+    ).rejects.toThrow(/CLI exited with code 1[\s\S]*Failed to list records[\s\S]*Float cannot represent/);
   });
 
   // =========================================================================
