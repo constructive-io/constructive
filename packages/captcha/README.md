@@ -31,11 +31,11 @@ if (verdict.outcome === 'refused') {
 | `expectedHostnames` | no | Hosts a token may have been solved on. An entry covers itself and its subdomains. |
 | `remoteip` | no | The address the request came from, sent to Cloudflare as `remoteip`. |
 | `signal` | no | An `AbortSignal` that ends the wait early. It is combined with the timeout. |
-| `timeoutMs` | no | How long to wait for the whole answer, headers and body. The default is 5000. |
+| `timeoutMs` | no | How long to wait for the whole answer, headers and body. An integer from 0 to 2147483647. The default is 5000. Node clamps a larger value to 1 ms and prints `TimeoutOverflowWarning`. |
 
 ## Verdict
 
-Every call resolves. It never throws and never rejects.
+Every call resolves with a verdict and never throws, as long as `timeoutMs` is an integer from 0 to 2147483647. A negative number, a fraction, `NaN` or `Infinity` makes the call reject with Node's `ERR_OUT_OF_RANGE`.
 
 ```ts
 type TurnstileVerdict =
