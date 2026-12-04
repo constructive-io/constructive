@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { type HarnessTool, type HarnessToolResult, plural, strictObject, type ToolFailure } from '@agentic-kit/harness';
@@ -25,7 +25,7 @@ import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { getHost } from '../host';
 import { projectReady } from '../ready';
 import { normalizeSdkBarrels } from '../run-codegen/barrels';
-import { codegenEndpointEnv, derivePlaneEndpoints, envLocalContent } from '../run-codegen/endpoints';
+import { codegenEndpointEnv, derivePlaneEndpoints, endpointContext, endpointEnvironment, endpointsFile, envLocalContent } from '../run-codegen/endpoints';
 
 
 const RunCodegenZod = strictObject('the input', {});
@@ -284,6 +284,19 @@ export function createRunCodegenTool(
           await writeFile(path.join(appDir, '.env.local'), envLocalContent(dbName, planes));
         } catch (err) {
           return fail(failed(`Failed to write packages/app/.env.local: ${err instanceof Error ? err.message : String(err)}`));
+        }
+      }
+
+      // Prototype (constructive-planning#2631): the same endpoints as data, one JSON file per environment, which the
+      // app imports at build time instead of reading variables.
+      if (preparesApp && planes) {
+        const environment = endpointEnvironment(ready.value.context.controlApiEndpoint);
+        const file = endpointsFile(environment);
+        try {
+          await mkdir(path.dirname(path.join(appDir, file)), { recursive: true });
+          await writeFile(path.join(appDir, file), `${JSON.stringify(endpointContext(environment, dbName, planes), null, 2)}\n`);
+        } catch (err) {
+          return fail(failed(`Failed to write packages/app/${file}: ${err instanceof Error ? err.message : String(err)}`));
         }
       }
 

@@ -56,3 +56,45 @@ export function envLocalContent(
   }
   return `${lines.join('\n')}\n`;
 }
+
+/** One endpoint of an endpoints file: what speaks at the URL, and tags a reader filters by. */
+export type EndpointTarget = { endpoint: string; kind: string; tags: string[] };
+
+/**
+ * The endpoints of one environment as plain data, in the shape of a stored CLI context (`name`, `endpoint`,
+ * `targets`). An app imports the file of the environment it is built for; it holds no credentials.
+ */
+export type EndpointContext = {
+  name: string;
+  endpoint: string;
+  targets: Record<keyof PlaneEndpoints, EndpointTarget>;
+  metadata: { databaseName: string };
+};
+
+/**
+ * The environment a backend is, by the host of its api endpoint: `local` on this machine, else the host without its
+ * first label (api.example.com is "example.com").
+ */
+export function endpointEnvironment(apiEndpoint: string): string {
+  const { hostname } = new URL(apiEndpoint);
+  const labels = hostname.split('.');
+  if (labels[labels.length - 1] === 'localhost' || /^127(\.\d{1,3}){3}$/.test(hostname) || hostname === '[::1]') return 'local';
+  return (labels.length > 1 ? labels.slice(1) : labels).join('.').toLowerCase();
+}
+
+/** Where the endpoints of an environment go, relative to the app. */
+export const endpointsFile = (environment: string): string => `.constructive/endpoints/${environment}.json`;
+
+export function endpointContext(environment: string, databaseName: string, planes: PlaneEndpoints): EndpointContext {
+  const target = (plane: keyof PlaneEndpoints, role: string): EndpointTarget => ({
+    endpoint: planes[plane],
+    kind: 'graphql',
+    tags: [`role:${role}`, `sdk:${plane}`],
+  });
+  return {
+    name: environment,
+    endpoint: planes.app,
+    targets: { app: target('app', 'data'), auth: target('auth', 'auth'), admin: target('admin', 'admin') },
+    metadata: { databaseName },
+  };
+}
