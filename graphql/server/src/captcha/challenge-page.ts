@@ -102,10 +102,10 @@ const SCRIPT = `(() => {
               showRetry();
             }
           }, RETRY_AFTER_ERROR_MS);
-        },
-        // After either callback the widget holds no token to hand off. The user starts another challenge with Retry.
-        'expired-callback': showRetry,
-        'timeout-callback': showRetry
+        }
+        // No callback for an expired token or a challenge that times out. A token is handed off as
+        // soon as it arrives, and the refresh settings of Turnstile stay at their default, auto,
+        // so the widget starts a timed-out challenge again by itself.
       });
     } catch {
       showRetry();

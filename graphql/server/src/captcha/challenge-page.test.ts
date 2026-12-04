@@ -17,7 +17,6 @@ const SITE_KEY = 'site-key-of-the-realm';
 const OTHER_SITE_KEY = 'site-key-of-another-widget';
 const TOKEN = 'a-token+with/chars=';
 const TURNSTILE_API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-const RETRY_LINE = 'The check could not finish. Wait a moment, then try again.';
 const DONE_LINE = 'Check complete. You can close this window.';
 
 /**
