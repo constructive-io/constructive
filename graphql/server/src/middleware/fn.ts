@@ -23,6 +23,8 @@ import { Logger } from '@pgpmjs/logger';
 import { isUuid } from '@pgpmjs/server-utils';
 import express, { Request, Response, Router } from 'express';
 
+import { isWriteRefusal } from '../errors/write-refusal';
+
 const log = new Logger('fn');
 
 interface BindingRow {
@@ -157,8 +159,8 @@ async function handleInvoke(req: Request, res: Response): Promise<void> {
 
     res.status(202).json({ invocationId });
   } catch (err: any) {
-    if (err?.code === '42501') {
-      // insufficient_privilege — RLS rejected the insert for this caller
+    if (isWriteRefusal(err)) {
+      // RLS, a missing grant or a read_only credential refused the insert
       res.status(403).json({ error: 'Forbidden' });
       return;
     }

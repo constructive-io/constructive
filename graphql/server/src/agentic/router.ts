@@ -20,10 +20,13 @@
 
 import { OllamaAdapter } from '@agentic-kit/ollama';
 import type { AgentChatConfig, AgentChatScope, BillingClient, LlmConfig } from '@constructive-io/express-context';
+import { isReadOnlyCredential } from '@constructive-io/express-context';
 import { getEnvOptions as getLlmEnvOptions } from '@constructive-io/llm-env';
 import { Logger } from '@pgpmjs/logger';
 import express, { Request, Response,Router } from 'express';
 import { escapeIdentifier } from 'pg';
+
+import { isWriteRefusal } from '../errors/write-refusal';
 
 const log = new Logger('agentic-server');
 
@@ -126,10 +129,10 @@ const providerFailure = (result: { stopReason?: string; errorMessage?: string })
     ? result.errorMessage ?? result.stopReason
     : null;
 
-/** Row-level security refusing the write is the caller's answer, not a server fault. */
+/** RLS, a missing grant or a read_only credential refusing the write is the caller's answer, not a server fault. */
 const sendRouteError = (res: Response, err: any): void => {
   if (res.headersSent) return;
-  if (err?.code === '42501') {
+  if (isWriteRefusal(err)) {
     res.status(403).json({ error: 'Forbidden' });
     return;
   }
@@ -250,6 +253,14 @@ async function handleSendMessage(
   const ctx = req.constructive;
   if (!ctx?.userId) {
     res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+
+  // Posting a message writes it and the reply. Refuse a read_only credential
+  // here: a request without a user turn writes nothing before the reply, so the
+  // read-only transaction alone would stop it only after inference ran.
+  if (isReadOnlyCredential(ctx.token)) {
+    res.status(403).json({ error: 'Forbidden' });
     return;
   }
 
