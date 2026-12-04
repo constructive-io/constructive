@@ -10,11 +10,14 @@ import { verifyTurnstileToken } from '@constructive-io/captcha';
 
 const verdict = await verifyTurnstileToken(token, {
   secretKey: process.env.CAPTCHA_SECRET_KEY,
-  siteKey,
   expectedHostname: 'app.launchql.dev',
   expectedHostnames: ['launchql.dev'],
   remoteip: req.clientIp
 });
+
+if (verdict.testingKey) {
+  log.warn('[captcha] the secret key is a Turnstile testing key, which does not check for bots');
+}
 
 if (verdict.outcome === 'refused') {
   log.warn(`[captcha] ${verdict.reason}: ${verdict.detail ?? ''}`);
@@ -31,7 +34,6 @@ which the caller writes.
 | Option | Required | Meaning |
 |---|---|---|
 | `secretKey` | yes | The Turnstile secret key. Without it every token is refused as `missing-secret`. |
-| `siteKey` | no | The site key paired with the secret key. The three test site keys in `TURNSTILE_TEST_SITE_KEYS` skip the hostname check, because they work on any domain. Cloudflare publishes two more test keys, which do not skip it. |
 | `expectedHostname` | no | The host the token must have been solved on. An exact match, ignoring case. |
 | `expectedHostnames` | no | Hosts a token may have been solved on. An entry covers itself and its subdomains. |
 | `remoteip` | no | The address the request came from, sent to Cloudflare as `remoteip`. |
@@ -44,9 +46,12 @@ Every call resolves with a verdict and never throws, as long as `timeoutMs` is a
 
 ```ts
 type TurnstileVerdict =
-  | { outcome: 'accepted' }
-  | { outcome: 'refused'; reason: TurnstileRefusal; detail?: string };
+  | { outcome: 'accepted'; testingKey?: true }
+  | { outcome: 'refused'; reason: TurnstileRefusal; detail?: string; testingKey?: true };
 ```
+
+`testingKey` is present when Cloudflare's answer says the secret key is one it
+publishes for testing. See "Testing keys".
 
 | `reason` | When |
 |---|---|
@@ -67,10 +72,29 @@ It holds a Cloudflare error code, an HTTP status, or a hostname.
 
 A token is accepted when its host equals `expectedHostname`, or equals or sits
 under an entry of `expectedHostnames`. With neither option set, any host is
-accepted. The rule is skipped for the site keys `1x00000000000000000000AA`,
-`2x00000000000000000000AB` and `3x00000000000000000000FF`.
+accepted.
 
 `expectedHostname` is the host the server received the request on. A server
 that routes by host has already matched it to a tenant. `expectedHostnames` is
 the list the operator pins, and it is the one to set on a server that does not
 route by host.
+
+## Testing keys
+
+Cloudflare publishes three secret keys for testing. Its always-pass key
+accepts any token, so a testing key in production leaves a server with no bot
+check. An answer made with one of them carries
+`metadata.result_with_testing_key: true` and names the host `example.com`.
+
+For such an answer the hostname rule is skipped and `success` is still
+required. The verdict then carries `testingKey: true`. Log a warning each time
+it is present, because that is the only sign in a running server that its
+secret is a testing key.
+
+The field is not in the reference of Cloudflare. It was read in the answers of
+all three testing keys on 2026-12-04. Only the exact boolean `true` counts, so
+an answer without the field gets the full hostname rule.
+
+`TURNSTILE_TEST_SITE_KEYS` lists the five site keys Cloudflare publishes for
+testing. They take no part in the verdict. A server can warn at start when one
+of them is configured.
