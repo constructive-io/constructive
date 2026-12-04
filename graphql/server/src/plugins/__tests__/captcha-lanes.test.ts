@@ -458,8 +458,10 @@ describe('the captcha gate', () => {
       }
     });
 
-    it('refuses every token on a server that still sets only RECAPTCHA_SECRET_KEY', async () => {
-      const plugin = await gateBuiltFor({ captcha: graphqlEnv.getGraphQLEnvVars({ RECAPTCHA_SECRET_KEY: 'old-secret' }).captcha });
+    it('refuses every token on a server that still sets RECAPTCHA_SECRET_KEY and no CAPTCHA_SECRET_KEY', async () => {
+      const plugin = await gateBuiltFor({
+        captcha: graphqlEnv.getGraphQLEnvVars({ RECAPTCHA_SECRET_KEY: 'old-secret', CAPTCHA_SITE_KEY: SITE_KEY }).captcha
+      });
 
       expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
       expect(outbound).toEqual([]);
