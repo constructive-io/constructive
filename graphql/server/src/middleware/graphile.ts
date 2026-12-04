@@ -49,7 +49,8 @@ import { generationOf } from './cache-generation';
 import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
-import { authenticatedWebSocketRequest, forwardWebSocketUpgrade } from './websocket';
+import type { ClosableWebSocket } from './websocket';
+import { authenticatedWebSocketRequest, forwardWebSocketUpgrade, rememberWebSocket } from './websocket';
 
 // =============================================================================
 // Single-Flight Pattern: In-Flight Tracking
@@ -202,7 +203,9 @@ const buildPreset = (
         grafserv: {
           middleware: {
             async onSubscribe(next, event) {
-              const req = (event.ctx.extra as { request: Request }).request;
+              const extra = event.ctx.extra as { request: Request; socket: ClosableWebSocket };
+              const req = extra.request;
+              rememberWebSocket(req, extra.socket);
               const limit = (req.requestProtection ?? DEFAULT_REQUEST_PROTECTION).maxRequestBytes;
               const bytes = Buffer.byteLength(JSON.stringify(event.message.payload), 'utf8');
               if (bytes > limit) {
