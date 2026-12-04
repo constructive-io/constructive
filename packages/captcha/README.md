@@ -31,16 +31,16 @@ which the caller writes.
 | Option | Required | Meaning |
 |---|---|---|
 | `secretKey` | yes | The Turnstile secret key. Without it every token is refused as `missing-secret`. |
-| `siteKey` | no | The site key paired with the secret key. The three site keys Cloudflare publishes for testing skip the hostname check, because they work on any domain. |
+| `siteKey` | no | The site key paired with the secret key. The three test site keys in `TURNSTILE_TEST_SITE_KEYS` skip the hostname check, because they work on any domain. Cloudflare publishes two more test keys, which do not skip it. |
 | `expectedHostname` | no | The host the token must have been solved on. An exact match, ignoring case. |
 | `expectedHostnames` | no | Hosts a token may have been solved on. An entry covers itself and its subdomains. |
 | `remoteip` | no | The address the request came from, sent to Cloudflare as `remoteip`. |
 | `signal` | no | An `AbortSignal` that ends the wait early. It is combined with the timeout. |
-| `timeoutMs` | no | How long to wait for the whole answer, headers and body. An integer from 0 to 2147483647. The default is 5000. Node clamps a larger value to 1 ms and prints `TimeoutOverflowWarning`. |
+| `timeoutMs` | no | How long to wait for the whole answer, headers and body. An integer from 0 to 2147483647. The default is 5000. Node clamps a value from 2147483648 to 4294967295 to 1 ms and prints `TimeoutOverflowWarning`. |
 
 ## Verdict
 
-Every call resolves with a verdict and never throws, as long as `timeoutMs` is an integer from 0 to 2147483647. A negative number, a fraction, `NaN` or `Infinity` makes the call reject with Node's `ERR_OUT_OF_RANGE`.
+Every call resolves with a verdict and never throws, as long as `timeoutMs` is an integer from 0 to 4294967295. A negative number, a fraction, `NaN`, `Infinity` or a larger integer makes the call reject with Node's `ERR_OUT_OF_RANGE`.
 
 ```ts
 type TurnstileVerdict =
