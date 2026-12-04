@@ -425,6 +425,21 @@ describe('the captcha gate', () => {
       expect(outbound).toEqual([]);
     });
 
+    it('refuses, at error level and without calling the verifier, a request with no token on a server that has no secret', async () => {
+      const logs = captureLogs();
+
+      try {
+        expect(await gate(withoutSecret)).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(outbound).toEqual([]);
+        expect(logs.error).toHaveBeenCalledTimes(1);
+        expect(String(logs.error.mock.calls[0][0])).toContain('missing-secret');
+        expect(logs.warn).not.toHaveBeenCalled();
+        expect(logs.info).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
     it('refuses every token on a server that still sets only RECAPTCHA_SECRET_KEY', async () => {
       const plugin = await gateBuiltFor({ captcha: graphqlEnv.getGraphQLEnvVars({ RECAPTCHA_SECRET_KEY: 'old-secret' }).captcha });
 
