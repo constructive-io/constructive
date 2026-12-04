@@ -15,6 +15,33 @@ import { AppLimitCreditRedemptionModel } from './models/appLimitCreditRedemption
 import { AppLimitDefaultModel } from './models/appLimitDefault';
 import { AppLimitEventModel } from './models/appLimitEvent';
 import { AppLimitWarningModel } from './models/appLimitWarning';
+import { BillingBalanceModel } from './models/billingBalance';
+import { BillingCustomerModel } from './models/billingCustomer';
+import { BillingCustomerOverviewRecordModel } from './models/billingCustomerOverviewRecord';
+import { BillingDisputeModel } from './models/billingDispute';
+import { BillingHealthModel } from './models/billingHealth';
+import { BillingInvoiceModel } from './models/billingInvoice';
+import { BillingOperationModel } from './models/billingOperation';
+import { BillingPaymentsAfterEndRecordModel } from './models/billingPaymentsAfterEndRecord';
+import { BillingPriceModel } from './models/billingPrice';
+import { BillingProductModel } from './models/billingProduct';
+import { BillingProviderStateModel } from './models/billingProviderState';
+import { BillingRefundModel } from './models/billingRefund';
+import { BillingRevenueSummaryRecordModel } from './models/billingRevenueSummaryRecord';
+import { BillingRevenueTrendRecordModel } from './models/billingRevenueTrendRecord';
+import { BillingSubscriptionModel } from './models/billingSubscription';
+import { BillingUsageSummaryModel } from './models/billingUsageSummary';
+import { ComputeUsageLogModel } from './models/computeUsageLog';
+import { ComputeUsageSummaryModel } from './models/computeUsageSummary';
+import { CreditPackModel } from './models/creditPack';
+import { InferencePriceModel } from './models/inferencePrice';
+import { InferenceUsageLogModel } from './models/inferenceUsageLog';
+import { InferenceUsageSummaryModel } from './models/inferenceUsageSummary';
+import { LedgerModel } from './models/ledger';
+import { MeterModel } from './models/meter';
+import { MeterCreditModel } from './models/meterCredit';
+import { MeterDefaultModel } from './models/meterDefault';
+import { MeterSourceModel } from './models/meterSource';
 import { OrgLimitAggregateModel } from './models/orgLimitAggregate';
 import { OrgLimitCapModel } from './models/orgLimitCap';
 import { OrgLimitCapsDefaultModel } from './models/orgLimitCapsDefault';
@@ -23,6 +50,26 @@ import { OrgLimitCreditModel } from './models/orgLimitCredit';
 import { OrgLimitDefaultModel } from './models/orgLimitDefault';
 import { OrgLimitEventModel } from './models/orgLimitEvent';
 import { OrgLimitWarningModel } from './models/orgLimitWarning';
+import { PlanSubscriptionModel } from './models/planSubscription';
+import { PlatformComputeUsageLogModel } from './models/platformComputeUsageLog';
+import { PlatformComputeUsageSummaryModel } from './models/platformComputeUsageSummary';
+import { PlatformDbQueryStatsUsageLogModel } from './models/platformDbQueryStatsUsageLog';
+import { PlatformDbQueryStatsUsageSummaryModel } from './models/platformDbQueryStatsUsageSummary';
+import { PlatformDbTableStatsUsageLogModel } from './models/platformDbTableStatsUsageLog';
+import { PlatformDbTableStatsUsageSummaryModel } from './models/platformDbTableStatsUsageSummary';
+import { PlatformInferencePriceModel } from './models/platformInferencePrice';
+import { PlatformInferenceUsageLogModel } from './models/platformInferenceUsageLog';
+import { PlatformInferenceUsageSummaryModel } from './models/platformInferenceUsageSummary';
+import { PlatformRefusalLogModel } from './models/platformRefusalLog';
+import { PlatformRefusalUsageSummaryModel } from './models/platformRefusalUsageSummary';
+import { PlatformStorageUsageLogModel } from './models/platformStorageUsageLog';
+import { PlatformStorageUsageSummaryModel } from './models/platformStorageUsageSummary';
+import { PlatformTransferUsageLogModel } from './models/platformTransferUsageLog';
+import { PlatformTransferUsageSummaryModel } from './models/platformTransferUsageSummary';
+import { StorageUsageLogModel } from './models/storageUsageLog';
+import { StorageUsageSummaryModel } from './models/storageUsageSummary';
+import { TransferUsageLogModel } from './models/transferUsageLog';
+import { TransferUsageSummaryModel } from './models/transferUsageSummary';
 import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
 export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from './client';
@@ -68,6 +115,33 @@ export function createClient(config: OrmClientConfig) {
     appLimitDefault: new AppLimitDefaultModel(client),
     appLimitEvent: new AppLimitEventModel(client),
     appLimitWarning: new AppLimitWarningModel(client),
+    billingBalance: new BillingBalanceModel(client),
+    billingCustomer: new BillingCustomerModel(client),
+    billingCustomerOverviewRecord: new BillingCustomerOverviewRecordModel(client),
+    billingDispute: new BillingDisputeModel(client),
+    billingHealth: new BillingHealthModel(client),
+    billingInvoice: new BillingInvoiceModel(client),
+    billingOperation: new BillingOperationModel(client),
+    billingPaymentsAfterEndRecord: new BillingPaymentsAfterEndRecordModel(client),
+    billingPrice: new BillingPriceModel(client),
+    billingProduct: new BillingProductModel(client),
+    billingProviderState: new BillingProviderStateModel(client),
+    billingRefund: new BillingRefundModel(client),
+    billingRevenueSummaryRecord: new BillingRevenueSummaryRecordModel(client),
+    billingRevenueTrendRecord: new BillingRevenueTrendRecordModel(client),
+    billingSubscription: new BillingSubscriptionModel(client),
+    billingUsageSummary: new BillingUsageSummaryModel(client),
+    computeUsageLog: new ComputeUsageLogModel(client),
+    computeUsageSummary: new ComputeUsageSummaryModel(client),
+    creditPack: new CreditPackModel(client),
+    inferencePrice: new InferencePriceModel(client),
+    inferenceUsageLog: new InferenceUsageLogModel(client),
+    inferenceUsageSummary: new InferenceUsageSummaryModel(client),
+    ledger: new LedgerModel(client),
+    meter: new MeterModel(client),
+    meterCredit: new MeterCreditModel(client),
+    meterDefault: new MeterDefaultModel(client),
+    meterSource: new MeterSourceModel(client),
     orgLimitAggregate: new OrgLimitAggregateModel(client),
     orgLimitCap: new OrgLimitCapModel(client),
     orgLimitCapsDefault: new OrgLimitCapsDefaultModel(client),
@@ -76,6 +150,26 @@ export function createClient(config: OrmClientConfig) {
     orgLimitDefault: new OrgLimitDefaultModel(client),
     orgLimitEvent: new OrgLimitEventModel(client),
     orgLimitWarning: new OrgLimitWarningModel(client),
+    planSubscription: new PlanSubscriptionModel(client),
+    platformComputeUsageLog: new PlatformComputeUsageLogModel(client),
+    platformComputeUsageSummary: new PlatformComputeUsageSummaryModel(client),
+    platformDbQueryStatsUsageLog: new PlatformDbQueryStatsUsageLogModel(client),
+    platformDbQueryStatsUsageSummary: new PlatformDbQueryStatsUsageSummaryModel(client),
+    platformDbTableStatsUsageLog: new PlatformDbTableStatsUsageLogModel(client),
+    platformDbTableStatsUsageSummary: new PlatformDbTableStatsUsageSummaryModel(client),
+    platformInferencePrice: new PlatformInferencePriceModel(client),
+    platformInferenceUsageLog: new PlatformInferenceUsageLogModel(client),
+    platformInferenceUsageSummary: new PlatformInferenceUsageSummaryModel(client),
+    platformRefusalLog: new PlatformRefusalLogModel(client),
+    platformRefusalUsageSummary: new PlatformRefusalUsageSummaryModel(client),
+    platformStorageUsageLog: new PlatformStorageUsageLogModel(client),
+    platformStorageUsageSummary: new PlatformStorageUsageSummaryModel(client),
+    platformTransferUsageLog: new PlatformTransferUsageLogModel(client),
+    platformTransferUsageSummary: new PlatformTransferUsageSummaryModel(client),
+    storageUsageLog: new StorageUsageLogModel(client),
+    storageUsageSummary: new StorageUsageSummaryModel(client),
+    transferUsageLog: new TransferUsageLogModel(client),
+    transferUsageSummary: new TransferUsageSummaryModel(client),
     query: createQueryOperations(client),
     mutation: createMutationOperations(client),
   };
