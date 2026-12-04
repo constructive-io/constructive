@@ -57,6 +57,7 @@ export class InvalidAppContextError extends Error {
 }
 
 const TARGET_NAMES = ['app', 'auth', 'admin', 'storage'] as const;
+const BACKEND_TARGET_NAMES = ['api', 'modules', 'agent', 'compute'] as const;
 
 function targetShapeError(targets: unknown): string | null {
   if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return 'targets is not an object';
@@ -68,7 +69,11 @@ function targetShapeError(targets: unknown): string | null {
   return null;
 }
 
-const isAppContextRecord = (targets: unknown): boolean => targetShapeError(targets) === null;
+/** A context that clearly belongs to a backend, not to an app: it names a backend plane. */
+function isBackendContextRecord(targets: unknown): boolean {
+  if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return false;
+  return BACKEND_TARGET_NAMES.some((name) => Object.prototype.hasOwnProperty.call(targets, name));
+}
 
 function storedError(value: unknown): string | null {
   const invalid = validateContext(value);
@@ -89,7 +94,7 @@ export function appstashEndpointStore(store: AppstashContextStore, options: Apps
       const invalid = storedError(context);
       if (invalid) throw new InvalidAppContextError(location(name), invalid);
       const stored = store.loadContext(name);
-      if (stored && !isAppContextRecord(stored.targets)) {
+      if (stored && isBackendContextRecord(stored.targets)) {
         throw new Error(`A context named "${name}" is stored already and is not an app context, so it was not overwritten.`);
       }
       store.createContext(name, { endpoint: context.endpoint, targets: context.targets as Record<string, EndpointTarget> as Record<string, { endpoint: string }> });

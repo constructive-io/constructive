@@ -505,12 +505,11 @@ describe('the endpoints file of a binding', () => {
           const name = `app_${context.metadata.databaseName}.${context.name}`;
           const stored = contexts.get(name);
           const targets = stored?.targets as Record<string, unknown> | undefined;
-          const appContext =
+          const backend =
             !!targets &&
             typeof targets === 'object' &&
-            ['app', 'auth', 'admin', 'storage'].every((target) => target in targets) &&
-            Object.keys(targets).length === 4;
-          if (stored && !appContext) throw new Error(`A context named "${name}" is stored already and is not an app context, so it was not overwritten.`);
+            ['api', 'modules', 'agent', 'compute'].some((target) => target in targets);
+          if (stored && backend) throw new Error(`A context named "${name}" is stored already and is not an app context, so it was not overwritten.`);
           contexts.set(name, { ...context, name });
         },
         load: (database: string, environment: string) => {
@@ -639,9 +638,12 @@ describe('the endpoints file of a binding', () => {
     expect(existsSync(endpointsPath())).toBe(false);
   });
 
-  it('keeps the binding and fails the call when the app context cannot be stored', async () => {
+  it('keeps the binding and fails the call when a backend context squats on the app context name', async () => {
     const memory = memoryEndpointStore();
-    memory.contexts.set('app_myapp.local', { name: 'app_myapp.local' });
+    memory.contexts.set('app_myapp.local', {
+      name: 'app_myapp.local',
+      targets: { api: { endpoint: 'http://api.example.com/graphql' } },
+    });
     useHost({ endpointStore: () => memory.store as never });
     writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
 

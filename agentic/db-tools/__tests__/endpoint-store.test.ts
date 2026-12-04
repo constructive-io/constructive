@@ -79,6 +79,36 @@ test('refuses to save a context without exactly the four app targets', () => {
   expect(store.loadContext('app_myapp.local')).toBeNull();
 });
 
+test('replaces a malformed app-shaped context instead of refusing', () => {
+  const malformed = [
+    {
+      app: { endpoint: 'http://api-myapp.localhost/graphql' },
+      auth: { endpoint: 'http://auth-myapp.localhost/graphql' },
+      admin: { endpoint: 'http://admin-myapp.localhost/graphql' },
+    },
+    {
+      app: { endpoint: 'http://api-myapp.localhost/graphql' },
+      auth: { endpoint: 'http://auth-myapp.localhost/graphql' },
+      admin: { endpoint: 'http://admin-myapp.localhost/graphql' },
+      storage: { endpoint: 'http://storage-myapp.localhost/graphql' },
+      future: { endpoint: 'http://future-myapp.localhost/graphql' },
+    },
+  ];
+  for (const targets of malformed) {
+    const { store, contexts } = memoryStore();
+    store.createContext('app_myapp.local', { endpoint: 'http://api-myapp.localhost/graphql', targets });
+    const endpoints = appstashEndpointStore(store as never);
+
+    expect(() => endpoints.save(contextFor('myapp', 'local'))).not.toThrow();
+    expect(Object.keys(contexts.get('app_myapp.local')?.targets ?? {}).sort()).toEqual([
+      'admin',
+      'app',
+      'auth',
+      'storage',
+    ]);
+  }
+});
+
 test('refuses to overwrite a stored backend context under an app context name', async () => {
   const { store } = memoryStore();
   store.createContext('app_taken.local', { endpoint: 'http://api.example.com/graphql', targets: {
