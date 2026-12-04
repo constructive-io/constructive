@@ -1,3 +1,4 @@
+import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
@@ -76,5 +77,21 @@ describe('the captcha settings warning at server start', () => {
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain(missing);
+  });
+
+  it.each([...TURNSTILE_TEST_SITE_KEYS])('warns once that the hostname rule is skipped when the site key is the test key %s', (siteKey) => {
+    const warnings = captchaStartupWarnings({ secretKey: 'a-secret', siteKey });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('CAPTCHA_SITE_KEY');
+    expect(warnings[0]).toContain('testing');
+    expect(warnings[0]).toContain('hostname rule is skipped');
+  });
+
+  it('warns for a test site key with surrounding whitespace', () => {
+    const warnings = captchaStartupWarnings({ secretKey: 'a-secret', siteKey: '  1x00000000000000000000AA  ' });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('hostname rule is skipped');
   });
 });
