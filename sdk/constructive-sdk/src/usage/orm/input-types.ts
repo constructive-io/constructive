@@ -1038,6 +1038,64 @@ export interface OrgLimitWarning {
   /** Threshold type: absolute (fixed count) or percentage (of max) */
   warningType?: string | null;
 }
+/** Maps each plan to feature flag cap values (written to limit_caps when plan is applied) */
+export interface PlanCap {
+  /** Name of the cap/feature flag this plan sets (must match a name in caps_defaults or limit_caps) */
+  capName?: string | null;
+  /** Cap value to set when this plan is applied. Convention: 0=disabled, 1=enabled, N=numeric cap, negative=unlimited */
+  capValue?: string | null;
+  id: string;
+  /** Reference to the plan this cap setting belongs to */
+  planId?: string | null;
+}
+/** Defines plan tiers with named limit configurations */
+export interface Plan {
+  /** Human-readable description of the plan tier */
+  description?: string | null;
+  id: string;
+  /** Whether this plan can currently be applied to entities */
+  isActive?: boolean | null;
+  /** Unique name identifier of the plan (e.g. free, pro, enterprise) */
+  name?: string | null;
+}
+/** Maps each plan to specific limit names and their maximum allowed values */
+export interface PlanLimit {
+  id: string;
+  /** Name of the limit this plan sets (must match the name field in a limits table) */
+  limitName?: string | null;
+  /** Maximum value to set on the limit when this plan is applied; negative means unlimited */
+  maxValue?: string | null;
+  /** Reference to the plan this limit configuration belongs to */
+  planId?: string | null;
+}
+/** Maps each plan to billing meter quotas (plan_limit values written to balances when plan is applied) */
+export interface PlanMeterLimit {
+  id: string;
+  /** Slug of the billing meter this plan sets a quota for (must match a slug in the meters table) */
+  meterSlug?: string | null;
+  /** Reference to the plan this meter limit belongs to */
+  planId?: string | null;
+  /** Billing quota to set on the balance when this plan is applied; negative means unlimited */
+  planLimit?: string | null;
+}
+/** Billing intervals and pricing for each plan tier */
+export interface PlanPricing {
+  /** Billing cycle identifier passed to the provider (e.g. month, year, one_time) */
+  billingInterval?: string | null;
+  /** ISO 4217 currency code (lowercase) */
+  currency?: string | null;
+  /** Discount percentage off the base price (0-100); NULL means no discount */
+  discountPercent?: string | null;
+  id: string;
+  /** Whether this pricing option is currently available */
+  isActive?: boolean | null;
+  /** Reference to the plan this pricing belongs to */
+  planId?: string | null;
+  /** Price in smallest currency unit (e.g. cents); negative means contact-sales. Under usage_type licensed this is the flat amount charged per billing_interval. Under metered the per-credit charge is not stored here but derives from database_settings.credits_per_cent (one minor unit buys credits_per_cent universal credits, the unit meters.credit_cost converts usage into), so this column is 0 for a metered row. */
+  price?: string | null;
+  /** How price is charged: licensed (flat recurring amount per billing_interval) or metered (amount charged per universal credit consumed, billed at the end of the interval). A plan may carry one of each on the same interval: a licensed base price plus a metered overage price. */
+  usageType?: string | null;
+}
 /** Assigns a plan to an entity with subscription lifecycle (start, end, active state) */
 export interface PlanSubscription {
   /** When the subscription expires (NULL = no expiration) */
@@ -1613,7 +1671,28 @@ export interface OrgLimitDefaultRelations {
 }
 export interface OrgLimitEventRelations {}
 export interface OrgLimitWarningRelations {}
-export interface PlanSubscriptionRelations {}
+export interface PlanCapRelations {
+  plan?: Plan | null;
+}
+export interface PlanRelations {
+  planCaps?: ConnectionResult<PlanCap>;
+  planLimits?: ConnectionResult<PlanLimit>;
+  planMeterLimits?: ConnectionResult<PlanMeterLimit>;
+  planPricings?: ConnectionResult<PlanPricing>;
+  planSubscriptions?: ConnectionResult<PlanSubscription>;
+}
+export interface PlanLimitRelations {
+  plan?: Plan | null;
+}
+export interface PlanMeterLimitRelations {
+  plan?: Plan | null;
+}
+export interface PlanPricingRelations {
+  plan?: Plan | null;
+}
+export interface PlanSubscriptionRelations {
+  plan?: Plan | null;
+}
 export interface PlatformComputeUsageLogRelations {}
 export interface PlatformComputeUsageSummaryRelations {}
 export interface PlatformDbQueryStatsUsageLogRelations {}
@@ -1687,6 +1766,11 @@ export type OrgLimitCreditWithRelations = OrgLimitCredit & OrgLimitCreditRelatio
 export type OrgLimitDefaultWithRelations = OrgLimitDefault & OrgLimitDefaultRelations;
 export type OrgLimitEventWithRelations = OrgLimitEvent & OrgLimitEventRelations;
 export type OrgLimitWarningWithRelations = OrgLimitWarning & OrgLimitWarningRelations;
+export type PlanCapWithRelations = PlanCap & PlanCapRelations;
+export type PlanWithRelations = Plan & PlanRelations;
+export type PlanLimitWithRelations = PlanLimit & PlanLimitRelations;
+export type PlanMeterLimitWithRelations = PlanMeterLimit & PlanMeterLimitRelations;
+export type PlanPricingWithRelations = PlanPricing & PlanPricingRelations;
 export type PlanSubscriptionWithRelations = PlanSubscription & PlanSubscriptionRelations;
 export type PlatformComputeUsageLogWithRelations = PlatformComputeUsageLog &
   PlatformComputeUsageLogRelations;
@@ -2328,6 +2412,82 @@ export type OrgLimitWarningSelect = {
   thresholdValue?: boolean;
   warningType?: boolean;
 };
+export type PlanCapSelect = {
+  capName?: boolean;
+  capValue?: boolean;
+  id?: boolean;
+  planId?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
+};
+export type PlanSelect = {
+  description?: boolean;
+  id?: boolean;
+  isActive?: boolean;
+  name?: boolean;
+  planCaps?: {
+    select: PlanCapSelect;
+    first?: number;
+    filter?: PlanCapFilter;
+    orderBy?: PlanCapOrderBy[];
+  };
+  planLimits?: {
+    select: PlanLimitSelect;
+    first?: number;
+    filter?: PlanLimitFilter;
+    orderBy?: PlanLimitOrderBy[];
+  };
+  planMeterLimits?: {
+    select: PlanMeterLimitSelect;
+    first?: number;
+    filter?: PlanMeterLimitFilter;
+    orderBy?: PlanMeterLimitOrderBy[];
+  };
+  planPricings?: {
+    select: PlanPricingSelect;
+    first?: number;
+    filter?: PlanPricingFilter;
+    orderBy?: PlanPricingOrderBy[];
+  };
+  planSubscriptions?: {
+    select: PlanSubscriptionSelect;
+    first?: number;
+    filter?: PlanSubscriptionFilter;
+    orderBy?: PlanSubscriptionOrderBy[];
+  };
+};
+export type PlanLimitSelect = {
+  id?: boolean;
+  limitName?: boolean;
+  maxValue?: boolean;
+  planId?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
+};
+export type PlanMeterLimitSelect = {
+  id?: boolean;
+  meterSlug?: boolean;
+  planId?: boolean;
+  planLimit?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
+};
+export type PlanPricingSelect = {
+  billingInterval?: boolean;
+  currency?: boolean;
+  discountPercent?: boolean;
+  id?: boolean;
+  isActive?: boolean;
+  planId?: boolean;
+  price?: boolean;
+  usageType?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
+};
 export type PlanSubscriptionSelect = {
   endsAt?: boolean;
   entityId?: boolean;
@@ -2337,6 +2497,9 @@ export type PlanSubscriptionSelect = {
   organizationId?: boolean;
   planId?: boolean;
   startsAt?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
 };
 export type PlatformComputeUsageLogSelect = {
   actorId?: boolean;
@@ -3907,6 +4070,122 @@ export interface OrgLimitWarningFilter {
   /** Filter by the object’s `warningType` field. */
   warningType?: StringFilter;
 }
+export interface PlanCapFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanCapFilter[];
+  /** Filter by the object’s `capName` field. */
+  capName?: StringFilter;
+  /** Filter by the object’s `capValue` field. */
+  capValue?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlanCapFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanCapFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+}
+export interface PlanFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanFilter[];
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlanFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanFilter[];
+  /** Filter by the object’s `planCaps` relation. */
+  planCaps?: PlanToManyPlanCapFilter;
+  /** `planCaps` exist. */
+  planCapsExist?: boolean;
+  /** Filter by the object’s `planLimits` relation. */
+  planLimits?: PlanToManyPlanLimitFilter;
+  /** `planLimits` exist. */
+  planLimitsExist?: boolean;
+  /** Filter by the object’s `planMeterLimits` relation. */
+  planMeterLimits?: PlanToManyPlanMeterLimitFilter;
+  /** `planMeterLimits` exist. */
+  planMeterLimitsExist?: boolean;
+  /** Filter by the object’s `planPricings` relation. */
+  planPricings?: PlanToManyPlanPricingFilter;
+  /** `planPricings` exist. */
+  planPricingsExist?: boolean;
+  /** Filter by the object’s `planSubscriptions` relation. */
+  planSubscriptions?: PlanToManyPlanSubscriptionFilter;
+  /** `planSubscriptions` exist. */
+  planSubscriptionsExist?: boolean;
+}
+export interface PlanLimitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanLimitFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `limitName` field. */
+  limitName?: StringFilter;
+  /** Filter by the object’s `maxValue` field. */
+  maxValue?: BigIntFilter;
+  /** Negates the expression. */
+  not?: PlanLimitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanLimitFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+}
+export interface PlanMeterLimitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanMeterLimitFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: PlanMeterLimitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanMeterLimitFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `planLimit` field. */
+  planLimit?: BigIntFilter;
+}
+export interface PlanPricingFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanPricingFilter[];
+  /** Filter by the object’s `billingInterval` field. */
+  billingInterval?: StringFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `discountPercent` field. */
+  discountPercent?: BigFloatFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Negates the expression. */
+  not?: PlanPricingFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanPricingFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `price` field. */
+  price?: BigIntFilter;
+  /** Filter by the object’s `usageType` field. */
+  usageType?: StringFilter;
+}
 export interface PlanSubscriptionFilter {
   /** Checks for all expressions in this list. */
   and?: PlanSubscriptionFilter[];
@@ -3926,6 +4205,8 @@ export interface PlanSubscriptionFilter {
   or?: PlanSubscriptionFilter[];
   /** Filter by the object’s `organizationId` field. */
   organizationId?: UUIDFilter;
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
   /** Filter by the object’s `planId` field. */
   planId?: UUIDFilter;
   /** Filter by the object’s `startsAt` field. */
@@ -5676,6 +5957,74 @@ export type OrgLimitWarningOrderBy =
   | 'THRESHOLD_VALUE_DESC'
   | 'WARNING_TYPE_ASC'
   | 'WARNING_TYPE_DESC';
+export type PlanCapOrderBy =
+  | 'CAP_NAME_ASC'
+  | 'CAP_NAME_DESC'
+  | 'CAP_VALUE_ASC'
+  | 'CAP_VALUE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+export type PlanOrderBy =
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+export type PlanLimitOrderBy =
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'LIMIT_NAME_ASC'
+  | 'LIMIT_NAME_DESC'
+  | 'MAX_VALUE_ASC'
+  | 'MAX_VALUE_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+export type PlanMeterLimitOrderBy =
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'METER_SLUG_ASC'
+  | 'METER_SLUG_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PLAN_LIMIT_ASC'
+  | 'PLAN_LIMIT_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+export type PlanPricingOrderBy =
+  | 'BILLING_INTERVAL_ASC'
+  | 'BILLING_INTERVAL_DESC'
+  | 'CURRENCY_ASC'
+  | 'CURRENCY_DESC'
+  | 'DISCOUNT_PERCENT_ASC'
+  | 'DISCOUNT_PERCENT_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_ACTIVE_ASC'
+  | 'IS_ACTIVE_DESC'
+  | 'NATURAL'
+  | 'PLAN_ID_ASC'
+  | 'PLAN_ID_DESC'
+  | 'PRICE_ASC'
+  | 'PRICE_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'USAGE_TYPE_ASC'
+  | 'USAGE_TYPE_DESC';
 export type PlanSubscriptionOrderBy =
   | 'ENDS_AT_ASC'
   | 'ENDS_AT_DESC'
@@ -7593,6 +7942,124 @@ export interface DeleteOrgLimitWarningInput {
   clientMutationId?: string;
   id: string;
 }
+export interface CreatePlanCapInput {
+  clientMutationId?: string;
+  planCap: {
+    capName: string;
+    capValue?: string;
+    planId: string;
+  };
+}
+export interface PlanCapPatch {
+  capName?: string | null;
+  capValue?: string | null;
+  planId?: string | null;
+}
+export interface UpdatePlanCapInput {
+  clientMutationId?: string;
+  id: string;
+  planCapPatch: PlanCapPatch;
+}
+export interface DeletePlanCapInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlanInput {
+  clientMutationId?: string;
+  plan: {
+    description?: string;
+    isActive?: boolean;
+    name: string;
+  };
+}
+export interface PlanPatch {
+  description?: string | null;
+  isActive?: boolean | null;
+  name?: string | null;
+}
+export interface UpdatePlanInput {
+  clientMutationId?: string;
+  id: string;
+  planPatch: PlanPatch;
+}
+export interface DeletePlanInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlanLimitInput {
+  clientMutationId?: string;
+  planLimit: {
+    limitName: string;
+    maxValue: string;
+    planId: string;
+  };
+}
+export interface PlanLimitPatch {
+  limitName?: string | null;
+  maxValue?: string | null;
+  planId?: string | null;
+}
+export interface UpdatePlanLimitInput {
+  clientMutationId?: string;
+  id: string;
+  planLimitPatch: PlanLimitPatch;
+}
+export interface DeletePlanLimitInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlanMeterLimitInput {
+  clientMutationId?: string;
+  planMeterLimit: {
+    meterSlug: string;
+    planId: string;
+    planLimit: string;
+  };
+}
+export interface PlanMeterLimitPatch {
+  meterSlug?: string | null;
+  planId?: string | null;
+  planLimit?: string | null;
+}
+export interface UpdatePlanMeterLimitInput {
+  clientMutationId?: string;
+  id: string;
+  planMeterLimitPatch: PlanMeterLimitPatch;
+}
+export interface DeletePlanMeterLimitInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlanPricingInput {
+  clientMutationId?: string;
+  planPricing: {
+    billingInterval: string;
+    currency?: string;
+    discountPercent?: string;
+    isActive?: boolean;
+    planId: string;
+    price: string;
+    usageType?: string;
+  };
+}
+export interface PlanPricingPatch {
+  billingInterval?: string | null;
+  currency?: string | null;
+  discountPercent?: string | null;
+  isActive?: boolean | null;
+  planId?: string | null;
+  price?: string | null;
+  usageType?: string | null;
+}
+export interface UpdatePlanPricingInput {
+  clientMutationId?: string;
+  id: string;
+  planPricingPatch: PlanPricingPatch;
+}
+export interface DeletePlanPricingInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface CreatePlanSubscriptionInput {
   clientMutationId?: string;
   planSubscription: {
@@ -8424,6 +8891,13 @@ export const connectionFieldsMap = {
   OrgLimitDefault: {
     orgLimitCreditsByDefaultLimitId: 'OrgLimitCredit',
   },
+  Plan: {
+    planCaps: 'PlanCap',
+    planLimits: 'PlanLimit',
+    planMeterLimits: 'PlanMeterLimit',
+    planPricings: 'PlanPricing',
+    planSubscriptions: 'PlanSubscription',
+  },
 } as Record<string, Record<string, string>>;
 // ============ Custom Input Types (from schema) ============
 export interface GrantBillingCreditsInput {
@@ -8464,6 +8938,11 @@ export interface SeedOrgLimitCapsDefaultsInput {
 export interface SeedOrgLimitDefaultsInput {
   clientMutationId?: string;
   defaults?: Record<string, unknown>;
+}
+export interface SeedPlanInput {
+  clientMutationId?: string;
+  planConfig?: Record<string, unknown>;
+  planName?: string;
 }
 /** A filter to be used against Interval fields. All fields are combined with a logical ‘and.’ */
 export interface IntervalFilter {
@@ -8552,6 +9031,51 @@ export interface OrgLimitDefaultToManyOrgLimitCreditFilter {
   none?: OrgLimitCreditFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: OrgLimitCreditFilter;
+}
+/** A filter to be used against many `PlanCap` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanCapFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanCapFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanCapFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanCapFilter;
+}
+/** A filter to be used against many `PlanLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanLimitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanLimitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanLimitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanLimitFilter;
+}
+/** A filter to be used against many `PlanMeterLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanMeterLimitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanMeterLimitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanMeterLimitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanMeterLimitFilter;
+}
+/** A filter to be used against many `PlanPricing` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanPricingFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanPricingFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanPricingFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanPricingFilter;
+}
+/** A filter to be used against many `PlanSubscription` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanToManyPlanSubscriptionFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlanSubscriptionFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlanSubscriptionFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlanSubscriptionFilter;
 }
 /** An input for mutations affecting `AppLimitCap` */
 export interface AppLimitCapInput {
@@ -9193,6 +9717,64 @@ export interface OrgLimitWarningInput {
   thresholdValue: string;
   /** Threshold type: absolute (fixed count) or percentage (of max) */
   warningType: string;
+}
+/** An input for mutations affecting `PlanCap` */
+export interface PlanCapInput {
+  /** Name of the cap/feature flag this plan sets (must match a name in caps_defaults or limit_caps) */
+  capName: string;
+  /** Cap value to set when this plan is applied. Convention: 0=disabled, 1=enabled, N=numeric cap, negative=unlimited */
+  capValue?: string;
+  id?: string;
+  /** Reference to the plan this cap setting belongs to */
+  planId: string;
+}
+/** An input for mutations affecting `Plan` */
+export interface PlanInput {
+  /** Human-readable description of the plan tier */
+  description?: string;
+  id?: string;
+  /** Whether this plan can currently be applied to entities */
+  isActive?: boolean;
+  /** Unique name identifier of the plan (e.g. free, pro, enterprise) */
+  name: string;
+}
+/** An input for mutations affecting `PlanLimit` */
+export interface PlanLimitInput {
+  id?: string;
+  /** Name of the limit this plan sets (must match the name field in a limits table) */
+  limitName: string;
+  /** Maximum value to set on the limit when this plan is applied; negative means unlimited */
+  maxValue: string;
+  /** Reference to the plan this limit configuration belongs to */
+  planId: string;
+}
+/** An input for mutations affecting `PlanMeterLimit` */
+export interface PlanMeterLimitInput {
+  id?: string;
+  /** Slug of the billing meter this plan sets a quota for (must match a slug in the meters table) */
+  meterSlug: string;
+  /** Reference to the plan this meter limit belongs to */
+  planId: string;
+  /** Billing quota to set on the balance when this plan is applied; negative means unlimited */
+  planLimit: string;
+}
+/** An input for mutations affecting `PlanPricing` */
+export interface PlanPricingInput {
+  /** Billing cycle identifier passed to the provider (e.g. month, year, one_time) */
+  billingInterval: string;
+  /** ISO 4217 currency code (lowercase) */
+  currency?: string;
+  /** Discount percentage off the base price (0-100); NULL means no discount */
+  discountPercent?: string;
+  id?: string;
+  /** Whether this pricing option is currently available */
+  isActive?: boolean;
+  /** Reference to the plan this pricing belongs to */
+  planId: string;
+  /** Price in smallest currency unit (e.g. cents); negative means contact-sales. Under usage_type licensed this is the flat amount charged per billing_interval. Under metered the per-credit charge is not stored here but derives from database_settings.credits_per_cent (one minor unit buys credits_per_cent universal credits, the unit meters.credit_cost converts usage into), so this column is 0 for a metered row. */
+  price: string;
+  /** How price is charged: licensed (flat recurring amount per billing_interval) or metered (amount charged per universal credit consumed, billed at the end of the interval). A plan may carry one of each on the same interval: a licensed base price plus a metered overage price. */
+  usageType?: string;
 }
 /** An input for mutations affecting `PlanSubscription` */
 export interface PlanSubscriptionInput {
@@ -9859,6 +10441,117 @@ export interface OrgLimitCreditFilter {
   /** Filter by the object’s `reason` field. */
   reason?: StringFilter;
 }
+/** A filter to be used against `PlanCap` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanCapFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanCapFilter[];
+  /** Filter by the object’s `capName` field. */
+  capName?: StringFilter;
+  /** Filter by the object’s `capValue` field. */
+  capValue?: BigIntFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlanCapFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanCapFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+}
+/** A filter to be used against `PlanLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanLimitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanLimitFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `limitName` field. */
+  limitName?: StringFilter;
+  /** Filter by the object’s `maxValue` field. */
+  maxValue?: BigIntFilter;
+  /** Negates the expression. */
+  not?: PlanLimitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanLimitFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+}
+/** A filter to be used against `PlanMeterLimit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanMeterLimitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanMeterLimitFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `meterSlug` field. */
+  meterSlug?: StringFilter;
+  /** Negates the expression. */
+  not?: PlanMeterLimitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanMeterLimitFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `planLimit` field. */
+  planLimit?: BigIntFilter;
+}
+/** A filter to be used against `PlanPricing` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanPricingFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanPricingFilter[];
+  /** Filter by the object’s `billingInterval` field. */
+  billingInterval?: StringFilter;
+  /** Filter by the object’s `currency` field. */
+  currency?: StringFilter;
+  /** Filter by the object’s `discountPercent` field. */
+  discountPercent?: BigFloatFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Negates the expression. */
+  not?: PlanPricingFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanPricingFilter[];
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `price` field. */
+  price?: BigIntFilter;
+  /** Filter by the object’s `usageType` field. */
+  usageType?: StringFilter;
+}
+/** A filter to be used against `PlanSubscription` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanSubscriptionFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanSubscriptionFilter[];
+  /** Filter by the object’s `endsAt` field. */
+  endsAt?: DatetimeFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `entityType` field. */
+  entityType?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Negates the expression. */
+  not?: PlanSubscriptionFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanSubscriptionFilter[];
+  /** Filter by the object’s `organizationId` field. */
+  organizationId?: UUIDFilter;
+  /** Filter by the object’s `plan` relation. */
+  plan?: PlanFilter;
+  /** Filter by the object’s `planId` field. */
+  planId?: UUIDFilter;
+  /** Filter by the object’s `startsAt` field. */
+  startsAt?: DatetimeFilter;
+}
 /** A filter to be used against BigInt fields. All fields are combined with a logical ‘and.’ */
 export interface BigIntFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
@@ -10171,6 +10864,43 @@ export interface OrgLimitDefaultFilter {
   /** Filter by the object’s `softMax` field. */
   softMax?: BigIntFilter;
 }
+/** A filter to be used against `Plan` object types. All fields are combined with a logical ‘and.’ */
+export interface PlanFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlanFilter[];
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlanFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlanFilter[];
+  /** Filter by the object’s `planCaps` relation. */
+  planCaps?: PlanToManyPlanCapFilter;
+  /** `planCaps` exist. */
+  planCapsExist?: boolean;
+  /** Filter by the object’s `planLimits` relation. */
+  planLimits?: PlanToManyPlanLimitFilter;
+  /** `planLimits` exist. */
+  planLimitsExist?: boolean;
+  /** Filter by the object’s `planMeterLimits` relation. */
+  planMeterLimits?: PlanToManyPlanMeterLimitFilter;
+  /** `planMeterLimits` exist. */
+  planMeterLimitsExist?: boolean;
+  /** Filter by the object’s `planPricings` relation. */
+  planPricings?: PlanToManyPlanPricingFilter;
+  /** `planPricings` exist. */
+  planPricingsExist?: boolean;
+  /** Filter by the object’s `planSubscriptions` relation. */
+  planSubscriptions?: PlanToManyPlanSubscriptionFilter;
+  /** `planSubscriptions` exist. */
+  planSubscriptionsExist?: boolean;
+}
 /** A filter to be used against Int fields. All fields are combined with a logical ‘and.’ */
 export interface IntFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
@@ -10285,6 +11015,14 @@ export interface SeedOrgLimitDefaultsPayload {
   result?: boolean | null;
 }
 export type SeedOrgLimitDefaultsPayloadSelect = {
+  clientMutationId?: boolean;
+  result?: boolean;
+};
+export interface SeedPlanPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
+}
+export type SeedPlanPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
@@ -11638,6 +12376,231 @@ export type DeleteOrgLimitWarningPayloadSelect = {
     select: OrgLimitWarningEdgeSelect;
   };
 };
+export interface CreatePlanCapPayload {
+  clientMutationId?: string | null;
+  /** The `PlanCap` that was created by this mutation. */
+  planCap?: PlanCap | null;
+  planCapEdge?: PlanCapEdge | null;
+}
+export type CreatePlanCapPayloadSelect = {
+  clientMutationId?: boolean;
+  planCap?: {
+    select: PlanCapSelect;
+  };
+  planCapEdge?: {
+    select: PlanCapEdgeSelect;
+  };
+};
+export interface UpdatePlanCapPayload {
+  clientMutationId?: string | null;
+  /** The `PlanCap` that was updated by this mutation. */
+  planCap?: PlanCap | null;
+  planCapEdge?: PlanCapEdge | null;
+}
+export type UpdatePlanCapPayloadSelect = {
+  clientMutationId?: boolean;
+  planCap?: {
+    select: PlanCapSelect;
+  };
+  planCapEdge?: {
+    select: PlanCapEdgeSelect;
+  };
+};
+export interface DeletePlanCapPayload {
+  clientMutationId?: string | null;
+  /** The `PlanCap` that was deleted by this mutation. */
+  planCap?: PlanCap | null;
+  planCapEdge?: PlanCapEdge | null;
+}
+export type DeletePlanCapPayloadSelect = {
+  clientMutationId?: boolean;
+  planCap?: {
+    select: PlanCapSelect;
+  };
+  planCapEdge?: {
+    select: PlanCapEdgeSelect;
+  };
+};
+export interface CreatePlanPayload {
+  clientMutationId?: string | null;
+  /** The `Plan` that was created by this mutation. */
+  plan?: Plan | null;
+  planEdge?: PlanEdge | null;
+}
+export type CreatePlanPayloadSelect = {
+  clientMutationId?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
+  planEdge?: {
+    select: PlanEdgeSelect;
+  };
+};
+export interface UpdatePlanPayload {
+  clientMutationId?: string | null;
+  /** The `Plan` that was updated by this mutation. */
+  plan?: Plan | null;
+  planEdge?: PlanEdge | null;
+}
+export type UpdatePlanPayloadSelect = {
+  clientMutationId?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
+  planEdge?: {
+    select: PlanEdgeSelect;
+  };
+};
+export interface DeletePlanPayload {
+  clientMutationId?: string | null;
+  /** The `Plan` that was deleted by this mutation. */
+  plan?: Plan | null;
+  planEdge?: PlanEdge | null;
+}
+export type DeletePlanPayloadSelect = {
+  clientMutationId?: boolean;
+  plan?: {
+    select: PlanSelect;
+  };
+  planEdge?: {
+    select: PlanEdgeSelect;
+  };
+};
+export interface CreatePlanLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanLimit` that was created by this mutation. */
+  planLimit?: PlanLimit | null;
+  planLimitEdge?: PlanLimitEdge | null;
+}
+export type CreatePlanLimitPayloadSelect = {
+  clientMutationId?: boolean;
+  planLimit?: {
+    select: PlanLimitSelect;
+  };
+  planLimitEdge?: {
+    select: PlanLimitEdgeSelect;
+  };
+};
+export interface UpdatePlanLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanLimit` that was updated by this mutation. */
+  planLimit?: PlanLimit | null;
+  planLimitEdge?: PlanLimitEdge | null;
+}
+export type UpdatePlanLimitPayloadSelect = {
+  clientMutationId?: boolean;
+  planLimit?: {
+    select: PlanLimitSelect;
+  };
+  planLimitEdge?: {
+    select: PlanLimitEdgeSelect;
+  };
+};
+export interface DeletePlanLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanLimit` that was deleted by this mutation. */
+  planLimit?: PlanLimit | null;
+  planLimitEdge?: PlanLimitEdge | null;
+}
+export type DeletePlanLimitPayloadSelect = {
+  clientMutationId?: boolean;
+  planLimit?: {
+    select: PlanLimitSelect;
+  };
+  planLimitEdge?: {
+    select: PlanLimitEdgeSelect;
+  };
+};
+export interface CreatePlanMeterLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanMeterLimit` that was created by this mutation. */
+  planMeterLimit?: PlanMeterLimit | null;
+  planMeterLimitEdge?: PlanMeterLimitEdge | null;
+}
+export type CreatePlanMeterLimitPayloadSelect = {
+  clientMutationId?: boolean;
+  planMeterLimit?: {
+    select: PlanMeterLimitSelect;
+  };
+  planMeterLimitEdge?: {
+    select: PlanMeterLimitEdgeSelect;
+  };
+};
+export interface UpdatePlanMeterLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanMeterLimit` that was updated by this mutation. */
+  planMeterLimit?: PlanMeterLimit | null;
+  planMeterLimitEdge?: PlanMeterLimitEdge | null;
+}
+export type UpdatePlanMeterLimitPayloadSelect = {
+  clientMutationId?: boolean;
+  planMeterLimit?: {
+    select: PlanMeterLimitSelect;
+  };
+  planMeterLimitEdge?: {
+    select: PlanMeterLimitEdgeSelect;
+  };
+};
+export interface DeletePlanMeterLimitPayload {
+  clientMutationId?: string | null;
+  /** The `PlanMeterLimit` that was deleted by this mutation. */
+  planMeterLimit?: PlanMeterLimit | null;
+  planMeterLimitEdge?: PlanMeterLimitEdge | null;
+}
+export type DeletePlanMeterLimitPayloadSelect = {
+  clientMutationId?: boolean;
+  planMeterLimit?: {
+    select: PlanMeterLimitSelect;
+  };
+  planMeterLimitEdge?: {
+    select: PlanMeterLimitEdgeSelect;
+  };
+};
+export interface CreatePlanPricingPayload {
+  clientMutationId?: string | null;
+  /** The `PlanPricing` that was created by this mutation. */
+  planPricing?: PlanPricing | null;
+  planPricingEdge?: PlanPricingEdge | null;
+}
+export type CreatePlanPricingPayloadSelect = {
+  clientMutationId?: boolean;
+  planPricing?: {
+    select: PlanPricingSelect;
+  };
+  planPricingEdge?: {
+    select: PlanPricingEdgeSelect;
+  };
+};
+export interface UpdatePlanPricingPayload {
+  clientMutationId?: string | null;
+  /** The `PlanPricing` that was updated by this mutation. */
+  planPricing?: PlanPricing | null;
+  planPricingEdge?: PlanPricingEdge | null;
+}
+export type UpdatePlanPricingPayloadSelect = {
+  clientMutationId?: boolean;
+  planPricing?: {
+    select: PlanPricingSelect;
+  };
+  planPricingEdge?: {
+    select: PlanPricingEdgeSelect;
+  };
+};
+export interface DeletePlanPricingPayload {
+  clientMutationId?: string | null;
+  /** The `PlanPricing` that was deleted by this mutation. */
+  planPricing?: PlanPricing | null;
+  planPricingEdge?: PlanPricingEdge | null;
+}
+export type DeletePlanPricingPayloadSelect = {
+  clientMutationId?: boolean;
+  planPricing?: {
+    select: PlanPricingSelect;
+  };
+  planPricingEdge?: {
+    select: PlanPricingEdgeSelect;
+  };
+};
 export interface CreatePlanSubscriptionPayload {
   clientMutationId?: string | null;
   /** The `PlanSubscription` that was created by this mutation. */
@@ -12896,6 +13859,66 @@ export type OrgLimitWarningEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: OrgLimitWarningSelect;
+  };
+};
+/** A `PlanCap` edge in the connection. */
+export interface PlanCapEdge {
+  cursor?: string | null;
+  /** The `PlanCap` at the end of the edge. */
+  node?: PlanCap | null;
+}
+export type PlanCapEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlanCapSelect;
+  };
+};
+/** A `Plan` edge in the connection. */
+export interface PlanEdge {
+  cursor?: string | null;
+  /** The `Plan` at the end of the edge. */
+  node?: Plan | null;
+}
+export type PlanEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlanSelect;
+  };
+};
+/** A `PlanLimit` edge in the connection. */
+export interface PlanLimitEdge {
+  cursor?: string | null;
+  /** The `PlanLimit` at the end of the edge. */
+  node?: PlanLimit | null;
+}
+export type PlanLimitEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlanLimitSelect;
+  };
+};
+/** A `PlanMeterLimit` edge in the connection. */
+export interface PlanMeterLimitEdge {
+  cursor?: string | null;
+  /** The `PlanMeterLimit` at the end of the edge. */
+  node?: PlanMeterLimit | null;
+}
+export type PlanMeterLimitEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlanMeterLimitSelect;
+  };
+};
+/** A `PlanPricing` edge in the connection. */
+export interface PlanPricingEdge {
+  cursor?: string | null;
+  /** The `PlanPricing` at the end of the edge. */
+  node?: PlanPricing | null;
+}
+export type PlanPricingEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlanPricingSelect;
   };
 };
 /** A `PlanSubscription` edge in the connection. */

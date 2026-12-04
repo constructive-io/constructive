@@ -1,13 +1,13 @@
 ---
 name: orm-usage
-description: ORM client for the usage API — provides typed CRUD operations for 65 tables and 11 custom operations
+description: ORM client for the usage API — provides typed CRUD operations for 70 tables and 12 custom operations
 ---
 
 # orm-usage
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the usage API — provides typed CRUD operations for 65 tables and 11 custom operations
+ORM client for the usage API — provides typed CRUD operations for 70 tables and 12 custom operations
 
 ## Usage
 
@@ -82,6 +82,11 @@ See the `references/` directory for detailed per-entity API documentation:
 - [org-limit-default](references/org-limit-default.md)
 - [org-limit-event](references/org-limit-event.md)
 - [org-limit-warning](references/org-limit-warning.md)
+- [plan-cap](references/plan-cap.md)
+- [plan](references/plan.md)
+- [plan-limit](references/plan-limit.md)
+- [plan-meter-limit](references/plan-meter-limit.md)
+- [plan-pricing](references/plan-pricing.md)
 - [plan-subscription](references/plan-subscription.md)
 - [platform-compute-usage-log](references/platform-compute-usage-log.md)
 - [platform-compute-usage-summary](references/platform-compute-usage-summary.md)
@@ -113,3 +118,4 @@ See the `references/` directory for detailed per-entity API documentation:
 - [seed-meter-defaults](references/seed-meter-defaults.md)
 - [seed-org-limit-caps-defaults](references/seed-org-limit-caps-defaults.md)
 - [seed-org-limit-defaults](references/seed-org-limit-defaults.md)
+- [seed-plan](references/seed-plan.md)

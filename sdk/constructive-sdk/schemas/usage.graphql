@@ -5122,6 +5122,181 @@ type CreateOrgLimitWarningPayload {
   query: Query
 }
 
+"""All input for the create `PlanCap` mutation."""
+input CreatePlanCapInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `PlanCap` to be created by this mutation."""
+  planCap: PlanCapInput!
+}
+
+"""The output of our create `PlanCap` mutation."""
+type CreatePlanCapPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanCap` that was created by this mutation."""
+  planCap: PlanCap
+
+  """An edge for our `PlanCap`. May be used by Relay 1."""
+  planCapEdge(
+    """The method to use when ordering `PlanCap`."""
+    orderBy: [PlanCapOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanCapEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `Plan` mutation."""
+input CreatePlanInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `Plan` to be created by this mutation."""
+  plan: PlanInput!
+}
+
+"""All input for the create `PlanLimit` mutation."""
+input CreatePlanLimitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `PlanLimit` to be created by this mutation."""
+  planLimit: PlanLimitInput!
+}
+
+"""The output of our create `PlanLimit` mutation."""
+type CreatePlanLimitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanLimit` that was created by this mutation."""
+  planLimit: PlanLimit
+
+  """An edge for our `PlanLimit`. May be used by Relay 1."""
+  planLimitEdge(
+    """The method to use when ordering `PlanLimit`."""
+    orderBy: [PlanLimitOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanLimitEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `PlanMeterLimit` mutation."""
+input CreatePlanMeterLimitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `PlanMeterLimit` to be created by this mutation."""
+  planMeterLimit: PlanMeterLimitInput!
+}
+
+"""The output of our create `PlanMeterLimit` mutation."""
+type CreatePlanMeterLimitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanMeterLimit` that was created by this mutation."""
+  planMeterLimit: PlanMeterLimit
+
+  """An edge for our `PlanMeterLimit`. May be used by Relay 1."""
+  planMeterLimitEdge(
+    """The method to use when ordering `PlanMeterLimit`."""
+    orderBy: [PlanMeterLimitOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanMeterLimitEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""The output of our create `Plan` mutation."""
+type CreatePlanPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `Plan` that was created by this mutation."""
+  plan: Plan
+
+  """An edge for our `Plan`. May be used by Relay 1."""
+  planEdge(
+    """The method to use when ordering `Plan`."""
+    orderBy: [PlanOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `PlanPricing` mutation."""
+input CreatePlanPricingInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `PlanPricing` to be created by this mutation."""
+  planPricing: PlanPricingInput!
+}
+
+"""The output of our create `PlanPricing` mutation."""
+type CreatePlanPricingPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanPricing` that was created by this mutation."""
+  planPricing: PlanPricing
+
+  """An edge for our `PlanPricing`. May be used by Relay 1."""
+  planPricingEdge(
+    """The method to use when ordering `PlanPricing`."""
+    orderBy: [PlanPricingOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanPricingEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the create `PlanSubscription` mutation."""
 input CreatePlanSubscriptionInput {
   """
@@ -7149,6 +7324,171 @@ type DeleteOrgLimitWarningPayload {
     """The method to use when ordering `OrgLimitWarning`."""
     orderBy: [OrgLimitWarningOrderBy!]! = [PRIMARY_KEY_ASC]
   ): OrgLimitWarningEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deletePlanCap` mutation."""
+input DeletePlanCapInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `PlanCap` mutation."""
+type DeletePlanCapPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanCap` that was deleted by this mutation."""
+  planCap: PlanCap
+
+  """An edge for our `PlanCap`. May be used by Relay 1."""
+  planCapEdge(
+    """The method to use when ordering `PlanCap`."""
+    orderBy: [PlanCapOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanCapEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deletePlan` mutation."""
+input DeletePlanInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""All input for the `deletePlanLimit` mutation."""
+input DeletePlanLimitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `PlanLimit` mutation."""
+type DeletePlanLimitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanLimit` that was deleted by this mutation."""
+  planLimit: PlanLimit
+
+  """An edge for our `PlanLimit`. May be used by Relay 1."""
+  planLimitEdge(
+    """The method to use when ordering `PlanLimit`."""
+    orderBy: [PlanLimitOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanLimitEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deletePlanMeterLimit` mutation."""
+input DeletePlanMeterLimitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `PlanMeterLimit` mutation."""
+type DeletePlanMeterLimitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanMeterLimit` that was deleted by this mutation."""
+  planMeterLimit: PlanMeterLimit
+
+  """An edge for our `PlanMeterLimit`. May be used by Relay 1."""
+  planMeterLimitEdge(
+    """The method to use when ordering `PlanMeterLimit`."""
+    orderBy: [PlanMeterLimitOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanMeterLimitEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""The output of our delete `Plan` mutation."""
+type DeletePlanPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `Plan` that was deleted by this mutation."""
+  plan: Plan
+
+  """An edge for our `Plan`. May be used by Relay 1."""
+  planEdge(
+    """The method to use when ordering `Plan`."""
+    orderBy: [PlanOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deletePlanPricing` mutation."""
+input DeletePlanPricingInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `PlanPricing` mutation."""
+type DeletePlanPricingPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanPricing` that was deleted by this mutation."""
+  planPricing: PlanPricing
+
+  """An edge for our `PlanPricing`. May be used by Relay 1."""
+  planPricingEdge(
+    """The method to use when ordering `PlanPricing`."""
+    orderBy: [PlanPricingOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanPricingEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -11095,6 +11435,46 @@ type Mutation {
     input: CreateOrgLimitWarningInput!
   ): CreateOrgLimitWarningPayload
 
+  """Creates a single `Plan`."""
+  createPlan(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreatePlanInput!
+  ): CreatePlanPayload
+
+  """Creates a single `PlanCap`."""
+  createPlanCap(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreatePlanCapInput!
+  ): CreatePlanCapPayload
+
+  """Creates a single `PlanLimit`."""
+  createPlanLimit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreatePlanLimitInput!
+  ): CreatePlanLimitPayload
+
+  """Creates a single `PlanMeterLimit`."""
+  createPlanMeterLimit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreatePlanMeterLimitInput!
+  ): CreatePlanMeterLimitPayload
+
+  """Creates a single `PlanPricing`."""
+  createPlanPricing(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreatePlanPricingInput!
+  ): CreatePlanPricingPayload
+
   """Creates a single `PlanSubscription`."""
   createPlanSubscription(
     """
@@ -11495,6 +11875,46 @@ type Mutation {
     input: DeleteOrgLimitWarningInput!
   ): DeleteOrgLimitWarningPayload
 
+  """Deletes a single `Plan` using a unique key."""
+  deletePlan(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlanInput!
+  ): DeletePlanPayload
+
+  """Deletes a single `PlanCap` using a unique key."""
+  deletePlanCap(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlanCapInput!
+  ): DeletePlanCapPayload
+
+  """Deletes a single `PlanLimit` using a unique key."""
+  deletePlanLimit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlanLimitInput!
+  ): DeletePlanLimitPayload
+
+  """Deletes a single `PlanMeterLimit` using a unique key."""
+  deletePlanMeterLimit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlanMeterLimitInput!
+  ): DeletePlanMeterLimitPayload
+
+  """Deletes a single `PlanPricing` using a unique key."""
+  deletePlanPricing(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlanPricingInput!
+  ): DeletePlanPricingPayload
+
   """Deletes a single `PlanSubscription` using a unique key."""
   deletePlanSubscription(
     """
@@ -11709,6 +12129,12 @@ type Mutation {
     """
     input: SeedOrgLimitDefaultsInput!
   ): SeedOrgLimitDefaultsPayload
+  seedPlan(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SeedPlanInput!
+  ): SeedPlanPayload
 
   """Updates a single `AppLimit` using a unique key and a patch."""
   updateAppLimit(
@@ -11955,6 +12381,46 @@ type Mutation {
     """
     input: UpdateOrgLimitWarningInput!
   ): UpdateOrgLimitWarningPayload
+
+  """Updates a single `Plan` using a unique key and a patch."""
+  updatePlan(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlanInput!
+  ): UpdatePlanPayload
+
+  """Updates a single `PlanCap` using a unique key and a patch."""
+  updatePlanCap(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlanCapInput!
+  ): UpdatePlanCapPayload
+
+  """Updates a single `PlanLimit` using a unique key and a patch."""
+  updatePlanLimit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlanLimitInput!
+  ): UpdatePlanLimitPayload
+
+  """Updates a single `PlanMeterLimit` using a unique key and a patch."""
+  updatePlanMeterLimit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlanMeterLimitInput!
+  ): UpdatePlanMeterLimitPayload
+
+  """Updates a single `PlanPricing` using a unique key and a patch."""
+  updatePlanPricing(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlanPricingInput!
+  ): UpdatePlanPricingPayload
 
   """Updates a single `PlanSubscription` using a unique key and a patch."""
   updatePlanSubscription(
@@ -13701,6 +14167,865 @@ type PageInfo {
   startCursor: Cursor
 }
 
+"""Defines plan tiers with named limit configurations"""
+type Plan {
+  """Human-readable description of the plan tier"""
+  description: String
+  id: UUID!
+
+  """Whether this plan can currently be applied to entities"""
+  isActive: Boolean
+
+  """Unique name identifier of the plan (e.g. free, pro, enterprise)"""
+  name: String!
+
+  """Reads and enables pagination through a set of `PlanCap`."""
+  planCaps(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanCap`."""
+    orderBy: [PlanCapOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanCapFilter
+  ): PlanCapConnection!
+
+  """Reads and enables pagination through a set of `PlanLimit`."""
+  planLimits(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanLimit`."""
+    orderBy: [PlanLimitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanLimitFilter
+  ): PlanLimitConnection!
+
+  """Reads and enables pagination through a set of `PlanMeterLimit`."""
+  planMeterLimits(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanMeterLimit`."""
+    orderBy: [PlanMeterLimitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanMeterLimitFilter
+  ): PlanMeterLimitConnection!
+
+  """Reads and enables pagination through a set of `PlanPricing`."""
+  planPricings(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanPricing`."""
+    orderBy: [PlanPricingOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanPricingFilter
+  ): PlanPricingConnection!
+
+  """Reads and enables pagination through a set of `PlanSubscription`."""
+  planSubscriptions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanSubscription`."""
+    orderBy: [PlanSubscriptionOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanSubscriptionFilter
+  ): PlanSubscriptionConnection!
+}
+
+"""
+Maps each plan to feature flag cap values (written to limit_caps when plan is applied)
+"""
+type PlanCap {
+  """
+  Name of the cap/feature flag this plan sets (must match a name in caps_defaults or limit_caps)
+  """
+  capName: String!
+
+  """
+  Cap value to set when this plan is applied. Convention: 0=disabled, 1=enabled, N=numeric cap, negative=unlimited
+  """
+  capValue: BigInt!
+  id: UUID!
+
+  """Reads a single `Plan` that is related to this `PlanCap`."""
+  plan: Plan
+
+  """Reference to the plan this cap setting belongs to"""
+  planId: UUID!
+}
+
+"""A connection to a list of `PlanCap` values."""
+type PlanCapConnection {
+  """
+  A list of edges which contains the `PlanCap` and cursor to aid in pagination.
+  """
+  edges: [PlanCapEdge]!
+
+  """A list of `PlanCap` objects."""
+  nodes: [PlanCap]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `PlanCap` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `PlanCap` edge in the connection."""
+type PlanCapEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlanCap` at the end of the edge."""
+  node: PlanCap
+}
+
+"""
+A filter to be used against `PlanCap` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanCapFilter {
+  """Checks for all expressions in this list."""
+  and: [PlanCapFilter!]
+
+  """Filter by the object’s `capName` field."""
+  capName: StringFilter
+
+  """Filter by the object’s `capValue` field."""
+  capValue: BigIntFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: PlanCapFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlanCapFilter!]
+
+  """Filter by the object’s `plan` relation."""
+  plan: PlanFilter
+
+  """Filter by the object’s `planId` field."""
+  planId: UUIDFilter
+}
+
+"""An input for mutations affecting `PlanCap`"""
+input PlanCapInput {
+  """
+  Name of the cap/feature flag this plan sets (must match a name in caps_defaults or limit_caps)
+  """
+  capName: String!
+
+  """
+  Cap value to set when this plan is applied. Convention: 0=disabled, 1=enabled, N=numeric cap, negative=unlimited
+  """
+  capValue: BigInt
+  id: UUID
+
+  """Reference to the plan this cap setting belongs to"""
+  planId: UUID!
+}
+
+"""Methods to use when ordering `PlanCap`."""
+enum PlanCapOrderBy {
+  CAP_NAME_ASC
+  CAP_NAME_DESC
+  CAP_VALUE_ASC
+  CAP_VALUE_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  PLAN_ID_ASC
+  PLAN_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `PlanCap`. Fields that are set will be updated.
+"""
+input PlanCapPatch {
+  """
+  Name of the cap/feature flag this plan sets (must match a name in caps_defaults or limit_caps)
+  """
+  capName: String
+
+  """
+  Cap value to set when this plan is applied. Convention: 0=disabled, 1=enabled, N=numeric cap, negative=unlimited
+  """
+  capValue: BigInt
+  id: UUID
+
+  """Reference to the plan this cap setting belongs to"""
+  planId: UUID
+}
+
+"""A connection to a list of `Plan` values."""
+type PlanConnection {
+  """
+  A list of edges which contains the `Plan` and cursor to aid in pagination.
+  """
+  edges: [PlanEdge]!
+
+  """A list of `Plan` objects."""
+  nodes: [Plan]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `Plan` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `Plan` edge in the connection."""
+type PlanEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `Plan` at the end of the edge."""
+  node: Plan
+}
+
+"""
+A filter to be used against `Plan` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanFilter {
+  """Checks for all expressions in this list."""
+  and: [PlanFilter!]
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isActive` field."""
+  isActive: BooleanFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: PlanFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlanFilter!]
+
+  """Filter by the object’s `planCaps` relation."""
+  planCaps: PlanToManyPlanCapFilter
+
+  """`planCaps` exist."""
+  planCapsExist: Boolean
+
+  """Filter by the object’s `planLimits` relation."""
+  planLimits: PlanToManyPlanLimitFilter
+
+  """`planLimits` exist."""
+  planLimitsExist: Boolean
+
+  """Filter by the object’s `planMeterLimits` relation."""
+  planMeterLimits: PlanToManyPlanMeterLimitFilter
+
+  """`planMeterLimits` exist."""
+  planMeterLimitsExist: Boolean
+
+  """Filter by the object’s `planPricings` relation."""
+  planPricings: PlanToManyPlanPricingFilter
+
+  """`planPricings` exist."""
+  planPricingsExist: Boolean
+
+  """Filter by the object’s `planSubscriptions` relation."""
+  planSubscriptions: PlanToManyPlanSubscriptionFilter
+
+  """`planSubscriptions` exist."""
+  planSubscriptionsExist: Boolean
+}
+
+"""An input for mutations affecting `Plan`"""
+input PlanInput {
+  """Human-readable description of the plan tier"""
+  description: String
+  id: UUID
+
+  """Whether this plan can currently be applied to entities"""
+  isActive: Boolean
+
+  """Unique name identifier of the plan (e.g. free, pro, enterprise)"""
+  name: String!
+}
+
+"""
+Maps each plan to specific limit names and their maximum allowed values
+"""
+type PlanLimit {
+  id: UUID!
+
+  """
+  Name of the limit this plan sets (must match the name field in a limits table)
+  """
+  limitName: String!
+
+  """
+  Maximum value to set on the limit when this plan is applied; negative means unlimited
+  """
+  maxValue: BigInt!
+
+  """Reads a single `Plan` that is related to this `PlanLimit`."""
+  plan: Plan
+
+  """Reference to the plan this limit configuration belongs to"""
+  planId: UUID!
+}
+
+"""A connection to a list of `PlanLimit` values."""
+type PlanLimitConnection {
+  """
+  A list of edges which contains the `PlanLimit` and cursor to aid in pagination.
+  """
+  edges: [PlanLimitEdge]!
+
+  """A list of `PlanLimit` objects."""
+  nodes: [PlanLimit]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `PlanLimit` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `PlanLimit` edge in the connection."""
+type PlanLimitEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlanLimit` at the end of the edge."""
+  node: PlanLimit
+}
+
+"""
+A filter to be used against `PlanLimit` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanLimitFilter {
+  """Checks for all expressions in this list."""
+  and: [PlanLimitFilter!]
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `limitName` field."""
+  limitName: StringFilter
+
+  """Filter by the object’s `maxValue` field."""
+  maxValue: BigIntFilter
+
+  """Negates the expression."""
+  not: PlanLimitFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlanLimitFilter!]
+
+  """Filter by the object’s `plan` relation."""
+  plan: PlanFilter
+
+  """Filter by the object’s `planId` field."""
+  planId: UUIDFilter
+}
+
+"""An input for mutations affecting `PlanLimit`"""
+input PlanLimitInput {
+  id: UUID
+
+  """
+  Name of the limit this plan sets (must match the name field in a limits table)
+  """
+  limitName: String!
+
+  """
+  Maximum value to set on the limit when this plan is applied; negative means unlimited
+  """
+  maxValue: BigInt!
+
+  """Reference to the plan this limit configuration belongs to"""
+  planId: UUID!
+}
+
+"""Methods to use when ordering `PlanLimit`."""
+enum PlanLimitOrderBy {
+  ID_ASC
+  ID_DESC
+  LIMIT_NAME_ASC
+  LIMIT_NAME_DESC
+  MAX_VALUE_ASC
+  MAX_VALUE_DESC
+  NATURAL
+  PLAN_ID_ASC
+  PLAN_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `PlanLimit`. Fields that are set will be updated.
+"""
+input PlanLimitPatch {
+  id: UUID
+
+  """
+  Name of the limit this plan sets (must match the name field in a limits table)
+  """
+  limitName: String
+
+  """
+  Maximum value to set on the limit when this plan is applied; negative means unlimited
+  """
+  maxValue: BigInt
+
+  """Reference to the plan this limit configuration belongs to"""
+  planId: UUID
+}
+
+"""
+Maps each plan to billing meter quotas (plan_limit values written to balances when plan is applied)
+"""
+type PlanMeterLimit {
+  id: UUID!
+
+  """
+  Slug of the billing meter this plan sets a quota for (must match a slug in the meters table)
+  """
+  meterSlug: String!
+
+  """Reads a single `Plan` that is related to this `PlanMeterLimit`."""
+  plan: Plan
+
+  """Reference to the plan this meter limit belongs to"""
+  planId: UUID!
+
+  """
+  Billing quota to set on the balance when this plan is applied; negative means unlimited
+  """
+  planLimit: BigInt!
+}
+
+"""A connection to a list of `PlanMeterLimit` values."""
+type PlanMeterLimitConnection {
+  """
+  A list of edges which contains the `PlanMeterLimit` and cursor to aid in pagination.
+  """
+  edges: [PlanMeterLimitEdge]!
+
+  """A list of `PlanMeterLimit` objects."""
+  nodes: [PlanMeterLimit]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `PlanMeterLimit` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `PlanMeterLimit` edge in the connection."""
+type PlanMeterLimitEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlanMeterLimit` at the end of the edge."""
+  node: PlanMeterLimit
+}
+
+"""
+A filter to be used against `PlanMeterLimit` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanMeterLimitFilter {
+  """Checks for all expressions in this list."""
+  and: [PlanMeterLimitFilter!]
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `meterSlug` field."""
+  meterSlug: StringFilter
+
+  """Negates the expression."""
+  not: PlanMeterLimitFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlanMeterLimitFilter!]
+
+  """Filter by the object’s `plan` relation."""
+  plan: PlanFilter
+
+  """Filter by the object’s `planId` field."""
+  planId: UUIDFilter
+
+  """Filter by the object’s `planLimit` field."""
+  planLimit: BigIntFilter
+}
+
+"""An input for mutations affecting `PlanMeterLimit`"""
+input PlanMeterLimitInput {
+  id: UUID
+
+  """
+  Slug of the billing meter this plan sets a quota for (must match a slug in the meters table)
+  """
+  meterSlug: String!
+
+  """Reference to the plan this meter limit belongs to"""
+  planId: UUID!
+
+  """
+  Billing quota to set on the balance when this plan is applied; negative means unlimited
+  """
+  planLimit: BigInt!
+}
+
+"""Methods to use when ordering `PlanMeterLimit`."""
+enum PlanMeterLimitOrderBy {
+  ID_ASC
+  ID_DESC
+  METER_SLUG_ASC
+  METER_SLUG_DESC
+  NATURAL
+  PLAN_ID_ASC
+  PLAN_ID_DESC
+  PLAN_LIMIT_ASC
+  PLAN_LIMIT_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `PlanMeterLimit`. Fields that are set will be updated.
+"""
+input PlanMeterLimitPatch {
+  id: UUID
+
+  """
+  Slug of the billing meter this plan sets a quota for (must match a slug in the meters table)
+  """
+  meterSlug: String
+
+  """Reference to the plan this meter limit belongs to"""
+  planId: UUID
+
+  """
+  Billing quota to set on the balance when this plan is applied; negative means unlimited
+  """
+  planLimit: BigInt
+}
+
+"""Methods to use when ordering `Plan`."""
+enum PlanOrderBy {
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ID_ASC
+  ID_DESC
+  IS_ACTIVE_ASC
+  IS_ACTIVE_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""Represents an update to a `Plan`. Fields that are set will be updated."""
+input PlanPatch {
+  """Human-readable description of the plan tier"""
+  description: String
+  id: UUID
+
+  """Whether this plan can currently be applied to entities"""
+  isActive: Boolean
+
+  """Unique name identifier of the plan (e.g. free, pro, enterprise)"""
+  name: String
+}
+
+"""Billing intervals and pricing for each plan tier"""
+type PlanPricing {
+  """
+  Billing cycle identifier passed to the provider (e.g. month, year, one_time)
+  """
+  billingInterval: String!
+
+  """ISO 4217 currency code (lowercase)"""
+  currency: String!
+
+  """Discount percentage off the base price (0-100); NULL means no discount"""
+  discountPercent: BigFloat
+  id: UUID!
+
+  """Whether this pricing option is currently available"""
+  isActive: Boolean
+
+  """Reads a single `Plan` that is related to this `PlanPricing`."""
+  plan: Plan
+
+  """Reference to the plan this pricing belongs to"""
+  planId: UUID!
+
+  """
+  Price in smallest currency unit (e.g. cents); negative means contact-sales. Under usage_type licensed this is the flat amount charged per billing_interval. Under metered the per-credit charge is not stored here but derives from database_settings.credits_per_cent (one minor unit buys credits_per_cent universal credits, the unit meters.credit_cost converts usage into), so this column is 0 for a metered row.
+  """
+  price: BigInt!
+
+  """
+  How price is charged: licensed (flat recurring amount per billing_interval) or metered (amount charged per universal credit consumed, billed at the end of the interval). A plan may carry one of each on the same interval: a licensed base price plus a metered overage price.
+  """
+  usageType: String!
+}
+
+"""A connection to a list of `PlanPricing` values."""
+type PlanPricingConnection {
+  """
+  A list of edges which contains the `PlanPricing` and cursor to aid in pagination.
+  """
+  edges: [PlanPricingEdge]!
+
+  """A list of `PlanPricing` objects."""
+  nodes: [PlanPricing]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `PlanPricing` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `PlanPricing` edge in the connection."""
+type PlanPricingEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlanPricing` at the end of the edge."""
+  node: PlanPricing
+}
+
+"""
+A filter to be used against `PlanPricing` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanPricingFilter {
+  """Checks for all expressions in this list."""
+  and: [PlanPricingFilter!]
+
+  """Filter by the object’s `billingInterval` field."""
+  billingInterval: StringFilter
+
+  """Filter by the object’s `currency` field."""
+  currency: StringFilter
+
+  """Filter by the object’s `discountPercent` field."""
+  discountPercent: BigFloatFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isActive` field."""
+  isActive: BooleanFilter
+
+  """Negates the expression."""
+  not: PlanPricingFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlanPricingFilter!]
+
+  """Filter by the object’s `plan` relation."""
+  plan: PlanFilter
+
+  """Filter by the object’s `planId` field."""
+  planId: UUIDFilter
+
+  """Filter by the object’s `price` field."""
+  price: BigIntFilter
+
+  """Filter by the object’s `usageType` field."""
+  usageType: StringFilter
+}
+
+"""An input for mutations affecting `PlanPricing`"""
+input PlanPricingInput {
+  """
+  Billing cycle identifier passed to the provider (e.g. month, year, one_time)
+  """
+  billingInterval: String!
+
+  """ISO 4217 currency code (lowercase)"""
+  currency: String
+
+  """Discount percentage off the base price (0-100); NULL means no discount"""
+  discountPercent: BigFloat
+  id: UUID
+
+  """Whether this pricing option is currently available"""
+  isActive: Boolean
+
+  """Reference to the plan this pricing belongs to"""
+  planId: UUID!
+
+  """
+  Price in smallest currency unit (e.g. cents); negative means contact-sales. Under usage_type licensed this is the flat amount charged per billing_interval. Under metered the per-credit charge is not stored here but derives from database_settings.credits_per_cent (one minor unit buys credits_per_cent universal credits, the unit meters.credit_cost converts usage into), so this column is 0 for a metered row.
+  """
+  price: BigInt!
+
+  """
+  How price is charged: licensed (flat recurring amount per billing_interval) or metered (amount charged per universal credit consumed, billed at the end of the interval). A plan may carry one of each on the same interval: a licensed base price plus a metered overage price.
+  """
+  usageType: String
+}
+
+"""Methods to use when ordering `PlanPricing`."""
+enum PlanPricingOrderBy {
+  BILLING_INTERVAL_ASC
+  BILLING_INTERVAL_DESC
+  CURRENCY_ASC
+  CURRENCY_DESC
+  DISCOUNT_PERCENT_ASC
+  DISCOUNT_PERCENT_DESC
+  ID_ASC
+  ID_DESC
+  IS_ACTIVE_ASC
+  IS_ACTIVE_DESC
+  NATURAL
+  PLAN_ID_ASC
+  PLAN_ID_DESC
+  PRICE_ASC
+  PRICE_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  USAGE_TYPE_ASC
+  USAGE_TYPE_DESC
+}
+
+"""
+Represents an update to a `PlanPricing`. Fields that are set will be updated.
+"""
+input PlanPricingPatch {
+  """
+  Billing cycle identifier passed to the provider (e.g. month, year, one_time)
+  """
+  billingInterval: String
+
+  """ISO 4217 currency code (lowercase)"""
+  currency: String
+
+  """Discount percentage off the base price (0-100); NULL means no discount"""
+  discountPercent: BigFloat
+  id: UUID
+
+  """Whether this pricing option is currently available"""
+  isActive: Boolean
+
+  """Reference to the plan this pricing belongs to"""
+  planId: UUID
+
+  """
+  Price in smallest currency unit (e.g. cents); negative means contact-sales. Under usage_type licensed this is the flat amount charged per billing_interval. Under metered the per-credit charge is not stored here but derives from database_settings.credits_per_cent (one minor unit buys credits_per_cent universal credits, the unit meters.credit_cost converts usage into), so this column is 0 for a metered row.
+  """
+  price: BigInt
+
+  """
+  How price is charged: licensed (flat recurring amount per billing_interval) or metered (amount charged per universal credit consumed, billed at the end of the interval). A plan may carry one of each on the same interval: a licensed base price plus a metered overage price.
+  """
+  usageType: String
+}
+
 """
 Assigns a plan to an entity with subscription lifecycle (start, end, active state)
 """
@@ -13720,6 +15045,9 @@ type PlanSubscription {
 
   """Resolved billable organization via get_organization_id"""
   organizationId: UUID
+
+  """Reads a single `Plan` that is related to this `PlanSubscription`."""
+  plan: Plan
 
   """Reference to the plan this subscription is for"""
   planId: UUID!
@@ -13786,6 +15114,9 @@ input PlanSubscriptionFilter {
 
   """Filter by the object’s `organizationId` field."""
   organizationId: UUIDFilter
+
+  """Filter by the object’s `plan` relation."""
+  plan: PlanFilter
 
   """Filter by the object’s `planId` field."""
   planId: UUIDFilter
@@ -13867,6 +15198,76 @@ input PlanSubscriptionPatch {
 
   """When the subscription becomes active"""
   startsAt: Datetime
+}
+
+"""
+A filter to be used against many `PlanCap` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanToManyPlanCapFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlanCapFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlanCapFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlanCapFilter
+}
+
+"""
+A filter to be used against many `PlanLimit` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanToManyPlanLimitFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlanLimitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlanLimitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlanLimitFilter
+}
+
+"""
+A filter to be used against many `PlanMeterLimit` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanToManyPlanMeterLimitFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlanMeterLimitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlanMeterLimitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlanMeterLimitFilter
+}
+
+"""
+A filter to be used against many `PlanPricing` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanToManyPlanPricingFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlanPricingFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlanPricingFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlanPricingFilter
+}
+
+"""
+A filter to be used against many `PlanSubscription` object types. All fields are combined with a logical ‘and.’
+"""
+input PlanToManyPlanSubscriptionFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlanSubscriptionFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlanSubscriptionFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlanSubscriptionFilter
 }
 
 """
@@ -18638,6 +20039,122 @@ type Query {
     where: OrgLimitFilter
   ): OrgLimitConnection
 
+  """Reads and enables pagination through a set of `PlanCap`."""
+  planCaps(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanCap`."""
+    orderBy: [PlanCapOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanCapFilter
+  ): PlanCapConnection
+
+  """Reads and enables pagination through a set of `PlanLimit`."""
+  planLimits(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanLimit`."""
+    orderBy: [PlanLimitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanLimitFilter
+  ): PlanLimitConnection
+
+  """Reads and enables pagination through a set of `PlanMeterLimit`."""
+  planMeterLimits(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanMeterLimit`."""
+    orderBy: [PlanMeterLimitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanMeterLimitFilter
+  ): PlanMeterLimitConnection
+
+  """Reads and enables pagination through a set of `PlanPricing`."""
+  planPricings(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlanPricing`."""
+    orderBy: [PlanPricingOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanPricingFilter
+  ): PlanPricingConnection
+
   """Reads and enables pagination through a set of `PlanSubscription`."""
   planSubscriptions(
     """Read all values in the set after (below) this cursor."""
@@ -18666,6 +20183,35 @@ type Query {
     """
     where: PlanSubscriptionFilter
   ): PlanSubscriptionConnection
+
+  """Reads and enables pagination through a set of `Plan`."""
+  plans(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Plan`."""
+    orderBy: [PlanOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlanFilter
+  ): PlanConnection
 
   """
   Reads and enables pagination through a set of `PlatformComputeUsageLog`.
@@ -19370,6 +20916,32 @@ type SeedOrgLimitDefaultsPayload {
   """
   query: Query
   result: Boolean
+}
+
+"""All input for the `seedPlan` mutation."""
+input SeedPlanInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  planConfig: JSON
+  planName: String
+}
+
+"""The output of our `seedPlan` mutation."""
+type SeedPlanPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: UUID
 }
 
 """
@@ -21679,6 +23251,196 @@ type UpdateOrgLimitWarningPayload {
     """The method to use when ordering `OrgLimitWarning`."""
     orderBy: [OrgLimitWarningOrderBy!]! = [PRIMARY_KEY_ASC]
   ): OrgLimitWarningEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updatePlanCap` mutation."""
+input UpdatePlanCapInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `PlanCap` being updated.
+  """
+  planCapPatch: PlanCapPatch!
+}
+
+"""The output of our update `PlanCap` mutation."""
+type UpdatePlanCapPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanCap` that was updated by this mutation."""
+  planCap: PlanCap
+
+  """An edge for our `PlanCap`. May be used by Relay 1."""
+  planCapEdge(
+    """The method to use when ordering `PlanCap`."""
+    orderBy: [PlanCapOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanCapEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updatePlan` mutation."""
+input UpdatePlanInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `Plan` being updated.
+  """
+  planPatch: PlanPatch!
+}
+
+"""All input for the `updatePlanLimit` mutation."""
+input UpdatePlanLimitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `PlanLimit` being updated.
+  """
+  planLimitPatch: PlanLimitPatch!
+}
+
+"""The output of our update `PlanLimit` mutation."""
+type UpdatePlanLimitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanLimit` that was updated by this mutation."""
+  planLimit: PlanLimit
+
+  """An edge for our `PlanLimit`. May be used by Relay 1."""
+  planLimitEdge(
+    """The method to use when ordering `PlanLimit`."""
+    orderBy: [PlanLimitOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanLimitEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updatePlanMeterLimit` mutation."""
+input UpdatePlanMeterLimitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `PlanMeterLimit` being updated.
+  """
+  planMeterLimitPatch: PlanMeterLimitPatch!
+}
+
+"""The output of our update `PlanMeterLimit` mutation."""
+type UpdatePlanMeterLimitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanMeterLimit` that was updated by this mutation."""
+  planMeterLimit: PlanMeterLimit
+
+  """An edge for our `PlanMeterLimit`. May be used by Relay 1."""
+  planMeterLimitEdge(
+    """The method to use when ordering `PlanMeterLimit`."""
+    orderBy: [PlanMeterLimitOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanMeterLimitEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""The output of our update `Plan` mutation."""
+type UpdatePlanPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `Plan` that was updated by this mutation."""
+  plan: Plan
+
+  """An edge for our `Plan`. May be used by Relay 1."""
+  planEdge(
+    """The method to use when ordering `Plan`."""
+    orderBy: [PlanOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updatePlanPricing` mutation."""
+input UpdatePlanPricingInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `PlanPricing` being updated.
+  """
+  planPricingPatch: PlanPricingPatch!
+}
+
+"""The output of our update `PlanPricing` mutation."""
+type UpdatePlanPricingPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlanPricing` that was updated by this mutation."""
+  planPricing: PlanPricing
+
+  """An edge for our `PlanPricing`. May be used by Relay 1."""
+  planPricingEdge(
+    """The method to use when ordering `PlanPricing`."""
+    orderBy: [PlanPricingOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlanPricingEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.

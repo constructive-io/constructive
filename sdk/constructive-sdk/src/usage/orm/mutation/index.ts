@@ -14,6 +14,7 @@ import type {
   SeedMeterDefaultsInput,
   SeedOrgLimitCapsDefaultsInput,
   SeedOrgLimitDefaultsInput,
+  SeedPlanInput,
   GrantBillingCreditsPayload,
   ProvisionBucketPayload,
   SeedAppLimitCapsDefaultsPayload,
@@ -21,6 +22,7 @@ import type {
   SeedMeterDefaultsPayload,
   SeedOrgLimitCapsDefaultsPayload,
   SeedOrgLimitDefaultsPayload,
+  SeedPlanPayload,
   GrantBillingCreditsPayloadSelect,
   ProvisionBucketPayloadSelect,
   SeedAppLimitCapsDefaultsPayloadSelect,
@@ -28,6 +30,7 @@ import type {
   SeedMeterDefaultsPayloadSelect,
   SeedOrgLimitCapsDefaultsPayloadSelect,
   SeedOrgLimitDefaultsPayloadSelect,
+  SeedPlanPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
 export interface GrantBillingCreditsVariables {
@@ -59,6 +62,9 @@ export interface SeedOrgLimitCapsDefaultsVariables {
 }
 export interface SeedOrgLimitDefaultsVariables {
   input: SeedOrgLimitDefaultsInput;
+}
+export interface SeedPlanVariables {
+  input: SeedPlanInput;
 }
 export function createMutationOperations(client: OrmClient) {
   return {
@@ -263,6 +269,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'SeedOrgLimitDefaultsPayload'
+        ),
+      }),
+    seedPlan: <S extends SeedPlanPayloadSelect>(
+      args: SeedPlanVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SeedPlanPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        seedPlan: InferSelectResult<SeedPlanPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SeedPlan',
+        fieldName: 'seedPlan',
+        ...buildCustomDocument(
+          'mutation',
+          'SeedPlan',
+          'seedPlan',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SeedPlanInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SeedPlanPayload'
         ),
       }),
   };
