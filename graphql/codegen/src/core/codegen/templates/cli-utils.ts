@@ -62,15 +62,17 @@ export function coerceAnswers(
       case 'int':
         if (typeof value === 'number') break;
         {
-          const parsed = parseInt(strValue, 10);
-          result[key] = isNaN(parsed) ? undefined : parsed;
+          const parsed = Number(strValue);
+          if (!Number.isInteger(parsed)) throw new Error(`--${key} must be an integer`);
+          result[key] = parsed;
         }
         break;
       case 'float':
         if (typeof value === 'number') break;
         {
-          const parsed = parseFloat(strValue);
-          result[key] = isNaN(parsed) ? undefined : parsed;
+          const parsed = Number(strValue);
+          if (!Number.isFinite(parsed)) throw new Error(`--${key} must be a number`);
+          result[key] = parsed;
         }
         break;
       case 'bigint':
@@ -159,21 +161,25 @@ export function ensureOk<T>(result: T): T {
 }
 
 /**
- * True when a plain decimal number cannot be held exactly by a JS number:
- * an integer past Number.MAX_SAFE_INTEGER or more than 15 significant digits.
+ * True when minimist's number parsing would lose what was typed: an integer
+ * past Number.MAX_SAFE_INTEGER, a decimal with more than 15 significant
+ * digits (in any notation), or digits with leading zeros ('012345', a code).
  * Values a JS number holds exactly ('10', '0.30', '1e2') are not lossy.
  */
 function isLossyNumber(value: string): boolean {
-  const match = /^[-+]?(\d+)(?:\.(\d*))?$/.exec(value);
-  if (!match) return false;
-  const fraction = (match[2] ?? '').replace(/0+$/, '');
-  if (fraction === '') return !Number.isSafeInteger(Number(match[1]));
-  return (match[1] + fraction).replace(/^0+/, '').length > 15;
+  const match = /^[-+]?(\d*)(?:\.(\d*))?(?:e[-+]?\d+)?$/i.exec(value);
+  if (!match || !/\d/.test(match[1] + (match[2] ?? ''))) return false;
+  const [, whole, fraction = ''] = match;
+  if (/^0\d/.test(whole)) return true;
+  const digits = (whole + fraction).replace(/^0+/, '').replace(/0+$/, '');
+  if (digits.length > 15) return true;
+  return !Number.isSafeInteger(Number(value)) && Number.isInteger(Number(value));
 }
 
 /**
  * Names of flags whose value minimist would round by parsing it as a number
- * (integers past Number.MAX_SAFE_INTEGER, decimals too long for a double).
+ * (integers past Number.MAX_SAFE_INTEGER, decimals too long for a double,
+ * leading zeros).
  * Pass the result as minimist's `string` option so the exact text survives;
  * each command then coerces it by its own field schema.
  */

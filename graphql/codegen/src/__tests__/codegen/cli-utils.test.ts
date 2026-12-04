@@ -46,11 +46,16 @@ describe('generated CLI utils', () => {
           '--pad',
           '007',
           '--price=1234567890.1234567',
+          '--rate=.12345678901234567',
+          '--mass=1.2345678901234567e10',
+          '--big=9e15',
+          '--code',
+          '012345',
           '--name',
           'x',
           '--no-tty',
         ]),
-      ).toEqual(['max', 'price']);
+      ).toEqual(['max', 'pad', 'price', 'rate', 'mass', 'code']);
     });
   });
 
@@ -70,6 +75,20 @@ describe('generated CLI utils', () => {
       expect(() => coerceAnswers({ a: 'maybe' }, { a: 'boolean' })).toThrow(
         '--a must be true or false',
       );
+    });
+  });
+
+  describe('numbers', () => {
+    it('reads integers and floats, and rejects anything else', () => {
+      expect(
+        coerceAnswers({ a: '007', b: 2000, c: '0.30' }, { a: 'int', b: 'int', c: 'float' }),
+      ).toEqual({ a: 7, b: 2000, c: 0.3 });
+      expect(() => coerceAnswers({ a: 'abc' }, { a: 'int' })).toThrow('--a must be an integer');
+      expect(() => coerceAnswers({ a: '1.5' }, { a: 'int' })).toThrow('--a must be an integer');
+      expect(() => coerceNestedAnswers({ input: { maxTicks: 'abc' } }, { 'input.maxTicks': 'int' })).toThrow(
+        '--input.maxTicks must be an integer',
+      );
+      expect(() => coerceAnswers({ a: 'x1' }, { a: 'float' })).toThrow('--a must be a number');
     });
   });
 
