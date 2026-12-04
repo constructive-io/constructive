@@ -11,7 +11,7 @@ import { verifyTurnstileToken } from '@constructive-io/captcha';
 const verdict = await verifyTurnstileToken(token, {
   secretKey: process.env.CAPTCHA_SECRET_KEY,
   siteKey,
-  expectedHostname: req.hostname,
+  expectedHostname: 'app.launchql.dev',
   expectedHostnames: ['launchql.dev'],
   remoteip: req.clientIp
 });
@@ -20,6 +20,11 @@ if (verdict.outcome === 'refused') {
   log.warn(`[captcha] ${verdict.reason}: ${verdict.detail ?? ''}`);
 }
 ```
+
+Take `expectedHostname` from the host your server routed the request on, for
+example the `Host` header without its port. Do not take it from a framework's
+`req.hostname`. Behind a proxy that value can come from `X-Forwarded-Host`,
+which the caller writes.
 
 ## Options
 
