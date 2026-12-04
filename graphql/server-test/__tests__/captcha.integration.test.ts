@@ -163,6 +163,10 @@ const gatedCalls = async (): Promise<string[]> => {
   return rows.map((row) => row.name);
 };
 
+const clearGatedCalls = async (): Promise<void> => {
+  await pg.query('DELETE FROM "simple-pets-auth-private".gated_calls');
+};
+
 /**
  * grafserv gives a refusal status 200 only to a client that accepts
  * `application/json`, which is what the SDK sends. Any other `Accept`, or
@@ -182,8 +186,10 @@ beforeEach(async () => {
   verifierDown = false;
   // A token is solved on the page this host serves, so that is what the verifier reports.
   reportedHostname = HOST;
-  await pg.query('DELETE FROM "simple-pets-auth-private".gated_calls');
+  await clearGatedCalls();
 });
+
+afterEach(() => clearGatedCalls());
 
 afterAll(async () => {
   fetchSpy?.mockRestore();
