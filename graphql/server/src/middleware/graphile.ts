@@ -5,7 +5,8 @@ import type { ComputeConfig } from '@constructive-io/express-context';
 import {
   ConcurrencyLimiter,
   DEFAULT_REQUEST_PROTECTION,
-  protectionPgSettings
+  protectionPgSettings,
+  readOnlyPgSettings
 } from '@constructive-io/express-context';
 import type { ConstructiveOptions, GraphileBuildLimits } from '@constructive-io/graphql-types';
 import { graphileBuildLimitDefaults } from '@constructive-io/graphql-types';
@@ -36,6 +37,7 @@ import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../err
 import { respondWithGraphQLError } from '../errors/graphql-response';
 import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
 import { createCaptchaPlugin } from '../plugins/captcha-plugin';
+import { DatabaseConnectionLossPlugin } from '../plugins/database-connection-loss-plugin';
 import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
@@ -192,6 +194,7 @@ const buildPreset = (
       AuthCookiePlugin,
       RequestProtectionPlugin,
       createCaptchaPlugin(serverOptions.captcha),
+      DatabaseConnectionLossPlugin,
       createErrorEventsPlugin(pool),
       {
         name: 'WebSocketSubscriptionOnlyPlugin',
@@ -352,10 +355,8 @@ const buildPreset = (
             // Principal identity — always set; equals user_id for human sessions
             pgSettings['jwt.claims.principal_id'] = req.token.principal_id || req.token.user_id;
 
-            // Enforce read-only transactions for read_only credentials
-            if (req.token.access_level === 'read_only') {
-              pgSettings['default_transaction_read_only'] = 'on';
-            }
+            // A read_only credential's transaction is read-only.
+            Object.assign(pgSettings, readOnlyPgSettings(req.token));
 
             if (req.requestId) {
               pgSettings['request.id'] = req.requestId;

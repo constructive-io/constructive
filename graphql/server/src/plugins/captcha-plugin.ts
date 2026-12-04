@@ -10,7 +10,7 @@ import type { GraphileConfig } from 'graphile-config';
 import type { DocumentNode, ExecutionResult, SelectionSetNode } from 'graphql';
 import { getOperationAST, GraphQLError, Kind } from 'graphql';
 
-import { logRefusal, widgetOf } from '../captcha/providers';
+import { logRefusal, routedHostOf, widgetOf } from '../captcha/providers';
 
 const log = new Logger('captcha');
 
@@ -104,6 +104,15 @@ export const createCaptchaPlugin = (settings?: CaptchaOptions): GraphileConfig.P
               return refuse(errors.CAPTCHA_FAILED());
             }
 
+            // The verifier refuses a blank secret too. The check also runs
+            // here, before the token check, so that a request without a token
+            // reports the server fault instead of asking for a check that
+            // cannot pass.
+            if (!settings?.secretKey?.trim()) {
+              logRefusal('missing-secret', 'refusing the request');
+              return refuse(errors.CAPTCHA_FAILED());
+            }
+
             // A token is good for one action, so an operation with several gated
             // fields can never pass. Asking for a token would send the client
             // to solve a check that cannot let the request through.
@@ -117,7 +126,7 @@ export const createCaptchaPlugin = (settings?: CaptchaOptions): GraphileConfig.P
 
             const verdict = await verifyTurnstileToken(token, {
               secretKey: settings?.secretKey,
-              expectedHostname: req.hostname,
+              expectedHostname: routedHostOf(req),
               expectedHostnames: settings?.expectedHostnames,
               siteKey: widget.siteKey,
               remoteip: req.clientIp

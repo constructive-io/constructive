@@ -24,7 +24,7 @@ import { createBillingClient } from './billing-client';
 import type { LoaderRegistry } from './loaders/registry';
 import type { LoaderContext } from './loaders/types';
 import { withPgClient as withPgClientFn } from './pg-client';
-import { buildPgSettings } from './pg-settings';
+import { buildPgSettings, withoutReadOnly } from './pg-settings';
 import type { BillingConfig, BuiltinModuleMap, ConstructiveContext, InferenceLogConfig, LlmConfig } from './types';
 
 export interface ContextMiddlewareOptions {
@@ -94,6 +94,10 @@ export function buildContext(
 
   const withPgClient = <T>(fn: (client: any) => Promise<T>) =>
     withPgClientFn(tenantPool, pgSettings, fn);
+  // Usage and inference-log rows are the server's bookkeeping for the request,
+  // so a read_only credential's read-only transaction must not stop them.
+  const withBookkeepingClient = <T>(fn: (client: any) => Promise<T>) =>
+    withPgClientFn(tenantPool, withoutReadOnly(pgSettings), fn);
   const useModule = createUseModule(opts.loaders, loaderCtx);
 
   // Lazy-initialized billing client (cached per request)
@@ -131,7 +135,7 @@ export function buildContext(
       }
 
       billingClient = createBillingClient(
-        withPgClient,
+        withBookkeepingClient,
         entityId,
         billing,
         inferenceLog ?? null

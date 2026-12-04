@@ -91,6 +91,15 @@ PostgreSQL extensions or change the API's exposed schemas.
 Each cache limit must be a safe integer of at least `2`. When omitted, Grafast's
 upstream default for that cache remains in effect.
 
+### Server Shutdown
+- `GRAPHQL_SHUTDOWN_DELAY_MS` - After SIGTERM, how long the GraphQL server keeps serving before it refuses new connections (default `5000`)
+- `GRAPHQL_SHUTDOWN_GRACE_MS` - How long in-flight requests may run once new connections are refused (default `15000`)
+
+Both map to `server.shutdown` (`delayMs`, `graceMs`). Each must be an integer
+from `0` to `2147483647`, and together with 5000 ms of cleanup they must not
+exceed `2147483647`. The explorer (`cnc explorer`) uses the same settings. See
+the `@constructive-io/graphql-server` README for the shutdown sequence.
+
 ### Schema Build Limits
 - `GRAPHILE_BUILD_CONCURRENCY` - Handler builds that may run at once in the process (default `2`, at least `1`)
 - `GRAPHILE_BUILD_QUEUE_MAX` - Builds that may wait for a slot (default `64`; `0` refuses at once while every slot is busy)

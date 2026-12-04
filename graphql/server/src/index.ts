@@ -1,4 +1,6 @@
 export * from './server';
+export type { ShutdownTimings, StopOnSignalsOptions } from './shutdown';
+export { resolveShutdownTimings, stopOnSignals } from './shutdown';
 
 // Export middleware for use in testing packages
 export { createApiMiddleware, getApiConfig,getSubdomain } from './middleware/api';

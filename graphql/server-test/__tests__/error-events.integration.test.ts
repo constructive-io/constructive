@@ -85,4 +85,23 @@ describe('refusal events (endpoint with an events module)', () => {
     expect(res.body.errors).toHaveLength(1);
     expect((await events(pg)).rows).toHaveLength(2);
   });
+
+  // The server writes the event, not the caller, so a read_only credential's
+  // read-only transaction must not keep its refusal from being recorded.
+  it('records the refusal of a read_only credential', async () => {
+    const res = await refuse(request, 'read-only-token');
+
+    expect(res.status).toBe(200);
+    expect(res.body.errors[0].extensions.code).toBe('PRINCIPAL_CHILD_WIDENS');
+
+    const { rows } = await events(pg);
+    expect(rows.filter((row) => row.request_id === 'refused-read-only-token')).toEqual([
+      {
+        name: 'PRINCIPAL_CHILD_WIDENS',
+        actor_id: HUMAN_ID,
+        payload: { operation: 'WidenChild' },
+        request_id: 'refused-read-only-token'
+      }
+    ]);
+  });
 });

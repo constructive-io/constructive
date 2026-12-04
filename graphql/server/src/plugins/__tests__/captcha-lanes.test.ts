@@ -16,7 +16,8 @@ jest.mock('graphile-cache', () => ({
 }));
 
 jest.mock('@pgpmjs/server-utils', () => ({
-  svcCache: { delete: jest.fn(), clear: jest.fn() }
+  svcCache: { delete: jest.fn(), clear: jest.fn() },
+  trustProxy: jest.requireActual('@pgpmjs/server-utils').trustProxy
 }));
 
 jest.mock('graphile-settings', () => ({
@@ -43,12 +44,16 @@ import type { AuthSettings } from '@constructive-io/express-context';
 import * as graphqlEnv from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
+import { trustProxy } from '@pgpmjs/server-utils';
 import { createHash } from 'crypto';
-import type { Request, Response as ExpressResponse } from 'express';
+import { once } from 'events';
+import express, { type Request, type Response as ExpressResponse } from 'express';
 import { readFileSync } from 'fs';
 import type { GraphileConfig } from 'graphile-config';
 import { DocumentNode, ExecutionResult, Kind, ObjectTypeDefinitionNode, parse } from 'graphql';
+import http from 'http';
 import { join } from 'path';
+import supertest from 'supertest';
 
 import { widgetOf } from '../../captcha/providers';
 import { graphile } from '../../middleware/graphile';
@@ -148,8 +153,7 @@ const gate = async (
 ) => {
   let executed: ExecutionResult | undefined;
   const req = {
-    get: (name: string) => (name === 'x-captcha-token' ? token : undefined),
-    hostname,
+    get: (name: string) => (name === 'x-captcha-token' ? token : name === 'host' ? hostname : undefined),
     clientIp: clientIp ?? undefined,
     api: { authSettings }
   };
@@ -163,6 +167,41 @@ const gate = async (
 
   return {
     codes: (result.errors ?? []).map((error) => error.extensions?.code),
+    ran: executed !== undefined
+  };
+};
+
+/**
+ * Sends one gated sign-up to the gate as a real request, on an app that
+ * trusts every peer the way a deployed server does. The headers reach the
+ * gate as Express reads them, so a case can send `X-Forwarded-Host`.
+ */
+const gateOverHttp = async (
+  plugin: GraphileConfig.Plugin,
+  headers: Record<string, string>
+): Promise<{ codes: unknown[]; ran: boolean }> => {
+  let executed: ExecutionResult | undefined;
+  const app = express();
+  trustProxy(app, true);
+  app.post('/graphql', async (req: Request, res: ExpressResponse) => {
+    req.api = { authSettings: REALM_WITH_SERVER_KEY } as Request['api'];
+    const result = await (plugin.grafast.middleware.execute as Execute)(
+      async () => {
+        executed = { data: { signUp: { result: { accessToken: 'session-token' } } } };
+        return executed;
+      },
+      { args: { document: SIGN_UP, requestContext: { expressv4: { req } } } }
+    );
+    res.json(result);
+  });
+  const listener = http.createServer(app).listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+
+  const answer = await supertest(listener).post('/graphql').set(headers).send();
+  await new Promise((resolve) => listener.close(resolve));
+
+  return {
+    codes: ((answer.body as ExecutionResult).errors ?? []).map((error) => error.extensions?.code),
     ran: executed !== undefined
   };
 };
@@ -301,6 +340,24 @@ describe('the captcha gate', () => {
       }
     });
 
+    it('refuses, at error level and without calling the verifier, a request with no token when the realm has a blank key', async () => {
+      const logs = captureLogs();
+
+      try {
+        expect(await gate(withSecret, { authSettings: { enableCaptcha: true, captchaSiteKey: '' } })).toEqual({
+          codes: ['CAPTCHA_FAILED'],
+          ran: false
+        });
+        expect(outbound).toEqual([]);
+        expect(logs.error).toHaveBeenCalledTimes(1);
+        expect(String(logs.error.mock.calls[0][0])).toContain('site-key-missing');
+        expect(logs.warn).not.toHaveBeenCalled();
+        expect(logs.info).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
     it('refuses a token whose widget belongs to a site key this server does not verify for, and logs no raw key', async () => {
       const logs = captureLogs();
       const foreignKey = '0x4AAAAAAAanother-site-key';
@@ -386,8 +443,25 @@ describe('the captcha gate', () => {
       expect(outbound).toEqual([]);
     });
 
-    it('refuses every token on a server that still sets only RECAPTCHA_SECRET_KEY', async () => {
-      const plugin = await gateBuiltFor({ captcha: graphqlEnv.getGraphQLEnvVars({ RECAPTCHA_SECRET_KEY: 'old-secret' }).captcha });
+    it('refuses, at error level and without calling the verifier, a request with no token on a server that has no secret', async () => {
+      const logs = captureLogs();
+
+      try {
+        expect(await gate(withoutSecret)).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        expect(outbound).toEqual([]);
+        expect(logs.error).toHaveBeenCalledTimes(1);
+        expect(String(logs.error.mock.calls[0][0])).toContain('missing-secret');
+        expect(logs.warn).not.toHaveBeenCalled();
+        expect(logs.info).not.toHaveBeenCalled();
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('refuses every token on a server that still sets RECAPTCHA_SECRET_KEY and no CAPTCHA_SECRET_KEY', async () => {
+      const plugin = await gateBuiltFor({
+        captcha: graphqlEnv.getGraphQLEnvVars({ RECAPTCHA_SECRET_KEY: 'old-secret', CAPTCHA_SITE_KEY: SITE_KEY }).captcha
+      });
 
       expect(await gate(plugin, { token: 'good-token' })).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
       expect(outbound).toEqual([]);
@@ -535,6 +609,49 @@ describe('the captcha gate', () => {
         } finally {
           error.mockRestore();
         }
+      });
+    });
+
+    describe('on a server that trusts its proxy', () => {
+      const HOST = 'app.test.constructive.io';
+      const FORWARDED_HOST = 'solved-elsewhere.example';
+      const solveOn = (hostname: string): void => {
+        siteverify = async () => siteverifyAnswer(true, hostname);
+      };
+
+      it('refuses a token solved on the host of an X-Forwarded-Host header the caller sent, and accepts one solved on the Host header', async () => {
+        const headers = { host: HOST, 'x-forwarded-host': FORWARDED_HOST, 'x-captcha-token': 'good-token' };
+        solveOn(FORWARDED_HOST);
+
+        expect(await gateOverHttp(withSecret, headers)).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+        solveOn(HOST);
+
+        expect(await gateOverHttp(withSecret, headers)).toEqual({ codes: [], ran: true });
+      });
+
+      it('refuses a token solved on another host when X-Forwarded-Host is empty and no hostname list is set, so an empty header cannot drop the host rule', async () => {
+        const logs = captureLogs();
+        solveOn(FORWARDED_HOST);
+
+        try {
+          expect(
+            await gateOverHttp(withSecret, { host: HOST, 'x-forwarded-host': ',x', 'x-captcha-token': 'good-token' })
+          ).toEqual({ codes: ['CAPTCHA_FAILED'], ran: false });
+          expect(outbound).toHaveLength(1);
+          expect(logs.warn).toHaveBeenCalledTimes(1);
+          expect(String(logs.warn.mock.calls[0][0])).toContain('hostname:');
+        } finally {
+          logs.restore();
+        }
+      });
+
+      it('accepts a token solved on the host of a Host header that carries a port', async () => {
+        solveOn('localhost');
+
+        expect(await gateOverHttp(withSecret, { host: 'localhost:3000', 'x-captcha-token': 'good-token' })).toEqual({
+          codes: [],
+          ran: true
+        });
       });
     });
   });

@@ -3,6 +3,7 @@ import type { AuthSettings } from '@constructive-io/express-context';
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import { createHash } from 'crypto';
+import type { Request } from 'express';
 
 export type WidgetRefusal = 'site-key-missing' | 'site-key-foreign';
 
@@ -79,3 +80,12 @@ export const widgetOf = (
 
   return { outcome: 'accepted', siteKey: realmKey };
 };
+
+/**
+ * The host the api middleware routed the request on, which is the `Host`
+ * header without its port. It is not `req.hostname`. On a server that trusts
+ * its proxy, Express takes `req.hostname` from `X-Forwarded-Host`, which the
+ * caller writes, and an empty value there leaves no host at all.
+ */
+export const routedHostOf = (req: Pick<Request, 'get'>): string =>
+  (req.get('host') || '').toLowerCase().replace(/:\d+$/, '');

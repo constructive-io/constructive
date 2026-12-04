@@ -47,12 +47,13 @@ RUN set -eux; \
 # Copy built repo from builder
 COPY --from=build /app /app
 
-# Lightweight shims to expose CLI on PATH
+# Lightweight shims to expose CLI on PATH. `exec` makes node the container's
+# PID 1: a bash PID 1 ignores SIGTERM, so the server never saw the signal.
 RUN set -eux; \
     install -d /usr/local/bin; \
-    printf '#!/usr/bin/env bash\nnode /app/packages/cli/dist/index.js "$@"\n' > /usr/local/bin/cnc; \
-    printf '#!/usr/bin/env bash\nnode /app/packages/cli/dist/index.js "$@"\n' > /usr/local/bin/constructive; \
-    printf '#!/usr/bin/env bash\nnode /app/pgpm/pgpm/dist/index.js "$@"\n' > /usr/local/bin/pgpm; \
+    printf '#!/usr/bin/env bash\nexec node /app/packages/cli/dist/index.js "$@"\n' > /usr/local/bin/cnc; \
+    printf '#!/usr/bin/env bash\nexec node /app/packages/cli/dist/index.js "$@"\n' > /usr/local/bin/constructive; \
+    printf '#!/usr/bin/env bash\nexec node /app/pgpm/pgpm/dist/index.js "$@"\n' > /usr/local/bin/pgpm; \
     chmod +x /usr/local/bin/cnc /usr/local/bin/constructive /usr/local/bin/pgpm
 
 # The commit the image is built from, answered by the server's GET /version.

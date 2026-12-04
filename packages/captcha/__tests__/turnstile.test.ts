@@ -76,6 +76,12 @@ describe('verifyTurnstileToken', () => {
       expect(captured[0].response).toBe(maxToken);
     });
 
+    it('sends a token with surrounding whitespace trimmed', async () => {
+      expect(await verifyTurnstileToken('  good-token\t', { secretKey: SECRET })).toEqual({ outcome: 'accepted' });
+      expect(captured).toHaveLength(1);
+      expect(captured[0].response).toBe('good-token');
+    });
+
     it.each([
       ['omitted options', undefined],
       ['empty options', {}],
@@ -246,6 +252,9 @@ describe('verifyTurnstileToken', () => {
       ['non-JSON body', async () => new Response('<html>bad</html>', { status: 200 })],
       ['JSON primitive', async () => new Response('true', { status: 200 })],
       ['missing boolean success', async () => new Response('{"hostname":"app.example.com"}', { status: 200 })],
+      ['string success of "true"', async () => jsonResponse({ success: 'true' })],
+      ['numeric success of 1', async () => jsonResponse({ success: 1 })],
+      ['string success of "false"', async () => jsonResponse({ success: 'false' })],
       [
         'throwing getter on parsed body',
         async () =>

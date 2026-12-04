@@ -7,6 +7,7 @@ import {
   parseGrafastCacheLimitEnv
 } from './grafast-cache-limits';
 import { getScopedIntrospectionEnv } from './scoped-introspection';
+import { getServerShutdownEnv } from './server-shutdown';
 
 /**
  * @param env - Environment object to read from (defaults to process.env for backwards compatibility)
@@ -14,6 +15,7 @@ import { getScopedIntrospectionEnv } from './scoped-introspection';
 export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial<ConstructiveOptions> => {
   const scopedIntrospection = getScopedIntrospectionEnv(env);
   const buildLimits = getBuildLimitsEnv(env);
+  const shutdown = getServerShutdownEnv(env);
   const {
     GRAPHILE_SCHEMA,
     GRAPHILE_EXPLAIN,
@@ -110,6 +112,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
           : GRAPHILE_SCHEMA
       })
     },
+    ...(shutdown !== undefined && { server: { shutdown } }),
     features: {
       ...(FEATURES_SIMPLE_INFLECTION && { simpleInflection: parseEnvBoolean(FEATURES_SIMPLE_INFLECTION) }),
       ...(FEATURES_OPPOSITE_BASE_NAMES && { oppositeBaseNames: parseEnvBoolean(FEATURES_OPPOSITE_BASE_NAMES) }),
