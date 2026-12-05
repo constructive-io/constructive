@@ -97,36 +97,38 @@ export function storedApp(appEndpoint: string, databaseName = 'mydb', id = DATAB
   return appEntry(id, databaseName, 'ME', targets);
 }
 
-/** An in-memory endpoint store: the apps a host keeps in its network context. */
+/** An in-memory endpoint store: the apps a host keeps in its network context. The array is the backing state. */
 export function memoryEndpointStore(apps: AppEntry[], location = 'contexts/localnet.json'): HostEndpointStore {
-  const byId = new Map(apps.map((app) => [app.id, app]));
   return {
     upsertApp: (_network, app) => {
-      byId.set(app.id, app);
+      const index = apps.findIndex((entry) => entry.id === app.id);
+      if (index === -1) apps.push(app);
+      else apps[index] = app;
     },
     removeApp: (_network, id) => {
-      byId.delete(id);
+      const index = apps.findIndex((entry) => entry.id === id);
+      if (index !== -1) apps.splice(index, 1);
     },
     getApp: (_network, query) => {
-      const app = query.id !== undefined ? byId.get(query.id) : [...byId.values()].find((entry) => entry.name === query.name);
+      const app = query.id !== undefined ? apps.find((entry) => entry.id === query.id) : apps.find((entry) => entry.name === query.name);
       return app ? { app, location } : null;
     },
-    listApps: () => [...byId.values()],
+    listApps: () => [...apps],
   };
 }
 
 // The app a test's project is bound to, as the shared store holds it. `writeEndpointsFile` replaces it, so a test
 // keeps its call shape while the endpoints come from the store and never from the project folder.
-let storedApps: AppEntry[] = [];
+const storedApps: AppEntry[] = [];
 
 /** Record the app entry of the bound database, with its data plane on the fake backend. */
 export function writeEndpointsFile(_cwd: string, appEndpoint: string, databaseName = 'mydb'): void {
-  storedApps = [storedApp(appEndpoint, databaseName)];
+  storedApps.splice(0, storedApps.length, storedApp(appEndpoint, databaseName));
 }
 
 /** Empty the store, for a test of a binding whose app is not stored. */
 export function clearEndpoints(): void {
-  storedApps = [];
+  storedApps.length = 0;
 }
 
 /** The endpoint members a test host needs, reading the app `writeEndpointsFile` recorded. */

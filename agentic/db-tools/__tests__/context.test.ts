@@ -171,6 +171,19 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context?.accessToken).toBe('from-fn');
   });
 
+  it('rejects an endpoint pin that is not an endpoint before resolution continues', async () => {
+    const resolved = await resolveProjectContext({
+      [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
+      [`${CONTEXT_ENV_PREFIX}DATABASE_ID`]: 'd0000000-0000-4000-8000-000000000001',
+      [`${CONTEXT_ENV_PREFIX}DATABASE_NAME`]: 'myapp',
+      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'not a url',
+    });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({ code: 'missing-credentials', message: expect.stringContaining('API_ENDPOINT in the injected project context') });
+    expect(mockProbe).not.toHaveBeenCalled();
+  });
+
   it('an endpoint pin in the source wins for the data plane only: the control plane stays on the host backend', async () => {
     const resolved = await resolveProjectContext({
       [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
@@ -517,6 +530,34 @@ describe('the network registry as the data-plane source', () => {
 
     expect(getApp).toHaveBeenCalledWith('localnet', { id: 'd0000000-0000-4000-8000-000000000001' });
     expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
+  });
+
+  it('keeps the endpoint of the binding it probed when the project is rebound during resolution', async () => {
+    const firstId = 'd0000000-0000-4000-8000-000000000001';
+    const secondId = 'd0000000-0000-4000-8000-000000000002';
+    const first = appEntry(firstId, 'firstdb', 'u1', derivePlaneEndpoints('http://api.localhost:3000/graphql', 'firstdb'));
+    const second = appEntry(secondId, 'seconddb', 'u1', derivePlaneEndpoints('http://api.localhost:3000/graphql', 'seconddb'));
+    writeBinding(dir, { database: { id: firstId, name: 'firstdb' } } as never);
+    mockProbe.mockImplementationOnce(async () => {
+      writeBinding(dir, { database: { id: secondId, name: 'seconddb' } } as never);
+      return { status: 'found', databaseId: firstId, name: 'firstdb', ownerId: 'u1', hash: 'h1' };
+    });
+    const getApp = jest.fn((_network: string, query: { id?: string; name?: string }) => {
+      const app = query.id === firstId ? first : query.id === secondId ? second : null;
+      return app ? { app, location: 'contexts/localnet.json' } : null;
+    });
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [first, second], getApp }),
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(getApp).toHaveBeenCalledWith('localnet', { id: firstId });
+    expect(resolved.context?.databaseId).toBe(firstId);
+    expect(resolved.context?.dataEndpoint).toBe('http://api-firstdb.localhost:3000/graphql');
   });
 
   it('asks to bind again when the chosen network has no app for the bound database', async () => {

@@ -40,10 +40,14 @@ export async function readAppEndpoints(
     fallbackDatabaseName?: string;
   } = {},
 ): Promise<Result<EndpointRegistryRead>> {
-  const project = await readProjectFile(cwd);
-  if (project.kind === 'failed') return { kind: 'failed', failure: project.failure };
-  const boundId = project.value?.database?.id;
-  const boundName = project.value?.database?.name ?? options.fallbackDatabaseName;
+  let boundId: string | undefined;
+  let boundName: string | undefined;
+  if (!options.app) {
+    const project = await readProjectFile(cwd);
+    if (project.kind === 'failed') return { kind: 'failed', failure: project.failure };
+    boundId = project.value?.database?.id;
+    boundName = project.value?.database?.name ?? options.fallbackDatabaseName;
+  }
   const query = options.app ?? (boundId ? { id: boundId } : boundName ? { name: boundName } : undefined);
   if (!query) {
     return {
@@ -73,9 +77,9 @@ export async function readAppEndpoints(
   }
   if (!stored) {
     return missing(
-      options.app
-        ? `No app named ${options.app.name ?? options.app.id} is stored in the ${network} network context.`
-        : `No app is stored for ${boundName ?? query.id} in the ${network} network context.`,
+      options.app?.name
+        ? `No app named ${options.app.name} is stored in the ${network} network context.`
+        : `No app is stored for ${options.fallbackDatabaseName ?? boundName ?? options.app?.id ?? query.id} in the ${network} network context.`,
     );
   }
   try {

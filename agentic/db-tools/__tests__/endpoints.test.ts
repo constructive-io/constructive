@@ -6,7 +6,7 @@ import { configureHost } from '../src/host';
 import type { HostEndpointStore } from '../src/run-codegen/endpoint-store';
 import { appEntry, contextNameError, derivePlaneEndpoints, endpointContextFromApp, endpointsCacheFromApp, type EndpointTargets } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
-import { DATABASE_ID, writeBinding } from './fake-backend';
+import { DATABASE_ID, memoryEndpointStore, writeBinding } from './fake-backend';
 
 describe('derivePlaneEndpoints', () => {
   it('swaps the first host label for the per-database vhost of each plane, with no request', () => {
@@ -164,6 +164,17 @@ describe('get_endpoints', () => {
     expect(getApp).toHaveBeenCalledWith('localnet', { name: 'other' });
   });
 
+  it('reads an explicitly selected app even when the project binding is malformed', async () => {
+    const other = appEntry('d0000000-0000-4000-8000-000000000002', 'other', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'other'));
+    writeBinding(cwd, { database: { id: 'not a database id', name: 'myapp' } } as never);
+    host({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [ENTRY, other], getApp: (_network, query) => (query.name === 'other' ? { app: other, location: 'contexts/localnet.json' } : null) });
+
+    const result = await getEndpointsTool.execute({ app: 'other' }, { cwd });
+
+    expect(result.details.success).toBe(true);
+    expect(result.details.endpoints?.find((target) => target.name === 'app')?.endpoint).toBe('http://api-other.localhost/graphql');
+  });
+
   it('fails when the named app is not stored', async () => {
     const result = await getEndpointsTool.execute({ app: 'other' }, { cwd });
 
@@ -227,6 +238,15 @@ describe('get_endpoints', () => {
     expect(result.failure).toMatchObject({ code: 'invalid-input' });
     expect(result.failure?.message).toContain('is not a valid context name');
     expect(getApp).not.toHaveBeenCalled();
+  });
+
+  it('keeps writes made through one memory store visible through the next accessor', () => {
+    const apps = [ENTRY];
+    memoryEndpointStore(apps).upsertApp('localnet', appEntry('d0000000-0000-4000-8000-000000000002', 'other', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'other')));
+
+    expect(memoryEndpointStore(apps).getApp('localnet', { name: 'other' })?.app.name).toBe('other');
+    memoryEndpointStore(apps).removeApp('localnet', ENTRY.id);
+    expect(memoryEndpointStore(apps).getApp('localnet', { id: ENTRY.id })).toBeNull();
   });
 });
 

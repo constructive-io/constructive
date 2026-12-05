@@ -617,6 +617,18 @@ describe('the app entry of a binding', () => {
     expect(JSON.stringify(apps())).toBe(first);
   });
 
+  it('writes the app to the network captured when provisioning started', async () => {
+    const network = jest.fn().mockReturnValueOnce('localnet').mockReturnValue('devnet');
+    useHost({ endpointNetwork: network });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(apps()[0]?.id).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+
   it('keeps the binding and fails the call when the app entry cannot be stored', async () => {
     const store = {
       loadContext: (): null => null,

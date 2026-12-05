@@ -305,6 +305,8 @@ type Run = {
   modulesEndpoint: string;
   bearer: string;
   ownerId: string;
+  endpointNetwork: string | null | undefined;
+  endpointNetworkError?: string;
   viaTool: boolean;
   executor: ProvisionRequestExecutor;
   probe(databaseId: string): Promise<DatabaseProbe>;
@@ -348,6 +350,13 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     return refuse(code as ProvisionFailureCode, why);
   }
   const { apiEndpoint, modulesEndpoint, credential } = access.value;
+  let endpointNetwork: string | null | undefined;
+  let endpointNetworkError: string | undefined;
+  try {
+    endpointNetwork = host.endpointNetwork?.();
+  } catch (err) {
+    endpointNetworkError = thrownText(err);
+  }
 
   const binding = await readBinding(cwd);
   if (binding.kind === 'failed') return refuse('missing-credentials', binding.failure);
@@ -362,6 +371,8 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     modulesEndpoint,
     bearer: credential.bearer,
     ownerId: credential.ownerId,
+    endpointNetwork,
+    ...(endpointNetworkError ? { endpointNetworkError } : {}),
     viaTool,
     executor: createProvisionExecutor({ apiEndpoint, modulesEndpoint, bearer: credential.bearer }),
     // The probe carries the account bearer, so it only ever targets the
@@ -920,8 +931,9 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
  */
 async function writeAppContextForBinding(r: Run, databaseName: string, databaseId: string): Promise<string | null> {
   try {
+    if (r.endpointNetworkError) return r.endpointNetworkError;
     const store = r.host.endpointStore?.();
-    const network = r.host.endpointNetwork?.();
+    const network = r.endpointNetwork;
     if (!store || !network) return 'This host has no shared store for app endpoints, so the app has nothing to build from.';
     const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
     store.upsertApp(network, appEntry(databaseId, databaseName, r.ownerId, targets));
@@ -1040,14 +1052,12 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
   // The replaced database is no longer this project's app, so its entry leaves the network registry. A stale entry is
   // harmless, so this never fails the binding.
   if (bind.replaced) {
-    const store = r.host.endpointStore?.();
-    const network = r.host.endpointNetwork?.();
-    if (store && network) {
-      try {
-        store.removeApp(network, bind.replaced);
-      } catch {
-        // the old database keeps its data; only its registry entry is best-effort
-      }
+    try {
+      const store = r.host.endpointStore?.();
+      const network = r.endpointNetwork;
+      if (store && network) store.removeApp(network, bind.replaced);
+    } catch {
+      // the old database keeps its data; only its registry entry is best-effort
     }
   }
 

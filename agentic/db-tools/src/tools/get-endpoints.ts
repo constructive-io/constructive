@@ -40,7 +40,7 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
   name: 'get_endpoints',
   label: 'Get endpoints',
   description:
-    'Read the app endpoints of one app from its network context in the shared store, and filter its tagged endpoints by name, kind or tag. Defaults to the active network and the database this directory is bound to; `network` reads another context, and `app` another app by name or database id. Read-only; linking the database writes it, and it holds no credentials.',
+    'Read the app endpoints of one app from its network context in the shared store, and filter its tagged endpoints by name, kind or tag. Defaults to the active network and the database this directory is bound to; another context or app can be selected by name or database id. Read-only; linking the database writes it, and it holds no credentials.',
   promptSnippet: "get_endpoints: read and filter the endpoint targets of an app's entry. Read-only.",
   parameters: GetEndpointsZod,
   effect: 'read',

@@ -13,7 +13,7 @@ import {
   replaceCall,
   reprovisionAdvice,
 } from './host';
-import { isDatabaseName, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
 import { readAppEndpoints } from './run-codegen/app-endpoints';
 import type { HostEndpointStore } from './run-codegen/endpoint-store';
 
@@ -124,6 +124,7 @@ const CONTEXT_FORMS: Partial<Record<ContextEnvKey, (value: string) => boolean>> 
   DATABASE_ID: isUuid,
   OWNER_ID: isUuid,
   DATABASE_NAME: isDatabaseName,
+  API_ENDPOINT: isEndpoint,
 };
 
 const invalidContextKeys = (env: Record<ContextEnvKey, string | undefined>): string[] =>
@@ -303,6 +304,7 @@ export async function resolveProjectContext(
       }
     } else {
       const endpoints = await readAppEndpoints(input, endpointNetwork, endpointStore, {
+        app: { id: databaseId },
         ...(databaseName ? { fallbackDatabaseName: databaseName } : {}),
       });
       if (endpoints.kind === 'failed') {
