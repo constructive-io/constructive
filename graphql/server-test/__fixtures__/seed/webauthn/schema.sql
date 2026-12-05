@@ -130,6 +130,45 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql VOLATILE SECURITY DEFINER;
 
+-- Stand-in for the generated step-up finish: the caller is the request's own
+-- claims, the passkey must be theirs and user-verified, the challenge is
+-- consumed once. The real procedure stamps last_mfa_verified on the session;
+-- this one records the stamp.
+CREATE TABLE "simple-pets-auth-private".webauthn_step_ups (
+  user_id uuid NOT NULL,
+  credential_id text NOT NULL,
+  verified_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE FUNCTION "simple-pets-auth-private".webauthn_finish_step_up(
+  credential_id text, new_sign_count bigint, new_backup_state boolean,
+  user_verified boolean, challenge_id uuid
+) RETURNS boolean AS $$
+DECLARE
+  v_user_id uuid := nullif(current_setting('jwt.claims.user_id', true), '')::uuid;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'NOT_AUTHENTICATED' USING ERRCODE = 'P0001';
+  END IF;
+  IF user_verified IS NOT TRUE THEN
+    RAISE EXCEPTION 'WEBAUTHN_USER_VERIFICATION_REQUIRED' USING ERRCODE = 'P0001';
+  END IF;
+  UPDATE "simple-pets-auth-private".webauthn_challenges c SET consumed = true
+  WHERE c.id = challenge_id AND c.name = 'webauthn_sign_in_challenge' AND NOT c.consumed;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED' USING ERRCODE = 'P0001';
+  END IF;
+  UPDATE "simple-pets-auth-private".webauthn_credentials w SET sign_count = new_sign_count
+  WHERE w.credential_id = webauthn_finish_step_up.credential_id AND w.user_id = v_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'WEBAUTHN_CREDENTIAL_NOT_FOUND' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO "simple-pets-auth-private".webauthn_step_ups (user_id, credential_id)
+  VALUES (v_user_id, webauthn_finish_step_up.credential_id);
+  RETURN true;
+END;
+$$ LANGUAGE plpgsql VOLATILE SECURITY DEFINER;
+
 -- The grants the generated module ends with: ceremony starts and the
 -- signed-in user's own registration on the request lane, the procedures that
 -- trust a verified signature on the server's lane only.
@@ -141,6 +180,7 @@ GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_begin_sign_in(uuid
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_challenge_matches(text, text, uuid) TO administrator;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_credential_for_assertion(text, uuid) TO administrator;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_sign_in(text, bigint, boolean, text, uuid) TO administrator;
+GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_step_up(text, bigint, boolean, boolean, uuid) TO administrator;
 
 -- ─── Routing-plane policy ────────────────────────────────────────────────────
 
