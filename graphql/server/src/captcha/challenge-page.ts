@@ -232,6 +232,7 @@ body {
 }
 /* The app opens the page in a window that fits it. A taller view, as the sheet of a phone, centres it. A page made larger than the view, as by Zoom In, keeps its start in view and scrolls to the rest. */
 main {
+  position: relative;
   box-sizing: border-box;
   height: 100%;
   padding: 22px 16px;
@@ -285,6 +286,22 @@ h1 {
   align-items: center;
   gap: 8px;
   color: var(--muted);
+}
+/* The way out of the check, in the corner where a person looks for one. */
+#cancel {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  padding: 0 8px;
+  line-height: 20px;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+#cancel:hover,
+#cancel:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
 }
 #notice {
   top: 2px;
@@ -354,6 +371,7 @@ const renderPage = (siteKey: string): string => `<!doctype html>
 <main>
 <h1>Security check</h1>
 <p id="prompt">Complete the check to continue.</p>
+<a id="cancel" href="constructive://captcha?cancelled">Cancel</a>
 <div id="stage">
 <div id="captcha" data-sitekey="${attribute(siteKey)}"></div>
 <p id="status" role="status"><span class="spinner" aria-hidden="true"></span>Checking&hellip;</p>
