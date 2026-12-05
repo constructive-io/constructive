@@ -594,6 +594,30 @@ describe('the challenge page', () => {
       }
     });
 
+    it('hides Retry again when a reset works after one that failed', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, retry, widgetOptions } = runScript(script);
+        turnstile.reset.mockImplementationOnce(() => {
+          throw new Error('no such widget');
+        });
+
+        // The first reset fails, so the page stops and shows Retry.
+        widgetOptions()['error-callback']('600010');
+        jest.advanceTimersByTime(2000);
+        expect(retry.hidden).toBe(false);
+
+        // The next error gets a reset that works, so the page is checking again.
+        widgetOptions()['error-callback']('600010');
+        jest.advanceTimersByTime(2000);
+
+        expect(turnstile.reset).toHaveBeenCalledTimes(2);
+        expect(retry.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('hides the widget and the checking line when the Turnstile script fails to load', () => {
       jest.useFakeTimers();
       try {
