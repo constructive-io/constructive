@@ -120,6 +120,7 @@ const SCRIPT = `(() => {
             prompt.hidden = false;
             status.hidden = false;
             notice.hidden = true;
+            retry.hidden = true;
             try {
               turnstile.reset(widget);
             } catch {
