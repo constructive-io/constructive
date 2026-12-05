@@ -309,8 +309,12 @@ h1 {
     animation: none;
   }
 }
+/* The instruction keeps its space while it is hidden, so the title and the place below it do not move. */
+#prompt[hidden] {
+  display: block;
+  visibility: hidden;
+}
 #captcha[hidden],
-#prompt[hidden],
 #status[hidden],
 #notice[hidden],
 #retry[hidden] {

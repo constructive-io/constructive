@@ -319,6 +319,17 @@ describe('the challenge page', () => {
     for (const id of ['captcha', 'notice', 'retry']) expect(stage).toContain(`id="${id}"`);
   });
 
+  it('keeps the space of the instruction while it is hidden, so the title and the place below it do not move', async () => {
+    const res = await get('/captcha.css');
+
+    const rules = [...res.text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map((match) => ({ selector: match[1].trim(), body: match[2] }))
+      .filter((rule) => /#prompt\[hidden\]/.test(rule.selector));
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule.body).not.toMatch(/display:\s*none/);
+    expect(rules.some((rule) => /visibility:\s*hidden/.test(rule.body))).toBe(true);
+  });
+
   describe('on a realm with the check off', () => {
     beforeEach(() => {
       route(REALM_OFF, { enableCaptcha: false, captchaSiteKey: SITE_KEY });
