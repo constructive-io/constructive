@@ -18,11 +18,14 @@ export const PGPM_MODULE_MAP: Record<string, string> = {
   'pgpm-inflection': '@pgpm/inflection',
   'pgpm-jwt-claims': '@pgpm/jwt-claims',
   'pgpm-stamps': '@pgpm/stamps',
+  'pgpm-supabase': '@pgpm/supabase',
+  'pgpm-pg18-shim': '@pgpm/pg18-shim',
   'pgpm-totp': '@pgpm/totp',
   'pgpm-types': '@pgpm/types',
   'pgpm-utils': '@pgpm/utils',
   'pgpm-ltree-helpers': '@pgpm/ltree-helpers',
-  'pgpm-partman': '@pgpm/partman'
+  'pgpm-partman': '@pgpm/partman',
+  'pgpm-uuid': '@pgpm/uuid'
 };
 
 /**
