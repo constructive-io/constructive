@@ -208,13 +208,15 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'List the endpoints of the project app',
     input: z.object({
       env: z.string().optional().describe('Environment name (default: the one of the active backend)'),
+      app: z.string().optional().describe('App name or database id (default: the bound database)'),
       name: z.string().optional().describe('Target name to match exactly'),
       kind: z.string().optional().describe('Endpoint kind to match exactly'),
       tag: z.array(z.string()).optional().describe('A tag that must match, as key:value; a key alone matches any value. Repeatable'),
       anyTag: z.array(z.string()).optional().describe('A tag of which at least one must match. Repeatable')
     }),
-    mapInput: ({ env, name, kind, tag, anyTag }) => ({
+    mapInput: ({ env, app, name, kind, tag, anyTag }) => ({
       ...(env !== undefined ? { env } : {}),
+      ...(app !== undefined ? { app } : {}),
       ...(name !== undefined ? { name } : {}),
       ...(kind !== undefined ? { kind } : {}),
       ...(tag ? { tags: tag } : {}),
@@ -222,6 +224,7 @@ export const toolEntries: ToolCommandEntry[] = [
     }),
     toInput: (params) => ({
       ...(params.env !== undefined ? { env: params.env as string } : {}),
+      ...(params.app !== undefined ? { app: params.app as string } : {}),
       ...(params.name !== undefined ? { name: params.name as string } : {}),
       ...(params.kind !== undefined ? { kind: params.kind as string } : {}),
       ...(Array.isArray(params.tags) ? { tag: params.tags as string[] } : {}),
