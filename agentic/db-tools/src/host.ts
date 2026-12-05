@@ -142,6 +142,11 @@ export interface ToolsHost {
   backendConfig(): HostBackendConfig | null | undefined;
   /** The shared store of app endpoint contexts, when the host has one; absent hosts read only the project's endpoints file. */
   endpointStore?(): HostEndpointStore;
+  /**
+   * The network context the apps are filed under: the name of the active backend context. Absent, an app is written
+   * only to the project's endpoints file.
+   */
+  endpointNetwork?(): string | null | undefined;
   /** Optional data-plane token broker (see DataAuthBroker). */
   dataAuthBroker?: DataAuthBroker;
   /**

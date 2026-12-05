@@ -7,6 +7,29 @@ export type EndpointTarget = { endpoint: string; kind: string; tags: string[] };
 export type EndpointTargetName = 'app' | 'auth' | 'admin' | 'storage';
 export type EndpointTargets = Record<EndpointTargetName, EndpointTarget>;
 
+export const ENDPOINT_TARGET_NAMES = ['app', 'auth', 'admin', 'storage'] as const;
+
+/** One endpoint of an app on a network, as the network context stores it. */
+export type AppEndpoint = {
+  name: string;
+  kind?: string;
+  url: string;
+  tags?: string[];
+  metadata?: Record<string, unknown>;
+};
+
+/**
+ * An app (a database) on a network, listed inside that network's context. Keyed by the database id, with the database
+ * name for display and lookup; it holds no credentials.
+ */
+export type AppEntry = {
+  id: string;
+  name: string;
+  ownerId?: string;
+  endpoints: AppEndpoint[];
+  metadata?: Record<string, unknown>;
+};
+
 /**
  * The endpoints of one environment as plain data, in the shape of a stored CLI context (`name`, `endpoint`,
  * `targets`). An app imports the file of the environment it is built for; it holds no credentials.
@@ -82,6 +105,43 @@ export function endpointContext(environment: string, databaseName: string, targe
     targets,
     metadata: { databaseName },
   };
+}
+
+/** The app entry of a database, from the plane targets derived for it. */
+export function appEntry(
+  id: string,
+  databaseName: string,
+  ownerId: string | undefined,
+  targets: EndpointTargets,
+): AppEntry {
+  return {
+    id,
+    name: databaseName,
+    ...(ownerId ? { ownerId } : {}),
+    endpoints: ENDPOINT_TARGET_NAMES.map((name) => ({
+      name,
+      kind: targets[name].kind,
+      url: targets[name].endpoint,
+      tags: targets[name].tags,
+    })),
+  };
+}
+
+/** The app's endpoints as the project file's target map, in the shape an app builds from. */
+export function endpointContextFromApp(app: AppEntry, environment: string): EndpointContext {
+  const targets = {} as Record<string, EndpointTarget>;
+  for (const endpoint of app.endpoints) {
+    targets[endpoint.name] = {
+      endpoint: endpoint.url,
+      kind: endpoint.kind ?? 'graphql',
+      tags: endpoint.tags ?? [],
+    };
+  }
+  const missing = ENDPOINT_TARGET_NAMES.filter((name) => !targets[name]?.endpoint);
+  if (missing.length) {
+    throw new Error(`The app ${app.name} has no ${missing.join(', ')} endpoint.`);
+  }
+  return endpointContext(environment, app.name, targets as EndpointTargets);
 }
 
 /** Whether `target` is `root` or inside it, by the words of the two paths. */

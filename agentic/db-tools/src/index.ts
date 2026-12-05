@@ -163,17 +163,18 @@ export {
   validateContext,
 } from './run-codegen/endpoint-file';
 export {
-  APP_CONTEXT_PREFIX,
-  appContextName,
   type AppstashContextStore,
   appstashEndpointStore,
   type HostEndpointStore,
   InvalidAppContextError,
-  isAppContextName,
 } from './run-codegen/endpoint-store';
 export {
+  type AppEndpoint,
+  type AppEntry,
+  appEntry,
   derivePlaneEndpoints,
   type EndpointContext,
+  endpointContextFromApp,
   endpointEnvironment,
   endpointsFile,
   type EndpointTarget,

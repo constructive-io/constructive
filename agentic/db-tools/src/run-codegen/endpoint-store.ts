@@ -1,43 +1,28 @@
-import { validateContext } from './endpoint-file';
-import type { EndpointContext, EndpointTarget, EndpointTargets } from './endpoints';
+import type { AppEntry } from './endpoints';
 
-export const APP_CONTEXT_PREFIX = 'app_';
-
-/** Whether `name` is reserved for the stored endpoints of one app database in one environment. */
-export const isAppContextName = (name: unknown): name is string => typeof name === 'string' && name.startsWith(APP_CONTEXT_PREFIX);
-
-const CONTEXT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
-
-/** The store name of the app context of one database in one environment (`app_<database>.<environment>`). */
-export function appContextName(databaseName: string, environment: string): string {
-  const name = `${APP_CONTEXT_PREFIX}${databaseName.toLowerCase()}.${environment.toLowerCase()}`;
-  if (name.length > 100) {
-    throw new Error(`The app context name "${name}" is ${name.length} characters long, and a context name has at most 100.`);
-  }
-  if (!CONTEXT_NAME.test(name) || name.includes('..')) {
-    throw new Error(`The app context name "${name}" is not a valid context name.`);
-  }
-  return name;
-}
-
-/** A stored app context as readers use it, with the store location that gave it. */
+/**
+ * The app registry of one network context as readers use it. The network is the name of the backend context that holds
+ * the `apps` array.
+ */
 export type HostEndpointStore = {
-  save(context: EndpointContext): void;
-  load(databaseName: string, environment: string): { context: EndpointContext; location: string } | null;
-  environments(databaseName: string): string[];
+  upsertApp(network: string, app: AppEntry): void;
+  removeApp(network: string, id: string): void;
+  getApp(network: string, query: { id?: string; name?: string }): { app: AppEntry; location: string } | null;
+  listApps(network: string): AppEntry[];
 };
 
 type StoredContext = {
   name?: unknown;
   endpoint?: unknown;
   targets?: unknown;
+  apps?: unknown;
 };
 
-/** The part of appstash's ConfigStore the endpoint store uses, structurally: db-tools does not depend on appstash. */
+/** The part of appstash's ConfigStore the registry uses, structurally: db-tools does not depend on appstash. */
 export type AppstashContextStore = {
-  createContext(name: string, options: { endpoint: string; targets?: Record<string, { endpoint: string }> }): unknown;
   loadContext(name: string): StoredContext | null;
-  listContexts(): StoredContext[];
+  upsertContextApp(name: string, app: AppEntry): unknown;
+  removeContextApp(name: string, id: string): unknown;
 };
 
 export type AppstashEndpointStoreOptions = {
@@ -45,97 +30,85 @@ export type AppstashEndpointStoreOptions = {
   contextPath?: (name: string) => string;
 };
 
-/** A stored context was edited or written by another tool and is not the shape an app context takes. */
+/** A stored app entry was edited or written by another tool and is not the shape an app takes. */
 export class InvalidAppContextError extends Error {
   constructor(
     readonly location: string,
     readonly reason: string,
   ) {
-    super(`The app context ${location} is not valid: ${reason}.`);
+    super(`The app entry in ${location} is not valid: ${reason}.`);
     this.name = 'InvalidAppContextError';
   }
 }
 
-const TARGET_NAMES = ['app', 'auth', 'admin', 'storage'] as const;
-const BACKEND_TARGET_NAMES = ['api', 'modules', 'agent', 'compute'] as const;
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
 
-function targetShapeError(targets: unknown): string | null {
-  if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return 'targets is not an object';
-  const names = Object.keys(targets);
-  const missing = TARGET_NAMES.filter((name) => !names.includes(name));
-  if (missing.length) return `targets has no ${missing.join(', ')} target`;
-  const extra = names.filter((name) => !(TARGET_NAMES as readonly string[]).includes(name));
-  if (extra.length) return `targets has the extra ${extra.join(', ')} target${extra.length === 1 ? '' : 's'}`;
+/** Why `value` is not an app entry, or null when it is. */
+function appShapeError(value: unknown): string | null {
+  if (!isObject(value)) return 'the entry is not an object';
+  if (typeof value.id !== 'string' || !value.id) return 'id is not a string';
+  if (typeof value.name !== 'string' || !value.name) return 'name is not a string';
+  if (value.ownerId !== undefined && typeof value.ownerId !== 'string') return 'ownerId is not a string';
+  if (!Array.isArray(value.endpoints) || value.endpoints.length === 0) return 'endpoints is not a non-empty list';
+  for (const endpoint of value.endpoints) {
+    if (!isObject(endpoint)) return 'an endpoint is not an object';
+    const name = typeof endpoint.name === 'string' && endpoint.name ? endpoint.name : '(unnamed)';
+    if (typeof endpoint.name !== 'string' || !endpoint.name) return 'an endpoint has no name';
+    if (typeof endpoint.url !== 'string' || !endpoint.url) return `endpoints.${name}.url is not a string`;
+    if (endpoint.kind !== undefined && typeof endpoint.kind !== 'string') return `endpoints.${name}.kind is not a string`;
+    if (
+      endpoint.tags !== undefined &&
+      (!Array.isArray(endpoint.tags) || endpoint.tags.some((tag) => typeof tag !== 'string'))
+    ) {
+      return `endpoints.${name}.tags is not a list of strings`;
+    }
+  }
   return null;
 }
 
-/** A readable stored record that belongs to another tool, not to an app: no target object, or a backend plane. */
-function isForeignContextRecord(stored: StoredContext): boolean {
-  const targets = stored.targets;
-  if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return true;
-  return BACKEND_TARGET_NAMES.some((name) => Object.prototype.hasOwnProperty.call(targets, name));
-}
+const storedApps = (stored: StoredContext): unknown[] => (Array.isArray(stored.apps) ? stored.apps : []);
 
-function storedError(value: unknown): string | null {
-  const invalid = validateContext(value);
-  if (invalid) return invalid;
-  return targetShapeError((value as { targets?: unknown }).targets);
-}
-
-/**
- * An endpoint store over appstash's contexts. The stored record keeps appstash's own fields; `load` maps it to the
- * endpoints-file shape, replacing the context name with the environment and adding the database name as metadata.
- */
-export function appstashEndpointStore(store: AppstashContextStore, options: AppstashEndpointStoreOptions = {}): HostEndpointStore {
-  const location = (name: string) => options.contextPath?.(name) ?? `contexts/${name}.json`;
+/** The registry over appstash's contexts: the apps of a network live in that network's context file. */
+export function appstashEndpointStore(
+  store: AppstashContextStore,
+  options: AppstashEndpointStoreOptions = {},
+): HostEndpointStore {
+  const location = (network: string) => options.contextPath?.(network) ?? `contexts/${network}.json`;
   return {
-    save(context) {
-      const databaseName = context.metadata.databaseName;
-      const name = appContextName(databaseName, context.name);
-      const invalid = storedError(context);
-      if (invalid) throw new InvalidAppContextError(location(name), invalid);
-      let stored: StoredContext | null = null;
+    upsertApp(network, app) {
+      const invalid = appShapeError(app);
+      if (invalid) throw new InvalidAppContextError(location(network), invalid);
       try {
-        stored = store.loadContext(name);
-      } catch {
-        // A corrupt file under the reserved name is unusable; replace it.
-        stored = null;
-      }
-      if (stored && isForeignContextRecord(stored)) {
-        throw new Error(`A context named "${name}" is stored already and is not an app context, so it was not overwritten.`);
-      }
-      store.createContext(name, { endpoint: context.endpoint, targets: context.targets as Record<string, EndpointTarget> as Record<string, { endpoint: string }> });
-    },
-    load(databaseName, environment) {
-      const name = appContextName(databaseName, environment);
-      const where = location(name);
-      let stored: StoredContext | null;
-      try {
-        stored = store.loadContext(name);
+        store.upsertContextApp(network, app);
       } catch (err) {
-        throw new InvalidAppContextError(where, err instanceof Error ? err.message : String(err));
+        throw new Error(
+          `The app ${app.name} was not stored in ${location(network)}: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
-      if (!stored) return null;
-      const invalid = storedError(stored);
-      if (invalid) throw new InvalidAppContextError(where, invalid);
-      const targets = stored.targets as EndpointTargets;
-      return {
-        context: {
-          name: environment,
-          endpoint: stored.endpoint as string,
-          targets,
-          metadata: { databaseName },
-        },
-        location: where,
-      };
     },
-    environments(databaseName) {
-      const prefix = `${APP_CONTEXT_PREFIX}${databaseName.toLowerCase()}.`;
-      return store.listContexts()
-        .map((context) => context.name)
-        .filter((name): name is string => typeof name === 'string' && name.startsWith(prefix))
-        .map((name) => name.slice(prefix.length))
-        .sort();
+    removeApp(network, id) {
+      store.removeContextApp(network, id);
+    },
+    getApp(network, query) {
+      const stored = store.loadContext(network);
+      if (!stored) return null;
+      const apps = storedApps(stored);
+      const entry =
+        query.id !== undefined
+          ? apps.find((app) => isObject(app) && app.id === query.id)
+          : query.name !== undefined
+            ? apps.find((app) => isObject(app) && app.name === query.name)
+            : undefined;
+      if (!entry) return null;
+      const invalid = appShapeError(entry);
+      if (invalid) throw new InvalidAppContextError(location(network), invalid);
+      return { app: entry as AppEntry, location: location(network) };
+    },
+    listApps(network) {
+      const stored = store.loadContext(network);
+      if (!stored) return [];
+      return storedApps(stored).filter((app): app is AppEntry => isObject(app) && typeof app.id === 'string') as AppEntry[];
     },
   };
 }

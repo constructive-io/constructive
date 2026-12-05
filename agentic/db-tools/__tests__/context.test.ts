@@ -20,6 +20,7 @@ import {
 } from '../src/context';
 import { probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
+import { appEntry, derivePlaneEndpoints } from '../src/run-codegen/endpoints';
 import { writeBinding } from './fake-backend';
 
 
@@ -486,67 +487,49 @@ describe('the app sign-in a record tool acts as', () => {
   });
 });
 
-describe('the shared app-context store as the data-plane source', () => {
-  it('resolves the data endpoint when the store has the context and the project file is absent', async () => {
+describe('the network registry as the data-plane source', () => {
+  const entry = (databaseName = 'myapp') =>
+    appEntry('d0000000-0000-4000-8000-000000000001', databaseName, 'u1', derivePlaneEndpoints('http://api.localhost:3000/graphql', databaseName));
+
+  it('resolves the data endpoint when the network has the app and the project file is absent', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
-    const endpoint = 'http://api-myapp.localhost:3000/graphql';
-    const context = {
-      name: 'local',
-      endpoint,
-      targets: {
-        app: { endpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
-        auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
-        admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
-        storage: { endpoint: 'http://storage-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:storage'] },
-      },
-      metadata: { databaseName: 'myapp' },
-    };
     configureHost({
       account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
-      endpointStore: () => ({ save: () => {}, load: () => ({ context, location: 'contexts/app_myapp.local.json' }), environments: () => ['local'] }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [entry()], getApp: () => ({ app: entry(), location: 'contexts/localnet.json' }) }),
     });
 
     const resolved = await resolveProjectContext(dir);
 
-    expect(resolved.context?.dataEndpoint).toBe(endpoint);
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
     expect(resolved.failure).toBeUndefined();
   });
 
-  it('uses the probed database name when the binding carries none', async () => {
+  it('reads the bound database by id when the binding carries no name', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
-    const endpoint = 'http://api-myapp.localhost:3000/graphql';
-    const context = {
-      name: 'local',
-      endpoint,
-      targets: {
-        app: { endpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
-        auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
-        admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
-        storage: { endpoint: 'http://storage-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:storage'] },
-      },
-      metadata: { databaseName: 'myapp' },
-    };
-    const load = jest.fn(() => ({ context, location: 'contexts/app_myapp.local.json' }));
+    const getApp = jest.fn(() => ({ app: entry(), location: 'contexts/localnet.json' }));
     configureHost({
       account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
-      endpointStore: () => ({ save: () => {}, load, environments: () => ['local'] }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [entry()], getApp }),
     });
 
     const resolved = await resolveProjectContext(dir);
 
-    expect(load).toHaveBeenCalledWith('myapp', 'local');
-    expect(resolved.context?.dataEndpoint).toBe(endpoint);
+    expect(getApp).toHaveBeenCalledWith('localnet', { id: 'd0000000-0000-4000-8000-000000000001' });
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
   });
 
-  it('asks to bind again when a bound database has no name and the probe gives none', async () => {
+  it('asks to bind again when the chosen network has no app for the bound database', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
     mockProbe.mockResolvedValue({ status: 'found', databaseId: 'd0000000-0000-4000-8000-000000000001', ownerId: 'u1', hash: 'h1' });
     configureHost({
       account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
-      endpointStore: () => ({ save: () => {}, load: () => null, environments: () => [] }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [], getApp: () => null }),
     });
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
@@ -554,7 +537,7 @@ describe('the shared app-context store as the data-plane source', () => {
     expect(resolved.context).toBeNull();
     expect(resolved.failure).toMatchObject({
       code: 'not-bound',
-      message: 'This directory is bound to a database without a name. Bind the database again.',
+      message: 'No app is stored for d0000000-0000-4000-8000-000000000001 in the localnet network context.',
     });
   });
 

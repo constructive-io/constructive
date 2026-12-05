@@ -10,7 +10,13 @@ import {
 import type { Result } from '../failure';
 import { readProjectFile } from '../project-file';
 import type { HostEndpointStore } from './endpoint-store';
-import { type EndpointContext, endpointsFile, writeEndpointContextAtomic } from './endpoints';
+import {
+  type AppEntry,
+  type EndpointContext,
+  endpointContextFromApp,
+  endpointsFile,
+  writeEndpointContextAtomic,
+} from './endpoints';
 
 export type EndpointRegistryRead = {
   environment: string;
@@ -102,21 +108,29 @@ export async function readEndpointRegistry(cwd: string, environment: string): Pr
 }
 
 /**
- * Read the app endpoints of the bound database: from the host's shared store when it has one, else from the
- * project's endpoints file. Both paths return the same registry shape; `file` names the store location or the file.
- * `fallbackDatabaseName` is the name the caller probed from the backend, for a binding that carries no name.
+ * Read the app endpoints of one app: from the network registry when the host has one, else from the project's
+ * endpoints file. Both paths return the same registry shape; `file` names the store location or the file.
+ * `app` picks the entry by name or id; without it, the bound database is read. `fallbackDatabaseName` is the name the
+ * caller probed from the backend, for a binding that carries no name.
  */
 export async function readAppEndpoints(
   cwd: string,
   environment: string,
   store?: HostEndpointStore,
-  fallbackDatabaseName?: string,
+  options: {
+    /** The network context (the active backend context's name) that holds the apps. */
+    network?: string;
+    /** The app to read, by name or id. Default: the database the project is bound to. */
+    app?: { id?: string; name?: string };
+    fallbackDatabaseName?: string;
+  } = {},
 ): Promise<Result<EndpointRegistryRead>> {
   const project = await readProjectFile(cwd);
   if (project.kind === 'failed') return { kind: 'failed', failure: project.failure };
-  const boundName = project.value?.database?.name ?? fallbackDatabaseName;
-  if (!boundName) {
-    const boundId = project.value?.database?.id;
+  const boundId = project.value?.database?.id;
+  const boundName = project.value?.database?.name ?? options.fallbackDatabaseName;
+  const query = options.app ?? (boundId ? { id: boundId } : boundName ? { name: boundName } : undefined);
+  if (!query) {
     return {
       kind: 'failed',
       failure: {
@@ -129,10 +143,10 @@ export async function readAppEndpoints(
     };
   }
 
-  if (store) {
-    let stored: ReturnType<HostEndpointStore['load']>;
+  if (store && options.network) {
+    let stored: ReturnType<HostEndpointStore['getApp']>;
     try {
-      stored = store.load(boundName, environment);
+      stored = store.getApp(options.network, query);
     } catch (err) {
       return {
         kind: 'failed',
@@ -148,14 +162,17 @@ export async function readAppEndpoints(
         kind: 'failed',
         failure: {
           code: 'not-bound',
-          message: `No app context is stored for ${boundName} in ${environment}.`,
+          message: options.app
+            ? `No app named ${options.app.name ?? options.app.id} is stored in the ${options.network} network context.`
+            : `No app is stored for ${boundName ?? query.id} in the ${options.network} network context.`,
           hint: endpointMissingHint,
         },
       };
     }
     try {
-      const registry = createEndpointRegistry<string>([], stored.context as RegistryEndpointContext<string>);
-      return { kind: 'ok', value: { environment, file: stored.location, context: stored.context, registry } };
+      const context = endpointContextFromApp(stored.app, environment);
+      const registry = createEndpointRegistry<string>([], context as RegistryEndpointContext<string>);
+      return { kind: 'ok', value: { environment, file: stored.location, context, registry } };
     } catch (err) {
       return {
         kind: 'failed',
@@ -184,10 +201,9 @@ export async function readAppEndpoints(
   return read;
 }
 
-/** Export one stored app context as the endpoints file of the project app. */
-export async function exportAppEndpoints(cwd: string, databaseName: string, environment: string, store: HostEndpointStore): Promise<string> {
-  const stored = store.load(databaseName, environment);
-  if (!stored) throw new Error(`No app context is stored for ${databaseName} in ${environment}.`);
-  await writeEndpointContextAtomic(path.join(cwd, 'packages', 'app'), stored.context, cwd);
+/** Export one app's endpoints as the endpoints file of the project app. */
+export async function exportAppEndpoints(cwd: string, app: AppEntry, environment: string): Promise<string> {
+  const context = endpointContextFromApp(app, environment);
+  await writeEndpointContextAtomic(path.join(cwd, 'packages', 'app'), context, cwd);
   return path.join('packages', 'app', endpointsFile(environment));
 }

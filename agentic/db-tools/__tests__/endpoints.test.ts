@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost } from '../src/host';
-import { derivePlaneEndpoints, endpointContext, endpointEnvironment, endpointsFile, writeEndpointContextAtomic } from '../src/run-codegen/endpoints';
+import { appEntry, derivePlaneEndpoints, endpointContext, endpointEnvironment, endpointsFile, writeEndpointContextAtomic } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
 import { DATABASE_ID, writeBinding } from './fake-backend';
 
@@ -260,53 +260,78 @@ describe('get_endpoints', () => {
     expect(result.details.endpoints).toHaveLength(4);
   });
 
-  it('serves the shared store before the project file', async () => {
-    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
-    const stored = JSON.parse(JSON.stringify(CONTEXT));
-    stored.endpoint = 'http://api-myapp.localhost:3999/graphql';
-    stored.targets.app.endpoint = stored.endpoint;
+  it('serves the app entry of the chosen network before the project file', async () => {
+    writeBinding(cwd, { database: { id: DATABASE_ID, name: 'myapp' } } as never);
+    const targets = derivePlaneEndpoints('http://api.localhost/graphql', 'myapp');
+    targets.app.endpoint = 'http://api-myapp.localhost:3999/graphql';
+    const entry = appEntry(DATABASE_ID, 'myapp', undefined, targets);
     configureHost({
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
+      endpointNetwork: () => 'localnet',
       endpointStore: () => ({
-        save: () => {},
-        load: () => ({ context: stored, location: 'contexts/app_myapp.local.json' }),
-        environments: () => ['local'],
+        upsertApp: () => {},
+        removeApp: () => {},
+        listApps: () => [entry],
+        getApp: () => ({ app: entry, location: 'contexts/localnet.json' }),
       }),
     });
 
     const result = await getEndpointsTool.execute({}, { cwd });
 
     expect(result.details.success).toBe(true);
-    expect(result.details.file).toBe('contexts/app_myapp.local.json');
-    expect(result.details.endpoints?.find((target) => target.name === 'app')?.endpoint).toBe(stored.endpoint);
+    expect(result.details.file).toBe('contexts/localnet.json');
+    expect(result.details.endpoints?.find((target) => target.name === 'app')?.endpoint).toBe(targets.app.endpoint);
   });
 
-  it('does not fall back to the project file when the shared store has no context', async () => {
-    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+  it('reads another app by name from the chosen network', async () => {
+    writeBinding(cwd, { database: { id: DATABASE_ID, name: 'myapp' } } as never);
+    const other = appEntry('d0000000-0000-4000-8000-000000000002', 'other', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'other'));
+    const getApp = jest.fn((_network: string, query: { id?: string; name?: string }) =>
+      query.name === 'other' ? { app: other, location: 'contexts/localnet.json' } : null,
+    );
     configureHost({
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
-      endpointStore: () => ({ save: () => {}, load: () => null, environments: () => [] }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [other], getApp }),
+    });
+
+    const result = await getEndpointsTool.execute({ app: 'other' }, { cwd });
+
+    expect(result.details.success).toBe(true);
+    expect(result.details.endpoints?.find((target) => target.name === 'app')?.endpoint).toBe('http://api-other.localhost/graphql');
+    expect(getApp).toHaveBeenCalledWith('localnet', { name: 'other' });
+  });
+
+  it('does not fall back to the project file when the chosen network has no app', async () => {
+    writeBinding(cwd, { database: { id: DATABASE_ID, name: 'myapp' } } as never);
+    configureHost({
+      account: () => null,
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [], getApp: () => null }),
     });
 
     const result = await getEndpointsTool.execute({}, { cwd });
 
     expect(result.details.success).toBe(false);
-    expect(result.failure).toMatchObject({ code: 'not-bound', message: 'No app context is stored for myapp in local.' });
+    expect(result.failure).toMatchObject({ code: 'not-bound', message: 'No app is stored for myapp in the localnet network context.' });
   });
 
-  it('adds the rebind hint when the stored app context is invalid', async () => {
-    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+  it('adds the rebind hint when the stored app entry is invalid', async () => {
+    writeBinding(cwd, { database: { id: DATABASE_ID, name: 'myapp' } } as never);
     configureHost({
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
+      endpointNetwork: () => 'localnet',
       endpointStore: () => ({
-        save: () => {},
-        load: () => {
-          throw new Error('The app context contexts/app_myapp.local.json is not valid: targets has no auth target.');
+        upsertApp: () => {},
+        removeApp: () => {},
+        listApps: () => [],
+        getApp: () => {
+          throw new Error('The app entry in contexts/localnet.json is not valid: endpoints is not a non-empty list.');
         },
-        environments: () => [],
       }),
     });
 
@@ -315,27 +340,32 @@ describe('get_endpoints', () => {
     expect(result.details.success).toBe(false);
     expect(result.failure).toMatchObject({
       code: 'failed',
-      message: 'The app context contexts/app_myapp.local.json is not valid: targets has no auth target.',
+      message: 'The app entry in contexts/localnet.json is not valid: endpoints is not a non-empty list.',
       hint: 'Call provision_database to bind the database again.',
     });
   });
 
-  it('asks to bind again when the binding has no database name, without using the file name', async () => {
-    writeBinding(cwd, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
-    const load = jest.fn((): null => null);
+  it('reads the bound database by id when the binding carries no name', async () => {
+    writeBinding(cwd, { database: { id: DATABASE_ID } } as never);
+    const entry = appEntry(DATABASE_ID, 'myapp', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+    const getApp = jest.fn(() => ({ app: entry, location: 'contexts/localnet.json' }));
     configureHost({
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
-      endpointStore: () => ({ save: () => {}, load, environments: () => [] }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [entry], getApp }),
     });
 
     const result = await getEndpointsTool.execute({}, { cwd });
 
+    expect(result.details.success).toBe(true);
+    expect(getApp).toHaveBeenCalledWith('localnet', { id: DATABASE_ID });
+  });
+
+  it('refuses to read another app without the shared store', async () => {
+    const result = await getEndpointsTool.execute({ app: 'other' }, { cwd });
+
     expect(result.details.success).toBe(false);
-    expect(result.failure).toMatchObject({
-      code: 'not-bound',
-      message: 'This directory is bound to a database without a name. Bind the database again.',
-    });
-    expect(load).not.toHaveBeenCalled();
+    expect(result.failure?.message).toContain('needs the shared store');
   });
 });

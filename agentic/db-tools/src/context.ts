@@ -284,14 +284,19 @@ export async function resolveProjectContext(
   if (typeof input === 'string') {
     const environment = endpointEnvironment(controlApiEndpoint, backend?.environment);
     let endpointStore: HostEndpointStore | undefined;
+    let endpointNetwork: string | null | undefined;
     try {
       endpointStore = host.endpointStore?.();
+      endpointNetwork = host.endpointNetwork?.();
     } catch (err) {
       return unresolved('failed', {
         message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
       });
     }
-    const endpoints = await readAppEndpoints(input, environment, endpointStore, databaseName);
+    const endpoints = await readAppEndpoints(input, environment, endpointStore, {
+      ...(endpointNetwork ? { network: endpointNetwork } : {}),
+      ...(databaseName ? { fallbackDatabaseName: databaseName } : {}),
+    });
     if (endpoints.kind === 'failed') {
       if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
     } else {

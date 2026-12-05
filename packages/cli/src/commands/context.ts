@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type ReadCommand } from '@agentic-kit/command';
-import { appContextName, appstashEndpointStore, endpointsFile, exportAppEndpoints, InvalidAppContextError } from '@agentic-kit/db-tools';
+import { appstashEndpointStore, endpointEnvironment, endpointsFile, exportAppEndpoints, InvalidAppContextError } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   addBackend,
@@ -10,6 +10,7 @@ import {
   type ConfigStore,
   ContextInUseError,
   ContextNameError,
+  currentContextName,
   EndpointError,
   type KeyRevocation,
   listAgents,
@@ -328,25 +329,25 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
 
 
 const ContextExportInput = z.object({
-  env: z.string().optional().describe('Environment to export (default: the only one stored for the bound database)')
+  env: z.string().optional().describe('Name of the endpoints file to write (default: the environment of the chosen network)')
 });
 
 type ContextExportData = { environment: string; context: string; file: string };
 
-function endpointStoreFor(store: ConfigStore, env: NodeJS.ProcessEnv) {
+export function endpointStoreFor(store: ConfigStore, env: NodeJS.ProcessEnv) {
   const config = stashDirectories(env).find((directory) => path.basename(directory) === 'config');
   return appstashEndpointStore(store, {
     contextPath: (name) => path.join(config, 'contexts', `${name}.json`)
   });
 }
 
-/** Export the stored app context of the bound database as the endpoints file the app builds from. No session or backend request is needed. */
+/** Export the bound database's app entry from the chosen network as the endpoints file the app builds from. No session or backend request is needed. */
 const contextExport: ImmediateCommand<typeof ContextExportInput, ContextExportData> = {
   name: 'context export',
-  summary: 'Export the app context of this directory',
+  summary: 'Export the app of this directory',
   description:
-    'Writes packages/app/.constructive/endpoints/<env>.json again from the app context stored in the shared Constructive stash. ' +
-    'It reads no session and asks nothing of the backend. --env picks the environment; without it, the bound database must have exactly one stored app context.',
+    'Writes packages/app/.constructive/endpoints/<env>.json again from the app entry in the chosen network context of the shared Constructive stash. ' +
+    'It reads no session and asks nothing of the backend. --env names the file; without it, the file is named for the environment of the network.',
   effect: 'write',
   immediate: true,
   input: ContextExportInput,
@@ -355,55 +356,60 @@ const contextExport: ImmediateCommand<typeof ContextExportInput, ContextExportDa
     personOnly(ctx, 'context export');
     const store = openCliStore(ctx.env);
     const endpointStore = endpointStoreFor(store, ctx.env);
+    const network = currentContextName(store);
+    if (!network) {
+      throw new CliError<CliCode>({
+        code: 'not-found',
+        message: 'No backend context is chosen, so there is no network to export the app from.',
+        hint: `Choose one with "${CLI_NAME} context use <name>", or add it with "${CLI_NAME} context add".`,
+        next: [ctx.next(['context', 'list'], 'List the contexts')]
+      });
+    }
     const database = await readBoundDatabase(ctx);
-    const stored = endpointStore.environments(database.name);
+    let stored: ReturnType<typeof endpointStore.getApp>;
+    try {
+      stored = endpointStore.getApp(network, { id: database.id }) ?? endpointStore.getApp(network, { name: database.name });
+    } catch (error) {
+      if (error instanceof InvalidAppContextError) throw new CliError<CliCode>({ code: 'failed', message: error.message });
+      throw new CliError<CliCode>({ code: 'failed', message: `Could not read the ${network} network context: ${(error as Error).message}` });
+    }
     const none = () => new CliError<CliCode>({
       code: 'not-bound',
-      message: `No app context is stored for ${database.name}.`,
+      message: `No app is stored for ${database.name} in the ${network} network context.`,
       hint: `Bind the directory again with "${CLI_NAME} db use ${database.name}".`
     });
+    if (!stored) throw none();
 
-    let environment = input.env?.toLowerCase();
-    if (environment !== undefined) {
-      if (!stored.includes(environment)) {
-        throw new CliError<CliCode>({
-          code: 'not-found',
-          message: `No app context is stored for ${database.name} in ${environment}. Stored: ${stored.length ? stored.join(', ') : '(none)'}.`,
-          exitCode: ExitCode.usage,
-          details: { flag: '--env', environments: stored }
-        });
-      }
+    let environment: string;
+    if (input.env !== undefined) {
+      environment = input.env.toLowerCase();
     } else {
-      if (!stored.length) throw none();
-      if (stored.length !== 1) {
+      const endpoint = store.loadContext(network)?.endpoint ?? stored.app.endpoints.find((entry) => entry.name === 'app')?.url ?? '';
+      try {
+        environment = endpointEnvironment(endpoint);
+      } catch (error) {
         throw new CliError<CliCode>({
           code: 'invalid-input',
-          message: `Pass --env with one of: ${stored.join(', ')}.`,
+          message: `The ${network} network has no usable api endpoint, so the endpoints file has no environment name: ${(error as Error).message}`,
+          hint: 'Pass --env with the name of the file to write.',
           exitCode: ExitCode.usage,
-          details: { flag: '--env', environments: stored }
+          details: { flag: '--env' }
         });
       }
-      environment = stored[0];
     }
 
-    let context: string;
-    try {
-      context = appContextName(database.name, environment);
-    } catch (error) {
-      throw new CliError<CliCode>({ code: 'invalid-input', message: (error as Error).message, exitCode: ExitCode.usage, details: { flag: '--env' } });
-    }
     const relative = path.join('packages', 'app', endpointsFile(environment));
     checkWrites(ctx.cwd, [path.join(ctx.cwd, relative)]);
     let file: string;
     try {
-      file = await exportAppEndpoints(ctx.cwd, database.name, environment, endpointStore);
+      file = await exportAppEndpoints(ctx.cwd, stored.app, environment);
     } catch (error) {
       if (error instanceof InvalidAppContextError) throw new CliError<CliCode>({ code: 'failed', message: error.message });
       throw new CliError<CliCode>({ code: 'failed', message: `Could not write ${relative}: ${(error as Error).message}` });
     }
     return {
-      data: { environment, context, file },
-      text: `Wrote ${file} from the app context ${context}.`
+      data: { environment, context: network, file },
+      text: `Wrote ${file} from the app ${stored.app.name} in the ${network} network context.`
     };
   }
 };

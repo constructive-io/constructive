@@ -1,7 +1,7 @@
-import { deriveSubdomainEndpoint, isAppContextName } from '@agentic-kit/db-tools';
+import { deriveSubdomainEndpoint } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
 
-import { checkBackendName, checkStoredBackendName, ContextNameError, currentContextName, isLegacyBackendContext, loadSession } from './account-store';
+import { checkBackendName, checkStoredBackendName, ContextNameError, currentContextName, loadSession } from './account-store';
 import { listAgentNames } from './agent-store';
 
 /** Every Constructive plane a binary talks to, one GraphQL endpoint each, as text: what a record on disk holds. */
@@ -206,8 +206,6 @@ export function listBackends(store: ConfigStore): BackendContext[] {
   const current = store.loadSettings().currentContext;
   return store.listContexts().flatMap((ctx): BackendContext[] => {
     const name = String(ctx.name);
-    // An app context is not a backend; an `app_` record stored before the prefix was reserved still is one.
-    if (isAppContextName(name) && !isLegacyBackendContext(store, name)) return [];
     try {
       checkStoredBackendName(store, name);
     } catch (err) {

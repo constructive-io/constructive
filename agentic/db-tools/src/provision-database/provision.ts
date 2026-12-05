@@ -34,6 +34,7 @@ import {
 } from '../project-file';
 import { exportAppEndpoints } from '../run-codegen/endpoint-file';
 import {
+  appEntry,
   derivePlaneEndpoints,
   endpointContext,
   writeEndpointContextAtomic,
@@ -473,7 +474,7 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
       );
     }
   }
-  const endpointsProblem = await writeEndpointsFileForBinding(r, databaseName);
+  const endpointsProblem = await writeEndpointsFileForBinding(r, databaseName, bound);
   if (endpointsProblem) return endpointsFileFailure(databaseName, bound, endpointsProblem, { skipped: true });
 
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
@@ -919,21 +920,22 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
 }
 
 /**
- * Store the app context of the database being bound and export the app's endpoints file from it. The target map is
- * derived locally from the control api endpoint, with no request — the app is decoupled from the backend. Returns why
- * the context or its export could not be written, or null when both are in place.
+ * Store the app's endpoints in the active network context and export the app's endpoints file from it. The target map
+ * is derived locally from the control api endpoint, with no request — the app is decoupled from the backend. Returns
+ * why the entry or its export could not be written, or null when both are in place.
  */
-async function writeEndpointsFileForBinding(r: Run, databaseName: string): Promise<string | null> {
+async function writeEndpointsFileForBinding(r: Run, databaseName: string, databaseId: string): Promise<string | null> {
   try {
     const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
     const environment = backendEnvironment(r.host, r.apiEndpoint);
-    const context = endpointContext(environment, databaseName, targets);
     const store = r.host.endpointStore?.();
-    if (store) {
-      store.save(context);
-      await exportAppEndpoints(r.cwd, databaseName, environment, store);
+    const network = r.host.endpointNetwork?.();
+    if (store && network) {
+      const app = appEntry(databaseId, databaseName, r.ownerId, targets);
+      store.upsertApp(network, app);
+      await exportAppEndpoints(r.cwd, app, environment);
     } else {
-      await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), context, r.cwd);
+      await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), endpointContext(environment, databaseName, targets), r.cwd);
     }
     return null;
   } catch (err) {
@@ -1048,7 +1050,21 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     );
   }
 
-  const endpointsProblem = await writeEndpointsFileForBinding(r, r.name);
+  // The replaced database is no longer this project's app, so its entry leaves the network registry. A stale entry is
+  // harmless, so this never fails the binding.
+  if (bind.replaced) {
+    const store = r.host.endpointStore?.();
+    const network = r.host.endpointNetwork?.();
+    if (store && network) {
+      try {
+        store.removeApp(network, bind.replaced);
+      } catch {
+        // the old database keeps its data; only its registry entry is best-effort
+      }
+    }
+  }
+
+  const endpointsProblem = await writeEndpointsFileForBinding(r, r.name, databaseId);
   if (endpointsProblem) {
     return endpointsFileFailure(r.name, databaseId, endpointsProblem, {
       ...(bind.replaced ? { replaced: bind.replaced } : {}),

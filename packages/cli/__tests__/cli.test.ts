@@ -150,8 +150,7 @@ describe('context names and the steps built from them', () => {
 
     const appContext = await run(['status', '--context', 'app_x.local']);
     expect(appContext.code).toBe(2);
-    expect(appContext.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--context' } });
-    expect(appContext.json.error.message).toContain('starts with "app_", which is kept for app contexts');
+    expect(appContext.json.error).toMatchObject({ code: 'unknown-context' });
   });
 
   /** Every file under the stash with its content, to show that a refused command changed nothing. */
@@ -730,7 +729,7 @@ describe('login', () => {
     }
   });
 
-  it('signs out of a backend stored before app_ was reserved, and revokes its key', async () => {
+  it('signs out of a context named app_team, and revokes its key', async () => {
     const auth = await fakeAuth(signedIn);
     try {
       const store = openStore(stash);

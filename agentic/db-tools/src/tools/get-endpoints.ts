@@ -8,6 +8,7 @@ import { endpointEnvironment } from '../run-codegen/endpoints';
 
 const GetEndpointsZod = strictObject('the input', {
   env: z.string().optional().describe('Environment name (default: the environment of the host backend)'),
+  app: z.string().optional().describe('App name or database id to read (default: the database this directory is bound to)'),
   name: z.string().optional().describe('Target name to match exactly'),
   kind: z.string().optional().describe('Endpoint kind to match exactly'),
   tags: z.array(z.string()).optional().describe('Tags that must all match; a key without a value matches any value'),
@@ -37,8 +38,8 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
   name: 'get_endpoints',
   label: 'Get endpoints',
   description:
-    'Read the app context of the bound database for one environment (from the shared store, or the project\'s endpoints file on a host without one) and filter its tagged endpoint targets by name, kind or tag. Read-only; linking the database writes it, and it holds no credentials.',
-  promptSnippet: "get_endpoints: read and filter the endpoint targets of the app's app context. Read-only.",
+    'Read the app endpoints of one app for one environment (from the network context in the shared store, or the project\'s endpoints file on a host without one) and filter its tagged endpoints by name, kind or tag. Defaults to the database this directory is bound to; `app` reads another app by name or database id. Read-only; linking the database writes it, and it holds no credentials.',
+  promptSnippet: "get_endpoints: read and filter the endpoint targets of an app's entry. Read-only.",
   parameters: GetEndpointsZod,
   effect: 'read',
   async execute(params: Params, ctx) {
@@ -57,12 +58,34 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
     }
 
     let store;
+    let network: string | null | undefined;
     try {
       store = getHost().endpointStore?.();
+      network = getHost().endpointNetwork?.();
     } catch (err) {
       return failure({ code: 'failed', message: `Could not open the app context store: ${err instanceof Error ? err.message : String(err)}` });
     }
-    const read = await readAppEndpoints(ctx.cwd, environment, store);
+
+    let app: { id?: string; name?: string } | undefined;
+    if (params.app !== undefined) {
+      if (!store || !network) {
+        return failure({
+          code: 'failed',
+          message: `Reading the app ${params.app} needs the shared store, and this host has none. Read the bound database instead, or bind a backend context.`,
+        });
+      }
+      app = { id: params.app };
+      try {
+        if (!store.getApp(network, app)) app = { name: params.app };
+      } catch {
+        app = { name: params.app };
+      }
+    }
+
+    const read = await readAppEndpoints(ctx.cwd, environment, store, {
+      ...(network ? { network } : {}),
+      ...(app ? { app } : {}),
+    });
     if (read.kind === 'failed') return failure(read.failure);
     const endpoints = read.value.registry
       .filter({ ...(params.name !== undefined ? { name: params.name } : {}), ...(params.kind !== undefined ? { kind: params.kind } : {}), ...(params.tags ? { tags: params.tags } : {}), ...(params.anyTags ? { anyTags: params.anyTags } : {}) })

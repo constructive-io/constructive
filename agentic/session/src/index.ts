@@ -5,7 +5,6 @@ export {
   checkStoredBackendName,
   ContextNameError,
   currentContextName,
-  isLegacyBackendContext,
   openStore,
   saveSession,
   STASH_DIR_ENV,

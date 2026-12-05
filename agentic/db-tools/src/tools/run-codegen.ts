@@ -157,7 +157,7 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
     };
   }
   const environment = backendEnvironment(getHost(), ready.value.controlApiEndpoint);
-  const endpoints = await readAppEndpoints(cwd, environment, undefined, ready.value.databaseName);
+  const endpoints = await readAppEndpoints(cwd, environment, undefined, { fallbackDatabaseName: ready.value.databaseName });
   if (endpoints.kind === 'failed') return endpoints;
   return { kind: 'ok', value: { context: ready.value, app, preparesApp, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
 }

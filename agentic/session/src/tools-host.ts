@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { appstashEndpointStore, type ToolsHost } from '@agentic-kit/db-tools';
 
-import { openStore, stashBaseDir, storeDirs } from './account-store';
+import { currentContextName, openStore, stashBaseDir, storeDirs } from './account-store';
 import { agentSession } from './agent';
 import { loadAppSession } from './app-session';
 import { type ConstructiveEnv, getConstructiveEnv } from './env';
@@ -79,6 +79,10 @@ export function sessionToolsHost({
       return appstashEndpointStore(store, {
         contextPath: (name) => path.join(storeDirs(store).config, 'contexts', `${name}.json`),
       });
+    },
+    endpointNetwork() {
+      const stash = env ?? getConstructiveEnv();
+      return context ?? currentContextName(openStore(stashBaseDir(stash))) ?? undefined;
     },
     async previewToken({ databaseId }) {
       const stash = env ?? getConstructiveEnv();
