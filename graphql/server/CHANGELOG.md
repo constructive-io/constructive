@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.39.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.2...@constructive-io/graphql-server@5.39.0) (2026-12-05)
+
+### Features
+
+- **server:** webauthnStepUpBegin/Finish mark the session MFA-verified after a passkey tap ([#2145](https://github.com/constructive-io/constructive/issues/2145)) ([f5e50ae](https://github.com/constructive-io/constructive/commit/f5e50ae2a1818b90cdebdd8541dc8b02659e67ed))
+
 ## [5.38.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.1...@constructive-io/graphql-server@5.38.2) (2026-12-05)
 
 ### Bug Fixes

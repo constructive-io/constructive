@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.47.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.46.2...graphql-server-test@3.47.0) (2026-12-05)
+
+### Features
+
+- **server:** webauthnStepUpBegin/Finish mark the session MFA-verified after a passkey tap ([#2145](https://github.com/constructive-io/constructive/issues/2145)) ([f5e50ae](https://github.com/constructive-io/constructive/commit/f5e50ae2a1818b90cdebdd8541dc8b02659e67ed))
+
 ## [3.46.2](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.46.1...graphql-server-test@3.46.2) (2026-12-05)
 
 **Note:** Version bump only for package graphql-server-test
