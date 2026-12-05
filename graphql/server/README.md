@@ -63,6 +63,12 @@ it: standing and routing settings are read through static, login-only
 `SECURITY DEFINER` readers in `function_resolution`. Requests switch to
 `authenticated` or `anonymous`, so PostgreSQL enforces their RLS policies.
 
+The server checks that login the first time it resolves an API. If the login
+is a superuser, has `BYPASSRLS`, or can `SET ROLE` into a role that does, a
+production server (`NODE_ENV=production`) refuses every API with HTTP 500 and
+logs `SERVER_LOGIN_FORBIDDEN`; other environments log a warning once, since
+local development often connects as a superuser.
+
 Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostGraphile into a single GraphQL endpoint. It serves `/graphql` and `/graphiql`, injects per-request `pgSettings`, and flushes cached schemas on demand or via database notifications. When meta API is enabled, it resolves API config (schemas, roles, modules) from the meta schema using the request host and enforces `api.isPublic`, with optional header overrides in private mode; when meta API is disabled, it serves the fixed schemas and roles from `api.exposedSchemas`, `api.anonRole`, and `api.roleName`.
 
 ## Key Features

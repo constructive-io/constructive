@@ -16,7 +16,7 @@ import errorPage50x from '../errors/50x';
 import errorPage404Message from '../errors/404-message';
 import { isDatabaseUnavailableError } from '../errors/database-availability';
 import { ApiConfigResult, ApiError, ApiOptions, ApiStructure, AuthSettings, DatabaseSettings, PubkeyChallengeSettings, RlsModule, WebauthnSettings } from '../types';
-import { validateApiRoles } from './api-roles';
+import { validateApiRoles, validateServerLogin } from './api-roles';
 import { generationOf } from './cache-generation';
 import { requireApiRole, resolveRouteAcrossPlanes, routeToApiStructure, servedDatabasePool } from './routing';
 
@@ -476,6 +476,7 @@ const resolveApiConfig = async (
   if (result && !isApiError(result)) {
     assertDatabaseId(result);
     try {
+      await validateServerLogin(result.tenantPool);
       await validateApiRoles(result.tenantPool, result);
     } catch (error) {
       if (generationOf(cacheKey) === startedUnder) throw error;
@@ -539,8 +540,8 @@ export const createApiMiddleware = (opts: ApiOptions) => {
         return;
       }
 
-      if (err.code === 'API_ROLE_FORBIDDEN') {
-        log.error('[api-middleware] API_ROLE_FORBIDDEN:', err.message);
+      if (err.code === 'API_ROLE_FORBIDDEN' || err.code === 'SERVER_LOGIN_FORBIDDEN') {
+        log.error(`[api-middleware] ${err.code}:`, err.message);
         res.status(500).send(errorPage50x);
         return;
       }
