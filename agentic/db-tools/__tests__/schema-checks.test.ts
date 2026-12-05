@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools, constructiveGateDeps } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile, testEndpointHost } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
 
 // The project has one table, "tasks", with the field "title", and a template
@@ -75,6 +75,7 @@ beforeEach(async () => {
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost({
+    ...testEndpointHost(),
     account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
     backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),

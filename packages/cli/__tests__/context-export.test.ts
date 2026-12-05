@@ -14,6 +14,7 @@ let project: string;
 let savedEnv: NodeJS.ProcessEnv;
 
 const DATABASE_ID = 'd0000000-0000-4000-8000-000000000001';
+const API = 'http://api.localhost:3000/graphql';
 
 beforeEach(() => {
   savedEnv = { ...process.env };
@@ -55,7 +56,7 @@ async function run(argv: string[]) {
   return { code, out, err: stderr.text(), json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }
 
-function writeNetwork(name = 'localnet', endpoint = 'http://api.localhost:3000/graphql') {
+function writeNetwork(name = 'localnet', endpoint = API) {
   const store = openStore(stash);
   store.createContext(name, {
     endpoint,
@@ -72,12 +73,12 @@ function writeNetwork(name = 'localnet', endpoint = 'http://api.localhost:3000/g
 }
 
 function writeApp(store: ReturnType<typeof openStore>, network = 'localnet', databaseName = 'shop', id = DATABASE_ID) {
-  const app = appEntry(id, databaseName, 'u1', derivePlaneEndpoints('http://api.localhost:3000/graphql', databaseName));
+  const app = appEntry(id, databaseName, 'u1', derivePlaneEndpoints(API, databaseName));
   store.upsertContextApp(network, app);
   return app;
 }
 
-const exportedPath = (environment = 'local') => path.join(project, 'packages', 'app', '.constructive', 'endpoints', `${environment}.json`);
+const outPath = () => path.join(project, 'packages', 'app', '.next', 'cache', 'constructive', 'endpoints.json');
 
 describe('context export', () => {
   it('exports the bound database app of the chosen network with no session', async () => {
@@ -86,35 +87,47 @@ describe('context export', () => {
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(0);
-    expect(result.json.data).toEqual({ environment: 'local', context: 'localnet', file: 'packages/app/.constructive/endpoints/local.json' });
-    const exported = JSON.parse(fs.readFileSync(exportedPath(), 'utf8'));
-    expect(exported).toMatchObject({
-      name: 'local',
-      endpoint: 'http://api-shop.localhost:3000/graphql',
-      metadata: { databaseName: 'shop' }
-    });
-    expect(exported.targets.app.endpoint).toBe('http://api-shop.localhost:3000/graphql');
-    expect(exported).not.toHaveProperty('createdAt');
-    expect(exported).not.toHaveProperty('updatedAt');
+    expect(result.json.data).toMatchObject({ network: 'localnet', database: 'shop', context: { name: 'localnet', metadata: { databaseName: 'shop' } } });
+    expect(result.json.data.context.targets.app.endpoint).toBe('http://api-shop.localhost:3000/graphql');
+    expect(result.json.data.context).not.toHaveProperty('createdAt');
+    expect(result.json.data.context).not.toHaveProperty('updatedAt');
   });
 
-  it('names the file after --env, and the app entry still comes from the chosen network', async () => {
-    writeApp(writeNetwork());
-
-    const result = await run(['context', 'export', '--env', 'QA']);
-
-    expect(result.code).toBe(0);
-    expect(result.json.data).toEqual({ environment: 'qa', context: 'localnet', file: 'packages/app/.constructive/endpoints/qa.json' });
-    expect(JSON.parse(fs.readFileSync(exportedPath('qa'), 'utf8')).name).toBe('qa');
-  });
-
-  it('names the environment of the network in the file by default', async () => {
-    writeApp(writeNetwork('devnet', 'https://api.launchql.dev/graphql'), 'devnet');
+  it('reads the context of the bound backend over the chosen one', async () => {
+    const store = writeNetwork('localnet', API);
+    writeNetwork('devnet', 'https://api.launchql.dev/graphql');
+    writeApp(store, 'localnet');
+    writeBinding(project, { backend: API, database: { id: DATABASE_ID, name: 'shop' } });
 
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(0);
-    expect(result.json.data).toMatchObject({ environment: 'prod', context: 'devnet' });
+    expect(result.json.data).toMatchObject({ network: 'localnet', database: 'shop' });
+  });
+
+  it('reads --network instead of the chosen context', async () => {
+    const store = writeNetwork();
+    writeNetwork('devnet', 'https://api.launchql.dev/graphql');
+    writeApp(store, 'localnet');
+    writeApp(store, 'devnet');
+
+    const result = await run(['context', 'export', '--network', 'devnet']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data).toMatchObject({ network: 'devnet', database: 'shop', context: { name: 'devnet' } });
+  });
+
+  it('writes --out and reports the path it wrote', async () => {
+    writeApp(writeNetwork());
+
+    const result = await run(['context', 'export', '--out', 'packages/app/.next/cache/constructive/endpoints.json']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data.out).toBe('packages/app/.next/cache/constructive/endpoints.json');
+    expect(JSON.parse(fs.readFileSync(outPath(), 'utf8'))).toMatchObject({
+      name: 'localnet',
+      endpoint: 'http://api-shop.localhost:3000/graphql'
+    });
   });
 
   it('asks to choose a context when none is chosen', async () => {
@@ -126,6 +139,15 @@ describe('context export', () => {
 
     expect(result.code).toBe(1);
     expect(result.json.error.message).toBe('No backend context is chosen, so there is no network to export the app from.');
+  });
+
+  it('says no network context is stored for --network', async () => {
+    writeApp(writeNetwork());
+
+    const result = await run(['context', 'export', '--network', 'missing']);
+
+    expect(result.code).toBe(1);
+    expect(result.json.error.message).toBe('No network context named missing is stored.');
   });
 
   it('says no app is stored for a bound database with none', async () => {
@@ -155,7 +177,7 @@ describe('context export', () => {
     fs.mkdirSync(path.join(project, 'packages'), { recursive: true });
     fs.symlinkSync(outside, path.join(project, 'packages', 'app'));
 
-    const result = await run(['context', 'export']);
+    const result = await run(['context', 'export', '--out', 'packages/app/.next/cache/constructive/endpoints.json']);
 
     expect(result.code).toBe(1);
     expect(result.json.error.code).toBe('unsafe-path');

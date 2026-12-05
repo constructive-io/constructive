@@ -18,7 +18,7 @@ import { prewarmAppWorkspace, run, type RunCommand } from '../app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../db-probe';
 import { failureText, noBackendFailure, type Result, suggest } from '../failure';
 import { answersSignedOut, thrownText } from '../graphql-http';
-import { backendEnvironment, getHost, type ProjectBinding, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
+import { getHost, type ProjectBinding, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
 import {
   abandonedTickets,
   archivePendingTicket,
@@ -32,13 +32,7 @@ import {
   recordPendingTicket,
   updateProjectFile,
 } from '../project-file';
-import { exportAppEndpoints } from '../run-codegen/endpoint-file';
-import {
-  appEntry,
-  derivePlaneEndpoints,
-  endpointContext,
-  writeEndpointContextAtomic,
-} from '../run-codegen/endpoints';
+import { appEntry, derivePlaneEndpoints } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
 import { loadProvisionManifest } from './manifest';
 import { selectProvisionRequest } from './preset-match';
@@ -462,20 +456,20 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
       await updateProjectFile(r.cwd, (current) => ({ ...current, backend: r.apiEndpoint, database: { id: bound, name: databaseName, ownerId } }));
       note = ` Refreshed the binding in ${PROJECT_FILE}.`;
     } catch (err) {
-      // The binding still names the old database, so an endpoints file written under the probed name would be refused
+      // The binding still names the old database, so an app context stored under the probed name would be refused
       // by every reader as belonging to another database. Fail instead, and leave the stale binding for a later run.
       return refuse(
         'failed',
         {
-          message: `The database this project is bound to (ID ${bound}) was found on this backend as "${databaseName}", but its binding in ${PROJECT_FILE} could not be refreshed: ${thrownText(err)}. Its app context was not exported.`,
+          message: `The database this project is bound to (ID ${bound}) was found on this backend as "${databaseName}", but its binding in ${PROJECT_FILE} could not be refreshed: ${thrownText(err)}. Its app context was not stored.`,
           hint: 'Fix the binding file or the link it is written through, then call again to refresh it.',
         },
         { databaseId: bound, databaseName, ownerId, skipped: true },
       );
     }
   }
-  const endpointsProblem = await writeEndpointsFileForBinding(r, databaseName, bound);
-  if (endpointsProblem) return endpointsFileFailure(databaseName, bound, endpointsProblem, { skipped: true });
+  const contextProblem = await writeAppContextForBinding(r, databaseName, bound);
+  if (contextProblem) return appContextFailure(databaseName, bound, contextProblem, { skipped: true });
 
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
   return {
@@ -920,32 +914,25 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
 }
 
 /**
- * Store the app's endpoints in the active network context and export the app's endpoints file from it. The target map
- * is derived locally from the control api endpoint, with no request — the app is decoupled from the backend. Returns
- * why the entry or its export could not be written, or null when both are in place.
+ * Store the app's endpoints in the active network context. The target map is derived locally from the control api
+ * endpoint, with no request — the app is decoupled from the backend, and its build reads the entry from the store.
+ * Returns why the entry could not be written, or null when it is in place.
  */
-async function writeEndpointsFileForBinding(r: Run, databaseName: string, databaseId: string): Promise<string | null> {
+async function writeAppContextForBinding(r: Run, databaseName: string, databaseId: string): Promise<string | null> {
   try {
-    const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
-    const environment = backendEnvironment(r.host, r.apiEndpoint);
     const store = r.host.endpointStore?.();
     const network = r.host.endpointNetwork?.();
-    if (store && network) {
-      const app = appEntry(databaseId, databaseName, r.ownerId, targets);
-      store.upsertApp(network, app);
-      await exportAppEndpoints(r.cwd, app, environment);
-    } else {
-      await writeEndpointContextAtomic(path.join(r.cwd, 'packages', 'app'), endpointContext(environment, databaseName, targets), r.cwd);
-    }
+    if (!store || !network) return 'This host has no shared store for app endpoints, so the app has nothing to build from.';
+    const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
+    store.upsertApp(network, appEntry(databaseId, databaseName, r.ownerId, targets));
     return null;
   } catch (err) {
     return thrownText(err);
   }
 }
 
-// A bound database whose app context or endpoints file could not be written fails the call; the binding stays, and
-// binding again writes both.
-function endpointsFileFailure(databaseName: string, databaseId: string, reason: string, extra?: Partial<Outcome>): Outcome {
+// A bound database whose app context could not be stored fails the call; the binding stays, and binding again writes it.
+function appContextFailure(databaseName: string, databaseId: string, reason: string, extra?: Partial<Outcome>): Outcome {
   return refuse(
     'failed',
     {
@@ -1064,9 +1051,9 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     }
   }
 
-  const endpointsProblem = await writeEndpointsFileForBinding(r, r.name, databaseId);
-  if (endpointsProblem) {
-    return endpointsFileFailure(r.name, databaseId, endpointsProblem, {
+  const contextProblem = await writeAppContextForBinding(r, r.name, databaseId);
+  if (contextProblem) {
+    return appContextFailure(r.name, databaseId, contextProblem, {
       ...(bind.replaced ? { replaced: bind.replaced } : {}),
     });
   }

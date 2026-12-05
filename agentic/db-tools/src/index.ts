@@ -154,14 +154,9 @@ export {
 } from './provision-database/resolve';
 export { type RecordsDetails } from './records/rows';
 export {
-  endpointEnvironments,
   type EndpointRegistryRead,
-  exportAppEndpoints,
-  missingEndpointsFileFailure,
   readAppEndpoints,
-  readEndpointRegistry,
-  validateContext,
-} from './run-codegen/endpoint-file';
+} from './run-codegen/app-endpoints';
 export {
   type AppstashContextStore,
   appstashEndpointStore,
@@ -175,12 +170,9 @@ export {
   derivePlaneEndpoints,
   type EndpointContext,
   endpointContextFromApp,
-  endpointEnvironment,
-  endpointsFile,
   type EndpointTarget,
   type EndpointTargetName,
   type EndpointTargets,
-  writeEndpointContextAtomic,
 } from './run-codegen/endpoints';
 export {
   accessOf,

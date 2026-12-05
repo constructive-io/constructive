@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile, testEndpointHost } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -48,6 +48,7 @@ describe('a gated call never runs unasked', () => {
     writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     const delivered: string[] = [];
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
       previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),
@@ -77,6 +78,7 @@ describe('a gated call never runs unasked', () => {
     ['no one is signed in', true, 'signed-out'],
   ])('blocks run_codegen before any child process when %s', async (_case, bound, code) => {
     configureHost({
+      ...testEndpointHost(),
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://127.0.0.1:9/graphql', modulesEndpoint: 'http://127.0.0.1:9/graphql' }),
     });
@@ -123,6 +125,7 @@ describe('the plan names what the call acts on', () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
     writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
       previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1', email: 'sam@app.test' }),
@@ -289,6 +292,7 @@ const SIGNED_OUT_ANSWERS: Array<[string, GraphQLAnswer]> = [
 describe('a refused sign-in is signed-out, whatever request it answers', () => {
   const signedInHost = () =>
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });
@@ -326,6 +330,7 @@ describe('the account a plan names', () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
     writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', email: 'me@example.com', accessToken: 'agent-bearer', agent }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });
@@ -343,6 +348,7 @@ describe('the account a plan names', () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
     writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', email: 'me@example.com', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });

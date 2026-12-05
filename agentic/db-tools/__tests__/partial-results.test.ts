@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding, writeEndpointsFile, testEndpointHost } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const FORBIDDEN = { message: 'You do not have permission to do that.', extensions: { code: 'FORBIDDEN', class: 'public' } };
@@ -65,6 +65,7 @@ beforeEach(async () => {
   );
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost({
+    ...testEndpointHost(),
     account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
     backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),

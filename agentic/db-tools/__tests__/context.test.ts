@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -19,28 +19,34 @@ import {
   resolveProjectContext,
 } from '../src/context';
 import { probeDatabase } from '../src/db-probe';
-import { configureHost } from '../src/host';
+import { configureHost, type ToolsHost } from '../src/host';
 import { appEntry, derivePlaneEndpoints } from '../src/run-codegen/endpoints';
-import { writeBinding } from './fake-backend';
+import { memoryEndpointStore } from './fake-backend';
+import { storedApp, testEndpointHost, writeBinding } from './fake-backend';
 
 
-// The endpoints file provision_database writes at bind time; the data plane of a directory binding comes from its
-// app target now, never from a rewritten host.
-function writeEndpointsFile(dir: string, appEndpoint = 'http://api-myapp.localhost:3000/graphql') {
-  const context = {
-    name: 'local',
-    endpoint: appEndpoint,
-    targets: {
-      app: { endpoint: appEndpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
-      auth: { endpoint: 'http://auth-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
-      admin: { endpoint: 'http://admin-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
-      storage: { endpoint: 'http://storage-myapp.localhost:3000/graphql', kind: 'graphql', tags: ['role:storage'] },
-    },
-    metadata: { databaseName: 'myapp' },
-  };
-  const file = path.join(dir, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(context, null, 2)}\n`);
+const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
+  account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+  backendConfig: () => ({
+    apiEndpoint: 'http://api.localhost:3000/graphql',
+    modulesEndpoint: 'http://modules.localhost:3000/graphql',
+  }),
+  ...testEndpointHost(),
+  ...extra,
+});
+
+const DATABASE = 'd0000000-0000-4000-8000-000000000001';
+
+// The app entry provisioning stores at bind time; the data plane of a directory binding comes from its app target
+// now, never from a rewritten host.
+function useApp(
+  appEndpoint = 'http://api-myapp.localhost:3000/graphql',
+  databaseName = 'myapp',
+  id = DATABASE,
+) {
+  const entry = storedApp(appEndpoint, databaseName, id);
+  configureHost(host({ endpointStore: () => memoryEndpointStore([entry]) }));
+  return entry;
 }
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
@@ -63,13 +69,7 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'pi-context-'));
   mockProbe.mockResolvedValue({ status: 'found', databaseId: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'u1', hash: 'h1' });
   mockCreateClient.mockReturnValue(schemaClient);
-  configureHost({
-    account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
-    backendConfig: () => ({
-      apiEndpoint: 'http://api.localhost:3000/graphql',
-      modulesEndpoint: 'http://modules.localhost:3000/graphql',
-    }),
-  });
+  configureHost(host());
 });
 
 afterEach(() => {
@@ -118,14 +118,14 @@ describe('resolveProjectContext sources', () => {
       databaseName: 'myapp',
       schemaId: 'schema-1',
     });
-    // An injected context has no endpoints file, so the data plane is derived
+    // An injected context has no app entry, so the data plane is derived
     // locally from the host backend: the per-database vhost of its api endpoint.
     expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
   });
 
   it('resolves the binding in .constructive/project.json with host auth, and keeps every plane on the host backend', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-0000000000f0', name: 'myapp' }, apiEndpoint: 'http://api.evil.test/graphql', accessToken: 'file-key' } as never);
-    writeEndpointsFile(dir);
+    useApp(undefined, 'myapp', 'd0000000-0000-4000-8000-0000000000f0');
 
     const resolved = await resolveProjectContext(dir);
 
@@ -201,11 +201,9 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.other.test/graphql');
   });
 
-  it('an endpoints file for another database fails the data plane instead of hitting the old database', async () => {
-    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    writeEndpointsFile(dir);
-    // Rebind the folder to a database of another name without rewriting the file.
+  it('an app entry stored for another id is not served, instead of hitting the old database', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'renamed' } });
+    useApp('http://api-myapp.localhost:3000/graphql', 'myapp', 'd0000000-0000-4000-8000-000000000002');
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
 
@@ -214,11 +212,10 @@ describe('resolveProjectContext sources', () => {
       code: 'not-bound',
       hint: 'Call provision_database to bind the database again.',
     });
-    expect(resolved.reason).toContain('is for database myapp');
-    expect(resolved.reason).toContain('renamed');
+    expect(resolved.reason).toContain('No app is stored for renamed');
   });
 
-  it('answers not-bound on the data plane when the endpoints file is missing', async () => {
+  it('answers not-bound on the data plane when no app is stored', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
@@ -231,9 +228,9 @@ describe('resolveProjectContext sources', () => {
     });
   });
 
-  it('reads the data plane from the endpoints file of the binding, never from a rewritten host', async () => {
+  it('reads the data plane from the stored app entry, never from a rewritten host', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    writeEndpointsFile(dir, 'http://api-myapp.localhost:3000/graphql');
+    useApp('http://api-myapp.localhost:3000/graphql');
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
 
@@ -242,7 +239,7 @@ describe('resolveProjectContext sources', () => {
 
   it('accepts any first-label sibling of a backend endpoint, with the same scheme, port and path', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    writeEndpointsFile(dir, 'http://storage-myapp.localhost:3000/graphql');
+    useApp('http://storage-myapp.localhost:3000/graphql');
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
 
@@ -251,7 +248,7 @@ describe('resolveProjectContext sources', () => {
 
   it('accepts a configured backend endpoint exactly', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    writeEndpointsFile(dir, 'http://api.localhost:3000/graphql');
+    useApp('http://api.localhost:3000/graphql');
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
 
@@ -266,9 +263,9 @@ describe('resolveProjectContext sources', () => {
     ['a non-http scheme', 'ftp://api-myapp.localhost:3000/graphql'],
     ['a query the derivation would strip', 'http://api-myapp.localhost:3000/graphql?token=abc'],
     ['a different port than the backend', 'http://api-myapp.localhost:9999/graphql'],
-  ])('refuses the endpoints file app target with %s, before any token use', async (_label, target) => {
+  ])('refuses the stored app target with %s, before any token use', async (_label, target) => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    writeEndpointsFile(dir, target);
+    useApp(target);
     mockProbe.mockClear();
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
@@ -283,9 +280,9 @@ describe('resolveProjectContext sources', () => {
     }
   });
 
-  it('refuses a foreign endpoints file host on the control plane too: no context carries it', async () => {
+  it('refuses a foreign stored host on the control plane too: no context carries it', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    writeEndpointsFile(dir, 'http://evil.test/graphql');
+    useApp('http://evil.test/graphql');
 
     const resolved = await resolveProjectContext(dir);
 

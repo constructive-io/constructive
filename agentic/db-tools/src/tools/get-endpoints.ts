@@ -1,13 +1,11 @@
 import { alignColumns, type HarnessTool, strictObject } from '@agentic-kit/harness';
 import { z } from 'zod';
 
-import { failedResult, failureText, noBackendFailure } from '../failure';
-import { getHost, readBackendConfig } from '../host';
-import { readAppEndpoints } from '../run-codegen/endpoint-file';
-import { endpointEnvironment } from '../run-codegen/endpoints';
+import { failedResult, failureText } from '../failure';
+import { getHost } from '../host';
+import { readAppEndpoints } from '../run-codegen/app-endpoints';
 
 const GetEndpointsZod = strictObject('the input', {
-  env: z.string().optional().describe('Environment name (default: the environment of the host backend)'),
   app: z.string().optional().describe('App name or database id to read (default: the database this directory is bound to)'),
   name: z.string().optional().describe('Target name to match exactly'),
   kind: z.string().optional().describe('Endpoint kind to match exactly'),
@@ -26,8 +24,10 @@ export type EndpointMatch = {
 export type GetEndpointsDetails = {
   success: boolean;
   message: string;
-  environment?: string;
-  file?: string;
+  /** The network context the app entry was read from. */
+  network?: string;
+  /** The store location, for diagnostics. */
+  location?: string;
   endpoints: EndpointMatch[];
 };
 
@@ -38,25 +38,11 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
   name: 'get_endpoints',
   label: 'Get endpoints',
   description:
-    'Read the app endpoints of one app for one environment (from the network context in the shared store, or the project\'s endpoints file on a host without one) and filter its tagged endpoints by name, kind or tag. Defaults to the database this directory is bound to; `app` reads another app by name or database id. Read-only; linking the database writes it, and it holds no credentials.',
+    'Read the app endpoints of one app from its network context in the shared store, and filter its tagged endpoints by name, kind or tag. Defaults to the database this directory is bound to; `app` reads another app by name or database id. Read-only; linking the database writes it, and it holds no credentials.',
   promptSnippet: "get_endpoints: read and filter the endpoint targets of an app's entry. Read-only.",
   parameters: GetEndpointsZod,
   effect: 'read',
   async execute(params: Params, ctx) {
-    let environment = params.env;
-    if (!environment) {
-      const host = getHost();
-      const backendRead = readBackendConfig(host);
-      if (backendRead.kind === 'failed') return failure(backendRead.failure);
-      const apiEndpoint = backendRead.value?.apiEndpoint;
-      if (!apiEndpoint) return failure(noBackendFailure(host.signInHint));
-      try {
-        environment = endpointEnvironment(apiEndpoint, backendRead.value?.environment);
-      } catch (err) {
-        return failure({ code: 'no-backend', message: `The backend api endpoint is not a URL: ${err instanceof Error ? err.message : String(err)}` });
-      }
-    }
-
     let store;
     let network: string | null | undefined;
     try {
@@ -65,15 +51,15 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
     } catch (err) {
       return failure({ code: 'failed', message: `Could not open the app context store: ${err instanceof Error ? err.message : String(err)}` });
     }
+    if (!store || !network) {
+      return failure({
+        code: 'failed',
+        message: 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
+      });
+    }
 
     let app: { id?: string; name?: string } | undefined;
     if (params.app !== undefined) {
-      if (!store || !network) {
-        return failure({
-          code: 'failed',
-          message: `Reading the app ${params.app} needs the shared store, and this host has none. Read the bound database instead, or bind a backend context.`,
-        });
-      }
       app = { id: params.app };
       try {
         if (!store.getApp(network, app)) app = { name: params.app };
@@ -82,8 +68,7 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
       }
     }
 
-    const read = await readAppEndpoints(ctx.cwd, environment, store, {
-      ...(network ? { network } : {}),
+    const read = await readAppEndpoints(ctx.cwd, network, store, {
       ...(app ? { app } : {}),
     });
     if (read.kind === 'failed') return failure(read.failure);
@@ -102,8 +87,8 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
       details: {
         success: true,
         message: text,
-        environment,
-        file: read.value.file,
+        network,
+        location: read.value.location,
         endpoints,
       },
     };

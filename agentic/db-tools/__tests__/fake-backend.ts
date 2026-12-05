@@ -1,9 +1,12 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
+import type { ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
+import type { HostEndpointStore } from '../src/run-codegen/endpoint-store';
+import { type AppEntry, appEntry, derivePlaneEndpoints } from '../src/run-codegen/endpoints';
 
 /** A GraphQL answer, sent with HTTP 200 unless it gives another `status`. */
 export type GraphQLAnswer = { data?: unknown; errors?: unknown[]; status?: number };
@@ -86,28 +89,50 @@ export function projectAnswer(query: string, ownerId: string): GraphQLAnswer | u
   return undefined;
 }
 
-/** The endpoints file provisioning writes, with the data plane on the fake backend; the tests write it themselves. */
-export function writeEndpointsFile(cwd: string, appEndpoint: string): void {
-  const auth = appEndpoint.replace('api-mydb.', 'auth-mydb.');
-  const admin = appEndpoint.replace('api-mydb.', 'admin-mydb.');
-  const storage = appEndpoint.replace('api-mydb.', 'storage-mydb.');
-  const context = {
-    name: 'local',
-    endpoint: appEndpoint,
-    targets: {
-      app: { endpoint: appEndpoint, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
-      auth: { endpoint: auth, kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
-      admin: { endpoint: admin, kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
-      storage: { endpoint: storage, kind: 'graphql', tags: ['role:storage'] },
-    },
-    metadata: { databaseName: 'mydb' },
-  };
-  const file = path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(context));
+/** The app entry provisioning stores, with its data plane on the fake backend. */
+export function storedApp(appEndpoint: string, databaseName = 'mydb', id = DATABASE_ID): AppEntry {
+  const control = appEndpoint.replace(/^(https?:\/\/)[^.]+\./, '$1api.');
+  const targets = derivePlaneEndpoints(control, databaseName);
+  targets.app.endpoint = appEndpoint;
+  return appEntry(id, databaseName, 'ME', targets);
 }
 
-/** Remove the endpoints file of a project, for a test of a binding without one. */
-export function removeEndpointsFile(cwd: string): void {
-  rmSync(path.join(cwd, 'packages', 'app', '.constructive', 'endpoints'), { recursive: true, force: true });
+/** An in-memory endpoint store: the apps a host keeps in its network context. */
+export function memoryEndpointStore(apps: AppEntry[], location = 'contexts/localnet.json'): HostEndpointStore {
+  const byId = new Map(apps.map((app) => [app.id, app]));
+  return {
+    upsertApp: (_network, app) => {
+      byId.set(app.id, app);
+    },
+    removeApp: (_network, id) => {
+      byId.delete(id);
+    },
+    getApp: (_network, query) => {
+      const app = query.id !== undefined ? byId.get(query.id) : [...byId.values()].find((entry) => entry.name === query.name);
+      return app ? { app, location } : null;
+    },
+    listApps: () => [...byId.values()],
+  };
+}
+
+// The app a test's project is bound to, as the shared store holds it. `writeEndpointsFile` replaces it, so a test
+// keeps its call shape while the endpoints come from the store and never from the project folder.
+let storedApps: AppEntry[] = [];
+
+/** Record the app entry of the bound database, with its data plane on the fake backend. */
+export function writeEndpointsFile(_cwd: string, appEndpoint: string, databaseName = 'mydb'): void {
+  storedApps = [storedApp(appEndpoint, databaseName)];
+}
+
+/** Empty the store, for a test of a binding whose app is not stored. */
+export function clearEndpoints(): void {
+  storedApps = [];
+}
+
+/** The endpoint members a test host needs, reading the app `writeEndpointsFile` recorded. */
+export function testEndpointHost(): Pick<ToolsHost, 'endpointNetwork' | 'endpointStore'> {
+  return {
+    endpointNetwork: () => 'localnet',
+    endpointStore: () => memoryEndpointStore(storedApps),
+  };
 }

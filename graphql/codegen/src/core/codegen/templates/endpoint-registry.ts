@@ -79,12 +79,12 @@ export function createEndpointRegistry<T extends string>(targetNames: readonly T
   // (a malformed file, a hand-edit) fails here, never as a URL the first request goes to.
   for (const [name, target] of Object.entries(context.targets ?? {})) {
     if (!target || typeof target !== 'object' || typeof (target as EndpointTarget).endpoint !== 'string' || (target as EndpointTarget).endpoint.length === 0) {
-      throw new EndpointRegistryError(`The endpoints of "${context.name}" have no usable ${name} target: its endpoint is not a non-empty string. Generate the endpoints file of this environment again.`);
+      throw new EndpointRegistryError(`The endpoints of "${context.name}" have no usable ${name} target: its endpoint is not a non-empty string. Link the database in Constructive Desktop again, or export its app context.`);
     }
   }
   const missing = targetNames.filter((name) => !context.targets?.[name]?.endpoint);
   if (missing.length > 0) {
-    throw new EndpointRegistryError(`The endpoints of "${context.name}" have no ${missing.join(', ')} target. Generate the endpoints file of this environment again.`);
+    throw new EndpointRegistryError(`The endpoints of "${context.name}" have no ${missing.join(', ')} target. Link the database in Constructive Desktop again, or export its app context.`);
   }
   const all: NamedEndpoint[] = Object.entries<EndpointTarget>(context.targets).map(([name, target]) => ({ name, ...target }));
   const filter = (query: EndpointQuery = {}) => all.filter((target) => matches(target, query));

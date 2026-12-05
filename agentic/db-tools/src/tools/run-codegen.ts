@@ -22,10 +22,10 @@ import {
 import type { ProjectContext } from '../context';
 import { failedResult, failureText, type Result } from '../failure';
 import { classifyBackendErrors, postGraphQL } from '../graphql-http';
-import { backendEnvironment, getHost } from '../host';
+import { getHost } from '../host';
 import { projectReady } from '../ready';
 import { normalizeSdkBarrels } from '../run-codegen/barrels';
-import { readAppEndpoints } from '../run-codegen/endpoint-file';
+import { readAppEndpoints } from '../run-codegen/app-endpoints';
 
 
 const RunCodegenZod = strictObject('the input', {});
@@ -84,6 +84,8 @@ export type RunCodegenReady = {
   preparesApp: boolean;
   /** What the plan says it runs, in words: the project's own code generator, and the steps it takes on the app first when the host prepares the app. */
   notes: string[];
+  /** The network context the build reads the app's endpoints from. */
+  network: string;
 };
 
 // The app's steps before codegen, when the host lets run_codegen prepare the app.
@@ -98,7 +100,7 @@ function appStepsOf(app: RunCodegenReady['app'], scaffolded: boolean): string[] 
   ];
 }
 
-// The app data plane endpoint codegen reads, out of the endpoints file the binding wrote.
+// The app data plane endpoint codegen reads, out of the app's entry in its network context.
 const appEndpointOf = (context: ProjectContext): string | undefined => context.dataEndpoint || undefined;
 
 /** What the plan says before any app step: the generator is the project's own code, which runs as the person. */
@@ -156,10 +158,22 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       ),
     };
   }
-  const environment = backendEnvironment(getHost(), ready.value.controlApiEndpoint);
-  const endpoints = await readAppEndpoints(cwd, environment, undefined, { fallbackDatabaseName: ready.value.databaseName });
+  const host = getHost();
+  const store = host.endpointStore?.();
+  const network = host.endpointNetwork?.();
+  if (!store || !network) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'failed',
+        message: 'This host has no shared store for app endpoints, so the SDK has nothing to generate from.',
+        hint: 'Run codegen from Constructive Desktop or the CLI, which keep the app contexts in the shared stash.',
+      },
+    };
+  }
+  const endpoints = await readAppEndpoints(cwd, network, store, { fallbackDatabaseName: ready.value.databaseName });
   if (endpoints.kind === 'failed') return endpoints;
-  return { kind: 'ok', value: { context: ready.value, app, preparesApp, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
+  return { kind: 'ok', value: { context: ready.value, app, preparesApp, network, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -294,7 +308,7 @@ export function createRunCodegenTool(
       const tCodegen = Date.now();
       const codegen = await runCodegenWithRetry(
         appDir,
-        { CONSTRUCTIVE_ENV: backendEnvironment(getHost(), ready.value.context.controlApiEndpoint) },
+        { CONSTRUCTIVE_NETWORK: ready.value.network },
         exec,
         composed,
       );

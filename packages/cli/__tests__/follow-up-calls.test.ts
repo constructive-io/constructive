@@ -102,7 +102,7 @@ describe('the calls a tool suggests', () => {
   });
 
   // Every tool command that needs the bound database, with its inputs; db create and db recreate need none,
-  // access types reads only the registry, and endpoints reads only the endpoints file.
+  // access types reads only the registry, and endpoints reads only the app entry in the store.
   const CONTEXT_COMMANDS: string[][] = [
     ['db', 'codegen'],
     ['schema', 'show'],

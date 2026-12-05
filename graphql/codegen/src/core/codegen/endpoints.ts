@@ -58,10 +58,10 @@ function endpointsModule(targetNames: string[]): string {
   define.returnType = t.tsTypeAnnotation(t.tsTypeReference(t.identifier('EndpointRegistry'), t.tsTypeParameterInstantiation([targetType])));
   const defineExport = t.exportNamedDeclaration(define);
   addJSDocComment(defineExport, [
-    'The endpoints of one environment, checked against the targets of this project: data that lacks one of them',
+    'The endpoints of one app, checked against the targets of this project: data that lacks one of them',
     'does not compile, and does not load.',
     '',
-    "  import data from '../.constructive/endpoints/prod.json';",
+    "  import data from '@constructive/endpoints-data';",
     '  export const endpoints = defineEndpoints(data);'
   ]);
 

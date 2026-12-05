@@ -14,9 +14,8 @@ import {
   reprovisionAdvice,
 } from './host';
 import { isDatabaseName, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
-import { readAppEndpoints } from './run-codegen/endpoint-file';
+import { readAppEndpoints } from './run-codegen/app-endpoints';
 import type { HostEndpointStore } from './run-codegen/endpoint-store';
-import { endpointEnvironment } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -282,7 +281,6 @@ export async function resolveProjectContext(
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
   let dataEndpoint = '';
   if (typeof input === 'string') {
-    const environment = endpointEnvironment(controlApiEndpoint, backend?.environment);
     let endpointStore: HostEndpointStore | undefined;
     let endpointNetwork: string | null | undefined;
     try {
@@ -293,26 +291,35 @@ export async function resolveProjectContext(
         message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
       });
     }
-    const endpoints = await readAppEndpoints(input, environment, endpointStore, {
-      ...(endpointNetwork ? { network: endpointNetwork } : {}),
-      ...(databaseName ? { fallbackDatabaseName: databaseName } : {}),
-    });
-    if (endpoints.kind === 'failed') {
-      if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
-    } else {
-      // The app endpoint receives app bearer tokens, so it must be an endpoint of this backend — a configured one or
-      // a derivable sibling host. A foreign host fails closed here, before any token use, whatever plane resolved.
-      const target = endpoints.value.context.targets.app?.endpoint ?? '';
-      if (target && !backendEndpointTarget(target, backend)) {
-        return unresolved('failed', {
-          message: `The app context ${endpoints.value.file} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
+    if (!endpointStore || !endpointNetwork) {
+      // The control plane needs no data endpoint; the data plane cannot resolve one without the store.
+      if (options.plane === 'data') {
+        return unresolved('not-bound', {
+          message: 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
           hint: 'Call provision_database to bind the database again.',
         });
       }
-      dataEndpoint = target;
+    } else {
+      const endpoints = await readAppEndpoints(input, endpointNetwork, endpointStore, {
+        ...(databaseName ? { fallbackDatabaseName: databaseName } : {}),
+      });
+      if (endpoints.kind === 'failed') {
+        if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
+      } else {
+        // The app endpoint receives app bearer tokens, so it must be an endpoint of this backend — a configured one or
+        // a derivable sibling host. A foreign host fails closed here, before any token use, whatever plane resolved.
+        const target = endpoints.value.context.targets.app?.endpoint ?? '';
+        if (target && !backendEndpointTarget(target, backend)) {
+          return unresolved('failed', {
+            message: `The app context ${endpoints.value.location} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
+            hint: 'Call provision_database to bind the database again.',
+          });
+        }
+        dataEndpoint = target;
+      }
     }
   } else if (databaseName) {
-    // An injected context has no project folder and no endpoints file. Its data
+    // An injected context has no project folder and no app entry. Its data
     // plane is the documented local derivation — the per-database vhost of the
     // control api endpoint (api.example.com becomes api-<db>.example.com) — of
     // the endpoint pin when the source carries one, since the injected key
@@ -452,11 +459,11 @@ function isSiblingHost(host: string, baseHost: string): boolean {
 }
 
 /**
- * Whether a file-controlled endpoint URL may ever receive a token, given the host's backend config:
+ * Whether a stored endpoint URL may ever receive a token, given the host's backend config:
  * plain http/https, no userinfo, no trailing-dot host, no query or fragment (a derivation strips them),
  * and either a configured backend endpoint exactly or a sibling host of one with the same scheme, port
  * and path — the shape of `graphqlTarget` in desktop. Anything else is foreign: a rewritten or tampered
- * endpoints file must never send a bearer where the host did not put it.
+ * app context must never send a bearer where the host did not put it.
  */
 export function backendEndpointTarget(candidate: string, backend: HostBackendConfig | null | undefined): boolean {
   let url: URL;
