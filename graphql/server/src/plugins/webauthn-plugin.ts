@@ -33,10 +33,12 @@ import { extendSchema, gql } from 'graphile-utils';
  *   ceremonies — work any caller may ask for as themselves;
  * - the verifier lane (the request's claims as the server's connection
  *   login) reads the stored challenge and the credential's
- *   public key, persists a verified registration, and mints the session.
+ *   public key, persists a verified registration, and mints the session or
+ *   marks the caller's session MFA-verified (step-up).
  *   Those procedures trust their caller to have verified a signature, so only
- *   the server is granted them — a SQL caller can neither mint a session by
- *   naming a credential nor plant a public key on someone else's account.
+ *   the server is granted them — a SQL caller can neither mint a session nor
+ *   step one up by naming a credential, nor plant a public key on someone
+ *   else's account.
  */
 
 interface PgClient {
@@ -123,9 +125,12 @@ const requireSettings = (ctx: WebauthnRequestContext | undefined): WebauthnSetti
   return settings;
 };
 
-const requireUserId = (pgSettings: Record<string, string> | null): string => {
+const requireUserId = (
+  pgSettings: Record<string, string> | null,
+  message = 'Passkey registration requires a signed-in user'
+): string => {
   const userId = pgSettings?.['jwt.claims.user_id'];
-  if (!userId) fail('UNAUTHENTICATED', 'Passkey registration requires a signed-in user');
+  if (!userId) fail('UNAUTHENTICATED', message);
   return userId;
 };
 
@@ -235,6 +240,90 @@ interface ResolvedArgs {
   webauthn: WebauthnRequestContext | undefined;
 }
 
+/**
+ * Open an assertion ceremony: one pending challenge, plus the caller's own
+ * credentials when signed in. Sign-in and step-up both start here; they differ
+ * in how the verified assertion is finished.
+ */
+const beginAssertion = async (
+  withPgClient: WithPgClient,
+  pgSettings: Record<string, string> | null,
+  settings: WebauthnSettings,
+  requiredUserVerification: boolean
+) => {
+  const signIn = await withRequestLane(withPgClient, pgSettings, async (tx) => {
+    const { rows } = await tx.query({
+      text: `SELECT ${procedure(settings, 'webauthn_begin_sign_in')}($1::uuid) AS result`,
+      values: [pgSettings?.['jwt.claims.user_id'] ?? null]
+    });
+    const payload = payloadObject('webauthn_begin_sign_in', rows[0]?.result);
+    return {
+      challenge: payloadString('webauthn_begin_sign_in', payload, 'challenge'),
+      challengeId: payloadString('webauthn_begin_sign_in', payload, 'challengeId'),
+      allowCredentials: credentialDescriptors('webauthn_begin_sign_in', payload.allowCredentials)
+    };
+  });
+  const options = await generateAuthenticationOptions({
+    challenge: isoBase64URL.toBuffer(signIn.challenge),
+    rpID: settings.rpId,
+    allowCredentials: signIn.allowCredentials,
+    userVerification: requiredUserVerification ? 'required' : userVerification(settings),
+    timeout: settings.challengeExpirySeconds * 1000
+  });
+  return { options, challengeId: signIn.challengeId };
+};
+
+/**
+ * Verify an assertion against the stored public key and the pending challenge,
+ * inside the verifier-lane transaction that will finish the ceremony.
+ */
+const verifyAssertion = async (
+  tx: PgClient,
+  settings: WebauthnSettings,
+  response: AuthenticationResponseJSON,
+  challengeId: string,
+  requireUserVerification: boolean
+) => {
+  const credentialId = response.id;
+  const { rows: credentialRows } = await tx.query({
+    text: `SELECT public_key, sign_count, transports
+      FROM ${procedure(settings, 'webauthn_credential_for_assertion')}($1, $2::uuid)`,
+    values: [credentialId, challengeId]
+  });
+  const stored = credentialRows[0];
+  if (!stored || !(stored.public_key instanceof Uint8Array)) {
+    throw new Error('webauthn_credential_for_assertion returned no public key');
+  }
+  const publicKey = Uint8Array.from(stored.public_key);
+  const transports = stored.transports;
+  if (!Array.isArray(transports) || !transports.every((t) => typeof t === 'string')) {
+    throw new Error('webauthn_credential_for_assertion returned invalid transports');
+  }
+  const signCount = Number(stored.sign_count);
+  if (!Number.isSafeInteger(signCount) || signCount < 0) {
+    throw new Error('webauthn_credential_for_assertion returned invalid sign count');
+  }
+
+  const verified = await verifying(() => verifyAuthenticationResponse({
+    response,
+    expectedChallenge: (challenge) =>
+      challengeMatches(tx, settings, SIGN_IN_CHALLENGE, challenge, challengeId),
+    expectedOrigin: settings.originAllowlist,
+    expectedRPID: settings.rpId,
+    credential: {
+      id: credentialId,
+      publicKey,
+      counter: signCount,
+      transports: transports as AuthenticatorTransportFuture[]
+    },
+    requireUserVerification
+  }));
+  if (!verified.verified) {
+    fail('WEBAUTHN_VERIFICATION_FAILED', 'WebAuthn authentication verification failed');
+  }
+  return verified.authenticationInfo;
+};
+
 export const WebauthnPlugin: GraphileConfig.Plugin = {
   ...extendSchema(() => ({
     typeDefs: gql`
@@ -284,6 +373,28 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
         userId: UUID!
       }
 
+      input WebauthnStepUpBeginInput {
+        clientMutationId: String
+      }
+
+      type WebauthnStepUpBeginPayload {
+        """PublicKeyCredentialRequestOptionsJSON for navigator.credentials.get(); user verification is required."""
+        options: JSON!
+        """Names the pending challenge; echo it back to webauthnStepUpFinish."""
+        challengeId: UUID!
+      }
+
+      input WebauthnStepUpFinishInput {
+        """The browser's AuthenticationResponseJSON."""
+        response: JSON!
+        challengeId: UUID!
+      }
+
+      type WebauthnStepUpFinishPayload {
+        """True once the session carries a fresh MFA proof."""
+        verified: Boolean!
+      }
+
       extend type Mutation {
         """Begin registering a passkey for the signed-in user."""
         webauthnRegisterBegin(input: WebauthnRegisterBeginInput): WebauthnRegisterBeginPayload
@@ -293,6 +404,10 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
         webauthnSignInBegin(input: WebauthnSignInBeginInput): WebauthnSignInBeginPayload
         """Verify the browser's assertion and mint a session."""
         webauthnSignInFinish(input: WebauthnSignInFinishInput!): WebauthnSignInFinishPayload
+        """Begin a passkey step-up for the signed-in user's own passkeys."""
+        webauthnStepUpBegin(input: WebauthnStepUpBeginInput): WebauthnStepUpBeginPayload
+        """Verify the browser's assertion and mark the current session MFA-verified, as a TOTP code does."""
+        webauthnStepUpFinish(input: WebauthnStepUpFinishInput!): WebauthnStepUpFinishPayload
       }
     `,
     plans: {
@@ -399,29 +514,8 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
         },
 
         webauthnSignInBegin(_$mutation: any, fieldArgs: any) {
-          return lambda(resolveArgs(fieldArgs), async ({ withPgClient, pgSettings, webauthn }: ResolvedArgs) => {
-            const settings = requireSettings(webauthn);
-            const signIn = await withRequestLane(withPgClient, pgSettings, async (tx) => {
-              const { rows } = await tx.query({
-                text: `SELECT ${procedure(settings, 'webauthn_begin_sign_in')}($1::uuid) AS result`,
-                values: [pgSettings?.['jwt.claims.user_id'] ?? null]
-              });
-              const payload = payloadObject('webauthn_begin_sign_in', rows[0]?.result);
-              return {
-                challenge: payloadString('webauthn_begin_sign_in', payload, 'challenge'),
-                challengeId: payloadString('webauthn_begin_sign_in', payload, 'challengeId'),
-                allowCredentials: credentialDescriptors('webauthn_begin_sign_in', payload.allowCredentials)
-              };
-            });
-            const options = await generateAuthenticationOptions({
-              challenge: isoBase64URL.toBuffer(signIn.challenge),
-              rpID: settings.rpId,
-              allowCredentials: signIn.allowCredentials,
-              userVerification: userVerification(settings),
-              timeout: settings.challengeExpirySeconds * 1000
-            });
-            return { options, challengeId: signIn.challengeId };
-          });
+          return lambda(resolveArgs(fieldArgs), async ({ withPgClient, pgSettings, webauthn }: ResolvedArgs) =>
+            beginAssertion(withPgClient, pgSettings, requireSettings(webauthn), false));
         },
 
         webauthnSignInFinish(_$mutation: any, fieldArgs: any) {
@@ -437,50 +531,14 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
             // One transaction: the challenge read, the counter check and the
             // session mint see the same state, and a refusal undoes them all.
             const row = await withVerifierLane(withPgClient, pgSettings, async (tx) => {
-              const { rows: credentialRows } = await tx.query({
-                text: `SELECT public_key, sign_count, transports
-                  FROM ${procedure(settings, 'webauthn_credential_for_assertion')}($1, $2::uuid)`,
-                values: [credentialId, challengeId]
-              });
-              const stored = credentialRows[0];
-              if (!stored || !(stored.public_key instanceof Uint8Array)) {
-                throw new Error('webauthn_credential_for_assertion returned no public key');
-              }
-              const publicKey = Uint8Array.from(stored.public_key);
-              const transports = stored.transports;
-              if (!Array.isArray(transports) || !transports.every((t) => typeof t === 'string')) {
-                throw new Error('webauthn_credential_for_assertion returned invalid transports');
-              }
-              const signCount = Number(stored.sign_count);
-              if (!Number.isSafeInteger(signCount) || signCount < 0) {
-                throw new Error('webauthn_credential_for_assertion returned invalid sign count');
-              }
-
-              const verified = await verifying(() => verifyAuthenticationResponse({
-                response,
-                expectedChallenge: (challenge) =>
-                  challengeMatches(tx, settings, SIGN_IN_CHALLENGE, challenge, challengeId),
-                expectedOrigin: settings.originAllowlist,
-                expectedRPID: settings.rpId,
-                credential: {
-                  id: credentialId,
-                  publicKey,
-                  counter: signCount,
-                  transports: transports as AuthenticatorTransportFuture[]
-                },
-                requireUserVerification: settings.requireUserVerification
-              }));
-              if (!verified.verified) {
-                fail('WEBAUTHN_VERIFICATION_FAILED', 'WebAuthn authentication verification failed');
-              }
-
+              const info = await verifyAssertion(tx, settings, response, challengeId, settings.requireUserVerification);
               const { rows } = await tx.query({
                 text: `SELECT user_id, access_token, access_token_expires_at
                   FROM ${procedure(settings, 'webauthn_finish_sign_in')}($1, $2, $3, $4, $5::uuid)`,
                 values: [
                   credentialId,
-                  verified.authenticationInfo.newCounter,
-                  verified.authenticationInfo.credentialBackedUp,
+                  info.newCounter,
+                  info.credentialBackedUp,
                   'bearer',
                   challengeId
                 ]
@@ -497,13 +555,48 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
               userId: row.user_id
             };
           });
+        },
+
+        webauthnStepUpBegin(_$mutation: any, fieldArgs: any) {
+          return lambda(resolveArgs(fieldArgs), async ({ withPgClient, pgSettings, webauthn }: ResolvedArgs) => {
+            requireUserId(pgSettings, 'Passkey step-up requires a signed-in user');
+            return beginAssertion(withPgClient, pgSettings, requireSettings(webauthn), true);
+          });
+        },
+
+        webauthnStepUpFinish(_$mutation: any, fieldArgs: any) {
+          return lambda(resolveArgs(fieldArgs), async ({ input, withPgClient, pgSettings, webauthn }: ResolvedArgs) => {
+            const settings = requireSettings(webauthn);
+            requireUserId(pgSettings, 'Passkey step-up requires a signed-in user');
+            const response = requireJsonObject<AuthenticationResponseJSON>(input?.response, 'response');
+            const challengeId = input?.challengeId as string;
+            if (typeof response.id !== 'string' || !response.id) {
+              fail('BAD_USER_INPUT', 'response.id is required');
+            }
+
+            // A step-up stands in for a second factor, so user verification
+            // (biometric or PIN) is required whatever the tenant's sign-in
+            // setting; the procedure refuses the stamp without it.
+            const verified = await withVerifierLane(withPgClient, pgSettings, async (tx) => {
+              const info = await verifyAssertion(tx, settings, response, challengeId, true);
+              const { rows } = await tx.query({
+                text: `SELECT ${procedure(settings, 'webauthn_finish_step_up')}($1, $2, $3, $4, $5::uuid) AS verified`,
+                values: [response.id, info.newCounter, info.credentialBackedUp, info.userVerified, challengeId]
+              });
+              return rows[0]?.verified;
+            });
+            if (verified !== true) {
+              throw new Error('webauthn_finish_step_up did not verify the session');
+            }
+            return { verified: true };
+          });
         }
       }
     }
   })),
   name: 'WebauthnPlugin',
   version: '0.0.0',
-  description: 'WebAuthn passkey registration and sign-in mutations, verified in the server.',
+  description: 'WebAuthn passkey registration, sign-in and step-up mutations, verified in the server.',
   grafast: {
     middleware: {
       prepareArgs(next, event) {
