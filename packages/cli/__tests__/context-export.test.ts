@@ -99,7 +99,7 @@ function writeApp(store: ReturnType<typeof openStore>, network = 'localnet', dat
   return app;
 }
 
-const outPath = () => path.join(project, 'packages', 'app', '.next', 'cache', 'constructive', 'endpoints.json');
+const outPath = () => path.join(project, 'packages', 'app', 'node_modules', '.cache', 'constructive', 'endpoints.json');
 
 describe('context export', () => {
   it('exports the bound database app of the chosen network with no session', async () => {
@@ -141,10 +141,10 @@ describe('context export', () => {
   it('writes --out and reports the path it wrote', async () => {
     writeApp(writeNetwork());
 
-    const result = await run(['context', 'export', '--out', 'packages/app/.next/cache/constructive/endpoints.json']);
+    const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
 
     expect(result.code).toBe(0);
-    expect(result.json.data.out).toBe('packages/app/.next/cache/constructive/endpoints.json');
+    expect(result.json.data.out).toBe('packages/app/node_modules/.cache/constructive/endpoints.json');
     expect(JSON.parse(fs.readFileSync(outPath(), 'utf8'))).toMatchObject({
       name: 'localnet',
       endpoint: 'http://api-shop.localhost:3000/graphql'
@@ -154,7 +154,7 @@ describe('context export', () => {
   it('writes a cache file the template accepts, naming the database and the network', async () => {
     writeApp(writeNetwork());
 
-    const result = await run(['context', 'export', '--out', 'packages/app/.next/cache/constructive/endpoints.json']);
+    const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
     const written = JSON.parse(fs.readFileSync(outPath(), 'utf8'));
 
     expect(result.code).toBe(0);
@@ -249,7 +249,7 @@ describe('context export', () => {
     fs.mkdirSync(path.join(project, 'packages'), { recursive: true });
     fs.symlinkSync(outside, path.join(project, 'packages', 'app'));
 
-    const result = await run(['context', 'export', '--out', 'packages/app/.next/cache/constructive/endpoints.json']);
+    const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
 
     expect(result.code).toBe(1);
     expect(result.json.error.code).toBe('unsafe-path');

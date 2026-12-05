@@ -371,7 +371,7 @@ const contextExport: ReadCommand<typeof ContextExportInput, ContextExportData> =
     'It reads no session and asks nothing of the backend. --network picks the context; without it, the context of the bound backend is used. --out writes a file; without it, the context goes to stdout.',
   effect: 'read',
   input: ContextExportInput,
-  examples: [{ command: `${CLI_NAME} context export --out packages/app/.next/cache/constructive/endpoints.json` }],
+  examples: [{ command: `${CLI_NAME} context export --out packages/app/node_modules/.cache/constructive/endpoints.json` }],
   async run(input, ctx) {
     personOnly(ctx, 'context export');
     const store = openCliStore(ctx.env);
