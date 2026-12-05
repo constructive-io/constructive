@@ -39,6 +39,11 @@ const route = (host: string, authSettings: AuthSettings): void => {
 
 const get = (path: string, host = REALM_ON) => request(listener).get(path).set('Host', host);
 
+/** The rules of the style sheet as the server serves it, one selector and body each. */
+const stylesheetRules = async (): Promise<Array<{ selector: string; body: string }>> =>
+  [...(await get('/captcha.css')).text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map((match) => ({ selector: match[1].trim(), body: match[2] }));
+
 /**
  * Builds a server for `siteKey` and serves the requests of the test from it on
  * a loopback address. With `secretKey` null, the server cannot verify.
@@ -297,12 +302,13 @@ describe('the challenge page', () => {
     expect(res.text).toContain('<meta name="color-scheme" content="light dark">');
   });
 
-  it('answers 200 with a style sheet on /captcha.css that loads nothing of its own', async () => {
+  it('answers 200 with a style sheet on /captcha.css that loads nothing of its own and names no key', async () => {
     const res = await get('/captcha.css');
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/^text\/css/);
     expect(res.text).not.toMatch(/@import|url\(/i);
+    expect(res.text).not.toContain(SITE_KEY);
   });
 
   it('says it is checking from the start, inside the one place that also holds the widget and the retry line', async () => {
@@ -320,14 +326,31 @@ describe('the challenge page', () => {
   });
 
   it('keeps the space of the instruction while it is hidden, so the title and the place below it do not move', async () => {
-    const res = await get('/captcha.css');
+    const rules = (await stylesheetRules()).filter((rule) => /#prompt\[hidden\]/.test(rule.selector));
 
-    const rules = [...res.text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .map((match) => ({ selector: match[1].trim(), body: match[2] }))
-      .filter((rule) => /#prompt\[hidden\]/.test(rule.selector));
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) expect(rule.body).not.toMatch(/display:\s*none/);
     expect(rules.some((rule) => /visibility:\s*hidden/.test(rule.body))).toBe(true);
+  });
+
+  it('hides the box and the checking line completely once the script hides them', async () => {
+    const rules = await stylesheetRules();
+    const ids = ['captcha', 'status', 'notice', 'retry'];
+
+    // For each element, the bodies of its hidden rules that leave it displayed. Empty means hidden for good.
+    const stillShown = Object.fromEntries(
+      ids.map((id) => {
+        const own = rules.filter((rule) => new RegExp(`#${id}\\[hidden\\]`).test(rule.selector));
+        return [
+          id,
+          own.length === 0
+            ? ['no rule']
+            : own.filter((rule) => !/display:\s*none/.test(rule.body)).map((rule) => rule.body)
+        ];
+      })
+    );
+
+    expect(stillShown).toEqual({ captcha: [], status: [], notice: [], retry: [] });
   });
 
   describe('on a realm with the check off', () => {
@@ -752,6 +775,29 @@ describe('the challenge page', () => {
       expect(retry.hidden).toBe(true);
       expect(navigatedTo).toHaveLength(1);
       expect(turnstile.reset).not.toHaveBeenCalled();
+    });
+
+    it('shows the checking line again when a click challenge times out, because the widget then starts over without a click', () => {
+      const { navigatedTo, notice, prompt, retry, status, widgetOptions } = runScript(script);
+
+      widgetOptions()['before-interactive-callback']();
+      widgetOptions()['timeout-callback']?.();
+
+      expect(status.hidden).toBe(false);
+      expect(prompt.hidden).toBe(false);
+      expect(notice.hidden).toBe(true);
+      expect(retry.hidden).toBe(true);
+      expect(navigatedTo).toEqual([]);
+    });
+
+    it('keeps the checking line hidden when a click challenge times out after the hand-off', () => {
+      const { status, widgetOptions } = runScript(script);
+
+      widgetOptions()['before-interactive-callback']();
+      widgetOptions().callback(TOKEN);
+      widgetOptions()['timeout-callback']?.();
+
+      expect(status.hidden).toBe(true);
     });
 
     it('does not reset a widget it already removed when a retry succeeds before the pause ends', () => {
