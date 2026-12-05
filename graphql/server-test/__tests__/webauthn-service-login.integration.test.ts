@@ -38,7 +38,8 @@ const AUTH_PRIVATE = 'simple-pets-auth-private';
 const VERIFIER_PROCEDURES = [
   `"${AUTH_PRIVATE}".webauthn_challenge_matches(text, text, uuid)`,
   `"${AUTH_PRIVATE}".webauthn_credential_for_assertion(text, uuid)`,
-  `"${AUTH_PRIVATE}".webauthn_finish_sign_in(text, bigint, boolean, text, uuid)`
+  `"${AUTH_PRIVATE}".webauthn_finish_sign_in(text, bigint, boolean, text, uuid)`,
+  `"${AUTH_PRIVATE}".webauthn_finish_step_up(text, bigint, boolean, boolean, uuid)`
 ];
 const LOGIN = `server_test_login_${randomBytes(8).toString('hex')}`;
 const PASSWORD = randomBytes(24).toString('base64url');
