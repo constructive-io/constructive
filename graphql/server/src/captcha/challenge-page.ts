@@ -77,6 +77,11 @@ const SCRIPT = `(() => {
           if (handedOff) return;
           status.hidden = true;
         },
+        // A challenge that times out starts again by itself, and the widget hides again while it needs no click.
+        'timeout-callback': () => {
+          if (handedOff) return;
+          status.hidden = false;
+        },
         callback: (token) => {
           // A reset here starts another challenge, and a page left open solves
           // again and again. Nothing needs a second token from one page load.
@@ -122,9 +127,9 @@ const SCRIPT = `(() => {
             }
           }, RETRY_AFTER_ERROR_MS);
         }
-        // No callback for an expired token or a challenge that times out. A token is handed off as
-        // soon as it arrives, and the refresh settings of Turnstile stay at their default, auto,
-        // so the widget starts a timed-out challenge again by itself.
+        // No callback for an expired token, because a token is handed off as soon as it arrives.
+        // The refresh settings of Turnstile stay at their default, auto, so a challenge that
+        // times out starts again by itself.
       });
     } catch {
       showRetry();
@@ -199,6 +204,7 @@ const STYLESHEET = `:root {
   --text: #1f2328;
   --muted: #59636e;
   --edge: #d0d7de;
+  --control: #848d96;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -206,6 +212,7 @@ const STYLESHEET = `:root {
     --text: #f0f3f6;
     --muted: #9ea7b3;
     --edge: #484f58;
+    --control: #6e7681;
   }
 }
 html,
@@ -219,7 +226,7 @@ body {
   font: 13px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-/* The app opens the page in a window that fits it. A taller view, as the sheet of a phone, centres it. */
+/* The app opens the page in a window that fits it. A taller view, as the sheet of a phone, centres it. A page made larger than the view, as by Zoom In, keeps its start in view and scrolls to the rest. */
 main {
   box-sizing: border-box;
   height: 100%;
@@ -227,7 +234,9 @@ main {
   display: flex;
   flex-direction: column;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
+  justify-content: safe center;
   text-align: center;
 }
 h1 {
@@ -263,6 +272,7 @@ h1 {
   height: 65px;
   display: flex;
   justify-content: center;
+  justify-content: safe center;
 }
 #status {
   top: 75px;
@@ -280,10 +290,10 @@ h1 {
   left: 50%;
   right: auto;
   top: 56px;
-  margin-left: -36px;
-  width: 72px;
-  padding: 6px 0;
-  border: 1px solid var(--edge);
+  margin-left: -42px;
+  width: 84px;
+  padding: 9px 0;
+  border: 1px solid var(--control);
   border-radius: 6px;
   background: none;
   color: var(--text);
