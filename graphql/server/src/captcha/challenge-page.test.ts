@@ -288,6 +288,12 @@ describe('the challenge page', () => {
     expect(res.text).toContain('<button id="retry" type="button" hidden>Retry</button>');
   });
 
+  it('offers a Cancel that hands a cancel to the app, and needs no script to do it', async () => {
+    const res = await get('/captcha');
+
+    expect(res.text).toContain('<a id="cancel" href="constructive://captcha?cancelled">Cancel</a>');
+  });
+
   it('links one style sheet, from this origin and ahead of both scripts', async () => {
     const res = await get('/captcha');
 
