@@ -790,20 +790,17 @@ describe('multi-target cli docs', () => {
     targets: [
       {
         name: 'auth',
-        endpoint: 'http://auth.localhost/graphql',
         tables: [userTable],
         customOperations: [currentUserQuery, loginMutation],
         isAuthTarget: true,
       },
       {
         name: 'members',
-        endpoint: 'http://members.localhost/graphql',
         tables: [memberTable],
         customOperations: [],
       },
       {
         name: 'app',
-        endpoint: 'http://app.localhost/graphql',
         tables: [carTable],
         customOperations: [],
       },
@@ -819,6 +816,8 @@ describe('multi-target cli docs', () => {
     expect(readme.content).toContain('app:car');
     expect(readme.content).toContain('credentials');
     expect(readme.content).toContain('context');
+    expect(readme.content).not.toContain('localhost');
+    expect(readme.content).toContain('network context at build time');
     expect(readme.content).toMatchSnapshot();
   });
 

@@ -817,7 +817,6 @@ export async function generateMulti(
         registry: combinedRegistry.size > 0 ? combinedRegistry : undefined,
         targets: cliTargets.map((t) => ({
           name: t.name,
-          endpoint: t.endpoint,
           tables: t.tables,
           customOperations: [
             ...(t.customOperations?.queries ?? []),
