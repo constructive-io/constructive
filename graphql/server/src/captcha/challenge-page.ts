@@ -34,97 +34,100 @@ const SCRIPT = `(() => {
   const RETRY_LINE = 'The check could not finish. Wait a moment, then try again.';
   const DONE_LINE = 'Check complete. You can close this window.';
 
-  const mount = document.getElementById('captcha');
-  const prompt = document.getElementById('prompt');
-  const status = document.getElementById('status');
-  const notice = document.getElementById('notice');
-  const retry = document.getElementById('retry');
+  const parts = {
+    captcha: document.getElementById('captcha'),
+    prompt: document.getElementById('prompt'),
+    status: document.getElementById('status'),
+    notice: document.getElementById('notice'),
+    retry: document.getElementById('retry')
+  };
 
   // A reload comes from the user alone, so a network that stays down makes no loop.
-  retry.addEventListener('click', () => window.location.reload());
+  parts.retry.addEventListener('click', () => window.location.reload());
 
   let handedOff = false;
   let autoResets = 0;
   let resetTimer = null;
 
-  // The widget, the checking line, the retry line and Retry share one place of
-  // a fixed height, so hiding and showing them moves nothing around it. The
-  // widget is hidden whenever a line speaks about it, because its own failure
-  // message would sit under that line.
-  const showRetry = () => {
-    if (handedOff) return;
+  const stopResetTimer = () => {
     if (resetTimer !== null) {
       clearTimeout(resetTimer);
       resetTimer = null;
     }
-    mount.hidden = true;
-    prompt.hidden = true;
-    status.hidden = true;
-    notice.hidden = false;
-    notice.textContent = RETRY_LINE;
-    retry.hidden = false;
+  };
+
+  // What is on screen in each state of the check, named by the parts that are on.
+  // The widget, the checking line, the retry line and Retry share one place of
+  // a fixed height, so moving between states moves nothing around it. The
+  // widget is off whenever a line speaks about it, because its own failure
+  // message would sit under that line.
+  const ON = {
+    checking: ['captcha', 'prompt', 'status'],
+    click: ['captcha', 'prompt'],
+    retrying: ['notice'],
+    failed: ['notice', 'retry'],
+    done: ['captcha', 'notice']
+  };
+
+  const show = (state) => {
+    for (const name of Object.keys(parts)) parts[name].hidden = !ON[state].includes(name);
+  };
+
+  // The page stops here and offers Retry.
+  const fail = () => {
+    if (handedOff) return;
+    stopResetTimer();
+    show('failed');
+    parts.notice.textContent = RETRY_LINE;
   };
 
   const start = (turnstile) => {
     let widget;
     try {
-      widget = turnstile.render(mount, {
-        sitekey: mount.getAttribute('data-sitekey'),
+      widget = turnstile.render(parts.captcha, {
+        sitekey: parts.captcha.getAttribute('data-sitekey'),
         retry: 'never',
         // The widget stays hidden while it needs no click, and shows itself when it does.
         appearance: 'interaction-only',
         'before-interactive-callback': () => {
           if (handedOff) return;
-          status.hidden = true;
+          show('click');
         },
         // A challenge that times out starts again by itself, and the widget hides again while it needs no click.
         'timeout-callback': () => {
           if (handedOff) return;
-          status.hidden = false;
+          show('checking');
         },
         callback: (token) => {
           // A reset here starts another challenge, and a page left open solves
           // again and again. Nothing needs a second token from one page load.
           if (handedOff) return;
           handedOff = true;
-          if (resetTimer !== null) {
-            clearTimeout(resetTimer);
-            resetTimer = null;
-          }
+          stopResetTimer();
           window.location.href = 'constructive://captcha?token=' + encodeURIComponent(token);
-          status.hidden = true;
-          prompt.hidden = true;
-          retry.hidden = true;
-          notice.hidden = false;
-          notice.textContent = DONE_LINE;
+          show('done');
+          parts.notice.textContent = DONE_LINE;
           turnstile.remove(widget);
         },
         'error-callback': () => {
           if (handedOff) return;
           if (autoResets >= MAX_AUTO_RESETS) {
-            showRetry();
+            fail();
             return;
           }
           autoResets += 1;
-          mount.hidden = true;
-          prompt.hidden = true;
-          status.hidden = true;
-          notice.hidden = false;
-          notice.textContent = RETRY_LINE;
-          if (resetTimer !== null) clearTimeout(resetTimer);
+          show('retrying');
+          parts.notice.textContent = RETRY_LINE;
+          stopResetTimer();
           // A pause, so a network that stays down does not turn the retry into a tight loop.
           resetTimer = setTimeout(() => {
             resetTimer = null;
             if (handedOff) return;
-            mount.hidden = false;
-            prompt.hidden = false;
-            status.hidden = false;
-            notice.hidden = true;
-            retry.hidden = true;
+            show('checking');
             try {
               turnstile.reset(widget);
             } catch {
-              showRetry();
+              fail();
             }
           }, RETRY_AFTER_ERROR_MS);
         }
@@ -133,11 +136,11 @@ const SCRIPT = `(() => {
         // times out starts again by itself.
       });
     } catch {
-      showRetry();
+      fail();
       return;
     }
     if (widget == null) {
-      showRetry();
+      fail();
       return;
     }
   };
@@ -155,7 +158,7 @@ const SCRIPT = `(() => {
     if (settled) return;
     stopWaiting();
     if (window.turnstile) start(window.turnstile);
-    else showRetry();
+    else fail();
   };
 
   const stopWaiting = () => {
@@ -183,7 +186,7 @@ const SCRIPT = `(() => {
     if (settled) return;
     stopWaiting();
     if (window.turnstile) start(window.turnstile);
-    else showRetry();
+    else fail();
   }, LOAD_TIMEOUT_MS);
 
   if (typeof document.addEventListener === 'function') {
@@ -394,30 +397,30 @@ const notFound = (res: Response): void => {
   res.set('Cache-Control', 'no-store').status(404).end();
 };
 
-export const createChallengePage = (settings?: CaptchaOptions): RequestHandler => (req, res) => {
+/**
+ * Answers with one part of the page, and 404 wherever the page answers 404.
+ * The gate and the headers are written here once, for the page, its script and
+ * its style sheet.
+ */
+const servePart = (
+  type: string,
+  body: (siteKey: string) => string,
+  settings?: CaptchaOptions
+): RequestHandler => (req, res) => {
   const siteKey = siteKeyOf(req, settings);
   if (!siteKey) {
     notFound(res);
     return;
   }
   res.set({ ...PAGE_HEADERS, 'Cache-Control': 'no-store' });
-  res.type('html').send(renderPage(siteKey));
+  res.type(type).send(body(siteKey));
 };
 
-export const createChallengeScript = (settings?: CaptchaOptions): RequestHandler => (req, res) => {
-  if (!siteKeyOf(req, settings)) {
-    notFound(res);
-    return;
-  }
-  res.set({ ...PAGE_HEADERS, 'Cache-Control': 'no-store' });
-  res.type('js').send(SCRIPT);
-};
+export const createChallengePage = (settings?: CaptchaOptions): RequestHandler =>
+  servePart('html', renderPage, settings);
 
-export const createChallengeStylesheet = (settings?: CaptchaOptions): RequestHandler => (req, res) => {
-  if (!siteKeyOf(req, settings)) {
-    notFound(res);
-    return;
-  }
-  res.set({ ...PAGE_HEADERS, 'Cache-Control': 'no-store' });
-  res.type('css').send(STYLESHEET);
-};
+export const createChallengeScript = (settings?: CaptchaOptions): RequestHandler =>
+  servePart('js', () => SCRIPT, settings);
+
+export const createChallengeStylesheet = (settings?: CaptchaOptions): RequestHandler =>
+  servePart('css', () => STYLESHEET, settings);

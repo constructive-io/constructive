@@ -39,6 +39,13 @@ const route = (host: string, authSettings: AuthSettings): void => {
 
 const get = (path: string, host = REALM_ON) => request(listener).get(path).set('Host', host);
 
+/** The three things the server sends for the check window, with the name each carries in a test's title. */
+const PARTS = [
+  ['the page', '/captcha'],
+  ['the script', '/captcha.js'],
+  ['the style sheet', '/captcha.css']
+] as const;
+
 /** The rules of the style sheet as the server serves it, one selector and body each. */
 const stylesheetRules = async (): Promise<Array<{ selector: string; body: string }>> =>
   [...(await get('/captcha.css')).text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -214,21 +221,13 @@ describe('the challenge page', () => {
     expect(res.text).toContain(`data-sitekey="${SITE_KEY}"`);
   });
 
-  it.each([
-    ['the page', '/captcha'],
-    ['the script', '/captcha.js'],
-    ['the style sheet', '/captcha.css']
-  ])('sends on %s the policy the plan names, exactly', async (_what, path) => {
+  it.each(PARTS)('sends on %s the policy the plan names, exactly', async (_what, path) => {
     const res = await get(path);
 
     expect(res.headers['content-security-policy']).toBe(CSP);
   });
 
-  it.each([
-    ['the page', '/captcha'],
-    ['the script', '/captcha.js'],
-    ['the style sheet', '/captcha.css']
-  ])('lets no cache store %s and lets it name no referrer', async (_what, path) => {
+  it.each(PARTS)('lets no cache store %s and lets it name no referrer', async (_what, path) => {
     const res = await get(path);
 
     expect(res.status).toBe(200);
@@ -255,11 +254,7 @@ describe('the challenge page', () => {
     expect(hosts).toEqual(['https://challenges.cloudflare.com']);
   });
 
-  it.each([
-    ['the page', '/captcha'],
-    ['the script', '/captcha.js'],
-    ['the style sheet', '/captcha.css']
-  ])('holds no secret on %s', async (_what, path) => {
+  it.each(PARTS)('holds no secret on %s', async (_what, path) => {
     const res = await get(path);
 
     expect(res.text).not.toContain('secret-must-stay-on-the-server');
@@ -358,11 +353,7 @@ describe('the challenge page', () => {
       route(REALM_OFF, { enableCaptcha: false, captchaSiteKey: SITE_KEY });
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js'],
-      ['the style sheet', '/captcha.css']
-    ])('answers 404 on %s, uncached, with no site key, no page policy and nothing logged', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, with no site key, no page policy and nothing logged', async (_what, path) => {
       const logs = captureLogs();
 
       try {
@@ -390,11 +381,7 @@ describe('the challenge page', () => {
       route(REALM_OFF, authSettings);
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js'],
-      ['the style sheet', '/captcha.css']
-    ])('answers 404 on %s, uncached, with no page policy, and logs site-key-missing at error', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, with no page policy, and logs site-key-missing at error', async (_what, path) => {
       const logs = captureLogs();
 
       try {
@@ -419,11 +406,7 @@ describe('the challenge page', () => {
       route(REALM_OFF, { enableCaptcha: true, captchaSiteKey: OTHER_SITE_KEY });
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js'],
-      ['the style sheet', '/captcha.css']
-    ])('answers 404 on %s, uncached, sends neither site key, and logs site-key-foreign at error without either key', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, sends neither site key, and logs site-key-foreign at error without either key', async (_what, path) => {
       const logs = captureLogs();
 
       try {
@@ -490,11 +473,7 @@ describe('the challenge page', () => {
       route(REALM_ON, { enableCaptcha: true, captchaSiteKey: SITE_KEY });
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js'],
-      ['the style sheet', '/captcha.css']
-    ])('answers 404 on %s, uncached, sends no site key, and logs missing-secret at error', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, sends no site key, and logs missing-secret at error', async (_what, path) => {
       const logs = captureLogs();
 
       try {
