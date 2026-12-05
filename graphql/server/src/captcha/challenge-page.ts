@@ -6,9 +6,10 @@ import type { Request, RequestHandler, Response } from 'express';
 import { logRefusal, routedHostOf, widgetOf } from './providers';
 
 /**
- * The headers of the page and of its script. The policy lets scripts, frames
- * and connections come from Turnstile alone. The page belongs to a sign-in in
- * progress and to one realm, so no cache keeps it and it names no referrer.
+ * The headers of the page, of its script and of its style sheet. The policy
+ * lets scripts, frames and connections come from Turnstile alone, and a style
+ * sheet come from this origin alone. The page belongs to a sign-in in progress
+ * and to one realm, so no cache keeps it and it names no referrer.
  */
 const PAGE_HEADERS = {
   'Content-Security-Policy':
@@ -35,6 +36,7 @@ const SCRIPT = `(() => {
 
   const mount = document.getElementById('captcha');
   const prompt = document.getElementById('prompt');
+  const status = document.getElementById('status');
   const notice = document.getElementById('notice');
   const retry = document.getElementById('retry');
 
@@ -45,13 +47,19 @@ const SCRIPT = `(() => {
   let autoResets = 0;
   let resetTimer = null;
 
+  // The widget, the checking line, the retry line and Retry share one place of
+  // a fixed height, so hiding and showing them moves nothing around it. The
+  // widget is hidden whenever a line speaks about it, because its own failure
+  // message would sit under that line.
   const showRetry = () => {
     if (handedOff) return;
     if (resetTimer !== null) {
       clearTimeout(resetTimer);
       resetTimer = null;
     }
+    mount.hidden = true;
     prompt.hidden = true;
+    status.hidden = true;
     notice.hidden = false;
     notice.textContent = RETRY_LINE;
     retry.hidden = false;
@@ -63,6 +71,12 @@ const SCRIPT = `(() => {
       widget = turnstile.render(mount, {
         sitekey: mount.getAttribute('data-sitekey'),
         retry: 'never',
+        // The widget stays hidden while it needs no click, and shows itself when it does.
+        appearance: 'interaction-only',
+        'before-interactive-callback': () => {
+          if (handedOff) return;
+          status.hidden = true;
+        },
         callback: (token) => {
           // A reset here starts another challenge, and a page left open solves
           // again and again. Nothing needs a second token from one page load.
@@ -73,6 +87,7 @@ const SCRIPT = `(() => {
             resetTimer = null;
           }
           window.location.href = 'constructive://captcha?token=' + encodeURIComponent(token);
+          status.hidden = true;
           prompt.hidden = true;
           retry.hidden = true;
           notice.hidden = false;
@@ -86,7 +101,9 @@ const SCRIPT = `(() => {
             return;
           }
           autoResets += 1;
+          mount.hidden = true;
           prompt.hidden = true;
+          status.hidden = true;
           notice.hidden = false;
           notice.textContent = RETRY_LINE;
           if (resetTimer !== null) clearTimeout(resetTimer);
@@ -94,7 +111,9 @@ const SCRIPT = `(() => {
           resetTimer = setTimeout(() => {
             resetTimer = null;
             if (handedOff) return;
+            mount.hidden = false;
             prompt.hidden = false;
+            status.hidden = false;
             notice.hidden = true;
             try {
               turnstile.reset(widget);
@@ -167,6 +186,138 @@ const SCRIPT = `(() => {
 })();
 `;
 
+/**
+ * The style of the page, served from `/captcha.css`. Like the script, it is a
+ * constant and not a file of its own, because the package build compiles
+ * TypeScript only. The policy of the page admits a style sheet from this
+ * origin and no style inside the markup, so this is the only place the page is
+ * styled. It loads nothing.
+ */
+const STYLESHEET = `:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --text: #1f2328;
+  --muted: #59636e;
+  --edge: #d0d7de;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1c1c1e;
+    --text: #f0f3f6;
+    --muted: #9ea7b3;
+    --edge: #484f58;
+  }
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+/* The app opens the page in a window that fits it. A taller view, as the sheet of a phone, centres it. */
+main {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+#prompt {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+/* One place for the widget, the checking line, the retry line and Retry. Its height is fixed, so the page keeps its size in every state. */
+#stage {
+  position: relative;
+  flex-shrink: 0;
+  margin-top: 14px;
+  width: 300px;
+  max-width: 100%;
+  height: 100px;
+}
+#captcha,
+#status,
+#notice,
+#retry {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+}
+#captcha {
+  top: 0;
+  height: 65px;
+  display: flex;
+  justify-content: center;
+}
+#status {
+  top: 75px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+#notice {
+  top: 2px;
+  padding: 0 12px;
+}
+#retry {
+  left: 50%;
+  right: auto;
+  top: 56px;
+  margin-left: -36px;
+  width: 72px;
+  padding: 6px 0;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.spinner {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--edge);
+  border-top-color: var(--muted);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+#captcha[hidden],
+#prompt[hidden],
+#status[hidden],
+#notice[hidden],
+#retry[hidden] {
+  display: none;
+}
+`;
+
 const ATTRIBUTE_ESCAPES: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' };
 
 /** A site key is a setting a realm admin typed, so it is encoded before it enters the markup. */
@@ -177,15 +328,20 @@ const renderPage = (siteKey: string): string => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Security check</title>
+<link rel="stylesheet" href="/captcha.css">
 </head>
 <body>
 <main>
 <h1>Security check</h1>
 <p id="prompt">Complete the check to continue.</p>
+<div id="stage">
 <div id="captcha" data-sitekey="${attribute(siteKey)}"></div>
+<p id="status" role="status"><span class="spinner" aria-hidden="true"></span>Checking&hellip;</p>
 <p id="notice" role="status" hidden></p>
 <button id="retry" type="button" hidden>Retry</button>
+</div>
 </main>
 <script src="/captcha.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
@@ -194,7 +350,7 @@ const renderPage = (siteKey: string): string => `<!doctype html>
 `;
 
 /**
- * The site key the page renders with, or null when both routes answer 404.
+ * The site key the page renders with, or null when its three routes answer 404.
  *
  * A realm with the check off gets the 404 of any unknown route, and nothing
  * is logged. A realm with the check on and a site key this server cannot
@@ -240,4 +396,13 @@ export const createChallengeScript = (settings?: CaptchaOptions): RequestHandler
   }
   res.set({ ...PAGE_HEADERS, 'Cache-Control': 'no-store' });
   res.type('js').send(SCRIPT);
+};
+
+export const createChallengeStylesheet = (settings?: CaptchaOptions): RequestHandler => (req, res) => {
+  if (!siteKeyOf(req, settings)) {
+    notFound(res);
+    return;
+  }
+  res.set({ ...PAGE_HEADERS, 'Cache-Control': 'no-store' });
+  res.type('css').send(STYLESHEET);
 };

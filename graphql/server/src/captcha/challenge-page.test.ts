@@ -80,7 +80,9 @@ type ScriptEffects = {
   navigatedTo: string[];
   reloads: () => number;
   notice: { hidden: boolean; textContent: string };
+  mount: { hidden: boolean };
   prompt: { hidden: boolean };
+  status: { hidden: boolean };
   retry: { hidden: boolean; click: () => void };
   widgetOptions: () => Record<string, (...args: unknown[]) => void>;
   setTurnstile: (next: Turnstile) => void;
@@ -101,10 +103,15 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
     },
     click: () => clickListeners.forEach((listener) => listener())
   };
+  const mount = {
+    hidden: false,
+    getAttribute: (name: string) => (name === 'data-sitekey' ? SITE_KEY : null)
+  };
   const elements: Record<string, object> = {
-    captcha: { getAttribute: (name: string) => (name === 'data-sitekey' ? SITE_KEY : null) },
+    captcha: mount,
     notice,
     prompt: { hidden: false },
+    status: { hidden: false },
     retry
   };
   const window: Record<string, unknown> = {
@@ -139,7 +146,9 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
     navigatedTo,
     reloads: () => reloaded,
     notice,
+    mount,
     prompt: elements.prompt as { hidden: boolean },
+    status: elements.status as { hidden: boolean },
     retry: retry as { hidden: boolean; click: () => void },
     widgetOptions: () => (window.turnstile as Turnstile).render.mock.calls[0][1],
     setTurnstile: (next: Turnstile) => {
@@ -202,7 +211,8 @@ describe('the challenge page', () => {
 
   it.each([
     ['the page', '/captcha'],
-    ['the script', '/captcha.js']
+    ['the script', '/captcha.js'],
+    ['the style sheet', '/captcha.css']
   ])('sends on %s the policy the plan names, exactly', async (_what, path) => {
     const res = await get(path);
 
@@ -211,7 +221,8 @@ describe('the challenge page', () => {
 
   it.each([
     ['the page', '/captcha'],
-    ['the script', '/captcha.js']
+    ['the script', '/captcha.js'],
+    ['the style sheet', '/captcha.css']
   ])('lets no cache store %s and lets it name no referrer', async (_what, path) => {
     const res = await get(path);
 
@@ -241,7 +252,8 @@ describe('the challenge page', () => {
 
   it.each([
     ['the page', '/captcha'],
-    ['the script', '/captcha.js']
+    ['the script', '/captcha.js'],
+    ['the style sheet', '/captcha.css']
   ])('holds no secret on %s', async (_what, path) => {
     const res = await get(path);
 
@@ -276,6 +288,37 @@ describe('the challenge page', () => {
     expect(res.text).toContain('<button id="retry" type="button" hidden>Retry</button>');
   });
 
+  it('links one style sheet, from this origin and ahead of both scripts', async () => {
+    const res = await get('/captcha');
+
+    const links = [...res.text.matchAll(/<link\b[^>]*>/g)].map((match) => match[0]);
+    expect(links).toEqual(['<link rel="stylesheet" href="/captcha.css">']);
+    expect(res.text.indexOf(links[0])).toBeLessThan(res.text.indexOf('<script src="/captcha.js">'));
+    expect(res.text).toContain('<meta name="color-scheme" content="light dark">');
+  });
+
+  it('answers 200 with a style sheet on /captcha.css that loads nothing of its own', async () => {
+    const res = await get('/captcha.css');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/css/);
+    expect(res.text).not.toMatch(/@import|url\(/i);
+  });
+
+  it('says it is checking from the start, inside the one place that also holds the widget and the retry line', async () => {
+    const res = await get('/captcha');
+
+    const start = res.text.indexOf('<div id="stage">');
+    const end = res.text.indexOf('</div>\n</main>');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const stage = res.text.slice(start, end);
+    expect(stage).toContain(
+      '<p id="status" role="status"><span class="spinner" aria-hidden="true"></span>Checking&hellip;</p>'
+    );
+    for (const id of ['captcha', 'notice', 'retry']) expect(stage).toContain(`id="${id}"`);
+  });
+
   describe('on a realm with the check off', () => {
     beforeEach(() => {
       route(REALM_OFF, { enableCaptcha: false, captchaSiteKey: SITE_KEY });
@@ -283,7 +326,8 @@ describe('the challenge page', () => {
 
     it.each([
       ['the page', '/captcha'],
-      ['the script', '/captcha.js']
+      ['the script', '/captcha.js'],
+      ['the style sheet', '/captcha.css']
     ])('answers 404 on %s, uncached, with no site key, no page policy and nothing logged', async (_what, path) => {
       const logs = captureLogs();
 
@@ -314,7 +358,8 @@ describe('the challenge page', () => {
 
     it.each([
       ['the page', '/captcha'],
-      ['the script', '/captcha.js']
+      ['the script', '/captcha.js'],
+      ['the style sheet', '/captcha.css']
     ])('answers 404 on %s, uncached, with no page policy, and logs site-key-missing at error', async (_what, path) => {
       const logs = captureLogs();
 
@@ -342,7 +387,8 @@ describe('the challenge page', () => {
 
     it.each([
       ['the page', '/captcha'],
-      ['the script', '/captcha.js']
+      ['the script', '/captcha.js'],
+      ['the style sheet', '/captcha.css']
     ])('answers 404 on %s, uncached, sends neither site key, and logs site-key-foreign at error without either key', async (_what, path) => {
       const logs = captureLogs();
 
@@ -412,7 +458,8 @@ describe('the challenge page', () => {
 
     it.each([
       ['the page', '/captcha'],
-      ['the script', '/captcha.js']
+      ['the script', '/captcha.js'],
+      ['the style sheet', '/captcha.css']
     ])('answers 404 on %s, uncached, sends no site key, and logs missing-secret at error', async (_what, path) => {
       const logs = captureLogs();
 
@@ -447,6 +494,85 @@ describe('the challenge page', () => {
       expect(options.sitekey).toBe(SITE_KEY);
       expect(turnstile.reset).not.toHaveBeenCalled();
       expect(navigatedTo).toEqual([]);
+    });
+
+    it('renders the widget hidden until it needs a click, so most people never see it', () => {
+      const { widgetOptions } = runScript(script);
+
+      expect(widgetOptions().appearance).toBe('interaction-only');
+    });
+
+    it('shows the checking line until the widget asks for a click, and keeps it hidden once the token is handed off', () => {
+      const { status, widgetOptions } = runScript(script);
+
+      expect(status.hidden).toBe(false);
+      widgetOptions()['before-interactive-callback']();
+      expect(status.hidden).toBe(true);
+
+      widgetOptions().callback(TOKEN);
+      widgetOptions()['before-interactive-callback']();
+      expect(status.hidden).toBe(true);
+    });
+
+    it('hides the checking line when the widget passes with no click, so no line keeps turning after the check is done', () => {
+      const { status, widgetOptions } = runScript(script);
+
+      widgetOptions().callback(TOKEN);
+
+      expect(status.hidden).toBe(true);
+    });
+
+    it('hides the widget and the checking line under the retry line, and brings both back when the widget resets', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, mount, prompt, status, widgetOptions } = runScript(script);
+
+        widgetOptions()['error-callback']('600010');
+        expect(mount.hidden).toBe(true);
+        expect(status.hidden).toBe(true);
+        expect(prompt.hidden).toBe(true);
+
+        jest.advanceTimersByTime(2000);
+        expect(turnstile.reset).toHaveBeenCalledTimes(1);
+        expect(mount.hidden).toBe(false);
+        expect(status.hidden).toBe(false);
+        expect(prompt.hidden).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('leaves the widget and the checking line hidden once it stops and shows Retry', () => {
+      jest.useFakeTimers();
+      try {
+        const { mount, status, retry, widgetOptions } = runScript(script);
+
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          widgetOptions()['error-callback']('600010');
+          jest.advanceTimersByTime(2000);
+        }
+
+        expect(retry.hidden).toBe(false);
+        expect(mount.hidden).toBe(true);
+        expect(status.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('hides the widget and the checking line when the Turnstile script fails to load', () => {
+      jest.useFakeTimers();
+      try {
+        const { mount, status, retry, fireDomContentLoaded } = runScript(script, null);
+
+        fireDomContentLoaded();
+
+        expect(retry.hidden).toBe(false);
+        expect(mount.hidden).toBe(true);
+        expect(status.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('hands a solved token to the app as a URL, then shows a done line in place of the instruction and removes the widget', () => {
