@@ -43,7 +43,7 @@ export function generateTargetReadme(
   lines.push('');
 
   lines.push(
-    '**Endpoint:** from the network context at build time; this project stores no URL.',
+    '**Endpoint:** the ORM client and the hooks take an endpoint or adapter from the caller; a generated CLI reads the endpoints of its active context, with the configured endpoint as its default.',
   );
   lines.push('');
 
@@ -119,6 +119,8 @@ export interface RootRootReadmeTarget {
   name: string;
   output: string;
   generators: string[];
+  /** Accepted for the caller's convenience; never printed in the README. */
+  endpoint?: string;
 }
 
 export function generateRootRootReadme(
@@ -140,7 +142,7 @@ export function generateRootRootReadme(
   }
   lines.push('');
   lines.push(
-    'Endpoints come from the network context at build time; this project stores no URLs.',
+    'Each module takes its endpoint from the caller or, for a generated CLI, from its active context with the configured endpoint as its default.',
   );
   lines.push('');
 

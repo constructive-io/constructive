@@ -18,7 +18,7 @@ import { storeSignedIn } from '../test-utils/sessions';
 const IN_SCOPE = [
   'login', 'logout', 'whoami', 'status',
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
-  'context list', 'context export', 'context add', 'context use', 'context remove',
+  'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
   'app login', 'app logout', 'records add', 'records update', 'records delete',
@@ -831,6 +831,7 @@ describe('every change command', () => {
     'agent renew': [['agent', 'renew', 'helper']],
     'agent grant': [['agent', 'grant', 'helper', '--schema-changes']],
     'agent delete': [['agent', 'delete', 'helper']],
+    'context export-file': [['context', 'export-file', 'endpoints.json']],
     'db create': [['db', 'create', 'shop']],
     'db recreate': [['db', 'recreate', 'shop']],
     'db use': [['db', 'use', 'demo']],

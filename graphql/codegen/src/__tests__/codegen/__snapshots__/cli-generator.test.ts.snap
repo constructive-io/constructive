@@ -1801,7 +1801,7 @@ myapp auth:login --email <value> --password <value> --save-token
 | \`members\` | 1 | 0 |
 | \`app\` | 1 | 0 |
 
-Endpoints come from the network context at build time; this project stores no URLs.
+Endpoints resolve from the active context, falling back to the defaults baked in from the codegen config.
 
 ## Commands
 
@@ -4201,7 +4201,7 @@ exports[`target docs generator generates per-target README 1`] = `
 
 **Generators:** ORM, React Query, CLI
 
-**Endpoint:** from the network context at build time; this project stores no URL.
+**Endpoint:** the ORM client and the hooks take an endpoint or adapter from the caller; a generated CLI reads the endpoints of its active context, with the configured endpoint as its default.
 
 ## Modules
 
@@ -4256,6 +4256,6 @@ exports[`target docs generator generates root-root README for multi-target 1`] =
 | auth | ORM | [./generated/auth/README.md](./generated/auth/README.md) |
 | app | ORM, React Query, CLI | [./generated/app/README.md](./generated/app/README.md) |
 
-Endpoints come from the network context at build time; this project stores no URLs.
+Each module takes its endpoint from the caller or, for a generated CLI, from its active context with the configured endpoint as its default.
 "
 `;

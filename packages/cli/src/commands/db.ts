@@ -308,7 +308,6 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
       response = await remove();
     }
     if (response.errors.length > 0) throw backendError(response, `Deleting ${label}`, session);
-    if (target.bound) await updateProjectFile(ctx.cwd, ({ database: _database, backend: _backend, ...rest }) => rest);
     // The database is gone, so its app entry goes from the chosen network. A stale entry is harmless.
     const network = session.context ?? currentContextName(session.store);
     if (network) {
@@ -318,6 +317,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
         // the deletion succeeded; only the registry entry is best-effort
       }
     }
+    if (target.bound) await updateProjectFile(ctx.cwd, ({ database: _database, backend: _backend, ...rest }) => rest);
     return {
       data: { deleted: { id: target.id, name: target.name }, unbound: target.bound },
       text: `Deleted ${label}.${target.bound ? ' This directory is no longer bound to a database.' : ''}`,

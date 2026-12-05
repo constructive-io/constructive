@@ -610,6 +610,8 @@ export interface MultiTargetDocsInput {
   registry?: TypeRegistry;
   targets: Array<{
     name: string;
+    /** Accepted for the caller's convenience; never printed in the README. */
+    endpoint?: string;
     tables: Table[];
     customOperations: Operation[];
     isAuthTarget?: boolean;
@@ -682,7 +684,7 @@ export function generateMultiTargetReadme(
     lines.push(`| \`${tgt.name}\` | ${tgt.tables.length} | ${tgt.customOperations.length} |`);
   }
   lines.push('');
-  lines.push('Endpoints come from the network context at build time; this project stores no URLs.');
+  lines.push('Endpoints resolve from the active context, falling back to the defaults baked in from the codegen config.');
   lines.push('');
 
   lines.push('## Commands');

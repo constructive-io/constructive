@@ -1,4 +1,4 @@
-import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type ReadCommand } from '@agentic-kit/command';
+import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import { appstashEndpointStore, type EndpointsCache, endpointsCacheFromApp, InvalidAppContextError, readProjectFile } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
@@ -29,7 +29,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { checkWrites } from '../project-files';
-import { CLI_NAME, KEY_TEXT, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
+import { CLI_NAME, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
 import { readBoundDatabase } from './bound-database';
 
 /**
@@ -330,8 +330,12 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
 
 
 const ContextExportInput = z.object({
-  network: z.string().optional().describe('Network context to read the app entry from (default: the backend this directory is bound to, else the chosen context)'),
-  out: z.string().optional().describe('File to write the endpoints context to (default: stdout)')
+  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the backend this directory is bound to, else the chosen context)')
+});
+
+const ContextExportFileInput = z.object({
+  out: z.string().describe('File to write the endpoints context to'),
+  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the backend this directory is bound to, else the chosen context)')
 });
 
 type ContextExportData = { network: string; database: string; out?: string; context: EndpointsCache };
@@ -359,75 +363,122 @@ const within = (root: string, target: string): boolean => {
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 };
 
+interface ExportResolution {
+  network: string;
+  database: { id: string; name: string };
+  appName: string;
+  context: EndpointsCache;
+  json: string;
+}
+
+/**
+ * The app entry of the bound database in the chosen network context, as the endpoints context a build reads. The
+ * network is --network, else --context, else the context of the bound backend, else the active one. The entry is
+ * selected by the bound database's id only: a name match on another database must never be exported for it.
+ */
+async function resolveExport(network: string | undefined, ctx: CommandContext): Promise<ExportResolution> {
+  const store = openCliStore(ctx.env);
+  const endpointStore = endpointStoreFor(store, ctx.env);
+  const project = await readProjectFile(ctx.cwd);
+  const backend = project.kind === 'ok' ? project.value?.backend : undefined;
+  const chosen = network ?? knownContext(ctx, store) ?? networkOf(store, backend);
+  if (!chosen) {
+    throw new CliError<CliCode>({
+      code: 'not-found',
+      message: 'No backend context is chosen, so there is no network to export the app from.',
+      hint: `Choose one with "${CLI_NAME} context use <name>", or add it with "${CLI_NAME} context add", or pass --network.`,
+      next: [ctx.next(['context', 'list'], 'List the contexts')]
+    });
+  }
+  if (!store.loadContext(chosen)) {
+    throw new CliError<CliCode>({
+      code: 'not-found',
+      message: `No network context named ${chosen} is stored.`,
+      hint: `List the contexts with "${CLI_NAME} context list".`,
+      next: [ctx.next(['context', 'list'], 'List the contexts')]
+    });
+  }
+  const database = await readBoundDatabase(ctx);
+  let stored: ReturnType<typeof endpointStore.getApp>;
+  try {
+    stored = endpointStore.getApp(chosen, { id: database.id });
+  } catch (error) {
+    if (error instanceof InvalidAppContextError) throw new CliError<CliCode>({ code: 'failed', message: error.message });
+    throw new CliError<CliCode>({ code: 'failed', message: `Could not read the ${chosen} network context: ${(error as Error).message}` });
+  }
+  if (!stored) {
+    throw new CliError<CliCode>({
+      code: 'not-bound',
+      message: `No app is stored for ${database.name} in the ${chosen} network context.`,
+      hint: `Bind the directory again with "${CLI_NAME} db use ${database.name}".`
+    });
+  }
+
+  let context: EndpointsCache;
+  try {
+    context = endpointsCacheFromApp(stored.app, chosen);
+  } catch (error) {
+    throw new CliError<CliCode>({ code: 'failed', message: (error as Error).message });
+  }
+  return { network: chosen, database, appName: stored.app.name, context, json: `${JSON.stringify(context, null, 2)}\n` };
+}
+
 /**
  * Export the bound database's app entry from a network context as the endpoints context the app's build reads. No
- * session or backend request is needed.
+ * session or backend request is needed. The read prints the context on stdout; writing it to a file is the change
+ * `context export-file` makes.
  */
 const contextExport: ReadCommand<typeof ContextExportInput, ContextExportData> = {
   name: 'context export',
-  summary: 'Export the app of this directory',
+  summary: 'Print the endpoints context of this directory',
   description:
-    'Writes the app entry of the bound database from a network context of the shared Constructive stash as the endpoints context a build reads (name, endpoint, targets). ' +
-    'It reads no session and asks nothing of the backend. --network picks the context; without it, the context of the bound backend is used. --out writes a file; without it, the context goes to stdout.',
+    'Prints the app entry of the bound database from a network context of the shared Constructive stash as the endpoints context a build reads (name, endpoint, targets). ' +
+    'It reads no session and asks nothing of the backend. --network picks the context; without it, --context or the context of the bound backend is used. To write the context to a file, run context export-file.',
   effect: 'read',
   input: ContextExportInput,
-  examples: [{ command: `${CLI_NAME} context export --out packages/app/node_modules/.cache/constructive/endpoints.json` }],
+  examples: [{ command: `${CLI_NAME} context export` }],
   async run(input, ctx) {
     personOnly(ctx, 'context export');
-    const store = openCliStore(ctx.env);
-    const endpointStore = endpointStoreFor(store, ctx.env);
-    const project = await readProjectFile(ctx.cwd);
-    const backend = project.kind === 'ok' ? project.value?.backend : undefined;
-    const network = input.network ?? networkOf(store, backend);
-    if (!network) {
-      throw new CliError<CliCode>({
-        code: 'not-found',
-        message: 'No backend context is chosen, so there is no network to export the app from.',
-        hint: `Choose one with "${CLI_NAME} context use <name>", or add it with "${CLI_NAME} context add", or pass --network.`,
-        next: [ctx.next(['context', 'list'], 'List the contexts')]
-      });
-    }
-    if (!store.loadContext(network)) {
-      throw new CliError<CliCode>({
-        code: 'not-found',
-        message: `No network context named ${network} is stored.`,
-        hint: `List the contexts with "${CLI_NAME} context list".`,
-        next: [ctx.next(['context', 'list'], 'List the contexts')]
-      });
-    }
-    const database = await readBoundDatabase(ctx);
-    let stored: ReturnType<typeof endpointStore.getApp>;
-    try {
-      stored = endpointStore.getApp(network, { id: database.id }) ?? endpointStore.getApp(network, { name: database.name });
-    } catch (error) {
-      if (error instanceof InvalidAppContextError) throw new CliError<CliCode>({ code: 'failed', message: error.message });
-      throw new CliError<CliCode>({ code: 'failed', message: `Could not read the ${network} network context: ${(error as Error).message}` });
-    }
-    if (!stored) {
-      throw new CliError<CliCode>({
-        code: 'not-bound',
-        message: `No app is stored for ${database.name} in the ${network} network context.`,
-        hint: `Bind the directory again with "${CLI_NAME} db use ${database.name}".`
-      });
-    }
+    const resolved = await resolveExport(input.network, ctx);
+    return { data: { network: resolved.network, database: resolved.database.name, context: resolved.context }, text: resolved.json.trimEnd() };
+  }
+};
 
-    let context: EndpointsCache;
-    try {
-      context = endpointsCacheFromApp(stored.app, network);
-    } catch (error) {
-      throw new CliError<CliCode>({ code: 'failed', message: (error as Error).message });
-    }
-    const json = `${JSON.stringify(context, null, 2)}\n`;
-    if (!input.out) {
-      return { data: { network, database: database.name, context }, text: json.trimEnd() };
-    }
+/**
+ * Write the endpoints context of `context export` to a file the build reads. A read prints and a write changes, so
+ * this is the planned change of the pair: a run without a terminal needs --yes.
+ */
+const contextExportFile: ChangeCommand<typeof ContextExportFileInput, ContextExportData, Planned & { resolved: ExportResolution }> = {
+  name: 'context export-file',
+  summary: 'Write the endpoints context of this directory to a file',
+  description:
+    'Writes the app entry of the bound database from a network context of the shared Constructive stash as the endpoints context a build reads (name, endpoint, targets). ' +
+    'It reads no session and asks nothing of the backend. --network picks the context; without it, --context or the context of the bound backend is used.',
+  effect: 'write',
+  input: ContextExportFileInput,
+  positionals: ['out'],
+  examples: [{ command: `${CLI_NAME} context export-file packages/app/node_modules/.cache/constructive/endpoints.json --yes` }],
+  async plan(input, ctx) {
+    personOnly(ctx, 'context export-file');
+    const resolved = await resolveExport(input.network, ctx);
+    const out = path.resolve(ctx.cwd, input.out);
+    return {
+      plan: {
+        title: `Write the endpoints context of ${resolved.database.name} to ${input.out}`,
+        message: [`file:     ${input.out}`, `network:  ${resolved.network}`, `database: ${resolved.database.name} (${resolved.database.id})`].join('\n'),
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      resolved
+    };
+  },
+  async apply(input, { resolved }, ctx) {
     const out = path.resolve(ctx.cwd, input.out);
     if (within(ctx.cwd, out)) checkWrites(ctx.cwd, [out]);
     // The build reads this file, so a concurrent build must see the whole file or none: write and rename.
     const temporary = `${out}.${process.pid}.${Date.now()}.tmp`;
     try {
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      fs.writeFileSync(temporary, json);
+      fs.writeFileSync(temporary, resolved.json);
       fs.renameSync(temporary, out);
     } catch (error) {
       fs.rmSync(temporary, { force: true });
@@ -435,10 +486,10 @@ const contextExport: ReadCommand<typeof ContextExportInput, ContextExportData> =
     }
     const shown = path.relative(ctx.cwd, out) || out;
     return {
-      data: { network, database: database.name, out: shown, context },
-      text: `Wrote ${shown} from the app ${stored.app.name} in the ${network} network context.`
+      data: { network: resolved.network, database: resolved.database.name, out: shown, context: resolved.context },
+      text: `Wrote ${shown} from the app ${resolved.appName} in the ${resolved.network} network context.`
     };
   }
 };
 
-export const contextCommands = [contextList, contextExport, contextAdd, contextUse, contextRemove];
+export const contextCommands = [contextList, contextExport, contextExportFile, contextAdd, contextUse, contextRemove];

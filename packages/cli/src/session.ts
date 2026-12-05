@@ -195,7 +195,7 @@ export async function openSession(ctx: CommandContext): Promise<Session> {
 }
 
 /** The context `--context` names, which must exist; undefined for the active one. */
-function knownContext(ctx: CommandContext, store: ConfigStore): string | undefined {
+export function knownContext(ctx: CommandContext, store: ConfigStore): string | undefined {
   const raw = ctx.globals.context as string | undefined;
   if (raw === undefined) return undefined;
   let named: string;

@@ -91,12 +91,12 @@ export async function runCodegenHandler(
         schema: schemaConfig,
       });
 
+      for (const error of errors ?? []) console.error('  -', error);
       for (const { name, result } of results) {
         console.log(`\n[${name}]`);
         printResult(result);
       }
 
-      for (const error of errors ?? []) console.error('  -', error);
       if (hasError) process.exit(1);
       return;
     }
@@ -120,11 +120,11 @@ export async function runCodegenHandler(
       dryRun: options.dryRun,
       schema: schemaConfig,
     });
+    for (const error of errors ?? []) console.error('  -', error);
     for (const { name, result } of results) {
       console.log(`\n[${name}]`);
       printResult(result);
     }
-    for (const error of errors ?? []) console.error('  -', error);
     if (hasError) process.exit(1);
     return;
   }

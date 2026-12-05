@@ -465,18 +465,18 @@ describe('target docs generator', () => {
     });
     expect(readme.fileName).toBe('README.md');
     expect(readme.content).not.toContain('http://api-abc.localhost/graphql');
-    expect(readme.content).toContain('network context at build time');
+    expect(readme.content).toContain('active context');
     expect(readme.content).toMatchSnapshot();
   });
 
   it('generates root-root README for multi-target', () => {
     const readme = generateRootRootReadme([
-      { name: 'auth', output: './generated/auth', generators: ['ORM'] },
-      { name: 'app', output: './generated/app', generators: ['ORM', 'React Query', 'CLI'] },
+      { name: 'auth', output: './generated/auth', generators: ['ORM'], endpoint: 'http://api-auth.localhost/graphql' },
+      { name: 'app', output: './generated/app', generators: ['ORM', 'React Query', 'CLI'], endpoint: 'http://api-app.localhost/graphql' },
     ]);
     expect(readme.fileName).toBe('README.md');
     expect(readme.content).not.toContain('localhost');
-    expect(readme.content).toContain('network context at build time');
+    expect(readme.content).toContain('active context');
     expect(readme.content).toMatchSnapshot();
   });
 });
@@ -790,6 +790,7 @@ describe('multi-target cli docs', () => {
     targets: [
       {
         name: 'auth',
+        endpoint: 'http://api-auth.localhost/graphql',
         tables: [userTable],
         customOperations: [currentUserQuery, loginMutation],
         isAuthTarget: true,
@@ -817,7 +818,7 @@ describe('multi-target cli docs', () => {
     expect(readme.content).toContain('credentials');
     expect(readme.content).toContain('context');
     expect(readme.content).not.toContain('localhost');
-    expect(readme.content).toContain('network context at build time');
+    expect(readme.content).toContain('baked in from the codegen config');
     expect(readme.content).toMatchSnapshot();
   });
 

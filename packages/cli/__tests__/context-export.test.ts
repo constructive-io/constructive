@@ -131,6 +131,7 @@ describe('context export', () => {
     writeNetwork('devnet', 'https://api.launchql.dev/graphql');
     writeApp(store, 'localnet');
     writeApp(store, 'devnet');
+    store.setCurrentContext('localnet');
 
     const result = await run(['context', 'export', '--network', 'devnet']);
 
@@ -138,10 +139,33 @@ describe('context export', () => {
     expect(result.json.data).toMatchObject({ network: 'devnet', database: 'shop', context: { name: 'devnet' } });
   });
 
-  it('writes --out and reports the path it wrote', async () => {
+  it('reads the network --context names over the chosen one', async () => {
+    const store = writeNetwork();
+    writeNetwork('devnet', 'https://api.launchql.dev/graphql');
+    writeApp(store, 'localnet');
+    writeApp(store, 'devnet');
+    store.setCurrentContext('localnet');
+
+    const result = await run(['context', 'export', '--context', 'devnet']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data).toMatchObject({ network: 'devnet', database: 'shop', context: { name: 'devnet' } });
+  });
+
+  it('does not export another database of the same name', async () => {
+    const store = writeNetwork();
+    writeApp(store, 'localnet', 'shop', 'd0000000-0000-4000-8000-000000000002');
+
+    const result = await run(['context', 'export']);
+
+    expect(result.code).toBe(1);
+    expect(result.json.error.message).toBe('No app is stored for shop in the localnet network context.');
+  });
+
+  it('writes the file and reports the path it wrote', async () => {
     writeApp(writeNetwork());
 
-    const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
+    const result = await run(['context', 'export-file', 'packages/app/node_modules/.cache/constructive/endpoints.json', '--yes']);
 
     expect(result.code).toBe(0);
     expect(result.json.data.out).toBe('packages/app/node_modules/.cache/constructive/endpoints.json');
@@ -154,7 +178,7 @@ describe('context export', () => {
   it('writes a cache file the template accepts, naming the database and the network', async () => {
     writeApp(writeNetwork());
 
-    const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
+    const result = await run(['context', 'export-file', 'packages/app/node_modules/.cache/constructive/endpoints.json', '--yes']);
     const written = JSON.parse(fs.readFileSync(outPath(), 'utf8'));
 
     expect(result.code).toBe(0);
@@ -164,7 +188,7 @@ describe('context export', () => {
     expect(acceptsTemplateCache(written, { databaseId: DATABASE_ID, network: 'devnet' })).toBe(false);
   });
 
-  it('prints the same cache context on stdout without --out', async () => {
+  it('prints the same cache context on stdout', async () => {
     writeApp(writeNetwork());
 
     const result = await run(['context', 'export'], { json: false });
@@ -179,6 +203,7 @@ describe('context export', () => {
     writeNetwork('devnet', 'https://api.launchql.dev/graphql');
     writeApp(store, 'localnet');
     writeApp(store, 'devnet');
+    store.setCurrentContext('localnet');
 
     const result = await run(['endpoints', '--network', 'devnet', '--tag', 'role:data']);
 
@@ -249,7 +274,7 @@ describe('context export', () => {
     fs.mkdirSync(path.join(project, 'packages'), { recursive: true });
     fs.symlinkSync(outside, path.join(project, 'packages', 'app'));
 
-    const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
+    const result = await run(['context', 'export-file', 'packages/app/node_modules/.cache/constructive/endpoints.json', '--yes']);
 
     expect(result.code).toBe(1);
     expect(result.json.error.code).toBe('unsafe-path');
