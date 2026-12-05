@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.38.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.1...@constructive-io/graphql-server@5.38.2) (2026-12-05)
+
+### Bug Fixes
+
+- **graphql-server:** refuse to serve through a login that can bypass RLS ([#2140](https://github.com/constructive-io/constructive/issues/2140)) ([caf2f42](https://github.com/constructive-io/constructive/commit/caf2f421baa28eeca6044eb86cdbd0fd2d05251f))
+
 ## [5.38.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.0...@constructive-io/graphql-server@5.38.1) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/graphql-server

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.38.8](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.38.7...@constructive-io/graphql-env@3.38.8) (2026-12-05)
+
+**Note:** Version bump only for package @constructive-io/graphql-env
+
 ## [3.38.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.38.6...@constructive-io/graphql-env@3.38.7) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/graphql-env
