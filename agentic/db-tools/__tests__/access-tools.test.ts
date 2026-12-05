@@ -7,7 +7,7 @@ import { allNodeTypes, type FieldDefault, policyNodeTypes } from 'node-type-regi
 
 import { accessFindings, constructiveDbTools, constructiveGateDeps, explainPolicy, fieldsAddedByNodes, TABLE_NEEDS, type TableAccessInput } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding, writeEndpointsFile, testEndpointHost } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 type SentPolicy = { $type: string; privileges?: string[]; permissive?: boolean; policy_role?: string; policy_name?: string; data?: Record<string, unknown> };
@@ -178,7 +178,9 @@ beforeEach(async () => {
   policyFailures = 0;
   grantRows = GRANT_ROWS;
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
+  writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost({
+    ...testEndpointHost(),
     account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
     backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),

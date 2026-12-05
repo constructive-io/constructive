@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -7,6 +7,7 @@ import path from 'node:path';
 const mockRequestDatabase = jest.fn();
 const mockFindTicket = jest.fn();
 const mockListOwn = jest.fn();
+
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
@@ -27,7 +28,7 @@ jest.mock('../src/db-probe', () => ({ probeDatabase: jest.fn() }));
 
 import { createConstructiveGatePolicy } from '@agentic-kit/harness';
 
-import { constructiveGateDeps } from '../src';
+import { appstashEndpointStore, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../src/db-probe';
 import { configureHost, type ToolsHost } from '../src/host';
@@ -82,10 +83,53 @@ const found = (databaseId: string, ownerId = 'b0000000-0000-4000-8000-0000000000
   name: 'myapp',
 });
 
+// The shared store a provision writes to: one network context, seeded with the localnet backend.
+function memoryEndpointStore() {
+  const contexts = new Map<string, Record<string, unknown>>();
+  const seedNetwork = () => {
+    contexts.set('localnet', {
+      name: 'localnet',
+      endpoint: API,
+      targets: {
+        api: { endpoint: API },
+        auth: { endpoint: 'http://auth.localhost:3000/graphql' },
+        modules: { endpoint: 'http://modules.localhost:3000/graphql' },
+        agent: { endpoint: 'http://agent.localhost:3000/graphql' },
+        compute: { endpoint: 'http://compute.localhost:3000/graphql' },
+      },
+    });
+  };
+  return {
+    contexts,
+    seedNetwork,
+    store: {
+      loadContext: (name: string) => contexts.get(name) ?? null,
+      upsertContextApp: (network: string, app: { id: string }) => {
+        const context = contexts.get(network);
+        if (!context) throw new Error(`No context named "${network}" is stored`);
+        const apps = [...((context.apps as { id: string }[] | undefined) ?? [])];
+        const index = apps.findIndex((entry) => entry.id === app.id);
+        if (index === -1) apps.push(app);
+        else apps[index] = app;
+        context.apps = apps;
+      },
+      removeContextApp: (network: string, id: string) => {
+        const context = contexts.get(network);
+        if (!context) throw new Error(`No context named "${network}" is stored`);
+        context.apps = ((context.apps as { id: string }[] | undefined) ?? []).filter((entry) => entry.id !== id);
+      },
+    },
+  };
+}
+
+let endpointMemory: ReturnType<typeof memoryEndpointStore>;
+
 function useHost(extra: Partial<ToolsHost> = {}) {
   configureHost({
     account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token' }),
     backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+    endpointNetwork: () => 'localnet',
+    endpointStore: () => appstashEndpointStore(endpointMemory.store as never),
     provisionPollDeadlineMs: 1,
     persistBinding,
     ...extra,
@@ -101,6 +145,8 @@ beforeEach(() => {
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => found(databaseId));
   persistBinding = jest.fn(async (): Promise<void> => undefined);
+  endpointMemory = memoryEndpointStore();
+  endpointMemory.seedNetwork();
   useHost();
 });
 
@@ -163,6 +209,23 @@ describe('a binding is DATABASE_ID alone', () => {
     expect(bindingText()).not.toMatch(/account-token/);
     expect(binding()).toEqual({ backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'b0000000-0000-4000-8000-000000000001' } });
     expect(persistBinding).toHaveBeenCalledWith(expect.objectContaining({ databaseId: 'd0000000-0000-4000-8000-000000000001', skipped: true }));
+  });
+
+  it('fails and skips storing the app when the stale binding cannot be refreshed', async () => {
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'db-tools-guard-outside-'));
+    try {
+      writeBinding(outside, { backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'oldname' } } as ProjectFile);
+      symlinkSync(path.join(outside, '.constructive'), path.join(cwd, '.constructive'));
+
+      const result = await provision('myapp');
+
+      expect(result.failure).toMatchObject({ code: 'failed' });
+      expect(result.details).toMatchObject({ success: false, skipped: true, databaseId: 'd0000000-0000-4000-8000-000000000001' });
+      expect(result.details.message).toContain('could not be refreshed');
+      expect(existsSync(path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json'))).toBe(false);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('makes one request when two calls race on an unbound project', async () => {
@@ -491,3 +554,111 @@ describe('a refused request', () => {
     });
   });
 });
+
+describe('the app entry of a binding', () => {
+  const apps = () =>
+    (endpointMemory.contexts.get('localnet')?.apps as
+      | Array<{ id: string; name: string; endpoints: Array<{ name: string; url: string; kind?: string; tags?: string[] }> }>
+      | undefined) ?? [];
+  const endpointsPath = () => path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
+
+  it('stores the four targets derived from the control endpoint when a database is provisioned', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    expect(apps()).toEqual([
+      {
+        id: 'd0000000-0000-4000-8000-000000000001',
+        name: 'myapp',
+        ownerId: 'b0000000-0000-4000-8000-000000000001',
+        endpoints: [
+          { name: 'app', kind: 'graphql', url: 'http://api-myapp.localhost:3000/graphql', tags: ['role:data', 'sdk:app'] },
+          { name: 'auth', kind: 'graphql', url: 'http://auth-myapp.localhost:3000/graphql', tags: ['role:auth', 'sdk:auth'] },
+          { name: 'admin', kind: 'graphql', url: 'http://admin-myapp.localhost:3000/graphql', tags: ['role:admin', 'sdk:admin'] },
+          { name: 'storage', kind: 'graphql', url: 'http://storage-myapp.localhost:3000/graphql', tags: ['role:storage'] },
+        ],
+      },
+    ]);
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
+  it('stores the app when a live binding is kept', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    expect(apps()[0]?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe('http://api-myapp.localhost:3000/graphql');
+  });
+
+  it('stores the app in the network context for a new database', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    expect(apps()).toHaveLength(1);
+    expect(apps()[0]).toMatchObject({ id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' });
+    expect(apps()[0].endpoints).toHaveLength(4);
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
+  it('re-links a bound database and replaces its app entry instead of appending it', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    await provision('myapp');
+    const first = JSON.stringify(apps());
+    const second = await provision('myapp');
+
+    expect(second.details).toMatchObject({ success: true, skipped: true });
+    expect(apps()).toHaveLength(1);
+    expect(JSON.stringify(apps())).toBe(first);
+  });
+
+  it('writes the app to the network captured when provisioning started', async () => {
+    const network = jest.fn().mockReturnValueOnce('localnet').mockReturnValue('devnet');
+    useHost({ endpointNetwork: network });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(apps()[0]?.id).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+
+  it('keeps the binding and fails the call when the app entry cannot be stored', async () => {
+    const store = {
+      loadContext: (): null => null,
+      upsertContextApp: () => {
+        throw new Error('The app entry contexts/localnet.json is not valid: endpoints is not a non-empty list.');
+      },
+      removeContextApp: () => {},
+    };
+    useHost({ endpointStore: () => appstashEndpointStore(store as never) });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.message).toContain('Bound myapp, but could not store its app context:');
+    expect(result.details.message).toContain('endpoints is not a non-empty list');
+    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+
+  it('keeps the binding and fails the call when the chosen network context is not stored', async () => {
+    const memory = memoryEndpointStore();
+    useHost({ endpointStore: () => appstashEndpointStore(memory.store as never) });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.message).toContain('Bound myapp, but could not store its app context:');
+    expect(result.details.message).toContain('No context named "localnet" is stored');
+    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+});
+

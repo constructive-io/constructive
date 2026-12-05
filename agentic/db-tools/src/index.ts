@@ -79,12 +79,10 @@ export {
   type ContextEnvKey,
   type ContextSource,
   deriveSubdomainEndpoint,
-  fromEnvFile,
   fromEnvironment,
   type ModulesClient,
   type ProjectContext,
   type ProjectContextFailureCode,
-  readEnv,
   resolveDataToken,
   resolveProjectContext,
   type ResolveResult,
@@ -156,6 +154,30 @@ export {
 } from './provision-database/resolve';
 export { type RecordsDetails } from './records/rows';
 export {
+  type EndpointRegistryRead,
+  readAppEndpoints,
+} from './run-codegen/app-endpoints';
+export {
+  type AppstashContextStore,
+  appstashEndpointStore,
+  type HostEndpointStore,
+  InvalidAppContextError,
+} from './run-codegen/endpoint-store';
+export {
+  type AppEndpoint,
+  type AppEntry,
+  appEntry,
+  contextNameError,
+  derivePlaneEndpoints,
+  type EndpointContext,
+  endpointContextFromApp,
+  type EndpointsCache,
+  endpointsCacheFromApp,
+  type EndpointTarget,
+  type EndpointTargetName,
+  type EndpointTargets,
+} from './run-codegen/endpoints';
+export {
   accessOf,
   type ColumnDefault,
   type FkAction,
@@ -198,6 +220,7 @@ export const {
   describePolicyTypeTool,
   describeSchemaTool,
   explainAccessTool,
+  getEndpointsTool,
   listEntityTypesTool,
   listTemplatesTool,
   provisionBlueprintTool,

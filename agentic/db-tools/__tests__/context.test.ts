@@ -19,8 +19,35 @@ import {
   resolveProjectContext,
 } from '../src/context';
 import { probeDatabase } from '../src/db-probe';
-import { configureHost } from '../src/host';
-import { writeBinding } from './fake-backend';
+import { configureHost, type ToolsHost } from '../src/host';
+import { appEntry, derivePlaneEndpoints } from '../src/run-codegen/endpoints';
+import { memoryEndpointStore } from './fake-backend';
+import { storedApp, testEndpointHost, writeBinding } from './fake-backend';
+
+
+const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
+  account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+  backendConfig: () => ({
+    apiEndpoint: 'http://api.localhost:3000/graphql',
+    modulesEndpoint: 'http://modules.localhost:3000/graphql',
+  }),
+  ...testEndpointHost(),
+  ...extra,
+});
+
+const DATABASE = 'd0000000-0000-4000-8000-000000000001';
+
+// The app entry provisioning stores at bind time; the data plane of a directory binding comes from its app target
+// now, never from a rewritten host.
+function useApp(
+  appEndpoint = 'http://api-myapp.localhost:3000/graphql',
+  databaseName = 'myapp',
+  id = DATABASE,
+) {
+  const entry = storedApp(appEndpoint, databaseName, id);
+  configureHost(host({ endpointStore: () => memoryEndpointStore([entry]) }));
+  return entry;
+}
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
 const mockCreateClient = api.createClient as jest.Mock;
@@ -42,13 +69,7 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'pi-context-'));
   mockProbe.mockResolvedValue({ status: 'found', databaseId: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'u1', hash: 'h1' });
   mockCreateClient.mockReturnValue(schemaClient);
-  configureHost({
-    account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
-    backendConfig: () => ({
-      apiEndpoint: 'http://api.localhost:3000/graphql',
-      modulesEndpoint: 'http://modules.localhost:3000/graphql',
-    }),
-  });
+  configureHost(host());
 });
 
 afterEach(() => {
@@ -96,12 +117,15 @@ describe('resolveProjectContext sources', () => {
       databaseId: 'd0000000-0000-4000-8000-000000000001',
       databaseName: 'myapp',
       schemaId: 'schema-1',
-      dataEndpoint: 'http://api-myapp.localhost:3000/graphql',
     });
+    // An injected context has no app entry, so the data plane is derived
+    // locally from the host backend: the per-database vhost of its api endpoint.
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
   });
 
   it('resolves the binding in .constructive/project.json with host auth, and keeps every plane on the host backend', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-0000000000f0', name: 'myapp' }, apiEndpoint: 'http://api.evil.test/graphql', accessToken: 'file-key' } as never);
+    useApp(undefined, 'myapp', 'd0000000-0000-4000-8000-0000000000f0');
 
     const resolved = await resolveProjectContext(dir);
 
@@ -147,21 +171,136 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context?.accessToken).toBe('from-fn');
   });
 
-  it('pins the data-plane endpoints from the source, never the control plane', async () => {
+  it('rejects an endpoint pin that is not an endpoint before resolution continues', async () => {
     const resolved = await resolveProjectContext({
       [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
       [`${CONTEXT_ENV_PREFIX}DATABASE_ID`]: 'd0000000-0000-4000-8000-000000000001',
-      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'http://api.evil.test/graphql',
+      [`${CONTEXT_ENV_PREFIX}DATABASE_NAME`]: 'myapp',
+      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'not a url',
     });
 
-    expect(resolved.context?.apiEndpoint).toBe('http://api.evil.test/graphql');
-    // control-plane clients + probe stay on the host-configured backend
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({ code: 'missing-credentials', message: expect.stringContaining('API_ENDPOINT in the injected project context') });
+    expect(mockProbe).not.toHaveBeenCalled();
+  });
+
+  it('an endpoint pin in the source wins for the data plane only: the control plane stays on the host backend', async () => {
+    const resolved = await resolveProjectContext({
+      [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
+      [`${CONTEXT_ENV_PREFIX}DATABASE_ID`]: 'd0000000-0000-4000-8000-000000000001',
+      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'http://api.other.test/graphql',
+    });
+
+    // The injected key belongs to the pinned backend, so the data plane derives
+    // from the pin; every control-plane request and the account bearer stay on
+    // the host backend, whatever the pin names.
+    expect(resolved.context?.apiEndpoint).toBe('http://api.localhost:3000/graphql');
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.other.test/graphql');
     expect(mockCreateClient).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
     );
     expect(mockProbe).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
+      expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql', bearer: 'account-bearer' }),
     );
+  });
+
+  it('an endpoint pin never carries userinfo, query or fragment into the data plane', async () => {
+    const resolved = await resolveProjectContext({
+      [`${CONTEXT_ENV_PREFIX}ACCESS_TOKEN`]: 'project-key',
+      [`${CONTEXT_ENV_PREFIX}DATABASE_ID`]: 'd0000000-0000-4000-8000-000000000001',
+      [`${CONTEXT_ENV_PREFIX}API_ENDPOINT`]: 'http://user:secret@api.other.test/graphql?token=abc#frag',
+    });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.other.test/graphql');
+  });
+
+  it('an app entry stored for another id is not served, instead of hitting the old database', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'renamed' } });
+    useApp('http://api-myapp.localhost:3000/graphql', 'myapp', 'd0000000-0000-4000-8000-000000000002');
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({
+      code: 'not-bound',
+      hint: 'Call provision_database to bind the database again.',
+    });
+    expect(resolved.reason).toContain('No app is stored for renamed');
+  });
+
+  it('answers not-bound on the data plane when no app is stored', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.code).toBe('not-bound');
+    expect(resolved.failure).toMatchObject({
+      code: 'not-bound',
+      hint: 'Call provision_database to bind the database again.',
+    });
+  });
+
+  it('reads the data plane from the stored app entry, never from a rewritten host', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    useApp('http://api-myapp.localhost:3000/graphql');
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
+  });
+
+  it('accepts any first-label sibling of a backend endpoint, with the same scheme, port and path', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    useApp('http://storage-myapp.localhost:3000/graphql');
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://storage-myapp.localhost:3000/graphql');
+  });
+
+  it('accepts a configured backend endpoint exactly', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    useApp('http://api.localhost:3000/graphql');
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context?.dataEndpoint).toBe('http://api.localhost:3000/graphql');
+  });
+
+  it.each([
+    ['a foreign host', 'http://api-myapp.example.com/graphql'],
+    ['a foreign host on the backend port', 'http://evil.test:3000/graphql'],
+    ['userinfo', 'http://user:secret@api-myapp.localhost:3000/graphql'],
+    ['a trailing-dot host', 'http://api-myapp.localhost.:3000/graphql'],
+    ['a non-http scheme', 'ftp://api-myapp.localhost:3000/graphql'],
+    ['a query the derivation would strip', 'http://api-myapp.localhost:3000/graphql?token=abc'],
+    ['a different port than the backend', 'http://api-myapp.localhost:9999/graphql'],
+  ])('refuses the stored app target with %s, before any token use', async (_label, target) => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    useApp(target);
+    mockProbe.mockClear();
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure?.message).toContain('is not an endpoint of this backend');
+    expect(resolved.failure?.message).toContain('Nothing was sent to it');
+    expect(resolved.failure?.hint).toBe('Call provision_database to bind the database again.');
+    // The control plane never leaves the host backend, and nothing resolves the data plane.
+    for (const call of mockProbe.mock.calls) {
+      expect(JSON.stringify(call)).not.toContain(target);
+    }
+  });
+
+  it('refuses a foreign stored host on the control plane too: no context carries it', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
+    useApp('http://evil.test/graphql');
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context).toBeNull();
+    expect(JSON.stringify(resolved.context)).not.toContain('evil.test');
   });
 
   it('reports not-bound when a cwd has no binding', async () => {
@@ -355,5 +494,104 @@ describe('the app sign-in a record tool acts as', () => {
 
     previewToken.mockResolvedValue(null as never);
     expect((await resolveDataToken(context)).failure).toMatchObject({ code: 'app-signed-out', hint: 'Sign in to the app with its own account.' });
+  });
+});
+
+describe('the network registry as the data-plane source', () => {
+  const entry = (databaseName = 'myapp') =>
+    appEntry('d0000000-0000-4000-8000-000000000001', databaseName, 'u1', derivePlaneEndpoints('http://api.localhost:3000/graphql', databaseName));
+
+  it('resolves the data endpoint when the network has the app and the project file is absent', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [entry()], getApp: () => ({ app: entry(), location: 'contexts/localnet.json' }) }),
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
+    expect(resolved.failure).toBeUndefined();
+  });
+
+  it('reads the bound database by id when the binding carries no name', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
+    const getApp = jest.fn(() => ({ app: entry(), location: 'contexts/localnet.json' }));
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [entry()], getApp }),
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(getApp).toHaveBeenCalledWith('localnet', { id: 'd0000000-0000-4000-8000-000000000001' });
+    expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
+  });
+
+  it('keeps the endpoint of the binding it probed when the project is rebound during resolution', async () => {
+    const firstId = 'd0000000-0000-4000-8000-000000000001';
+    const secondId = 'd0000000-0000-4000-8000-000000000002';
+    const first = appEntry(firstId, 'firstdb', 'u1', derivePlaneEndpoints('http://api.localhost:3000/graphql', 'firstdb'));
+    const second = appEntry(secondId, 'seconddb', 'u1', derivePlaneEndpoints('http://api.localhost:3000/graphql', 'seconddb'));
+    writeBinding(dir, { database: { id: firstId, name: 'firstdb' } } as never);
+    mockProbe.mockImplementationOnce(async () => {
+      writeBinding(dir, { database: { id: secondId, name: 'seconddb' } } as never);
+      return { status: 'found', databaseId: firstId, name: 'firstdb', ownerId: 'u1', hash: 'h1' };
+    });
+    const getApp = jest.fn((_network: string, query: { id?: string; name?: string }) => {
+      const app = query.id === firstId ? first : query.id === secondId ? second : null;
+      return app ? { app, location: 'contexts/localnet.json' } : null;
+    });
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [first, second], getApp }),
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(getApp).toHaveBeenCalledWith('localnet', { id: firstId });
+    expect(resolved.context?.databaseId).toBe(firstId);
+    expect(resolved.context?.dataEndpoint).toBe('http://api-firstdb.localhost:3000/graphql');
+  });
+
+  it('asks to bind again when the chosen network has no app for the bound database', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001' } } as never);
+    mockProbe.mockResolvedValue({ status: 'found', databaseId: 'd0000000-0000-4000-8000-000000000001', ownerId: 'u1', hash: 'h1' });
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointNetwork: () => 'localnet',
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [], getApp: () => null }),
+    });
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({
+      code: 'not-bound',
+      message: 'No app is stored for d0000000-0000-4000-8000-000000000001 in the localnet network context.',
+    });
+  });
+
+  it('fails the resolution instead of throwing when the endpoint store hook throws', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    configureHost({
+      account: () => ({ userId: 'u1', accessToken: 'account-bearer' }),
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      endpointStore: () => {
+        throw new Error('stash unavailable');
+      },
+    });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({ code: 'failed', message: 'Could not read the app context store: stash unavailable' });
   });
 });

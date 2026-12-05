@@ -32,6 +32,7 @@ import {
   recordPendingTicket,
   updateProjectFile,
 } from '../project-file';
+import { appEntry, derivePlaneEndpoints } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
 import { loadProvisionManifest } from './manifest';
 import { selectProvisionRequest } from './preset-match';
@@ -304,6 +305,8 @@ type Run = {
   modulesEndpoint: string;
   bearer: string;
   ownerId: string;
+  endpointNetwork: string | null | undefined;
+  endpointNetworkError?: string;
   viaTool: boolean;
   executor: ProvisionRequestExecutor;
   probe(databaseId: string): Promise<DatabaseProbe>;
@@ -347,6 +350,13 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     return refuse(code as ProvisionFailureCode, why);
   }
   const { apiEndpoint, modulesEndpoint, credential } = access.value;
+  let endpointNetwork: string | null | undefined;
+  let endpointNetworkError: string | undefined;
+  try {
+    endpointNetwork = host.endpointNetwork?.();
+  } catch (err) {
+    endpointNetworkError = thrownText(err);
+  }
 
   const binding = await readBinding(cwd);
   if (binding.kind === 'failed') return refuse('missing-credentials', binding.failure);
@@ -361,6 +371,8 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     modulesEndpoint,
     bearer: credential.bearer,
     ownerId: credential.ownerId,
+    endpointNetwork,
+    ...(endpointNetworkError ? { endpointNetworkError } : {}),
     viaTool,
     executor: createProvisionExecutor({ apiEndpoint, modulesEndpoint, bearer: credential.bearer }),
     // The probe carries the account bearer, so it only ever targets the
@@ -455,9 +467,21 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
       await updateProjectFile(r.cwd, (current) => ({ ...current, backend: r.apiEndpoint, database: { id: bound, name: databaseName, ownerId } }));
       note = ` Refreshed the binding in ${PROJECT_FILE}.`;
     } catch (err) {
-      note = ` Could not refresh the binding in ${PROJECT_FILE}: ${thrownText(err)}.`;
+      // The binding still names the old database, so an app context stored under the probed name would be refused
+      // by every reader as belonging to another database. Fail instead, and leave the stale binding for a later run.
+      return refuse(
+        'failed',
+        {
+          message: `The database this project is bound to (ID ${bound}) was found on this backend as "${databaseName}", but its binding in ${PROJECT_FILE} could not be refreshed: ${thrownText(err)}. Its app context was not stored.`,
+          hint: 'Fix the binding file or the link it is written through, then call again to refresh it.',
+        },
+        { databaseId: bound, databaseName, ownerId, skipped: true },
+      );
     }
   }
+  const contextProblem = await writeAppContextForBinding(r, databaseName, bound);
+  if (contextProblem) return appContextFailure(databaseName, bound, contextProblem, { skipped: true });
+
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
   return {
     success: true,
@@ -900,7 +924,38 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
   return { databaseId: done.databaseId, yours: true, ...(done.createdAt ? { createdAt: done.createdAt } : {}) };
 }
 
+/**
+ * Store the app's endpoints in the active network context. The target map is derived locally from the control api
+ * endpoint, with no request — the app is decoupled from the backend, and its build reads the entry from the store.
+ * Returns why the entry could not be written, or null when it is in place.
+ */
+async function writeAppContextForBinding(r: Run, databaseName: string, databaseId: string): Promise<string | null> {
+  try {
+    if (r.endpointNetworkError) return r.endpointNetworkError;
+    const store = r.host.endpointStore?.();
+    const network = r.endpointNetwork;
+    if (!store || !network) return 'This host has no shared store for app endpoints, so the app has nothing to build from.';
+    const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
+    store.upsertApp(network, appEntry(databaseId, databaseName, r.ownerId, targets));
+    return null;
+  } catch (err) {
+    return thrownText(err);
+  }
+}
+
+// A bound database whose app context could not be stored fails the call; the binding stays, and binding again writes it.
+function appContextFailure(databaseName: string, databaseId: string, reason: string, extra?: Partial<Outcome>): Outcome {
+  return refuse(
+    'failed',
+    {
+      message: `Bound ${databaseName}, but could not store its app context: ${reason}. Call provision_database again.`,
+    },
+    { databaseId, ...extra },
+  );
+}
+
 // ---- binding ---------------------------------------------------------------
+
 
 async function saveBinding(r: Run, binding: ProjectBinding, ticket?: PendingTicket): Promise<Outcome | null> {
   if (!r.host.persistBinding) return null;
@@ -992,6 +1047,25 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
       { message: `Database provisioned (ID: ${databaseId}) but writing ${PROJECT_FILE} failed: ${thrownText(err)}` },
       { databaseId },
     );
+  }
+
+  // The replaced database is no longer this project's app, so its entry leaves the network registry. A stale entry is
+  // harmless, so this never fails the binding.
+  if (bind.replaced) {
+    try {
+      const store = r.host.endpointStore?.();
+      const network = r.endpointNetwork;
+      if (store && network) store.removeApp(network, bind.replaced);
+    } catch {
+      // the old database keeps its data; only its registry entry is best-effort
+    }
+  }
+
+  const contextProblem = await writeAppContextForBinding(r, r.name, databaseId);
+  if (contextProblem) {
+    return appContextFailure(r.name, databaseId, contextProblem, {
+      ...(bind.replaced ? { replaced: bind.replaced } : {}),
+    });
   }
 
   // Settle the concurrent prewarm so the scaffold + install are in place before
