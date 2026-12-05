@@ -32,12 +32,26 @@
     "class": "public"
   },
   "ACTOR_CLAIM_REQUIRED": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "ACTOR_CLAIM_REQUIRED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
+  },
+  "ACTOR_ENTITY_UNRESOLVED": {
+    "count": 3,
+    "dynamic": true,
+    "sample": "ACTOR_ENTITY_UNRESOLVED: database % installs no users module, so an actor has no entity to carry",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ACTOR_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ACTOR_REQUIRED: actor_entity needs an actor to type",
+    "n_source": 1,
+    "n_generated": 0
   },
   "ALREADY_AUTHENTICATED_USE_LINK": {
     "count": 8,
@@ -48,10 +62,10 @@
     "class": "public"
   },
   "ALREADY_SCHEDULED": {
-    "count": 8,
+    "count": 10,
     "dynamic": false,
     "sample": "ALREADY_SCHEDULED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4
   },
   "ALTER_TABLE_ADD_COLUMN": {
@@ -115,6 +129,14 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "API_TABLE_NAME_COLLISION": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "API_TABLE_NAME_COLLISION",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "APPLY_RLS": {
     "count": 4,
     "dynamic": false,
@@ -154,6 +176,35 @@
     "n_source": 1,
     "n_generated": 3,
     "class": "public"
+  },
+  "APP_MEMBERSHIPS_MODULE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "APP_MEMBERSHIPS_MODULE_REQUIRED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "APP_SCOPE_FRAMES_SCOPE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "APP_SCOPE_FRAMES_SCOPE_REQUIRED: execution_scope is required (no default scope)",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "APP_SCOPE_LOCAL_FRAMES_DEPTH_EXCEEDED": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "APP_SCOPE_LOCAL_FRAMES_DEPTH_EXCEEDED: scope chain exceeded 32 hops from scope \"%\" (database_id=%)",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "APP_SCOPE_LOCAL_FRAMES_SCOPE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "APP_SCOPE_LOCAL_FRAMES_SCOPE_REQUIRED: execution_scope is required (no default scope)",
+    "n_source": 1,
+    "n_generated": 0
   },
   "ASSIGN_PROFILES_CAPABILITY_REQUIRED": {
     "count": 12,
@@ -195,10 +246,10 @@
     "class": "internal"
   },
   "ATTRIBUTION_REQUIRED": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "ATTRIBUTION_REQUIRED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
   },
@@ -306,7 +357,7 @@
     "class": "public"
   },
   "BAD_EXPRESSION": {
-    "count": 579,
+    "count": 577,
     "dynamic": true,
     "sample": "BAD_EXPRESSION % (unrecognized format)",
     "n_source": 2,
@@ -769,6 +820,104 @@
     "n_generated": 3,
     "class": "public"
   },
+  "CAPABILITY_API_AMBIGUOUS": {
+    "count": 2,
+    "dynamic": true,
+    "sample": "CAPABILITY_API_AMBIGUOUS: module \"%\" has schemas attached to % apis (candidates: %) and none matches its api_name \"%\"; name one with %.<api>",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_API_MODULE_UNKNOWN": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_API_MODULE_UNKNOWN: selector \"%\" names module \"%\", which has no registration table in metaschema_modules_public",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_API_MODULE_UNSUPPORTED": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_API_MODULE_UNSUPPORTED: module \"%\" has no api_name column, so selector \"%\" cannot name one of its surfaces",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_API_NOT_FOUND": {
+    "count": 3,
+    "dynamic": true,
+    "sample": "CAPABILITY_API_NOT_FOUND: selector \"%\" resolves no api surface in the scope chain starting at scope \"%\" (database_id=%): module \"%\" is either unregistered there%s or has no api attachment",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_API_SELECTOR_EMPTY": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_API_SELECTOR_EMPTY: an api selector is required (database_id=%, scope=\"%\")",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_API_SELECTOR_INVALID": {
+    "count": 3,
+    "dynamic": true,
+    "sample": "CAPABILITY_API_SELECTOR_INVALID: selector \"%\" qualifies an api name; only a module selector (<name>_module) takes .api or @scope suffixes",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_API_UNREACHABLE": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_API_UNREACHABLE: selector \"%\" resolves to api % via module \"%\", which is not visible to database %",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_BINDING_UNREACHABLE": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_BINDING_UNREACHABLE: capability \"%\" of function % is bound to bucket %, which database % may not reach",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_BUCKET_AMBIGUOUS": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_BUCKET_AMBIGUOUS: % buckets tagged % % resolve equally (candidates: %); retag, narrow by type, or bind the capability explicitly",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_BUCKET_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_BUCKET_NOT_FOUND: no bucket tagged % % resolves in the scope chain starting at scope \"%\" (database_id=%)",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_BUCKET_SELECTOR_EMPTY": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_BUCKET_SELECTOR_EMPTY: a bucket selector needs at least one tag (database_id=%, scope=\"%\")",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_CHANNEL_REFUSED": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_CHANNEL_REFUSED: function % does not declare the \"%\" access channel (declares: %)",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_DEFINITION_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_DEFINITION_NOT_FOUND: no function definition % at scope \"%\" reachable from database % (scope \"%\")",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_DEFINITION_SCOPE_UNPROVISIONED": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_DEFINITION_SCOPE_UNPROVISIONED: no frame of database % (scope \"%\") has a function module at scope \"%\"",
+    "n_source": 1,
+    "n_generated": 0
+  },
   "CAPABILITY_NOT_FOUND": {
     "count": 7,
     "dynamic": false,
@@ -776,6 +925,27 @@
     "n_source": 2,
     "n_generated": 4,
     "class": "public"
+  },
+  "CAPABILITY_REF_UNKNOWN": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_REF_UNKNOWN: \"%\" is not a known payload reference kind (known kinds: bucket, table, api)",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_TABLE_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_TABLE_NOT_FOUND: database % has no table %.%",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "CAPABILITY_TABLE_REF_INVALID": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "CAPABILITY_TABLE_REF_INVALID: a table reference needs both schema and name (got %)",
+    "n_source": 1,
+    "n_generated": 0
   },
   "CAP_CHECK_TRIGGER_ARGS": {
     "count": 10,
@@ -939,6 +1109,13 @@
     "dynamic": false,
     "sample": "CODE",
     "n_source": 1,
+    "n_generated": 0
+  },
+  "COMMIT_NOT_FOUND": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "COMMIT_NOT_FOUND",
+    "n_source": 2,
     "n_generated": 0
   },
   "CONFIG_API_NOT_PROVISIONED": {
@@ -1259,10 +1436,10 @@
     "class": "public"
   },
   "DATABASE_CLAIM_REQUIRED": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "DATABASE_CLAIM_REQUIRED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
   },
@@ -1442,7 +1619,7 @@
     "class": "public"
   },
   "DATA_FILE_REF": {
-    "count": 28,
+    "count": 30,
     "dynamic": false,
     "sample": "DATA_FILE_REF",
     "n_source": 1,
@@ -1581,6 +1758,14 @@
     "count": 2,
     "dynamic": false,
     "sample": "DATA_HISTORY_TABLE_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "DATA_HISTORY_TABLE_TAKEN": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "DATA_HISTORY_TABLE_TAKEN",
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
@@ -1865,11 +2050,11 @@
     "class": "public"
   },
   "DATA_JOB_TRIGGER_LANE_OWNER_CONFLICT": {
-    "count": 1,
+    "count": 2,
     "dynamic": false,
     "sample": "DATA_JOB_TRIGGER_LANE_OWNER_CONFLICT",
     "n_source": 1,
-    "n_generated": 0,
+    "n_generated": 1,
     "class": "public"
   },
   "DATA_JOB_TRIGGER_QUEUE_KEY_FIELD_NOT_FOUND": {
@@ -2255,6 +2440,22 @@
     "n_generated": 1,
     "class": "public"
   },
+  "DATA_REALTIME_INVALID_ROW_KEY": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "DATA_REALTIME_INVALID_ROW_KEY",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "DATA_REALTIME_MODE_MISMATCH": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "DATA_REALTIME_MODE_MISMATCH",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "DATA_REALTIME_TABLE_NOT_FOUND": {
     "count": 2,
     "dynamic": false,
@@ -2508,10 +2709,10 @@
     "n_generated": 6
   },
   "DUPLICATE_JOB_IDS": {
-    "count": 12,
+    "count": 15,
     "dynamic": false,
     "sample": "DUPLICATE_JOB_IDS",
-    "n_source": 0,
+    "n_source": 3,
     "n_generated": 8,
     "class": "internal"
   },
@@ -2531,19 +2732,26 @@
     "n_generated": 1,
     "class": "public"
   },
+  "ENQUEUE_SCOPE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ENQUEUE_SCOPE_REQUIRED: scope is required (no default scope)",
+    "n_source": 1,
+    "n_generated": 0
+  },
   "ENTITY_CLAIM_REQUIRED": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "ENTITY_CLAIM_REQUIRED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
   },
   "ENTITY_ID_REQUIRED": {
-    "count": 16,
+    "count": 17,
     "dynamic": false,
     "sample": "ENTITY_ID_REQUIRED",
-    "n_source": 3,
+    "n_source": 4,
     "n_generated": 7,
     "class": "public"
   },
@@ -2564,10 +2772,10 @@
     "class": "internal"
   },
   "ENTITY_TYPE_CLAIM_REQUIRED": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "ENTITY_TYPE_CLAIM_REQUIRED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
   },
@@ -2596,10 +2804,10 @@
     "class": "internal"
   },
   "ENTITY_TYPE_REQUIRED": {
-    "count": 10,
+    "count": 11,
     "dynamic": false,
     "sample": "ENTITY_TYPE_REQUIRED",
-    "n_source": 2,
+    "n_source": 3,
     "n_generated": 5,
     "class": "public"
   },
@@ -2835,14 +3043,6 @@
     "n_generated": 1,
     "class": "public"
   },
-  "EXECUTION_IN_FLIGHT": {
-    "count": 3,
-    "dynamic": false,
-    "sample": "EXECUTION_IN_FLIGHT",
-    "n_source": 1,
-    "n_generated": 2,
-    "class": "public"
-  },
   "EXECUTION_LOG_ENTITY_REQUIRED": {
     "count": 2,
     "dynamic": false,
@@ -2888,18 +3088,18 @@
     "n_generated": 1
   },
   "FEATURE_DISABLED": {
-    "count": 20,
+    "count": 22,
     "dynamic": true,
     "sample": "FEATURE_DISABLED (%)",
     "n_source": 1,
-    "n_generated": 9
+    "n_generated": 10
   },
   "FIELDS_MISMATCH": {
-    "count": 2,
+    "count": 11,
     "dynamic": false,
     "sample": "FIELDS_MISMATCH",
-    "n_source": 1,
-    "n_generated": 1,
+    "n_source": 3,
+    "n_generated": 6,
     "class": "public"
   },
   "FILE_BUCKET_NOT_FOUND": {
@@ -2999,11 +3199,11 @@
     "class": "internal"
   },
   "FORBIDDEN": {
-    "count": 126,
+    "count": 129,
     "dynamic": false,
     "sample": "FORBIDDEN",
-    "n_source": 7,
-    "n_generated": 58,
+    "n_source": 8,
+    "n_generated": 57,
     "class": "public"
   },
   "FOREIGN_KEY_CONSTRAINT_NOT_FOUND": {
@@ -3021,6 +3221,20 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
+  },
+  "FUNCTION_DEFINITION_INVALID_PAIR": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "FUNCTION_DEFINITION_INVALID_PAIR: function_definition_id % / definition_scope \"%\" does not resolve to task_identifier \"%\" (database_id=%)",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "FUNCTION_DEFINITION_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "FUNCTION_DEFINITION_NOT_FOUND: no definition for task_identifier \"%\" in the scope chain starting at scope \"%\" (database_id=%)",
+    "n_source": 1,
+    "n_generated": 0
   },
   "FUNCTION_ENVELOPE_VIOLATION": {
     "count": 2,
@@ -3060,6 +3274,13 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
+  },
+  "FUNCTION_RESOLUTION_CATALOG_UNAVAILABLE": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "FUNCTION_RESOLUTION_CATALOG_UNAVAILABLE: database % has no functions catalog to validate pair against (task_identifier \"%\")",
+    "n_source": 1,
+    "n_generated": 0
   },
   "FUNCTION_SCHEDULES": {
     "count": 10,
@@ -3153,6 +3374,30 @@
     "n_generated": 1,
     "class": "public"
   },
+  "GRAPH_CONTEXT_INVALID": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "GRAPH_CONTEXT_INVALID",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "GRAPH_DEFINITION_DUPLICATE": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "GRAPH_DEFINITION_DUPLICATE",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "GRAPH_DEFINITION_INVALID": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "GRAPH_DEFINITION_INVALID",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
   "GRAPH_EXECUTION_MODULE": {
     "count": 6,
     "dynamic": false,
@@ -3177,12 +3422,44 @@
     "n_generated": 2,
     "class": "internal"
   },
+  "GRAPH_REF_ABOVE_ROOT": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "GRAPH_REF_ABOVE_ROOT",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "GRAPH_REF_CYCLE": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "GRAPH_REF_CYCLE",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "GRAPH_REF_NOT_FOUND": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "GRAPH_REF_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
   "GRAPH_TREE_NOT_FOUND": {
     "count": 8,
     "dynamic": false,
     "sample": "GRAPH_TREE_NOT_FOUND",
     "n_source": 1,
     "n_generated": 1
+  },
+  "GRAPH_TYPE_INVALID": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "GRAPH_TYPE_INVALID",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
   },
   "GRAPH_VALIDATION_FAILED": {
     "count": 2,
@@ -3650,10 +3927,10 @@
     "class": "public"
   },
   "IDENTITY_PROVIDER_QUOTA_EXCEEDED": {
-    "count": 5,
+    "count": 6,
     "dynamic": false,
     "sample": "IDENTITY_PROVIDER_QUOTA_EXCEEDED",
-    "n_source": 1,
+    "n_source": 2,
     "n_generated": 3,
     "class": "public"
   },
@@ -3760,10 +4037,10 @@
     "class": "public"
   },
   "INTERNAL_ERROR": {
-    "count": 506,
+    "count": 508,
     "dynamic": false,
     "sample": "INTERNAL_ERROR",
-    "n_source": 108,
+    "n_source": 109,
     "n_generated": 4,
     "class": "internal"
   },
@@ -3776,12 +4053,19 @@
     "class": "public"
   },
   "INVALID_ARGUMENT": {
-    "count": 4,
+    "count": 6,
     "dynamic": false,
     "sample": "INVALID_ARGUMENT",
-    "n_source": 1,
-    "n_generated": 3,
+    "n_source": 2,
+    "n_generated": 4,
     "class": "public"
+  },
+  "INVALID_BASE32": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "INVALID_BASE32",
+    "n_source": 2,
+    "n_generated": 0
   },
   "INVALID_CHECK_OPTION": {
     "count": 2,
@@ -3892,10 +4176,10 @@
     "class": "public"
   },
   "INVALID_WORKER_ID": {
-    "count": 20,
+    "count": 25,
     "dynamic": false,
     "sample": "INVALID_WORKER_ID",
-    "n_source": 0,
+    "n_source": 5,
     "n_generated": 12,
     "class": "internal"
   },
@@ -4003,6 +4287,13 @@
     "n_generated": 1,
     "class": "public"
   },
+  "INVOCATION_METER": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "INVOCATION_METER: default_meter, meters_schema, meters_table, meter_defaults_schema and meter_defaults_table are required",
+    "n_source": 1,
+    "n_generated": 1
+  },
   "INVOCATION_METER_SUBJECT_UNRESOLVED": {
     "count": 4,
     "dynamic": false,
@@ -4035,17 +4326,17 @@
     "class": "internal"
   },
   "INVOCATION_USAGE": {
-    "count": 2,
+    "count": 4,
     "dynamic": false,
-    "sample": "INVOCATION_USAGE: billing_schema, record_usage_fn, meters_schema and meters_table are required \u2014 the generator must only build this trigger when billing is provisioned",
+    "sample": "INVOCATION_USAGE: billing_schema, record_usage_fn, meters_schema, meters_table, meter_defaults_schema and meter_defaults_table are required \u2014 the generator must only build this trigger when billing is provisioned",
     "n_source": 1,
     "n_generated": 1
   },
   "JOB_DEFERRAL_ARRAYS_MISMATCH": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "JOB_DEFERRAL_ARRAYS_MISMATCH",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
   },
@@ -4058,10 +4349,10 @@
     "class": "internal"
   },
   "JOB_FAILURE_ARRAYS_MISMATCH": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "JOB_FAILURE_ARRAYS_MISMATCH",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
   },
@@ -4345,11 +4636,11 @@
     "n_generated": 1
   },
   "LIMIT_REACHED": {
-    "count": 26,
+    "count": 30,
     "dynamic": false,
     "sample": "LIMIT_REACHED",
     "n_source": 2,
-    "n_generated": 13,
+    "n_generated": 14,
     "class": "public"
   },
   "LIMIT_TRACK_USAGE_BILLING_MODULE_NOT_FOUND": {
@@ -4588,6 +4879,20 @@
     "sample": "MANAGED_DOMAIN_PUBLISH_FORBIDDEN: not authorized to modify column(s): allow_public_usage",
     "n_source": 1,
     "n_generated": 8
+  },
+  "MANTRA_BINDINGS_INVALID": {
+    "count": 2,
+    "dynamic": true,
+    "sample": "MANTRA_BINDINGS_INVALID: every binding must carry a non-empty path and either a task_identifier with no target kind, or target \"redirect\" with a to_path",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "MANTRA_SITES_PLANE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "MANTRA_SITES_PLANE_REQUIRED: sites_plane is required",
+    "n_source": 1,
+    "n_generated": 0
   },
   "MEMBERSHIP_NOT_FOUND": {
     "count": 12,
@@ -4847,10 +5152,10 @@
     "class": "public"
   },
   "NOT_FOUND": {
-    "count": 84,
+    "count": 86,
     "dynamic": false,
     "sample": "NOT_FOUND",
-    "n_source": 21,
+    "n_source": 22,
     "n_generated": 3,
     "class": "public"
   },
@@ -4982,7 +5287,7 @@
     "class": "public"
   },
   "PASSWORD_RESET_LOCKED_EXCEED_ATTEMPTS": {
-    "count": 2,
+    "count": 4,
     "dynamic": false,
     "sample": "PASSWORD_RESET_LOCKED_EXCEED_ATTEMPTS",
     "n_source": 0,
@@ -5020,6 +5325,13 @@
     "n_source": 1,
     "n_generated": 3,
     "class": "internal"
+  },
+  "PLATFORM_DATABASE_NOT_REGISTERED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PLATFORM_DATABASE_NOT_REGISTERED: no metaschema_public.database row has platform = true",
+    "n_source": 2,
+    "n_generated": 0
   },
   "PLATFORM_FLAG_IMMUTABLE": {
     "count": 2,
@@ -5560,10 +5872,10 @@
     "class": "public"
   },
   "REF_NOT_FOUND": {
-    "count": 6,
+    "count": 8,
     "dynamic": false,
     "sample": "REF_NOT_FOUND",
-    "n_source": 3,
+    "n_source": 5,
     "n_generated": 2
   },
   "REGISTER_SITE_MODULE_SCOPE_REQUIRED": {
@@ -5615,10 +5927,10 @@
     "class": "internal"
   },
   "REPO_EXISTS": {
-    "count": 5,
+    "count": 6,
     "dynamic": false,
     "sample": "REPO_EXISTS",
-    "n_source": 1,
+    "n_source": 2,
     "n_generated": 3
   },
   "REQUEST_DATABASE_INVALID_INPUT": {
@@ -5699,12 +6011,44 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "RESOURCE_ADMISSION_RULE_INVALID": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "RESOURCE_ADMISSION_RULE_INVALID",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
   "RESOURCE_CPU_CAP_EXCEEDED": {
     "count": 4,
     "dynamic": false,
     "sample": "RESOURCE_CPU_CAP_EXCEEDED",
     "n_source": 1,
     "n_generated": 1,
+    "class": "public"
+  },
+  "RESOURCE_INSTALLATION_EXISTS": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "RESOURCE_INSTALLATION_EXISTS",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "RESOURCE_INSTALLATION_NOT_INSTALLED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "RESOURCE_INSTALLATION_NOT_INSTALLED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "RESOURCE_KIND_NOT_ALLOWED": {
+    "count": 3,
+    "dynamic": false,
+    "sample": "RESOURCE_KIND_NOT_ALLOWED",
+    "n_source": 1,
+    "n_generated": 0,
     "class": "public"
   },
   "RESOURCE_MEMORY_CAP_EXCEEDED": {
@@ -5722,6 +6066,62 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
+  },
+  "RESOURCE_PARAM_CONFLICT": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "RESOURCE_PARAM_CONFLICT",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "RESOURCE_PARAM_INVALID": {
+    "count": 7,
+    "dynamic": false,
+    "sample": "RESOURCE_PARAM_INVALID",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "RESOURCE_PARAM_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "RESOURCE_PARAM_REQUIRED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "RESOURCE_PARAM_RETYPED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "RESOURCE_PARAM_RETYPED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "RESOURCE_PARAM_SCHEMA_INVALID": {
+    "count": 21,
+    "dynamic": false,
+    "sample": "RESOURCE_PARAM_SCHEMA_INVALID",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "RESOURCE_PARAM_UNKNOWN": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "RESOURCE_PARAM_UNKNOWN",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
+  },
+  "RESOURCE_SPEC_NOT_ALLOWED": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "RESOURCE_SPEC_NOT_ALLOWED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "public"
   },
   "RESOURCE_STORAGE_CAP_EXCEEDED": {
     "count": 7,
@@ -5746,6 +6146,125 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
+  },
+  "ROUTE_BINDINGS_DATABASE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_DATABASE_REQUIRED: database_id is required",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_ENTITY_REQUIRED": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_ENTITY_REQUIRED: scope \"%\" is keyed by %, so entity_id is required",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_INVALID": {
+    "count": 3,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_INVALID: a function binding needs a task_identifier, a service binding needs a service_id, and a redirect binding needs a to_path",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_PATH_DUPLICATED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_PATH_DUPLICATED: a path may be bound once per document",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_PLANE_KEY_MISMATCH": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_PLANE_KEY_MISMATCH: sites plane %.% is keyed by % but routes plane %.% is keyed by %",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_REDIRECT_INVALID": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_REDIRECT_INVALID: a redirect binding's to_path must start with \"/\", its to_host (when given) must be non-empty, and its status_code (when given) must be 301, 302, 307 or 308",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_REDIRECT_PLANE_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_REDIRECT_PLANE_NOT_FOUND: routes plane %.% records no redirects table, so there is nowhere a redirect target could live",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_ROUTES_PLANE_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_ROUTES_PLANE_NOT_FOUND: scope \"%\" has no routes plane provisioned on any frame of database %",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_SERVICE_INVALID": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_SERVICE_INVALID: a service binding's service_id must be a uuid",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_SERVICE_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_SERVICE_NOT_FOUND: no service % in %.% owned by %",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_SERVICE_PLANE_NOT_FOUND": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_SERVICE_PLANE_NOT_FOUND: database % has no resource_module at scope \"%\", so there is no plane a service target could live in",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_SITES_PLANE_NOT_REGISTERED": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_SITES_PLANE_NOT_REGISTERED: no site_surface_module on any frame of database % registers %.% as its sites plane",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_SITES_PLANE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_SITES_PLANE_REQUIRED: sites_schema and sites_table are required",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_SITE_NOT_ROUTED": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_SITE_NOT_ROUTED: site % serves no hostname in %.%, so there is nowhere to install the bindings",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_SITE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_SITE_REQUIRED: site_id is required",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_TARGET_AMBIGUOUS": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_TARGET_AMBIGUOUS: a binding must carry only the key of the target kind it declares",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTE_BINDINGS_TARGET_UNKNOWN": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTE_BINDINGS_TARGET_UNKNOWN: target must be \"function\", \"service\" or \"redirect\"",
+    "n_source": 1,
+    "n_generated": 0
   },
   "ROUTE_BINDING_SYNC": {
     "count": 2,
@@ -5806,6 +6325,20 @@
     "n_generated": 3,
     "class": "public"
   },
+  "ROUTING_TABLES_NOT_FOUND": {
+    "count": 5,
+    "dynamic": false,
+    "sample": "ROUTING_TABLES_NOT_FOUND: site_surface_module registration references a missing table",
+    "n_source": 1,
+    "n_generated": 0
+  },
+  "ROUTING_TABLES_SCOPE_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "ROUTING_TABLES_SCOPE_REQUIRED: scope is required (no default scope)",
+    "n_source": 1,
+    "n_generated": 0
+  },
   "ROW_LOCKED": {
     "count": 7,
     "dynamic": false,
@@ -5815,42 +6348,42 @@
     "class": "public"
   },
   "SCHEDULED_JOB_NOT_ENQUEUED": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "SCHEDULED_JOB_NOT_ENQUEUED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "internal"
   },
   "SCHEDULED_TASK_IDENTIFIER_REQUIRED": {
-    "count": 8,
+    "count": 10,
     "dynamic": false,
     "sample": "SCHEDULED_TASK_IDENTIFIER_REQUIRED",
-    "n_source": 0,
+    "n_source": 2,
     "n_generated": 6,
     "class": "public"
   },
   "SCHEDULE_BATCH_SIZE_INVALID": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "SCHEDULE_BATCH_SIZE_INVALID",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "public"
   },
   "SCHEDULE_DEFER_INTERVAL_INVALID": {
-    "count": 4,
+    "count": 6,
     "dynamic": false,
     "sample": "SCHEDULE_DEFER_INTERVAL_INVALID",
-    "n_source": 0,
+    "n_source": 2,
     "n_generated": 4,
     "class": "public"
   },
   "SCHEDULE_DEFER_REASON_REQUIRED": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "SCHEDULE_DEFER_REASON_REQUIRED",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "public"
   },
@@ -5879,18 +6412,18 @@
     "class": "internal"
   },
   "SCHEDULE_RULE_INVALID": {
-    "count": 32,
+    "count": 40,
     "dynamic": false,
     "sample": "SCHEDULE_RULE_INVALID",
-    "n_source": 0,
+    "n_source": 2,
     "n_generated": 6,
     "class": "public"
   },
   "SCHEDULE_RULE_UNSATISFIABLE": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "SCHEDULE_RULE_UNSATISFIABLE",
-    "n_source": 0,
+    "n_source": 1,
     "n_generated": 4,
     "class": "public"
   },
@@ -6248,6 +6781,29 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "SEND_METER_SUBJECT_UNRESOLVED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "SEND_METER_SUBJECT_UNRESOLVED",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "internal"
+  },
+  "SEND_RATE_LIMIT_EXCEEDED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "SEND_RATE_LIMIT_EXCEEDED",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
+  "SERVICE_PRINCIPAL_MODULE_MISSING": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "SERVICE_PRINCIPAL_MODULE_MISSING: the platform database has no principal_auth_module",
+    "n_source": 1,
+    "n_generated": 0
+  },
   "SESSION_CHAIN_EXPIRED": {
     "count": 8,
     "dynamic": false,
@@ -6296,6 +6852,13 @@
     "n_generated": 1,
     "class": "public"
   },
+  "SHOW": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "SHOW name cannot be split into identifiers of at most 63 bytes",
+    "n_source": 1,
+    "n_generated": 1
+  },
   "SIGN_UP_DISABLED": {
     "count": 8,
     "dynamic": false,
@@ -6311,6 +6874,13 @@
     "n_source": 1,
     "n_generated": 6,
     "class": "public"
+  },
+  "SINGLETON_TABLE": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "SINGLETON_TABLE",
+    "n_source": 1,
+    "n_generated": 0
   },
   "SITE_CONTENT_SCOPE_MISMATCH": {
     "count": 2,
@@ -6328,10 +6898,10 @@
     "n_generated": 6
   },
   "SITE_NOT_FOUND": {
-    "count": 24,
-    "dynamic": false,
-    "sample": "SITE_NOT_FOUND",
-    "n_source": 4,
+    "count": 25,
+    "dynamic": true,
+    "sample": "SITE_NOT_FOUND: no site % in %.% owned by %",
+    "n_source": 5,
     "n_generated": 5,
     "class": "public"
   },
@@ -6622,6 +7192,30 @@
     "n_generated": 1,
     "class": "public"
   },
+  "STORAGE_BUCKET_KEY_BLANK": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_BUCKET_KEY_BLANK",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "STORAGE_DEFAULT_BUCKET_AMBIGUOUS": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_DEFAULT_BUCKET_AMBIGUOUS",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "STORAGE_DEFAULT_BUCKET_NOT_FOUND": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_DEFAULT_BUCKET_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
   "STORAGE_DESTINATION_REQUIRES_TEMP": {
     "count": 7,
     "dynamic": false,
@@ -6710,13 +7304,29 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "STORAGE_HEAD_CHANGED": {
+    "count": 8,
+    "dynamic": false,
+    "sample": "STORAGE_HEAD_CHANGED",
+    "n_source": 0,
+    "n_generated": 3,
+    "class": "internal"
+  },
   "STORAGE_KEY_HELD": {
-    "count": 7,
+    "count": 6,
     "dynamic": false,
     "sample": "STORAGE_KEY_HELD",
     "n_source": 1,
     "n_generated": 4,
     "class": "public"
+  },
+  "STORAGE_MODULE_NOT_FOUND": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_MODULE_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
   },
   "STORAGE_PHYSICAL_NAME_SYSTEM_ONLY": {
     "count": 10,
@@ -6725,6 +7335,14 @@
     "n_source": 1,
     "n_generated": 4,
     "class": "public"
+  },
+  "STORAGE_PLATFORM_ENDPOINT_MISSING": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_PLATFORM_ENDPOINT_MISSING",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
   },
   "STORAGE_PROMOTION_DESTINATION_MISMATCH": {
     "count": 7,
@@ -6740,6 +7358,54 @@
     "sample": "STORAGE_PROMOTION_VISIBILITY_MISMATCH",
     "n_source": 1,
     "n_generated": 4,
+    "class": "internal"
+  },
+  "STORAGE_REPLACE_FORBIDDEN": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "STORAGE_REPLACE_FORBIDDEN",
+    "n_source": 0,
+    "n_generated": 3,
+    "class": "internal"
+  },
+  "STORAGE_SCOPE_KEY_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_SCOPE_KEY_REQUIRED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "STORAGE_SCOPE_KEY_UNEXPECTED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_SCOPE_KEY_UNEXPECTED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "STORAGE_SCOPE_MEMBERSHIP_REQUIRED": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_SCOPE_MEMBERSHIP_REQUIRED",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "STORAGE_STAGING_BUCKET_AMBIGUOUS": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_STAGING_BUCKET_AMBIGUOUS",
+    "n_source": 1,
+    "n_generated": 0,
+    "class": "internal"
+  },
+  "STORAGE_STAGING_BUCKET_NOT_FOUND": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "STORAGE_STAGING_BUCKET_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 0,
     "class": "internal"
   },
   "STORAGE_STAGING_BUCKET_NO_DESTINATION": {
@@ -6780,6 +7446,22 @@
     "sample": "STORAGE_STAGING_TTL_REQUIRES_TEMP",
     "n_source": 1,
     "n_generated": 4,
+    "class": "internal"
+  },
+  "STORAGE_UPLOAD_NOT_FOUND": {
+    "count": 12,
+    "dynamic": false,
+    "sample": "STORAGE_UPLOAD_NOT_FOUND",
+    "n_source": 0,
+    "n_generated": 5,
+    "class": "internal"
+  },
+  "STORAGE_UPLOAD_NOT_REQUESTED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "STORAGE_UPLOAD_NOT_REQUESTED",
+    "n_source": 0,
+    "n_generated": 3,
     "class": "internal"
   },
   "SUBDOMAINS_LIMIT": {
@@ -6909,6 +7591,13 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
+  },
+  "THROWN_ERROR": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "THROWN_ERROR (%)",
+    "n_source": 1,
+    "n_generated": 0
   },
   "TOKEN_EXCHANGE_DISABLED": {
     "count": 2,
@@ -7091,6 +7780,13 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "UUID": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "UUID seed is NULL on table %",
+    "n_source": 1,
+    "n_generated": 0
+  },
   "VALIDATE_BLUEPRINT_DEPENDENCY_NOT_MET": {
     "count": 8,
     "dynamic": false,
@@ -7116,7 +7812,7 @@
     "class": "public"
   },
   "VALIDATE_BLUEPRINT_EXPECTED_BOOLEAN": {
-    "count": 20,
+    "count": 22,
     "dynamic": false,
     "sample": "VALIDATE_BLUEPRINT_EXPECTED_BOOLEAN",
     "n_source": 1,
@@ -7156,7 +7852,7 @@
     "class": "public"
   },
   "VALIDATE_BLUEPRINT_INVALID": {
-    "count": 36,
+    "count": 44,
     "dynamic": false,
     "sample": "VALIDATE_BLUEPRINT_INVALID",
     "n_source": 1,
@@ -7242,6 +7938,38 @@
     "n_source": 0,
     "n_generated": 3,
     "class": "public"
+  },
+  "WEBHOOK_ENDPOINT_NOT_FOUND": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "WEBHOOK_ENDPOINT_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "internal"
+  },
+  "WEBHOOK_EVENT_NOT_FOUND": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "WEBHOOK_EVENT_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "internal"
+  },
+  "WEBHOOK_EVENT_NOT_LINKED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "WEBHOOK_EVENT_NOT_LINKED",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "internal"
+  },
+  "WEBHOOK_EVENT_STATUS_INVALID": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "WEBHOOK_EVENT_STATUS_INVALID",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "internal"
   },
   "WITH_CHECK_NOT_ALLOWED": {
     "count": 4,
