@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.33.3](https://github.com/constructive-io/constructive/compare/stream-to-etag@2.33.2...stream-to-etag@2.33.3) (2026-12-04)
+
+**Note:** Version bump only for package stream-to-etag
+
 ## [2.33.2](https://github.com/constructive-io/constructive/compare/stream-to-etag@2.33.1...stream-to-etag@2.33.2) (2026-12-02)
 
 **Note:** Version bump only for package stream-to-etag

@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/ollama",
-  "version": "2.16.2",
+  "version": "2.16.3",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "Ollama",
   "main": "index.js",
