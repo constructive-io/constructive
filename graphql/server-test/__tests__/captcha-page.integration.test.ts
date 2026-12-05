@@ -139,6 +139,7 @@ describe('the challenge page', () => {
       const sources = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((match) => /\bsrc="([^"]*)"/.exec(match[1])?.[1]);
       expect(sources).toEqual(['/captcha.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit']);
       expect(res.text).not.toMatch(/<style\b|\sstyle="|<iframe\b|\son[a-z]+="/i);
+      expect(res.text).toContain('<a id="cancel" href="constructive://captcha?cancelled">Cancel</a>');
     });
 
     it('holds no secret', async () => {
