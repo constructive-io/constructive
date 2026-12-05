@@ -39,6 +39,22 @@ export type EndpointContext = {
 };
 
 /**
+ * The endpoints context a build's cache file holds: the target map plus the binding it was written for, so a later
+ * build can refuse a file that names another database or network. This is the shape the app template's reader accepts.
+ */
+export type EndpointsCache = Omit<EndpointContext, 'metadata'> & {
+  metadata: { databaseId: string; network: string };
+};
+
+const PATH_CHARACTERS = ['/', '\\', '\0'];
+
+/** Why `name` is not a context name, or null when it is. A context name becomes a file name, so it cannot name a path. */
+export function contextNameError(name: string): string | null {
+  if (name !== '' && name !== '.' && name !== '..' && !PATH_CHARACTERS.some((character) => name.includes(character))) return null;
+  return `${JSON.stringify(name)} is not a valid context name: it must not be empty, "." or "..", and must not contain "/", "\\" or NUL.`;
+}
+
+/**
  * The target map of one database, derived locally from the control api endpoint: swap its first host label for the
  * per-database vhost of each plane (api.example.com becomes admin-<db>.example.com). No request is made: the app is
  * decoupled from the backend, and the app entry provisioning stores is all it reads. The data plane is `api-<db>`, not
@@ -120,4 +136,10 @@ export function endpointContextFromApp(app: AppEntry, name: string): EndpointCon
     throw new Error(`The app ${app.name} has no ${missing.join(', ')} endpoint.`);
   }
   return endpointContext(name, app.name, targets as EndpointTargets);
+}
+
+/** The app's endpoints as the cache file a build reads, naming the binding it was written for. */
+export function endpointsCacheFromApp(app: AppEntry, network: string): EndpointsCache {
+  const { metadata: _metadata, ...context } = endpointContextFromApp(app, network);
+  return { ...context, metadata: { databaseId: app.id, network } };
 }

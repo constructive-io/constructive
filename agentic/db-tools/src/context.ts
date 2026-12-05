@@ -295,7 +295,9 @@ export async function resolveProjectContext(
       // The control plane needs no data endpoint; the data plane cannot resolve one without the store.
       if (options.plane === 'data') {
         return unresolved('not-bound', {
-          message: 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
+          message: endpointStore
+            ? 'No network context is chosen, so the app context of the bound database cannot be read.'
+            : 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
           hint: 'Call provision_database to bind the database again.',
         });
       }

@@ -860,7 +860,7 @@ describe('every change command', () => {
   };
   // The only changes with no plan. These run at once: they change the person's own sign-in or stored contexts, which
   // the person typed and a script runs as it is, or only narrow what an agent may do.
-  const AT_ONCE = ['login', 'logout', 'app login', 'app logout', 'agent revoke', 'context export', 'context add', 'context use', 'context remove'];
+  const AT_ONCE = ['login', 'logout', 'app login', 'app logout', 'agent revoke', 'context add', 'context use', 'context remove'];
   // These own their stdio or their flags, so no plan of the layer's can stand before them: codegen takes its own
   // flags, and mcp speaks MCP on stdin and stdout, where its client approves each change.
   const NO_PLAN = ['codegen', 'mcp'];

@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { failedResult, failureText } from '../failure';
 import { getHost } from '../host';
 import { readAppEndpoints } from '../run-codegen/app-endpoints';
+import { contextNameError } from '../run-codegen/endpoints';
 
 const GetEndpointsZod = strictObject('the input', {
+  network: z.string().optional().describe('Network context to read (default: the active backend context)'),
   app: z.string().optional().describe('App name or database id to read (default: the database this directory is bound to)'),
   name: z.string().optional().describe('Target name to match exactly'),
   kind: z.string().optional().describe('Endpoint kind to match exactly'),
@@ -38,24 +40,41 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
   name: 'get_endpoints',
   label: 'Get endpoints',
   description:
-    'Read the app endpoints of one app from its network context in the shared store, and filter its tagged endpoints by name, kind or tag. Defaults to the database this directory is bound to; `app` reads another app by name or database id. Read-only; linking the database writes it, and it holds no credentials.',
+    'Read the app endpoints of one app from its network context in the shared store, and filter its tagged endpoints by name, kind or tag. Defaults to the active network and the database this directory is bound to; `network` reads another context, and `app` another app by name or database id. Read-only; linking the database writes it, and it holds no credentials.',
   promptSnippet: "get_endpoints: read and filter the endpoint targets of an app's entry. Read-only.",
   parameters: GetEndpointsZod,
   effect: 'read',
   async execute(params: Params, ctx) {
     let store;
-    let network: string | null | undefined;
     try {
       store = getHost().endpointStore?.();
-      network = getHost().endpointNetwork?.();
     } catch (err) {
       return failure({ code: 'failed', message: `Could not open the app context store: ${err instanceof Error ? err.message : String(err)}` });
     }
-    if (!store || !network) {
+    if (!store) {
       return failure({
         code: 'failed',
         message: 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
       });
+    }
+
+    let network: string | null | undefined;
+    if (params.network !== undefined) {
+      const invalid = contextNameError(params.network);
+      if (invalid) return failure({ code: 'invalid-input', message: invalid });
+      network = params.network;
+    } else {
+      try {
+        network = getHost().endpointNetwork?.();
+      } catch (err) {
+        return failure({ code: 'failed', message: `Could not read the active network context: ${err instanceof Error ? err.message : String(err)}` });
+      }
+      if (!network) {
+        return failure({
+          code: 'failed',
+          message: 'No network context is chosen, so the app context of the bound database cannot be read. Choose a backend context, or pass a network name.',
+        });
+      }
     }
 
     let app: { id?: string; name?: string } | undefined;

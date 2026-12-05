@@ -288,6 +288,27 @@ describe('run_codegen on a composed app', () => {
   });
 });
 
+describe('run_codegen without a network context', () => {
+  it('fails with its own message, before anything runs', async () => {
+    composedApp({ nodeModules: true });
+    configureHost({
+      account: () => null,
+      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql' }),
+      ...testEndpointHost(),
+      endpointNetwork: () => null,
+    });
+    const { exec, calls } = fakeExec();
+
+    const result = await createRunCodegenTool(exec).execute({}, { cwd });
+
+    expect(calls).toEqual([]);
+    expect(result.failure).toMatchObject({
+      code: 'failed',
+      message: 'No network context is chosen, so the SDK has nothing to generate from.',
+    });
+  });
+});
+
 describe('run_codegen without a stored app', () => {
   it('fails before anything runs, naming the database and the rebind step', async () => {
     composedApp({ nodeModules: true, stored: false });

@@ -42,10 +42,10 @@ function sink() {
   return { stream, text: () => text };
 }
 
-async function run(argv: string[]) {
+async function run(argv: string[], { json = true }: { json?: boolean } = {}) {
   const stdout = sink();
   const stderr = sink();
-  const code = await createConstructiveCli().run(jsonArgv(argv), {
+  const code = await createConstructiveCli().run(json ? jsonArgv(argv) : argv, {
     stdin: new PassThrough(),
     stdout: stdout.stream,
     stderr: stderr.stream,
@@ -54,6 +54,27 @@ async function run(argv: string[]) {
   });
   const out = stdout.text();
   return { code, out, err: stderr.text(), json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
+}
+
+/**
+ * The accept rule of the app template's build cache, mirrored from sandbox-templates c8b5701f7
+ * (`nextjs/app/endpoints-source.ts`, `readCache`) plus the binding match in `resolveBuildEndpoints`.
+ */
+function acceptsTemplateCache(file: unknown, binding: { databaseId: string; network: string }): boolean {
+  if (!file || typeof file !== 'object' || Array.isArray(file)) return false;
+  const cache = file as Record<string, unknown>;
+  if (typeof cache.name !== 'string' || typeof cache.endpoint !== 'string') return false;
+  if (!cache.targets || typeof cache.targets !== 'object' || Array.isArray(cache.targets)) return false;
+  for (const name of ['app', 'auth', 'admin', 'storage']) {
+    const target = (cache.targets as Record<string, unknown>)[name];
+    if (!target || typeof target !== 'object') return false;
+    if (typeof (target as Record<string, unknown>).endpoint !== 'string' || !(target as Record<string, unknown>).endpoint) return false;
+  }
+  const metadata = cache.metadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return false;
+  const { databaseId, network } = metadata as Record<string, unknown>;
+  if (typeof databaseId !== 'string' || typeof network !== 'string') return false;
+  return databaseId === binding.databaseId && network === binding.network;
 }
 
 function writeNetwork(name = 'localnet', endpoint = API) {
@@ -87,7 +108,7 @@ describe('context export', () => {
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(0);
-    expect(result.json.data).toMatchObject({ network: 'localnet', database: 'shop', context: { name: 'localnet', metadata: { databaseName: 'shop' } } });
+    expect(result.json.data).toMatchObject({ network: 'localnet', database: 'shop', context: { name: 'localnet', metadata: { databaseId: DATABASE_ID, network: 'localnet' } } });
     expect(result.json.data.context.targets.app.endpoint).toBe('http://api-shop.localhost:3000/graphql');
     expect(result.json.data.context).not.toHaveProperty('createdAt');
     expect(result.json.data.context).not.toHaveProperty('updatedAt');
@@ -128,6 +149,57 @@ describe('context export', () => {
       name: 'localnet',
       endpoint: 'http://api-shop.localhost:3000/graphql'
     });
+  });
+
+  it('writes a cache file the template accepts, naming the database and the network', async () => {
+    writeApp(writeNetwork());
+
+    const result = await run(['context', 'export', '--out', 'packages/app/.next/cache/constructive/endpoints.json']);
+    const written = JSON.parse(fs.readFileSync(outPath(), 'utf8'));
+
+    expect(result.code).toBe(0);
+    expect(written.metadata).toEqual({ databaseId: DATABASE_ID, network: 'localnet' });
+    expect(acceptsTemplateCache(written, { databaseId: DATABASE_ID, network: 'localnet' })).toBe(true);
+    expect(acceptsTemplateCache(written, { databaseId: 'd0000000-0000-4000-8000-000000000002', network: 'localnet' })).toBe(false);
+    expect(acceptsTemplateCache(written, { databaseId: DATABASE_ID, network: 'devnet' })).toBe(false);
+  });
+
+  it('prints the same cache context on stdout without --out', async () => {
+    writeApp(writeNetwork());
+
+    const result = await run(['context', 'export'], { json: false });
+    const printed = JSON.parse(result.out);
+
+    expect(result.code).toBe(0);
+    expect(acceptsTemplateCache(printed, { databaseId: DATABASE_ID, network: 'localnet' })).toBe(true);
+  });
+
+  it('lists the endpoints of the network the command names, not the chosen one', async () => {
+    const store = writeNetwork();
+    writeNetwork('devnet', 'https://api.launchql.dev/graphql');
+    writeApp(store, 'localnet');
+    writeApp(store, 'devnet');
+
+    const result = await run(['endpoints', '--network', 'devnet', '--tag', 'role:data']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data.network).toBe('devnet');
+    expect(result.json.data.endpoints).toEqual([
+      { name: 'app', endpoint: 'http://api-shop.localhost:3000/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] }
+    ]);
+  });
+
+  it('refuses an invalid network name for endpoints, and no longer advertises --env', async () => {
+    writeApp(writeNetwork());
+
+    const invalid = await run(['endpoints', '--network', '../other']);
+    const help = await run(['endpoints', '--help'], { json: false });
+
+    expect(invalid.code).not.toBe(0);
+    expect(invalid.json.error.message).toContain('is not a valid context name');
+    expect(help.code).toBe(0);
+    expect(help.out).toContain('--network');
+    expect(help.out).not.toContain('--env');
   });
 
   it('asks to choose a context when none is chosen', async () => {

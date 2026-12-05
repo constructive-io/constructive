@@ -158,16 +158,39 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       ),
     };
   }
-  const host = getHost();
-  const store = host.endpointStore?.();
-  const network = host.endpointNetwork?.();
-  if (!store || !network) {
+  let store;
+  let network: string | null | undefined;
+  try {
+    const host = getHost();
+    store = host.endpointStore?.();
+    network = host.endpointNetwork?.();
+  } catch (err) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'failed',
+        message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
+        hint: 'Run codegen from Constructive Desktop or the CLI, which keep the app contexts in the shared stash.',
+      },
+    };
+  }
+  if (!store) {
     return {
       kind: 'failed',
       failure: {
         code: 'failed',
         message: 'This host has no shared store for app endpoints, so the SDK has nothing to generate from.',
         hint: 'Run codegen from Constructive Desktop or the CLI, which keep the app contexts in the shared stash.',
+      },
+    };
+  }
+  if (!network) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'failed',
+        message: 'No network context is chosen, so the SDK has nothing to generate from.',
+        hint: 'Choose a backend context, then call run_codegen again.',
       },
     };
   }

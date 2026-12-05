@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { configureHost } from '../src/host';
 import type { HostEndpointStore } from '../src/run-codegen/endpoint-store';
-import { appEntry, derivePlaneEndpoints, endpointContextFromApp, type EndpointTargets } from '../src/run-codegen/endpoints';
+import { appEntry, contextNameError, derivePlaneEndpoints, endpointContextFromApp, endpointsCacheFromApp, type EndpointTargets } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
 import { DATABASE_ID, writeBinding } from './fake-backend';
 
@@ -191,13 +191,42 @@ describe('get_endpoints', () => {
     expect(result.failure?.message).toContain('no shared store for app endpoints');
   });
 
-  it('fails when the host has no network context', async () => {
+  it('fails with its own message when no network context is chosen', async () => {
     host(storeOf(), null);
 
     const result = await getEndpointsTool.execute({}, { cwd });
 
     expect(result.details.success).toBe(false);
-    expect(result.failure?.message).toContain('no shared store for app endpoints');
+    expect(result.failure?.message).toBe(
+      'No network context is chosen, so the app context of the bound database cannot be read. Choose a backend context, or pass a network name.',
+    );
+  });
+
+  it('reads the network the input names', async () => {
+    const other = appEntry('d0000000-0000-4000-8000-000000000003', 'myapp', undefined, derivePlaneEndpoints('https://api.launchql.dev/graphql', 'myapp'));
+    const getApp = jest.fn((network: string) =>
+      network === 'devnet' ? { app: other, location: 'contexts/devnet.json' } : null,
+    );
+    host({ ...storeOf(), getApp });
+
+    const result = await getEndpointsTool.execute({ network: 'devnet' }, { cwd });
+
+    expect(result.details.success).toBe(true);
+    expect(result.details.network).toBe('devnet');
+    expect(result.details.location).toBe('contexts/devnet.json');
+    expect(getApp).toHaveBeenCalledWith('devnet', { id: DATABASE_ID });
+  });
+
+  it('refuses a network that would name a path, before reading the store', async () => {
+    const getApp = jest.fn((): null => null);
+    host({ ...storeOf(), getApp });
+
+    const result = await getEndpointsTool.execute({ network: '../other' }, { cwd });
+
+    expect(result.details.success).toBe(false);
+    expect(result.failure).toMatchObject({ code: 'invalid-input' });
+    expect(result.failure?.message).toContain('is not a valid context name');
+    expect(getApp).not.toHaveBeenCalled();
   });
 });
 
@@ -217,5 +246,35 @@ describe('endpointContextFromApp', () => {
     entry.endpoints = entry.endpoints.filter((endpoint) => endpoint.name !== 'storage');
 
     expect(() => endpointContextFromApp(entry, 'localnet')).toThrow(/has no storage endpoint/);
+  });
+});
+
+describe('contextNameError', () => {
+  it.each(['localnet', 'devnet', 'a.b-c_d', '0'])('accepts %s', (name) => {
+    expect(contextNameError(name)).toBeNull();
+  });
+
+  it.each(['', '.', '..', 'a/b', 'a\\b', 'a\0b'])('refuses %j', (name) => {
+    expect(contextNameError(name)).toContain('is not a valid context name');
+  });
+});
+
+describe('endpointsCacheFromApp', () => {
+  const entry = appEntry(DATABASE_ID, 'myapp', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+
+  it('writes the binding metadata the template cache reader accepts', () => {
+    const cache = endpointsCacheFromApp(entry, 'localnet');
+
+    expect(cache.name).toBe('localnet');
+    expect(cache.endpoint).toBe('http://api-myapp.localhost/graphql');
+    expect(cache.metadata).toEqual({ databaseId: DATABASE_ID, network: 'localnet' });
+    expect(Object.keys(cache.targets).sort()).toEqual(['admin', 'app', 'auth', 'storage']);
+  });
+
+  it('refuses an entry that lacks a target the app reads', () => {
+    const incomplete = appEntry(DATABASE_ID, 'myapp', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+    incomplete.endpoints = incomplete.endpoints.filter((endpoint) => endpoint.name !== 'admin');
+
+    expect(() => endpointsCacheFromApp(incomplete, 'localnet')).toThrow(/has no admin endpoint/);
   });
 });

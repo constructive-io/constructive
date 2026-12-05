@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type ReadCommand } from '@agentic-kit/command';
-import { appstashEndpointStore, type EndpointContext, endpointContextFromApp, InvalidAppContextError, readProjectFile } from '@agentic-kit/db-tools';
+import { appstashEndpointStore, type EndpointsCache, endpointsCacheFromApp, InvalidAppContextError, readProjectFile } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   addBackend,
@@ -334,7 +334,7 @@ const ContextExportInput = z.object({
   out: z.string().optional().describe('File to write the endpoints context to (default: stdout)')
 });
 
-type ContextExportData = { network: string; database: string; out?: string; context: EndpointContext };
+type ContextExportData = { network: string; database: string; out?: string; context: EndpointsCache };
 
 export function endpointStoreFor(store: ConfigStore, env: NodeJS.ProcessEnv) {
   const config = stashDirectories(env).find((directory) => path.basename(directory) === 'config');
@@ -363,14 +363,13 @@ const within = (root: string, target: string): boolean => {
  * Export the bound database's app entry from a network context as the endpoints context the app's build reads. No
  * session or backend request is needed.
  */
-const contextExport: ImmediateCommand<typeof ContextExportInput, ContextExportData> = {
+const contextExport: ReadCommand<typeof ContextExportInput, ContextExportData> = {
   name: 'context export',
   summary: 'Export the app of this directory',
   description:
     'Writes the app entry of the bound database from a network context of the shared Constructive stash as the endpoints context a build reads (name, endpoint, targets). ' +
     'It reads no session and asks nothing of the backend. --network picks the context; without it, the context of the bound backend is used. --out writes a file; without it, the context goes to stdout.',
-  effect: 'write',
-  immediate: true,
+  effect: 'read',
   input: ContextExportInput,
   examples: [{ command: `${CLI_NAME} context export --out packages/app/.next/cache/constructive/endpoints.json` }],
   async run(input, ctx) {
@@ -412,17 +411,26 @@ const contextExport: ImmediateCommand<typeof ContextExportInput, ContextExportDa
       });
     }
 
-    const context = endpointContextFromApp(stored.app, network);
+    let context: EndpointsCache;
+    try {
+      context = endpointsCacheFromApp(stored.app, network);
+    } catch (error) {
+      throw new CliError<CliCode>({ code: 'failed', message: (error as Error).message });
+    }
     const json = `${JSON.stringify(context, null, 2)}\n`;
     if (!input.out) {
       return { data: { network, database: database.name, context }, text: json.trimEnd() };
     }
     const out = path.resolve(ctx.cwd, input.out);
     if (within(ctx.cwd, out)) checkWrites(ctx.cwd, [out]);
+    // The build reads this file, so a concurrent build must see the whole file or none: write and rename.
+    const temporary = `${out}.${process.pid}.${Date.now()}.tmp`;
     try {
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      fs.writeFileSync(out, json);
+      fs.writeFileSync(temporary, json);
+      fs.renameSync(temporary, out);
     } catch (error) {
+      fs.rmSync(temporary, { force: true });
       throw new CliError<CliCode>({ code: 'failed', message: `Could not write ${input.out}: ${(error as Error).message}` });
     }
     const shown = path.relative(ctx.cwd, out) || out;
