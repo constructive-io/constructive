@@ -1,0 +1,55 @@
+name: Lerna publish dry run
+
+# Runs the real `pnpm lerna publish` path for every package (version, publish
+# lifecycle scripts, pack, upload) in a throwaway clone with no git remote,
+# against a local Verdaccio registry with no uplink. Nothing is published.
+#
+# It takes several minutes, so it stays off ordinary PRs: it runs on every push
+# to main (a red run means main cannot be released) and on PRs that touch
+# package, workspace or release config.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'lerna.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - '**/package.json'
+      - '.github/workflows/lerna-publish-dry-run.yaml'
+      - '.github/scripts/lerna-publish-dry-run.sh'
+      - '.github/verdaccio/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lerna-publish-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Lerna publish dry run
+        run: .github/scripts/lerna-publish-dry-run.sh
