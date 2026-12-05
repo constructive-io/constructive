@@ -104,9 +104,18 @@ describe('the challenge page', () => {
       expect(res.text).toContain('turnstile.render');
     });
 
+    it('answers 200 with CSS from /captcha.css, and names no key', async () => {
+      const res = await get('/captcha.css');
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toMatch(/^text\/css/);
+      expect(res.text).not.toContain(SITE_KEY);
+    });
+
     it.each([
       ['the page', '/captcha'],
-      ['the script', '/captcha.js']
+      ['the script', '/captcha.js'],
+      ['the style sheet', '/captcha.css']
     ])('sends on %s the policy the plan names, exactly', async (_what, path) => {
       const res = await get(path);
 
@@ -115,7 +124,8 @@ describe('the challenge page', () => {
 
     it.each([
       ['the page', '/captcha'],
-      ['the script', '/captcha.js']
+      ['the script', '/captcha.js'],
+      ['the style sheet', '/captcha.css']
     ])('lets no cache store %s and lets it name no referrer', async (_what, path) => {
       const res = await get(path);
 
@@ -129,10 +139,11 @@ describe('the challenge page', () => {
       const sources = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((match) => /\bsrc="([^"]*)"/.exec(match[1])?.[1]);
       expect(sources).toEqual(['/captcha.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit']);
       expect(res.text).not.toMatch(/<style\b|\sstyle="|<iframe\b|\son[a-z]+="/i);
+      expect(res.text).toContain('<a id="cancel" href="constructive://captcha?cancelled">Cancel</a>');
     });
 
     it('holds no secret', async () => {
-      for (const res of [await get('/captcha'), await get('/captcha.js')]) {
+      for (const res of [await get('/captcha'), await get('/captcha.js'), await get('/captcha.css')]) {
         expect(res.text).not.toContain('secret-must-stay-on-the-server');
       }
     });
@@ -149,7 +160,8 @@ describe('the challenge page', () => {
 
     it.each([
       ['the page', '/captcha'],
-      ['the script', '/captcha.js']
+      ['the script', '/captcha.js'],
+      ['the style sheet', '/captcha.css']
     ])('answers 404 on %s, and sends no site key', async (_what, path) => {
       const res = await get(path);
 
