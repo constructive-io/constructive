@@ -42,10 +42,10 @@ export function generateTargetReadme(
   lines.push(`**Generators:** ${generators.join(', ')}`);
   lines.push('');
 
-  if (config.endpoint) {
-    lines.push(`**Endpoint:** \`${config.endpoint}\``);
-    lines.push('');
-  }
+  lines.push(
+    '**Endpoint:** from the network context at build time; this project stores no URL.',
+  );
+  lines.push('');
 
   lines.push('## Modules');
   lines.push('');
@@ -118,7 +118,6 @@ export function generateTargetReadme(
 export interface RootRootReadmeTarget {
   name: string;
   output: string;
-  endpoint?: string;
   generators: string[];
 }
 
@@ -131,15 +130,18 @@ export function generateRootRootReadme(
 
   lines.push('## APIs');
   lines.push('');
-  lines.push('| API | Endpoint | Generators | Docs |');
-  lines.push('|-----|----------|------------|------|');
+  lines.push('| API | Generators | Docs |');
+  lines.push('|-----|------------|------|');
   for (const target of targets) {
-    const endpoint = target.endpoint || '-';
     const gens = target.generators.join(', ');
     lines.push(
-      `| ${target.name} | ${endpoint} | ${gens} | [${target.output}/README.md](${target.output}/README.md) |`,
+      `| ${target.name} | ${gens} | [${target.output}/README.md](${target.output}/README.md) |`,
     );
   }
+  lines.push('');
+  lines.push(
+    'Endpoints come from the network context at build time; this project stores no URLs.',
+  );
   lines.push('');
 
 

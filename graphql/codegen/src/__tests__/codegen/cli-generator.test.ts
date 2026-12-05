@@ -458,18 +458,25 @@ describe('target docs generator', () => {
       tableCount: 2,
       customQueryCount: 1,
       customMutationCount: 1,
-      config: { cli: { toolName: 'myapp' } },
+      config: {
+        endpoint: 'http://api-abc.localhost/graphql',
+        cli: { toolName: 'myapp' },
+      },
     });
     expect(readme.fileName).toBe('README.md');
+    expect(readme.content).not.toContain('http://api-abc.localhost/graphql');
+    expect(readme.content).toContain('network context at build time');
     expect(readme.content).toMatchSnapshot();
   });
 
   it('generates root-root README for multi-target', () => {
     const readme = generateRootRootReadme([
-      { name: 'auth', output: './generated/auth', endpoint: 'http://auth.localhost/graphql', generators: ['ORM'] },
-      { name: 'app', output: './generated/app', endpoint: 'http://app.localhost/graphql', generators: ['ORM', 'React Query', 'CLI'] },
+      { name: 'auth', output: './generated/auth', generators: ['ORM'] },
+      { name: 'app', output: './generated/app', generators: ['ORM', 'React Query', 'CLI'] },
     ]);
     expect(readme.fileName).toBe('README.md');
+    expect(readme.content).not.toContain('localhost');
+    expect(readme.content).toContain('network context at build time');
     expect(readme.content).toMatchSnapshot();
   });
 });

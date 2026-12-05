@@ -759,7 +759,6 @@ export async function generateMulti(
         targetInfos.push({
           name,
           output: resolvedConfig.output,
-          endpoint: resolvedConfig.endpoint || undefined,
           generators: gens,
         });
 

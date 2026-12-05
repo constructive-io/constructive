@@ -4199,6 +4199,8 @@ exports[`target docs generator generates per-target README 1`] = `
 
 **Generators:** ORM, React Query, CLI
 
+**Endpoint:** from the network context at build time; this project stores no URL.
+
 ## Modules
 
 ### ORM Client (\`./orm\`)
@@ -4247,9 +4249,11 @@ exports[`target docs generator generates root-root README for multi-target 1`] =
 
 ## APIs
 
-| API | Endpoint | Generators | Docs |
-|-----|----------|------------|------|
-| auth | http://auth.localhost/graphql | ORM | [./generated/auth/README.md](./generated/auth/README.md) |
-| app | http://app.localhost/graphql | ORM, React Query, CLI | [./generated/app/README.md](./generated/app/README.md) |
+| API | Generators | Docs |
+|-----|------------|------|
+| auth | ORM | [./generated/auth/README.md](./generated/auth/README.md) |
+| app | ORM, React Query, CLI | [./generated/app/README.md](./generated/app/README.md) |
+
+Endpoints come from the network context at build time; this project stores no URLs.
 "
 `;
