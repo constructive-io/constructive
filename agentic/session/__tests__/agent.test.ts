@@ -80,6 +80,14 @@ const signedIn = async (name: string) => {
 };
 
 describe('the mint-only agent credential', () => {
+
+  it('accepts an agent name that begins app_, because only backend names are reserved', async () => {
+    await create('app_helper.local');
+
+    expect(readAgent('app_helper.local').name).toBe('app_helper.local');
+    expect(listAgents({ store, context: auth.context() }).map((agent) => agent.name)).toContain('app_helper.local');
+  });
+
   it('stores no refresh token for an agent, and never asks the backend for one', async () => {
     await create('helper');
     expect(await agentSession({ store, name: 'helper', env: {} })).toMatchObject({ kind: 'signed-in' });
@@ -784,6 +792,31 @@ describe('secrets', () => {
     auth.keys[0].revoked = true;
     expireCache('helper');
     expect(JSON.stringify(await agentSession({ store, name: 'helper', env: {} }))).not.toMatch(/cnc_live/);
+  });
+});
+
+describe('a backend stored before app_ was reserved', () => {
+  it('keeps its agents readable and removable, so their keys can be ended', async () => {
+    const backend = auth.backend();
+    const endpoints = {
+      api: backend.apiEndpoint,
+      auth: backend.authEndpoint,
+      modules: backend.modulesEndpoint,
+      agent: backend.agentEndpoint,
+      compute: backend.computeEndpoint
+    };
+    store.createContext('app_team', {
+      endpoint: backend.apiEndpoint,
+      targets: Object.fromEntries(Object.entries(endpoints).map(([plane, endpoint]) => [plane, { endpoint }]))
+    });
+    saveSession(store, person(), 'app_team');
+    const session = resolveSession({ store, env: {}, context: 'app_team' });
+    if (session.kind !== 'signed-in') throw new Error(`expected signed-in, got ${session.kind}`);
+
+    await createAgent({ store, session, password: 'pw', name: 'helper', allowSchemaChanges: false });
+
+    expect(listAgents({ store, context: 'app_team' }).map((agent) => agent.name)).toContain('helper');
+    await expect(removeAgent({ store, session, name: 'helper' })).resolves.toMatchObject({ name: 'helper' });
   });
 });
 

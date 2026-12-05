@@ -610,7 +610,8 @@ export interface MultiTargetDocsInput {
   registry?: TypeRegistry;
   targets: Array<{
     name: string;
-    endpoint: string;
+    /** Accepted for the caller's convenience; never printed in the README. */
+    endpoint?: string;
     tables: Table[];
     customOperations: Operation[];
     isAuthTarget?: boolean;
@@ -677,11 +678,13 @@ export function generateMultiTargetReadme(
 
   lines.push('## API Targets');
   lines.push('');
-  lines.push('| Target | Default Endpoint | Tables | Custom Operations |');
-  lines.push('|--------|-----------------|--------|-------------------|');
+  lines.push('| Target | Tables | Custom Operations |');
+  lines.push('|--------|--------|-------------------|');
   for (const tgt of targets) {
-    lines.push(`| \`${tgt.name}\` | ${tgt.endpoint} | ${tgt.tables.length} | ${tgt.customOperations.length} |`);
+    lines.push(`| \`${tgt.name}\` | ${tgt.tables.length} | ${tgt.customOperations.length} |`);
   }
+  lines.push('');
+  lines.push('Endpoints resolve from the active context, falling back to the defaults baked in from the codegen config.');
   lines.push('');
 
   lines.push('## Commands');
@@ -729,7 +732,7 @@ export function generateMultiTargetReadme(
   lines.push('Create options:');
   lines.push('');
   for (const tgt of targets) {
-    lines.push(`- \`--${tgt.name}-endpoint <url>\` (default: ${tgt.endpoint})`);
+    lines.push(`- \`--${tgt.name}-endpoint <url>\``);
   }
   lines.push('');
   lines.push(`Configuration is stored at \`~/.${toolName}/config/\`.`);

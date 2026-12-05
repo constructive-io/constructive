@@ -1,6 +1,7 @@
 import { type ChangeCommand, CliError, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
 import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails, updateProjectFile } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
+import { currentContextName } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
@@ -25,6 +26,7 @@ import {
   readPassword,
   type Session
 } from '../session';
+import { endpointStoreFor } from './context';
 
 export interface DatabaseRow {
   id: string;
@@ -306,6 +308,15 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
       response = await remove();
     }
     if (response.errors.length > 0) throw backendError(response, `Deleting ${label}`, session);
+    // The database is gone, so its app entry goes from the chosen network. A stale entry is harmless.
+    const network = session.context ?? currentContextName(session.store);
+    if (network) {
+      try {
+        endpointStoreFor(session.store, ctx.env).removeApp(network, target.id);
+      } catch {
+        // the deletion succeeded; only the registry entry is best-effort
+      }
+    }
     if (target.bound) await updateProjectFile(ctx.cwd, ({ database: _database, backend: _backend, ...rest }) => rest);
     return {
       data: { deleted: { id: target.id, name: target.name }, unbound: target.bound },

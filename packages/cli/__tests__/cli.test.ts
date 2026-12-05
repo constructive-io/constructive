@@ -18,8 +18,9 @@ import { storeSignedIn } from '../test-utils/sessions';
 const IN_SCOPE = [
   'login', 'logout', 'whoami', 'status',
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
-  'context list', 'context add', 'context use', 'context remove',
+  'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
+  'endpoints',
   'app login', 'app logout', 'records add', 'records update', 'records delete',
   'schema show', 'table add', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
@@ -146,6 +147,10 @@ describe('context names and the steps built from them', () => {
     const named = await run(['status', '--context', 'a;b']);
     expect(named.code).toBe(2);
     expect(named.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--context' } });
+
+    const appContext = await run(['status', '--context', 'app_x.local']);
+    expect(appContext.code).toBe(2);
+    expect(appContext.json.error).toMatchObject({ code: 'unknown-context' });
   });
 
   /** Every file under the stash with its content, to show that a refused command changed nothing. */
@@ -724,6 +729,27 @@ describe('login', () => {
     }
   });
 
+  it('signs out of a context named app_team, and revokes its key', async () => {
+    const auth = await fakeAuth(signedIn);
+    try {
+      const store = openStore(stash);
+      store.createContext('app_team', {
+        endpoint: auth.endpoint,
+        targets: Object.fromEntries(['api', 'auth', 'modules', 'agent', 'compute'].map((plane) => [plane, { endpoint: auth.endpoint }]))
+      });
+      storeSignedIn(store, 'app_team', { apiKey: 'key-x', keyId: 'kid-x' });
+
+      const out = await run(['logout', '--context', 'app_team']);
+
+      expect(out.code).toBe(0);
+      expect(out.json.data).toMatchObject({ context: 'app_team', signedOut: true, key: { kind: 'revoked', keyId: 'kid-x' } });
+      expect(auth.ops.at(-1)).toBe('revokeApiKey kid-x');
+      expect(store.getCredentials('app_team')).toBeNull();
+    } finally {
+      await auth.close();
+    }
+  });
+
   it('tells a wrong password from an unreachable backend', async () => {
     const auth = await fakeAuth(() => ({ signIn: { result: null } }));
     try {
@@ -805,6 +831,7 @@ describe('every change command', () => {
     'agent renew': [['agent', 'renew', 'helper']],
     'agent grant': [['agent', 'grant', 'helper', '--schema-changes']],
     'agent delete': [['agent', 'delete', 'helper']],
+    'context export-file': [['context', 'export-file', 'endpoints.json']],
     'db create': [['db', 'create', 'shop']],
     'db recreate': [['db', 'recreate', 'shop']],
     'db use': [['db', 'use', 'demo']],

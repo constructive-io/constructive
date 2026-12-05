@@ -7,6 +7,7 @@ import path from 'node:path';
 const mockRequestDatabase = jest.fn();
 const mockFindTicket = jest.fn();
 const mockListOwn = jest.fn();
+
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
@@ -28,6 +29,7 @@ jest.mock('../src/db-probe', () => ({ probeDatabase: jest.fn() }));
 import type { RunCommand } from '../src/app-workspace';
 import { probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
+import { testEndpointHost } from './fake-backend';
 import type { ProjectFile } from '../src/project-file';
 import { createProvisionDatabaseTool } from '../src/tools/provision-database';
 import { writeBinding } from './fake-backend';
@@ -79,6 +81,7 @@ beforeEach(() => {
     account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token', apiKey: 'account-api-key' }),
     backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
     provisionPollDeadlineMs: 1,
+    ...testEndpointHost(),
   });
 });
 

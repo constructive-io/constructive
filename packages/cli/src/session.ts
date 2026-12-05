@@ -16,12 +16,14 @@ import {
   type BackendConfig,
   backendFromEndpoints,
   checkAgentName,
-  checkContextName,
+  checkStoredBackendName,
   clearSignInChallenge,
   type CodeMethod,
   type ConfigStore,
   ContextNameError,
+  currentContextName,
   type KeyRevocation,
+  listBackends,
   loadSignInChallenge,
   openStore,
   type PersonSession,
@@ -140,18 +142,6 @@ export function openCliStore(env: NodeJS.ProcessEnv): ConfigStore {
   }
 }
 
-/** The name `--context` gives, checked: a context name is the stem of a file in the store. */
-function namedContext(ctx: CommandContext): string | undefined {
-  const named = ctx.globals.context as string | undefined;
-  if (named === undefined) return undefined;
-  try {
-    return checkContextName(named);
-  } catch (error) {
-    if (!(error instanceof ContextNameError)) throw error;
-    throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--context' } });
-  }
-}
-
 /** The name `--as` gives, checked like a context name, or undefined for the person. */
 function namedAgent(ctx: CommandContext): string | undefined {
   const named = ctx.globals.as as string | undefined;
@@ -201,14 +191,23 @@ export async function openSession(ctx: CommandContext): Promise<Session> {
       details: { flag: '--as', agent }
     });
   }
-  return { store, context: named ?? store.getCurrentContext()?.name ?? null, namedContext: named, env, state, next: (words, why, options) => ctx.next(words, why, options), agent, interactive: ctx.interactive };
+  return { store, context: named ?? currentContextName(store) ?? null, namedContext: named, env, state, next: (words, why, options) => ctx.next(words, why, options), agent, interactive: ctx.interactive };
 }
 
 /** The context `--context` names, which must exist; undefined for the active one. */
-function knownContext(ctx: CommandContext, store: ConfigStore): string | undefined {
-  const named = namedContext(ctx);
-  if (named !== undefined && !store.loadContext(named)) {
-    const known = store.listContexts().map((context) => context.name);
+export function knownContext(ctx: CommandContext, store: ConfigStore): string | undefined {
+  const raw = ctx.globals.context as string | undefined;
+  if (raw === undefined) return undefined;
+  let named: string;
+  try {
+    // A legacy `app_` backend record keeps its name, so its session and agents can still be revoked.
+    named = checkStoredBackendName(store, raw);
+  } catch (error) {
+    if (!(error instanceof ContextNameError)) throw error;
+    throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--context' } });
+  }
+  if (!store.loadContext(named)) {
+    const known = listBackends(store).map((context) => context.name);
     throw new CliError<CliCode>({
       code: 'unknown-context',
       message: `--context names "${named}", but there is no backend context with that name. Known contexts: ${known.join(', ') || '(none)'}.`,

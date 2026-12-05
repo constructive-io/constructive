@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { type HarnessTool, type HarnessToolResult, plural, strictObject, type ToolFailure } from '@agentic-kit/harness';
@@ -25,7 +25,7 @@ import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { getHost } from '../host';
 import { projectReady } from '../ready';
 import { normalizeSdkBarrels } from '../run-codegen/barrels';
-import { codegenEndpointEnv, derivePlaneEndpoints, envLocalContent } from '../run-codegen/endpoints';
+import { readAppEndpoints } from '../run-codegen/app-endpoints';
 
 
 const RunCodegenZod = strictObject('the input', {});
@@ -84,28 +84,24 @@ export type RunCodegenReady = {
   preparesApp: boolean;
   /** What the plan says it runs, in words: the project's own code generator, and the steps it takes on the app first when the host prepares the app. */
   notes: string[];
+  /** The network context the build reads the app's endpoints from. */
+  network: string;
 };
 
 // The app's steps before codegen, when the host lets run_codegen prepare the app.
 function appStepsOf(app: RunCodegenReady['app'], scaffolded: boolean): string[] {
   if (app.kind === 'composed') {
-    return ["This writes the app's endpoints to packages/app/.env.local and installs the app's packages from its lockfile when they are missing, then generates the SDK."];
+    return ["This installs the app's packages from its lockfile when they are missing, then generates the SDK."];
   }
   return [
     scaffolded
-      ? "This writes the app's endpoints to packages/app/.env.local, sets the workspace's package settings, moves the code generator to its latest version and installs the packages, then generates the SDK."
-      : "This creates packages/app from the app template, writes the app's endpoints to packages/app/.env.local, sets the workspace's package settings and installs the packages, then generates the SDK.",
+      ? "This sets the workspace's package settings, moves the code generator to its latest version and installs the packages, then generates the SDK."
+      : "This creates packages/app from the app template, sets the workspace's package settings and installs the packages, then generates the SDK.",
   ];
 }
 
-/**
- * The endpoints codegen reads, from the API endpoint the session trusts: never from an injected API_ENDPOINT pin, since
- * the schema at the endpoint decides the code that lands in the project.
- */
-const planesOf = (context: ProjectContext) => derivePlaneEndpoints(context.controlApiEndpoint, context.databaseName);
-
-// The app data plane endpoint codegen reads: the per-database api host.
-const appEndpointOf = (context: ProjectContext): string | undefined => planesOf(context)?.app;
+// The app data plane endpoint codegen reads, out of the app's entry in its network context.
+const appEndpointOf = (context: ProjectContext): string | undefined => context.dataEndpoint || undefined;
 
 /** What the plan says before any app step: the generator is the project's own code, which runs as the person. */
 const PROJECT_CODEGEN =
@@ -162,7 +158,45 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       ),
     };
   }
-  return { kind: 'ok', value: { context: ready.value, app, preparesApp, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
+  let store;
+  let network: string | null | undefined;
+  try {
+    const host = getHost();
+    store = host.endpointStore?.();
+    network = host.endpointNetwork?.();
+  } catch (err) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'failed',
+        message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
+        hint: 'Run codegen from Constructive Desktop or the CLI, which keep the app contexts in the shared stash.',
+      },
+    };
+  }
+  if (!store) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'failed',
+        message: 'This host has no shared store for app endpoints, so the SDK has nothing to generate from.',
+        hint: 'Run codegen from Constructive Desktop or the CLI, which keep the app contexts in the shared stash.',
+      },
+    };
+  }
+  if (!network) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'failed',
+        message: 'No network context is chosen, so the SDK has nothing to generate from.',
+        hint: 'Choose a backend context, then call run_codegen again.',
+      },
+    };
+  }
+  const endpoints = await readAppEndpoints(cwd, network, store, { fallbackDatabaseName: ready.value.databaseName });
+  if (endpoints.kind === 'failed') return endpoints;
+  return { kind: 'ok', value: { context: ready.value, app, preparesApp, network, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -224,7 +258,7 @@ export function createRunCodegenTool(
     label: 'Run codegen',
     description:
       "Generate the typed GraphQL SDK of the project's app (packages/app) from the database: run the project's own code generator (its graphql-codegen.config.ts, or the app's codegen script), retrying transient backend connection resets, and normalize the SDK barrels. " +
-      "Where the host prepares the app, it first creates packages/app from the app template when it is missing, writes the app's endpoints to packages/app/.env.local and installs the packages; " +
+      'Where the host prepares the app, it first creates packages/app from the app template when it is missing, installs the packages; ' +
       'a composed app (packages/app/.constructive/compose.json) installs from its own lockfile only when its packages are missing. ' +
       'Where the host prepares no app, it runs the codegen of the app that is there and installs nothing, and answers app-missing, with the endpoint to generate from, when there is no app. Run after the schema changes.',
     promptSnippet: "run_codegen: regenerate the typed SDK of the project's app after schema changes. Gated.",
@@ -274,19 +308,6 @@ export function createRunCodegenTool(
         if (!scaffold.ok) return fail(failed(scaffold.out), stepDetails());
       }
 
-      const planes = planesOf(ready.value.context);
-
-      // The dev server reads .env.local (NEXT_PUBLIC_DB_NAME + per-DB endpoint
-      // overrides so it doesn't fall back to localhost vhosts on a remote
-      // backend); the codegen config reads process.env (passed directly below).
-      if (preparesApp) {
-        try {
-          await writeFile(path.join(appDir, '.env.local'), envLocalContent(dbName, planes));
-        } catch (err) {
-          return fail(failed(`Failed to write packages/app/.env.local: ${err instanceof Error ? err.message : String(err)}`));
-        }
-      }
-
       const tInstall = Date.now();
       if (!preparesApp) {
         installed = false;
@@ -310,10 +331,7 @@ export function createRunCodegenTool(
       const tCodegen = Date.now();
       const codegen = await runCodegenWithRetry(
         appDir,
-        {
-          NEXT_PUBLIC_DB_NAME: dbName,
-          ...(planes ? codegenEndpointEnv(planes) : {}),
-        },
+        { CONSTRUCTIVE_NETWORK: ready.value.network },
         exec,
         composed,
       );
@@ -322,7 +340,7 @@ export function createRunCodegenTool(
       if (!codegen.ok) {
         // A refused introspection may be the database itself: deleted or
         // suspended databases answer ACCESS_SUSPENDED on every app API.
-        if (REFUSED_RE.test(codegen.out) && planes && (await isDatabaseUnavailable(planes.app))) {
+        if (REFUSED_RE.test(codegen.out) && ready.value.context.dataEndpoint && (await isDatabaseUnavailable(ready.value.context.dataEndpoint))) {
           return fail(
             {
               code: 'database-unavailable',

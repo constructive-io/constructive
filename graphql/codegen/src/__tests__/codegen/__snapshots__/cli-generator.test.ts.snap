@@ -1795,11 +1795,13 @@ myapp auth:login --email <value> --password <value> --save-token
 
 ## API Targets
 
-| Target | Default Endpoint | Tables | Custom Operations |
-|--------|-----------------|--------|-------------------|
-| \`auth\` | http://auth.localhost/graphql | 1 | 2 |
-| \`members\` | http://members.localhost/graphql | 1 | 0 |
-| \`app\` | http://app.localhost/graphql | 1 | 0 |
+| Target | Tables | Custom Operations |
+|--------|--------|-------------------|
+| \`auth\` | 1 | 2 |
+| \`members\` | 1 | 0 |
+| \`app\` | 1 | 0 |
+
+Endpoints resolve from the active context, falling back to the defaults baked in from the codegen config.
 
 ## Commands
 
@@ -1847,9 +1849,9 @@ Manage named API contexts (kubectl-style). Each context stores per-target endpoi
 
 Create options:
 
-- \`--auth-endpoint <url>\` (default: http://auth.localhost/graphql)
-- \`--members-endpoint <url>\` (default: http://members.localhost/graphql)
-- \`--app-endpoint <url>\` (default: http://app.localhost/graphql)
+- \`--auth-endpoint <url>\`
+- \`--members-endpoint <url>\`
+- \`--app-endpoint <url>\`
 
 Configuration is stored at \`~/.myapp/config/\`.
 
@@ -4199,6 +4201,8 @@ exports[`target docs generator generates per-target README 1`] = `
 
 **Generators:** ORM, React Query, CLI
 
+**Endpoint:** the ORM client and the hooks take an endpoint or adapter from the caller; a generated CLI reads the endpoints of its active context, with the configured endpoint as its default.
+
 ## Modules
 
 ### ORM Client (\`./orm\`)
@@ -4247,9 +4251,11 @@ exports[`target docs generator generates root-root README for multi-target 1`] =
 
 ## APIs
 
-| API | Endpoint | Generators | Docs |
-|-----|----------|------------|------|
-| auth | http://auth.localhost/graphql | ORM | [./generated/auth/README.md](./generated/auth/README.md) |
-| app | http://app.localhost/graphql | ORM, React Query, CLI | [./generated/app/README.md](./generated/app/README.md) |
+| API | Generators | Docs |
+|-----|------------|------|
+| auth | ORM | [./generated/auth/README.md](./generated/auth/README.md) |
+| app | ORM, React Query, CLI | [./generated/app/README.md](./generated/app/README.md) |
+
+Each module takes its endpoint from the caller or, for a generated CLI, from its active context with the configured endpoint as its default.
 "
 `;

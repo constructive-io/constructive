@@ -1,15 +1,12 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-
 import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import { api, auth, modules } from '@constructive-io/sdk';
-import { parseDotenv } from '12factor-env/dotenv';
 
 import { probeDatabase, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure } from './failure';
 import {
   DEFAULT_DATA_TOKEN_SKEW_MS,
   getHost,
+  type HostBackendConfig,
   type PreviewToken,
   readAccount,
   readBackendConfig,
@@ -17,6 +14,8 @@ import {
   reprovisionAdvice,
 } from './host';
 import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import { readAppEndpoints } from './run-codegen/app-endpoints';
+import type { HostEndpointStore } from './run-codegen/endpoint-store';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -53,7 +52,8 @@ export type ProjectContextFailureCode =
   | 'db-suspended'
   | 'account-mismatch'
   | 'backend-unreachable'
-  | 'schema-unresolved';
+  | 'schema-unresolved'
+  | 'failed';
 
 export type ResolveResult = {
   context: ProjectContext | null;
@@ -83,10 +83,12 @@ function unresolved(code: ProjectContextFailureCode, why: Why, cause?: Unreachab
 export const CONTEXT_ENV_KEYS = [
   'ACCESS_TOKEN',
   'DATABASE_ID',
-  'API_ENDPOINT',
-  'MODULES_ENDPOINT',
   'DATABASE_NAME',
   'OWNER_ID',
+  // The control api endpoint of the backend the injected key belongs to. It is
+  // a pin for the DATA plane alone: control-plane requests never leave the
+  // host's backend, and the account bearer never goes to a pin.
+  'API_ENDPOINT',
 ] as const;
 
 export type ContextEnvKey = (typeof CONTEXT_ENV_KEYS)[number];
@@ -117,25 +119,12 @@ export function fromEnvironment(
   return environment;
 }
 
-export function readEnv(content: string): Record<string, string> {
-  return parseDotenv(content);
-}
-
-export async function fromEnvFile(cwd: string): Promise<ContextSource | null> {
-  try {
-    return readEnv(await readFile(path.join(cwd, '.env'), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 /** The value checks of an injected context: a value that is not of its form is never used, sent or shown. */
 const CONTEXT_FORMS: Partial<Record<ContextEnvKey, (value: string) => boolean>> = {
   DATABASE_ID: isUuid,
   OWNER_ID: isUuid,
   DATABASE_NAME: isDatabaseName,
   API_ENDPOINT: isEndpoint,
-  MODULES_ENDPOINT: isEndpoint,
 };
 
 const invalidContextKeys = (env: Record<ContextEnvKey, string | undefined>): string[] =>
@@ -178,7 +167,7 @@ export async function resolveProjectContext(
         calls: [NEW_DATABASE],
       });
     }
-    env = { ACCESS_TOKEN: undefined, DATABASE_ID: database.id, API_ENDPOINT: undefined, MODULES_ENDPOINT: undefined, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
+    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: database.id, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
     boundBackend = file.value?.backend;
   } else {
     env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
@@ -230,8 +219,8 @@ export async function resolveProjectContext(
       calls: [NEW_DATABASE],
     });
   }
-  const apiEndpoint = env.API_ENDPOINT || controlApiEndpoint;
-  const modulesEndpoint = env.MODULES_ENDPOINT || controlModulesEndpoint;
+  const apiEndpoint = controlApiEndpoint;
+  const modulesEndpoint = controlModulesEndpoint;
   const controlHeaders = { Authorization: `Bearer ${accountBearer}` };
 
   const apiClient = api.createClient({ endpoint: controlApiEndpoint, headers: controlHeaders });
@@ -291,9 +280,57 @@ export async function resolveProjectContext(
 
   const databaseName = env.DATABASE_NAME || probe.name || '';
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
-  const dataEndpoint = databaseName
-    ? deriveSubdomainEndpoint(apiEndpoint, `api-${databaseName}`)
-    : '';
+  let dataEndpoint = '';
+  if (typeof input === 'string') {
+    let endpointStore: HostEndpointStore | undefined;
+    let endpointNetwork: string | null | undefined;
+    try {
+      endpointStore = host.endpointStore?.();
+      endpointNetwork = host.endpointNetwork?.();
+    } catch (err) {
+      return unresolved('failed', {
+        message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
+    if (!endpointStore || !endpointNetwork) {
+      // The control plane needs no data endpoint; the data plane cannot resolve one without the store.
+      if (options.plane === 'data') {
+        return unresolved('not-bound', {
+          message: endpointStore
+            ? 'No network context is chosen, so the app context of the bound database cannot be read.'
+            : 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
+          hint: 'Call provision_database to bind the database again.',
+        });
+      }
+    } else {
+      const endpoints = await readAppEndpoints(input, endpointNetwork, endpointStore, {
+        app: { id: databaseId },
+        ...(databaseName ? { fallbackDatabaseName: databaseName } : {}),
+      });
+      if (endpoints.kind === 'failed') {
+        if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
+      } else {
+        // The app endpoint receives app bearer tokens, so it must be an endpoint of this backend — a configured one or
+        // a derivable sibling host. A foreign host fails closed here, before any token use, whatever plane resolved.
+        const target = endpoints.value.context.targets.app?.endpoint ?? '';
+        if (target && !backendEndpointTarget(target, backend)) {
+          return unresolved('failed', {
+            message: `The app context ${endpoints.value.location} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
+            hint: 'Call provision_database to bind the database again.',
+          });
+        }
+        dataEndpoint = target;
+      }
+    }
+  } else if (databaseName) {
+    // An injected context has no project folder and no app entry. Its data
+    // plane is the documented local derivation — the per-database vhost of the
+    // control api endpoint (api.example.com becomes api-<db>.example.com) — of
+    // the endpoint pin when the source carries one, since the injected key
+    // belongs to that backend, and of the host's backend otherwise. No request
+    // is made for it.
+    dataEndpoint = deriveSubdomainEndpoint(env.API_ENDPOINT ?? controlApiEndpoint, `api-${databaseName}`);
+  }
 
   const schema = await resolveSchemaId(apiClient, databaseId);
   if ('failure' in schema) return unresolved('schema-unresolved', schema.failure);
@@ -408,6 +445,56 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
   return { token: preview.accessToken, userId: preview.userId, email: preview.email };
 }
 
+const isIpHost = (hostname: string): boolean => /^\d+(\.\d+){3}$/.test(hostname) || hostname.includes(':');
+
+/**
+ * Whether `host` is a first-label sibling of `baseHost` — what deriveSubdomainEndpoint can produce:
+ * one non-empty label in place of the base's first, the rest of the host unchanged. IP and apex
+ * (single-label) bases never expand: no label swap of them is a host of the same backend.
+ */
+function isSiblingHost(host: string, baseHost: string): boolean {
+  if (isIpHost(baseHost)) return false;
+  const labels = baseHost.split('.');
+  if (labels.length < 2) return false;
+  const suffix = labels.slice(1).join('.');
+  if (!host.endsWith(`.${suffix}`)) return false;
+  const first = host.slice(0, host.length - suffix.length - 1);
+  return first.length > 0 && !first.includes('.');
+}
+
+/**
+ * Whether a stored endpoint URL may ever receive a token, given the host's backend config:
+ * plain http/https, no userinfo, no trailing-dot host, no query or fragment (a derivation strips them),
+ * and either a configured backend endpoint exactly or a sibling host of one with the same scheme, port
+ * and path — the shape of `graphqlTarget` in desktop. Anything else is foreign: a rewritten or tampered
+ * app context must never send a bearer where the host did not put it.
+ */
+export function backendEndpointTarget(candidate: string, backend: HostBackendConfig | null | undefined): boolean {
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (url.username || url.password) return false;
+  if (url.hostname.endsWith('.')) return false;
+  if (url.search || url.hash) return false;
+  const configured = [backend?.apiEndpoint, backend?.authEndpoint, backend?.modulesEndpoint, backend?.agentEndpoint, backend?.computeEndpoint].filter((endpoint): endpoint is string => Boolean(endpoint));
+  for (const endpoint of configured) {
+    let base: URL;
+    try {
+      base = new URL(endpoint);
+    } catch {
+      continue;
+    }
+    const same = url.protocol === base.protocol && url.port === base.port && url.pathname === base.pathname;
+    if (same && url.hostname === base.hostname) return true;
+    if (same && isSiblingHost(url.hostname, base.hostname)) return true;
+  }
+  return false;
+}
+
 // Per-DB endpoints are deterministic on the provisioning subdomain (= DATABASE_NAME):
 // each plane swaps the first host label of its control-plane endpoint
 // (e.g. api.example.com -> api-myapp.example.com, auth.example.com -> auth-myapp.example.com).
@@ -417,6 +504,11 @@ export function deriveSubdomainEndpoint(baseEndpoint: string, firstLabel: string
     const labels = url.hostname.split('.');
     labels[0] = firstLabel;
     url.hostname = labels.join('.');
+    // A derived endpoint never carries credentials or one-off state of the URL it came from.
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
     return url.toString();
   } catch {
     return '';

@@ -8,7 +8,7 @@ import { constructiveGateDeps } from '../src/gate';
 import { configureHost, type ToolsHost } from '../src/host';
 import { servedTools } from '../src/tools';
 import { deleteRecordsTool } from '../src/tools/delete-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding, writeEndpointsFile, testEndpointHost } from './fake-backend';
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -84,6 +84,7 @@ let cwd: string;
 let backend: FakeBackend;
 
 const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
+  ...testEndpointHost(),
   account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
   backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
   previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),
@@ -109,6 +110,7 @@ beforeEach(async () => {
     const root = rootField(query);
     return { data: { [root]: { nodes: MODEL[root] ?? [] } } };
   });
+  writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost(host());
 });
 afterEach(async () => {

@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/core/codegen/templates/endpoint-registry.ts"],
+  "exclude": []
+}
