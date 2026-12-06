@@ -406,6 +406,14 @@ export interface GraphQLSDKConfigTarget {
   schema?: SchemaConfig;
 
   /**
+   * Emit a typed endpoint registry (`endpoints.ts` and `endpoint-registry.ts`) in the output root of a
+   * multi-target generation: the target names as a type, and a reader over per-environment endpoint JSON.
+   * Set on any target to enable it for the whole output.
+   * @default false
+   */
+  endpoints?: boolean;
+
+  /**
    * Custom path for generated skill files.
    * When set, skills are written to this directory.
    * When undefined (default), skills are written to {workspaceRoot}/.agents/skills/
