@@ -49,8 +49,8 @@ describe('materializeDbTools', () => {
     return registered;
   }
 
-  it('registers every db tool except add_records, update_records and delete_records (row data needs a tenant sign-in the CLI lacks) and create_api_key (a minted key needs secret delivery the CLI lacks)', () => {
-    const expected = constructiveDbTools.map((tool) => tool.name).filter((name) => !['add_records', 'update_records', 'delete_records', 'create_api_key'].includes(name));
+  it('registers every db tool except add_records, update_records, delete_records and list_records (row data needs a tenant sign-in the CLI lacks) and create_api_key (a minted key needs secret delivery the CLI lacks)', () => {
+    const expected = constructiveDbTools.map((tool) => tool.name).filter((name) => !['add_records', 'update_records', 'delete_records', 'list_records', 'create_api_key'].includes(name));
     expect(registeredTools().sort()).toEqual(expected.sort());
   });
 
