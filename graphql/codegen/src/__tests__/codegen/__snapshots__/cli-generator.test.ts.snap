@@ -13,7 +13,7 @@ exports[`cli docs generator generates CLI README 1`] = `
 
 \`\`\`bash
 # Create a context pointing at your GraphQL endpoint
-myapp context create production --endpoint https://api.example.com/graphql
+myapp context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 myapp context use production
@@ -186,7 +186,7 @@ myapp context delete <name>
 ### Create and activate a context
 
 \`\`\`bash
-myapp context create production --endpoint https://api.example.com/graphql
+myapp context create production --endpoint <graphql-endpoint>
 myapp context use production
 \`\`\`
 
@@ -492,7 +492,7 @@ myapp --no-tty car list
 ### Set up and query
 
 \`\`\`bash
-myapp context create local --endpoint http://localhost:5000/graphql
+myapp context create local --endpoint <graphql-endpoint>
 myapp context use local
 myapp auth set-token <token>
 myapp car list
@@ -1478,7 +1478,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configure } from './hooks';
 
 configure({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 
@@ -1770,9 +1770,9 @@ myapp context create local
 
 # Non-interactive
 myapp context create production \\
-  --auth-endpoint https://auth.prod.example.com/graphql \\
-  --members-endpoint https://members.prod.example.com/graphql \\
-  --app-endpoint https://app.prod.example.com/graphql
+  --auth-endpoint <auth-endpoint> \\
+  --members-endpoint <members-endpoint> \\
+  --app-endpoint <app-endpoint>
 \`\`\`
 
 ### Activate a context
@@ -3905,7 +3905,7 @@ exports[`orm docs generator generates ORM README 1`] = `
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 \`\`\`
@@ -4213,7 +4213,7 @@ Prisma-like ORM client for programmatic GraphQL access.
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
 });
 \`\`\`
 
@@ -4227,7 +4227,7 @@ Type-safe React Query hooks for data fetching and mutations.
 import { configure } from './hooks';
 import { useCarsQuery } from './hooks';
 
-configure({ endpoint: 'https://api.example.com/graphql' });
+configure({ endpoint: '<graphql-endpoint>' });
 \`\`\`
 
 See [hooks/README.md](./hooks/README.md) for full hook reference.

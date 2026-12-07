@@ -40,7 +40,7 @@ export function generateReadme(
   lines.push('');
   lines.push('```bash');
   lines.push(`# Create a context pointing at your GraphQL endpoint`);
-  lines.push(`${toolName} context create production --endpoint https://api.example.com/graphql`);
+  lines.push(`${toolName} context create production --endpoint <graphql-endpoint>`);
   lines.push('');
   lines.push(`# Set the active context`);
   lines.push(`${toolName} context use production`);
@@ -315,7 +315,7 @@ export function generateSkills(
         {
           description: 'Create and activate a context',
           code: [
-            `${toolName} context create production --endpoint https://api.example.com/graphql`,
+            `${toolName} context create production --endpoint <graphql-endpoint>`,
             `${toolName} context use production`,
           ],
         },
@@ -416,7 +416,7 @@ export function generateSkills(
               `# Register the embedder`,
               `${toolName} config set embedder.provider ollama`,
               `${toolName} config set embedder.model nomic-embed-text`,
-              `${toolName} config set embedder.baseUrl http://localhost:11434`,
+              `${toolName} config set embedder.baseUrl <embedder-url>`,
               '',
               `# Now use --auto-embed with any vector field`,
               `${toolName} ${toKebabCase(getTableNames(tables[0]).singularName)} search "my query" --auto-embed`,
@@ -583,7 +583,7 @@ export function generateSkills(
           {
             description: 'Set up and query',
             code: [
-              `${toolName} context create local --endpoint http://localhost:5000/graphql`,
+              `${toolName} context create local --endpoint <graphql-endpoint>`,
               `${toolName} context use local`,
               `${toolName} auth set-token <token>`,
               `${toolName} ${tableKebabs[0] || 'model'} list`,
@@ -642,7 +642,7 @@ export function generateMultiTargetReadme(
   for (let i = 0; i < targets.length; i++) {
     const tgt = targets[i];
     const continuation = i < targets.length - 1 ? ' \\' : '';
-    lines.push(`  --${tgt.name}-endpoint https://${tgt.name}.prod.example.com/graphql${continuation}`);
+    lines.push(`  --${tgt.name}-endpoint <${tgt.name}-endpoint>${continuation}`);
   }
   lines.push('```');
   lines.push('');

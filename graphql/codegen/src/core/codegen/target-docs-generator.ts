@@ -61,7 +61,7 @@ export function generateTargetReadme(
     lines.push("import { createClient } from './orm';");
     lines.push('');
     lines.push('const db = createClient({');
-    lines.push("  endpoint: 'https://api.example.com/graphql',");
+    lines.push("  endpoint: '<graphql-endpoint>',");
     lines.push('});');
     lines.push('```');
     lines.push('');
@@ -82,7 +82,7 @@ export function generateTargetReadme(
     lines.push("import { configure } from './hooks';");
     lines.push("import { useCarsQuery } from './hooks';");
     lines.push('');
-    lines.push("configure({ endpoint: 'https://api.example.com/graphql' });");
+    lines.push("configure({ endpoint: '<graphql-endpoint>' });");
     lines.push('```');
     lines.push('');
     lines.push(
