@@ -135,7 +135,7 @@ export const listEntityTypesTool: HarnessTool<typeof ListEntityTypesZod, EntityT
 // ── create_entity_type ───────────────────────────────────────────────────
 
 const CreateEntityTypeZod = strictObject('the input', {
-  name: textParam().describe('Entity type name'),
+  name: textParam().regex(/\S/, { error: 'must not be blank' }).describe('Entity type name'),
   description: z.string().describe('Human-readable description of the entity type').optional(),
   prefix: identifierParam()
     .describe('Table-name prefix for the provisioned tables (e.g. "org" → org table, org_memberships); defaults to the snake_case of name.')
@@ -155,9 +155,8 @@ type CreateParams = z.infer<typeof CreateEntityTypeZod>;
 
 const prefixOf = (params: CreateParams): string => params.prefix?.trim() || defaultPrefix(params.name);
 
-/** What create_entity_type checks before it changes anything: a name, the project, and a prefix no entity type has. */
+/** What create_entity_type checks before it changes anything: the project, and a prefix no entity type has. */
 export async function createEntityTypeReady(params: CreateParams, cwd: string): Promise<Result<ProjectContext>> {
-  if (!params.name.trim()) return { kind: 'failed', failure: { code: 'invalid-input', message: 'The entity type needs a name that is not blank.' } };
   const ready = await projectReady(cwd);
   if (ready.kind === 'failed') return ready;
   const read = await readEntityTypes(ready.value);

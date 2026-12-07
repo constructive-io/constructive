@@ -14,6 +14,7 @@ import {
   resolveTable,
   storedName,
 } from '../schema-resolve';
+import { notOwnTables } from '../table-access';
 
 export type MutationDetails = {
   success: boolean;
@@ -49,7 +50,10 @@ async function namedReady(cwd: string, tableName: string, fieldName?: string): P
   const ready = await projectReady(cwd);
   if (ready.kind === 'failed') return ready;
   try {
-    const table = resolveTable(await resolveSchema(ready.value), tableName);
+    const schema = await resolveSchema(ready.value);
+    const outside = await notOwnTables(ready.value, schema, [tableName], 'A change of a table or its fields reaches only the app\'s own tables, so it cannot change this one.');
+    if (outside) return { kind: 'failed', failure: outside };
+    const table = resolveTable(schema, tableName);
     return { kind: 'ok', value: { context: ready.value, table, ...(fieldName === undefined ? {} : { field: resolveField(table, fieldName) }) } };
   } catch (err) {
     return { kind: 'failed', failure: failureFromError(err, 'Failed to read the schema of the project database') };
@@ -219,6 +223,8 @@ export const createFieldTool: HarnessTool<typeof CreateFieldZod, MutationDetails
 
 // ── update_field ──────────────────────────────────────────────────────────
 
+const UPDATE_FIELD_CHANGES = ['new_name', 'is_required', 'default_value', 'is_unique'] as const;
+
 const UpdateFieldZod = strictObject('the input', {
   table_name: identifierParam().describe('Name of the table containing the field'),
   field_name: identifierParam().describe('Current field name'),
@@ -229,23 +235,20 @@ const UpdateFieldZod = strictObject('the input', {
     .describe('New SQL default expression as text, a number, true or false for a constant, or null to remove')
     .optional(),
   is_unique: z.boolean().describe('Set or remove unique constraint').optional(),
-});
+})
+  .superRefine((params, ctx) => {
+    if (UPDATE_FIELD_CHANGES.some((key) => params[key] !== undefined)) return;
+    ctx.addIssue({ code: 'custom', message: 'it gives no change: rename the field, or set whether it is required or unique, or its default' });
+  })
+  .meta({
+    anyOf: UPDATE_FIELD_CHANGES.map((key) => ({ required: [key] })),
+    'x-rule': 'Give at least one change: new_name, is_required, default_value or is_unique.',
+  });
 
 type UpdateFieldParams = z.infer<typeof UpdateFieldZod>;
 
-const UPDATE_FIELD_CHANGES = ['new_name', 'is_required', 'default_value', 'is_unique'] as const;
-
-/** What update_field checks before it changes anything: a change to make, and the project. */
+/** What update_field checks before it changes anything: the project, and a new name no other field has. */
 export async function updateFieldReady(params: UpdateFieldParams, cwd: string): Promise<Result<Named & { field: ResolvedField }>> {
-  if (!UPDATE_FIELD_CHANGES.some((key) => params[key] !== undefined)) {
-    return {
-      kind: 'failed',
-      failure: {
-        code: 'invalid-input',
-        message: 'The call gives no change: rename the field, or set whether it is required or unique, or its default.',
-      },
-    };
-  }
   const ready = await namedReady(cwd, params.table_name, params.field_name);
   if (ready.kind === 'failed') return ready;
   const { table, field } = ready.value;

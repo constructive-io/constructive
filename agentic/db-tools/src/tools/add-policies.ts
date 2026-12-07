@@ -6,7 +6,7 @@ import { AccessPolicyZod } from '../blueprint/blueprint-schema';
 import type { ProjectContext } from '../context';
 import { failedResult, type FailureMeaning, failureText, type Result } from '../failure';
 import { projectReady } from '../ready';
-import { accessInputOf, changeMeaning, type ColumnChange, columnPlan, planTableAccess, readTable, type TableRecord } from '../table-access';
+import { accessInputOf, addedFindings, changeMeaning, type ColumnChange, columnPlan, planTableAccess, readOwnTable, type TableFinding, type TableRecord } from '../table-access';
 import { applyProvision, existingTableChange, neededNodes, type PlannedAccess, plannedPolicies, type Provision, readBack, readOnlyNotes, storedRules } from './access';
 
 // The grants a rule list sends beside its rules: every privilege on every column, to the signed-in.
@@ -45,7 +45,7 @@ export async function addPoliciesReady(params: AddPoliciesParams, cwd: string): 
   const ready = await projectReady(cwd);
   if (ready.kind === 'failed') return ready;
   const context = ready.value;
-  const read = await readTable(context, params.table_name);
+  const read = await readOwnTable(context, params.table_name);
   if (read.kind === 'failed') return read;
   const table = read.value;
   const now = accessInputOf(table);
@@ -87,10 +87,12 @@ export const addPoliciesPlan = ({ table, after, notes, columns }: AddPoliciesRea
 export type AddPoliciesDetails = {
   success: boolean;
   message: string;
+  /** The findings the added rules bring, as the plan gave them. */
+  findings: TableFinding[];
 };
 
 function fail(failure: ToolFailure) {
-  return failedResult<AddPoliciesDetails>(failure, { success: false, message: failureText(failure) });
+  return failedResult<AddPoliciesDetails>(failure, { success: false, message: failureText(failure), findings: [] });
 }
 
 export const addPoliciesTool: HarnessTool<typeof AddPoliciesZod, AddPoliciesDetails> = {
@@ -113,6 +115,6 @@ export const addPoliciesTool: HarnessTool<typeof AddPoliciesZod, AddPoliciesDeta
     if (checked.kind !== 'same') return fail(checked.failure);
     const count = provision.policies.length;
     const message = `Added ${count} ${count === 1 ? 'rule' : 'rules'} to ${params.table_name}`;
-    return { content: [{ type: 'text', text: message }], details: { success: true, message } };
+    return { content: [{ type: 'text', text: message }], details: { success: true, message, findings: addedFindings(addPoliciesPlan(ready.value)) } };
   },
 };

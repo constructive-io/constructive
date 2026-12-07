@@ -2,7 +2,8 @@
 // the rows that point at the deleted rows, by the foreign keys the schema model reads.
 
 import { type DeleteRecordsLink, listed } from '@agentic-kit/harness';
-import { buildSelect, toCamelCasePlural } from '@constructive-io/graphql-query/generators';
+import type { OrderByItem } from '@constructive-io/graphql-query';
+import { buildSelect, toCamelCasePlural, toOrderByEnumValue } from '@constructive-io/graphql-query/generators';
 
 import { failureFromError, failureFromErrors, type Result } from '../failure';
 import { type ModelForeignKey, readSchemaModel, type SchemaModel } from '../schema-model';
@@ -19,23 +20,28 @@ type Connection = { totalCount?: number | null; nodes?: (Record<string, unknown>
 
 export type Read = { total: number; nodes: Record<string, unknown>[] };
 
-/** The first rows the filter selects, with the given fields, and how many it selects in all. */
+/**
+ * The first rows the filter selects, with the given fields, and how many it selects in all; in `orderBy` order when
+ * given. `done` ends the message of a suspended database: what the call did not do.
+ */
 export async function readRows(
   ready: AppReady,
   { name, table }: { name: string; table: RawMetaTable },
   filter: Record<string, unknown> | undefined,
   select: string[],
   first: number,
+  { orderBy, done = 'deleted' }: { orderBy?: OrderByItem[]; done?: string } = {},
 ): Promise<Result<Read>> {
   const clean = cleanTable(table);
-  const variables = { first, ...(filter ? { where: filter } : {}) };
-  const query = buildSelect(clean, ready.tables.map(cleanTable), { ...variables, fieldSelection: { select } }).toString();
+  const order = orderBy?.map(({ field, direction }) => toOrderByEnumValue(field, direction));
+  const variables = { first, ...(order ? { orderBy: order } : {}), ...(filter ? { where: filter } : {}) };
+  const query = buildSelect(clean, ready.tables.map(cleanTable), { ...variables, orderBy, fieldSelection: { select } }).toString();
   const action = `Failed to read the rows of ${name}`;
   try {
     const result = await ready.adapter.execute<Record<string, Connection | null>>(query, variables);
     if (!result.ok) {
       const failure = isSuspended(result.errors)
-        ? { code: 'database-unavailable' as const, message: `${UNAVAILABLE} No rows were deleted.` }
+        ? { code: 'database-unavailable' as const, message: `${UNAVAILABLE} No rows were ${done}.` }
         : failureFromErrors(result.errors, action, { rows: { table: name } });
       return { kind: 'failed', failure };
     }

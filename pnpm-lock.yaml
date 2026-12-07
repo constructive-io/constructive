@@ -233,6 +233,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       node-type-registry:
         specifier: workspace:^
         version: link:../../packages/node-type-registry/dist

@@ -24,7 +24,7 @@ import { AUTHZ_NODES, isObject, part } from './access/policies';
 import { fieldTypeToTypeName } from './blueprint/field-type';
 import type { ProjectContext } from './context';
 import { DESCRIBE_SCHEMA, failureFromError, failureFromErrors, type FailureMeaning, type Result, suggest } from './failure';
-import { notFound, renamed } from './schema-resolve';
+import { notFound, renamed, type ResolvedSchema } from './schema-resolve';
 
 export type SchemaField = {
   name: string;
@@ -51,6 +51,7 @@ export type TableGrants = NonNullable<TableAccessInput['grants']>;
 export type TableRecord = {
   id: string;
   name: string;
+  schemaId: string;
   fields: SchemaField[];
   policyRules: SchemaPolicy[];
   /** The names of its policy rows: PostgreSQL keeps a policy name unique per table. */
@@ -140,15 +141,14 @@ const groupBy = <T extends { tableId: string }>(rows: T[]): Map<string, T[]> => 
 };
 
 /** The application tables of the bound database (every one, or those named), with all their access parts. */
-export async function readTables(context: ProjectContext, names?: string[], schemaId?: string): Promise<Result<TableRecord[]>> {
+export async function readTables(context: ProjectContext, names?: string[]): Promise<Result<TableRecord[]>> {
   const { api, databaseId } = context;
   try {
     const tablesResult = await api.table
       .findMany({
-        select: { id: true, name: true, category: true, useRls: true },
+        select: { id: true, name: true, schemaId: true, category: true, useRls: true },
         where: {
           databaseId: { equalTo: databaseId },
-          ...(schemaId ? { schemaId: { equalTo: schemaId } } : {}),
           or: [{ category: { equalTo: 'APP' } }, { name: { equalTo: 'users' } }],
           ...(names ? { name: { in: names } } : {}),
         },
@@ -156,7 +156,7 @@ export async function readTables(context: ProjectContext, names?: string[], sche
       })
       .execute();
     if (!tablesResult.ok) return { kind: 'failed', failure: failureFromErrors(tablesResult.errors, 'Failed to read schema') };
-    const tableNodes = tablesResult.data.tables?.nodes ?? [];
+    const tableNodes = tablesResult.data.tables.nodes;
     const tableIds = tableNodes.map((table) => table.id);
     if (tableIds.length === 0) return { kind: 'ok', value: [] };
 
@@ -177,16 +177,17 @@ export async function readTables(context: ProjectContext, names?: string[], sche
     if (!policiesResult.ok) return { kind: 'failed', failure: failureFromErrors(policiesResult.errors, 'Failed to read policies') };
     if (!grantsResult.ok) return { kind: 'failed', failure: failureFromErrors(grantsResult.errors, 'Failed to read grants') };
 
-    const fieldRows = fieldsResult.data.fields?.nodes ?? [];
+    const fieldRows = fieldsResult.data.fields.nodes;
     const fieldNames = new Map(fieldRows.map((field) => [field.id, field.name]));
     const fields = groupBy(fieldRows);
-    const policies = groupBy((policiesResult.data.policies?.nodes ?? []) as PolicyRow[]);
-    const grants = groupBy((grantsResult.data.tableGrants?.nodes ?? []) as GrantRow[]);
+    const policies = groupBy(policiesResult.data.policies.nodes as PolicyRow[]);
+    const grants = groupBy(grantsResult.data.tableGrants.nodes as GrantRow[]);
     return {
       kind: 'ok',
       value: tableNodes.map((table) => ({
         id: table.id,
         name: table.name,
+        schemaId: table.schemaId,
         fields: (fields.get(table.id) ?? []).map((field) => ({
           name: field.name,
           type: fieldTypeToTypeName(field.type),
@@ -204,15 +205,73 @@ export async function readTables(context: ProjectContext, names?: string[], sche
   }
 }
 
-/** One table of the bound database by name, or `not-found` naming the call that lists them. */
+/**
+ * One table that `readTables` lists, by the name it lists it under (the app's own when another schema has one so
+ * named), or `not-found` naming the call that lists them, or for a rule type's name, that type.
+ */
 export async function readTable(context: ProjectContext, name: string): Promise<Result<TableRecord>> {
   const stored = renamed(name);
-  const read = await readTables(context, stored ? [name, stored] : [name], context.schemaId);
+  const read = await readTables(context, stored ? [name, stored] : [name]);
   if (read.kind === 'failed') return read;
-  const table = read.value.find((candidate) => candidate.name === name);
+  const named = read.value.filter((candidate) => candidate.name === name);
+  const table = named.find((candidate) => candidate.schemaId === context.schemaId) ?? named[0];
   if (table) return { kind: 'ok', value: table };
+  if (AUTHZ_NODES.has(name)) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'not-found',
+        message: `"${name}" is a rule type, not a table of the project database.`,
+        hint: 'Give the name of a table; the rule type has its own description.',
+        calls: [suggest('describe_policy_type', { type: name }, `See what ${name} checks and what it needs on a table`), DESCRIBE_SCHEMA],
+      },
+    };
+  }
   const message = `Table "${name}" was not found in the project database.`;
   return { kind: 'failed', failure: notFound('Table', name, message, read.value.map((candidate) => candidate.name)) };
+}
+
+/**
+ * A table whose rules a change may replace or add to: one of the app's own schema, which is where a change sends its
+ * rules. A listed table outside it, such as the users table of its module, is `unsupported`.
+ */
+export async function readOwnTable(context: ProjectContext, name: string): Promise<Result<TableRecord>> {
+  const read = await readTable(context, name);
+  if (read.kind === 'failed' || read.value.schemaId === context.schemaId) return read;
+  return {
+    kind: 'failed',
+    failure: {
+      code: 'unsupported',
+      message: `${notOwn(name)} A change of access sends its rules to the app's own schema, so it cannot change the rules of this table.`,
+      hint: 'Read the rules it has now. Only the rules of the app\'s own tables can change here.',
+      calls: [suggest('explain_access', { table_name: name }, `See the rules ${name} has now`)],
+    },
+  };
+}
+
+const notOwn = (name: string) => `"${name}" is not one of the app's own tables: it is in another schema of the database, such as the schema of a module.`;
+
+/**
+ * Why a change of the schema cannot reach a table it names that the app's own schema lacks but the lists show in
+ * another schema (the users table of its module), or null when every name is the app's own or no listed table. `change`
+ * says what the change reaches. For users, the call describes the owner column that links a table of the app's own to it.
+ */
+export async function notOwnTables(context: ProjectContext, schema: ResolvedSchema, names: readonly string[], change: string, toUsers = ''): Promise<ToolFailure | null> {
+  const missing = names.filter((name) => !schema.tables.some((table) => table.name === name));
+  if (missing.length === 0) return null;
+  const read = await readTables(context, missing);
+  if (read.kind === 'failed') return read.failure;
+  const other = read.value.find((table) => missing.includes(table.name) && table.schemaId !== context.schemaId);
+  if (!other) return null;
+  const users = other.name === 'users';
+  return {
+    code: 'unsupported',
+    message: `${notOwn(other.name)} ${change}`,
+    hint: users
+      ? `Keep data about each user in a table of the app's own: the DataDirectOwner node gives it an owner_id column that points at the user.${toUsers && ` ${toUsers}`}`
+      : 'Only the app\'s own tables change here.',
+    ...(users ? { calls: [suggest('describe_policy_type', { type: 'AuthzDirectOwner' }, 'See the rule that gives each user only their own rows, and the owner column it needs')] } : {}),
+  };
 }
 
 // A stored field default: the JSON of a FieldDefault (as readTables keeps it), or SQL text this tool cannot read.
@@ -392,6 +451,13 @@ export function planTableAccess(table: string, before: TableAccessInput | undefi
     findingsRemoved: now.filter((finding) => !willIds.has(finding.id)).map(short),
   };
 }
+
+/** A finding a change brings to a table, as its plan gives it, with the table's name. */
+export type TableFinding = PlanFinding & { table: string };
+
+/** The findings the planned change of each table brings, in the order of the plan. */
+export const addedFindings = (access: readonly PlanTableAccess[]): TableFinding[] =>
+  access.flatMap(({ table, findingsAdded }) => findingsAdded.map((finding) => ({ table, ...finding })));
 
 // ── What an access change does to the columns of a table ─────────────────
 

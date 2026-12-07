@@ -8,13 +8,14 @@
 // hands credentials to the agent as soon as this resolves, and until owner
 // bootstrap completes the new database has zero users, so its per-DB API
 // would reject the owner token under RLS. requestDatabase owns the database
-// to the JWT user — there is no owner input. The generated ORM's default
-// adapter is plain fetch, so the SDK's FetchAdapter is injected to keep the
-// routing of per-database subdomains working in Node.
+// to the JWT user — there is no owner input. The SDK clients send through
+// postGraphQL (statusAdapter), which routes per-database subdomains in Node,
+// ends each request at its time limit and refuses an answer without its list;
+// the polls keep their own schedule.
 
 import { api, modules } from '@constructive-io/sdk';
 
-import { answersSignedOut, type GraphQLError, statusOf, thrownText } from '../graphql-http';
+import { answersSignedOut, type GraphQLError, NoAnswerError, pauseInRun, statusAdapter, thrownText, transportFailure } from '../graphql-http';
 import type { ProvisionModule } from './presets';
 
 /**
@@ -50,6 +51,14 @@ export type ProvisionRequestExecutor = {
   /** The account's newest tickets for a database name, newest first. */
   listOwn(filter: { databaseName: string; ownerId: string }): Promise<ProvisionTicket[]>;
 };
+
+/** Where a provision waits: requested and not started, being created, or created with its owner being set up. */
+export type ProvisionStage = 'queued' | 'provisioning' | 'owner-setup';
+
+function stageOf(ticket: ProvisionTicket): ProvisionStage {
+  if (ticket.status === 'completed') return 'owner-setup';
+  return ticket.status === 'in_progress' ? 'provisioning' : 'queued';
+}
 
 export const POLL_INTERVAL_MS = 2_000;
 /** Stays under airpage's 5-minute per-tool timeout. */
@@ -146,10 +155,8 @@ export function createProvisionExecutor(args: {
   bearer: string;
 }): ProvisionRequestExecutor {
   const headers = { Authorization: `Bearer ${args.bearer}` };
-  const apiClient = api.createClient({ adapter: new api.FetchAdapter(args.apiEndpoint, headers) });
-  const modulesClient = modules.createClient({
-    adapter: new api.FetchAdapter(args.modulesEndpoint, headers),
-  });
+  const apiClient = api.createClient({ adapter: statusAdapter(args.apiEndpoint, headers) });
+  const modulesClient = modules.createClient({ adapter: statusAdapter(args.modulesEndpoint, headers) });
   return {
     async request(input) {
       const requestInput: RequestDatabaseInput = {
@@ -199,29 +206,21 @@ const NETWORK_ERROR_RE =
 /**
  * Whether an error reading or requesting a ticket says only that the backend
  * couldn't be reached or failed: a network error thrown before any response,
- * or errors that all carry an HTTP 5xx or 429 (inside the error, or from the
- * adapter). Any other GraphQL error (validation, permission, an expired or
- * rejected token) is an answer, so the ticket can't be followed any further.
+ * or errors the transport reads as no answer, a 429, a 5xx or an answer
+ * without its data (transportFailure). Any other GraphQL error (validation,
+ * permission, an expired or rejected token) is an answer, so the ticket can't
+ * be followed any further.
  */
 export function isTransientProvisionError(err: unknown): boolean {
   const errors = (err as { errors?: GraphQLError[] } | null)?.errors;
-  if (Array.isArray(errors)) {
-    return (
-      errors.length > 0 &&
-      errors.every((e) => {
-        const status = statusOf(e);
-        return status !== undefined && (status >= 500 || status === 429);
-      })
-    );
-  }
+  if (Array.isArray(errors)) return transportFailure(errors) !== undefined;
   if (!(err instanceof Error)) return false;
   const code = (err.cause as { code?: unknown } | undefined)?.code;
   return NETWORK_ERROR_RE.test(`${err.message} ${typeof code === 'string' ? code : ''}`);
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+// The run was stopped: the provision goes on without this call, so its ticket stays the one to follow.
+const isStop = (err: unknown): boolean => err instanceof NoAnswerError && err.reason === 'stopped';
 
 /**
  * Request a database and resolve only when it is fully usable: ticket
@@ -247,6 +246,8 @@ export async function requestDatabaseProvision(args: {
   pollIntervalMs?: number;
   pollDeadlineMs?: number;
   resumeTicketId?: string;
+  /** Told once for each stage the call waits in, before its first wait there. */
+  onStage?: (stage: ProvisionStage) => void;
 }): Promise<{ databaseId: string; ticketId: string; resumed?: true }> {
   const executor =
     args.executor ??
@@ -266,7 +267,7 @@ export async function requestDatabaseProvision(args: {
     try {
       resumedTicket = await executor.poll(args.resumeTicketId);
     } catch (err) {
-      if (isTransientProvisionError(err)) {
+      if (isTransientProvisionError(err) || isStop(err)) {
         throw new ProvisionPendingError(thrownText(err), args.resumeTicketId, { cause: err });
       }
       if (answersSignedOut(err)) throw new ProvisionSignedOutError(thrownText(err), args.resumeTicketId, { cause: err });
@@ -295,6 +296,7 @@ export async function requestDatabaseProvision(args: {
 
   const deadline = Date.now() + deadlineMs;
   let failures = 0;
+  let told: ProvisionStage | undefined;
   for (;;) {
     if (ticket.status === 'failed') {
       throw new ProvisionJobError(ticket.errorMessage ?? '', 'provisioning', ticketId);
@@ -314,8 +316,13 @@ export async function requestDatabaseProvision(args: {
         ticketId,
       );
     }
+    const stage = stageOf(ticket);
+    if (stage !== told) {
+      told = stage;
+      args.onStage?.(stage);
+    }
 
-    await sleep(intervalMs);
+    if (await pauseInRun(intervalMs)) throw new ProvisionPendingError('the run was stopped', ticketId);
 
     // A poll that can't reach the backend (network blip, 502) or comes back
     // empty is retried a few times rather than failing a provision that is
@@ -325,6 +332,7 @@ export async function requestDatabaseProvision(args: {
     try {
       polled = await executor.poll(ticketId);
     } catch (err) {
+      if (isStop(err)) throw new ProvisionPendingError(thrownText(err), ticketId, { cause: err });
       if (answersSignedOut(err)) throw new ProvisionSignedOutError(thrownText(err), ticketId, { cause: err });
       if (!isTransientProvisionError(err)) {
         throw new Error(`provision ticket ${ticketId} could not be read: ${thrownText(err)}`, {

@@ -7,9 +7,12 @@ import { recordAsFields } from '../src/records/rows';
 import { addRecordsTool } from '../src/tools/add-records';
 import { updateRecordsTool } from '../src/tools/update-records';
 import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
+import { suggests } from './follow-up';
 
 const DEAL = '019a1d47-0000-7000-8000-000000000001';
 const ROOM = '019a1d47-0000-7000-8000-000000000002';
+// The backend answers a change of this deal with a 503, so the change may have been applied.
+const UNANSWERED_DEAL = '019a1d47-0000-7000-8000-000000000003';
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -61,6 +64,7 @@ function appBackend(query: string, variables: Record<string, unknown>): GraphQLA
     return { data: null, errors: [{ message: `Variable "$input" of type "${update[1]}!" used in position expecting type "${UPDATE_INPUT[update[2]]}!".` }] };
   }
   const input = variables.input as Record<string, Record<string, unknown> & { id?: string }>;
+  if (/updateDeal\(/.test(query) && (variables.input as { id?: string }).id === UNANSWERED_DEAL) return { status: 503, errors: [{ message: 'Service Unavailable' }] };
   if (/updateDeal\(/.test(query)) return { data: { updateDeal: { deal: { id: input.id, ...input.dealPatch } } } };
   if (/updateParcelByCode\(/.test(query)) return { data: { updateParcelByCode: { parcel: { code: input.code, ...input.parcelPatch } } } };
   if (/createDataRoom\(/.test(query)) return { data: { createDataRoom: { dataRoom: { id: ROOM, ...input.dataRoom } } } };
@@ -94,12 +98,19 @@ const writes = () => backend.requests.filter((request) => /^mutation/.test(reque
 const update = (records: Record<string, unknown>[]) => updateRecordsTool.execute({ table_name: 'deals', records }, { cwd });
 
 describe('update_records', () => {
+  it('gives the read of the rows it tried to change as its step when the answer to the change is lost', async () => {
+    const result = await update([{ id: UNANSWERED_DEAL, stage: 'closed' }]);
+
+    expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'deals', rows: [UNANSWERED_DEAL] })]);
+  });
+
   it('sets columns by their column names, on the row its primary key names', async () => {
     const result = await update([{ id: DEAL, data_room_id: ROOM, stage: 'diligence' }]);
 
     expect(result.failure).toBeUndefined();
     expect(writes()).toEqual([{ id: DEAL, dealPatch: { dataRoomId: ROOM, stage: 'diligence' } }]);
     expect(result.details).toMatchObject({ success: true, updatedCount: 1, rows: [{ id: DEAL, dataRoomId: ROOM, stage: 'diligence' }] });
+    expect(result.calls).toEqual([expect.objectContaining({ tool: 'list_records', input: { table_name: 'deals', rows: [DEAL] } })]);
   });
 
   it.each<[Record<string, unknown>, string]>([
@@ -167,6 +178,7 @@ describe('add_records', () => {
 
     expect(writes()).toEqual([{ dataRoom: { name: 'Arcadia room', dealId: DEAL } }]);
     expect(result.content[0]).toEqual({ type: 'text', text: `Inserted 1 row into data_rooms.\nThe new row's id value: "${ROOM}".` });
+    expect(result.calls).toEqual([expect.objectContaining({ tool: 'list_records', input: { table_name: 'data_rooms', rows: [ROOM] } })]);
   });
 
   it('keeps a value given under one name when the other name for the same column is empty', async () => {

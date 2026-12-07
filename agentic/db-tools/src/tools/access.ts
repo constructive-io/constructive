@@ -13,6 +13,7 @@ import {
   columnGaps,
   dataNodesForPolicies,
   type MembershipScope,
+  ONTO_EXISTING_TABLE,
   POLICY_ROLES,
   policyDifference,
   type ResolvedPolicy,
@@ -20,10 +21,11 @@ import {
   type RuleProblem,
   TABLE_NEEDS,
   type TableAccessInput,
+  type TableKind,
   type TablePolicy,
   tablePolicyFromBlueprint,
 } from '../access';
-import { AUTHZ_NODES as AUTHZ } from '../access/policies';
+import { AUTHZ_NODES as AUTHZ, ruleRisks } from '../access/policies';
 import type { RuleContext } from '../access/rule-check';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { type AccessPolicy, AccessPolicyZod, AuthzTypeZod, ruleShapeProblems } from '../blueprint/blueprint-schema';
@@ -44,6 +46,7 @@ import {
   grantWords,
   planRule,
   planTableAccess,
+  readOwnTable,
   readTable,
   readTables,
   rowsConflict,
@@ -72,27 +75,34 @@ const DescribePolicyTypeZod = strictObject('the input', {
   type: AuthzTypeZod.optional().describe('One Authz node to describe in full; every node in short when left out'),
 });
 
-type PolicyTypeSummary = { name: string; summary?: string; tableKind?: string };
+/** `ontoExistingTable` says in words what `tableKind` means for a table that exists. */
+type PolicyTypeSummary = { name: string; summary?: string; tableKind?: TableKind; ontoExistingTable?: string; risks: string[] };
 type PolicyTypeDetail = PolicyTypeSummary & {
   parameterSchema: unknown;
   useWhen: string[];
   avoidWhen: string[];
-  risks: string[];
   dataNode?: unknown;
+};
+
+const tableKindOf = (name: string): Pick<PolicyTypeSummary, 'tableKind' | 'ontoExistingTable'> => {
+  const kind = TABLE_NEEDS[name]?.kind;
+  return { tableKind: kind, ontoExistingTable: kind ? ONTO_EXISTING_TABLE[kind] : undefined };
 };
 
 export const describePolicyTypeTool: HarnessTool<typeof DescribePolicyTypeZod, { types?: PolicyTypeSummary[]; type?: PolicyTypeDetail }> = {
   name: 'describe_policy_type',
   label: 'Describe policy type',
   description:
-    'Describe the Authz policy types a rule can use: with no type, each one with who it lets in and what it needs on the table; with a type, its parameters (JSON Schema), when to use it and when not, its risks, and the columns it needs. Read-only.',
+    'Describe the Authz policy types a rule can use: with no type, each one with who it lets in, what it needs on the table and its risks; with a type, its parameters (JSON Schema), when to use it and when not, its risks, and the columns it needs. Read-only.',
   promptSnippet: 'describe_policy_type: the parameters and plain words of a policy type, before writing rules. Read-only.',
   parameters: DescribePolicyTypeZod,
   effect: 'read',
   async execute(params) {
     if (!params.type) {
-      const types = policyNodeTypes.map((node) => ({ name: node.name, summary: node.summary, tableKind: TABLE_NEEDS[node.name]?.kind }));
-      const text = types.map((type) => `${type.name} (${type.tableKind}): ${type.summary ?? ''}`).join('\n');
+      const types: PolicyTypeSummary[] = policyNodeTypes.map((node) => ({ name: node.name, summary: node.summary, ...tableKindOf(node.name), risks: node.risks ?? [] }));
+      const text = types
+        .flatMap((type) => [`${type.name} (onto an existing table: ${type.ontoExistingTable}): ${type.summary ?? ''}`, ...type.risks.map((risk) => `  risk: ${risk}`)])
+        .join('\n');
       return { content: [{ type: 'text', text }], details: { types } };
     }
     const node = policyNodeTypes.find((entry) => entry.name === params.type);
@@ -100,7 +110,7 @@ export const describePolicyTypeTool: HarnessTool<typeof DescribePolicyTypeZod, {
     const type: PolicyTypeDetail = {
       name: node.name,
       summary: node.summary,
-      tableKind: needs?.kind,
+      ...tableKindOf(node.name),
       parameterSchema: node.parameter_schema,
       useWhen: node.use_when ?? [],
       avoidWhen: node.avoid_when ?? [],
@@ -108,7 +118,7 @@ export const describePolicyTypeTool: HarnessTool<typeof DescribePolicyTypeZod, {
       ...(needs?.data_node ? { dataNode: needs.data_node } : {}),
     };
     const text = [
-      `${node.name} (${type.tableKind}): ${node.summary ?? ''}`,
+      `${node.name} (onto an existing table: ${type.ontoExistingTable}): ${node.summary ?? ''}`,
       `parameters: ${JSON.stringify(node.parameter_schema.properties ?? {})}`,
       ...type.useWhen.map((line) => `use when: ${line}`),
       ...type.avoidWhen.map((line) => `avoid when: ${line}`),
@@ -125,8 +135,8 @@ const ExplainAccessZod = strictObject('the input', {
   table_name: identifierParam().optional().describe('The table to explain; every application table when left out'),
 });
 
-/** One stored rule: in the shape a caller writes it, with its words. */
-export type ExplainedRule = WrittenRule & Pick<PlanRule, 'words'>;
+/** One stored rule: in the shape a caller writes it, with its words and the risks of its types. */
+export type ExplainedRule = WrittenRule & Pick<PlanRule, 'words'> & { risks: string[] };
 
 /** The access of one live table: each rule in words, the grants, row security, and what may be wrong. */
 export type ExplainedTable = { name: string; rules: ExplainedRule[]; grants: string[]; rowSecurity: boolean; findings: AccessFinding[] };
@@ -135,7 +145,7 @@ function explained(table: TableRecord, related?: RelatedColumns): ExplainedTable
   const input = { ...accessInputOf(table), ...(related ? { related } : {}) };
   return {
     name: table.name,
-    rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related).words })),
+    rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related).words, risks: ruleRisks(policy) })),
     grants: grantWords(input.grants),
     rowSecurity: input.rls_enabled !== false,
     findings: accessFindings(input),
@@ -145,10 +155,16 @@ function explained(table: TableRecord, related?: RelatedColumns): ExplainedTable
 const ruleLine = (rule: ExplainedRule): string =>
   `  ${rule.permissive ? 'rule' : 'limit'} (${[rule.privileges.join(', '), ...(rule.policy_role === 'authenticated' ? [] : [`role ${rule.policy_role}`])].join('; ')}): ${rule.words}`;
 
+// Each rule, then the risks of its types that no rule above it in the table has said.
+function rulesText(rules: ExplainedRule[]): string[] {
+  const said = new Set<string>();
+  return rules.flatMap((rule) => [ruleLine(rule), ...rule.risks.filter((risk) => !said.has(risk) && said.add(risk)).map((risk) => `    risk: ${risk}`)]);
+}
+
 function accessText(table: ExplainedTable): string[] {
   return [
     table.name,
-    ...(table.rules.length ? table.rules.map(ruleLine) : ['  rules: none']),
+    ...(table.rules.length ? rulesText(table.rules) : ['  rules: none']),
     `  grants: ${table.grants.join('; ') || 'none'}`,
     ...(table.rowSecurity ? [] : ['  row security: off, so the rules do not apply']),
     ...table.findings.map((finding) => `  finding (${finding.level}): ${finding.summary} ${finding.fix}`),
@@ -159,7 +175,7 @@ export const explainAccessTool: HarnessTool<typeof ExplainAccessZod, { tables: E
   name: 'explain_access',
   label: 'Explain access',
   description:
-    'Show the access rules of a table (or of every table): each rule in the shape a rule is written, without the parts the backend sets, with one plain sentence for it; the grants, row security, and the structures that may let in more people than meant or lock out people who should pass. Read-only.',
+    'Show the access rules of a table (or of every table): each rule in the shape a rule is written, without the parts the backend sets, with one plain sentence for it and the risks of its types; the grants, row security, and the structures that may let in more people than meant or lock out people who should pass. Read-only.',
   promptSnippet: 'explain_access: the rules of a table in plain words, and what may be wrong with them. Read-only.',
   parameters: ExplainAccessZod,
   effect: 'read',
@@ -311,8 +327,6 @@ export type AccessDifference = {
 /** The table after a change: as its plan said, different, or not readable. */
 export type ReadBack = { kind: 'same'; table: TableRecord } | { kind: 'different' | 'unverified'; failure: ToolFailure };
 
-// A read that can pass a moment later: the backend failing, gone for a moment, or limiting requests.
-const PASSING = new Set(['backend-unreachable', 'rate-limited']);
 const READ_AGAIN_MS = 1000;
 
 /**
@@ -328,7 +342,7 @@ const READ_AGAIN_MS = 1000;
 export async function readBack(context: ProjectContext, table: string, planned: PlannedAccess, added: string[], again?: ToolCallSuggestion): Promise<ReadBack> {
   const explain = explainTable(table, 'See the rules the table has now');
   let live = await readTable(context, table);
-  if (live.kind === 'failed' && PASSING.has(live.failure.code)) {
+  if (live.kind === 'failed' && live.failure.retryable) {
     await new Promise((resolve) => setTimeout(resolve, READ_AGAIN_MS));
     live = await readTable(context, table);
   }
@@ -720,7 +734,7 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const ready = await projectReady(cwd);
   if (ready.kind === 'failed') return ready;
   const context = ready.value;
-  const read = await readTable(context, params.table_name);
+  const read = await readOwnTable(context, params.table_name);
   if (read.kind === 'failed') return read;
   const table = read.value;
 

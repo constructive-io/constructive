@@ -181,7 +181,8 @@ const FINDINGS: Record<string, FindingWords> = {
     level: 'high',
     summary: 'An owner check here does not check membership, so a person who leaves the team or the app may keep access to the rows they own.',
     risk: 'A removed or banned member may still reach the rows that name them as their owner.',
-    fix: 'Use the owner check that also requires membership: AuthzMemberOwner for rows of a team, AuthzAppMemberOwner for rows of the whole app.'
+    fix:
+      'Use the owner check that also requires membership: AuthzMemberOwner for rows of a team, AuthzAppMemberOwner for rows of the whole app, which a new member of the app passes only once approved, since new members start unapproved unless the app\'s member defaults were changed.'
   },
   'app-membership-on-team-rows': {
     level: 'medium',
@@ -239,6 +240,14 @@ const FINDINGS: Record<string, FindingWords> = {
     summary: 'A column a rule reads is not as the rule\'s Data node makes it, so the table may not behave as the rule\'s words say; the details say how.',
     risk: 'A create may fail for lack of a value, a row may name another owner or team than the words say, or the rule may not work on the column.',
     fix: 'Give the column the type and the default its Data node gives, or set access that adds a column of its own.'
+  },
+  'new-app-members-refused': {
+    level: 'medium',
+    summary:
+      'Every rule that lets a signed-in person do this needs an active member of the app, and a new member of an app starts unapproved unless the app\'s member defaults were changed, so a person who has just signed up is refused until an admin of the app approves them.',
+    risk: 'Every new user of the app may be refused, and the refusal does not say why.',
+    fix:
+      'If each signed-in person should reach only their own rows, use AuthzDirectOwner on the owner column, which checks no membership. If only approved members should pass, keep the rule; then an admin of the app must approve each new member, or change the app\'s member defaults so that new members start approved. These tools have no command that approves a member or changes the member defaults.'
   },
   'required-column-not-set': {
     level: 'medium',
@@ -310,6 +319,15 @@ function namesPeople(literal: Literal): boolean {
 }
 
 const memberOf = (literal: Literal, scopes: string[]): boolean => literal.positive && checkOf(literal)?.person === 'member' && scopes.includes(checkOf(literal).scope);
+
+const listed = (value: unknown): boolean => Array.isArray(value) && value.length > 0;
+
+// A check that every active member of the app passes: it asks for no admin, owner, capability or level on top.
+function plainAppMember(literal: Literal): boolean {
+  if (!memberOf(literal, ['app']) || checkOf(literal).limit) return false;
+  const { data } = literal.leaf;
+  return !data.is_admin && !data.is_owner && !listed(data.capabilities) && !listed(data.levels) && !data.mask_column && !(typeof data.mask === 'string' && data.mask.includes('1'));
+}
 
 function ownerIsRowId(literal: Literal): boolean {
   const owner = checkOf(literal)?.owner;
@@ -523,7 +541,13 @@ export function accessFindings(input: TableAccessInput): AccessFinding[] {
         if (!mine.some(lets) || !granted(input, role, PRIVILEGE[operation])) return false;
         if (!granted(input, role, 'select')) return true;
         return !limitsPeople(mine) && limitsPeople(readParts.filter((item) => appliesTo(item, role)));
-      })
+      }),
+    'new-app-members-refused': (parts, operation) => {
+      if (rlsOff || !granted(input, SIGNED_IN, PRIVILEGE[operation])) return false;
+      const mine = parts.filter((item) => appliesTo(item, SIGNED_IN));
+      const clauses = permissiveClauses(mine);
+      return clauses.length > 0 && (clauses.every((clause) => clause.some(plainAppMember)) || fencedBy(mine, plainAppMember));
+    }
   };
   const findings: AccessFinding[] = Object.entries(rules).flatMap(([id, fires]) => {
     const operations = OPERATIONS.filter((operation) => fires(partsOf(PRIVILEGE[operation]), operation));

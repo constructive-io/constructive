@@ -6,6 +6,7 @@ import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureText, noRowCreated, type Result, suggest } from '../failure';
 import { ownedProjectReady } from '../ready';
 import { resolveSchema, resolveTable, storedName, tablesTaken } from '../schema-resolve';
+import { notOwnTables } from '../table-access';
 import { type AddRelationParams as Params, AddRelationZod, buildRelation } from './add-relation-schema';
 
 export type AddRelationDetails = {
@@ -19,26 +20,11 @@ export type AddRelationDetails = {
 type ToolResult = HarnessToolResult<AddRelationDetails>;
 
 /**
- * What add_relation checks before it changes anything: its input, an owned
- * project with both tables, and no field or junction table of the new name.
+ * What add_relation checks before it changes anything: an owned project with
+ * both tables, and no field or junction table of the new name.
  */
 export async function addRelationReady(params: Params, cwd: string): Promise<Result<ProjectContext & { ownerId: string }>> {
   const type = params.relation_type ?? 'belongs_to';
-  if (type === 'belongs_to' && !params.field_name) {
-    return {
-      kind: 'failed',
-      failure: {
-        code: 'invalid-input',
-        message: 'A belongs_to relation needs the name of its foreign-key column on the source table.',
-      },
-    };
-  }
-  if (type === 'many_to_many' && !params.junction_table_name) {
-    return {
-      kind: 'failed',
-      failure: { code: 'invalid-input', message: 'A many_to_many relation needs the name of its junction table.' },
-    };
-  }
   const ready = await ownedProjectReady(cwd);
   if (ready.kind === 'failed') return ready;
 
@@ -46,6 +32,14 @@ export async function addRelationReady(params: Params, cwd: string): Promise<Res
   let source;
   try {
     const schema = await resolveSchema(ready.value);
+    const outside = await notOwnTables(
+      ready.value,
+      schema,
+      [params.source_table, params.target_table],
+      'A relation links only the app\'s own tables, so it cannot start or end at this one.',
+      params.target_table === 'users' ? 'A link to another user, such as an assignee, is a relation these tools do not make.' : ''
+    );
+    if (outside) return { kind: 'failed', failure: outside };
     source = resolveTable(schema, params.source_table);
     resolveTable(schema, params.target_table);
   } catch (err) {

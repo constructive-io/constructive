@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const ENTITY_TYPE_ID = '019a1d47-5c2e-7a1b-8f00-aabbccddeeff';
@@ -53,8 +53,8 @@ function backendAnswer(query: string): GraphQLAnswer {
   if (/fields/.test(query)) {
     return { data: { fields: { nodes: [{ id: 'f1', name: 'title', tableId: 't1' }, { id: 'f2', name: 'body', tableId: 't1' }] } } };
   }
-  if (/tables/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'posts' }, { id: 't2', name: 'users' }] } } };
-  return { data: {} };
+  if (/tables/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'posts', schemaId: 'schema-1' }, { id: 't2', name: 'users', schemaId: 'schema-1' }] } } };
+  return emptyAnswer(query);
 }
 
 let cwd: string;

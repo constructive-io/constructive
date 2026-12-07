@@ -2,12 +2,13 @@
 // gate's precondition and the tool both use `deleteRecordsReady`, so the card and the delete cannot disagree.
 
 import { type DeleteRecordsLink, type DeleteRecordsTable, listed, nearestName } from '@agentic-kit/harness';
+import type { z } from 'zod';
 
 import { DESCRIBE_SCHEMA, explainAccessCall, type Result } from '../failure';
 import type { SchemaModel } from '../schema-model';
 import { deleteEffects, effectLine, linksOf, MAX_DELETED_ROWS, readRows, sqlName } from './delete-effects';
 import { findMetaTable, type RawField, type RawMetaTable } from './meta';
-import { type AppReady, appReady, fieldNamed, fieldsOf, invalid, isRowRef, notAColumn, primaryKeyOf, type SeededIds, seededIds, seededValue, tableKey } from './rows';
+import { type AppReady, appReady, asColumns, columnOf, fieldNamed, fieldsOf, invalid, isRowRef, notAColumn, primaryKeyOf, type SeededIds, seededIds, seededValue, tableKey } from './rows';
 
 export type DeleteTableInput = {
   table_name: string;
@@ -19,6 +20,19 @@ export type DeleteTableInput = {
 
 const SELECTORS = ['rows', 'where', 'sample', 'all'] as const;
 
+/** Exactly one selector says which rows of a table go: the rule as a JSON Schema states it. */
+export const ONE_SELECTOR = { oneOf: SELECTORS.map((selector) => ({ required: [selector] })) };
+
+/** The check of `ONE_SELECTOR`, and of a where that names a column, for the input schema of a records delete. */
+export function checkSelector(input: Pick<DeleteTableInput, (typeof SELECTORS)[number]>, ctx: z.RefinementCtx): void {
+  const given = SELECTORS.filter((selector) => input[selector] !== undefined);
+  if (given.length === 0) ctx.addIssue({ code: 'custom', message: 'it does not say which rows to delete: give one of rows, where, sample or all' });
+  if (given.length > 1) ctx.addIssue({ code: 'custom', message: `it gives ${listed(given)}: give only one of rows, where, sample and all` });
+  if (input.where && Object.keys(input.where).length === 0) {
+    ctx.addIssue({ code: 'custom', message: 'names no column: give a column and the value its rows have, or use all for every row', path: ['where'] });
+  }
+}
+
 export type DeleteSelection = { tables: DeleteRecordsTable[]; effects: string[]; links: DeleteRecordsLink[] };
 
 export type DeleteRecordsReady = AppReady & {
@@ -27,14 +41,37 @@ export type DeleteRecordsReady = AppReady & {
   notes: string[];
 };
 
-type Picked = { input: DeleteTableInput; table: RawMetaTable; name: string; key: RawField };
+/** A table an input names on the app API, under its SQL name, with its single-column key when it has one. */
+export type Picked = { input: DeleteTableInput; table: RawMetaTable; name: string; key: RawField | undefined };
 
-/** The filter that selects the rows the input names, null when it names none, or why the input is not valid. */
-function filterOf({ input, table, name, key }: Picked, seeded: SeededIds): Result<Record<string, unknown> | undefined | null> {
+/** A picked table whose rows a key names, as a delete needs. */
+type Keyed = Picked & { key: RawField };
+
+const NUMBER_TYPES = new Set(['Int', 'Float']);
+
+/** A key given as text or a number, as the API takes the key's type: undefined when a number type gets no number. */
+function asKeyValue(value: unknown, key: RawField): unknown {
+  if (!NUMBER_TYPES.has(key.type.gqlType)) return typeof value === 'number' ? String(value) : value;
+  const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof number !== 'number' || !Number.isFinite(number)) return undefined;
+  return key.type.gqlType === 'Int' && !Number.isSafeInteger(number) ? undefined : number;
+}
+
+/**
+ * The filter that selects the rows the input names by rows or where, undefined for every row, or why the input is
+ * not valid; records delete and records list select rows with it.
+ */
+export function filterOf({ input, table, name, key }: Picked, seeded: SeededIds): Result<Record<string, unknown> | undefined> {
   if (input.rows) {
-    const keys = input.rows.map((value) => seededValue(value, seeded));
-    const missing = input.rows.find((_, index) => keys[index] === undefined);
-    if (missing !== undefined) return invalid(`${name} names "${missing}", but no sample row was seeded there: use the row's ${key.columnName ?? key.name}.`);
+    if (!key) return invalid(`${name} has no single-column primary key, so rows can't name its rows: select them with where, by the values of their columns.`);
+    const keys: unknown[] = [];
+    for (const given of input.rows) {
+      const value = seededValue(given, seeded);
+      if (value === undefined) return invalid(`${name} names "${given}", but no sample row was seeded there: use the row's ${columnOf(key)}.`);
+      const typed = asKeyValue(value, key);
+      if (typed === undefined) return invalid(`${name} names the row "${given}", but its key ${columnOf(key)} is ${key.type.gqlType === 'Int' ? 'a whole number' : 'a number'}: give that number.`);
+      keys.push(typed);
+    }
     return { kind: 'ok', value: { [key.name]: { in: keys } } };
   }
   if (input.where) {
@@ -48,11 +85,13 @@ function filterOf({ input, table, name, key }: Picked, seeded: SeededIds): Resul
     }
     return { kind: 'ok', value: filter };
   }
-  if (input.sample) {
-    const ids = (seeded.get(tableKey(name)) ?? seeded.get(tableKey(input.table_name)) ?? []).filter((id): id is string => Boolean(id));
-    return { kind: 'ok', value: ids.length ? { [key.name]: { in: ids } } : null };
-  }
   return { kind: 'ok', value: undefined };
+}
+
+/** The filter that selects the sample rows the build seeded in a table, null when none was seeded there. */
+function sampleFilter({ input, name, key }: Keyed, seeded: SeededIds): Record<string, unknown> | null {
+  const ids = (seeded.get(tableKey(name)) ?? seeded.get(tableKey(input.table_name)) ?? []).filter((id): id is string => Boolean(id));
+  return ids.length ? { [key.name]: { in: ids } } : null;
 }
 
 const NONE_LEFT = {
@@ -89,28 +128,34 @@ function childrenFirst<T extends { tableName: string }>(tables: readonly T[], mo
   return ordered;
 }
 
+/** The table an input names on the app API, with the key its rows are named by. */
+export function pickTable(tables: RawMetaTable[], input: DeleteTableInput): Result<Picked> {
+  const table = findMetaTable(tables, input.table_name);
+  if (!table) {
+    const nearest = nearestName(input.table_name, tables.map(sqlName));
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'not-found',
+        message: `Table "${input.table_name}" was not found in the app database${nearest ? `: use "${nearest}".` : '.'}`,
+        hint: 'Check the table names that exist, then retry.',
+        calls: [DESCRIBE_SCHEMA],
+      },
+    };
+  }
+  return { kind: 'ok', value: { input, table, name: sqlName(table), key: primaryKeyOf(table) } };
+}
+
 /** Every table the input names on the app API, once each, with a key the API deletes by. */
-function pickTables(tables: RawMetaTable[], inputs: readonly DeleteTableInput[]): Result<Picked[]> {
-  const picked: Picked[] = [];
+function pickTables(tables: RawMetaTable[], inputs: readonly DeleteTableInput[]): Result<Keyed[]> {
+  const picked: Keyed[] = [];
   for (const input of inputs) {
-    const table = findMetaTable(tables, input.table_name);
-    if (!table) {
-      const nearest = nearestName(input.table_name, tables.map(sqlName));
-      return {
-        kind: 'failed',
-        failure: {
-          code: 'not-found',
-          message: `Table "${input.table_name}" was not found in the app database${nearest ? `: use "${nearest}".` : '.'}`,
-          hint: 'Check the table names that exist, then retry.',
-          calls: [DESCRIBE_SCHEMA],
-        },
-      };
-    }
-    const name = sqlName(table);
+    const pick = pickTable(tables, input);
+    if (pick.kind === 'failed') return pick;
+    const { table, name, key } = pick.value;
+    if (!key) return { kind: 'failed', failure: { code: 'unsupported', message: `${name} has no single-column primary key, so its rows can't be named.` } };
     const twice = picked.find((other) => other.table === table);
     if (twice) return invalid(`The call names ${name} twice ("${twice.input.table_name}" and "${input.table_name}"): name each table once, with all its rows in one selection.`);
-    const key = primaryKeyOf(table);
-    if (!key) return { kind: 'failed', failure: { code: 'unsupported', message: `${name} has no single-column primary key, so its rows can't be named.` } };
     if (!table.query?.delete) {
       return {
         kind: 'failed',
@@ -122,26 +167,17 @@ function pickTables(tables: RawMetaTable[], inputs: readonly DeleteTableInput[])
         },
       };
     }
-    picked.push({ input, table, name, key });
+    picked.push({ ...pick.value, key });
   }
   return { kind: 'ok', value: picked };
 }
 
 /**
- * What a records delete checks before it deletes anything, and the exact rows it deletes: one selector for each
- * table, the project, an app sign-in, each table on the app's API with a key and a delete, the rows each selector
+ * What a records delete checks before it deletes anything, and the exact rows it deletes: the project, an app sign-in, each table on the app's API with a key and a delete, the rows each selector
  * names that are there (no more than 500 in all), the order that deletes a row before the rows it points at, and
  * what the delete does to the rows it does not select.
  */
 export async function deleteRecordsReady(params: { tables: DeleteTableInput[] }, cwd: string): Promise<Result<DeleteRecordsReady>> {
-  for (const input of params.tables) {
-    const given = SELECTORS.filter((selector) => input[selector] !== undefined);
-    if (given.length === 0) return invalid(`Nothing says which rows of ${input.table_name} to delete: give one of rows, where, sample or all.`);
-    if (given.length > 1) return invalid(`${input.table_name} gives ${listed(given)}: give only one of rows, where, sample and all.`);
-    if (input.where && Object.keys(input.where).length === 0) {
-      return invalid(`The where of ${input.table_name} names no column: give a column and the value its rows have, or use all for every row.`);
-    }
-  }
   const ready = await appReady(cwd, 'deleted');
   if (ready.kind === 'failed') return ready;
   const picked = pickTables(ready.value.tables, params.tables);
@@ -155,9 +191,10 @@ export async function deleteRecordsReady(params: { tables: DeleteTableInput[] },
   const notes: string[] = [];
   let total = 0;
   for (const pick of picked.value) {
-    const filter = filterOf(pick, seeded.value);
+    const filter = pick.input.sample ? ({ kind: 'ok', value: sampleFilter(pick, seeded.value) } as const) : filterOf(pick, seeded.value);
     if (filter.kind === 'failed') return filter;
-    const select = [pick.key.name, ...readableFields(pick.table, pick.key).map((field) => field.name)];
+    const shown = [pick.key, ...readableFields(pick.table, pick.key)];
+    const select = shown.map((field) => field.name);
     const read = filter.value === null
       ? ({ kind: 'ok', value: { total: 0, nodes: [] } } as const)
       : await readRows(ready.value, pick, filter.value, select, MAX_DELETED_ROWS + 1);
@@ -170,7 +207,8 @@ export async function deleteRecordsReady(params: { tables: DeleteTableInput[] },
     }
     const missing = new Set(pick.input.rows ?? []).size - keys.length;
     if (missing > 0) notes.push(`${missing} of the rows given for ${pick.name} ${missing === 1 ? 'is' : 'are'} not there, so the delete leaves ${missing === 1 ? 'it' : 'them'} out.`);
-    tables.push({ tableName: pick.name, keyName: pick.key.name, keys, count: keys.length, rows: read.value.nodes.slice(0, 5) });
+    const rows = read.value.nodes.slice(0, 5).map((node) => asColumns(node, shown));
+    tables.push({ tableName: pick.name, keyName: columnOf(pick.key), keys, count: keys.length, rows });
   }
   if (total > MAX_DELETED_ROWS) {
     return invalid(`The call selects ${total} rows in all, more than the ${MAX_DELETED_ROWS} one call deletes: narrow it with rows or where, or delete the tables in several calls.`);

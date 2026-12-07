@@ -143,7 +143,7 @@ async function fetchLatestBlueprint(
       first: 1,
     })
     .unwrap();
-  return found.blueprints?.nodes?.[0];
+  return found.blueprints.nodes[0];
 }
 
 async function findProjectBlueprint(
@@ -189,7 +189,7 @@ async function findTemplate(client: ModulesClient, displayName: string): Promise
     })
     .unwrap();
 
-  const template = result.blueprintTemplates?.nodes?.[0];
+  const template = result.blueprintTemplates.nodes[0];
   if (!template?.id) {
     throw new ToolFailureError({
       code: 'not-found',
@@ -258,7 +258,7 @@ export const listTemplatesTool: HarnessTool<typeof ListTemplatesZod, ListTemplat
 
     if (!result.ok) return failedResult(failureFromErrors(result.errors, 'Failed to read templates'), { templates: [] });
 
-    const templates: TemplateInfo[] = (result.data.blueprintTemplates?.nodes ?? []).map(
+    const templates: TemplateInfo[] = result.data.blueprintTemplates.nodes.map(
       (template) => ({
         id: template.id,
         version: template.version ?? null,

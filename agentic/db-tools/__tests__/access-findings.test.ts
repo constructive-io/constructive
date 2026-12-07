@@ -54,13 +54,19 @@ describe('findings', () => {
     expect(fired({ policies: [owner, policy('AuthzNotReadOnly', ['insert'], TEAM, { permissive: false })] })).toEqual([]);
   });
 
+  test('owner-outlives-membership: the fix that sends to the app owner rule says that new app members pass it only once approved', () => {
+    const [finding] = accessFindings({ policies: [policy('AuthzDirectOwner', ['select'], { entity_field: 'owner_id' }), policy('AuthzAppMembership', ['insert'])] });
+    expect(finding.id).toBe('owner-outlives-membership');
+    expect(finding.fix).toMatch(/AuthzAppMemberOwner[^.]*approv/);
+  });
+
   test('app-membership-on-team-rows', () => {
     const app = policy('AuthzAppMembership', ['select']);
     const owner = policy('AuthzDirectOwner', ['select'], { entity_field: 'owner_id' });
     const team = policy('AuthzEntityMembership', ['insert'], TEAM);
     expect(fired({ policies: [app, owner, team] })).toContainEqual(['app-membership-on-team-rows', ['read']]);
     expect(fired({ policies: [app, owner] }).map(([id]) => id)).not.toContain('app-membership-on-team-rows');
-    expect(fired({ policies: [app, policy('AuthzAppMemberOwner', ['select'], { owner_field: 'owner_id' }), team] })).toEqual([]);
+    expect(fired({ policies: [app, policy('AuthzAppMemberOwner', ['select'], { owner_field: 'owner_id' }), team] })).toEqual([['new-app-members-refused', ['read']]]);
   });
 
   test('granted-without-policy', () => {
@@ -114,8 +120,11 @@ describe('findings', () => {
 
   test('limit-blocks-outside-grant', () => {
     const fence = policy('AuthzAppMembership', ['select'], {}, { permissive: false });
-    expect(fired({ policies: [fence, policy('AuthzPublishable', ['select'])] })).toEqual([['limit-blocks-outside-grant', ['read']]]);
-    expect(fired({ policies: [fence, policy('AuthzEntityMembership', ['select'], TEAM)] })).toEqual([]);
+    expect(fired({ policies: [fence, policy('AuthzPublishable', ['select'])] })).toEqual([
+      ['limit-blocks-outside-grant', ['read']],
+      ['new-app-members-refused', ['read']]
+    ]);
+    expect(fired({ policies: [fence, policy('AuthzEntityMembership', ['select'], TEAM)] })).toEqual([['new-app-members-refused', ['read']]]);
     expect(fired(on(PUBLISHED_READ))).toEqual([]);
   });
 
@@ -170,11 +179,47 @@ describe('findings read composite trees and the node facts', () => {
   });
 });
 
+describe('new-app-members-refused', () => {
+  const OPS = ['read', 'create', 'update', 'delete'];
+  const app = (privileges: Privilege[], data: Record<string, unknown> = {}, extra: Partial<TablePolicy> = {}) => policy('AuthzAppMembership', privileges, data, extra);
+  const owner = policy('AuthzDirectOwner', ALL, { entity_field: 'owner_id' });
+  const ids = (input: TableAccessInput) => fired(input).map(([id]) => id);
+
+  test('every way in for a signed-in person needs an active member of the app, and no more than that', () => {
+    expect(fired(on(PRIVATE))).toEqual([['new-app-members-refused', OPS]]);
+    expect(fired(on([app(['select']), policy('AuthzDirectOwner', CHANGES, { entity_field: 'owner_id' })]))).toContainEqual(['new-app-members-refused', ['read']]);
+    expect(fired(on([owner, app(ALL, {}, { permissive: false })]))).toContainEqual(['new-app-members-refused', OPS]);
+    expect(fired(on([policy('AuthzComposite', ALL, { AND: [{ AuthzAppMembership: {} }, { AuthzDirectOwner: { entity_field: 'owner_id' } }] })]))).toContainEqual(['new-app-members-refused', OPS]);
+  });
+
+  test.each<[string, TableAccessInput]>([
+    ['a rule lets a person in with no membership', on([owner])],
+    ['one way in needs no membership', on([policy('AuthzComposite', ALL, { OR: [{ AuthzAppMembership: {} }, { AuthzDirectOwner: { entity_field: 'owner_id' } }] })])],
+    ['the rule asks for an admin', on([app(ALL, { is_admin: true })])],
+    ['the rule asks for a capability', on([app(ALL, { capabilities: ['admin_members'] })])],
+    ['the stored rule holds a capability mask', on([app(ALL, { mask: '0000000000010000', bitlen: 16 })])],
+    ['the rule needs a member of a team, not of the app', on([policy('AuthzEntityMembership', ALL, TEAM)])],
+    ['row security is off', { ...on(PRIVATE), rls_enabled: false }],
+    ['the rule is for another role', on([policy('AuthzAppMemberOwner', ALL, { owner_field: 'owner_id' }, { role: 'app_service' })])]
+  ])('silent: %s', (_label, input) => {
+    expect(ids(input)).not.toContain('new-app-members-refused');
+  });
+
+  test('says that new members start unapproved unless the app changes that, and the two ways out', () => {
+    const [finding] = accessFindings(on(PRIVATE));
+    expect(finding.summary).toMatch(/new member of an app starts unapproved/);
+    expect(finding.summary).toMatch(/member defaults/);
+    expect(finding.fix).toMatch(/AuthzDirectOwner/);
+    expect(finding.fix).toMatch(/approve/);
+    expect(finding.fix).toMatch(/These tools have no command that approves a member or changes the member defaults\.$/);
+  });
+});
+
 describe('write-without-read', () => {
   test('a write needs the read grant', () => {
     const noSelect = { policies: TEAM_RULES, grants: [{ roles: ['authenticated'], privileges: CHANGES.map((privilege) => [privilege, '*']) }], rls_enabled: true };
     expect(fired(noSelect)).toEqual([['write-without-read', ['create', 'update', 'delete']]]);
-    expect(fired(on(PRIVATE))).toEqual([]);
+    expect(fired(on(PRIVATE))).toEqual([['new-app-members-refused', ['read', 'create', 'update', 'delete']]]);
   });
 
   test('a write rule for anyone, and a read rule that names people', () => {
@@ -190,7 +235,10 @@ describe('required-column-not-set', () => {
 
   test('owner rules with the team column a team rule left behind', () => {
     const findings = accessFindings({ ...on(PRIVATE), fields: [...columns, field('entity_id', true, false)] });
-    expect(findings.map(({ id, operations, columns: named }) => [id, operations, named])).toEqual([['required-column-not-set', ['create'], ['entity_id']]]);
+    expect(findings.map(({ id, operations, columns: named }) => [id, operations, named])).toEqual([
+      ['new-app-members-refused', ['read', 'create', 'update', 'delete'], undefined],
+      ['required-column-not-set', ['create'], ['entity_id']]
+    ]);
   });
 
   test.each<[string, TableAccessInput]>([
@@ -200,7 +248,8 @@ describe('required-column-not-set', () => {
     ['a required column of the table\'s own, not an access column', { ...on(PRIVATE), fields: [...columns, field('body', true, false)] }],
     ['the fields are not known', on(PRIVATE)]
   ])('silent: %s', (_label, input) => {
-    expect(fired(input)).toEqual([]);
+    // The owner rules here need an app member, which new-app-members-refused covers.
+    expect(fired(input).filter(([id]) => id !== 'new-app-members-refused')).toEqual([]);
   });
 
   test('a stranded column is not reported when a part of the rules cannot be read', () => {

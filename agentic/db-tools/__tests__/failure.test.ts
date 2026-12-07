@@ -1,7 +1,7 @@
 import type { ToolFailureCode } from '@agentic-kit/harness';
 
-import { failureFromErrors } from '../src/failure';
-import type { GraphQLError } from '../src/graphql-http';
+import { failureFromError, failureFromErrors } from '../src/failure';
+import { type GraphQLError, NoAnswerError, transportFailure } from '../src/graphql-http';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 // What graphql/server/src/middleware/format-error.ts at main sends for one
@@ -398,10 +398,49 @@ describe('a backend that limits requests', () => {
   it.each([
     ['RATE_LIMITED with the seconds to wait', answer('Too many requests.', { code: 'RATE_LIMITED', class: 'public', http: 429, retryAfterSeconds: 30 }), 'Wait 30 seconds, then call again.'],
     ['CONCURRENCY_LIMIT_REACHED', answer('Too many requests are in flight.', { code: 'CONCURRENCY_LIMIT_REACHED', class: 'public', http: 429 }), 'Wait a moment, then call again.'],
-    ['a 429 with no code', { message: 'HTTP 429', extensions: { code: 'HTTP_ERROR', httpStatus: 429 } }, 'Wait a moment, then call again.'],
+    ['a 429 with no code', { message: 'HTTP 429', extensions: { httpStatus: 429 } }, 'Wait a moment, then call again.'],
   ])('%s: is rate-limited, not unreachable, and says to wait', (_case, error, hint) => {
     const failure = failureFromErrors([error as GraphQLError], 'Failed to read tables');
 
     expect(failure).toMatchObject({ code: 'rate-limited', retryable: true, hint, message: expect.stringContaining('the backend is limiting how many requests it takes') });
+  });
+});
+
+describe('a failure below GraphQL', () => {
+  it.each<[string, GraphQLError, string]>([
+    ['no answer', { message: 'fetch failed (ECONNREFUSED)', extensions: { code: 'NETWORK' } }, 'backend-unreachable'],
+    ['a 500 with no code', { message: 'HTTP 500', extensions: { httpStatus: 500 } }, 'backend-error'],
+    ['a 503 with no code', { message: 'HTTP 503', extensions: { httpStatus: 503 } }, 'backend-error'],
+    ['an answer without its data', { message: 'without databases, which the query asked for', extensions: { code: 'INCOMPLETE_ANSWER', httpStatus: 200 } }, 'backend-error'],
+    ['a 503 to a change', { message: 'HTTP 503', extensions: { httpStatus: 503, mayHaveApplied: true } }, 'backend-error'],
+  ])('%s: reads as on every other request path', (_case, error, code) => {
+    const failure = failureFromErrors([error], 'Failed to delete table "posts"');
+    const transport = transportFailure([error]);
+
+    expect(transport?.code).toBe(code);
+    expect(failure).toMatchObject({ code: transport?.code, hint: transport?.hint, retryable: transport?.retryable });
+  });
+
+  it.each<[string, GraphQLError]>([
+    ['no answer', { message: 'nothing came within 40 s', extensions: { code: 'NETWORK', mayHaveApplied: true } }],
+    ['a 503', { message: 'HTTP 503', extensions: { httpStatus: 503, mayHaveApplied: true } }],
+  ])('a change of rows that may have been applied (%s) gives the read of the rows as its step', (_case, error) => {
+    const failure = failureFromErrors([error], 'Failed to insert into "posts"', { rows: { table: 'posts' } });
+
+    expect(failure).toMatchObject({ retryable: false, calls: [suggests('list_records', { table_name: 'posts' })] });
+    expectTextNamesNoTool(failure);
+  });
+
+  it('reads only the rows a change of rows that may have been applied tried to change, when it knows their keys', () => {
+    const error: GraphQLError = { message: 'HTTP 503', extensions: { httpStatus: 503, mayHaveApplied: true } };
+    const failure = failureFromErrors([error], 'Failed to update "posts"', { rows: { table: 'posts', keys: ['p1', 7] } });
+
+    expect(failure.calls).toEqual([suggests('list_records', { table_name: 'posts', rows: ['p1', 7] })]);
+  });
+
+  it('reads a request an SDK client threw without an answer as unreachable', () => {
+    const failure = failureFromError(new NoAnswerError('time-limit', 'nothing came within 40 s', true, false), 'Failed to read tables');
+
+    expect(failure).toMatchObject({ code: 'backend-unreachable', retryable: true, message: 'Failed to read tables: the backend did not answer (nothing came within 40 s).' });
   });
 });

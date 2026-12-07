@@ -1,12 +1,14 @@
-import { alignColumns, type HarnessTool, type HarnessToolResult, strictObject } from '@agentic-kit/harness';
+import { alignColumns, type HarnessTool, type HarnessToolResult, identifierParam, strictObject } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { ProjectContext } from '../context';
-import { failedResult, failureFromError } from '../failure';
+import { failedResult, failureFromError, type Result } from '../failure';
 import { projectReady } from '../ready';
-import { accessInputOf, asWritten, defaultText, readTables, type SchemaField, type WrittenRule } from '../table-access';
+import { accessInputOf, asWritten, defaultText, readTable, readTables, type SchemaField, type TableRecord, type WrittenRule } from '../table-access';
 
-const ParamZod = strictObject('the input', {});
+const ParamZod = strictObject('the input', {
+  table_name: identifierParam().describe('Show only this table (snake_case); leave it out for every table.').optional(),
+});
 type Params = z.infer<typeof ParamZod>;
 
 type SchemaTable = {
@@ -45,25 +47,25 @@ export const describeSchemaTool: HarnessTool<typeof ParamZod, DescribeSchemaDeta
   name: 'describe_schema',
   label: 'Describe schema',
   description:
-    'Inspect the current Constructive database schema for this project: application tables with their fields (name, type, required, default) and every access rule that applies to each table, in the shape a rule is written, without the parts the backend sets. Read-only.',
+    'Inspect the current Constructive database schema for this project: application tables with their fields (name, type, required, default) and every access rule that applies to each table, in the shape a rule is written, without the parts the backend sets. Give table_name for one table. Read-only.',
   promptSnippet:
     'describe_schema: list the project database tables and their fields. Read-only — call before modifying schema.',
   parameters: ParamZod,
   effect: 'read',
-  async execute(_params: Params, ctx) {
+  async execute(params: Params, ctx) {
     const ready = await projectReady(ctx.cwd);
     if (ready.kind === 'failed') return failedResult(ready.failure, { tables: [] });
 
     try {
-      return await describeTables(ready.value);
+      return await describeTables(ready.value, params.table_name);
     } catch (err) {
       return failedResult(failureFromError(err, 'Failed to read schema'), { tables: [] });
     }
   },
 };
 
-async function describeTables(context: ProjectContext): Promise<HarnessToolResult<DescribeSchemaDetails>> {
-  const read = await readTables(context);
+async function describeTables(context: ProjectContext, tableName: string | undefined): Promise<HarnessToolResult<DescribeSchemaDetails>> {
+  const read = tableName ? await readOne(context, tableName) : await readTables(context);
   if (read.kind === 'failed') return failedResult(read.failure, { tables: [] });
   const tables: SchemaTable[] = read.value.map((table) => {
     const policyRules = accessInputOf(table).policies.map(asWritten);
@@ -71,4 +73,9 @@ async function describeTables(context: ProjectContext): Promise<HarnessToolResul
   });
   const details: DescribeSchemaDetails = { tables };
   return { content: [{ type: 'text', text: formatText(details) }], details };
+}
+
+async function readOne(context: ProjectContext, name: string): Promise<Result<TableRecord[]>> {
+  const read = await readTable(context, name);
+  return read.kind === 'failed' ? read : { kind: 'ok', value: [read.value] };
 }

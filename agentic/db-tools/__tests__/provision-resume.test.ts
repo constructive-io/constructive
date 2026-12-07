@@ -110,9 +110,39 @@ describe('provision_database when the sign-in has ended', () => {
     expect(result.details.message).toMatch(/a0000000-0000-4000-8000-000000000001/);
     expect(binding().pending?.ticketId).toBe('a0000000-0000-4000-8000-000000000001');
   });
+
+  it("puts the host's sign-in step before the step that keeps waiting, each as its own sentence", async () => {
+    configureHost({
+      account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token' }),
+      backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      signInHint: 'Run the sign-in again.',
+    });
+    writeProject({ pending: record() });
+    mockFindTicket.mockRejectedValue(signedOutError('UNAUTHENTICATED'));
+
+    const result = await provision('myapp');
+
+    expect(result.failure?.hint).toBe("Run the sign-in again. Then try again with the same name to keep waiting on it. Don't change the name: that starts a second database.");
+  });
 });
 
 describe('provision_database pending tickets', () => {
+  it('tells the host the database and each stage it waits in, so a host can show a slow provision going on', async () => {
+    const heard: string[] = [];
+    configureHost({
+      account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token', apiKey: 'account-api-key' }),
+      backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+      provisionProgress: (database, stage) => heard.push(`${database} ${stage}`),
+    });
+    mockRequestDatabase.mockResolvedValue(requested(pending('a0000000-0000-4000-8000-000000000001')));
+    mockFindTicket.mockResolvedValue(ticketRead(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    expect(heard).toEqual(['myapp queued']);
+  });
+
   it('records the ticket with its backend and account when it stops waiting, and changes nothing else', async () => {
     writeProject({ agent: 'keep' });
     mockRequestDatabase.mockResolvedValue(requested(pending('a0000000-0000-4000-8000-000000000001')));
@@ -121,7 +151,7 @@ describe('provision_database pending tickets', () => {
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: false, pending: true, ticketId: 'a0000000-0000-4000-8000-000000000001' });
-    expect(result.details.message).toMatch(/call again with the same name, "myapp"/);
+    expect(result.details.message).toMatch(/try again with the same name, "myapp"/);
     expect(binding()).toEqual({ agent: 'keep', pending: record() });
   });
 
