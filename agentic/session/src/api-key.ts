@@ -69,19 +69,21 @@ export function keyEndsSoon({
 export type KeyRevocation =
   | { kind: 'absent' }
   | { kind: 'revoked'; keyId: string }
+  /** The backend refused the key as the bearer of its own revoke: it was revoked, or it ended, before. */
+  | { kind: 'already-ended'; keyId: string }
   | { kind: 'failed'; keyId: string; reason: string };
 
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Revoke `keyId`; never throws. */
-export async function revokeKey(keyId: string | undefined, revoke: (keyId: string) => Promise<void>): Promise<KeyRevocation> {
+/** Revoke `keyId`; never throws. `ended` tells a failure that shows the key was gone already. */
+export async function revokeKey(keyId: string | undefined, revoke: (keyId: string) => Promise<void>, ended: (err: unknown) => boolean = () => false): Promise<KeyRevocation> {
   if (!keyId) return { kind: 'absent' };
   try {
     await revoke(keyId);
     return { kind: 'revoked', keyId };
   } catch (err) {
-    return { kind: 'failed', keyId, reason: errorText(err) };
+    return ended(err) ? { kind: 'already-ended', keyId } : { kind: 'failed', keyId, reason: errorText(err) };
   }
 }

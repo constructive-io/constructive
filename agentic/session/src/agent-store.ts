@@ -3,7 +3,7 @@ import { randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { checkContextName, ContextNameError, issuedForOf, storeDirs } from './account-store';
+import { checkContextName, isContextName, issuedForOf, storeDirs } from './account-store';
 import type { BackendEndpoints } from './backend-store';
 
 /**
@@ -37,10 +37,13 @@ export interface CachedToken {
   accessExpiresAt: string;
 }
 
+/** The rule of an agent name in words: a context name that does not end like the store's own files. */
+export const AGENT_NAME_RULE = 'An agent name has 1 to 100 characters: lower-case letters, digits, ".", "-" and "_", starting with a letter or a digit, with no ".." and no ".json" at the end.';
+
 export class AgentNameError extends Error {
   constructor(
     readonly value: string,
-    reason = 'An agent name has 1 to 100 characters: lower-case letters, digits, ".", "-" and "_", starting with a letter or a digit, with no "..".'
+    reason = AGENT_NAME_RULE
   ) {
     super(`"${value.length > 120 ? `${value.slice(0, 120)}…` : value}" is not a valid agent name. ${reason}`);
     this.name = 'AgentNameError';
@@ -52,15 +55,8 @@ export class AgentNameError extends Error {
  * context-name rule, and it may not end like the store's own files.
  */
 export function checkAgentName(name: string): string {
-  try {
-    checkContextName(name);
-  } catch (err) {
-    if (err instanceof ContextNameError) throw new AgentNameError(err.value);
-    throw err;
-  }
-  if (name.endsWith('.json')) {
-    throw new AgentNameError(name, 'It ends in ".json", so it reads like a file of the store (an agent record). Leave out the ending.');
-  }
+  if (!isContextName(name)) throw new AgentNameError(String(name));
+  if (name.endsWith('.json')) throw new AgentNameError(name, 'It ends in ".json", so it reads like a file of the store (an agent record). Leave out the ending.');
   return name;
 }
 

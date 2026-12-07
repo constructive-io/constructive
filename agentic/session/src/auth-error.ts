@@ -1,14 +1,42 @@
+import { backendFetch, NoAnswerError, retryAfterSeconds, type TransportFailure,transportFailure } from '@agentic-kit/db-tools';
 import { format, getDefinition } from '@constructive-io/errors';
-import { createFetch } from '@constructive-io/fetch';
 
-/** The request never got an HTTP answer: refused, reset, no such host, a TLS failure. */
+/** The request got no whole answer: refused, reset, no such host, a TLS failure, an answer cut short, or the time limit. */
 export class BackendUnreachableError extends Error {
   constructor(
     endpoint: string,
     readonly cause: unknown
   ) {
-    super(`Could not reach the server at ${endpoint}. Check that it is running, or pick a different backend.`);
+    super(unreachableText(endpoint, cause));
     this.name = 'BackendUnreachableError';
+  }
+}
+
+const MAY_HAVE_APPLIED = 'The change it asked for may have been applied all the same: check before you retry.';
+
+function unreachableText(endpoint: string, cause: unknown): string {
+  const change = cause instanceof NoAnswerError && cause.change;
+  switch (cause instanceof NoAnswerError ? cause.reason : 'unreachable') {
+  case 'time-limit':
+    return `The server at ${endpoint} did not answer: ${(cause as Error).message}. ${change ? MAY_HAVE_APPLIED : 'Check that it is running, then retry.'}`;
+  case 'cut':
+    return `The server at ${endpoint} closed the connection before its answer was complete. ${change ? MAY_HAVE_APPLIED : 'Retry; if it keeps happening, check the backend.'}`;
+  case 'stopped':
+    return `The request to the server at ${endpoint} was stopped.`;
+  default:
+    return `Could not reach the server at ${endpoint}. Check that it is running, or pick a different backend.`;
+  }
+}
+
+/** The server answered that it limits requests (HTTP 429) or that it failed (5xx). Its body is not read. */
+export class BackendStatusError extends Error {
+  constructor(
+    endpoint: string,
+    readonly status: number,
+    readonly retryAfterSeconds: number | undefined
+  ) {
+    super(`The server at ${endpoint} answered HTTP ${status}.`);
+    this.name = 'BackendStatusError';
   }
 }
 
@@ -41,11 +69,12 @@ function shownLocation(location: string, endpoint: string): string | undefined {
 }
 
 /**
- * A fetch for one endpoint that tags a request with no answer, records the HTTP status of the last answer, and
- * refuses a redirect, so a password or a key never goes to a URL that was not checked.
+ * A fetch for one endpoint, through the transport every backend request shares (its time limit and the run's signal),
+ * that tags a request with no whole answer, records the HTTP status of the last answer, throws on a limited or failed
+ * answer, and refuses a redirect, so a password or a key never goes to a URL that was not checked.
  */
 export function trackedFetch(endpoint: string): { fetch: typeof fetch; status(): number | undefined } {
-  const base = createFetch();
+  const base = backendFetch();
   let status: number | undefined;
   const tracked = async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     let response: Response;
@@ -56,13 +85,28 @@ export function trackedFetch(endpoint: string): { fetch: typeof fetch; status():
     }
     status = response.status;
     if (REDIRECT_STATUSES.has(response.status)) throw new RedirectRefusedError(endpoint, response.status, response.headers.get('location'));
+    if (response.status === 429 || response.status >= 500) {
+      throw new BackendStatusError(endpoint, response.status, retryAfterSeconds(response.headers.get('retry-after')));
+    }
     return response;
   };
   return { fetch: tracked as typeof fetch, status: () => status };
 }
 
+/**
+ * A failed auth request read the way every backend request is (`transportFailure`): no whole answer, a limited
+ * request, or a failing backend. Undefined when the backend answered and its own errors decide.
+ */
+export function transportOf(err: unknown): TransportFailure | undefined {
+  if (err instanceof BackendUnreachableError) return transportFailure([{ message: err.message, extensions: { code: 'NETWORK' } }]);
+  if (err instanceof BackendStatusError) {
+    return transportFailure([{ message: err.message, extensions: { httpStatus: err.status, retryAfterSeconds: err.retryAfterSeconds } }]);
+  }
+  return undefined;
+}
+
 export function isNetworkError(err: unknown): boolean {
-  return err instanceof BackendUnreachableError || err instanceof AuthTimeoutError;
+  return err instanceof BackendUnreachableError;
 }
 
 type CodedError = { code: string; context: Record<string, string | number | boolean | null> };
@@ -120,39 +164,9 @@ export const isUnavailable = ({ status }: PublicRefusal): boolean => status === 
 /** A failed auth call in our own words: why no answer came, else the server's codes, never its message text. */
 export function describeAuthError(err: unknown): string {
   if (isNetworkError(err) || err instanceof RedirectRefusedError) return (err as Error).message;
+  if (err instanceof BackendStatusError) return transportOf(err)?.detail ?? err.message;
   const codes = errorCodes(err);
   return codes.length > 0 ? `the server answered ${codes.join(', ')}` : 'the server answered with no error code';
-}
-
-export const AUTH_TIMEOUT_MS = 10_000;
-
-export class AuthTimeoutError extends Error {
-  constructor(endpoint: string, ms: number) {
-    super(`The server at ${endpoint} did not respond within ${Math.round(ms / 1000)}s. Check the backend settings and try again.`);
-    this.name = 'AuthTimeoutError';
-  }
-}
-
-export function withAuthTimeout<T>(
-  promise: Promise<T>,
-  endpoint: string,
-  ms: number = AUTH_TIMEOUT_MS
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new AuthTimeoutError(endpoint, ms));
-    }, ms);
-    promise.then(
-      value => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (err: unknown) => {
-        clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
 }
 
 export type SignInErrorKind =
@@ -161,6 +175,7 @@ export type SignInErrorKind =
   | 'second-factor-required'
   | 'second-factor-unsupported'
   | 'refused'
+  | 'rate-limited'
   | 'backend-unreachable'
   | 'server-error';
 
@@ -175,6 +190,10 @@ export class SignInError extends Error {
     this.name = 'SignInError';
   }
 }
+
+/** The kind of a limited or failed answer, as the one transport reading names it. */
+export const transportKind = (err: BackendStatusError): 'rate-limited' | 'server-error' =>
+  transportOf(err)?.code === 'rate-limited' ? 'rate-limited' : 'server-error';
 
 /** The kind of a sign-in the registry's HTTP status of a public code refuses. */
 function signInKind(refusal: PublicRefusal): SignInErrorKind {
@@ -192,7 +211,7 @@ function signInKind(refusal: PublicRefusal): SignInErrorKind {
 export function signInFailure(err: unknown, endpoint: string, status: number | undefined): SignInError {
   if (isNetworkError(err)) return new SignInError('backend-unreachable', describeAuthError(err));
   if (err instanceof RedirectRefusedError) return new SignInError('server-error', err.message, `HTTP_${err.status}`);
-  if (status === 429) return new SignInError('refused', `The server at ${endpoint} refused the sign-in: too many requests (HTTP 429). Wait, then retry.`, 'HTTP_429');
+  if (err instanceof BackendStatusError) return new SignInError(transportKind(err), `The sign-in at ${endpoint} failed: ${describeAuthError(err)}.`, `HTTP_${err.status}`);
   if (status !== undefined && (status < 200 || status >= 300)) {
     return new SignInError('server-error', `The server at ${endpoint} answered the sign-in with HTTP ${status}. Retry later, or check the backend logs.`, `HTTP_${status}`);
   }

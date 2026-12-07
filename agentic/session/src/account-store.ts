@@ -1,4 +1,6 @@
-import { appstash, ConfigStore, createConfigStore } from 'appstash';
+import { appstash, ConfigStore, createConfigStore, DIRECTORY_MODE } from 'appstash';
+import * as fs from 'fs';
+import * as path from 'path';
 
 import type { BackendEndpoints } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv, STASH_DIR_ENV } from './env';
@@ -20,7 +22,86 @@ export function stashBaseDir(env: ConstructiveEnv = getConstructiveEnv()): strin
   return dir;
 }
 
+/**
+ * A directory of the store cannot be made, or a file of it holds no valid JSON, so the store was not opened and
+ * nothing went anywhere else.
+ */
+export class StoreUnusableError extends Error {
+  /** What failed and why, without the fix. */
+  readonly problem: string;
+
+  constructor(
+    readonly path: string,
+    readonly kind: 'directory' | 'file',
+    reason: string,
+    readonly fix: string
+  ) {
+    const problem = `The store cannot use ${path}: ${reason}. Nothing was read or written.`;
+    super(`${problem} ${fix}`);
+    this.name = 'StoreUnusableError';
+    this.problem = problem;
+  }
+}
+
 const STORE_DIRS = new WeakMap<ConfigStore, { config: string; cache: string }>();
+
+function unusableReason(err: unknown): string {
+  switch ((err as NodeJS.ErrnoException).code) {
+  case 'EEXIST':
+  case 'ENOTDIR':
+    return 'a file is where a directory must be, at that path or above it';
+  case 'EACCES':
+  case 'EPERM':
+    return 'this user may not create it';
+  case 'EROFS':
+    return 'the disk is read-only';
+  default:
+    return (err as Error).message;
+  }
+}
+
+/**
+ * createConfigStore moves a store whose directory it cannot make to the XDG folders, then to the temp folder, and says
+ * nothing; so the store's directories are made here first, and one that cannot be made stops the store.
+ */
+function makeStoreDirs(dirs: ReturnType<typeof appstash>, baseDir: string | undefined): void {
+  const fix = baseDir
+    ? `Set ${STASH_DIR_ENV} to a directory this user can write, or unset it to use the store under the home directory.`
+    : `Move away what is in the way, or give this user write access there, or set ${STASH_DIR_ENV} to a directory this user can write.`;
+  for (const dir of new Set([dirs.root, dirs.config, dirs.cache, dirs.data, dirs.logs])) {
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: DIRECTORY_MODE });
+    } catch (err) {
+      throw new StoreUnusableError(dir, 'directory', unusableReason(err), fix);
+    }
+  }
+}
+
+/**
+ * A store file that holds no valid JSON (a cut write, a hand edit) stops every read of it with the parser's words, so
+ * it is found when the store opens, and named.
+ */
+function checkStoreFiles(config: string): void {
+  const contexts = path.join(config, 'contexts');
+  const named = fs.existsSync(contexts) ? fs.readdirSync(contexts).filter((name) => name.endsWith('.json')).map((name) => path.join(contexts, name)) : [];
+  for (const file of [path.join(config, 'settings.json'), path.join(config, 'credentials.json'), ...named]) {
+    let raw: string;
+    try {
+      raw = fs.readFileSync(file, 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw err;
+    }
+    try {
+      JSON.parse(raw);
+    } catch {
+      const then = path.basename(file) === 'credentials.json'
+        ? 'then sign in again. A key it held stays valid until it ends; revoke it in the app if you no longer use it.'
+        : 'then sign in again, or add the backend again with context add.';
+      throw new StoreUnusableError(file, 'file', 'it holds no valid JSON, such as after a cut write or a hand edit', `Move it away, for example: mv "${file}" "${file}.damaged", ${then}`);
+    }
+  }
+}
 
 /**
  * The store under `baseDir`, or under the home directory when `baseDir` is
@@ -30,9 +111,11 @@ const STORE_DIRS = new WeakMap<ConfigStore, { config: string; cache: string }>()
  */
 export function openStore(...args: [baseDir?: string | undefined]): ConfigStore {
   const baseDir = args.length ? args[0] : stashBaseDir();
+  const dirs = appstash(STASH_NAME, { baseDir });
+  makeStoreDirs(dirs, baseDir);
+  checkStoreFiles(dirs.config);
   const store = createConfigStore(STASH_NAME, { stashName: STASH_NAME, baseDir });
-  const { config, cache } = appstash(STASH_NAME, { baseDir });
-  STORE_DIRS.set(store, { config, cache });
+  STORE_DIRS.set(store, { config: dirs.config, cache: dirs.cache });
   return store;
 }
 
@@ -56,25 +139,30 @@ export function stashDirectories(env: ConstructiveEnv = getConstructiveEnv()): s
   return [...new Set([dirs.root, dirs.config, dirs.cache, dirs.data, dirs.logs, dirs.tmp])];
 }
 
-const CONTEXT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
-
-/** A context name that cannot name a file in the store's contexts directory. */
-export class ContextNameError extends Error {
-  constructor(readonly value: string) {
-    super(
-      `"${value.length > 120 ? `${value.slice(0, 120)}…` : value}" is not a valid context name. ` +
-        'A context name has 1 to 100 characters: lower-case letters, digits, ".", "-" and "_", starting with a letter or a digit, with no "..".'
-    );
-    this.name = 'ContextNameError';
-  }
-}
-
 /**
  * A context name is the stem of a file in the store, so it is checked before
  * any read or write: no separator, no `..`, no leading dot, and lower case
  * only, so two names never reach one file on a disk that ignores letter case.
+ * No lookaround, so a JSON Schema that states it reads the same in every
+ * validator: a dot is always followed by another character or ends the name.
  */
-export const isContextName = (name: unknown): name is string => typeof name === 'string' && CONTEXT_NAME.test(name) && !name.includes('..');
+export const CONTEXT_NAME_PATTERN = /^[a-z0-9](\.?[a-z0-9_-])*\.?$/;
+
+/** The longest context name. */
+export const CONTEXT_NAME_MAX = 100;
+
+/** The rule of `CONTEXT_NAME_PATTERN` in words. */
+export const CONTEXT_NAME_RULE = 'A context name has 1 to 100 characters: lower-case letters, digits, ".", "-" and "_", starting with a letter or a digit, with no "..".';
+
+/** A context name that cannot name a file in the store's contexts directory. */
+export class ContextNameError extends Error {
+  constructor(readonly value: string) {
+    super(`"${value.length > 120 ? `${value.slice(0, 120)}…` : value}" is not a valid context name. ${CONTEXT_NAME_RULE}`);
+    this.name = 'ContextNameError';
+  }
+}
+
+export const isContextName = (name: unknown): name is string => typeof name === 'string' && name.length <= CONTEXT_NAME_MAX && CONTEXT_NAME_PATTERN.test(name);
 
 export function checkContextName(name: string): string {
   if (!isContextName(name)) throw new ContextNameError(String(name));

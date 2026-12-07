@@ -94,7 +94,7 @@ export async function appSignIn({
 export async function appSignOut({ store, context, backend, databaseId }: { store: ConfigStore; context: string; backend: BackendConfig; databaseId: string }): Promise<boolean> {
   const session = loadAppSession(store, context, databaseId);
   if (!session) return false;
-  await endSignIn(appAuthEndpoint(backend, session.databaseName), session.accessToken);
+  await endSignIn(appAuthEndpoint(backend, session.databaseName), session.accessToken).catch((): void => undefined);
   fs.rmSync(appFile(store, context, databaseId), { force: true });
   return true;
 }

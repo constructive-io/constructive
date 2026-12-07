@@ -31,7 +31,6 @@
   "dependencies": {
     "@agentic-kit/db-tools": "workspace:^",
     "@constructive-io/errors": "workspace:^",
-    "@constructive-io/fetch": "^1.2.0",
     "@constructive-io/sdk": "workspace:^",
     "appstash": "^0.9.0"
   },

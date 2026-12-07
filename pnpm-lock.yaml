@@ -458,9 +458,6 @@ importers:
       '@constructive-io/errors':
         specifier: workspace:^
         version: link:../../packages/errors/dist
-      '@constructive-io/fetch':
-        specifier: ^1.2.0
-        version: 1.2.0
       '@constructive-io/sdk':
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist

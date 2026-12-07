@@ -54,8 +54,11 @@ export class FakePrincipals {
   sessions: Session[] = [];
   /** Answer an op with this data instead of its normal behavior, as a server that does not confirm the change. */
   answers: Record<string, unknown> = {};
-  /** Answer an op with a GraphQL error code (or an HTTP status) instead of its normal behavior. */
-  fail: Record<string, { code: string; message?: string } | { status: number } | 'hang'> = {};
+  /**
+   * Answer an op with a GraphQL error code (or an HTTP status) instead of its normal behavior; `hang` never answers,
+   * `reset` closes the connection with no answer and applies nothing, and `reset-after` applies the op, then closes it.
+   */
+  fail: Record<string, { code: string; message?: string } | { status: number } | 'hang' | 'reset' | 'reset-after'> = {};
   /** Delay before each answer. */
   delayMs = 0;
   /** Hold every answer of `op` until `count` requests of it have arrived, so a test can prove they were in flight together. */
@@ -79,7 +82,7 @@ export class FakePrincipals {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', async () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = (query.match(/\b(signIn|signOut|createPrincipal|setPrincipalScope|updatePrincipal|createApiKey|revokeApiKey|mintAccessToken|deletePrincipal|currentUser|databases|sendMfaChallengeCode|completeMfaChallenge)\b/) ?? [])[1] ?? 'other';
+      const op = (query.match(/\b(signIn|signOut|createPrincipal|setPrincipalScope|updatePrincipal|createApiKey|revokeApiKey|mintAccessToken|deletePrincipal|principals|currentUser|databases|sendMfaChallengeCode|completeMfaChallenge)\b/) ?? [])[1] ?? 'other';
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
       const input = variables?.input ?? {};
       this.calls.push({ op, bearer, input, query });
@@ -87,6 +90,15 @@ export class FakePrincipals {
       if (this.barrier?.op === op) await this.arrive(this.barrier.count);
       const failure = this.fail[op];
       if (failure === 'hang') return;
+      if (failure === 'reset') {
+        req.socket.destroy();
+        return;
+      }
+      if (failure === 'reset-after') {
+        if (!this.refuses(op, bearer, input)) this.handle(op, input, bearer, variables);
+        req.socket.destroy();
+        return;
+      }
       if (failure && 'status' in failure) {
         res.statusCode = failure.status;
         res.end('upstream failed');
@@ -95,7 +107,7 @@ export class FakePrincipals {
       const refused = this.refuses(op, bearer, input);
       const code = failure && 'code' in failure ? failure.code : refused;
       const message = failure && 'code' in failure ? (failure.message ?? code) : code;
-      const answer = code ? { errors: [{ message, extensions: { code } }] } : { data: op in this.answers ? this.answers[op] : this.handle(op, input, bearer) };
+      const answer = code ? { errors: [{ message, extensions: { code } }] } : { data: op in this.answers ? this.answers[op] : this.handle(op, input, bearer, variables) };
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify(answer));
     });
@@ -128,8 +140,11 @@ export class FakePrincipals {
     if (op === 'completeMfaChallenge') return this.challenges.has(input.mfaChallengeToken) ? undefined : 'INVALID_MFA_CHALLENGE';
     if (op === 'databases') return person || (bearer && this.live(bearer)) ? undefined : 'UNAUTHENTICATED';
     if (op === 'signOut') return fresh ? undefined : 'UNAUTHENTICATED';
-    if (op === 'createApiKey') return fresh ? undefined : person ? 'STEP_UP_REQUIRED_FRESH_AUTH' : 'UNAUTHENTICATED';
-    if (['createPrincipal', 'setPrincipalScope', 'updatePrincipal', 'deletePrincipal', 'revokeApiKey'].includes(op)) return person ? undefined : 'UNAUTHENTICATED';
+    if (op === 'createApiKey') {
+      if (!fresh) return person ? 'STEP_UP_REQUIRED_FRESH_AUTH' : 'UNAUTHENTICATED';
+      return input.principalId && !this.principals.has(input.principalId) ? 'PRINCIPAL_NOT_OWNED' : undefined;
+    }
+    if (['createPrincipal', 'setPrincipalScope', 'updatePrincipal', 'deletePrincipal', 'revokeApiKey', 'principals'].includes(op)) return person ? undefined : 'UNAUTHENTICATED';
     if (op === 'mintAccessToken') {
       if (person) return undefined;
       const key = this.liveKey(bearer);
@@ -139,8 +154,15 @@ export class FakePrincipals {
     return undefined;
   }
 
-  private handle(op: string, input: any, bearer?: string): unknown {
+  private handle(op: string, input: any, bearer?: string, variables?: any): unknown {
     switch (op) {
+    case 'principals': {
+      const where = variables?.where ?? {};
+      const nodes = [...this.principals]
+        .filter(([id, principal]) => (!where.userId?.in || where.userId.in.includes(id)) && (!where.name?.equalTo || where.name.equalTo === principal.name))
+        .map(([id, principal]) => ({ userId: id, name: principal.name }));
+      return { principals: { nodes } };
+    }
     case 'signIn': {
       if (input.password !== this.password) return { signIn: { result: null } };
       if (this.secondFactor) {
@@ -226,7 +248,7 @@ export class FakePrincipals {
     case 'databases':
       return { databases: { nodes: this.databases } };
     case 'currentUser':
-      return { currentUser: bearer && this.live(bearer) ? { id: 'person-1' } : null };
+      return { currentUser: bearer && (this.personBearers.has(bearer) || this.signIns.get(bearer) === true || this.live(bearer)) ? { id: 'person-1' } : null };
     default:
       return {};
     }

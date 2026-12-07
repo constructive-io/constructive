@@ -1,4 +1,27 @@
+import { withRequestSignal } from '@agentic-kit/db-tools';
+
 import { errorText } from './api-key';
+
+/**
+ * How long the undos of a stopped operation may take, all of them together. The run that was stopped is ended about
+ * 2 s after its signal, so they must be done well before that.
+ */
+const UNDO_AFTER_STOP_MS = 1500;
+
+/**
+ * `work` under the run's own request signal, or, once `signal` stopped the run, under a time limit of its own: the
+ * clean-up a stop leaves to do (an undo, ending a sign-in) still reaches the backend.
+ */
+export const afterStop = <T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> =>
+  signal?.aborted ? withRequestSignal(AbortSignal.timeout(UNDO_AFTER_STOP_MS), work) : work();
+
+/** An operation its signal stopped before its commit: nothing was stored, and the message says what the backend may still hold. */
+export class OperationStoppedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OperationStoppedError';
+  }
+}
 
 /** How to undo a step, and what the person reads when the undo worked or failed. */
 export interface Undo<T> {
@@ -15,11 +38,15 @@ export interface Undone {
   text: string;
 }
 
-/** A step or the commit failed: `cause` is what it threw, `undone` what the steps before it gave back, last first. */
+/**
+ * A step or the commit failed: `cause` is what it threw, `undone` what the steps before it gave back, last first.
+ * `stopped` is true when the operation's signal aborted, whatever the step threw then.
+ */
 export interface StepFailure {
   step: string;
   cause: unknown;
   undone: Undone[];
+  stopped: boolean;
 }
 
 /** The undo texts of a failure as one sentence run, for the end of its message. */
@@ -37,21 +64,28 @@ type Phase = 'pending' | 'committed' | 'failed';
  *   pending --step ok--> pending --commit ok--> committed --settle--> committed
  *      |                    |
  *      +--step fails--------+--commit fails--> failed (every done step undone, last first)
+ *      +--signal aborted----+
  *
  * Before the commit, a failed step or commit undoes the steps done so far and throws what `fail` makes of it. After
- * the commit nothing is undone: what is left runs in `settle`, which cannot fail the operation.
+ * the commit nothing is undone: what is left runs in `settle`, which cannot fail the operation. Once `signal` aborts,
+ * no step or commit starts, and the undos send their requests under a short time limit of their own, since the run's
+ * requests are stopped.
  */
 export class Operation {
   private phase: Phase = 'pending';
   private undos: Array<{ step: string; run(): Promise<Undone> }> = [];
 
-  constructor(private readonly fail: (failure: StepFailure) => Error) {}
+  constructor(
+    private readonly fail: (failure: StepFailure) => Error,
+    private readonly signal?: AbortSignal
+  ) {}
 
   /** Run a step before the commit. `undo` reverses it when a later step or the commit fails. */
   async step<T>(name: string, run: () => Promise<T> | T, undo?: Undo<T>): Promise<T> {
     this.expect('pending', name);
     let value: T;
     try {
+      this.signal?.throwIfAborted();
       value = await run();
     } catch (cause) {
       throw await this.rollBack(name, cause);
@@ -77,6 +111,7 @@ export class Operation {
     this.expect('pending', name);
     let value: T;
     try {
+      this.signal?.throwIfAborted();
       value = await write();
     } catch (cause) {
       throw await this.rollBack(name, cause);
@@ -90,7 +125,7 @@ export class Operation {
   async settle<T>(name: string, run: () => Promise<T> | T, onError: (cause: unknown) => T): Promise<T> {
     this.expect('committed', name);
     try {
-      return await run();
+      return await afterStop(this.signal, async () => run());
     } catch (cause) {
       return onError(cause);
     }
@@ -98,10 +133,15 @@ export class Operation {
 
   private async rollBack(step: string, cause: unknown): Promise<Error> {
     this.phase = 'failed';
-    const undone: Undone[] = [];
-    for (const undo of this.undos.reverse()) undone.push(await undo.run());
+    const stopped = this.signal?.aborted === true;
+    const undoAll = async (): Promise<Undone[]> => {
+      const undone: Undone[] = [];
+      for (const undo of this.undos.reverse()) undone.push(await undo.run());
+      return undone;
+    };
+    const undone = await afterStop(this.signal, undoAll);
     this.undos = [];
-    return this.fail({ step, cause, undone });
+    return this.fail({ step, cause, undone, stopped });
   }
 
   private expect(phase: Phase, name: string): void {

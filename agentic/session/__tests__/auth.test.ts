@@ -1,3 +1,4 @@
+import { backendRequest, NoAnswerError, withRequestSignal } from '@agentic-kit/db-tools';
 import { allCodes, getDefinition } from '@constructive-io/errors';
 import { ConfigStore } from 'appstash';
 import * as fs from 'fs';
@@ -8,11 +9,12 @@ import * as path from 'path';
 
 import { loadSession, openStore, saveSession, storeDirs } from '../src/account-store';
 import { loadSignInChallenge, saveSignInChallenge, signIn, type SignInChallenge, signOut, verifySession } from '../src/auth';
-import { AUTH_TIMEOUT_MS, SignInError, signInFailure } from '../src/auth-error';
+import { BackendUnreachableError, SignInError, signInFailure } from '../src/auth-error';
 import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, removeBackend, selectBackend } from '../src/backend-store';
+import { OperationStoppedError } from '../src/operation';
 import { resolveSession } from '../src/session';
 
-type Reply = { data?: unknown; errors?: unknown[] } | { status: number } | { redirect: string } | 'hang';
+type Reply = { data?: unknown; errors?: unknown[] } | { status: number; retryAfter?: string } | { redirect: string } | 'hang' | 'reset';
 
 interface Call {
   op: 'signIn' | 'signOut' | 'createApiKey' | 'revokeApiKey' | 'currentUser' | 'sendMfaChallengeCode' | 'completeMfaChallenge';
@@ -23,6 +25,8 @@ interface Call {
 /** A GraphQL auth endpoint that answers each operation from `replies` and records every call. */
 class FakeAuth {
   calls: Call[] = [];
+  /** Settles when the connection of each request the fake never answered closes. */
+  hung: Promise<unknown>[] = [];
   replies: Partial<Record<Call['op'], (call: Call, n: number) => Reply | Promise<Reply>>> = {};
   private server = http.createServer((req, res) => {
     let body = '';
@@ -34,7 +38,15 @@ class FakeAuth {
       const call: Call = { op, bearer, variables };
       this.calls.push(call);
       const reply = await (this.replies[op]?.(call, this.calls.filter((c) => c.op === op).length) ?? { data: {} });
-      if (reply === 'hang') return;
+      // The operation reached the backend, and the connection drops before its answer.
+      if (reply === 'reset') {
+        req.socket.destroy();
+        return;
+      }
+      if (reply === 'hang') {
+        this.hung.push(new Promise((resolve) => req.socket.once('close', resolve)));
+        return;
+      }
       if ('redirect' in reply) {
         res.statusCode = 307;
         res.setHeader('location', reply.redirect);
@@ -43,6 +55,7 @@ class FakeAuth {
       }
       if ('status' in reply) {
         res.statusCode = reply.status;
+        if (reply.retryAfter) res.setHeader('retry-after', reply.retryAfter);
         res.end('upstream failed');
         return;
       }
@@ -218,7 +231,7 @@ describe('signIn', () => {
     ['a locked account', failure('ACCOUNT_LOCKED_EXCEED_ATTEMPTS'), 'refused'],
     ['an email that is not verified', failure('EMAIL_NOT_VERIFIED'), 'refused'],
     ['an HTTP 502', { status: 502 }, 'server-error'],
-    ['an HTTP 429', { status: 429 }, 'refused'],
+    ['an HTTP 429', { status: 429 }, 'rate-limited'],
     ['a refusal named only in the message text', { errors: [{ message: 'ACCOUNT_LOCKED_EXCEED_ATTEMPTS' }] }, 'server-error'],
     ['a masked server error', failure('INTERNAL_SERVER_ERROR', 'An unexpected error occurred'), 'server-error'],
     ['a closed port', 'unreachable', 'backend-unreachable']
@@ -441,6 +454,13 @@ describe('signOut', () => {
     expect(await out()).toMatchObject({ kind: 'cleared', key: { kind: 'failed', keyId: 'kid-1', reason: expect.stringContaining('did not confirm') } });
   });
 
+  it('says the key was revoked or ended already when the backend refuses it as the bearer of its own revoke', async () => {
+    auth.replies.revokeApiKey = () => failure('UNAUTHENTICATED');
+    selectBackend(store, addBackend(store, auth.backend()).name);
+    saveSession(store, session());
+    expect(await out()).toEqual({ kind: 'cleared', context: auth.context(), key: { kind: 'already-ended', keyId: 'kid-1' } });
+  });
+
   it('clears the session and says why when the revoke fails', async () => {
     auth.replies.revokeApiKey = () => failure('FORBIDDEN', 'not yours');
     selectBackend(store, addBackend(store, auth.backend()).name);
@@ -542,8 +562,16 @@ describe('verifySession', () => {
   });
 });
 
-describe('timeouts', () => {
-  it('gives the key mint and the key revoke the sign-in timeout', async () => {
+describe('the request time limit', () => {
+  const limit = backendRequest.timeLimitMs;
+  beforeEach(() => {
+    backendRequest.timeLimitMs = 300;
+  });
+  afterEach(() => {
+    backendRequest.timeLimitMs = limit;
+  });
+
+  it('ends the key mint and the key revoke at the limit, and closes their connections', async () => {
     auth.replies.createApiKey = () => 'hang';
     const signingIn = login();
 
@@ -554,19 +582,97 @@ describe('timeouts', () => {
     const signingOut = signOut({ store: other, session: resolveSession({ store: other, env: {} }) });
 
     const [result, out] = await Promise.all([signInError(signingIn), signingOut]);
-    expect(result).toMatchObject({ kind: 'backend-unreachable', message: expect.stringContaining('did not respond') });
+    expect(result).toMatchObject({ kind: 'backend-unreachable', message: expect.stringContaining('nothing came within 0.3 s') });
+    expect(result.message).toContain('The backend may have made the key all the same');
     expect(loadSession(store, auth.context())).toBeNull();
-    expect(out).toMatchObject({ kind: 'cleared', key: { kind: 'failed', reason: expect.stringContaining('did not respond') } });
-  }, 30_000);
+    expect(out).toMatchObject({ kind: 'cleared', key: { kind: 'failed', reason: expect.stringContaining('nothing came within 0.3 s') } });
+    await Promise.all(auth.hung);
+  });
+});
 
-  it('revokes a late key before ending the password session and stores nothing', async () => {
-    auth.replies.createApiKey = (_call, n) => new Promise((resolve) => {
-      setTimeout(() => resolve(minted(n)), AUTH_TIMEOUT_MS + 100);
+describe('a request whose answer was lost', () => {
+  const lost = (reason: 'time-limit' | 'cut', change: boolean) =>
+    new BackendUnreachableError('http://auth.test/graphql', new NoAnswerError(reason, reason === 'cut' ? 'the connection closed before the whole answer arrived' : 'nothing came within 40 s', true, change)).message;
+
+  it('says the change may have been applied when the request was a change, and asks for a check before a retry', () => {
+    expect(lost('time-limit', true)).toBe('The server at http://auth.test/graphql did not answer: nothing came within 40 s. The change it asked for may have been applied all the same: check before you retry.');
+    expect(lost('cut', true)).toBe('The server at http://auth.test/graphql closed the connection before its answer was complete. The change it asked for may have been applied all the same: check before you retry.');
+    expect(lost('time-limit', false)).toBe('The server at http://auth.test/graphql did not answer: nothing came within 40 s. Check that it is running, then retry.');
+  });
+});
+
+describe('a sign-in that is stopped, or whose key answer is lost', () => {
+  const stoppable = (controller: AbortController, on: ConfigStore = store) =>
+    withRequestSignal(controller.signal, () => signIn({ store: on, backend: auth.backend(), email: 'dev@example.com', password: 'pw', signal: controller.signal }));
+
+  it('stores nothing when stopped while the key is made, ends its sign-in all the same, and says a key may exist', async () => {
+    const controller = new AbortController();
+    auth.replies.createApiKey = () => {
+      controller.abort();
+      return 'hang';
+    };
+    const error = await signInError(stoppable(controller));
+    expect(error).toBeInstanceOf(OperationStoppedError);
+    expect(error.message).toMatch(/^The sign-in was stopped while the backend made its API key, so nothing was stored\. The backend may have made the key all the same/);
+    expect(error.message).toContain('The sign-in was ended.');
+    expect(auth.ops()).toEqual(['signIn', 'createApiKey', 'signOut']);
+    expect(store.listContexts()).toEqual([]);
+  });
+
+  it('revokes the new key and ends its sign-in when stopped after the key is made, before anything is stored', async () => {
+    const controller = new AbortController();
+    // The stop comes once the key's answer is in, as signIn reads the context it is about to write.
+    const stopping = new Proxy(store, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (prop === 'loadContext') return (...args: Parameters<ConfigStore['loadContext']>) => (auth.ops().includes('createApiKey') && controller.abort(), target.loadContext(...args));
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
     });
+    const error = await signInError(stoppable(controller, stopping));
+    expect(error).toBeInstanceOf(OperationStoppedError);
+    expect(error.message).toBe('The sign-in was stopped before it was stored, so nothing was stored. The new key was revoked again. The sign-in was ended.');
+    expect(auth.calls.map((call) => (call.op === 'revokeApiKey' ? `revokeApiKey ${call.variables.input.keyId}` : call.op))).toEqual(['signIn', 'createApiKey', 'revokeApiKey kid-1', 'signOut']);
+    expect(store.listContexts()).toEqual([]);
+  });
+
+  it('ends its password sign-in all the same when stopped right after the session is stored', async () => {
+    const controller = new AbortController();
+    const stopping = new Proxy(store, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (prop === 'setCredentials') return (...args: Parameters<ConfigStore['setCredentials']>) => (target.setCredentials(...args), controller.abort());
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+    const result = await stoppable(controller, stopping);
+    expect(result.session.userId).toBe(loadSession(store, auth.context())?.userId);
+    expect(auth.ops()).toEqual(['signIn', 'createApiKey', 'signOut']);
+  });
+
+  it('says the answer was lost and a key may exist when the connection drops after the key request, and stores nothing', async () => {
+    auth.replies.createApiKey = () => 'reset';
     const error = await signInError(login());
-    expect(error).toMatchObject({ kind: 'backend-unreachable', message: expect.stringContaining('The late key was revoked.') });
-    expect(auth.ops()).toEqual(['signIn', 'createApiKey', 'revokeApiKey', 'signOut']);
-    expect(auth.calls[2]).toMatchObject({ bearer: 'access-user-1-1', variables: { input: { keyId: 'kid-1' } } });
+    expect(error.kind).toBe('backend-unreachable');
+    expect(error.message).toMatch(/^The sign-in to \S+ worked, but the answer to the request that makes its API key was lost \(.+\), so nothing was stored\. The backend may have made the key all the same/);
+    expect(error.message).not.toContain('no API key could be made');
     expect(loadSession(store, auth.context())).toBeNull();
-  }, 20_000);
+  });
+
+  it('says the sign-in could not be ended when its sign-out fails as well, never that it was ended', async () => {
+    auth.replies.createApiKey = () => ({ status: 500 });
+    auth.replies.signOut = () => ({ status: 503 });
+    const error = await signInError(login());
+    expect(error.message).not.toContain('the sign-in was ended');
+    expect(error.message).toMatch(/The sign-in could not be ended \(.+\); it ends by itself when its session expires\.$/);
+  });
+});
+
+describe('a backend that limits requests', () => {
+  it('is rate-limited at the key step too, and says how long it asks to wait', async () => {
+    auth.replies.createApiKey = () => ({ status: 429, retryAfter: '7' });
+    const error = await signInError(login());
+    expect(error).toMatchObject({ kind: 'rate-limited', message: expect.stringContaining('it asks to wait 7 seconds') });
+    expect(loadSession(store, auth.context())).toBeNull();
+  });
 });
