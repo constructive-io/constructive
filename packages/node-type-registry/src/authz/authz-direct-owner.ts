@@ -28,10 +28,14 @@ export const AuthzDirectOwner: NodeTypeDefinition = {
   ],
   summary: 'Only the person whose id is in the row\'s owner column gets access, with no check on team or app membership.',
   use_when: [
-    'Personal account rows with no team or app membership around them, such as a person\'s own devices or settings.'
+    'Personal account rows with no team or app membership around them, such as a person\'s own devices or settings.',
+    'A private list per person in an app that lets people in as soon as they sign up: use it for read, create, update and delete. ' +
+      'It does not wait for anyone to approve the person, and the person keeps access to their rows after they leave the app or are banned.'
   ],
   avoid_when: [
-    'Rows that belong to a team or the app: use AuthzMemberOwner or AuthzAppMemberOwner, so a person who leaves loses access.',
+    'Rows that belong to a team: use AuthzMemberOwner, so a person who leaves or is banned loses access.',
+    'A private list per person, or rows only their author may change, in an app that approves its members: ' +
+      'use AuthzAppMemberOwner, so a person who leaves or is banned loses access.',
     'Next to a membership policy on the same table: a removed member keeps access to every row they own.'
   ],
   risks: [

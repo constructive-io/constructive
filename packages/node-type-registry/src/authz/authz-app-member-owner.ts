@@ -58,8 +58,9 @@ export const AuthzAppMemberOwner: NodeTypeDefinition = {
   tags: ['ownership', 'membership', 'authz'],
   summary: 'Only the person whose id is in the row\'s owner column, and only while they are an active member of the app.',
   use_when: [
-    'A private list per person in the app: use it for read, create, update and delete.',
-    'App-wide rows that only their author may change: use it for update and delete.'
+    'A private list per person in an app that approves its members: use it for read, create, update and delete. ' +
+      'New members start unapproved unless the app changes its defaults, and this rule refuses them until they are approved.',
+    'App-wide rows that only their author may change, in an app that approves its members: use it for update and delete.'
   ],
   avoid_when: [
     'Rows that belong to a team: use AuthzMemberOwner.'
