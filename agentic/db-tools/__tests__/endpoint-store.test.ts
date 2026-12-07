@@ -97,6 +97,20 @@ test('keeps the other apps of a network when one is upserted', () => {
   expect(endpoints.getApp('localnet', { id: other.id })?.app).toEqual(other);
 });
 
+test('lists the apps of one network context for project cleanup', () => {
+  const { store, seed } = memoryStore();
+  seed('localnet');
+  seed('devnet');
+  const endpoints = appstashEndpointStore(store as never);
+  const other = app('other', 'd0000000-0000-4000-8000-000000000002');
+  endpoints.upsertApp('localnet', app());
+  endpoints.upsertApp('localnet', other);
+  endpoints.upsertApp('devnet', app('devapp', 'd0000000-0000-4000-8000-000000000003'));
+
+  expect(endpoints.listApps('localnet')).toEqual([app(), other]);
+  expect(endpoints.listApps('missingnet')).toEqual([]);
+});
+
 test('reads an app by id or by name', () => {
   const { store, seed } = memoryStore();
   seed('localnet');

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost } from '../src/host';
+import { readAppEndpoints } from '../src/run-codegen/app-endpoints';
 import type { HostEndpointStore } from '../src/run-codegen/endpoint-store';
 import { appEntry, contextNameError, derivePlaneEndpoints, endpointContextFromApp, endpointsCacheFromApp, type EndpointTargets } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
@@ -50,12 +51,30 @@ describe('derivePlaneEndpoints', () => {
   });
 });
 
+describe('readAppEndpoints', () => {
+  const ENTRY = appEntry(DATABASE_ID, 'myapp', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+
+  it('keeps the project-endpoint call shape Constructive Desktop uses', async () => {
+    const getApp = jest.fn((_network: string, query: { id?: string; name?: string }) =>
+      query.id === DATABASE_ID ? { app: ENTRY, location: 'contexts/localnet.json' } : null,
+    );
+    const store: HostEndpointStore = { upsertApp: () => {}, removeApp: () => {}, listApps: () => [ENTRY], getApp };
+
+    const result = await readAppEndpoints('/project', 'localnet', store, { binding: { id: DATABASE_ID } });
+
+    if (result.kind !== 'ok') throw new Error(result.failure.message);
+    expect(result.value.context.targets.app.endpoint).toBe('http://api-myapp.localhost/graphql');
+    expect(getApp).toHaveBeenCalledWith('localnet', { id: DATABASE_ID });
+  });
+});
+
 describe('get_endpoints', () => {
   let cwd: string;
   const ENTRY = appEntry(DATABASE_ID, 'myapp', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
   const storeOf = (overrides: Partial<HostEndpointStore> = {}): HostEndpointStore => ({
     upsertApp: () => {},
     removeApp: () => {},
+    listApps: () => [ENTRY],
     getApp: (_network, query) =>
       (query.id === ENTRY.id || query.name === ENTRY.name) ? { app: ENTRY, location: 'contexts/localnet.json' } : null,
     ...overrides,
@@ -155,7 +174,7 @@ describe('get_endpoints', () => {
     const getApp = jest.fn((_network: string, query: { id?: string; name?: string }) =>
       query.name === 'other' ? { app: other, location: 'contexts/localnet.json' } : null,
     );
-    host({ upsertApp: () => {}, removeApp: () => {}, getApp });
+    host({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [], getApp });
 
     const result = await getEndpointsTool.execute({ app: 'other' }, { cwd });
 
@@ -167,7 +186,7 @@ describe('get_endpoints', () => {
   it('reads an explicitly selected app even when the project binding is malformed', async () => {
     const other = appEntry('d0000000-0000-4000-8000-000000000002', 'other', undefined, derivePlaneEndpoints('http://api.localhost/graphql', 'other'));
     writeBinding(cwd, { database: { id: 'not a database id', name: 'myapp' } } as never);
-    host({ upsertApp: () => {}, removeApp: () => {}, getApp: (_network, query) => (query.name === 'other' ? { app: other, location: 'contexts/localnet.json' } : null) });
+    host({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [], getApp: (_network, query) => (query.name === 'other' ? { app: other, location: 'contexts/localnet.json' } : null) });
 
     const result = await getEndpointsTool.execute({ app: 'other' }, { cwd });
 
@@ -185,7 +204,7 @@ describe('get_endpoints', () => {
   it('reads the bound database by id when the binding carries no name', async () => {
     writeBinding(cwd, { database: { id: DATABASE_ID } } as never);
     const getApp = jest.fn(() => ({ app: ENTRY, location: 'contexts/localnet.json' }));
-    host({ upsertApp: () => {}, removeApp: () => {}, getApp });
+    host({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [], getApp });
 
     const result = await getEndpointsTool.execute({}, { cwd });
 

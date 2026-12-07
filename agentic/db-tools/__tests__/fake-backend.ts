@@ -153,6 +153,7 @@ export function memoryEndpointStore(apps: AppEntry[], location = 'contexts/local
       const app = query.id !== undefined ? apps.find((entry) => entry.id === query.id) : apps.find((entry) => entry.name === query.name);
       return app ? { app, location } : null;
     },
+    listApps: () => [...apps],
   };
 }
 
