@@ -125,16 +125,16 @@ export const TOOL_FAILURE_MEANINGS: Record<ToolFailureCode, string> = {
   'schema-unresolved': 'The app schema of the database could not be read, so nothing changed: retry, and tell the operator if it lasts.',
   'binding-live': 'The directory is bound to a live database, so nothing was replaced: replacing it is a separate change the person approves.',
   'binding-changed': 'The binding changed during the call, so nothing was replaced: read the binding again.',
-  'binding-not-saved': 'The database is ready, but its binding was not saved: call again with the same name to bind it.',
-  'binding-write-failed': 'The database was created, but the binding could not be written: fix the file, then call again with the same name.',
+  'binding-not-saved': 'The database is ready, but its binding was not saved: try again with the same name to bind it.',
+  'binding-write-failed': 'The database was created, but the binding could not be written: fix the file, then try again with the same name.',
   'reprovision-not-allowed': 'This host replaces a database only after approval in its own window: replace it there.',
-  'pending-other': 'A request for a database with another name is pending here: call again with that name to finish it.',
-  'provision-pending': 'The database is not ready yet: call again with the same input to keep waiting. Another name starts a second database.',
+  'pending-other': 'A request for a database with another name is pending here: try again with that name to finish it.',
+  'provision-pending': 'The database is not ready yet: try again with the same input to keep waiting. Another name starts a second database.',
   'provision-stuck': 'The database is still not ready after many waits: the backend operator checks the provisioning jobs.',
-  'ticket-lost': 'The recorded request is gone from the backend, and nothing was created: calling again requests a new database.',
+  'ticket-lost': 'The recorded request is gone from the backend, and nothing was created: trying again requests a new database.',
   unverified: 'The backend says the change applied, but reading it back failed: read the state before anything else.',
-  'not-approved': 'No approval of this call is waiting, so nothing changed: show the plan to the person, and call again once they approve it.',
-  'plan-changed': 'The plan is no longer the one the person approved, so nothing changed: show the new plan to the person, and call again once they approve it.',
+  'not-approved': 'No approval of this call is waiting, so nothing changed: show the plan to the person, and try again once they approve it.',
+  'plan-changed': 'The plan is no longer the one the person approved, so nothing changed: show the new plan to the person, and try again once they approve it.',
   failed: 'A failure no other code covers: read the message, and give its error id to the backend operator.'
 };
 

@@ -112,7 +112,7 @@ export function requireApproval<T extends AnyHarnessTool>(tool: T): T {
         return refused({
           code: 'not-approved',
           message: `No approval of this ${tool.name} call is waiting (it was never given, was used, or ran out after 60 seconds), so nothing changed.`,
-          hint: 'Show the plan to the person, and call again once they approve it.'
+          hint: 'Show the plan to the person, and try again once they approve it.'
         });
       }
       const decision = await approval.gate.resolvePrompt({ toolName: tool.name, toolCallId: ctx.toolCallId, input: params as Record<string, unknown> }, ctx.cwd);
@@ -121,7 +121,7 @@ export function requireApproval<T extends AnyHarnessTool>(tool: T): T {
         return refused({
           code: 'plan-changed',
           message: `The plan of this ${tool.name} call is no longer the one the person approved (what it acts on or its input changed), so nothing changed.`,
-          hint: 'Show the new plan to the person, and call again once they approve it.'
+          hint: 'Show the new plan to the person, and try again once they approve it.'
         });
       }
       return tool.execute(params, { ...ctx, approved: kept(decision.prompt.target, approval.tables) });
