@@ -285,13 +285,14 @@ describe('delete_records', () => {
     expect(rows.contacts.map((row) => row.id)).toEqual(['c1', 'c2']);
   });
 
-  it('gives the read of the rows it tried to delete as its step when the answer to the delete is lost', async () => {
+  it('says the delete may have been applied, and gives the read of the rows it tried to delete as its step, when the answer to the delete is lost', async () => {
     rows.contacts = [{ id: UNANSWERED, name: 'Cy', companyId: 'k1' }];
     const tables = [{ table_name: 'contacts', all: true as const }];
     const { target } = ready(await precondition(tables));
 
     const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved: target });
 
+    expect(result.failure?.message).toMatch(/^The delete from contacts may have been applied: /);
     expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'contacts', rows: [UNANSWERED] })]);
   });
 

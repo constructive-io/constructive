@@ -57,7 +57,7 @@ export async function addRelationReady(params: Params, cwd: string): Promise<Res
       failure: {
         code: 'name-taken',
         message: `Table "${params.source_table}" already has a field named "${params.field_name}".`,
-        hint: 'Call again with another field name.',
+        hint: 'Try again with another field name.',
         calls: [
           suggest('add_relation', again, 'Add the relation under a field name the table does not have yet', ['field_name']),
         ],

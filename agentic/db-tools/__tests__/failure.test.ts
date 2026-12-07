@@ -396,9 +396,9 @@ describe('a field type the backend does not have', () => {
 
 describe('a backend that limits requests', () => {
   it.each([
-    ['RATE_LIMITED with the seconds to wait', answer('Too many requests.', { code: 'RATE_LIMITED', class: 'public', http: 429, retryAfterSeconds: 30 }), 'Wait 30 seconds, then call again.'],
-    ['CONCURRENCY_LIMIT_REACHED', answer('Too many requests are in flight.', { code: 'CONCURRENCY_LIMIT_REACHED', class: 'public', http: 429 }), 'Wait a moment, then call again.'],
-    ['a 429 with no code', { message: 'HTTP 429', extensions: { httpStatus: 429 } }, 'Wait a moment, then call again.'],
+    ['RATE_LIMITED with the seconds to wait', answer('Too many requests.', { code: 'RATE_LIMITED', class: 'public', http: 429, retryAfterSeconds: 30 }), 'Wait 30 seconds, then try again.'],
+    ['CONCURRENCY_LIMIT_REACHED', answer('Too many requests are in flight.', { code: 'CONCURRENCY_LIMIT_REACHED', class: 'public', http: 429 }), 'Wait a moment, then try again.'],
+    ['a 429 with no code', { message: 'HTTP 429', extensions: { httpStatus: 429 } }, 'Wait a moment, then try again.'],
   ])('%s: is rate-limited, not unreachable, and says to wait', (_case, error, hint) => {
     const failure = failureFromErrors([error as GraphQLError], 'Failed to read tables');
 
@@ -429,6 +429,16 @@ describe('a failure below GraphQL', () => {
 
     expect(failure).toMatchObject({ retryable: false, calls: [suggests('list_records', { table_name: 'posts' })] });
     expectTextNamesNoTool(failure);
+  });
+
+  it.each<[string, GraphQLError, string]>([
+    ['no answer', { message: 'nothing came within 40 s', extensions: { code: 'NETWORK', mayHaveApplied: true } }, 'the backend did not answer (nothing came within 40 s)'],
+    ['a 503', { message: 'HTTP 503', extensions: { httpStatus: 503, mayHaveApplied: true } }, 'the backend answered with HTTP 503'],
+    ['an incomplete answer', { message: 'without the data of createPost', extensions: { code: 'INCOMPLETE_ANSWER', httpStatus: 200, mayHaveApplied: true } }, 'the backend answered without the data of createPost'],
+  ])('says a change whose answer was lost (%s) may have been applied, not that it failed', (_case, error, answer) => {
+    const failure = failureFromErrors([error], 'Failed to insert into "posts"', { rows: { table: 'posts' }, change: 'the insert into "posts"' });
+
+    expect(failure.message).toBe(`The insert into "posts" may have been applied: ${answer}.`);
   });
 
   it('reads only the rows a change of rows that may have been applied tried to change, when it knows their keys', () => {

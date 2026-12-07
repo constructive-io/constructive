@@ -171,6 +171,8 @@ function accessText(table: ExplainedTable): string[] {
   ];
 }
 
+const TEST_THE_RULES = 'The person can test these rules for real with the sign-ins of two app users, trying the table as each in turn; these tools cannot create an app user.';
+
 export const explainAccessTool: HarnessTool<typeof ExplainAccessZod, { tables: ExplainedTable[] }> = {
   name: 'explain_access',
   label: 'Explain access',
@@ -188,7 +190,7 @@ export const explainAccessTool: HarnessTool<typeof ExplainAccessZod, { tables: E
     const related = await relatedColumns(ready.value, records.flatMap((table) => table.policyRules), Array.isArray(read.value) ? read.value : undefined);
     if (related.kind === 'failed') return failedResult(related.failure, { tables: [] });
     const tables = records.map((table) => explained(table, related.value));
-    const text = tables.length ? tables.flatMap(accessText).join('\n') : 'No application tables yet.';
+    const text = tables.length ? [...tables.flatMap(accessText), TEST_THE_RULES].join('\n') : 'No application tables yet.';
     return { content: [{ type: 'text', text }], details: { tables } };
   },
 };

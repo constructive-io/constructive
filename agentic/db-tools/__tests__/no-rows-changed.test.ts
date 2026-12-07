@@ -141,7 +141,7 @@ describe('a create that answers with no row is not a success', () => {
     expect(result.failure).toEqual({
       code: 'no-rows-changed',
       message: `${action}: ${NO_NEW_ROW}`,
-      hint: 'Check whether it exists before you call again.',
+      hint: 'Check whether it exists before you try again.',
       calls: [checkCall(check)],
     });
     expectTextNamesNoTool(result.failure);

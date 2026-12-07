@@ -155,7 +155,7 @@ describe('a name the backend stores differently', () => {
     expect(result.failure).toMatchObject({
       code: 'not-found',
       message: 'Table "task_s" not found in current schema. The backend stores that name as "tasks", and a table of that name exists.',
-      hint: 'Call again with the name "tasks".',
+      hint: 'Try again with the name "tasks".',
     });
   });
 

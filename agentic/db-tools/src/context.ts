@@ -352,7 +352,7 @@ function unreachableFailure(endpoint: string, cause: UnreachableCause, detail: s
     return {
       code: 'rate-limited',
       message: `The Constructive backend at ${endpoint} is limiting how many requests it takes (${detail}).`,
-      hint: 'Wait, as long as the message says when the backend gave a time, then call again.',
+      hint: 'Wait, as long as the message says when the backend gave a time, then try again.',
       retryable: true,
     };
   default:

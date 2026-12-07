@@ -725,7 +725,7 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
           'ticket-lost',
           {
             message: `The provision of "${r.name}" (ticket ${err.ticketId}) can no longer be found on this backend, and ${checked}.`,
-            hint: 'Nothing was created, and the record is cleared, so calling again requests a new database.',
+            hint: 'Nothing was created, and the record is cleared, so trying again requests a new database.',
             calls: [again(r, 'Request the database again')],
           },
           { ticketId: err.ticketId },
@@ -939,7 +939,7 @@ async function saveBinding(r: Run, binding: ProjectBinding, ticket?: PendingTick
         message: `Database "${binding.databaseName}" (ID ${binding.databaseId}) is ready, but the app couldn't save the binding (${thrownText(err)}), so ${PROJECT_FILE} was left unchanged.`,
         ...(ticket
           ? {
-            hint: 'Calling again with the same name binds it.',
+            hint: 'Trying again with the same name binds it.',
             calls: [again(r, 'Bind the database that is ready')],
           }
           : {}),

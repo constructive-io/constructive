@@ -11,8 +11,13 @@ import { suggests } from './follow-up';
 
 const DEAL = '019a1d47-0000-7000-8000-000000000001';
 const ROOM = '019a1d47-0000-7000-8000-000000000002';
-// The backend answers a change of this deal with a 503, so the change may have been applied.
+// The backend answers a change of this deal, or an insert of a room of this name, with a 503, so the change may have been applied.
 const UNANSWERED_DEAL = '019a1d47-0000-7000-8000-000000000003';
+const UNANSWERED_ROOM = 'Unanswered room';
+// The backend refuses a change of this deal, or an insert of a room of this name.
+const REFUSED_DEAL = '019a1d47-0000-7000-8000-000000000004';
+const REFUSED_ROOM = 'Refused room';
+const FORBIDDEN = { message: 'You do not have permission to do that.', extensions: { code: 'FORBIDDEN', class: 'public' } };
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -65,6 +70,9 @@ function appBackend(query: string, variables: Record<string, unknown>): GraphQLA
   }
   const input = variables.input as Record<string, Record<string, unknown> & { id?: string }>;
   if (/updateDeal\(/.test(query) && (variables.input as { id?: string }).id === UNANSWERED_DEAL) return { status: 503, errors: [{ message: 'Service Unavailable' }] };
+  if (/createDataRoom\(/.test(query) && (variables.input as { dataRoom: { name?: string } }).dataRoom.name === UNANSWERED_ROOM) return { status: 503, errors: [{ message: 'Service Unavailable' }] };
+  if (/updateDeal\(/.test(query) && (variables.input as { id?: string }).id === REFUSED_DEAL) return { data: null, errors: [FORBIDDEN] };
+  if (/createDataRoom\(/.test(query) && (variables.input as { dataRoom: { name?: string } }).dataRoom.name === REFUSED_ROOM) return { data: null, errors: [FORBIDDEN] };
   if (/updateDeal\(/.test(query)) return { data: { updateDeal: { deal: { id: input.id, ...input.dealPatch } } } };
   if (/updateParcelByCode\(/.test(query)) return { data: { updateParcelByCode: { parcel: { code: input.code, ...input.parcelPatch } } } };
   if (/createDataRoom\(/.test(query)) return { data: { createDataRoom: { dataRoom: { id: ROOM, ...input.dataRoom } } } };
@@ -98,8 +106,18 @@ const writes = () => backend.requests.filter((request) => /^mutation/.test(reque
 const update = (records: Record<string, unknown>[]) => updateRecordsTool.execute({ table_name: 'deals', records }, { cwd });
 
 describe('update_records', () => {
-  it('gives the read of the rows it tried to change as its step when the answer to the change is lost', async () => {
+  it('keeps a row whose answer was lost apart from a refused one, says it may have been updated, and reads that row before any retry', async () => {
+    const result = await update([{ id: DEAL, stage: 'closed' }, { id: REFUSED_DEAL, stage: 'closed' }, { id: UNANSWERED_DEAL, stage: 'closed' }]);
+
+    expect(result.details).toMatchObject({ updatedCount: 1, failedRows: [{ index: 1 }], lostRows: [{ index: 2 }] });
+    expect(result.failure?.message).toMatch(/; 1 was not updated \(row 1: [^)]*\), and 1 got no answer, so it may have been updated \(row 2: [^)]*\)\.$/);
+    expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'deals', rows: [UNANSWERED_DEAL] })]);
+  });
+
+  it('says the update may have been applied, and gives the read of the rows it tried to change as its step, when the answer to the change is lost', async () => {
     const result = await update([{ id: UNANSWERED_DEAL, stage: 'closed' }]);
+
+    expect(result.failure?.message).toMatch(/^The update of "deals" may have been applied: /);
 
     expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'deals', rows: [UNANSWERED_DEAL] })]);
   });
@@ -170,6 +188,21 @@ describe('update_records', () => {
 
 describe('add_records', () => {
   const add = (records: Record<string, unknown>[]) => addRecordsTool.execute({ table_name: 'data_rooms', records }, { cwd });
+
+  it('keeps a row whose answer was lost apart from a refused one, says it may have been inserted, and reads the table before any retry', async () => {
+    const result = await add([{ name: 'Arcadia room' }, { name: REFUSED_ROOM }, { name: UNANSWERED_ROOM }]);
+
+    expect(result.details).toMatchObject({ createdCount: 1, failedRows: [{ index: 1 }], lostRows: [{ index: 2 }] });
+    expect(result.failure?.message).toMatch(/; 1 was not inserted \(row 1: [^)]*\), and 1 got no answer, so it may have been inserted \(row 2: [^)]*\)\.$/);
+    expect(result.failure?.hint).toMatch(/^Read back the rows in details\.lostRows before you try them again/);
+    expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'data_rooms' })]);
+  });
+
+  it('says the insert may have been applied, not that it failed, when the answer to it is lost', async () => {
+    const result = await add([{ name: UNANSWERED_ROOM }]);
+
+    expect(result.failure?.message).toMatch(/^The insert into "data_rooms" may have been applied: /);
+  });
 
   it('points a new row at a seeded row by its column name, and gives the new rows\' keys so a later call can name them', async () => {
     configureHost(host({ seededRows: async () => ({ deals: [DEAL] }) }));

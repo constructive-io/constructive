@@ -13,13 +13,14 @@ import {
   failureFromError,
   failureFromErrors,
   failureText,
+  listRowsCall,
   NO_NEW_ROW,
   noRowCreated,
   noRowsChanged,
   type Result,
   suggest,
 } from '../failure';
-import { answerText, classifyBackendErrors, type GraphQLError, statusAdapter, thrownText } from '../graphql-http';
+import { answerText, answerWords, classifyBackendErrors, type GraphQLError, lostChange, statusAdapter, thrownText } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
 import { cleanTable, findMetaTable, META_QUERY, type MetaResponse, type RawField, type RawMetaTable } from './meta';
@@ -41,6 +42,8 @@ export type RecordsDetails = {
   code?: 'database-unavailable';
   /** The rows that were not written: their place in `records` and what the backend said. */
   failedRows?: { index: number; message: string }[];
+  /** The rows whose answer was lost, so their change may have been applied: their place in `records` and what came back. */
+  lostRows?: { index: number; message: string }[];
 };
 
 type Verb = 'insert' | 'update';
@@ -51,6 +54,7 @@ const WORDS = {
     what: 'new',
     into: 'into',
     action: 'Failed to insert into',
+    change: 'the insert into',
     count: 'createdCount',
     noRow: NO_NEW_ROW,
     // A row the backend answers without was refused by, or is hidden by, the read rule.
@@ -65,6 +69,7 @@ const WORDS = {
     what: 'changed',
     into: 'in',
     action: 'Failed to update',
+    change: 'the update of',
     count: 'updatedCount',
     noRow: 'The backend answered without the row, so it does not exist, or this account may not change or read it.',
     noRows: (action: string, tableName: string) => noRowsChanged(action, explainAccessCall(tableName)),
@@ -280,6 +285,7 @@ export async function writeRecords(
   const rows: Record<string, unknown>[] = [];
   const errors: GraphQLError[] = [];
   const failedRows: { index: number; message: string }[] = [];
+  const lostRows: { index: number; message: string }[] = [];
   let suspended = false;
   for (const [index, input] of inputs.entries()) {
     let rowErrors: GraphQLError[];
@@ -301,7 +307,8 @@ export async function writeRecords(
       rowErrors = [{ message: thrownText(err), extensions: { code: 'NETWORK' } }];
     }
     errors.push(...rowErrors);
-    failedRows.push({ index, message: answerText(rowErrors) });
+    if (lostChange(rowErrors)) lostRows.push({ index, message: answerWords(rowErrors) });
+    else failedRows.push({ index, message: answerText(rowErrors) });
   }
 
   const done = words.done.toLowerCase();
@@ -313,22 +320,31 @@ export async function writeRecords(
     asOf: new Date().toISOString(),
   };
   const failed = (failure: ToolFailure) =>
-    recordsFailed(failure, { ...(rows.length > 0 ? details : {}), ...(failedRows.length > 0 ? { failedRows } : {}) });
+    recordsFailed(failure, { ...(rows.length > 0 ? details : {}), ...(failedRows.length > 0 ? { failedRows } : {}), ...(lostRows.length > 0 ? { lostRows } : {}) });
   if (suspended) {
     const message = rows.length > 0 ? `${UNAVAILABLE} ${plural(rows.length, 'row')} ${rows.length === 1 ? 'was' : 'were'} ${done} before it stopped.` : `${UNAVAILABLE} No rows were ${done}.`;
     return failed({ code: 'database-unavailable', message });
   }
   const key = primaryKeyOf(rawTable)?.name;
+  const lost = { table: tableName, keys: keyValues(lostRows.map(({ index }) => inputs[index]), key) };
   if (rows.length === 0) {
     const action = `${words.action} "${tableName}"`;
-    return failed(errors.length ? failureFromErrors(errors, action, { rows: { table: tableName, keys: keyValues(inputs, key) } }) : words.noRows(action, tableName));
+    return failed(errors.length ? failureFromErrors(errors, action, { rows: lost, change: `${words.change} "${tableName}"` }) : words.noRows(action, tableName));
   }
-  if (failedRows.length > 0) {
-    const [first] = failedRows;
+  if (failedRows.length > 0 || lostRows.length > 0) {
+    const parts = [
+      ...(failedRows.length ? [`${failedRows.length} ${failedRows.length === 1 ? 'was' : 'were'} not ${done} (row ${failedRows[0].index}: ${failedRows[0].message})`] : []),
+      ...(lostRows.length ? [`${lostRows.length} got no answer, so ${lostRows.length === 1 ? 'it' : 'they'} may have been ${done} (row ${lostRows[0].index}: ${lostRows[0].message})`] : []),
+    ];
+    const hints = [
+      ...(lostRows.length ? ['Read back the rows in details.lostRows before you try them again: the change may be there already.'] : []),
+      ...(failedRows.length ? [`Fix the rows listed in details.failedRows, then try again with only those rows: the ${done} rows stay.`] : []),
+    ];
     return failed({
       code: 'partial',
-      message: `${words.done} ${rows.length} of ${inputs.length} rows ${words.into} ${tableName}; ${failedRows.length} were not ${done} (row ${first.index}: ${first.message}).`,
-      hint: `Fix the rows listed in details.failedRows, then call again with only those rows: the ${done} rows stay.`,
+      message: `${words.done} ${rows.length} of ${inputs.length} rows ${words.into} ${tableName}; ${parts.join(', and ')}.`,
+      hint: hints.join(' '),
+      ...(lostRows.length ? { calls: [listRowsCall(lost)] } : {}),
     });
   }
 

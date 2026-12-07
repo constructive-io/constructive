@@ -276,6 +276,12 @@ describe('explain_access', () => {
     expect(result.content[0]).toMatchObject({ text: expect.stringContaining(`rule (select, insert, update, delete): ${explainPolicy('AuthzEntityMembership', TEAM_DATA)}`) });
   });
 
+  it('ends its text with how the person tests the rules, which these tools cannot do for lack of app users', async () => {
+    const result = await run('explain_access', { table_name: 'posts' });
+
+    expect((result.content[0] as { text: string }).text.split('\n').at(-1)).toMatch(/person .* two app users.*these tools cannot create an app user/);
+  });
+
   it('gives beside each rule the risks of its types, a composite\'s own and its parts\', and says each risk once in the text', async () => {
     stored.rules = [
       ...PRIVATE,

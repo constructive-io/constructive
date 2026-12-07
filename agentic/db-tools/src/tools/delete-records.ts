@@ -144,15 +144,17 @@ async function deleteRows({ adapter, tables }: AppReady, planned: readonly Plann
     return failed({ code: 'database-unavailable', message: `${UNAVAILABLE} ${before}` });
   }
   if (failedCount > 0 && deletedCount === 0) {
-    const action = `Failed to delete rows from ${listed(results.map((result) => result.tableName))}`;
+    const tables = listed(results.map((result) => result.tableName));
+    const action = `Failed to delete rows from ${tables}`;
     const [first] = results;
-    return failed(errors.length ? failureFromErrors(errors, action, { rows: { table: first.tableName, keys: first.failed.map((row) => row.key) } }) : noRowsChanged(action, DESCRIBE_SCHEMA));
+    const meaning = { rows: { table: first.tableName, keys: first.failed.map((row) => row.key) }, change: `the delete from ${tables}` };
+    return failed(errors.length ? failureFromErrors(errors, action, meaning) : noRowsChanged(action, DESCRIBE_SCHEMA));
   }
   if (failedCount > 0) {
     return failed({
       code: 'partial',
       message,
-      hint: 'Fix what the backend said about the rows in details.tables, then call again with only those rows: the deleted rows are gone.',
+      hint: 'Fix what the backend said about the rows in details.tables, then try again with only those rows: the deleted rows are gone.',
     });
   }
   return {

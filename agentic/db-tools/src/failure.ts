@@ -1,7 +1,7 @@
 import { failureText, type HarnessToolResult, listed, nearestName, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
 
 import { BlueprintBuildError, BuildNotQueuedError } from './blueprint-construction';
-import { answerText, type GraphQLError, isSignedOutCode, lostChange, NoAnswerError, retryAfterOf, statusOf, thrownText, transportFailure, unansweredError } from './graphql-http';
+import { answerText, answerWords, type GraphQLError, isSignedOutCode, lostChange, NoAnswerError, retryAfterOf, statusOf, thrownText, transportFailure, unansweredError } from './graphql-http';
 
 export { failureText };
 
@@ -78,7 +78,7 @@ export function noRowCreated(action: string, check?: ToolCallSuggestion): ToolFa
   return {
     code: 'no-rows-changed',
     message: `${action}: ${NO_NEW_ROW.charAt(0).toLowerCase()}${NO_NEW_ROW.slice(1)}`,
-    ...(check ? { hint: 'Check whether it exists before you call again.', calls: [check] } : {}),
+    ...(check ? { hint: 'Check whether it exists before you try again.', calls: [check] } : {}),
   };
 }
 
@@ -115,7 +115,9 @@ export const MISSING_OWNER: ToolFailure = {
  * not decide. `notNull` is what a refused NOT NULL means for a call that adds
  * required columns to a table that may have rows. `policyTypes` are the policy
  * types a call that builds access rules sends, for the calls that show their
- * parameters when a rule is refused.
+ * parameters when a rule is refused. `change` names the change the call made
+ * ('the insert into "posts"'), for a message that says it may have been
+ * applied when its answer was lost, in place of the action's "failed".
  */
 export type FailureMeaning = {
   taken?: string;
@@ -123,13 +125,14 @@ export type FailureMeaning = {
   rows?: { table: string; keys?: Array<string | number> };
   notNull?: { message: string; hint: string; calls: ToolCallSuggestion[] };
   policyTypes?: readonly string[];
+  change?: string;
 };
 
 /** The read of a table's rules, for a refusal on its rows. */
 export const explainAccessCall = (table: string): ToolCallSuggestion => suggest('explain_access', { table_name: table }, 'See the rules of the table');
 
-const listRowsCall = ({ table, keys }: { table: string; keys?: Array<string | number> }): ToolCallSuggestion =>
-  suggest('list_records', { table_name: table, ...(keys?.length ? { rows: keys } : {}) }, 'See whether the change is there before you call it again');
+export const listRowsCall = ({ table, keys }: { table: string; keys?: Array<string | number> }): ToolCallSuggestion =>
+  suggest('list_records', { table_name: table, ...(keys?.length ? { rows: keys } : {}) }, 'See whether the change is there before you try it again');
 
 /** The next step of a refusal on the rows of an app table, in words. */
 export const ROWS_REFUSED_HINT = "The table's rules or grants refuse this person: read the rules of the table to see who they let in.";
@@ -311,7 +314,7 @@ function rateLimited(seconds: number | undefined): Why {
   return {
     code: 'rate-limited',
     message: `the backend is limiting how many requests it takes${seconds === undefined ? '' : `, and asks to wait ${seconds} seconds`}.`,
-    hint: seconds === undefined ? 'Wait a moment, then call again.' : `Wait ${seconds} seconds, then call again.`,
+    hint: seconds === undefined ? 'Wait a moment, then try again.' : `Wait ${seconds} seconds, then try again.`,
     retryable: true,
   };
 }
@@ -419,7 +422,10 @@ export function failureFromErrors(
     : why.code === 'permission-denied' || why.code === 'no-rows-changed'
       ? { calls: [explainAccessCall(meaning.rows.table)] }
       : lostChange(list) ? { calls: [listRowsCall(meaning.rows)] } : {};
-  return { ...why, message: `${action}: ${message ?? `${answerText(list)}.`}`, ...(errorId ? { errorId } : {}), ...calls };
+  const text = meaning.change && lostChange(list)
+    ? `${meaning.change.charAt(0).toUpperCase()}${meaning.change.slice(1)} may have been applied: ${answerWords(list)}.`
+    : `${action}: ${message ?? `${answerText(list)}.`}`;
+  return { ...why, message: text, ...(errorId ? { errorId } : {}), ...calls };
 }
 
 /**
@@ -438,7 +444,7 @@ export function failureFromError(err: unknown, action: string, meaning: FailureM
       code: 'failed',
       message: `${action}: ${detail}`,
       hint:
-        'The backend queued the build, so check the tables that exist before you call again: another call queues the same tables a second time. ' +
+        'The backend queued the build, so check the tables that exist before you try again: another try queues the same tables a second time. ' +
         'If the message gives no reason, give the construction id to the backend operator.',
       calls: [DESCRIBE_SCHEMA],
     };

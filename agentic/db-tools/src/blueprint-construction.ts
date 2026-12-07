@@ -27,7 +27,7 @@ export const CONSTRUCTION_POLL_MS = 2_000;
 export const MAX_CONSECUTIVE_READ_FAILURES = 3;
 
 const MAY_STILL_FINISH =
-  'The build may still finish on the backend: read the schema before you call again.';
+  'The build may still finish on the backend: read the schema before you try again.';
 
 /** Table name → id, for the tables a construction created. */
 export type ConstructionTableMap = Record<string, string>;
