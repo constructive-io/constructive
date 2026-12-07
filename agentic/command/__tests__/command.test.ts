@@ -494,6 +494,16 @@ describe('flags and values', () => {
     expect(result.json().error.code).toBe('unexpected-argument');
   });
 
+  it('says a list flag takes one value each time when a word after its value is one too many', async () => {
+    const { error, meta } = (await exec(cli, ['table', 'add', 't', '--tags', 'a', 'b', 'c'])).json();
+    expect(error).toMatchObject({ code: 'unexpected-argument', message: '"demo table add" takes 1 argument (table_name), so argument 2 is one too many.', details: { argument: 2, flag: '--tags' } });
+    expect(error.hint).toBe('--tags takes one value each time, so the words after its value were read as arguments. Give each value its own --tags.');
+    expect(meta.next[0].argv).toEqual(['demo', 'table', 'add', 't', '--tags', 'a', '--tags', 'b', '--tags', 'c', '--json']);
+    const plain = (await exec(cli, ['table', 'add', 't', '--kind', 'audit', 'extra'])).json();
+    expect(plain.error.hint).toBe('Pass other values as flags. Run "demo table add --help" to list them.');
+    expect(plain.meta.next[0].argv).toEqual(['demo', 'table', 'add', '--help']);
+  });
+
   it('gives every argument left to a last positional that is a list', async () => {
     const result = await exec(cli, ['shape', 'users', '3', 'a', 'b', 'c']);
     expect(result.code).toBe(0);

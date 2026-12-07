@@ -1009,6 +1009,7 @@ export function createCli(definition: CliConfig): Cli {
         input: layer.input,
         cwd,
         scope,
+        line,
         readStdin: () => readAll(stdin())
       });
       if (!schema) return values;

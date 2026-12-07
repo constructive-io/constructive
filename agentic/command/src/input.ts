@@ -807,6 +807,7 @@ export interface InputRequest {
   cwd: string;
   /** What the input is for: its usage text, its command path, and the run's step builder. */
   scope: Scope;
+  line: CommandLine;
   readStdin(): Promise<string>;
 }
 
@@ -878,9 +879,18 @@ export async function readInput(request: InputRequest): Promise<{ values: Record
   if (extraAt !== -1) {
     const takes = names.length === 0 ? 'no arguments' : `${names.length} argument${names.length === 1 ? '' : 's'} (${names.join(', ')})`;
     const { usage, path, step } = request.scope;
+    const message = `"${usage}" takes ${takes}, so argument ${extraAt + 1} is one too many.`;
+    const repeated = request.line.repeated(positionals.slice(extraAt), 'Run it with the flag before each value');
+    if (repeated) {
+      throw usageError('unexpected-argument', message, {
+        hint: `${repeated.flag} takes one value each time, so the words after its value were read as arguments. Give each value its own ${repeated.flag}.`,
+        next: [repeated.step],
+        details: { argument: extraAt + 1, flag: repeated.flag }
+      });
+    }
     const { afterSwitch } = positionals[extraAt];
     const switchHint = afterSwitch ? `--${afterSwitch.flag} takes a value only inline, as --${afterSwitch.flag}=false, so the word after it is read as an argument. ` : '';
-    throw usageError('unexpected-argument', `"${usage}" takes ${takes}, so argument ${extraAt + 1} is one too many.`, {
+    throw usageError('unexpected-argument', message, {
       hint: `${switchHint}Pass other values as flags. Run "${usage} --help" to list them.`,
       next: [step([...path, '--help'], 'List the arguments and flags')],
       details: { argument: extraAt + 1, ...(afterSwitch ? { flag: `--${afterSwitch.flag}` } : {}) }
@@ -993,6 +1003,11 @@ export interface CommandLine {
   moved(tokens: Token[], why: string): NextStep;
   /** The words of the flags `keep` picks, as typed, in argv order. */
   typed(keep: (def: FlagDef) => boolean): string[];
+  /**
+   * When the first of these positionals was typed right after the value of a list flag: that flag as typed, and the
+   * command line with it typed again before that word and each positional typed right after it.
+   */
+  repeated(positionals: Token[], why: string): { flag: string; step: NextStep } | undefined;
 }
 
 /**
@@ -1034,6 +1049,18 @@ export function commandLine(
       return nextStep(cliName, out.map(({ word }) => word), why);
     },
     typed: (keep) => flagWords.filter(({ def }) => keep(def)).flatMap(({ at }) => at.map((index) => words[index])),
+    repeated(positionals, why) {
+      const start = argvIndex(positionals[0].index);
+      const list = flagWords.find(({ def, at }) => def.kind.kind === 'list' && at[at.length - 1] === start - 1);
+      if (!list) return undefined;
+      const flag = words[list.at[0]].split('=')[0];
+      const run = new Set<number>();
+      for (const token of positionals) {
+        if (argvIndex(token.index) !== start + run.size) break;
+        run.add(start + run.size);
+      }
+      return { flag, step: nextStep(cliName, words.flatMap((word, index) => (run.has(index) ? [flag, word] : [word])), why) };
+    },
     followUp(flags, { why, drop = [], command: newPath }) {
       const dropped = new Set(drop.map((spelling) => {
         const named = flagNamed(spelling.replace(/^--/, ''), table);
