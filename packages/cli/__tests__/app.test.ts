@@ -13,7 +13,7 @@ import { storeSignedIn } from '../test-utils/sessions';
 
 type Seen = { host: string; bearer?: string; query: string };
 
-const NOTES = [{ id: 'n1', body: 'Buy milk' }, { id: 'n2', body: 'Call back' }];
+const NOTES = [{ id: 'n1', body: 'Buy milk', done: false }, { id: 'n2', body: 'Call back', done: true }];
 // How many notes the app API counts, when it counts more than NOTES holds.
 let noteCount: number | undefined;
 
@@ -64,7 +64,7 @@ beforeEach(async () => {
           tableName: 'notes',
           query: { all: 'notes', one: 'note', create: 'createNote', update: 'updateNote', delete: 'deleteNote' },
           inflection: { tableType: 'Note' },
-          fields: [field('id', { isPrimaryKey: true }), field('body')]
+          fields: [field('id', { isPrimaryKey: true }), field('body'), field('done', { type: { gqlType: 'Boolean', isArray: false } })]
         };
         return res.end(JSON.stringify({ data: { _meta: { tables: [notes] } } }));
       }
@@ -125,7 +125,7 @@ const addContext = () =>
   run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]).then(() => run(['context', 'use', 'dev']));
 
 describe('the app of this directory', () => {
-  it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user, until app logout", async () => {
+  it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user; after app logout a document goes with no sign-in, and one the app refuses answers as records list does", async () => {
     await addContext();
 
     const login = await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
@@ -133,6 +133,7 @@ describe('the app of this directory', () => {
     expect(login.json.data).toMatchObject({ database: { name: 'shop' }, account: { userId: 'buyer-1', email: 'buyer@example.com' } });
     expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', bearer: undefined });
     expect(login.out).not.toContain('app-token');
+    expect(login.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3))).toEqual([['records', 'add'], ['records', 'list']]);
 
     const read = await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
     expect(read.code).toBe(0);
@@ -141,8 +142,17 @@ describe('the app of this directory', () => {
     expect((await run(['app', 'logout'])).json.data).toMatchObject({ signedOut: true });
     expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', bearer: 'app-token' });
     const signedOut = await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
+    expect(signedOut.code).toBe(0);
     expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost', bearer: undefined });
     expect(signedOut.json.meta.warnings).toEqual([expect.stringMatching(/No one is signed in to the app shop/)]);
+
+    storeSignedIn(openStore(stash));
+    const refused = await run(['api', 'query', '{ note(id: "n1") { id } }', '--plane', 'app']);
+    const records = await run(['records', 'list', 'notes']);
+    expect(refused.code).toBe(4);
+    expect(refused.json.error).toMatchObject({ code: 'app-signed-out', hint: records.json.error.hint, userActionRequired: true });
+    expect(refused.json.meta.next).toEqual(records.json.meta.next);
+    expect(JSON.stringify(refused.json)).not.toMatch(/the user signed in to the app/);
   });
 
   it('names in status the app user signed in to the app of this directory, with the app logout step, until app logout', async () => {
@@ -243,14 +253,14 @@ describe('records list', () => {
     return run(['records', 'list', 'notes', ...argv]);
   };
 
-  it('gives the rows the app user reads as its data, one tab-separated line per row in a pipe, and --fields picks columns of each row', async () => {
+  it('gives the rows the app user reads as its data, in text a header of the column names over one tab-separated line per row, and --fields picks columns of each row', async () => {
     const { code, json } = await list([]);
     expect(code).toBe(0);
     expect(json.data).toEqual(NOTES);
     expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost', bearer: 'app-token' });
 
-    expect((await run(['records', 'list', 'notes', '--format', 'text'])).out).toBe('n1\tBuy milk\nn2\tCall back\n');
-    expect((await run(['records', 'list', 'notes', '--fields', 'body', '--format', 'text'])).out).toBe('Buy milk\nCall back\n');
+    expect((await run(['records', 'list', 'notes', '--format', 'text'])).out).toBe('id\tbody\tdone\nn1\tBuy milk\tfalse\nn2\tCall back\ttrue\n');
+    expect((await run(['records', 'list', 'notes', '--fields', 'body', '--format', 'text'])).out).toBe('body\nBuy milk\nCall back\n');
   });
 
   it('warns when the limit left rows out, with the step that reads them all', async () => {

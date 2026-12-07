@@ -8,7 +8,7 @@ import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
-import { activeAccount, type ActiveBackend, activeBackend, CLI_NAME, controlPlane, planAccount, type Session, signedOutError } from '../../session';
+import { activeAccount, type ActiveBackend, activeBackend, APP_SIGN_IN_HINT, CLI_NAME, controlPlane, planAccount, type Session, signedOutError } from '../../session';
 import { boundApp } from '../app';
 
 export const PLANES = ['api', 'auth', 'modules', 'agent', 'compute', 'app'] as const;
@@ -120,8 +120,14 @@ export async function send(target: Target, body: Request, action: string, next: 
     }
     throw documentError(`${action} failed: ${answerText(response.errors)}.`, FIX_DOCUMENT, details);
   }
-  const failure = failureFromErrors(response.errors, action);
+  const failure = signInToApp(failureFromErrors(response.errors, action), target, action);
   throw failureError(failure, details, await next(failure));
+}
+
+/** A refusal by the app of a request that carried no app sign-in: the fix is to sign in to the app, not its rules. */
+function signInToApp(failure: ToolFailure, target: Target, action: string): ToolFailure {
+  if (failure.code !== 'permission-denied' || target.plane !== 'app' || target.credential.kind !== 'none') return failure;
+  return { code: 'app-signed-out', message: `${action}: the app refused it, and no one is signed in to the app of this directory.`, hint: APP_SIGN_IN_HINT };
 }
 
 async function readAll(stream: NodeJS.ReadableStream): Promise<string> {

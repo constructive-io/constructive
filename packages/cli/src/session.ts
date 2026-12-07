@@ -74,7 +74,7 @@ export function changeExamples(words: string, options: { plan?: string; secret?:
 const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
 /** The step that signs in to the app of the bound database, which the record commands act as. */
-const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app.`;
+export const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;

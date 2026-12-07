@@ -110,7 +110,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
       text: `Signed in to the app ${app.database.name} as ${signedIn.email}.${data.expiresAt ? ` The sign-in ends ${data.expiresAt}.` : ''}`,
       next: [
         ctx.next(['records', 'add', { placeholder: 'table' }, '--records', { placeholder: 'json' }], 'Add rows as this user', AS_PERSON),
-        ctx.next(['api', 'query', { placeholder: 'query' }, '--plane', 'app'], 'Read rows as this user', AS_PERSON)
+        ctx.next(['records', 'list', { placeholder: 'table' }], 'Read rows as this user', AS_PERSON)
       ]
     };
   }

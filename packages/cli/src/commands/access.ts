@@ -14,7 +14,7 @@ import {
 import { alignColumns as columns, findingLine } from '@agentic-kit/harness';
 import { z } from 'zod';
 
-import { AS_PERSON, changeExamples, CLI_NAME } from '../session';
+import { changeExamples, CLI_NAME } from '../session';
 
 type PolicyTypeDetails = Awaited<ReturnType<typeof describePolicyTypeTool.execute>>['details'];
 
@@ -112,14 +112,6 @@ const FINDING_FIXES: Record<string, FindingFix> = {
 /** The findings a change brings, as warnings: a run approved with --yes shows no plan, where they first appear. */
 export const findingWarnings = (findings: readonly TableFinding[]): string[] =>
   findings.map((finding) => `${finding.table}: ${findingLine(finding)}`);
-
-/** How a person tests the rules for real, since the access commands say what a rule checks and never who passes it. */
-const tryAsAppUsers = (ctx: CommandContext): NextStep =>
-  ctx.next(
-    ['app', 'login', '--email', { placeholder: 'email' }],
-    'To test the rules for real, sign in as two app users in turn and try the table as each: records add to write, records list to read',
-    AS_PERSON
-  );
 
 /** The commands that fix the findings of the tables, each command once. */
 export function explainNext(details: { tables: ExplainedTable[] }, ctx: CommandContext): NextStep[] {
@@ -222,7 +214,7 @@ export const accessEntries = [
     ],
     notes: ['It says what each stored rule checks, not who passes it: a finding fires when the structure may let in more people than meant, or lock out people who should pass.'],
     empty: (details) => details.tables.length === 0,
-    next: (details, _params, ctx) => [...explainNext(details, ctx), tryAsAppUsers(ctx)]
+    next: (details, _params, ctx) => explainNext(details, ctx)
   }),
   toolCommand(setAccessTool, {
     name: 'access set',
@@ -233,7 +225,7 @@ export const accessEntries = [
     toInput: rulesInput,
     examples: changeExamples(`access set tasks --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, { plan: 'See the rules now and after, in words; nothing changes' }),
     notes: [RULE_TYPES_NOTE],
-    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), tryAsAppUsers(ctx)]
+    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now')]
   }),
   toolCommand(addPoliciesTool, {
     name: 'access add',
@@ -247,6 +239,6 @@ export const accessEntries = [
       plan: 'See the plan that also lets every member of the app read the rows'
     }),
     warnings: ({ findings }) => findingWarnings(findings),
-    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), tryAsAppUsers(ctx)]
+    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now')]
   })
 ];

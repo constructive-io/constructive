@@ -159,14 +159,10 @@ describe('the next steps of access explain', () => {
 describe('how a person tests the rules for real', () => {
   type NextOf = (details: unknown, params: Record<string, unknown>, ctx: CommandContext) => NextStep[];
 
-  it.each(['access explain', 'access set', 'access add'])('%s ends with the sign-in of an app user, and says to try the table as two of them', async (name) => {
+  it.each(['access explain', 'access set', 'access add'])('%s gives no step to sign in as an app user, which only the person has', async (name) => {
     const { ctx: real } = await commandContext([], { env, cwd: stash });
     const entry = accessEntries.find((candidate) => candidate.options.name === name);
     const steps = (entry.options.next as NextOf)({ tables: [] }, { table_name: 'notes' }, real);
-    const last = steps[steps.length - 1];
-    expect(last.argv.slice(1)).toEqual(['app', 'login', '--email', '<email>']);
-    expect(last.why).toMatch(/two app users/);
-    expect(last.why).toMatch(/records add/);
-    expect((await run(['app', 'login', '--help'])).code).toBe(0);
+    expect(steps.map((step) => step.argv.slice(1, 3))).not.toContainEqual(['app', 'login']);
   });
 });
