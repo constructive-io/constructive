@@ -2942,10 +2942,6 @@ importers:
     publishDirectory: dist
 
   packages/node-type-registry:
-    dependencies:
-      blocks-schema:
-        specifier: ^0.5.4
-        version: 0.5.5
     devDependencies:
       '@babel/generator':
         specifier: ^7.29.0
@@ -2956,6 +2952,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      blocks-schema:
+        specifier: ^0.5.4
+        version: 0.5.5
       makage:
         specifier: ^0.8.0
         version: 0.8.0

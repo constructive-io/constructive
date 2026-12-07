@@ -32,13 +32,19 @@
     "generate:reference": "ts-node src/codegen/generate-reference.ts",
     "sync:registry": "node scripts/sync-registry.mjs"
   },
-  "dependencies": {
+  "peerDependencies": {
     "blocks-schema": "^0.5.4"
+  },
+  "peerDependenciesMeta": {
+    "blocks-schema": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@babel/generator": "^7.29.0",
     "@babel/types": "^7.29.0",
     "ajv": "^8.20.0",
+    "blocks-schema": "^0.5.4",
     "makage": "^0.8.0",
     "schema-typescript": "^0.14.4"
   },
