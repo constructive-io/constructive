@@ -270,7 +270,8 @@ export function readScalars(types: readonly JSONSchemaType[], word: string): unk
 
 /** A nullable scalar reads as the scalar; any schema with no usable type reads as JSON text or @path. */
 export function flagKind(schema: JSONSchema): FlagKind {
-  const scalar = scalarKind(schema) ?? nullableScalar(schema) ?? scalarsKind(schema);
+  // Before scalarKind: zod 4.6 writes a union of plain types as one type array, which scalarKind reads as its first type.
+  const scalar = scalarsKind(schema) ?? scalarKind(schema) ?? nullableScalar(schema);
   if (scalar) return scalar;
   const item = primaryType(schema) === 'array' && schema.items ? scalarKind(schema.items) ?? jsonItem(schema.items) : undefined;
   return item ? { kind: 'list', item } : { kind: 'json' };

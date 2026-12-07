@@ -2334,7 +2334,16 @@ describe('a boolean flag', () => {
   });
 });
 
-describe('a flag of several scalar types', () => {
+/** A union of plain types as zod 4.6 and later write it: one `type` array, where zod 4.4 writes anyOf branches. */
+function asTypeArray<T extends z.ZodUnion>(union: T): T {
+  union._zod.toJSONSchema = () => ({ type: union.options.map((option) => option._zod.def.type) });
+  return union;
+}
+
+describe.each([
+  ['anyOf branches', <T extends z.ZodUnion>(union: T): T => union],
+  ['a type array', asTypeArray]
+])('a flag of several scalar types, as %s', (_form, form) => {
   const defaults = createCli({
     name: 'demo',
     version: '1.0.0',
@@ -2342,7 +2351,7 @@ describe('a flag of several scalar types', () => {
       name: 'field add',
       summary: 'Add a field',
       effect: 'read',
-      input: z.object({ default_value: z.union([z.string(), z.number(), z.boolean()]).optional().describe('The default') }),
+      input: z.object({ default_value: form(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe('The default') }),
       run: (input, ctx) => {
         seen.push({ input, ctx });
         return { data: input, next: [ctx.nextFor('field add', input, 'Again')] };
@@ -2351,12 +2360,12 @@ describe('a flag of several scalar types', () => {
   });
 
   it.each([
-    ['0', 0], ['-1.5', -1.5], ['true', true], ['hello', 'hello'], ['"0"', '0'], ['[1]', '[1]'], ['', ''], ['null', 'null']
+    ['0', 0], ['-1.5', -1.5], ['true', true], ['hello', 'hello'], ['"0"', '0'], ['[1]', '[1]'], ['', ''], ['null', null]
   ])('reads %j as JSON of one of its types, or else as text', async (word, value) => {
     expect((await exec(defaults, ['field', 'add', `--default-value=${word}`])).json().data).toEqual({ default_value: value });
   });
 
-  it.each([[0], [true], ['hello'], ['0'], ['true'], ['-1'], [' 0'], ['"x"']])('writes %j in a step that reads back the same', async (value) => {
+  it.each([[0], [true], [null], ['hello'], ['0'], ['true'], ['-1'], [' 0'], ['"x"']])('writes %j in a step that reads back the same', async (value) => {
     const { meta } = (await exec(defaults, ['field', 'add', '--input', JSON.stringify({ default_value: value })])).json();
     expect((await exec(defaults, meta.next[0].argv.slice(1))).json().data).toEqual({ default_value: value });
   });
@@ -2364,7 +2373,7 @@ describe('a flag of several scalar types', () => {
   it('says in help how to give text that reads as JSON', async () => {
     const help = (await exec(defaults, ['field', 'add', '--help'], { raw: true })).stdout;
     expect(help).toContain('--default-value <text|number|boolean>');
-    expect(help).toContain('The default (JSON of a number or a boolean is that value, other words are text; give the text 0 as \'"0"\')');
+    expect(help).toContain('The default (JSON of a number, a boolean or null is that value, other words are text; give the text 0 as \'"0"\')');
   });
 });
 
