@@ -303,7 +303,7 @@ const agentList: ReadCommand<InputSchema, Array<AgentInfo | NotRecordedHere>> = 
     const { agents, unchecked } = checked;
     const unrecorded = checked.unrecorded.map((agent): NotRecordedHere => ({ ...agent, context: session.context ?? '', state: 'not-recorded-here' }));
     const rows = [
-      ...agents.map((info) => (info.state === 'unreadable' ? [info.name, info.state, '', ''] : [info.name, info.state, info.schemaChanges ? 'yes' : 'no', dayOf(info.keyExpiresAt)])),
+      ...agents.map((info) => (info.state === 'unreadable' ? [info.name, info.state, '', ''] : [info.name, info.state, String(info.schemaChanges), dayOf(info.keyExpiresAt)])),
       ...unrecorded.map((agent) => [agent.name, agent.state, '', ''])
     ];
     const problems = [

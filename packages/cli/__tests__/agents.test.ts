@@ -199,14 +199,15 @@ describe('an account with a second factor', () => {
 });
 
 describe('agent add, renew, list, grant, revoke and delete', () => {
-  it('agent list in a pipe gives one tab-separated row per agent, and an entry it cannot read as a warning on stderr', async () => {
+  it('agent list in a pipe gives its header line, then one tab-separated row per agent, and an entry it cannot read as a warning on stderr', async () => {
     await withPassword(['agent', 'add', 'helper']);
     fs.writeFileSync(agentFile('broken'), '{', { mode: 0o600 });
     const { code, out, err } = await run(['agent', 'list', '--format', 'text']);
     expect(code).toBe(0);
     expect(out.split('\n').slice(0, -1).map((row) => row.split('\t'))).toEqual([
+      ['NAME', 'STATE', 'SCHEMA CHANGES', 'KEY ENDS'],
       ['broken', 'unreadable', '', ''],
-      ['helper', 'ready', 'no', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)]
+      ['helper', 'ready', 'false', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)]
     ]);
     expect(err).toMatch(/^Warning: broken: /m);
   });

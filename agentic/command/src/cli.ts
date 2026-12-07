@@ -247,25 +247,27 @@ function unmatchedFields(unmatched: string[], command: string, data: unknown, ne
   };
 }
 
-/** A value as one cell: true is "yes", false and nothing are blank, and an object is its JSON. */
+/** A value as one cell: a boolean is true or false, nothing is blank, and an object is its JSON. */
 const cell = (value: unknown): string =>
-  value === null || value === undefined || value === false ? '' : value === true ? 'yes' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+  value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 /** A data key as words: `apiEndpoint` and `api_endpoint` are "api endpoint". */
 const keyWords = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
 
 /**
- * Rows as text: aligned under the header on a terminal; elsewhere one tab-separated line per row, with no header and
- * no padding, so `cut -f2` reads a column. A tab or a line break in a cell becomes a space.
+ * Rows as text under their header: aligned on a terminal; elsewhere tab-separated lines with no padding, the header
+ * first, so a reader of piped text knows the columns (a script reads --json). A tab or a line break in a cell becomes
+ * a space.
  */
 function tableText(header: string[], rows: string[][], terminal: boolean): string {
-  const cells = rows.map((row) => row.map((value) => value.replace(/[\t\r\n]+/g, ' ')));
-  return terminal ? alignColumns([header, ...cells]).join('\n') : cells.map((row) => row.join('\t')).join('\n');
+  const lines = [header, ...rows].map((row) => row.map((value) => value.replace(/[\t\r\n]+/g, ' ')));
+  return terminal ? alignColumns(lines).join('\n') : lines.map((row) => row.join('\t')).join('\n');
 }
 
+/** The data as a table. Piped, its header is the data keys as they are: the names --fields and --json use. */
 function renderTable(rows: Record<string, unknown>[], terminal: boolean): string {
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))];
-  return tableText(keys.map((key) => keyWords(key).toUpperCase()), rows.map((row) => keys.map((key) => cell(row[key]))), terminal);
+  return tableText(terminal ? keys.map((key) => keyWords(key).toUpperCase()) : keys, rows.map((row) => keys.map((key) => cell(row[key]))), terminal);
 }
 
 function renderData(data: unknown, terminal: boolean): string {

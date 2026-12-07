@@ -109,8 +109,8 @@ export interface CommandContext {
   stdout: Writable;
   stderr: Writable;
   /**
-   * Rows as the text of a read: aligned under `header` when stdout is a terminal; otherwise one tab-separated line per
-   * row, with no header and no padding.
+   * Rows as the text of a read: aligned under `header` when stdout is a terminal; otherwise tab-separated lines with
+   * no padding, `header` first, so a reader of piped text knows the columns.
    */
   table(header: string[], rows: string[][]): string;
   /** The environment given to `run()` (default: the process's). */

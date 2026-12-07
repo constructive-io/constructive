@@ -1167,7 +1167,7 @@ describe('a command that serves a protocol', () => {
     const text = await exec(cli, ['serve'], { tty: true });
     expect(text.code).toBe(0);
     expect(text.stdout).toBe('PROTOCOL\n');
-    expect(text.stderr).toContain('closed  yes\nWarning: closed\nNext:\n  demo status  # Check\n');
+    expect(text.stderr).toContain('closed  true\nWarning: closed\nNext:\n  demo status  # Check\n');
   });
 });
 
@@ -2426,9 +2426,15 @@ describe('a list on stdout', () => {
     expect((await exec(shelves([], () => 'No shelves yet.'), ['shelf', 'list'], { tty: true })).stdout).toBe('No shelves yet.\n');
   });
 
-  it('writes a table in a pipe as one tab-separated line per row, with no header and no padding', async () => {
-    expect((await exec(shelves(rows), ['shelf', 'list'], { raw: true })).stdout).toBe('oak\t3\npine tree\t12\n');
-    expect((await exec(shelves(rows, ownTable), ['shelf', 'list'], { raw: true })).stdout).toBe('*\toak\t3\n\tpine tree\t12\n');
+  it('writes a table in a pipe as its header line, the data keys as they are, then one tab-separated line per row, with no padding', async () => {
+    expect((await exec(shelves(rows), ['shelf', 'list'], { raw: true })).stdout).toBe('name\tsize\noak\t3\npine tree\t12\n');
+    expect((await exec(shelves(rows, ownTable), ['shelf', 'list'], { raw: true })).stdout).toBe('\tNAME\tSIZE\n*\toak\t3\n\tpine tree\t12\n');
+  });
+
+  it('prints a boolean cell as true or false and a null cell blank, on a terminal and in a pipe', async () => {
+    const flags: Array<Record<string, unknown>> = [{ name: 'oak', open: true, painted: false, note: null }];
+    expect((await exec(shelves(flags), ['shelf', 'list'], { raw: true })).stdout).toBe('name\topen\tpainted\tnote\noak\ttrue\tfalse\t\n');
+    expect((await exec(shelves(flags), ['shelf', 'list'], { tty: true })).stdout).toBe('NAME  OPEN  PAINTED  NOTE\noak   true  false\n');
   });
 
   it('aligns a table under its header on a terminal', async () => {

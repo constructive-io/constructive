@@ -512,7 +512,7 @@ describe('a tool read whose data is not its details', () => {
     expect(json.meta.warnings).toEqual(['Showing 2 of 3 rows.']);
     expect((await run(['thing', 'rows', '--fields', 'id'])).json().data).toEqual([{ id: '1' }, { id: '2' }]);
     const text = await run(['thing', 'rows', '--format', 'text']);
-    expect(text.stdout).toBe('1\ta\n2\tb\n');
+    expect(text.stdout).toBe('id\tbody\n1\ta\n2\tb\n');
     expect(text.stderr).toContain('Warning: Showing 2 of 3 rows.');
   });
 

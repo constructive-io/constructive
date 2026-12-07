@@ -952,18 +952,20 @@ describe('a context change without a terminal', () => {
     expect(err).toContain('Added context example.test');
   });
 
-  it('context list in a pipe gives one tab-separated row per context, with no header and no padding', async () => {
+  it('context list in a pipe gives its header line, then one tab-separated row per context, with no padding', async () => {
     await textRun(['context', 'add', 'https://api.example.test/graphql']);
     await textRun(['context', 'add', 'https://api.other.test/graphql']);
     const { code, out } = await textRun(['context', 'list']);
     expect(code).toBe(0);
-    expect(out.split('\n').slice(0, -1).map((row) => row.split('\t'))).toEqual(
+    const [header, ...rows] = out.split('\n').slice(0, -1).map((row) => row.split('\t'));
+    expect(header).toEqual(['', 'NAME', 'API ENDPOINT', '']);
+    expect(rows).toEqual(
       expect.arrayContaining([
         [expect.any(String), 'example.test', 'https://api.example.test/graphql', ''],
         [expect.any(String), 'other.test', 'https://api.other.test/graphql', '']
       ])
     );
-    expect(out.split('\n')).toHaveLength(3);
+    expect(rows).toHaveLength(2);
   });
 
   it.each([[['context', 'use', 'example.test']], [['context', 'remove', 'example.test']]])('%j puts the name of the context alone on stdout', async (argv) => {
@@ -1087,7 +1089,7 @@ describe('db list in a pipe', () => {
   const D1 = 'd0000000-0000-4000-8000-000000000001';
   const D2 = 'd0000000-0000-4000-8000-000000000002';
 
-  it('gives one tab-separated row per database, with no header, no padding and no line about the marks', async () => {
+  it('gives its header line, then one tab-separated row per database, with no padding and no line about the marks', async () => {
     const backend = await fakeBackend((query) =>
       query.includes('currentUser')
         ? { data: { currentUser: { id: 'u1' } } }
@@ -1098,7 +1100,7 @@ describe('db list in a pipe', () => {
       const stdout = sink();
       const code = await createConstructiveCli().run(['db', 'list'], { stdin: new PassThrough(), stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project });
       expect(code).toBe(0);
-      expect(stdout.text()).toBe(`*\tshop\t${D1}\t2026-12-01\tyou\n\tblog\t${D2}\t\tu2\n`);
+      expect(stdout.text()).toBe(`\tNAME\tID\tCREATED\tOWNER\n*\tshop\t${D1}\t2026-12-01\tyou\n\tblog\t${D2}\t\tu2\n`);
     } finally {
       await backend.close();
     }
