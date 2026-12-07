@@ -744,7 +744,8 @@ describe('the challenge page', () => {
         expect(turnstile.reset).not.toHaveBeenCalled();
         expect(turnstile.remove).not.toHaveBeenCalled();
 
-        jest.advanceTimersByTime(60_000);
+        // Short of the time limit of the checking line, which has a test of its own.
+        jest.advanceTimersByTime(29_000);
 
         expect(reloads()).toBe(0);
         expect(retry.hidden).toBe(true);
@@ -807,6 +808,93 @@ describe('the challenge page', () => {
       widgetOptions()['timeout-callback']?.();
 
       expect(status.hidden).toBe(true);
+    });
+
+    it('stops and shows Retry when the checking line stays for thirty seconds with no word from the widget', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, mount, notice, retry, status, reloads } = runScript(script);
+
+        jest.advanceTimersByTime(29_999);
+        expect(retry.hidden).toBe(true);
+        expect(status.hidden).toBe(false);
+
+        jest.advanceTimersByTime(1);
+        expect(retry.hidden).toBe(false);
+        expect(notice.hidden).toBe(false);
+        expect(status.hidden).toBe(true);
+        expect(mount.hidden).toBe(true);
+        expect(turnstile.reset).not.toHaveBeenCalled();
+        expect(reloads()).toBe(0);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('sets no time limit while the widget waits for a click', () => {
+      jest.useFakeTimers();
+      try {
+        const { retry, widgetOptions } = runScript(script);
+
+        jest.advanceTimersByTime(20_000);
+        widgetOptions()['before-interactive-callback']();
+        jest.advanceTimersByTime(120_000);
+
+        expect(retry.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('gives the checking line a full thirty seconds again each time it comes back', () => {
+      jest.useFakeTimers();
+      try {
+        const { retry, widgetOptions } = runScript(script);
+
+        jest.advanceTimersByTime(20_000);
+        widgetOptions()['before-interactive-callback']();
+        widgetOptions()['timeout-callback']?.();
+        jest.advanceTimersByTime(29_999);
+        expect(retry.hidden).toBe(true);
+
+        jest.advanceTimersByTime(1);
+        expect(retry.hidden).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('counts the time limit again after an automatic reset', () => {
+      jest.useFakeTimers();
+      try {
+        const { retry, widgetOptions } = runScript(script);
+
+        jest.advanceTimersByTime(20_000);
+        widgetOptions()['error-callback']('600010');
+        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(29_999);
+        expect(retry.hidden).toBe(true);
+
+        jest.advanceTimersByTime(1);
+        expect(retry.hidden).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('sets no time limit once the token is handed off', () => {
+      jest.useFakeTimers();
+      try {
+        const { notice, retry, widgetOptions } = runScript(script);
+
+        widgetOptions().callback(TOKEN);
+        jest.advanceTimersByTime(120_000);
+
+        expect(retry.hidden).toBe(true);
+        expect(notice.textContent).toBe(DONE_LINE);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('does not reset a widget it already removed when a retry succeeds before the pause ends', () => {
