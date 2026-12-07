@@ -31,6 +31,7 @@ const SCRIPT = `(() => {
   const LOAD_POLL_MS = 100;
   const RETRY_AFTER_ERROR_MS = 2000;
   const MAX_AUTO_RESETS = 3;
+  const CHECKING_LIMIT_MS = 30000;
   const RETRY_LINE = 'The check could not finish. Wait a moment, then try again.';
   const DONE_LINE = 'Check complete. You can close this window.';
 
@@ -48,6 +49,7 @@ const SCRIPT = `(() => {
   let handedOff = false;
   let autoResets = 0;
   let resetTimer = null;
+  let checkingTimer = null;
 
   const stopResetTimer = () => {
     if (resetTimer !== null) {
@@ -69,7 +71,14 @@ const SCRIPT = `(() => {
     done: ['captcha', 'notice']
   };
 
+  // A widget that never answers would leave the checking line turning for good,
+  // so the line has a time limit, and every other state stops it.
   const show = (state) => {
+    if (checkingTimer !== null) {
+      clearTimeout(checkingTimer);
+      checkingTimer = null;
+    }
+    if (state === 'checking') checkingTimer = setTimeout(fail, CHECKING_LIMIT_MS);
     for (const name of Object.keys(parts)) parts[name].hidden = !ON[state].includes(name);
   };
 
@@ -143,6 +152,7 @@ const SCRIPT = `(() => {
       fail();
       return;
     }
+    if (!handedOff && !parts.status.hidden) show('checking');
   };
 
   if (window.turnstile) {

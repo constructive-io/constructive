@@ -20,7 +20,7 @@ import { createAgenticRouter } from './agentic';
 import {
   createChallengePage,
   createChallengeScript,
-  createChallengeStylesheet,
+  createChallengeStylesheet
 } from './captcha/challenge-page';
 import { closeDebugDatabasePools } from './diagnostics/debug-db-snapshot';
 import type { DebugSamplerHandle } from './diagnostics/debug-sampler';
