@@ -2,6 +2,8 @@
 
 import type { ToolsHost } from '@agentic-kit/pi/host';
 
+import { PI_PROJECT_NETWORK, piProjectStore } from './project-context';
+
 export interface PiHostValues {
   userId: string;
   accessToken: string;
@@ -31,6 +33,8 @@ export function createPiToolsHost(values: PiHostValues): ToolsHost {
       ...(values.apiEndpoint ? { apiEndpoint: values.apiEndpoint } : {}),
       ...(values.modulesEndpoint ? { modulesEndpoint: values.modulesEndpoint } : {})
     }),
+    projectStore: () => piProjectStore,
+    endpointNetwork: () => PI_PROJECT_NETWORK,
     signInHint: 'This run was launched without a usable platform token.'
   };
 }

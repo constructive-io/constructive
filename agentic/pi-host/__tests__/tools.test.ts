@@ -4,7 +4,9 @@ import path from 'node:path';
 
 import type { AgentTool } from '@agentic-kit/agent';
 import type { ConfirmGate, GateHost } from '@agentic-kit/harness';
+import { configureHost, resolveProjectContext } from '@agentic-kit/pi';
 
+import { DATABASE_ID, projectAnswer, startFakeBackend } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { createPiToolsHost } from '../src/host';
 import {
   isInside,
@@ -111,13 +113,53 @@ describe('project context', () => {
     const dir = await materializeProjectContext({
       dir: path.join(root, 'context'),
       workTree: path.join(root, 'repo'),
-      databaseId: 'db-1',
+      databaseId: 'd0000000-0000-4000-8000-000000000001',
       databaseName: 'app'
     });
 
     const file = path.join(dir, '.constructive', 'project.json');
-    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ database: { id: 'db-1', name: 'app' } });
+    const written = JSON.parse(await readFile(file, 'utf8'));
+    expect(written).toEqual({ id: expect.any(String) });
+    expect(written).not.toHaveProperty('database');
+    expect(written).not.toHaveProperty('backend');
     expect((await stat(file)).mode & 0o777).toBe(0o600);
+
+    const piHost = createPiToolsHost({ userId: 'user-1', accessToken: 'token-1', apiEndpoint: 'https://api.example.test/graphql' });
+    const network = piHost.endpointNetwork?.();
+    expect(network).toBe('pi');
+    expect(piHost.projectStore?.().getProject(written.id)).toMatchObject({
+      id: written.id,
+      name: 'app',
+      apis: [{ network, app: 'd0000000-0000-4000-8000-000000000001' }]
+    });
+  });
+
+
+
+  it('resolves the materialized project through the pi host project store', async () => {
+    const backend = await startFakeBackend(({ query }) => projectAnswer(query, 'user-1') ?? { data: {} });
+    const root = await mkdtemp(path.join(tmpdir(), 'pi-host-resolve-'));
+    try {
+      const dir = await materializeProjectContext({
+        dir: path.join(root, 'context'),
+        workTree: path.join(root, 'repo'),
+        databaseId: DATABASE_ID,
+        databaseName: 'mydb'
+      });
+      configureHost(createPiToolsHost({
+        userId: 'user-1',
+        accessToken: 'token-1',
+        apiEndpoint: backend.endpoint(),
+        modulesEndpoint: backend.endpoint('modules.localhost')
+      }));
+
+      const resolved = await resolveProjectContext(dir);
+
+      expect(resolved.failure).toBeUndefined();
+      expect(resolved.context).toMatchObject({ databaseId: DATABASE_ID, databaseName: 'mydb', accountUserId: 'user-1' });
+    } finally {
+      await backend.close();
+    }
   });
 
   it('requires a database ID to write a project binding', async () => {
@@ -142,6 +184,8 @@ describe('pi tools host', () => {
     expect(piHost.backendConfig()).toEqual({ apiEndpoint: 'https://api.example.test/graphql' });
     expect(piHost.previewToken).toBeUndefined();
     expect(piHost.deliverSecret).toBeUndefined();
+    expect(piHost.projectStore?.().listProjects()).toEqual(expect.any(Array));
+    expect(piHost.endpointNetwork?.()).toBe('pi');
   });
 
   it('refuses to exist without a token', () => {
