@@ -5,7 +5,7 @@ import { join } from 'path';
 import { PassThrough, Writable } from 'stream';
 import { z } from 'zod';
 
-import { type CommandDefinition, createCli, toCliCommands, toolCallStep, toolCommand } from '../src';
+import { type CommandDefinition, createCli, toCliCommands, toolCallStep, toolCommand, toolFailureExit } from '../src';
 
 const cwd = mkdtempSync(join(tmpdir(), 'agentic-command-'));
 const calls: Array<{ tool: string; params: unknown; cwd: string }> = [];
@@ -18,10 +18,22 @@ const listTool = defineHarnessTool({
   effect: 'read',
   async execute(params, ctx) {
     calls.push({ tool: 'list_things', params, cwd: ctx.cwd });
-    return {
-      content: [{ type: 'text', text: '2 things.' }],
-      details: { things: ['a', 'b'], message: '2 things.' }
-    };
+    const things = params.prefix === 'z' ? [] : ['a', 'b'];
+    const message = things.length ? `${things.length} things.` : 'No things yet.';
+    return { content: [{ type: 'text', text: message }], details: { things, message } };
+  }
+});
+
+// Its details are an object for MCP hosts; the command's data is the rows alone.
+const rowsTool = defineHarnessTool({
+  name: 'list_rows',
+  label: 'List rows',
+  description: 'List the rows of a table.',
+  parameters: z.object({ prefix: z.string().optional() }),
+  effect: 'read',
+  async execute(params) {
+    const rows = params.prefix === 'z' ? [] : [{ id: '1', body: 'a' }, { id: '2', body: 'b' }];
+    return { content: [{ type: 'text', text: `${rows.length} rows.` }], details: { table: 'things', rows, total: 3 } };
   }
 });
 
@@ -130,7 +142,12 @@ const cli = createCli({
   name: 'demo',
   version: '1.0.0',
   commands: toCliCommands([
-    toolCommand(listTool, { name: 'thing list' }),
+    toolCommand(listTool, { name: 'thing list', empty: (details) => details.things.length === 0 }),
+    toolCommand(rowsTool, {
+      name: 'thing rows',
+      data: (details) => details.rows,
+      warnings: (details) => (details.total > details.rows.length ? [`Showing ${details.rows.length} of ${details.total} rows.`] : [])
+    }),
     toolCommand(deleteTool, { name: 'thing delete', positionals: ['thing_name'] }),
     toolCommand(createTool, {
       name: 'thing quick',
@@ -152,11 +169,12 @@ const cli = createCli({
   ], {
     gate,
     onUnrenderedCall: (call, reason) => unrendered.push({ tool: call.tool, reason }),
-    // What the CLI passes: the command a person runs for a failure code, built for this run.
-    failureNext: (failure, ctx) => {
-      if (failure.code === 'signed-out') return [ctx.next(['login'], 'Sign in')];
-      if (failure.code === 'not-bound') return [ctx.next(['db', 'create', 'my app'], 'Create a database for this directory')];
-      return [];
+    // What the CLI passes: the command a person runs for a failure code, built for this run, and where it goes.
+    failureNext: (failure, ctx, calls) => {
+      if (failure.code === 'signed-out') return [...calls, ctx.next(['login'], 'Sign in')];
+      if (failure.code === 'not-bound') return [...calls, ctx.next(['db', 'create', 'my app'], 'Create a database for this directory')];
+      if (failure.code === 'name-taken') return [ctx.next(['thing', 'use', 'posts'], 'Use the thing you hold'), ...calls];
+      return calls;
     }
   })
 });
@@ -193,7 +211,7 @@ async function run(given: string[], options: { tty?: boolean; answers?: Array<[s
     Object.assign(stdout.stream, { isTTY: true });
     Object.assign(stderr.stream, { isTTY: true });
   }
-  const code = await cli.run(argv, { stdin, stdout: stdout.stream, stderr: stderr.stream, env: {}, cwd });
+  const code = await cli.run(argv, { stdin, stdout: stdout.stream, stderr: stderr.stream, env: {}, cwd, exit: () => undefined });
   return { code, stdout: stdout.text(), stderr: stderr.text(), json: () => JSON.parse(stdout.text()) };
 }
 
@@ -224,6 +242,12 @@ describe('a read', () => {
     const result = await run(['thing', 'list', '--format', 'text']);
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('2 things.\n');
+  });
+
+  it('writes nothing on stdout in a pipe when the read found nothing, and its text on stderr', async () => {
+    const result = await run(['thing', 'list', '--prefix', 'z', '--format', 'text']);
+    expect(result).toMatchObject({ code: 0, stdout: '', stderr: 'No things yet.\n' });
+    expect((await run(['thing', 'list', '--prefix', 'z'])).json().data).toEqual({ things: [], message: 'No things yet.' });
   });
 });
 
@@ -481,14 +505,34 @@ describe('a tool bound to two commands', () => {
   });
 });
 
+describe('a tool read whose data is not its details', () => {
+  it('renders the rows as the table, picks fields of each row, and gives the warnings', async () => {
+    const json = (await run(['thing', 'rows'])).json();
+    expect(json.data).toEqual([{ id: '1', body: 'a' }, { id: '2', body: 'b' }]);
+    expect(json.meta.warnings).toEqual(['Showing 2 of 3 rows.']);
+    expect((await run(['thing', 'rows', '--fields', 'id'])).json().data).toEqual([{ id: '1' }, { id: '2' }]);
+    const text = await run(['thing', 'rows', '--format', 'text']);
+    expect(text.stdout).toBe('1\ta\n2\tb\n');
+    expect(text.stderr).toContain('Warning: Showing 2 of 3 rows.');
+  });
+
+  it('is an empty read when it has no rows', async () => {
+    const text = await run(['thing', 'rows', '--prefix', 'z', '--format', 'text']);
+    expect(text.code).toBe(0);
+    expect(text.stdout).toBe('');
+  });
+});
+
 describe('a tool failure', () => {
   it.each([
     ['signed-out', 4],
     ['app-signed-out', 4],
     ['step-up-required', 4],
+    ['no-backend', 4],
     ['invalid-input', 2],
     ['not-found', 1]
   ] as const)('%s exits %i with the tool details', async (code, exitCode) => {
+    expect(toolFailureExit(code)).toBe(exitCode);
     failure = { code, message: 'It failed.', hint: 'Retry.', retryable: true };
     const result = await run(['thing', 'connect']);
     expect(result.code).toBe(exitCode);
@@ -543,6 +587,16 @@ describe('a tool failure', () => {
     ]);
   });
 
+  it('puts the CLI\'s own step first when its failureNext leads with it', async () => {
+    failure = {
+      code: 'name-taken',
+      message: 'Taken.',
+      calls: [{ tool: 'create_thing', input: { size: 2 }, why: 'Take another name', choose: ['thing_name'] }]
+    };
+    const { meta } = (await run(['thing', 'connect'])).json();
+    expect(meta.next.map((step: { why: string }) => step.why)).toEqual(['Use the thing you hold', 'Take another name']);
+  });
+
   it('gives no step, and does not fail the command, for a call no command can render', async () => {
     unrendered.length = 0;
     failure = {
@@ -557,6 +611,60 @@ describe('a tool failure', () => {
     expect(result.json().error.code).toBe('failed');
     expect(result.json().meta.next ?? []).toEqual([]);
     expect(unrendered.map((entry) => entry.tool)).toEqual(['unbound_tool', 'create_thing']);
+  });
+});
+
+describe('a tool that fails after the run was interrupted', () => {
+  const stopping = (effect: 'read' | 'write') => defineHarnessTool({
+    name: `stop_${effect}`,
+    label: 'Stop',
+    description: 'Fail once the run is interrupted.',
+    parameters: z.object({}),
+    effect,
+    async execute() {
+      process.emit('SIGINT');
+      return {
+        content: [{ type: 'text', text: 'Stopped.' }],
+        details: { stopped: true },
+        failure: {
+          code: 'backend-unreachable',
+          message: 'The backend did not answer the request for the thing "posts" (the request was stopped), so it may have been made all the same.',
+          hint: 'Run it again with the same name.',
+          calls: [{ tool: 'create_thing', input: { thing_name: 'posts' }, why: 'Finish the thing' }]
+        }
+      };
+    }
+  });
+  const stopped = createCli({
+    name: 'demo',
+    version: '1.0.0',
+    commands: toCliCommands([
+      toolCommand(stopping('write'), { name: 'thing make' }),
+      toolCommand(stopping('read'), { name: 'thing look' }),
+      toolCommand(createTool, { name: 'thing create', positionals: ['thing_name'] })
+    ], { gate })
+  });
+  const runStopped = async (argv: string[]) => {
+    const stdout = capture();
+    const code = await stopped.run([...argv, '--json'], { stdin: new PassThrough(), stdout: stdout.stream, stderr: capture().stream, env: {}, cwd, exit: () => undefined });
+    return { code, answer: JSON.parse(stdout.text()) };
+  };
+
+  it('in a change says what the change left, with its hint and step; in a read it is the echo of the stop and adds nothing', async () => {
+    const change = await runStopped(['thing', 'make', '--yes']);
+    expect(change.code).toBe(130);
+    expect(change.answer.error).toMatchObject({
+      code: 'interrupted',
+      message: 'The command was interrupted (SIGINT).',
+      cause: 'The backend did not answer the request for the thing "posts" (the request was stopped), so it may have been made all the same.',
+      hint: 'Run it again with the same name.'
+    });
+    expect(change.answer.meta.next.map((step: { command: string }) => step.command)).toContain('demo thing create posts');
+
+    const read = await runStopped(['thing', 'look']);
+    expect(read.code).toBe(130);
+    expect(read.answer.error).toEqual({ code: 'interrupted', message: 'The command was interrupted (SIGINT). Nothing changed.' });
+    expect(JSON.stringify(read.answer.meta)).not.toContain('thing create');
   });
 });
 

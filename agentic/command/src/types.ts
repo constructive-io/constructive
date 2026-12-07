@@ -108,6 +108,11 @@ export interface CommandContext {
   stdin: Readable;
   stdout: Writable;
   stderr: Writable;
+  /**
+   * Rows as the text of a read: aligned under `header` when stdout is a terminal; otherwise one tab-separated line per
+   * row, with no header and no padding.
+   */
+  table(header: string[], rows: string[][]): string;
   /** The environment given to `run()` (default: the process's). */
   env: NodeJS.ProcessEnv;
 }
@@ -124,6 +129,11 @@ export interface CommandResult<TData = unknown> {
    * the run cannot prompt, so `id=$(cli db create x --yes)` works; the receipt shows it on a terminal.
    */
   id?: string;
+  /**
+   * The read found nothing. When stdout is not a terminal, its text then goes to stderr and stdout gets nothing. A
+   * read whose `data` is an empty list is empty without it.
+   */
+  empty?: boolean;
   next?: NextStep[];
   warnings?: string[];
 }
@@ -143,6 +153,13 @@ interface CommandShape<TSchema extends InputSchema> {
   /** Guidance for agents; shown in help and in the manifest. */
   notes?: string[];
   hidden?: boolean;
+  /**
+   * Command words that are not this command but mean it (`db ls` for `db list`). "Did you mean" suggests the command
+   * for them; the layer never runs it by them, and help and the manifest leave them out.
+   */
+  suggestFor?: string[];
+  /** Per input property, flag names that are not its flag but mean it (`password` for `password_stdin`), for "did you mean" only. */
+  flagSuggestFor?: Record<string, string[]>;
 }
 
 /** A command that changes nothing: the layer runs it at once. */
@@ -212,13 +229,16 @@ export interface PassthroughCommand {
   examples?: CommandExample[];
   notes?: string[];
   hidden?: boolean;
+  /** Command words that are not this command but mean it, for "did you mean" only. */
+  suggestFor?: string[];
   effect: Effect;
   passthrough(argv: Record<string, unknown>, ctx: CommandContext): Promise<CommandResult<unknown> | undefined>;
 }
 
 export type CommandDefinition = ReadCommand<any, any> | ChangeCommand<any, any, any> | ImmediateCommand<any, any> | ServeCommand<any> | PassthroughCommand;
 
-export const ExitCode = { ok: 0, failure: 1, usage: 2, approvalRequired: 3, signInRequired: 4, interrupted: 130 } as const;
+/** A run a signal stopped exits 128 plus the signal's number, as a shell reports it: SIGHUP 129, SIGINT 130, SIGTERM 143. */
+export const ExitCode = { ok: 0, failure: 1, usage: 2, approvalRequired: 3, signInRequired: 4, hangup: 129, interrupted: 130, terminated: 143 } as const;
 
 /**
  * Every failure code the command layer answers, with one sentence: what it means for the caller, and the kind of
@@ -228,6 +248,7 @@ export const COMMAND_ERROR_CODES = {
   'unknown-command': 'No command has these words, so nothing ran: the hint names the nearest one.',
   'unknown-topic': 'No command, group or help topic has this name, so nothing ran: the hint names the nearest one.',
   'unknown-flag': 'The command has no such flag, so nothing ran: the hint names the nearest one.',
+  'flag-before-command': 'A flag of the command was typed before its command words, where only global flags read, so nothing ran: the next step moves it after them.',
   'unexpected-argument': 'The command takes fewer arguments, so nothing ran: pass the other values as flags.',
   'missing-input': 'A required value is missing and no prompt could ask, so nothing ran: error.details.missing names the flags.',
   'invalid-input': "A flag, an --input key or a value does not fit the command's schema, so nothing ran: see the command's --schema.",
@@ -235,7 +256,7 @@ export const COMMAND_ERROR_CODES = {
   'approval-required': 'There is no approval and no prompt can ask, so nothing changed: show error.details.plan to the person, then run the --approve step.',
   'plan-changed': 'The plan is no longer the one the --approve id names, so nothing changed: show the new error.details.plan to the person, then run its --approve step.',
   cancelled: 'The person stopped the command at a prompt (Ctrl-C, the end of the input) or declined the plan, so nothing changed: exit 130.',
-  interrupted: 'The run got SIGINT, so a change may be partly made: check the state before you rerun.',
+  interrupted: 'The run got SIGINT, SIGTERM or SIGHUP (exit 130, 143 or 129). Unless the message says nothing ran or nothing changed, a change may be partly made: check the state before you rerun.',
   failed: 'An unexpected error: the message is its own, and DEBUG=1 adds the stack to error.details.'
 } as const satisfies Record<string, string>;
 
@@ -317,6 +338,8 @@ export interface CliConfig {
   commands: CommandDefinition[];
   /** The CLI's own global flags, for example --context. */
   globals?: InputSchema;
+  /** Per global flag, flag names that are not its flag but mean it (`profile` for `context`), for "did you mean" only. */
+  flagSuggestFor?: Record<string, string[]>;
   /**
    * True when the run acts for an agent of the person (for example `--as`), so every change it makes needs the
    * person's approval: a terminal asks even for an ordinary write, which the person's own run applies at once.
@@ -333,6 +356,11 @@ export interface CliIO {
   stderr?: Writable;
   env?: NodeJS.ProcessEnv;
   cwd?: string;
+  /**
+   * Ends the process once a signal stopped the run and its answer is written, and with it any work the command left
+   * running (default: `process.exit`). An embedder that must keep its process passes its own.
+   */
+  exit?: (code: number) => void;
 }
 
 export interface CommandManifest {

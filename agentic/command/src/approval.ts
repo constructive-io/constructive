@@ -1,6 +1,6 @@
 import { approvalId, type ConfirmPrompt, renderPlan } from '@agentic-kit/harness';
 
-import { canceled, layerError } from './input';
+import { canceled, visibleText } from './input';
 import { type ChangeCommand, CliError, type CommandContext, type CommandErrorCode, type CommandResult, ExitCode, type NextWord } from './types';
 
 /** What the layer does with a planned change, from the flags and the terminal of the run alone. */
@@ -39,12 +39,14 @@ export interface PlanRun {
   blocker?: string;
   forAgent: boolean;
   inputFromStdin?: boolean;
+  /** Called as the apply starts: from then on, an interrupt may leave the change partly made. */
+  applying(): void;
 }
 
 /** The plan in plain text, then its title as the question: "Delete 3 rows from tasks? (y/n) [n]". */
 async function confirmed(ctx: CommandContext, plan: ConfirmPrompt): Promise<boolean> {
-  ctx.stderr.write(`${renderPlan(plan)}\n\n`);
-  const question = plan.title.endsWith('?') ? plan.title : `${plan.title}?`;
+  ctx.stderr.write(`${visibleText(renderPlan(plan))}\n\n`);
+  const question = visibleText(plan.title.endsWith('?') ? plan.title : `${plan.title}?`);
   const answers = await ctx.prompter.prompt<{ yes?: boolean }>({}, [{ type: 'confirm', name: 'yes', message: question, default: false }]);
   return answers.yes === true;
 }
@@ -75,7 +77,8 @@ export async function runChange(
   const shown = (): string => renderPlan(plan);
   // A change interrupted while it was planned is not applied: the interrupt is reported whatever the plan was.
   const apply = (): Promise<CommandResult<unknown>> | CommandResult<unknown> => {
-    if (ctx.signal?.aborted) throw layerError({ code: 'interrupted', message: 'The command was interrupted (SIGINT). Nothing changed.', exitCode: ExitCode.interrupted });
+    ctx.signal?.throwIfAborted();
+    run.applying();
     return command.apply(input, planned, ctx);
   };
   const approveStep = (drop: string[]) => ({
@@ -86,7 +89,7 @@ export async function runChange(
     when: APPROVAL_WHEN
   });
   const stop = (code: CommandErrorCode, message: string): CliError<CommandErrorCode> => {
-    if (ctx.format === 'text') ctx.stderr.write(`${shown()}\n\n`);
+    if (ctx.format === 'text') ctx.stderr.write(`${visibleText(shown())}\n\n`);
     return new CliError<CommandErrorCode>({
       code,
       message,

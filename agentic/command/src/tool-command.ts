@@ -40,10 +40,16 @@ interface ToolCommandBase<TParams, TDetails> {
   positionals?: string[];
   examples?: CommandExample[];
   notes?: string[];
-  /** Default: the tool's text content. */
-  text?(details: TDetails): string;
+  /** The command's data, when it is not the tool's details: a list, for example, which the layer renders as a table. */
+  data?(details: TDetails): unknown;
+  /** Default: the tool's text content, or none when `data` is given. No text (undefined) means the layer renders the data. */
+  text?(details: TDetails): string | undefined;
+  /** Warnings of a call that succeeded. */
+  warnings?(details: TDetails): string[];
   /** The ID of what a change made, which a script reads alone from stdout (`CommandResult.id`). */
   id?(details: TDetails): string | undefined;
+  /** Whether a read found nothing (`CommandResult.empty`), for details that are not a list. */
+  empty?(details: TDetails): boolean;
   /** The commands to run after a call that succeeded; build each with `ctx.next`. */
   next?(details: TDetails, params: TParams, ctx: CommandContext): NextStep[];
   /**
@@ -182,11 +188,18 @@ const FAILURE_EXIT_CODES: Partial<Record<ToolFailureCode, number>> = {
   'signed-out': ExitCode.signInRequired,
   'step-up-required': ExitCode.signInRequired,
   'app-signed-out': ExitCode.signInRequired,
+  'no-backend': ExitCode.signInRequired,
   'invalid-input': ExitCode.usage
 };
 
-/** The commands that follow a failure in this run: the CLI knows them, the tools do not. */
-export type FailureNext = (failure: ToolFailure, ctx: CommandContext) => NextStep[];
+/** The exit code of a tool failure with this code, as a command bound to the tool exits. */
+export const toolFailureExit = (code: ToolFailureCode): number => FAILURE_EXIT_CODES[code] ?? ExitCode.failure;
+
+/**
+ * The steps that follow a failure in this run, in order: `calls` are the calls the tool suggests, rendered as
+ * commands, and the CLI adds the commands it knows and the tools do not, before or after them.
+ */
+export type FailureNext = (failure: ToolFailure, ctx: CommandContext, calls: NextStep[]) => NextStep[];
 
 // The failure's own record, which a CliError has no field for: the id to
 // report for a masked error, and the backend's public context.
@@ -212,7 +225,7 @@ export function failureError(failure: ToolFailure, details?: unknown, next: Next
     message: failure.message,
     hint: failure.hint,
     retryable: failure.retryable,
-    exitCode: FAILURE_EXIT_CODES[failure.code] ?? ExitCode.failure,
+    exitCode: toolFailureExit(failure.code),
     ...(next.length ? { next } : {}),
     details: withFailureRecord(failure, details)
   });
@@ -241,18 +254,22 @@ export function toCliCommand<TSchema extends z.ZodType, TDetails, TInput extends
     const usage = `${ctx.cliName} ${options.name}`;
     return parseParams(tool.parameters, await options.mapInput(given as z.output<TInput>, ctx), usage, ctx.next([...options.name.split(' '), '--schema'], 'See every input property'));
   };
-  // The calls a failure suggests come first, then the CLI's own steps for its code.
-  const failureNext = (failure: ToolFailure, ctx: CommandContext): NextStep[] =>
-    unique(stepsFor(failure.calls, ctx, deps), deps.failureNext?.(failure, ctx) ?? []);
+  const failureNext = (failure: ToolFailure, ctx: CommandContext): NextStep[] => {
+    const calls = stepsFor(failure.calls, ctx, deps);
+    return unique(deps.failureNext ? deps.failureNext(failure, ctx, calls) : calls);
+  };
   const finish = (result: HarnessToolResult<TDetails>, params: Params, ctx: CommandContext): CommandResult<unknown> => {
     if (result.failure) throw failureError(result.failure, result.details, failureNext(result.failure, ctx));
     const content = textOf(result.content);
     const next = unique(stepsFor(result.calls, ctx, deps), options.next?.(result.details, params, ctx) ?? []);
     const id = options.id?.(result.details);
+    const warnings = options.warnings?.(result.details) ?? [];
     return {
-      data: result.details,
-      text: options.text ? options.text(result.details) : content,
+      data: options.data ? options.data(result.details) : result.details,
+      text: options.text ? options.text(result.details) : options.data ? undefined : content,
+      ...(warnings.length ? { warnings } : {}),
       ...(id ? { id } : {}),
+      ...(options.empty?.(result.details) ? { empty: true } : {}),
       ...(next.length ? { next } : {})
     };
   };
@@ -290,7 +307,13 @@ export function toCliCommand<TSchema extends z.ZodType, TDetails, TInput extends
       // The tool makes its plan again at apply, with the same gate, and runs only while it is this one.
       const toolCallId = randomUUID();
       recordApproval(toolCallId, ctx.cwd, { id: approvalId({ action: tool.name, input, cwd: ctx.cwd, plan }), gate: deps.gate });
-      return finish(await tool.execute(params, { cwd: ctx.cwd, toolCallId, signal: ctx.signal }), params, ctx);
+      const result = await tool.execute(params, { cwd: ctx.cwd, toolCallId, signal: ctx.signal });
+      // A change that fails after the interrupt says what it may have left, so it is the command's own interrupted error.
+      if (result.failure && ctx.signal?.aborted) {
+        const { message, hint, next, details } = failureError(result.failure, result.details, failureNext(result.failure, ctx));
+        throw new CliError({ code: 'interrupted', message, hint, next, details });
+      }
+      return finish(result, params, ctx);
     }
   };
   return change;

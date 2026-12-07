@@ -1,7 +1,7 @@
 import { alignColumns } from '@agentic-kit/harness';
 
 import { FlagDef, FlagKind, flagKind, FlagTable, kebabCase, LAYER_FLAGS, orList } from './input';
-import type { CliConfig, CliManifest, CommandDefinition, CommandManifest, Effect, HelpTopic, JSONSchema, ReferenceSection } from './types';
+import type { CliConfig, CliManifest, CommandDefinition, CommandManifest, Effect, HelpTopic, JSONSchema, JSONSchemaType, ReferenceSection } from './types';
 
 /** What help and the manifest show of a command: its input and output as JSON Schema, made once from zod. */
 export interface Shown {
@@ -60,17 +60,31 @@ function columns(rows: Array<[string, string]>): string[] {
   return rows.map(([left, right]) => (right ? `  ${left.padEnd(width)}  ${right}` : `  ${left}`));
 }
 
-function placeholder(kind: FlagKind): string {
+const TYPE_WORDS: Partial<Record<JSONSchemaType, string>> = { string: 'text', integer: 'integer', number: 'number', boolean: 'boolean' };
+const TYPE_NAMES: Partial<Record<JSONSchemaType, string>> = { integer: 'an integer', number: 'a number', boolean: 'a boolean', null: 'null' };
+
+/** How a flag of several scalar types tells text from the other types, when it takes text. */
+function scalarsFact(types: readonly JSONSchemaType[]): string | undefined {
+  const others = types.filter((type) => type !== 'string');
+  if (!types.includes('string')) return undefined;
+  const example = others.some((type) => type === 'number' || type === 'integer') ? '0' : others.includes('boolean') ? 'true' : 'null';
+  return `JSON of ${orList(others.map((type) => TYPE_NAMES[type]))} is that value, other words are text; give the text ${example} as '"${example}"'`;
+}
+
+function placeholder(kind: FlagKind | { kind: 'json'; text: boolean }): string {
   switch (kind.kind) {
   case 'boolean':
     return '';
   case 'scalar':
     return ` <${kind.type}>`;
+  case 'scalars':
+    return ` <${kind.types.flatMap((type): string[] => (TYPE_WORDS[type] ? [TYPE_WORDS[type]] : [])).join('|')}>`;
   case 'enum':
     return ` <${kind.values.map(String).join('|')}>`;
   case 'list':
     return `${placeholder(kind.item)}...`;
   case 'json':
+    if ('text' in kind && kind.text) return ' <text|json|@file>';
     return ' <json|@file>';
   }
 }
@@ -86,6 +100,8 @@ function flagRow(def: ShownFlag, positionals: readonly string[]): [string, strin
   if (argument >= 0 && takesRest(def, positionals)) facts.push(argument === 0 ? 'or the arguments' : `or arguments ${argument + 1} and on`);
   else if (argument >= 0) facts.push(`or argument ${argument + 1}`);
   if (def.kind.kind === 'list') facts.push('repeatable');
+  const textNote = def.kind.kind === 'scalars' ? scalarsFact(def.kind.types) : undefined;
+  if (textNote) facts.push(textNote);
   if (def.schema.default !== undefined) facts.push(`default: ${JSON.stringify(def.schema.default)}`);
   const description = [def.schema.description, facts.length ? `(${facts.join(', ')})` : ''].filter(Boolean).join(' ');
   const short = def.schema['x-short'];
@@ -118,12 +134,124 @@ function effectColumn(command: KindFacts): string {
   return command.effect === 'read' ? '' : command.effect;
 }
 
-const commandRows = (commands: CommandDefinition[]): string[] =>
-  alignColumns(commands.map((command) => [command.name, command.summary, effectColumn(command)])).map((line) => `  ${line}`);
+/** The narrowest summary column beside the effect column; below it the effect follows the summary in parentheses. */
+const MIN_SUMMARY_WIDTH = 20;
 
-const EFFECT_LEGEND = '"write" and "destructive" commands show a plan and ask first; "at once" commands change without one.';
+/**
+ * Rows of a name, a summary and an effect in aligned columns. On a terminal narrower than the longest row, each summary
+ * wraps inside one column, so the effect column stays apart from it.
+ */
+function effectRows(rows: Array<[string, string, string]>, width?: number): string[] {
+  const nameWidth = Math.max(0, ...rows.map(([name]) => name.length));
+  const effectWidth = Math.max(0, ...rows.map(([, , effect]) => effect.length));
+  const indent = ' '.repeat(2 + nameWidth + 2);
+  const room = width ? width - indent.length - (effectWidth ? effectWidth + 2 : 0) : Infinity;
+  if (rows.every(([, summary]) => summary.length <= room)) return alignColumns(rows).map((line) => `  ${line}`);
+  if (room < MIN_SUMMARY_WIDTH) {
+    return rows.flatMap(([name, summary, effect]) => fill(`${summary}${effect ? ` (${effect})` : ''}`.split(' '), `  ${name.padEnd(nameWidth)}  `, indent, width));
+  }
+  return rows.flatMap(([name, summary, effect]) => {
+    const [first, ...rest] = fill(summary.split(' '), '', '', room);
+    return [`  ${name.padEnd(nameWidth)}  ${effect ? `${first.padEnd(room)}  ${effect}` : first}`, ...rest.map((text) => indent + text)];
+  });
+}
 
-export function rootHelp(config: CliConfig, table: FlagTable): string {
+const commandRows = (commands: CommandDefinition[], width?: number): string[] =>
+  effectRows(commands.map((command) => [command.name, command.summary, effectColumn(command)]), width);
+
+/**
+ * One row per first word: a command as itself, a group of one command as that command, and any other group as the
+ * words of its commands, so the root help fits one screen and names every command.
+ */
+function firstWordRows(commands: CommandDefinition[], width?: number): string[] {
+  const firsts = [...new Set(commands.map((command) => command.name.split(' ')[0]))];
+  return effectRows(firsts.map((first): [string, string, string] => {
+    const members = commands.filter((command) => command.name === first || command.name.startsWith(`${first} `));
+    if (members.length === 1) return [members[0].name, members[0].summary, effectColumn(members[0])];
+    const words = [...new Set(members.filter((command) => command.name !== first).map((command) => command.name.split(' ')[1]))];
+    return [first, words.join(', '), ''];
+  }), width);
+}
+
+const EFFECT_LEGEND =
+  'On your terminal a "write" applies at once, and a "destructive" change, or any change made for an agent, shows its plan and asks first. ' +
+  'With --json, --no-input, CI, an agent variable or no terminal, every change stops with exit 3 and its plan, unless --yes or --approve <id> approves it. ' +
+  '"at once" commands change without a plan.';
+
+/** A row of columns goes on under its second column, a list item under its text, and any other line at its indent. */
+function hangOf(line: string): { head: string; rest: string } {
+  const row = /^( *\S+(?: \S+)*? {2,})(?=\S)/.exec(line) ?? /^( *- )/.exec(line) ?? /^( *)/.exec(line);
+  return { head: row[1], rest: line.slice(row[1].length) };
+}
+
+/** The words of a command line: split at the spaces outside quotes, so that each is whole. */
+function shellChunks(line: string): string[] {
+  const chunks: string[] = [];
+  let current = '';
+  let quote: string | undefined;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
+    if (char === '\\' && quote !== "'") {
+      current += char + (line[index + 1] ?? '');
+      index++;
+      continue;
+    }
+    if (quote ? char === quote : char === "'" || char === '"') quote = quote ? undefined : char;
+    if (char === ' ' && !quote) {
+      if (current) chunks.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  return current ? [...chunks, current] : chunks;
+}
+
+/** `words` filled into lines of at most `width` columns: the first starts with `head`, the others with `indent`. */
+function fill(words: string[], head: string, indent: string, width: number, joint = ''): string[] {
+  const lines: string[] = [];
+  let current = head;
+  let empty = true;
+  for (const word of words) {
+    if (!empty && current.length + 1 + word.length + joint.length > width) {
+      lines.push(current + joint);
+      current = indent;
+      empty = true;
+    }
+    current = empty ? current + word : `${current} ${word}`;
+    empty = false;
+  }
+  return [...lines, current];
+}
+
+/** A line of a command, as the shell reads it: broken between words, each line but the last ending in a backslash. */
+const fitCommand = (line: string, width: number): string[] => {
+  const indent = /^ */.exec(line)[0];
+  // Deeper than the description under an example, so a continued command does not read as one.
+  return fill(shellChunks(line.slice(indent.length)), indent, `${indent}      `, width, ' \\');
+};
+
+/** Any other line: a row of columns goes on under its second column, and a first column wider than half the terminal gets a line of its own. */
+function fitText(line: string, width: number): string[] {
+  const { head, rest } = hangOf(line);
+  const words = rest.split(' ').filter(Boolean);
+  if (head.length <= width / 2) return fill(words, head, ' '.repeat(head.length), width);
+  const indent = ' '.repeat(/^ */.exec(head)[0].length + 4);
+  return [head.trimEnd(), ...fill(words, indent, indent, width)];
+}
+
+/**
+ * Lines fitted to a terminal `width` columns wide, broken at spaces. A command line (`command`) breaks as the shell
+ * reads it, so it still pastes as one command; a word longer than the line stays whole.
+ */
+export function fitWidth(lines: string[], width: number | undefined, command: (line: string) => boolean = () => false): string[] {
+  if (!width) return lines;
+  return lines.flatMap((line) => (line.length <= width ? [line] : command(line) ? fitCommand(line, width) : fitText(line, width)));
+}
+
+const page = (lines: string[], width?: number, command?: (line: string) => boolean): string => `${fitWidth(lines, width, command).join('\n')}\n`;
+
+export function rootHelp(config: CliConfig, table: FlagTable, width?: number): string {
   const lines = [`${config.name} ${config.version}`];
   if (config.description) lines.push(config.description);
   lines.push(
@@ -132,36 +260,40 @@ export function rootHelp(config: CliConfig, table: FlagTable): string {
     `  ${config.name} <command> [flags]`,
     '',
     'Commands:',
-    ...commandRows(visible(config)),
+    ...firstWordRows(visible(config), width),
     '',
-    EFFECT_LEGEND,
-    '',
-    'Global flags:',
-    ...columns(table.flags.map((def) => flagRow(def, [])))
+    `Run "${config.name} <group> --help" for the commands of a group, and "${config.name} <command> --help" for the flags of a command.`,
+    EFFECT_LEGEND
   );
   if (config.topics?.length) {
     lines.push('', 'Help topics:', ...columns(config.topics.map((topic) => [topic.name, topic.summary])), '', `Run "${config.name} help <topic>" to read one.`);
   }
-  lines.push('', `Agents: run "${config.name} --llms" for the command index and the notes for agents.`);
-  return `${lines.join('\n')}\n`;
+  lines.push(
+    '',
+    'Global flags:',
+    ...columns(table.flags.map((def) => flagRow(def, []))),
+    '',
+    `Agents: run "${config.name} --llms" for the command index and the notes for agents.`
+  );
+  return page(lines, width);
 }
 
-export function groupHelp(config: CliConfig, group: string): string {
+export function groupHelp(config: CliConfig, group: string, width?: number): string {
   const commands = visible(config).filter((command) => command.name.startsWith(`${group} `));
   const lines = [
     'Usage:',
     `  ${config.name} ${group} <command> [flags]`,
     '',
     'Commands:',
-    ...commandRows(commands),
+    ...commandRows(commands, width),
     '',
     EFFECT_LEGEND,
     `Run "${config.name} ${group} <command> --help" for the flags of a command.`
   ];
-  return `${lines.join('\n')}\n`;
+  return page(lines, width);
 }
 
-export function commandHelp(config: CliConfig, command: CommandDefinition, { table }: Shown): string {
+export function commandHelp(config: CliConfig, command: CommandDefinition, { table }: Shown, width?: number): string {
   const positionals = positionalsOf(command);
   const flags = inputFlags(table);
   const usage = `${config.name} ${command.name}`;
@@ -182,12 +314,26 @@ export function commandHelp(config: CliConfig, command: CommandDefinition, { tab
     }
   }
   if (command.notes?.length) lines.push('', 'Notes:', ...command.notes.map((note) => `  - ${note}`));
-  return `${lines.join('\n')}\n`;
+  const examples = new Set((command.examples ?? []).map((example) => `  ${example.command}`));
+  return page(lines, width, (line) => examples.has(line));
 }
 
+const FENCE = /^ {0,3}```/;
+
 /** A topic as a terminal shows it: its Markdown without the fence lines of its code blocks or the backticks of inline code. */
-export const topicPage = (topic: HelpTopic): string =>
-  `${topic.summary}\n\n${topic.body.replace(/^ {0,3}```.*\n?/gm, '').replace(/`([^`\n]+)`/g, '$1')}\n`;
+export function topicPage(topic: HelpTopic, name: string, width?: number): string {
+  let fenced = false;
+  const lines = topic.body.split('\n').flatMap((line) => {
+    if (FENCE.test(line)) {
+      fenced = !fenced;
+      return [];
+    }
+    return [{ text: line.replace(/`([^`\n]+)`/g, '$1'), code: fenced }];
+  });
+  // Only a line of code that runs the CLI breaks as the shell reads it; JSON, a diagram or a table row wraps as text.
+  const commands = new Set(lines.filter((line) => line.code && line.text.trimStart().startsWith(`${name} `)).map((line) => line.text));
+  return page([topic.summary, '', ...lines.map((line) => line.text)], width, (line) => commands.has(line));
+}
 
 export function commandSchema(command: CommandDefinition, shown: Shown) {
   return {
