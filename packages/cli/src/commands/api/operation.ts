@@ -1,19 +1,37 @@
-import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, type Planned, type ReadCommand } from '@agentic-kit/command';
-import type { ConfirmPrompt } from '@agentic-kit/harness';
+import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, isCliError, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { type ConfirmPrompt, listed } from '@agentic-kit/harness';
 import { createHash } from 'crypto';
 import { type FragmentDefinitionNode, type GraphQLError, Kind, type OperationDefinitionNode, parse, print, type SelectionNode } from 'graphql';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
-import { CLI_NAME, failureNext, openSession } from '../../session';
-import { type Plane, type ReadRequest, readRequest, type RequestNext, resolveTarget, send, type Target, TARGET_PROPERTIES, targetWarnings, targetWords } from './target';
+import { changeExamples, CLI_NAME, failureNext, openSession, type StoredCredentialUse } from '../../session';
+import {
+  documentError,
+  FIX_DOCUMENT,
+  type Plane,
+  type ReadRequest,
+  readRequest,
+  type RequestNext,
+  resolveTarget,
+  send,
+  type Target,
+  TARGET_PROPERTIES,
+  targetWarnings,
+  targetWords
+} from './target';
 
-const DOCUMENT_INPUT = z.object({
-  query: z.string().describe('The GraphQL document: the text, @file.graphql, or - to read it from stdin'),
-  variables: z.string().optional().describe('The variables: a JSON object, @file.json, or - to read them from stdin'),
-  operation_name: z.string().optional().describe('The operation to run, when the document has several'),
-  ...TARGET_PROPERTIES
-});
+const DOCUMENT_INPUT = z
+  .object({
+    query: z.string().regex(/\S/, { error: 'must not be blank: give a GraphQL document as text, @file.graphql, or -' }).describe('The GraphQL document: the text, @file.graphql, or - to read it from stdin'),
+    variables: z.string().optional().describe('The variables: a JSON object, @file.json, or - to read them from stdin'),
+    operation_name: z.string().optional().describe('The operation to run, when the document has several'),
+    ...TARGET_PROPERTIES
+  })
+  .superRefine((input, ctx) => {
+    if (input.query === '-' && input.variables === '-') ctx.addIssue({ code: 'custom', message: 'cannot read stdin as well as --query: pass one of them as text or @file', path: ['variables'] });
+  })
+  .meta({ not: { required: ['query', 'variables'], properties: { query: { const: '-' }, variables: { const: '-' } } } });
 
 type DocumentInput = z.output<typeof DOCUMENT_INPUT>;
 
@@ -54,10 +72,6 @@ function rootFields(selections: readonly SelectionNode[], fragments: Map<string,
   });
 }
 
-function documentError(message: string, hint?: string): CliError {
-  return new CliError<CliCode>({ code: 'invalid-input', message, hint, exitCode: ExitCode.usage, details: { flag: '--query' } });
-}
-
 function operationsOf(document: string): Operation[] {
   let parsed;
   try {
@@ -66,7 +80,7 @@ function operationsOf(document: string): Operation[] {
     // The parser's message quotes the document, which may hold a secret, so only the position is kept.
     const location = (error as GraphQLError).locations?.[0];
     const where = location ? ` (at line ${location.line}, column ${location.column})` : '';
-    throw documentError(`The document is not valid GraphQL${where}.`, 'Fix the document there, or run "constructive api search <term>" to find the names.');
+    throw documentError(`The document is not valid GraphQL${where}.`, FIX_DOCUMENT);
   }
   const fragments = new Map(
     parsed.definitions.filter((definition): definition is FragmentDefinitionNode => definition.kind === Kind.FRAGMENT_DEFINITION).map((fragment) => [fragment.name.value, fragment])
@@ -197,9 +211,29 @@ function otherCommand(ctx: CommandContext, from: string, to: string, why: string
   });
 }
 
-/** The next steps for a failed document: for one too large, where to read the arguments that limit its root fields. */
-function documentNext(input: DocumentInput, operation: Operation, ctx: CommandContext): RequestNext {
-  return (failure) => {
+/** The tables of the app's API whose root fields the operation names, by the API's own list of its tables; none when it cannot say. */
+async function appTablesOf(operation: Operation, target: Target): Promise<string[]> {
+  const names = new Set(operation.fields.map((field) => field.name));
+  try {
+    const data = (await send(target, { query: '{ _meta { tables { tableName query { all one create update delete } } } }' }, `Reading the tables of ${target.endpoint}`, () => [])) as {
+      _meta: { tables: Array<{ tableName: string; query: Record<string, string | null> }> };
+    };
+    return data._meta.tables.filter((table) => Object.values(table.query ?? {}).some((name) => name !== null && names.has(name))).map((table) => table.tableName);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The next steps for a failed document: for one the row rules of the app refused, the read of the rules of its tables,
+ * since the platform account says nothing there; for one too large, where to read the arguments that limit its root fields.
+ */
+function documentNext(input: DocumentInput, operation: Operation, target: Target, ctx: CommandContext): RequestNext {
+  return async (failure) => {
+    if (failure.code === 'permission-denied' && target.plane === 'app') {
+      const tables = await appTablesOf(operation, target);
+      if (tables.length) return tables.map((table) => ctx.nextFor('access explain', { table_name: table }, `See the rules of ${table}, which refused this ${operation.type} to the user signed in to the app`));
+    }
     if (failure.code !== 'query-too-large') return failureNext(failure, ctx);
     const fields = [...new Set(operation.fields.map((field) => field.name))].slice(0, 3);
     return fields.map((field) => ctx.next(['api', 'describe', field, ...targetWords(input)], `See the arguments that limit the rows of ${field}`));
@@ -211,7 +245,63 @@ async function request(input: DocumentInput, ctx: CommandContext, accept: (opera
   const read = await readRequest(input, ctx);
   const operation = selectOperation(operationsOf(read.body.query), input.operation_name);
   accept(operation);
-  return { target: await resolveTarget(input, session, ctx), operation, read, failureNext: documentNext(input, operation, ctx) };
+  const target = await resolveTarget(input, session, ctx);
+  return { target, operation, read, failureNext: documentNext(input, operation, target, ctx) };
+}
+
+type Requested = Awaited<ReturnType<typeof request>>;
+
+/** The root fields of the operation that the API of the database bound to this directory has; none when it is not bound. */
+async function appRootFields(operation: Operation, ctx: CommandContext): Promise<string[]> {
+  const root = operation.type === 'mutation' ? 'mutationType' : 'queryType';
+  try {
+    const target = await resolveTarget({ plane: 'app' }, await openSession(ctx), ctx);
+    const data = (await send(target, { query: `{ __schema { ${root} { fields { name } } } }` }, `Reading the root fields of ${target.endpoint}`, () => [])) as {
+      __schema: Record<string, { fields: Array<{ name: string }> } | null>;
+    };
+    const names = new Set((data.__schema[root]?.fields ?? []).map((field) => field.name));
+    return [...new Set(operation.fields.map((field) => field.name))].filter((name) => names.has(name));
+  } catch {
+    return [];
+  }
+}
+
+const ROOT_TYPES: Record<Operation['type'], string> = { query: 'Query', mutation: 'Mutation', subscription: 'Subscription' };
+
+/** The root fields of the operation that the answer refused as fields its root type does not have. */
+function refusedRootFields(details: unknown, operation: Operation): string[] {
+  const errors = (details as { errors?: Array<Pick<GraphQLError, 'message'>> } | undefined)?.errors ?? [];
+  const roots = new Set(operation.fields.map((field) => field.name));
+  return errors.flatMap(({ message }) => {
+    const [, field, type] = /^Cannot query field "(\w+)" on type "(\w+)"/.exec(message ?? '') ?? [];
+    return field && type === ROOT_TYPES[operation.type] && roots.has(field) ? [field] : [];
+  });
+}
+
+/**
+ * Sends the document. When the default plane refuses a root field of it that its root type does not have and the app
+ * of this directory has, the error says so, and its step sends the document there; for a change, as a new plan, since
+ * it goes to another API.
+ */
+async function sendDocument(input: DocumentInput, { target, operation, read, failureNext }: Requested, action: string, ctx: CommandContext): Promise<unknown> {
+  try {
+    return await send(target, { ...read.body, verbatim: true }, action, failureNext);
+  } catch (error) {
+    if (input.plane !== undefined || !isCliError(error) || error.code !== 'invalid-input') throw error;
+    const refused = refusedRootFields(error.details, operation);
+    if (refused.length === 0) throw error;
+    const fields = (await appRootFields(operation, ctx)).filter((name) => refused.includes(name));
+    if (fields.length === 0) throw error;
+    const where = `${listed(fields)} ${fields.length === 1 ? 'is' : 'are'} on the API of the app of this directory, not on the api plane`;
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: error.message,
+      hint: `${where}. Run the document again with --plane app.`,
+      exitCode: ExitCode.usage,
+      details: error.details,
+      next: [ctx.followUp(['--plane', 'app'], { why: `Send the document to the app: ${where}`, drop: isChange(operation) ? ['yes', 'approve'] : [] })]
+    });
+  }
 }
 
 const shown = (data: unknown, target: Target, warnings: string[] = []) => ({
@@ -234,15 +324,15 @@ const apiQuery: ReadCommand<typeof DOCUMENT_INPUT, unknown> = {
     { command: `${CLI_NAME} api query @query.graphql --variables '{"first":10}' --plane modules` }
   ],
   async run(input, ctx) {
-    const { target, read, failureNext } = await request(input, ctx, (operation) => {
+    const requested = await request(input, ctx, (operation) => {
       if (isChange(operation)) throw otherCommand(ctx, 'api query', 'api mutate', `it runs ${describeOperation(operation)}, which can change data`);
     });
-    return shown(await send(target, read.body, `The query on ${target.endpoint}`, failureNext), target);
+    return shown(await sendDocument(input, requested, `The query on ${requested.target.endpoint}`, ctx), requested.target);
   }
 };
 
 /** The approved mutation: what is sent, where, and to whom the plan said. */
-type MutationPlanned = Planned & Awaited<ReturnType<typeof request>>;
+type MutationPlanned = Planned & StoredCredentialUse & Awaited<ReturnType<typeof request>>;
 
 const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> = {
   name: 'api mutate',
@@ -253,16 +343,21 @@ const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> 
   effect: 'destructive',
   input: DOCUMENT_INPUT,
   positionals: ['query'],
-  examples: [{ command: `${CLI_NAME} api mutate @create.graphql --variables @vars.json --dry-run`, description: 'Show the plan; nothing is sent' }],
+  examples: changeExamples('api mutate @create.graphql --variables @vars.json', { plan: 'See the plan; nothing is sent' }),
   notes: ['Give a secret (a password, a token) in --variables - or @file, never as text on the command line.'],
   async plan(input, ctx) {
     const requested = await request(input, ctx, (selected) => {
       if (!isChange(selected)) throw otherCommand(ctx, 'api mutate', 'api query', 'the operation that runs only reads');
     });
-    return { plan: planOf(requested.operation, requested.target, requested.read), ...requested };
+    return {
+      plan: planOf(requested.operation, requested.target, requested.read),
+      ...(requested.target.credential.kind === 'session' ? {} : { sendsStoredCredential: false as const }),
+      ...requested
+    };
   },
-  async apply(_input, { target, operation, read, failureNext }) {
-    const data = await send(target, read.body, `The ${operation.type} on ${target.endpoint}`, failureNext);
+  async apply(input, planned, ctx) {
+    const { target, operation } = planned;
+    const data = await sendDocument(input, planned, `The ${operation.type} on ${target.endpoint}`, ctx);
     return shown(data, target, unchangedWarnings(data, operation));
   }
 };

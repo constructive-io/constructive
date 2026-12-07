@@ -1,20 +1,20 @@
-import { CliError, type CommandContext, ExitCode, type NextStep, toolCommand } from '@agentic-kit/command';
+import { type CommandContext, type NextStep, toolCommand } from '@agentic-kit/command';
 import {
   type AccessFinding,
-  type AccessPolicy,
+  AccessPolicyZod,
   addPoliciesTool,
   type DataNodeNeed,
   describePolicyTypeTool,
   explainAccessTool,
   type ExplainedTable,
   setAccessTool,
+  type TableFinding,
   type TableKind
 } from '@agentic-kit/db-tools';
-import { alignColumns as columns } from '@agentic-kit/harness';
+import { alignColumns as columns, findingLine } from '@agentic-kit/harness';
 import { z } from 'zod';
 
-import type { CliCode } from '../errors';
-import { CLI_NAME } from '../session';
+import { AS_PERSON, changeExamples, CLI_NAME } from '../session';
 
 type PolicyTypeDetails = Awaited<ReturnType<typeof describePolicyTypeTool.execute>>['details'];
 
@@ -23,37 +23,13 @@ export const RULE_SHAPE =
   '{"$type": "<rule type>", "privileges": ["select", "insert", "update", "delete"], "permissive": false (optional), "policy_role": "<role>" (optional), ' +
   '"policy_name": "<name>" (optional, for a second rule of one type, role and privilege), "data": {...} (the parameters of its type)}';
 
-/** `--rule`: one rule as JSON, repeated for each rule. */
-export const RULE_FLAG = z.array(z.string()).optional().describe(`A rule as JSON; see "${CLI_NAME} help rules"`);
+/** `--rule`: one rule as a JSON object, repeated for each rule, or one JSON array of rules; at least one. The tool checks each against its type. */
+export const RULE_FLAG = z.array(AccessPolicyZod).min(1, { error: 'give at least one rule' }).describe(`A rule as JSON; see "${CLI_NAME} help rules"`);
 
-/** The rules of `--rule`, each parsed as JSON; the tool checks each against its type. */
-export function parseRules(specs: readonly string[]): AccessPolicy[] {
-  return specs.map((spec, index) => {
-    let rule: unknown;
-    try {
-      rule = JSON.parse(spec);
-    } catch (error) {
-      throw badRule(index, `it is not JSON (${(error as Error).message})`);
-    }
-    if (typeof rule !== 'object' || rule === null || Array.isArray(rule)) throw badRule(index, 'it is not a JSON object');
-    return rule as AccessPolicy;
-  });
-}
-
-function badRule(index: number, why: string): CliError {
-  return new CliError<CliCode>({
-    code: 'invalid-input',
-    message: `--rule number ${index + 1} is not valid: ${why}.`,
-    hint: `Write each rule as one JSON object, ${RULE_SHAPE}, and quote it for the shell.`,
-    exitCode: ExitCode.usage,
-    details: { flag: '--rule', index }
-  });
-}
-
-/** A call of a tool that takes `policies`, as the input of a command that takes `--rule`: each rule as its JSON text. */
+/** A call of a tool that takes `policies`, as the input of a command that takes `--rule`. */
 export const rulesInput = (params: Record<string, unknown>): Record<string, unknown> | undefined => {
   const { policies, ...rest } = params;
-  return Array.isArray(policies) ? { ...rest, rule: policies.map((policy) => JSON.stringify(policy)) } : undefined;
+  return Array.isArray(policies) ? { ...rest, rule: policies } : undefined;
 };
 
 /** The rule an owner-only table starts from: only the person whose id is in its owner_id column reads and changes a row. */
@@ -62,14 +38,53 @@ export const OWNER_ONLY_RULE = { $type: 'AuthzDirectOwner', privileges: ['select
 /** The Data node that adds the owner_id column the owner-only rule reads. */
 export const OWNER_NODE = 'DataDirectOwner';
 
+const CLOSE_TABLE = 'to let no one read or change the rows, give one AuthzDenyAll rule for select, insert, update and delete';
+
+/** The --rule of access set, whose rules replace every rule of the table, so an empty list would leave it none. */
+const SET_RULE_FLAG = z
+  .array(AccessPolicyZod)
+  .min(1, { error: `give at least one rule, since the rules replace every rule of the table; ${CLOSE_TABLE}` })
+  .meta({
+    description: `A rule as JSON; see "${CLI_NAME} help rules". The rules replace every rule of the table; ${CLOSE_TABLE}.`,
+    examples: [[OWNER_ONLY_RULE], [{ $type: 'AuthzDenyAll', privileges: ['select', 'insert', 'update', 'delete'] }]]
+  });
+
 const accessTypesStep = (ctx: CommandContext): NextStep => ctx.next(['access', 'types'], 'List the rule types in plain words: who each one lets in, and what it needs on the table');
 
-type FindingFix = (table: string, ctx: CommandContext, finding: AccessFinding) => NextStep[];
+type FindingFix = (table: ExplainedTable, ctx: CommandContext, finding: AccessFinding) => NextStep[];
 
 const replaceRules: FindingFix = (table, ctx) => [
-  ctx.next(['access', 'set', table, '--rule', { placeholder: 'rule' }], 'Replace the rules of the table with ones that fix the finding'),
+  ctx.nextFor('access set', { table_name: table.name, rule: { placeholder: 'rule' } }, 'Replace the rules of the table with ones that fix the finding'),
   accessTypesStep(ctx)
 ];
+
+// The types whose rules may check app membership.
+const APP_MEMBER_TYPES = new Set(['AuthzAppMemberOwner', 'AuthzAppMembership', 'AuthzComposite']);
+
+/**
+ * The rules of the table with each app owner rule turned into the owner rule that checks no membership, on the same
+ * column; the other rules as they are. None when a rule may check app membership in a way no owner rule says.
+ */
+function ownerRulesInstead(table: ExplainedTable): Array<Record<string, unknown>> | undefined {
+  const rules = table.rules.map(({ words: _words, risks: _risks, ...rule }) => {
+    if (!APP_MEMBER_TYPES.has(rule.$type)) return rule;
+    const { owner_field, ...more } = rule.data as Record<string, unknown>;
+    if (rule.$type !== 'AuthzAppMemberOwner' || typeof owner_field !== 'string' || Object.keys(more).length || rule.with_check) return undefined;
+    return { ...rule, $type: 'AuthzDirectOwner', data: { entity_field: owner_field } };
+  });
+  return rules.every(Boolean) ? rules : undefined;
+}
+
+const ownOwnerColumn: FindingFix = (table, ctx, finding) => {
+  const rules = ownerRulesInstead(table);
+  if (!rules) return replaceRules(table, ctx, finding);
+  return [
+    ctx.next(
+      ['access', 'set', table.name, ...rules.flatMap((rule) => ['--rule', JSON.stringify(rule)]), '--dry-run'],
+      'If each signed-in person should reach only their own rows: see the plan that checks the owner column and no app membership; nothing changes'
+    )
+  ];
+};
 
 /** The commands that carry out the fix of a finding, by its id; a finding whose fix no command makes has none. */
 const FINDING_FIXES: Record<string, FindingFix> = {
@@ -79,34 +94,38 @@ const FINDING_FIXES: Record<string, FindingFix> = {
   'limit-blocks-outside-grant': replaceRules,
   'write-without-read': replaceRules,
   'raw-part-may-widen': replaceRules,
+  'new-app-members-refused': ownOwnerColumn,
   'granted-without-policy': (table, ctx) => [
-    ctx.next(['access', 'add', table, '--rule', { placeholder: 'rule' }], 'Add a rule for the operation no one can do'),
+    ctx.nextFor('access add', { table_name: table.name, rule: { placeholder: 'rule' } }, 'Add a rule for the operation no one can do'),
     accessTypesStep(ctx)
   ],
   'reused-column-differs': (table, ctx, finding) =>
     (finding.columns ?? []).map((column) =>
-      ctx.next(['field', 'update', table, column, '--default-value', { placeholder: 'default' }], `Give ${column} the default its rule expects`)),
+      ctx.nextFor('field update', { table_name: table.name, field_name: column, default_value: { placeholder: 'default' } }, `Give ${column} the default its rule expects`)),
   'required-column-not-set': (table, ctx, finding) =>
     (finding.columns ?? []).flatMap((column) => [
-      ctx.next(['field', 'update', table, column, '--no-is-required'], `Make ${column} optional, so new rows can leave it empty`),
-      ctx.next(['field', 'delete', table, column], `Drop ${column} and its values`)
+      ctx.nextFor('field update', { table_name: table.name, field_name: column, is_required: false }, `Make ${column} optional, so new rows can leave it empty`),
+      ctx.nextFor('field delete', { table_name: table.name, field_name: column }, `Drop ${column} and its values`)
     ])
 };
 
+/** The findings a change brings, as warnings: a run approved with --yes shows no plan, where they first appear. */
+export const findingWarnings = (findings: readonly TableFinding[]): string[] =>
+  findings.map((finding) => `${finding.table}: ${findingLine(finding)}`);
+
+/** How a person tests the rules for real, since the access commands say what a rule checks and never who passes it. */
+const tryAsAppUsers = (ctx: CommandContext): NextStep =>
+  ctx.next(
+    ['app', 'login', '--email', { placeholder: 'email' }],
+    'To test the rules for real, sign in as two app users in turn and try the table as each: records add to write, records list to read',
+    AS_PERSON
+  );
+
 /** The commands that fix the findings of the tables, each command once. */
 export function explainNext(details: { tables: ExplainedTable[] }, ctx: CommandContext): NextStep[] {
-  const steps = details.tables.flatMap((table) => table.findings.flatMap((finding) => FINDING_FIXES[finding.id]?.(table.name, ctx, finding) ?? []));
+  const steps = details.tables.flatMap((table) => table.findings.flatMap((finding) => FINDING_FIXES[finding.id]?.(table, ctx, finding) ?? []));
   return steps.filter((step, index) => steps.findIndex((other) => other.command === step.command) === index);
 }
-
-/** Whether a rule of each kind can go onto an existing table (add_policies and set_access take the same kinds). */
-const ONTO_EXISTING: Record<TableKind, string> = {
-  'no-fields': 'yes',
-  'has-module': 'yes, a Data node adds its columns',
-  'needs-table': 'yes, it reads another table',
-  mixed: 'yes, when its nested rules can',
-  'needs-fields': 'no, add the columns it reads first'
-};
 
 /** What a rule of each kind needs when no Data node and no column parameter says more. */
 const NEEDS: Record<TableKind, string> = {
@@ -117,7 +136,6 @@ const NEEDS: Record<TableKind, string> = {
   'needs-fields': 'the columns its parameters name, which you add'
 };
 
-const kindWords = (words: Record<TableKind, string>, kind: string | undefined): string => words[kind as TableKind] ?? kind ?? 'not known';
 
 type ParameterSchema = { type?: string | string[]; format?: string; enum?: unknown[]; items?: ParameterSchema; default?: unknown; description?: string };
 type NodeSchema = { properties?: Record<string, ParameterSchema>; required?: string[] };
@@ -143,14 +161,16 @@ function neededColumns(type: NonNullable<PolicyTypeDetails['type']>, properties:
   const named = Object.entries(properties)
     .filter(([, schema]) => schema.format === 'column-ref' || schema.items?.format === 'column-ref')
     .map(([parameter]) => `${parameter}: a column of the table, which you add`);
-  return named.length ? named : [kindWords(NEEDS, type.tableKind)];
+  return named.length ? named : [type.tableKind ? NEEDS[type.tableKind] : 'not known'];
 }
 
-/** With no type, a table of every rule type; with one, its words, its parameters, and the columns it needs. */
+/** With no type, a table of every rule type with its risks under its row; with one, its words, its parameters, and the columns it needs. */
 export function typesText(details: PolicyTypeDetails): string {
   if (!details.type) {
-    const rows = (details.types ?? []).map((type) => [type.name, kindWords(ONTO_EXISTING, type.tableKind), type.summary ?? '']);
-    return columns([['TYPE', 'ONTO AN EXISTING TABLE', 'WHO IT LETS IN'], ...rows]).join('\n');
+    const types = details.types ?? [];
+    const rows = types.map((type) => [type.name, type.ontoExistingTable ?? 'not known', type.summary ?? '']);
+    const [header, ...lines] = columns([['TYPE', 'ONTO AN EXISTING TABLE', 'WHO IT LETS IN'], ...rows]);
+    return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)])].join('\n');
   }
   const { type } = details;
   const schema = (type.parameterSchema ?? {}) as NodeSchema;
@@ -167,7 +187,7 @@ export function typesText(details: PolicyTypeDetails): string {
   return [
     type.name,
     ...(type.summary ? [`  ${type.summary}`] : []),
-    `  onto an existing table: ${kindWords(ONTO_EXISTING, type.tableKind)}`,
+    `  onto an existing table: ${type.ontoExistingTable ?? 'not known'}`,
     ...label('use when', type.useWhen),
     ...label('avoid when', type.avoidWhen),
     ...label('risk', type.risks),
@@ -201,35 +221,32 @@ export const accessEntries = [
       { command: `${CLI_NAME} access explain`, description: 'Every table of the bound database' }
     ],
     notes: ['It says what each stored rule checks, not who passes it: a finding fires when the structure may let in more people than meant, or lock out people who should pass.'],
-    next: (details, _params, ctx) => explainNext(details, ctx)
+    empty: (details) => details.tables.length === 0,
+    next: (details, _params, ctx) => [...explainNext(details, ctx), tryAsAppUsers(ctx)]
   }),
   toolCommand(setAccessTool, {
     name: 'access set',
     summary: 'Replace the rules of a table',
-    input: z.object({ table_name: setAccessTool.parameters.shape.table_name, rule: RULE_FLAG }),
+    input: z.object({ table_name: setAccessTool.parameters.shape.table_name, rule: SET_RULE_FLAG }),
     positionals: ['table_name'],
-    mapInput: ({ table_name, rule }: { table_name: string; rule?: string[] }) => ({ table_name, policies: parseRules(rule ?? []) }),
+    mapInput: ({ table_name, rule }) => ({ table_name, policies: rule }),
     toInput: rulesInput,
-    examples: [
-      { command: `${CLI_NAME} access set tasks --rule '${JSON.stringify(OWNER_ONLY_RULE)}' --dry-run`, description: 'Show the rules now and after, in words; nothing changes' }
-    ],
+    examples: changeExamples(`access set tasks --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, { plan: 'See the rules now and after, in words; nothing changes' }),
     notes: [RULE_TYPES_NOTE],
-    next: (_details, params, ctx) => [ctx.next(['access', 'explain', params.table_name], 'See the rules the table has now')]
+    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), tryAsAppUsers(ctx)]
   }),
   toolCommand(addPoliciesTool, {
     name: 'access add',
     summary: 'Add rules to a table',
     input: z.object({ table_name: addPoliciesTool.parameters.shape.table_name, rule: RULE_FLAG }),
     positionals: ['table_name'],
-    mapInput: ({ table_name, rule }: { table_name: string; rule?: string[] }) => ({ table_name, policies: parseRules(rule ?? []) }),
+    mapInput: ({ table_name, rule }) => ({ table_name, policies: rule }),
     toInput: rulesInput,
     notes: [RULE_TYPES_NOTE],
-    examples: [
-      {
-        command: `${CLI_NAME} access add tasks --rule '{"$type":"AuthzAppMembership","privileges":["select"]}' --dry-run`,
-        description: 'Also let every member of the app read the rows'
-      }
-    ],
-    next: (_details, params, ctx) => [ctx.next(['access', 'explain', params.table_name], 'See the rules the table has now')]
+    examples: changeExamples(`access add tasks --rule '{"$type":"AuthzAppMembership","privileges":["select"]}'`, {
+      plan: 'See the plan that also lets every member of the app read the rows'
+    }),
+    warnings: ({ findings }) => findingWarnings(findings),
+    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), tryAsAppUsers(ctx)]
   })
 ];

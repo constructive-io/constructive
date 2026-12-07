@@ -118,6 +118,23 @@ describe('the mcp command', () => {
     }
   });
 
+  it('publishes no combinator at the root of an input schema, which some model APIs refuse, and says each such rule in the description', async () => {
+    const { client, close } = await connect();
+    try {
+      const { tools } = await client.listTools();
+      expect(tools).toHaveLength(reads.length + writes.length);
+      for (const tool of tools) {
+        expect(Object.keys(tool.inputSchema).filter((key) => ['anyOf', 'oneOf', 'allOf', 'not'].includes(key))).toEqual([]);
+      }
+      const described = Object.fromEntries(tools.map((tool) => [tool.name, tool.description]));
+      expect(described.update_field).toMatch(/Give at least one change: new_name, is_required, default_value or is_unique\.$/);
+      expect(described.add_relation).toMatch(/a many_to_many relation needs junction_table_name\.$/);
+      expect(described.list_records).toMatch(/Give rows or where, not both\.$/);
+    } finally {
+      await close();
+    }
+  });
+
   it('serves only the tools that read with --read-only', async () => {
     const { client, close } = await connect(true);
     try {
@@ -260,6 +277,28 @@ describe('constructive mcp in its own process', () => {
     expect(result.code).toBe(2);
     expect(result.stdout).toBe('');
     expect(JSON.parse(result.stderr).error.code).toBe(code);
+  }, 60_000);
+
+  it('stops at the first interrupt while it serves, with exit 130, and is not left running', async () => {
+    const child = spawn(process.execPath, ['-r', require.resolve('ts-node/register/transpile-only'), path.join(__dirname, '..', 'src', 'index.ts'), 'mcp'], {
+      cwd: project,
+      env: { PATH: process.env.PATH, HOME: stash, CONSTRUCTIVE_STASH_DIR: stash, TS_NODE_PROJECT: path.join(__dirname, '..', 'tsconfig.json') },
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    const exited = new Promise<number | null>((resolve) => child.on('close', resolve));
+    // The answer to initialize says the server serves; stdin stays open, as a host keeps it.
+    const answered = new Promise<void>((resolve) => child.stdout.on('data', () => resolve()));
+    child.stdin.write(`${JSON.stringify(requests[0])}\n`);
+    await answered;
+    child.kill('SIGINT');
+    let timer: NodeJS.Timeout | undefined;
+    const code = await Promise.race([exited, new Promise<'running'>((resolve) => (timer = setTimeout(() => resolve('running'), 5_000)))]);
+    clearTimeout(timer);
+    if (code === 'running') child.kill('SIGKILL');
+    expect(code).toBe(130);
+    expect(stderr).not.toContain('may still be running');
   }, 60_000);
 
   it.each([[[] as string[], reads], [['--write'], [...reads, ...writes].sort()]])(

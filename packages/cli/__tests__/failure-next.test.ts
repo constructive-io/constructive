@@ -1,6 +1,6 @@
 import type { CommandContext, FollowUpOptions, NextStep, NextWord } from '@agentic-kit/command';
 import { TOOL_FAILURE_CODES, type ToolFailure, type ToolFailureCode } from '@agentic-kit/harness';
-import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import { addBackend, backendFromEndpoints, openStore, OVERRIDE_ENV_VARS, selectBackend } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,6 +11,7 @@ import { OWNER_ONLY_RULE } from '../src/commands/access';
 import { databaseNext, type DatabaseState, FAILURE_NEXT, openPersonSession } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
 import { commandContext } from '../test-utils/command-context';
+import { storeSignedIn } from '../test-utils/sessions';
 
 let stash: string;
 let project: string;
@@ -103,6 +104,15 @@ describe('the next steps of a failure', () => {
     expect(step.argv).toEqual(['constructive', 'app', 'login', '--email', '<email>', '--password-stdin']);
   });
 
+  it('points a refusal of a rule the call wrote to the shape of a rule, which names its privileges', async () => {
+    const message = 'Rule 1: "privileges" is missing: give the privileges the rule covers, from select, insert, update and delete.';
+    const refused: ToolFailure = { code: 'invalid-input', message, context: { problems: [{ rule: 1, path: 'privileges', code: 'privileges', message }] } };
+    const steps = FAILURE_NEXT['invalid-input'](fakeContext(), refused);
+    expect(steps[0].argv).toEqual(['constructive', 'help', 'rules']);
+    await expectRunnable(steps);
+    expect(FAILURE_NEXT['invalid-input'](fakeContext(), failureOf('invalid-input')).map((step) => step.argv[1])).not.toContain('help');
+  });
+
   it('leaves --yes out of the step after invalid-input, which only shows the input', async () => {
     const { ctx } = await commandContext(['--yes'], { env, cwd: project });
     const [step] = FAILURE_NEXT['invalid-input'](ctx, failureOf('invalid-input'));
@@ -130,6 +140,10 @@ describe('the next steps of a failure', () => {
   });
 
   it('puts the steps in the envelope of a blocked change and of a failed read', async () => {
+    const store = openStore(stash);
+    const closed = Object.fromEntries(['api', 'auth', 'modules', 'agent', 'compute'].map((plane) => [plane, `http://127.0.0.1:1/${plane}/graphql`]));
+    selectBackend(store, addBackend(store, backendFromEndpoints(closed as { api: string }), 'closed.test').name);
+    storeSignedIn(store);
     const expected = ['constructive db create <database_name>', 'constructive db use <name-or-id>', 'constructive db list'];
     const blocked = await run(['table', 'add', 'tasks', '--field', 'title:text', '--rule', JSON.stringify(OWNER_ONLY_RULE), '--json']);
     const failed = await run(['schema', 'show', '--json']);

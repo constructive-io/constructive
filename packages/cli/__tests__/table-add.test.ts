@@ -1,4 +1,3 @@
-import type { CommandContext, NextStep, NextWord } from '@agentic-kit/command';
 import { blueprintProblems, expandBlueprintDefaults, provisionBlueprintTool } from '@agentic-kit/db-tools';
 import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
@@ -7,18 +6,12 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
-import { OWNER_NODE, OWNER_ONLY_RULE } from '../src/commands/access';
-import { tableAddNext, tableAddText, tableBlueprint } from '../src/commands/tools';
+import { accessEntries, OWNER_NODE, OWNER_ONLY_RULE } from '../src/commands/access';
+import { tableAddNext, tableAddText, tableBlueprint, toolEntries } from '../src/commands/tools';
 import { jsonArgv } from '../test-utils/argv';
+import { commandContext } from '../test-utils/command-context';
 
 const RULE = JSON.stringify(OWNER_ONLY_RULE);
-
-const ctx = {
-  next: (words: readonly NextWord[], why: string): NextStep => {
-    const argv = ['constructive', ...words.map((word) => (typeof word === 'string' ? word : `<${word.placeholder}>`))];
-    return { command: argv.join(' '), argv, why };
-  }
-} as unknown as CommandContext;
 
 describe('tableBlueprint', () => {
   it.each([
@@ -26,7 +19,7 @@ describe('tableBlueprint', () => {
     [['title:text:required', 'done:boolean'], [{ name: 'title', type: 'text', is_required: true }, { name: 'done', type: 'boolean' }]],
     [['tags:text[]', 'due_at:timestamptz'], [{ name: 'tags', type: 'text[]' }, { name: 'due_at', type: 'timestamptz' }]]
   ])('maps --field %j, --node and --rule to one table with those fields, nodes and rules', (specs, fields) => {
-    expect(tableBlueprint({ name: 'tasks', field: specs, node: [OWNER_NODE], rule: [RULE] }, ctx)).toEqual({
+    expect(tableBlueprint({ name: 'tasks', field: specs, node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] })).toEqual({
       name: 'tasks',
       description: 'Add the table "tasks"',
       definition: { tables: [{ table_name: 'tasks', nodes: [OWNER_NODE], policies: [OWNER_ONLY_RULE], fields }] }
@@ -36,11 +29,11 @@ describe('tableBlueprint', () => {
   it('takes a node as JSON with its data', () => {
     const node = { $type: 'DataDirectOwner', data: { owner_field_name: 'author_id' } };
     const rule = { ...OWNER_ONLY_RULE, data: { entity_field: 'author_id' } };
-    expect(tableBlueprint({ name: 'notes', node: [JSON.stringify(node)], rule: [JSON.stringify(rule)] }, ctx).definition.tables[0]).toMatchObject({ nodes: [node], policies: [rule] });
+    expect(tableBlueprint({ name: 'notes', node: [node], rule: [rule] }).definition.tables[0]).toMatchObject({ nodes: [node], policies: [rule] });
   });
 
   it('gives an owner-only example that the registry blueprint schema takes as it is, and the tool input check keeps', () => {
-    const blueprint = tableBlueprint({ name: 'tasks', field: ['title:text'], node: [OWNER_NODE], rule: [RULE] }, ctx);
+    const blueprint = tableBlueprint({ name: 'tasks', field: ['title:text'], node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] });
     expect(blueprintProblems(expandBlueprintDefaults(blueprint.definition as unknown as Record<string, unknown>))).toEqual([]);
     expect(provisionBlueprintTool.parameters.parse(blueprint).definition.tables).toEqual(blueprint.definition.tables);
   });
@@ -52,6 +45,7 @@ describe('the result of table add', () => {
     total: 1,
     error: null as string | null,
     constructionId: 'c-1',
+    findings: [] as Array<{ table: string; id: string; level: 'high' | 'medium' | 'low'; summary: string; columns?: string[] }>,
     tables: [
       {
         name: 'abc',
@@ -63,10 +57,25 @@ describe('the result of table add', () => {
     ]
   };
 
-  it('says in one sentence each that the backend stored another name, and names the stored table in its next steps', () => {
+  it('says in one sentence each that the backend stored another name, and names the stored table in its next steps', async () => {
     const text = tableAddText(details);
     expect(text).toContain('The backend stored the table "a_b_c" as "abc", and the field "x_y" as "xy". Use the stored names in other commands.');
-    expect(tableAddNext(details, ctx).map((step) => step.argv.slice(1))).toEqual([['schema', 'show'], ['access', 'explain', 'abc']]);
+    const stash = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-stash-'));
+    try {
+      const env: NodeJS.ProcessEnv = { ...process.env, CONSTRUCTIVE_STASH_DIR: stash };
+      for (const name of OVERRIDE_ENV_VARS) delete env[name];
+      const { ctx } = await commandContext([], { env, cwd: stash });
+      expect(tableAddNext(details, ctx).map((step) => step.argv.slice(1))).toEqual([['schema', 'show'], ['access', 'explain', 'abc']]);
+    } finally {
+      fs.rmSync(stash, { recursive: true, force: true });
+    }
+  });
+
+  it.each(['table add', 'access add'])('%s warns of each finding the change brings, which a run approved with --yes never showed', (name) => {
+    const entry = [...toolEntries, ...accessEntries].find((candidate) => candidate.options.name === name);
+    const finding = { table: 'abc', id: 'new-app-members-refused', level: 'medium' as const, summary: 'A new member is refused.', columns: ['owner_id'] };
+    expect(entry.options.warnings({ ...details, success: true, message: '', findings: [finding] } as never)).toEqual(['abc: finding (medium): A new member is refused. Column: owner_id.']);
+    expect(entry.options.warnings({ ...details, success: true, message: '' } as never)).toEqual([]);
   });
 
   it('adds no sentence when every name was stored as given', () => {
@@ -99,41 +108,83 @@ describe('table add on the command line', () => {
     return { code, json: JSON.parse(out) };
   }
 
-  it('refuses a table with no rule as a usage error, with a ready owner-only example and the command that lists the rule types', async () => {
-    const { code, json } = await run(['table', 'add', 'tasks', '--field', 'title:text']);
+  it('takes the table of schema show as its argument', async () => {
+    expect((await run(['schema', 'show', 'tasks'])).code).not.toBe(2);
+  });
+
+  it('refuses a table with no rule before it plans, and its first step adds the owner-only rule to the same input', async () => {
+    const { code, json } = await run(['table', 'add', '--name=-tasks', '--field', 'title:text']);
     expect(code).toBe(2);
-    expect(json.error).toMatchObject({ code: 'missing-input', details: { missing: ['--rule'], example: { node: OWNER_NODE, rule: OWNER_ONLY_RULE } } });
-    expect(json.error.hint).toBe('The first step below adds an owner-only rule. "constructive access types" lists the others.');
-    expect(json.meta.next.map((step: NextStep) => step.argv.slice(1))).toEqual([
-      ['table', 'add', 'tasks', '--field', 'title:text', '--node', OWNER_NODE, '--rule', RULE],
-      ['access', 'types']
-    ]);
+    expect(json.error).toMatchObject({ code: 'missing-input', details: { missing: ['--rule'] } });
+    expect(json.error.hint).toMatch(/^Without a rule, no one can read or change the rows\. /);
+    expect(json.meta.next[0].argv.slice(1)).toEqual(['table', 'add', '--name', '-tasks', '--field', 'title:text', '--rule', RULE, '--json']);
+    expect((await run(json.meta.next[0].argv.slice(1))).code).not.toBe(2);
+    expect((await run(['table', 'add', '--schema'])).json.input.properties.rule.examples).toEqual([[OWNER_ONLY_RULE]]);
+  });
+
+  it('states the rule of the table name in its schema, and refuses an empty one before the command runs', async () => {
+    expect((await run(['table', 'add', '--schema'])).json.input.properties.name).toMatchObject({ minLength: 1, maxLength: 63 });
+    const { code, json } = await run(['table', 'add', '', '--rule', RULE]);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '<name>' } });
   });
 
   it.each([
-    [['--field', 'title'], '--field', 'title'],
-    [['--field', 'title:'], '--field', 'title:'],
-    [['--field', ':text'], '--field', ':text'],
-    [['--field', 'title:text:optional'], '--field', 'title:text:optional'],
-    [['--field', 'title:text:required:unique'], '--field', 'title:text:required:unique'],
-    [['--field', 'my-title:text'], '--field', 'my-title:text'],
-    [['--field', 'title:text', '--field', 'title:boolean'], '--field', 'title:boolean'],
-    [['--field', 'id:uuid'], '--field', 'id:uuid'],
-    [['--field', 'owner_id:uuid'], '--field', 'owner_id:uuid'],
-    [['--field', 'created_at:timestamptz'], '--field', 'created_at:timestamptz'],
-    [['--node', 'data-direct-owner'], '--node', 'data-direct-owner'],
-    [['--node', '{"data":{}}'], '--node', '{"data":{}}']
-  ])('rejects %j with invalid-input before anything is sent', async (flags, flag, bad) => {
-    const { code, json } = await run(['table', 'add', 'tasks', '--rule', RULE, ...flags]);
+    ['title', 'must be name:type or name:type:required'],
+    ['title:text:required:unique', 'must be name:type or name:type:required'],
+    [':text', 'its name must start with a letter or _'],
+    ['my-title:text', 'its name must start with a letter or _'],
+    ['title:', 'its type must be a type name'],
+    ['title:te-xt', 'its type must be a type name'],
+    ['title:text:optional', 'its third part can only be required']
+  ])('refuses --field %j before the command runs, and names the part that is wrong', async (field, words) => {
+    const { code, json } = await run(['table', 'add', 'tasks', '--rule', RULE, '--field', field]);
     expect(code).toBe(2);
-    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag } });
-    expect(json.error.message).toContain(`"${bad}"`);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--field', issues: [expect.objectContaining({ path: '[0]' })] } });
+    expect(json.error.message.startsWith(`--field is not valid: at [0], ${words}`)).toBe(true);
   });
 
-  it('names the --rule that is not a JSON object', async () => {
-    const { code, json } = await run(['table', 'add', 'tasks', '--rule', RULE, '--rule', 'AuthzDirectOwner']);
+  it.each([
+    [['--field', 'title:text', '--field', 'title:boolean'], 1, 'an earlier --field has the same name'],
+    [['--field', 'id:uuid'], 0, 'the table already gets a column of that name'],
+    [['--field', 'owner_id:uuid'], 0, 'the table already gets a column of that name'],
+    [['--field', 'created_at:timestamptz'], 0, 'the table already gets a column of that name']
+  ])('refuses %j, a field the table already gets, before anything is sent, by its index and without its text', async (flags, index, words) => {
+    const { code, json } = await run(['table', 'add', 'tasks', '--rule', RULE, '--node', OWNER_NODE, ...flags]);
     expect(code).toBe(2);
-    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--rule', index: 1 } });
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--field', path: `[${index}]` } });
+    expect(json.error.message.startsWith(`--field is not valid: at [${index}], ${words}`)).toBe(true);
+    expect(JSON.stringify(json.error)).not.toContain(flags[flags.length - 1]);
+  });
+
+  it('names the --node that has no "$type" by its index', async () => {
+    const { code, json } = await run(['table', 'add', 'tasks', '--rule', RULE, '--node', OWNER_NODE, '--node', '{"data":{}}']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--node' } });
+    expect(json.error.message).toBe('--node is not valid: at [1], the required key "$type" is missing.');
+  });
+
+  it.each([
+    ['--node', 'data-direct-owner'],
+    ['--rule', 'AuthzDirectOwner']
+  ])('refuses %s %j by its form before the command runs', async (flag, value) => {
+    const { code, json } = await run(['table', 'add', 'tasks', '--rule', RULE, flag, value]);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag } });
+  });
+
+  it.each([
+    ['--rule', ['--rule', '{"$type": S3cretW4}'], undefined],
+    ['--rule', ['--rule', RULE, '--rule', '{"$type":"S3cretW4"'], 19],
+    ['--node', ['--rule', RULE, '--node', '{"$type": S3cretW4}'], undefined],
+    ['--node', ['--rule', RULE, '--node', '{"$type":"S3cretW4"'], 19]
+  ])('names the %s that is not JSON, and where, and never repeats its text', async (flag, flags, position) => {
+    const { code, json } = await run(['table', 'add', 'tasks', ...flags]);
+    expect(code).toBe(2);
+    expect(JSON.stringify(json)).not.toContain('S3cretW4');
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag } });
+    expect(json.error.message).toMatch(/is not valid: at \[\d\], it is not JSON/);
+    if (position !== undefined) expect(json.error.message).toContain(`at character ${position}`);
   });
 
   it('takes no --access: the flag is gone', async () => {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { visibleText } from '@agentic-kit/command';
 import { checkForUpdates } from '@inquirerer/utils';
 import { getPackageJson } from 'inquirerer';
 
@@ -30,7 +31,7 @@ if (require.main === module) {
     .run(process.argv.slice(2))
     .then(async (code) => {
       const message = await notice;
-      if (message) process.stderr.write(message);
+      if (message) process.stderr.write(visibleText(message));
       process.exitCode = code;
     });
 }

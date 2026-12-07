@@ -22,6 +22,12 @@ let project: string;
 let env: NodeJS.ProcessEnv;
 let auth: FakePrincipals;
 
+/** Marks the project as one Claude Code is used in, by a settings file only Claude Code writes. */
+const useClaudeCode = (): void => {
+  fs.mkdirSync(path.join(project, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(project, '.claude', 'settings.json'), '{}\n');
+};
+
 beforeEach(async () => {
   stash = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-stash-'));
   project = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-project-'));
@@ -51,6 +57,9 @@ afterEach(async () => {
   fs.rmSync(project, { recursive: true, force: true });
 });
 
+/** The operations the runs sent, past the check of the credential that each plan makes before it is shown. */
+const opsSent = (): string[] => auth.ops().filter((op) => op !== 'currentUser');
+
 /** Runs the CLI with no terminal; `stdin` is what is piped in, for --password-stdin. */
 async function run(argv: string[], { stdin = '', extraEnv = {} }: { stdin?: string; extraEnv?: NodeJS.ProcessEnv } = {}) {
   let out = '';
@@ -74,6 +83,37 @@ const endKey = (name: string) => fs.writeFileSync(agentFile(name), JSON.stringif
 /** The words of each next step, without the --json that `run` adds and a step of the same command keeps. */
 const steps = (json: { meta: { next: Array<{ argv: string[] }> } }) => json.meta.next.map((step) => step.argv.slice(1).filter((word) => word !== '--json'));
 
+/** A second context of the store for the same backend, with the person signed in, made the current one. */
+const useSecondContext = () => {
+  const store = openStore(stash);
+  addBackend(store, auth.backend(), 'second');
+  store.setCredentials('second', store.getCredentials(auth.context())!);
+  selectBackend(store, 'second');
+};
+
+describe('a stored key the backend rejects', () => {
+  it.each([[['agent', 'add', 'helper']], [['setup', 'agent', 'helper', '--host', 'claude']]])(
+    'does not stop %j, whose apply signs in afresh with the password',
+    async (argv) => {
+      auth.personBearers.clear();
+      const { code, json } = await withPassword(argv);
+      expect(json.error?.code).toBeUndefined();
+      expect(code).toBe(0);
+    }
+  );
+
+  it('does not stop agent renew, whose apply signs in afresh, and still stops agent delete, which sends the stored key', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    auth.personBearers.clear();
+    const renewed = await withPassword(['agent', 'renew', 'helper']);
+    expect(renewed.json.error?.code).toBeUndefined();
+    expect(renewed.code).toBe(0);
+    const deleted = await run(['agent', 'delete', 'helper', '--yes']);
+    expect(deleted.code).toBe(4);
+    expect(deleted.json.error.code).toBe('signed-out');
+  });
+});
+
 describe('an account with a second factor', () => {
   beforeEach(() => {
     auth.secondFactor = { method: 'email', code: '123456' };
@@ -84,12 +124,12 @@ describe('an account with a second factor', () => {
     expect(stopped.code).toBe(4);
     expect(stopped.json.error.code).toBe('second-factor-required');
     expect(steps(stopped.json)).toEqual([['login', '--email', 'owner@example.com', '--code-stdin']]);
-    expect(auth.ops()).toEqual(['signIn', 'sendMfaChallengeCode']);
+    expect(opsSent()).toEqual(['signIn', 'sendMfaChallengeCode']);
     expect(stopped.out).not.toMatch(/challenge-\d/);
 
     const signedIn = await run(['login', '--email', 'owner@example.com', '--code-stdin'], { stdin: '123456\n' });
     expect(signedIn.code).toBe(0);
-    expect(auth.ops()).toEqual(expect.arrayContaining(['completeMfaChallenge', 'createApiKey']));
+    expect(opsSent()).toEqual(expect.arrayContaining(['completeMfaChallenge', 'createApiKey']));
     expect(auth.liveSignIns()).toBe(0);
 
     const again = await run(['login', '--email', 'owner@example.com', '--code-stdin'], { stdin: '123456\n' });
@@ -129,11 +169,11 @@ describe('an account with a second factor', () => {
     expect((await run(step, { stdin: '123456\n' })).code).not.toBe(0);
     delete auth.fail.createPrincipal;
 
-    const before = auth.calls.length;
+    const before = opsSent().length;
     const again = await run(step, { stdin: '123456\n' });
     expect(again.code).toBe(2);
     expect(steps(again.json)).toEqual([expect.arrayContaining(['agent', 'add', 'helper', '--password-stdin'])]);
-    expect(auth.calls.length).toBe(before);
+    expect(opsSent().length).toBe(before);
   });
 
   it('gives the password step when the backend no longer takes the challenge', async () => {
@@ -159,6 +199,54 @@ describe('an account with a second factor', () => {
 });
 
 describe('agent add, renew, list, grant, revoke and delete', () => {
+  it('agent list in a pipe gives one tab-separated row per agent, and an entry it cannot read as a warning on stderr', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    fs.writeFileSync(agentFile('broken'), '{', { mode: 0o600 });
+    const { code, out, err } = await run(['agent', 'list', '--format', 'text']);
+    expect(code).toBe(0);
+    expect(out.split('\n').slice(0, -1).map((row) => row.split('\t'))).toEqual([
+      ['broken', 'unreadable', '', ''],
+      ['helper', 'ready', 'no', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)]
+    ]);
+    expect(err).toMatch(/^Warning: broken: /m);
+  });
+
+  it.each([
+    [['agent', 'renew', 'helper'], true],
+    [['agent', 'grant', 'helper', '--schema-changes'], false],
+    [['agent', 'revoke', 'helper', '--schema-changes'], false],
+    [['agent', 'delete', 'helper'], false]
+  ])('%j without a terminal puts the name of the agent it changed alone on stdout', async (argv, secret) => {
+    await withPassword(['agent', 'add', 'helper', '--allow-schema-changes']);
+    const changed = await (secret ? withPassword([...argv, '--format', 'text']) : run([...argv, '--yes', '--format', 'text']));
+    expect(changed.code).toBe(0);
+    expect(changed.out).toBe('helper\n');
+  });
+
+  it.each([
+    [['agent', 'add', 'helper'], 'helper'],
+    [['setup', 'agent', 'builder', '--host', 'claude'], 'builder']
+  ])('%j without a terminal puts the name of the agent it made alone on stdout, so a script keeps it', async (argv, name) => {
+    const { code, out, err } = await withPassword([...argv, '--format', 'text']);
+    expect(code).toBe(0);
+    expect(out).toBe(`${name}\n`);
+    expect(err).toContain(name);
+  });
+
+  it.each([
+    ['a read-only agent, asked to change the schema', [], ['--allow-schema-changes'], 'no schema changes', ['agent', 'grant', 'helper', '--schema-changes']],
+    ['an agent that may change the schema, asked to read only', ['--allow-schema-changes'], [], 'read and change the schema', ['agent', 'revoke', 'helper', '--schema-changes']],
+    ['a read-only agent, asked to read only', [], [], 'no schema changes', ['whoami', '--as', 'helper']]
+  ])('refuses agent add of a name %s, with what the agent may do and first the step that gets what was asked', async (_case, had, asked, may, step) => {
+    await withPassword(['agent', 'add', 'helper', ...had]);
+    const sent = opsSent().length;
+    const { code, json } = await run(['agent', 'add', 'helper', ...asked, '--dry-run']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'name-taken', message: expect.stringContaining(may) });
+    expect(json.meta.next[0].argv.slice(1)).toEqual(step);
+    expect(opsSent().slice(sent)).toEqual([]);
+  });
+
   it('adds an agent only after its plan is approved, with a fresh sign-in that it ends: a capped key, no schema changes, and no secret printed', async () => {
     const stopped = await run(['agent', 'add', 'helper']);
     expect(stopped.code).toBe(3);
@@ -166,12 +254,12 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
       message: expect.stringMatching(/^\+ agent helper\n.*may +read the schema and the access; no schema changes\n.*needs +your password once/s),
       target: { kind: 'account', account: { userId: 'person-1', email: 'owner@example.com' } }
     });
-    expect(auth.ops()).toEqual([]);
+    expect(opsSent()).toEqual([]);
 
     const added = await withPassword(['agent', 'add', 'helper']);
     expect(added.code).toBe(0);
     expect(added.json.data).toMatchObject({ name: 'helper', schemaChanges: false, state: 'ready', keyExpiresAt: expect.any(String), owner: { userId: 'person-1' } });
-    expect(auth.ops()).toEqual(['signIn', 'createPrincipal', 'setPrincipalScope', 'updatePrincipal', 'createApiKey', 'signOut']);
+    expect(opsSent()).toEqual(['signIn', 'createPrincipal', 'setPrincipalScope', 'updatePrincipal', 'createApiKey', 'signOut']);
     expect(auth.liveSignIns()).toBe(0);
     expect(added.out + added.err).not.toMatch(SECRET);
     expect(steps(added.json)).toContainEqual(['whoami', '--as', 'helper']);
@@ -207,7 +295,7 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
     const { code, json } = await run(['agent', 'add', 'helper', '--yes']);
     expect(code).toBe(2);
     expect(json.error).toMatchObject({ code: 'missing-input', details: { flag: '--password-stdin' } });
-    expect(auth.ops()).toEqual([]);
+    expect(opsSent()).toEqual([]);
     expect((await run(['agent', 'add', 'helper', '--password', 'pw', '--yes'])).json.error.code).toBe('unknown-flag');
   });
 
@@ -226,11 +314,11 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
     const stopped = await run(['agent', 'renew', 'helper']);
     expect(stopped.code).toBe(3);
     expect(stopped.json.error.details.plan.message).toMatch(/^~ helper {2}new 30-day key; the old key and its tokens end now\n/);
-    expect(auth.ops()).toEqual([]);
+    expect(opsSent()).toEqual([]);
 
     const renewed = await withPassword(['agent', 'renew', 'helper']);
     expect(renewed.code).toBe(0);
-    expect(auth.ops()).toEqual(['signIn', 'createApiKey', 'revokeApiKey', 'signOut']);
+    expect(opsSent()).toEqual(['signIn', 'createApiKey', 'revokeApiKey', 'signOut']);
     const after = record('helper');
     expect(after.principalId).toBe(before.principalId);
     expect(after.keyId).not.toBe(before.keyId);
@@ -242,32 +330,37 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
 
   it('grants schema changes only after its plan is approved, revokes them at once, and needs --schema-changes to say what', async () => {
     await withPassword(['agent', 'add', 'helper']);
-    const sent = auth.ops().length;
+    const sent = opsSent().length;
     const stopped = await run(['agent', 'grant', 'helper', '--schema-changes']);
     expect(stopped.code).toBe(3);
-    expect(auth.ops().slice(sent)).toEqual([]);
-    expect((await run(['agent', 'grant', 'helper', '--schema-changes', '--yes'])).json.data.schemaChanges).toBe(true);
+    expect(opsSent().slice(sent)).toEqual([]);
+    const granted = await run(['agent', 'grant', 'helper', '--schema-changes', '--yes']);
+    expect(granted.json.data.schemaChanges).toBe(true);
+    // A read that shows the right comes before setup agent, which writes host files.
+    expect(steps(granted.json)).toEqual([['whoami', '--as', 'helper'], ['setup', 'agent', 'helper']]);
     expect((await run(['agent', 'revoke', 'helper', '--schema-changes'])).json.data.schemaChanges).toBe(false);
-    expect(auth.ops().slice(sent)).toEqual(['setPrincipalScope', 'setPrincipalScope']);
+    expect(opsSent().slice(sent)).toEqual(['setPrincipalScope', 'setPrincipalScope']);
     const bare = await run(['agent', 'grant', 'helper']);
     expect(bare.code).toBe(2);
-    expect(bare.json.error).toMatchObject({ details: { flag: '--schema-changes' } });
+    expect(bare.json.error).toMatchObject({ code: 'missing-input', details: { missing: ['--schema-changes'] } });
+    expect(steps(bare.json)[0]).toEqual(['agent', 'grant', 'helper', '--schema-changes']);
+    expect(steps((await run(['agent', 'revoke', 'helper'])).json)[0]).toEqual(['agent', 'revoke', 'helper', '--schema-changes']);
   });
 
   it('plans no change for an agent that may change the schema already, and sends nothing when it is applied', async () => {
     await withPassword(['agent', 'add', 'builder', '--allow-schema-changes']);
-    const sent = auth.ops().length;
+    const sent = opsSent().length;
     const planned = await run(['agent', 'grant', 'builder', '--schema-changes', '--dry-run']);
     expect(planned.json.data.plan.message).toBe('= builder  may change the schema already; nothing changes');
     const applied = await run(['agent', 'grant', 'builder', '--schema-changes', '--yes']);
     expect(applied.code).toBe(0);
     expect(applied.json.data.schemaChanges).toBe(true);
-    expect(auth.ops().slice(sent)).toEqual([]);
+    expect(opsSent().slice(sent)).toEqual([]);
   });
 
   it('names in what the person approves every change the grant allows: tables and fields deleted with their data, and who may read and write a table', async () => {
     await withPassword(['agent', 'add', 'helper']);
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     const approved = [
       (await run(['agent', 'grant', 'helper', '--schema-changes'])).json.error.details.plan.message,
       (await run(['setup', 'agent', 'helper', '--allow-schema-changes', '--dry-run'])).json.data.plan.message,
@@ -339,7 +432,7 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
     const removed = await run(['agent', 'delete', 'helper', '--yes']);
     expect(removed.code).toBe(0);
     expect(removed.json.data).toEqual({ kind: 'removed', name: 'helper' });
-    expect(auth.ops()).toContain('deletePrincipal');
+    expect(opsSent()).toContain('deletePrincipal');
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
     expect((await run(['agent', 'list'])).json.data).toEqual([]);
   });
@@ -495,7 +588,7 @@ describe('--as', () => {
 
   describe('a token the backend refuses before it ends', () => {
     const cached = () => JSON.parse(fs.readFileSync(path.join(stash, '.constructive', 'cache', 'agents', auth.context(), 'helper.json'), 'utf8')).accessToken as string;
-    const mints = () => auth.ops().filter((op) => op === 'mintAccessToken').length;
+    const mints = () => opsSent().filter((op) => op === 'mintAccessToken').length;
     /** The backend refuses every request `op` until the agent's key has minted `count` tokens. */
     const refuseUntil = (op: string, count: number) => {
       auth.fail = new Proxy({}, { get: (_fail, name) => (name === op && mints() < count ? { code: 'UNAUTHENTICATED' } : undefined) }) as typeof auth.fail;
@@ -592,6 +685,15 @@ describe('--as', () => {
       expect(code).toBe(0);
       expect(json.data.plan.target).toMatchObject({ kind: 'database', database: { id: DEMO.id } });
       expect(mints()).toBe(2);
+    });
+
+    it('shows no plan of a change when the refused token gets no new one, and says why', async () => {
+      const refused = cached();
+      for (const session of auth.sessions) if (session.access === refused) session.revoked = true;
+      auth.fail.mintAccessToken = { status: 502 };
+      const { code, json } = await run(['api', 'mutate', 'mutation { a }', '--as', 'helper', '--dry-run']);
+      expect(json.error).toMatchObject({ code: 'agent-unusable', retryable: true, details: { reason: 'mint-failed' } });
+      expect(code).toBe(1);
     });
 
     it('mints once only: a second refusal gives the renew step', async () => {
@@ -707,14 +809,186 @@ describe('a credential from the environment', () => {
     [['agent', 'add', 'other', '--yes']]
   ])('refuses %j in its plan, since agents are filed under a stored sign-in, and writes nothing', async (argv) => {
     await withPassword(['agent', 'add', 'helper']);
-    fs.mkdirSync(path.join(project, '.claude'), { recursive: true });
-    const before = auth.calls.length;
+    useClaudeCode();
+    const before = opsSent().length;
     const result = await run(argv, { extraEnv: fromEnv });
     expect(result.code).toBe(2);
     expect(result.json.error.code).toBe('not-a-person');
-    expect(auth.calls.length).toBe(before);
+    expect(opsSent().length).toBe(before);
     expect(fs.existsSync(path.join(project, '.mcp.json'))).toBe(false);
     expect(readBinding(project)?.agent).toBeUndefined();
+  });
+});
+
+describe('an agent the backend no longer has, or may have made', () => {
+  /** Delete the principal of `name` on the backend, as another computer or the app does: its keys end with it. */
+  const deleteOnBackend = (name: string) => {
+    for (const [id, principal] of auth.principals) {
+      if (principal.name !== name) continue;
+      auth.principals.delete(id);
+      for (const key of auth.keys) if (key.principalId === id) key.revoked = true;
+    }
+  };
+
+  it('gives agent delete, then agent add, for an agent gone from the backend, never agent renew', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    deleteOnBackend('helper');
+    const { code, json } = await run(['whoami', '--as', 'helper']);
+    expect(code).toBe(4);
+    expect(json.error.message).toContain('is gone from the backend');
+    expect(steps(json).map((step) => step.slice(0, 3).join(' '))).toEqual(['agent delete helper', 'agent add helper']);
+  });
+
+  it('fails agent renew of a gone agent with agent delete, then agent add, and no backend text', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    deleteOnBackend('helper');
+    const { code, json } = await withPassword(['agent', 'renew', 'helper']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'not-found', details: { kind: 'gone' } });
+    expect(json.error.message).not.toContain('Principal not owned.');
+    expect(steps(json).map((step) => step.slice(0, 3).join(' '))).toEqual(['agent delete helper', 'agent add helper']);
+  });
+
+  it('lists an agent the backend no longer has as gone, with the step that deletes it', async () => {
+    await withPassword(['agent', 'add', 'builder']);
+    await withPassword(['agent', 'add', 'helper']);
+    deleteOnBackend('helper');
+    const { json } = await run(['agent', 'list']);
+    expect(json.data.map((info: { name: string; state: string }) => [info.name, info.state])).toEqual([['builder', 'ready'], ['helper', 'gone']]);
+    expect(steps(json)).toEqual([['agent', 'delete', 'helper']]);
+  });
+
+  it('says a name held by an agent outside this account is in use, and gives agent add with another name, never agent delete', async () => {
+    auth.fail.createPrincipal = { code: 'UNIQUE_VIOLATION' };
+    const { code, json } = await withPassword(['agent', 'add', 'helper']);
+    expect(code).toBe(1);
+    expect(json.error.code).toBe('name-taken');
+    expect(json.error.message).toMatch(/"helper" is in use by an agent outside this account/);
+    expect(steps(json).map((step) => step.slice(0, 2).join(' '))).toEqual(['agent add']);
+    expect(steps(json)[0]).not.toContain('helper');
+  });
+
+  it('gives agent add first after a lost add, and the add works when the backend never made the agent', async () => {
+    auth.fail.createPrincipal = 'reset';
+    const lost = await withPassword(['agent', 'add', 'helper']);
+    expect(lost.json.error.message).toMatch(/the backend may have made the agent "helper" all the same/);
+    expect(steps(lost.json).map((step) => step.slice(0, 3).join(' '))).toEqual(['agent add helper', 'agent delete helper']);
+    expect(auth.principals.size).toBe(0);
+    delete auth.fail.createPrincipal;
+    expect((await withPassword(['agent', 'add', 'helper'])).code).toBe(0);
+  });
+
+  it('says a lost add may have made the agent; the retry that finds the name taken puts another name first, then agent delete, which deletes it on the backend, so the add then works', async () => {
+    auth.fail.createPrincipal = 'reset-after';
+    const lost = await withPassword(['agent', 'add', 'helper']);
+    expect(lost.json.error.message).toMatch(/the backend may have made the agent "helper" all the same/);
+    expect(steps(lost.json).map((step) => step.slice(0, 3).join(' '))).toEqual(['agent add helper', 'agent delete helper']);
+
+    auth.fail.createPrincipal = { code: 'UNIQUE_VIOLATION' };
+    const taken = await withPassword(['agent', 'add', 'helper']);
+    expect(taken.json.error.code).toBe('name-taken');
+    expect(taken.json.error.message).toContain('no record under this context; another computer or app may use it');
+    expect(steps(taken.json).map((step) => step.slice(0, 2).join(' '))).toEqual(['agent add', 'agent delete', 'agent add']);
+    expect(steps(taken.json)[0]).not.toContain('helper');
+    expect(steps(taken.json).slice(1).map((step) => step[2])).toEqual(['helper', 'helper']);
+    delete auth.fail.createPrincipal;
+
+    const plan = await run(['agent', 'delete', 'helper', '--dry-run']);
+    expect(plan.code).toBe(0);
+    expect(plan.json.data.plan.message).toMatch(/^- +agent helper +only on the backend/m);
+    expect(plan.json.data.plan.message).toMatch(/^! Another computer or app may use it, and it stops working there\./m);
+    expect((await run(['agent', 'delete', 'helper', '--yes'])).code).toBe(0);
+    expect(auth.principals.size).toBe(0);
+    expect((await withPassword(['agent', 'add', 'helper'])).code).toBe(0);
+  });
+});
+
+describe('an agent of the person that this context has no record of', () => {
+  it('is listed as not recorded here, with a warning that names where it may be used, and no step that deletes it', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    auth.principals.set('principal-user-99', { name: 'desk', useAdminOwner: false });
+    const { code, json } = await run(['agent', 'list']);
+    expect(code).toBe(0);
+    expect(json.data.map((info: { name: string; state: string }) => [info.name, info.state])).toEqual([['helper', 'ready'], ['desk', 'not-recorded-here']]);
+    expect(json.meta.warnings).toEqual([expect.stringMatching(/^desk: .*no record under this context; another computer or app may use it/)]);
+    expect(json.meta.next ?? []).toEqual([]);
+  });
+
+  it('is listed with the context of this store that records it, when this context has no agents', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    useSecondContext();
+    const { code, json } = await run(['agent', 'list']);
+    expect(code).toBe(0);
+    expect(json.data).toEqual([expect.objectContaining({ name: 'helper', state: 'not-recorded-here', recordedUnder: auth.context() })]);
+    expect(json.meta.warnings).toEqual([expect.stringContaining(`the context "${auth.context()}" of this computer records it`)]);
+  });
+
+  it('refuses agent add of a name another context of this store records, in its plan, names that context, and puts another name first', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    useSecondContext();
+    const sent = opsSent().length;
+    const { code, json } = await run(['agent', 'add', 'helper', '--dry-run']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'name-taken', message: expect.stringContaining(`recorded under the context "${auth.context()}" of this computer`) });
+    expect(steps(json).map((step) => step.slice(0, 2).join(' '))).toEqual(['agent add', 'agent list']);
+    expect(steps(json)[0]).not.toContain('helper');
+    expect(steps(json)[1]).toEqual(['agent', 'list', '--context', auth.context()]);
+    expect(opsSent().slice(sent)).toEqual([]);
+  });
+
+  it('refuses agent delete of an agent another context of this store records, names that context, and gives the delete there', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    useSecondContext();
+    const { code, json } = await run(['agent', 'delete', 'helper', '--dry-run']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'not-found', message: expect.stringContaining(`the context "${auth.context()}" of this computer records it`) });
+    expect(steps(json)).toEqual([['agent', 'delete', 'helper', '--context', auth.context()]]);
+    expect(auth.principals.size).toBe(1);
+  });
+});
+
+describe('a change of an agent stopped after it was stored', () => {
+  /** Runs `argv` with the password, holds every request `op` sent from now on, and stops the run with Ctrl-C once one is sent. */
+  const stopAt = async (op: string, argv: string[]) => {
+    const before = auth.ops().filter((sent) => sent === op).length;
+    auth.fail[op] = 'hang';
+    let out = '';
+    const stdout = new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } });
+    const stdin = new PassThrough();
+    stdin.end(`${auth.password}\n`);
+    const io = { stdin, stdout, stderr: new Writable({ write(_chunk, _encoding, done) { done(); } }), env, cwd: project, exit: (): void => undefined };
+    const running = createConstructiveCli().run(jsonArgv([...argv, '--password-stdin', '--yes']), io);
+    while (auth.ops().filter((sent) => sent === op).length === before) await new Promise((resolve) => setTimeout(resolve, 5));
+    process.emit('SIGINT');
+    return { code: await running, json: JSON.parse(out) };
+  };
+
+  it('says that agent renew stored the new key, and that the old key could not be revoked', async () => {
+    await withPassword(['agent', 'add', 'helper']);
+    const old = record('helper');
+    const { code, json } = await stopAt('revokeApiKey', ['agent', 'renew', 'helper']);
+    expect(code).toBe(130);
+    expect(json.error.code).toBe('interrupted');
+    expect(json.error.cause).toMatch(new RegExp(`^The new key of the agent "helper" was stored before the stop\\. The API key ${old.keyId} of the agent "helper" could not be revoked`));
+    expect(record('helper').keyId).not.toBe(old.keyId);
+  });
+
+  it('says that agent add stored the agent', async () => {
+    const { code, json } = await stopAt('signOut', ['agent', 'add', 'helper']);
+    expect(code).toBe(130);
+    expect(json.error.code).toBe('interrupted');
+    expect(json.error.cause).toMatch(/^The agent "helper" was added before the stop/);
+    expect(fs.existsSync(agentFile('helper'))).toBe(true);
+  });
+
+  it('says that setup agent renewed the key, and that the old key could not be revoked', async () => {
+    useClaudeCode();
+    expect((await withPassword(['setup', 'agent', 'helper'])).code).toBe(0);
+    endKey('helper');
+    const old = record('helper');
+    const { code, json } = await stopAt('revokeApiKey', ['setup', 'agent']);
+    expect(code).toBe(130);
+    expect(json.error.cause).toMatch(new RegExp(`^The agent "helper" was changed before the stop.+ The API key ${old.keyId} of the agent "helper" could not be revoked`));
   });
 });
 
@@ -724,32 +998,43 @@ describe('setup agent', () => {
   const projectFiles = (): string[] =>
     fs.readdirSync(project, { recursive: true, withFileTypes: true }).filter((item) => item.isFile()).map((item) => path.relative(project, path.join(item.parentPath, item.name))).sort();
 
-  it('shows its plan for the hosts it finds and changes nothing with --dry-run', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+  it('finds no host from folders a skill installer also makes, or from AGENTS.md, so it asks for --host', async () => {
+    fs.mkdirSync(path.join(project, '.claude', 'skills', 'constructive-headless'), { recursive: true });
+    fs.writeFileSync(path.join(project, '.claude', 'skills', 'constructive-headless', 'SKILL.md'), '# skill\n');
+    fs.mkdirSync(path.join(project, '.codex'));
     fs.mkdirSync(path.join(project, '.cursor'));
+    fs.writeFileSync(path.join(project, 'AGENTS.md'), '# agents\n');
+    const { code, json } = await run(['setup', 'agent', 'helper', '--dry-run']);
+    expect(code).toBe(2);
+    expect(json.error.message).toMatch(/shows no agent host/);
+  });
+
+  it('shows its plan for the hosts it finds and changes nothing with --dry-run', async () => {
+    useClaudeCode();
     const { code, json } = await run(['setup', 'agent', 'helper', '--dry-run']);
     expect(code).toBe(0);
     const plan = json.data.plan.message;
-    for (const pattern of [/^\+ +agent +helper {2}read only; needs your password once/m, /^\+ +\.mcp\.json +constructive mcp --as helper --read-only$/m, /^\+ +\.cursor\/mcp\.json +constructive mcp --as helper --read-only$/m, /^\+ +\.constructive\/project\.json +agent: helper$/m]) {
+    for (const pattern of [/^\+ +agent +helper {2}read only; needs your password once/m, /^\+ +\.mcp\.json +constructive mcp --as helper --read-only$/m, /^\+ +\.constructive\/project\.json +agent: helper$/m]) {
       expect(plan).toMatch(pattern);
     }
     expect(plan).toContain(SHELL_LIMIT);
     expect(plan).not.toContain('skills add');
     expect(plan).not.toContain('none are installed');
     expect(plan).not.toContain('.codex');
+    expect(plan).not.toContain('.cursor');
     expect(plan).not.toMatch(SECRET);
-    expect(projectFiles()).toEqual([]);
-    expect(auth.ops()).toEqual([]);
+    expect(projectFiles()).toEqual(['.claude/settings.json']);
+    expect(opsSent()).toEqual([]);
   });
 
   it('marks the agent entry of the project file in the receipt as added the first time, and as kept the next', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     expect((await withPassword(['setup', 'agent', 'builder', '--format', 'text'])).err).toMatch(/^\+ \.constructive\/project\.json {2}agent: builder$/m);
     expect((await run(['setup', 'agent', 'builder', '--format', 'text', '--yes'])).err).toMatch(/^= \.constructive\/project\.json {2}agent: builder$/m);
   });
 
   it('takes the agent entry of the project file with the agent, and names the host file here that still runs it, which it leaves alone', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     await withPassword(['setup', 'agent', 'builder']);
     const mcp = read('.mcp.json');
     const plan = (await run(['agent', 'delete', 'builder', '--dry-run'])).json.data.plan.message;
@@ -764,7 +1049,7 @@ describe('setup agent', () => {
   });
 
   it("allows the server's tools in Claude Code's settings where there are none, keeps them, and gives the rule to add where a file is there", async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     const dryRun = await run(['setup', 'agent', 'helper', '--dry-run']);
     expect(dryRun.json.data.plan.message).toMatch(/^\+ +\.claude\/settings\.local\.json +allows mcp__constructive, so the plan form is the one question$/m);
 
@@ -781,31 +1066,31 @@ describe('setup agent', () => {
   });
 
   it('names in its plan the organization the agent is held to', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     const { json } = await run(['setup', 'agent', 'helper', '--organization', 'org-9', '--dry-run']);
     expect(json.data.plan.message).toMatch(/^\+ +agent +helper \(organization org-9\) {2}read only; needs your password once/m);
   });
 
   it('refuses another organization for an agent that exists, in its plan, and changes nothing', async () => {
     await withPassword(['agent', 'add', 'helper']);
-    fs.mkdirSync(path.join(project, '.claude'));
-    const before = auth.ops().length;
+    useClaudeCode();
+    const before = opsSent().length;
     const { code, json } = await run(['setup', 'agent', 'helper', '--organization', 'org-9', '--yes']);
     expect(code).toBe(2);
     expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--organization' } });
-    expect(projectFiles()).toEqual([]);
-    expect(auth.ops().length).toBe(before);
+    expect(projectFiles()).toEqual(['.claude/settings.json']);
+    expect(opsSent().length).toBe(before);
   });
 
   it('adds the agent, records it in the binding, creates each host file that is missing, installs no skill, and writes no secret to the project', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     writeBinding(project, { database: { id: DEMO.id } });
     const { code, json } = await withPassword(['setup', 'agent', 'helper']);
     expect(code).toBe(0);
     expect(fs.existsSync(agentFile('helper'))).toBe(true);
     expect(JSON.parse(read('.mcp.json'))).toEqual({ mcpServers: { constructive: entry('helper') } });
     expect(readBinding(project)).toEqual({ database: { id: DEMO.id }, agent: 'helper' });
-    expect(projectFiles()).toEqual(['.claude/settings.local.json', '.constructive/project.json', '.mcp.json']);
+    expect(projectFiles()).toEqual(['.claude/settings.json', '.claude/settings.local.json', '.constructive/project.json', '.mcp.json']);
     for (const file of projectFiles()) expect(read(file)).not.toMatch(SECRET);
     expect(json.data).toMatchObject({ agent: { name: 'helper', schemaChanges: false }, binding: { file: '.constructive/project.json', key: 'agent', name: 'helper' }, hosts: [{ host: 'claude', action: 'create' }] });
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv)).toContainEqual(['npx', 'skills', 'add', 'constructive-io/constructive-skills', '--skill', 'constructive-headless']);
@@ -875,7 +1160,7 @@ describe('setup agent', () => {
     ['a flag', '--yes', '--yes'],
     ['shell words', 'x;touch PWNED', 'PWNED']
   ])('never shows an agent entry in the binding that is %s: status says the entry is not valid, and setup agent stops on it', async (_what, value, shown) => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     writeBinding(project, { agent: value });
     const status = await run(['status']);
     expect(status.code).toBe(0);
@@ -896,10 +1181,10 @@ describe('setup agent', () => {
   });
 
   it('refuses an agent name on the command line that fails the check as invalid-input', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     const { code, json } = await run(['setup', 'agent', '../evil', '--dry-run']);
     expect(code).toBe(2);
-    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: 'name' } });
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '<name>' } });
   });
 
   it('never shows in its plan what another "constructive" server in .mcp.json runs', async () => {
@@ -911,19 +1196,19 @@ describe('setup agent', () => {
   });
 
   it('serves the tools that write only through Claude Code to an agent that may change the schema; Codex and Cursor keep --read-only', async () => {
-    for (const host of ['.claude', '.codex', '.cursor']) fs.mkdirSync(path.join(project, host));
-    expect((await withPassword(['setup', 'agent', 'helper'])).code).toBe(0);
+    const hosts = ['--host', 'claude', '--host', 'codex', '--host', 'cursor'];
+    expect((await withPassword(['setup', 'agent', 'helper', ...hosts])).code).toBe(0);
     for (const file of ['.mcp.json', '.codex/config.toml', '.cursor/mcp.json']) fs.rmSync(path.join(project, file));
-    const sent = auth.ops().length;
-    const dry = await run(['setup', 'agent', '--allow-schema-changes', '--dry-run']);
+    const sent = opsSent().length;
+    const dry = await run(['setup', 'agent', '--allow-schema-changes', '--dry-run', ...hosts]);
     const plan = dry.json.data.plan.message;
     expect(plan).toMatch(/^= +agent +helper {2}exists; read only$/m);
     expect(plan).toMatch(/^~ +agent +helper {2}read only -> may change the schema$/m);
     expect(plan).toContain('take "--read-only" out of its entry\'s args by hand');
-    const done = await run(['setup', 'agent', '--allow-schema-changes', '--yes']);
+    const done = await run(['setup', 'agent', '--allow-schema-changes', '--yes', ...hosts]);
     expect(done.code).toBe(0);
     expect(done.json.data.agent).toMatchObject({ name: 'helper', schemaChanges: true });
-    expect(auth.ops().slice(sent)).toEqual(['setPrincipalScope']);
+    expect(opsSent().slice(sent)).toEqual(['setPrincipalScope']);
     expect(JSON.parse(read('.mcp.json')).mcpServers.constructive).toEqual(entry('helper', false));
     expect(read('.codex/config.toml')).toContain('args = ["mcp", "--as", "helper", "--read-only"]');
     expect(JSON.parse(read('.cursor/mcp.json')).mcpServers.constructive).toEqual(entry('helper'));
@@ -931,7 +1216,7 @@ describe('setup agent', () => {
   });
 
   it('gives the step after --dry-run and exit 3 with --password-stdin only when the run makes a key, and the step runs as given', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     const dry = await run(['setup', 'agent', 'helper', '--host', 'claude', '--dry-run']);
     expect(steps(dry.json)).toEqual([['setup', 'agent', 'helper', '--host', 'claude', '--password-stdin', '--approve', dry.json.data.planId]]);
     expect((await run(dry.json.meta.next[0].argv.slice(1), { stdin: auth.password })).code).toBe(0);
@@ -940,7 +1225,7 @@ describe('setup agent', () => {
   });
 
   it('says on a rerun that the server in .mcp.json differs only in --read-only, and gives the change to make by hand, after a grant and after a revoke', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     expect((await withPassword(['setup', 'agent', 'helper'])).code).toBe(0);
     const before = read('.mcp.json');
     expect((await run(['agent', 'grant', 'helper', '--schema-changes', '--yes'])).code).toBe(0);
@@ -962,19 +1247,30 @@ describe('setup agent', () => {
   });
 
   it('renews the key of an agent whose key ended, with the password', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     expect((await withPassword(['setup', 'agent', 'helper'])).code).toBe(0);
     endKey('helper');
     const dry = await run(['setup', 'agent', '--dry-run']);
     expect(dry.json.data.plan.message).toMatch(/^~ +agent +helper {2}key ended \d{4}-\d{2}-\d{2} -> new 30-day key/m);
-    const sent = auth.ops().length;
+    const sent = opsSent().length;
     expect((await withPassword(['setup', 'agent'])).code).toBe(0);
-    expect(auth.ops().slice(sent)).toEqual(['signIn', 'createApiKey', 'revokeApiKey', 'signOut']);
+    expect(opsSent().slice(sent)).toEqual(['signIn', 'createApiKey', 'revokeApiKey', 'signOut']);
     expect((await run(['whoami', '--as', 'helper'])).code).toBe(0);
   });
 
+  it('warns when it renews a key and the old key cannot be revoked', async () => {
+    useClaudeCode();
+    expect((await withPassword(['setup', 'agent', 'helper'])).code).toBe(0);
+    endKey('helper');
+    const old = record('helper');
+    auth.keys = auth.keys.filter((key) => key.id !== old.keyId);
+    const { code, json } = await withPassword(['setup', 'agent']);
+    expect(code).toBe(0);
+    expect(json.meta.warnings).toEqual(expect.arrayContaining([expect.stringContaining(`The API key ${old.keyId} of the agent "helper" could not be revoked`)]));
+  });
+
   it('says in status without --as that the project has an agent and that this run acts as the person, with the --as step', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     expect((await withPassword(['setup', 'agent', 'helper'])).code).toBe(0);
     const { code, json } = await run(['status']);
     expect(code).toBe(0);
@@ -1000,7 +1296,7 @@ describe('setup agent', () => {
   });
 
   it('reads the host files again after the question, and stops when one was made meanwhile', async () => {
-    fs.mkdirSync(path.join(project, '.claude'));
+    useClaudeCode();
     let out = '';
     const stdin = Object.assign(new PassThrough(), { isTTY: true });
     const stdout = Object.assign(new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } }), { isTTY: true });

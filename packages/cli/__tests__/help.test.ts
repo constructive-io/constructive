@@ -1,4 +1,4 @@
-import { renderReference } from '@agentic-kit/command';
+import { ExitCode, renderReference } from '@agentic-kit/command';
 import { OVERRIDE_ENV_VARS, STASH_DIR_ENV } from '@agentic-kit/session';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
@@ -84,6 +84,22 @@ describe('constructive help', () => {
     expect(named.filter((flag) => !flags.has(flag))).toEqual([]);
   });
 
+  it.each([
+    ['signed-out', 4],
+    ['no-backend', 4],
+    ['step-up-required', 4],
+    ['app-signed-out', 4],
+    ['invalid-input', 2],
+    ['not-bound', 1]
+  ])('says in the exit-codes topic that the tool code %s exits %d, as a command with it does', (name, exit) => {
+    const body = topics().find((topic) => topic.name === 'exit-codes').body;
+    expect(body).toMatch(new RegExp(`^- \`${name}\` \\(exit ${exit}\\): `, 'm'));
+  });
+
+  it.each(Object.values(ExitCode))('lists exit %d in the table of the exit-codes topic', (exit) => {
+    expect(topics().find((topic) => topic.name === 'exit-codes').body).toMatch(new RegExp(`^${exit} {2,}\\S`, 'm'));
+  });
+
   it.each([...OVERRIDE_ENV_VARS, STASH_DIR_ENV])('names %s in the environment topic', (variable) => {
     expect(topics().find((topic) => topic.name === 'environment').body).toContain(variable);
   });
@@ -92,7 +108,7 @@ describe('constructive help', () => {
 describe('the reference', () => {
   const reference = renderReference(createConstructiveCli().manifest());
 
-  it.each([...commands.map((command) => command.name), 'help'])('has the command %s', (name) => {
+  it.each([...commands.filter((command) => !command.hidden).map((command) => command.name), 'help'])('has the command %s', (name) => {
     expect(reference).toContain(`\n### ${name}\n`);
   });
 
@@ -134,5 +150,36 @@ describe('the examples of the help', () => {
     const words = shellWords(line.slice(line.lastIndexOf('|') + 1));
     expect(words[0]).toBe('constructive');
     expect(await run([...words.slice(1), '--help'])).toMatchObject({ code: 0 });
+  });
+});
+
+describe('did you mean', () => {
+  const suggested = async (argv: string[]): Promise<string[]> => JSON.parse((await run([...argv, '--json'])).out).error.details.suggestions;
+
+  it.each([
+    [['access', 'show', 'tasks'], ['access explain']],
+    [['access', 'list'], ['access explain']],
+    [['db', 'ls'], ['db list']],
+    [['table', 'rm', 'tasks'], ['table delete']],
+    [['context', 'switch', 'prod'], ['context use']],
+    [['records', 'create', 'tasks'], ['records add']],
+    [['records', 'get', 'tasks'], ['records list']],
+    [['field', 'rename', 'tasks', 'title'], ['field update']],
+    [['signin'], ['login']],
+    [['me'], ['whoami']],
+    [['auth'], ['whoami', 'login', 'logout']],
+    [['mc'], ['mcp']]
+  ])('%j suggests %j', async (argv, expected) => {
+    expect(await suggested(argv)).toEqual(expected);
+  });
+
+  it.each([
+    [['login', '--password', 'x'], ['--password-stdin']],
+    [['db', 'list', '--profile', 'x'], ['--context']],
+    [['field', 'add', 'tasks', 'notes', '--type', 'text', '--required'], ['--is-required']],
+    [['records', 'delete', 'tasks', '--id', '1'], ['--rows']],
+    [['version'], ['--version']]
+  ])('%j suggests the flag %j', async (argv, expected) => {
+    expect(await suggested(argv)).toEqual(expected);
   });
 });

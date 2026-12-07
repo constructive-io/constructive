@@ -2712,9 +2712,6 @@ importers:
       '@agentic-kit/session':
         specifier: workspace:^
         version: link:../../agentic/session/dist
-      '@constructive-io/fetch':
-        specifier: ^1.2.0
-        version: 1.2.0
       '@constructive-io/graphql-codegen':
         specifier: workspace:^
         version: link:../../graphql/codegen/dist

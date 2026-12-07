@@ -4,7 +4,7 @@ import { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, CODE_STDIN, openSession, PASSWORD_STDIN, personOnly, type Session, signInFailed, signInSteps, withSignInProof } from '../session';
+import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, CODE_STDIN, openSession, PASSWORD_STDIN, personOnly, type Session, signedOutError, signInFailed, withSignInProof } from '../session';
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
 export type BoundApp = { database: { id: string; name: string }; context: string; backend: ActiveBackend; signIn: AppSession | null };
@@ -15,9 +15,7 @@ export type BoundApp = { database: { id: string; name: string }; context: string
  */
 export async function boundApp(session: Session, ctx: CommandContext): Promise<BoundApp> {
   const backend = activeBackend(session);
-  if (!backend) {
-    throw new CliError<CliCode>({ code: 'no-backend', message: 'No Constructive backend is chosen, so there is no app to sign in to.', hint: 'Sign in to a backend first.', next: signInSteps(session) });
-  }
+  if (!backend) throw signedOutError(session);
   if (!session.context) {
     throw new CliError<CliCode>({
       code: 'invalid-input',
@@ -42,6 +40,27 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
   return { database: { id: database.id, name: database.name }, context: session.context, backend, signIn: loadAppSession(session.store, session.context, database.id) };
 }
 
+/** The app user signed in to the app of the database bound to a directory, as status shows it; `user` is null when there is none. */
+export type AppUser = { database: { id: string; name: string }; user: { userId: string; email: string; expiresAt?: string } | null };
+
+/**
+ * The app sign-in of the database bound to `cwd`, for status: null with no stored context, no bound database name, or a
+ * binding status reports as not valid. It never throws, so status never fails on it.
+ */
+export async function appUserOf(session: Session, cwd: string): Promise<AppUser | null> {
+  const file = await readProjectFile(cwd);
+  const database = file.kind === 'failed' ? undefined : file.value?.database;
+  if (!session.context || !database?.name) return null;
+  let signIn: AppSession | null;
+  try {
+    signIn = loadAppSession(session.store, session.context, database.id);
+  } catch {
+    return null;
+  }
+  const user = signIn ? { userId: signIn.userId, email: signIn.email, ...(signIn.accessTokenExpiresAt ? { expiresAt: signIn.accessTokenExpiresAt } : {}) } : null;
+  return { database: { id: database.id, name: database.name }, user };
+}
+
 const AppLoginInput = z.object({
   email: z.string().describe("Email of an account of the app: one of the app's own users, not your Constructive account"),
   ...PASSWORD_STDIN,
@@ -62,7 +81,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
   input: AppLoginInput,
   examples: [{ command: `printf %s "$APP_PASSWORD" | ${CLI_NAME} app login --email buyer@example.com --password-stdin`, description: 'From a script or an agent' }],
   async run(input, ctx) {
-    personOnly(ctx, 'app login');
+    personOnly(ctx, 'app login', "signs in one of the app's own users with that user's password, and an agent has no part in it");
     const session = await openSession(ctx);
     const app = await boundApp(session, ctx);
     const step = {
@@ -105,7 +124,7 @@ const appLogout: ImmediateCommand<z.ZodObject<Record<string, never>>, { database
   immediate: true,
   input: z.object({}),
   async run(_input, ctx) {
-    personOnly(ctx, 'app logout');
+    personOnly(ctx, 'app logout', "signs the app's own user out of the app of this directory, and an agent has no part in it");
     const session = await openSession(ctx);
     const app = await boundApp(session, ctx);
     const signedOut = await appSignOut({ store: session.store, context: app.context, backend: app.backend, databaseId: app.database.id });

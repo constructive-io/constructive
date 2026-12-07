@@ -14,6 +14,8 @@ import {
   addRelationTool,
   applyTemplateTool,
   type Blueprint,
+  checkRowsOrWhere,
+  checkSelector,
   constructiveGateDeps,
   createEntityTypeTool,
   createFieldTool,
@@ -28,24 +30,27 @@ import {
   type FieldBlueprint,
   fieldsAddedByNodes,
   listEntityTypesTool,
+  listRecordsTool,
   listTemplatesTool,
+  ONE_SELECTOR,
   type ProvisionBlueprintDetails,
   provisionBlueprintTool,
   provisionDatabaseTool,
   replaceDatabaseTool,
   retypeFieldTool,
+  ROWS_OR_WHERE,
   runCodegenTool,
   type TableBlueprint,
   updateFieldTool,
   updateRecordsTool,
   updateTemplateTool
 } from '@agentic-kit/db-tools';
-import { createConstructiveGatePolicy, type ToolCallSuggestion } from '@agentic-kit/harness';
+import { createConstructiveGatePolicy, identifierParam, type ToolCallSuggestion } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { bindTools, CLI_NAME, failureNext, openSession } from '../session';
-import { accessEntries, OWNER_NODE, OWNER_ONLY_RULE, parseRules, RULE_FLAG, RULE_TYPES_NOTE } from './access';
+import { bindTools, changeExamples, CLI_NAME, failureNext, openSession } from '../session';
+import { accessEntries, findingWarnings, OWNER_NODE, OWNER_ONLY_RULE, RULE_FLAG, RULE_TYPES_NOTE } from './access';
 
 /** A next step of the success hook of a tool command, built for its run. */
 const step = (words: string[], why: string) => (ctx: CommandContext): NextStep => ctx.next(words, why);
@@ -54,40 +59,40 @@ const SCHEMA_SHOW = step(['schema', 'show'], 'See the tables and fields');
 const TEMPLATE_LIST = step(['template', 'list'], 'See the templates');
 const ENTITY_TYPE_LIST = step(['entity-type', 'list'], 'See the entity types');
 
-/** The words of `table add` for a table whose rows only their owner reads and changes. */
-const ownerOnly = (name: string, fields: readonly string[] = []): string[] =>
-  ['table', 'add', name, ...fields.flatMap((field) => ['--field', field]), '--node', OWNER_NODE, '--rule', JSON.stringify(OWNER_ONLY_RULE)];
+const FIRST_TABLE = (ctx: CommandContext): NextStep =>
+  ctx.nextFor('table add', { name: 'tasks', field: ['title:text:required'], node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] }, 'Add a first table, whose rows only their owner reads and changes');
 
-const FIRST_TABLE = step(ownerOnly('tasks', ['title:text:required']), 'Add a first table, whose rows only their owner reads and changes');
+/** A `--field`: name:type or name:type:required, its name a plain identifier and its type a type name, such as text[]. */
+const FIELD_SPEC = /^[A-Za-z_][A-Za-z0-9_]*:[A-Za-z][A-Za-z0-9_]*(\[\])*(:required)?$/;
 
-const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const FIELD_TYPE = /^[A-Za-z][A-Za-z0-9_]*(\[\])*$/;
-
-function badInput(flag: string, spec: string, why: string, hint: string): CliError {
-  return new CliError<CliCode>({ code: 'invalid-input', message: `${flag} "${spec}" is not valid: ${why}.`, hint, exitCode: ExitCode.usage, details: { flag, value: spec } });
+/** The part of a `--field` that FIELD_SPEC refuses, in words. */
+function fieldSpecProblem(spec: string): string {
+  const parts = spec.split(':');
+  if (parts.length < 2 || parts.length > 3) return 'must be name:type or name:type:required, such as title:text:required';
+  const [name, type] = parts;
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return 'its name must start with a letter or _, and hold only letters, digits and _';
+  if (!/^[A-Za-z][A-Za-z0-9_]*(\[\])*$/.test(type)) return 'its type must be a type name, such as text, integer or text[]';
+  return 'its third part can only be required';
 }
 
-const badField = (spec: string, why: string): CliError =>
-  badInput('--field', spec, why, 'Write each field as name:type or name:type:required, for example --field title:text:required --field done:boolean.');
-
-type Node = string | { $type: string; data?: Record<string, unknown> };
+/** The `--field` at `index` names a field the table has already; the error names it by its index, never by its text. */
+function badField(index: number, why: string): CliError {
+  return new CliError<CliCode>({
+    code: 'invalid-input',
+    message: `--field is not valid: at [${index}], ${why}.`,
+    hint: 'Give each field a name of its own, for example --field title:text:required --field done:boolean.',
+    exitCode: ExitCode.usage,
+    details: { flag: '--field', path: `[${index}]` }
+  });
+}
 
 /** A `--node`: a Data node as its type (DataDirectOwner), or as JSON with its parameters; the tool checks the type and the data. */
-function parseNode(spec: string): Node {
-  const hint = 'Give a Data node as its type, for example --node DataDirectOwner, or as JSON: --node \'{"$type":"DataDirectOwner","data":{"owner_field_name":"owner_id"}}\'.';
-  if (!spec.trimStart().startsWith('{')) {
-    if (!/^[A-Z][A-Za-z0-9]*$/.test(spec)) throw badInput('--node', spec, 'it is neither a node type nor a JSON object', hint);
-    return spec;
-  }
-  let node: unknown;
-  try {
-    node = JSON.parse(spec);
-  } catch (error) {
-    throw badInput('--node', spec, `it is not JSON (${(error as Error).message})`, hint);
-  }
-  if (typeof node !== 'object' || node === null || typeof (node as { $type?: unknown }).$type !== 'string') throw badInput('--node', spec, 'it has no "$type"', hint);
-  return node as Node;
-}
+const NodeFlag = z.union([
+  z.string().regex(/^[A-Z][A-Za-z0-9]*$/, { error: 'must be a Data node type, such as DataDirectOwner, or a JSON object of one' }),
+  z.looseObject({ $type: z.string(), data: z.record(z.string(), z.unknown()).optional() })
+]);
+
+type Node = z.output<typeof NodeFlag>;
 
 /**
  * The columns a new table gets without a --field: the tool drops a field of the same name in favour of the node's
@@ -98,45 +103,34 @@ function nodeColumns(nodes: readonly Node[], rules: readonly AccessPolicy[]): st
   return fieldsAddedByNodes(['DataId', ...nodes, ...needed, 'DataTimestamps']).fields.map((column) => column.name);
 }
 
-function parseField(spec: string, taken: readonly string[]): FieldBlueprint {
-  const parts = spec.split(':');
-  if (parts.length < 2 || parts.length > 3) throw badField(spec, 'write it as name:type, or name:type:required');
-  const [name, type, required] = parts;
-  if (!FIELD_NAME.test(name)) throw badField(spec, `the name "${name}" must start with a letter or _, and hold only letters, digits and _`);
-  if (!FIELD_TYPE.test(type)) throw badField(spec, `the type "${type}" is not a type name, such as text, integer, boolean, timestamptz or text[]`);
-  if (required !== undefined && required !== 'required') throw badField(spec, `the third part may only be "required", not "${required}"`);
-  if (taken.includes(name)) throw badField(spec, `the table already gets ${taken.join(', ')}`);
+/** The `--field` at `index`, which FIELD_SPEC let through, as the field it adds. */
+function parseField(spec: string, index: number, taken: readonly string[]): FieldBlueprint {
+  const [name, type, required] = spec.split(':');
+  if (taken.includes(name)) throw badField(index, `the table already gets a column of that name (it gets ${taken.join(', ')})`);
   return required ? { name, type, is_required: true } : { name, type };
 }
 
-/** The input of `table add`. */
-export type TableAddInput = { name: string; field?: string[]; node?: string[]; rule?: string[] };
+const TableAddInput = z.object({
+  name: identifierParam().describe('Table name, snake_case and plural, for example tasks'),
+  field: z.array(z.string().regex(FIELD_SPEC, { error: (issue) => fieldSpecProblem(String(issue.input)) }))
+    .optional()
+    .describe('name:type or name:type:required'),
+  node: z.array(NodeFlag).optional().describe('A Data node: its type (DataDirectOwner), or JSON'),
+  rule: RULE_FLAG.meta({ examples: [[OWNER_ONLY_RULE]], 'x-needed': 'Without a rule, no one can read or change the rows.' })
+});
 
-/** The refusal of a table with no rule, with a ready example the person can copy. */
-function noRule(input: TableAddInput, ctx: CommandContext): CliError {
-  return new CliError<CliCode>({
-    code: 'missing-input',
-    message: 'table add needs a --rule. Without one, no one can read or change the rows.',
-    hint: `The first step below adds an owner-only rule. "${CLI_NAME} access types" lists the others.`,
-    exitCode: ExitCode.usage,
-    details: { missing: ['--rule'], flag: '--rule', example: { node: OWNER_NODE, rule: OWNER_ONLY_RULE } },
-    next: [
-      ctx.next(ownerOnly(input.name, input.field), 'Only the person in owner_id reads and changes a row'),
-      ctx.next(['access', 'types'], 'List the rule types')
-    ]
-  });
-}
+/** The input of `table add`. */
+export type TableAddInput = z.output<typeof TableAddInput>;
 
 /** The blueprint of one new table, from `table add <name> --field name:type[:required] --node <node> --rule <rule>`. */
-export function tableBlueprint(input: TableAddInput, ctx: CommandContext): Blueprint {
-  const rules = parseRules(input.rule ?? []);
-  if (!rules.length) throw noRule(input, ctx);
-  const nodes = (input.node ?? []).map(parseNode);
+export function tableBlueprint(input: TableAddInput): Blueprint {
+  const rules = input.rule;
+  const nodes = input.node ?? [];
   const taken = nodeColumns(nodes, rules);
   const fields: FieldBlueprint[] = [];
-  for (const spec of input.field ?? []) {
-    const field = parseField(spec, taken);
-    if (fields.some((known) => known.name === field.name)) throw badField(spec, `the table already has a field named "${field.name}"`);
+  for (const [index, spec] of (input.field ?? []).entries()) {
+    const field = parseField(spec, index, taken);
+    if (fields.some((known) => known.name === field.name)) throw badField(index, 'an earlier --field has the same name');
     fields.push(field);
   }
   const table = { table_name: input.name, nodes, policies: rules, fields } as unknown as TableBlueprint;
@@ -162,7 +156,7 @@ export function tableAddText(details: ProvisionBlueprintDetails): string {
 
 /** The steps after table add, with the table under the name the backend stored. */
 export function tableAddNext(details: ProvisionBlueprintDetails, ctx: CommandContext): NextStep[] {
-  return [SCHEMA_SHOW(ctx), ...details.tables.map((table) => ctx.next(['access', 'explain', table.name], 'See its rules in plain words'))];
+  return [SCHEMA_SHOW(ctx), ...details.tables.map((table) => ctx.nextFor('access explain', { table_name: table.name }, 'See its rules in plain words'))];
 }
 
 export const gate = createConstructiveGatePolicy(constructiveGateDeps());
@@ -176,10 +170,7 @@ export const toolEntries: ToolCommandEntry[] = [
       'A directory already bound to a live database of this account keeps it. When a call returns while the database is still provisioning, run it again with the same name to keep waiting; ' +
       'a different name starts a second database. To replace a database that is gone, use db recreate.',
     positionals: ['database_name'],
-    examples: [
-      { command: `${CLI_NAME} db create my-app --dry-run`, description: 'Show the plan; nothing changes' },
-      { command: `${CLI_NAME} db create my-app --yes`, description: 'Create it; this can take a few minutes' }
-    ],
+    examples: changeExamples('db create my-app', { scriptNote: 'this can take a few minutes' }),
     id: (details) => details.databaseId,
     next: (details, _params, ctx) => (details.skipped ? [SCHEMA_SHOW(ctx)] : [SCHEMA_SHOW(ctx), FIRST_TABLE(ctx)])
   }),
@@ -190,17 +181,21 @@ export const toolEntries: ToolCommandEntry[] = [
       'Provisions a new database and binds this directory to it, for a database that is gone, that belongs to another account, or for a clean rebuild. ' +
       'The old database is kept on the backend and its binding is archived in .constructive/project.json, but its tables and records do not carry over.',
     positionals: ['database_name'],
-    examples: [{ command: `${CLI_NAME} db recreate my-app --dry-run`, description: 'Show the plan; nothing changes' }],
+    examples: changeExamples('db recreate my-app'),
     id: (details) => details.databaseId,
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(runCodegenTool, {
     name: 'db codegen',
-    summary: "Generate the app's typed SDK"
+    summary: "Generate the app's typed SDK",
+    examples: changeExamples('db codegen')
   }),
   toolCommand(describeSchemaTool, {
     name: 'schema show',
-    summary: 'Show the tables, fields and rules'
+    summary: 'Show the tables, fields and rules',
+    positionals: ['table_name'],
+    examples: [{ command: `${CLI_NAME} schema show` }, { command: `${CLI_NAME} schema show tasks`, description: 'Only the table tasks' }],
+    empty: (details) => details.tables.length === 0
   }),
   toolCommand(provisionBlueprintTool, {
     name: 'table add',
@@ -209,66 +204,59 @@ export const toolEntries: ToolCommandEntry[] = [
       'Adds one table to the bound database. Each --field is name:type or name:type:required. Each --node is a Data node: its type (DataDirectOwner), or JSON with its data. ' +
       `At least one --rule is needed (see "${CLI_NAME} help rules"). Every table also gets id, created_at and updated_at, and the columns its rules need. ` +
       'For several related tables at once, use blueprint apply.',
-    input: z.object({
-      name: z.string().describe('Table name, snake_case and plural, for example tasks'),
-      field: z.array(z.string()).optional().describe('name:type or name:type:required'),
-      node: z.array(z.string()).optional().describe('A Data node: its type (DataDirectOwner), or JSON'),
-      rule: RULE_FLAG
-    }),
+    input: TableAddInput,
     positionals: ['name'],
-    mapInput: (input: TableAddInput, ctx) => tableBlueprint(input, ctx),
+    mapInput: tableBlueprint,
     // A suggested blueprint goes to blueprint apply: these flags cannot say one.
     toInput: () => undefined,
-    examples: [
-      {
-        command: `${CLI_NAME} ${ownerOnly('tasks', ['title:text:required', 'done:boolean']).map((word) => (word.startsWith('{') ? `'${word}'` : word)).join(' ')} --dry-run`,
-        description: 'Rows that only their owner reads and changes'
-      }
-    ],
+    examples: changeExamples(`table add tasks --field title:text:required --field done:boolean --node ${OWNER_NODE} --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, {
+      plan: 'See the plan of a table whose rows only their owner reads and changes'
+    }),
     notes: [RULE_TYPES_NOTE],
     text: tableAddText,
+    warnings: ({ findings }) => findingWarnings(findings),
     next: (details, _params, ctx) => tableAddNext(details, ctx)
   }),
   toolCommand(deleteTableTool, {
     name: 'table delete',
     summary: 'Delete a table and its data',
     positionals: ['table_name'],
-    examples: [{ command: `${CLI_NAME} table delete tasks --yes` }],
+    examples: changeExamples('table delete tasks'),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(createFieldTool, {
     name: 'field add',
     summary: 'Add a field',
     positionals: ['table_name', 'field_name'],
-    examples: [{ command: `${CLI_NAME} field add tasks notes --type text --yes` }],
+    examples: changeExamples('field add tasks notes --type text'),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(updateFieldTool, {
     name: 'field update',
     summary: 'Rename a field, or change its options',
     positionals: ['table_name', 'field_name'],
-    examples: [{ command: `${CLI_NAME} field update tasks notes --new-name details --yes` }],
+    examples: changeExamples('field update tasks notes --new-name details'),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(retypeFieldTool, {
     name: 'field retype',
     summary: 'Change the type of a field',
     positionals: ['table_name', 'field_name'],
-    examples: [{ command: `${CLI_NAME} field retype tasks estimate --type integer --dry-run` }],
+    examples: changeExamples('field retype tasks estimate --type integer'),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(deleteFieldTool, {
     name: 'field delete',
     summary: 'Delete a field and its data',
     positionals: ['table_name', 'field_name'],
-    examples: [{ command: `${CLI_NAME} field delete tasks notes --yes` }],
+    examples: changeExamples('field delete tasks notes'),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(addRelationTool, {
     name: 'relation add',
     summary: 'Link two tables',
     positionals: ['source_table', 'target_table'],
-    examples: [{ command: `${CLI_NAME} relation add tasks projects --field-name project_id --yes`, description: 'tasks.project_id references projects' }],
+    examples: changeExamples('relation add tasks projects --field-name project_id', { plan: 'See the plan of tasks.project_id, which references projects' }),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(addRecordsTool, {
@@ -278,7 +266,7 @@ export const toolEntries: ToolCommandEntry[] = [
       `Adds rows to a table of the bound database as the user signed in to its app ("${CLI_NAME} app login"), under the app's own row rules. ` +
       '--records is a JSON array of rows, each an object of column name to value.',
     positionals: ['table_name'],
-    examples: [{ command: `${CLI_NAME} records add tasks --records '[{"title":"Write the plan"}]' --dry-run`, description: 'Show the rows it adds; nothing changes' }]
+    examples: changeExamples(`records add tasks --records '[{"title":"Write the plan"}]'`, { plan: 'See the rows it adds; nothing changes' })
   }),
   toolCommand(updateRecordsTool, {
     name: 'records update',
@@ -287,7 +275,7 @@ export const toolEntries: ToolCommandEntry[] = [
       `Changes rows of a table of the bound database as the user signed in to its app ("${CLI_NAME} app login"), under the app's own row rules. ` +
       '--records is a JSON array of rows, each with its primary key and the columns to change.',
     positionals: ['table_name'],
-    examples: [{ command: `${CLI_NAME} records update tasks --records '[{"id":"<id>","done":true}]' --dry-run`, description: 'Show the rows it changes; nothing changes' }]
+    examples: changeExamples(`records update tasks --records '[{"id":"<id>","done":true}]'`, { plan: 'See the rows it changes; nothing changes' })
   }),
   toolCommand(deleteRecordsTool, {
     name: 'records delete',
@@ -295,84 +283,120 @@ export const toolEntries: ToolCommandEntry[] = [
     description:
       `Deletes rows of a table of the bound database as the user signed in to its app ("${CLI_NAME} app login"). The plan names the exact rows, and what the delete does to the rows that point at them. ` +
       'Give exactly one of --rows, --where, --sample or --all.',
-    input: z.object({
-      table_name: z.string().describe('The table to delete rows from'),
-      rows: z.array(z.string()).optional().describe('A row to delete, by primary key'),
-      where: z.record(z.string(), z.unknown()).optional().describe('Delete every row whose columns have these values, as JSON'),
-      sample: z.boolean().optional().describe('Delete the sample rows seeded when the app was built'),
-      all: z.boolean().optional().describe('Delete every row the user signed in to the app can see')
-    }),
+    input: z
+      .object({
+        table_name: identifierParam().describe('The table to delete rows from'),
+        rows: z.array(z.string()).min(1).optional().describe('A row to delete, by primary key'),
+        where: z.record(z.string(), z.unknown()).optional().meta({ minProperties: 1, description: 'Delete every row whose columns have these values, as JSON' }),
+        sample: z.literal(true).optional().describe('Delete the sample rows seeded when the app was built'),
+        all: z.literal(true).optional().describe('Delete every row the user signed in to the app can see')
+      })
+      .superRefine(checkSelector)
+      .meta(ONE_SELECTOR),
     positionals: ['table_name'],
     mapInput: ({ table_name, rows, where, sample, all }) => ({
-      tables: [{ table_name, ...(rows ? { rows } : {}), ...(where ? { where } : {}), ...(sample ? { sample: true as const } : {}), ...(all ? { all: true as const } : {}) }]
+      tables: [{ table_name, ...(rows ? { rows } : {}), ...(where ? { where } : {}), ...(sample ? { sample } : {}), ...(all ? { all } : {}) }]
     }),
     toInput: (params) => {
       const tables = params.tables as Array<Record<string, unknown>> | undefined;
       return tables?.length === 1 ? tables[0] : undefined;
     },
-    examples: [{ command: `${CLI_NAME} records delete tasks --sample --dry-run`, description: 'Show the sample rows it deletes; nothing changes' }]
+    examples: changeExamples('records delete tasks --sample', { plan: 'See the sample rows it deletes; nothing changes' })
+  }),
+  toolCommand(listRecordsTool, {
+    name: 'records list',
+    summary: 'Read rows of a table',
+    description:
+      `Reads rows of a table of the bound database as the user signed in to its app ("${CLI_NAME} app login"), so the app's row rules apply: a row they hide from that user is not listed. ` +
+      'It gives every column, the key columns first, in the order of the primary key when the table has one, and at most --limit rows. Give --rows or --where to read only some rows.',
+    input: z.object({
+      table_name: identifierParam().describe('The table to read rows from'),
+      rows: z.array(z.string()).min(1).optional().describe('A row to read, by its single-column primary key'),
+      where: z.record(z.string(), z.unknown()).optional().meta({ minProperties: 1, description: 'Read only the rows whose columns have these values, as JSON' }),
+      limit: z.number().int().min(1).max(500).optional().describe('The most rows to read: 50 by default, 500 at most')
+    })
+      .superRefine(checkRowsOrWhere)
+      .meta(ROWS_OR_WHERE),
+    positionals: ['table_name'],
+    mapInput: (input) => input,
+    examples: [
+      { command: `${CLI_NAME} records list tasks` },
+      { command: `${CLI_NAME} records list tasks --where '{"done":false}' --fields id,title`, description: 'Only the rows whose done is false, and only their id and title columns' }
+    ],
+    notes: [`For related rows, totals or another order, send GraphQL to the app: ${CLI_NAME} api query --plane app '<document>'.`],
+    data: (details) => details.rows,
+    text: (details) => (details.rows.length ? undefined : details.message),
+    warnings: (details) =>
+      details.rows.length < details.total
+        ? [
+          `Showing ${details.rows.length} of ${details.total} rows of ${details.table}. ` +
+            (details.total > 500 ? 'Narrow the read with --where: one read gives at most 500 rows.' : 'Narrow the read with --where or --rows, or raise --limit (500 at most).')
+        ]
+        : []
   }),
   toolCommand(provisionBlueprintTool, {
     name: 'blueprint apply',
     summary: 'Create tables from a blueprint',
-    examples: [{ command: `${CLI_NAME} blueprint apply --input @blueprint.json --dry-run`, description: 'Show the tables the blueprint makes' }],
+    examples: changeExamples('blueprint apply --input @blueprint.json', { plan: 'See the tables the blueprint makes; nothing changes' }),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   ...accessEntries,
   toolCommand(listEntityTypesTool, {
     name: 'entity-type list',
-    summary: 'List the entity types'
+    summary: 'List the entity types',
+    empty: (details) => !details.entityTypes?.length
   }),
   toolCommand(createEntityTypeTool, {
     name: 'entity-type create',
     summary: 'Create an entity type (org, team, project)',
     positionals: ['name'],
-    examples: [{ command: `${CLI_NAME} entity-type create team --has-invites --yes` }],
+    examples: changeExamples('entity-type create team --has-invites'),
     next: (_details, _params, ctx) => [ENTITY_TYPE_LIST(ctx)]
   }),
   toolCommand(deleteEntityTypeTool, {
     name: 'entity-type delete',
     summary: 'Unregister an entity type; its table stays',
     positionals: ['entity_type_id'],
-    examples: [{ command: `${CLI_NAME} entity-type delete 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f --dry-run`, description: 'The id comes from entity-type list' }],
+    examples: changeExamples('entity-type delete 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', { plan: 'See the plan; the id comes from entity-type list' }),
     next: (_details, _params, ctx) => [ENTITY_TYPE_LIST(ctx)]
   }),
   toolCommand(listTemplatesTool, {
     name: 'template list',
-    summary: 'List the templates'
+    summary: 'List the templates',
+    empty: (details) => details.templates.length === 0
   }),
   toolCommand(createTemplateTool, {
     name: 'template create',
     summary: 'Save this database as a template',
     positionals: ['displayName'],
-    examples: [{ command: `${CLI_NAME} template create 'Task tracker' --yes` }],
+    examples: changeExamples("template create 'Task tracker'"),
     next: (_details, _params, ctx) => [TEMPLATE_LIST(ctx)]
   }),
   toolCommand(applyTemplateTool, {
     name: 'template apply',
     summary: 'Create the tables of a template here',
     positionals: ['templateName'],
-    examples: [{ command: `${CLI_NAME} template apply 'Task tracker' --dry-run` }],
+    examples: changeExamples("template apply 'Task tracker'"),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(updateTemplateTool, {
     name: 'template update',
     summary: 'Change the details of a template',
     positionals: ['templateName'],
-    examples: [{ command: `${CLI_NAME} template update 'Task tracker' --patch '{"visibility":"public"}' --yes` }],
+    examples: changeExamples(`template update 'Task tracker' --patch '{"visibility":"public"}'`),
     next: (_details, _params, ctx) => [TEMPLATE_LIST(ctx)]
   }),
   toolCommand(deleteTemplateTool, {
     name: 'template delete',
     summary: 'Delete a template',
     positionals: ['templateName'],
-    examples: [{ command: `${CLI_NAME} template delete 'Task tracker' --yes` }],
+    examples: changeExamples("template delete 'Task tracker'"),
     next: (_details, _params, ctx) => [TEMPLATE_LIST(ctx)]
   })
 ];
 
 /** Points the tools at the session of the run (`--context` or the active one), before the tool or the gate reads the host. */
-const bound = async (ctx: CommandContext): Promise<void> => bindTools(await openSession(ctx));
+const bound = async (ctx: CommandContext): Promise<void> => bindTools(await openSession(ctx), ctx.stderr);
 
 /**
  * The tool commands of `entries`, each bound to the session of the run in every step it takes: a read's run, and a

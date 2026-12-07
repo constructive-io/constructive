@@ -1,4 +1,4 @@
-import { CliError, type CommandContext, ExitCode, type ReadCommand } from '@agentic-kit/command';
+import { CliError, type CommandContext, type ReadCommand } from '@agentic-kit/command';
 import {
   getIntrospectionQuery,
   type IntrospectionField,
@@ -11,8 +11,8 @@ import {
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
-import { CLI_NAME, failureNext, openSession } from '../../session';
-import { resolveTarget, send, type Target, TARGET_PROPERTIES, type TargetInput,targetWarnings, targetWords } from './target';
+import { boundDatabaseId, CLI_NAME, failureNext, openSession } from '../../session';
+import { resolveTarget, send, type Target, TARGET_PROPERTIES, type TargetInput,targetWarnings } from './target';
 
 type RootKind = 'query' | 'mutation' | 'subscription';
 type MatchKind = RootKind | 'type' | 'field';
@@ -179,11 +179,6 @@ async function introspect(input: TargetInput, ctx: CommandContext): Promise<{ sc
   return { schema: data.__schema, target };
 }
 
-function positiveLimit(limit: number): number {
-  if (limit >= 1) return limit;
-  throw new CliError<CliCode>({ code: 'invalid-input', message: `--limit must be 1 or more, got ${limit}.`, exitCode: ExitCode.usage, details: { flag: '--limit' } });
-}
-
 function matchLine(match: Match): string {
   const what = match.type ? `${match.name}: ${match.type}` : `${match.name} (${match.typeKind})`;
   return `${match.kind.padEnd(12)} ${what}${match.description ? `  ${match.description}` : ''}`;
@@ -213,7 +208,7 @@ function descriptionText(description: Description): string {
 
 const SearchInput = z.object({
   term: z.string().describe('A part of a type or field name, in any case'),
-  limit: z.number().int().default(20).describe('Show at most this many matches'),
+  limit: z.number().int().min(1, { error: 'must be 1 or more' }).default(20).describe('Show at most this many matches'),
   ...TARGET_PROPERTIES
 });
 
@@ -226,23 +221,26 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Match[]; total: numb
   positionals: ['term'],
   examples: [{ command: `${CLI_NAME} api search database` }, { command: `${CLI_NAME} api search blueprint --plane modules` }],
   async run(input, ctx) {
-    const limit = positiveLimit(input.limit);
+    const { limit } = input;
     const { schema, target } = await introspect(input, ctx);
     const all = search(schema, input.term);
     const matches = all.slice(0, limit);
     const next = all.length > matches.length
       ? [ctx.followUp(['--limit', String(all.length)], { drop: ['--limit'], why: 'Show every match' })]
       : matches.length
-        ? [ctx.next(['api', 'describe', matches[0].name, ...targetWords(input)], 'See its fields or arguments')]
+        ? [ctx.nextFor('api describe', { name: matches[0].name, plane: input.plane }, 'See its fields or arguments')]
         : [];
+    const appSearch = input.plane === undefined && (await boundDatabaseId(ctx.cwd)).status === 'valid'
+      ? [ctx.nextFor('api search', { term: input.term, plane: 'app' }, 'Search the API of the database bound to this directory, where its tables are')]
+      : [];
     const text = matches.length ? matches.map(matchLine).join('\n') : `No type or field name holds "${input.term}".`;
-    return { data: { matches, total: all.length }, text, next, warnings: targetWarnings(target) };
+    return { data: { matches, total: all.length }, text, empty: matches.length === 0, next: [...appSearch, ...next], warnings: targetWarnings(target) };
   }
 };
 
 const DescribeInput = z.object({
   name: z.string().describe('A type, Type.field, or a root field name'),
-  limit: z.number().int().default(50).describe('Show at most this many fields of a type'),
+  limit: z.number().int().min(1, { error: 'must be 1 or more' }).default(50).describe('Show at most this many fields of a type'),
   ...TARGET_PROPERTIES
 });
 
@@ -255,7 +253,7 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
   positionals: ['name'],
   examples: [{ command: `${CLI_NAME} api describe Database` }, { command: `${CLI_NAME} api describe databases` }],
   async run(input, ctx) {
-    const limit = positiveLimit(input.limit);
+    const { limit } = input;
     const { schema, target } = await introspect(input, ctx);
     const description = describe(schema, input.name, limit);
     if (!description) {
@@ -263,13 +261,13 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
         code: 'not-found',
         message: `The schema of ${target.endpoint} has no type or field named "${input.name}".`,
         hint: 'Names are case-sensitive. Search for a part of the name.',
-        next: [ctx.next(['api', 'search', input.name, ...targetWords(input)], 'Find similar names')]
+        next: [ctx.nextFor('api search', { term: input.name, plane: input.plane }, 'Find similar names')]
       });
     }
     const truncated = description.kind === 'type' && description.total !== undefined && description.total > (description.fields?.length ?? 0);
     const next = [
       ...(truncated ? [ctx.followUp(['--limit', String(description.total)], { drop: ['--limit'], why: 'Show every field' })] : []),
-      ...inputTypesOf(schema, description).map((name) => ctx.next(['api', 'describe', name, ...targetWords(input)], `See the fields of ${name}, its input`))
+      ...inputTypesOf(schema, description).map((name) => ctx.nextFor('api describe', { name, plane: input.plane }, `See the fields of ${name}, its input`))
     ];
     return { data: description, text: descriptionText(description), next: next.length ? next : undefined, warnings: targetWarnings(target) };
   }

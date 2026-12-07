@@ -9,6 +9,7 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { versionRequest } from '../src/commands/account';
 import { jsonArgv } from '../test-utils/argv';
+import { writeBinding } from '../test-utils/binding';
 import { storeSignedIn } from '../test-utils/sessions';
 import { shellWords } from '../test-utils/shell-words';
 
@@ -29,6 +30,12 @@ beforeAll(async () => {
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
       const request: Seen = { path: req.url, authorization: req.headers.authorization, body: raw ? JSON.parse(raw) : undefined };
+      // The check of the credential a change makes before its plan is shown; `seen` keeps what the command sends.
+      if (req.url === '/auth/graphql' && /currentUser/.test(request.body?.query ?? '')) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ data: { currentUser: { id: 'user-1' } } }));
+        return;
+      }
       seen.push(request);
       const { status = 200, body } = reply(request);
       res.writeHead(status, { 'content-type': 'application/json' });
@@ -143,13 +150,13 @@ describe('api query and api mutate', () => {
 
   it.each([
     [['api', '--json', 'query', 'mutation { x }']],
-    [['--fields', 'api query', 'api', 'query', 'mutation { x }']]
+    [['--fields', 'query', 'api', 'query', 'mutation { x }']]
   ])('gives %j a next step that runs api mutate with the same flags, and rewrites no flag value', async (argv) => {
     const refused = await run(argv);
     expect(refused.code).toBe(2);
     const { argv: next } = refused.json.meta.next[0];
     expect(next[0]).toBe('constructive');
-    if (argv.includes('--fields')) expect(next.slice(next.indexOf('--fields'), next.indexOf('--fields') + 2)).toEqual(['--fields', 'api query']);
+    if (argv.includes('--fields')) expect(next.slice(next.indexOf('--fields'), next.indexOf('--fields') + 2)).toEqual(['--fields', 'query']);
     const planned = await run([...next.slice(1), '--dry-run']);
     expect(planned.json.meta.command).toBe('api mutate');
     expect(seen).toEqual([]);
@@ -403,6 +410,25 @@ describe('api errors', () => {
     expect(json.error).toMatchObject({ code: 'backend-unreachable', retryable: true, details: { httpStatus: null } });
   });
 
+  it('reports a variable value the backend cannot coerce as bad --variables, not as a document to fix', async () => {
+    reply = () => ({ body: { errors: [{ message: 'Variable "$first" got invalid value "many"; Int cannot represent non-integer value: "many"', locations: [{ line: 1, column: 9 }] }] } });
+    const { code, json } = await run(['api', 'query', 'query Q($first: Int) { a(first: $first) }', '--variables', '{"first":"many"}']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--variables' } });
+    expect(json.error.hint).toContain('--variables');
+    expect(json.error.hint).not.toContain('Fix the document');
+  });
+
+  it.each([['api', 'query', '{ reproBogusField }'], ['api', 'mutate', 'mutation { reproBogusField }', '--yes']])(
+    '%j reports a document the backend refuses as GraphQL as bad input, as a document it cannot parse',
+    async (...argv) => {
+      reply = () => ({ body: { errors: [{ message: 'Cannot query field "reproBogusField" on type "Query".', locations: [{ line: 1, column: 3 }] }] } });
+      const { code, json } = await run(argv);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('line 1, column 3'), hint: expect.stringContaining('api search') });
+    }
+  );
+
   it.each([
     [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }, 'permission-denied'],
     [{ message: 'A value must be unique.', extensions: { code: 'UNIQUE_VIOLATION' } }, 'conflict'],
@@ -513,6 +539,22 @@ describe('api search and api describe', () => {
       { kind: 'field', name: 'CreateDatabasePayload.database', type: 'Database' }
     ]);
     expect(seen[0]).toMatchObject({ path: '/api/graphql', authorization: `Bearer ${API_KEY}` });
+  });
+
+  it.each([
+    ['nothing matched', ['api', 'search', 'notes']],
+    ['the api plane has matches', ['api', 'search', 'database']]
+  ])('in a bound directory, points first to the API of the bound database, where its tables are: when %s', async (_when, argv) => {
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
+    const { code, json } = await run(argv);
+    expect(code).toBe(0);
+    expect(json.meta.next[0].argv.slice(1).filter((word: string) => word !== '--json')).toEqual([...argv, '--plane', 'app']);
+  });
+
+  it.each([[['api', 'search', 'database']], [['api', 'search', 'database', '--plane', 'modules']]])('does not point %j to the app plane when that is not the case', async (argv) => {
+    if (argv.includes('--plane')) writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
+    const { json } = await run(argv);
+    expect(json.meta.next.map((step: { command: string }) => step.command).join('\n')).not.toContain('--plane app');
   });
 
   it('keeps the list short with --limit, and names the command that shows the rest', async () => {

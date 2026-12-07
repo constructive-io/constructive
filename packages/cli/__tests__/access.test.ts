@@ -8,8 +8,9 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
-import { explainNext } from '../src/commands/access';
+import { accessEntries, explainNext } from '../src/commands/access';
 import { jsonArgv } from '../test-utils/argv';
+import { commandContext } from '../test-utils/command-context';
 
 let stash: string;
 let env: NodeJS.ProcessEnv;
@@ -51,6 +52,16 @@ describe('access types', () => {
     expect(lines).toContainEqual(expect.stringMatching(/^AuthzDatabaseClaim +no, add the columns it reads first +\S/));
   });
 
+  it('gives the risks of each rule type in the list, in its JSON and under its row of the text', async () => {
+    const node = authz.find((entry) => entry.name === 'AuthzAppMemberOwner');
+    const { json } = await run(['access', 'types']);
+    expect(json.data.types.find((type: { name: string }) => type.name === 'AuthzAppMemberOwner').risks).toEqual(node.risks);
+
+    const lines = (await run(['access', 'types', '--format', 'text'])).out.split('\n');
+    const row = lines.findIndex((line) => line.startsWith('AuthzAppMemberOwner '));
+    expect(lines.slice(row + 1, row + 1 + node.risks.length)).toEqual(node.risks.map((risk) => `  risk: ${risk}`));
+  });
+
   it('shows one rule type as its words, then its parameters with type, default and whether required, then the columns it needs', async () => {
     const node = authz.find((entry) => entry.name === 'AuthzMemberOwner');
     const { code, out } = await run(['access', 'types', 'AuthzMemberOwner', '--format', 'text']);
@@ -70,14 +81,31 @@ describe('access types', () => {
   });
 });
 
+describe('access set with no rule', () => {
+  it('refuses an empty rule list before it reads anything, and says how to close the table', async () => {
+    const { code, json } = await run(['access', 'set', 'tasks', '--rule', '[]']);
+    expect(code).toBe(2);
+    expect(json.error.code).toBe('invalid-input');
+    expect(json.error.message).toMatch(/give one AuthzDenyAll rule for select, insert, update and delete/);
+  });
+
+  it('says in its --rule how to close the table, with a rule that does it among the examples', async () => {
+    const { json } = await run(['access', 'set', '--schema']);
+    const rule = json.input.properties.rule;
+    expect(rule.description).toMatch(/AuthzDenyAll/);
+    expect(rule.examples).toContainEqual([{ $type: 'AuthzDenyAll', privileges: ['select', 'insert', 'update', 'delete'] }]);
+  });
+});
+
 describe('the next steps of access explain', () => {
   const finding = (id: string, columns?: string[]): AccessFinding => ({ id, level: 'medium', summary: id, risk: '', fix: '', operations: ['update'], ...(columns ? { columns } : {}) });
   const table = (findings: AccessFinding[]): ExplainedTable => ({ name: 'notes', rules: [], grants: [], rowSecurity: true, findings });
 
   it('gives each finding the commands that carry out its fix, each command once, and every one runs', async () => {
+    const { ctx: real } = await commandContext([], { env, cwd: stash });
     const steps = explainNext({
       tables: [table([finding('owner-outlives-membership'), finding('anyone-can-change'), finding('granted-without-policy'), finding('required-column-not-set', ['entity_id'])])]
-    }, ctx);
+    }, real);
     expect(steps.map((step) => step.argv.slice(1))).toEqual([
       ['access', 'set', 'notes', '--rule', '<rule>'],
       ['access', 'types'],
@@ -91,7 +119,54 @@ describe('the next steps of access explain', () => {
     }
   });
 
+  describe('new-app-members-refused', () => {
+    const ALL = ['select', 'insert', 'update', 'delete'];
+    const rule = (type: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+      ({ $type: type, privileges: ALL, permissive: true, policy_role: 'authenticated', data, words: 'words', risks: ['risk'], ...extra }) as unknown as ExplainedTable['rules'][number];
+    const lockedOut = (rules: ExplainedTable['rules']) => ({ tables: [{ ...table([finding('new-app-members-refused')]), rules }] });
+
+    it('gives first the access set that checks the owner column in place of the app membership, keeps the other rules, and it parses as a dry run', async () => {
+      const { ctx: real } = await commandContext([], { env, cwd: stash });
+      const human = rule('AuthzHumanOnly', {}, { privileges: ['insert'], permissive: false });
+      const steps = explainNext(lockedOut([rule('AuthzAppMemberOwner', { owner_field: 'author_id' }), human]), real);
+
+      expect(steps[0].argv.slice(1)).toEqual([
+        'access', 'set', 'notes',
+        '--rule', JSON.stringify({ $type: 'AuthzDirectOwner', privileges: ALL, permissive: true, policy_role: 'authenticated', data: { entity_field: 'author_id' } }),
+        '--rule', JSON.stringify({ $type: 'AuthzHumanOnly', privileges: ['insert'], permissive: false, policy_role: 'authenticated', data: {} }),
+        '--dry-run'
+      ]);
+      expect(steps[0].why).toMatch(/their own rows/);
+      // Signed out is the only thing that stops it: the words parse.
+      expect((await run(steps[0].argv.slice(1))).code).toBe(4);
+    });
+
+    it.each([
+      ['an app membership with no owner column', rule('AuthzAppMembership', {})],
+      ['an app owner rule that also asks for an admin', rule('AuthzAppMemberOwner', { owner_field: 'owner_id', is_admin: true })]
+    ])('gives the rule to fill in for %s, since no owner rule says the same', async (_label, given) => {
+      const { ctx: real } = await commandContext([], { env, cwd: stash });
+      const steps = explainNext(lockedOut([given]), real);
+      expect(steps.map((step) => step.argv.slice(1))).toEqual([['access', 'set', 'notes', '--rule', '<rule>'], ['access', 'types']]);
+    });
+  });
+
   it('gives no step for a table with no finding, nor for a finding no command fixes', () => {
     expect(explainNext({ tables: [table([]), table([finding('policies-without-row-security')])] }, ctx)).toEqual([]);
+  });
+});
+
+describe('how a person tests the rules for real', () => {
+  type NextOf = (details: unknown, params: Record<string, unknown>, ctx: CommandContext) => NextStep[];
+
+  it.each(['access explain', 'access set', 'access add'])('%s ends with the sign-in of an app user, and says to try the table as two of them', async (name) => {
+    const { ctx: real } = await commandContext([], { env, cwd: stash });
+    const entry = accessEntries.find((candidate) => candidate.options.name === name);
+    const steps = (entry.options.next as NextOf)({ tables: [] }, { table_name: 'notes' }, real);
+    const last = steps[steps.length - 1];
+    expect(last.argv.slice(1)).toEqual(['app', 'login', '--email', '<email>']);
+    expect(last.why).toMatch(/two app users/);
+    expect(last.why).toMatch(/records add/);
+    expect((await run(['app', 'login', '--help'])).code).toBe(0);
   });
 });

@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, failureError, type NextStep } from '@agentic-kit/command';
-import { deriveSubdomainEndpoint, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
+import { answerText, classifyBackendErrors, deriveSubdomainEndpoint, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
 import type { PlanAccount, ToolFailure } from '@agentic-kit/harness';
 import { stashDirectories } from '@agentic-kit/session';
 import type { Dirent, Stats } from 'fs';
@@ -8,7 +8,7 @@ import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
-import { activeAccount, type ActiveBackend, activeBackend, CLI_NAME, controlPlane, planAccount, type Session, signInSteps } from '../../session';
+import { activeAccount, type ActiveBackend, activeBackend, CLI_NAME, controlPlane, planAccount, type Session, signedOutError } from '../../session';
 import { boundApp } from '../app';
 
 export const PLANES = ['api', 'auth', 'modules', 'agent', 'compute', 'app'] as const;
@@ -66,14 +66,7 @@ function credentialOf(session: Session): TargetCredential {
  */
 export async function resolveTarget(input: TargetInput, session: Session, ctx: CommandContext): Promise<Target> {
   const backend = activeBackend(session);
-  if (!backend) {
-    throw new CliError<CliCode>({
-      code: 'no-backend',
-      message: 'No Constructive backend is chosen, so there is no plane to send to.',
-      hint: 'Sign in to a backend first.',
-      next: signInSteps(session)
-    });
-  }
+  if (!backend) throw signedOutError(session);
   const plane = input.plane ?? 'api';
   if (plane !== 'app') return { plane, endpoint: backend[PLANE_ENDPOINT[plane]] as PlaneEndpoint, credential: credentialOf(session) };
   const app = await boundApp(session, ctx);
@@ -96,8 +89,15 @@ export function targetWords(input: TargetInput): string[] {
  * transport or from the GraphQL errors, is thrown with the codes the tools use:
  * the public code and class of each error decide, then its HTTP status.
  */
-/** The commands that help after a failed request. */
-export type RequestNext = (failure: ToolFailure) => NextStep[];
+/** The commands that help after a failed request; finding them may take a read of its own. */
+export type RequestNext = (failure: ToolFailure) => NextStep[] | Promise<NextStep[]>;
+
+export const FIX_DOCUMENT = `Fix the document there, or run "${CLI_NAME} api search <term>" to find the names.`;
+
+/** A document that is not one the API can run: the caller's input, so exit 2. */
+export function documentError(message: string, hint?: string, details?: Record<string, unknown>): CliError {
+  return new CliError<CliCode>({ code: 'invalid-input', message, hint, exitCode: ExitCode.usage, details: { flag: '--query', ...details } });
+}
 
 export async function send(target: Target, body: Request, action: string, next: RequestNext): Promise<unknown> {
   const response = await postGraphQL<unknown>({
@@ -107,8 +107,21 @@ export async function send(target: Target, body: Request, action: string, next: 
   });
   if (response.errors.length === 0) return response.data;
   const details = { httpStatus: response.httpStatus, errors: response.errors, ...(response.data ? { data: response.data } : {}) };
+  if (classifyBackendErrors(response.errors) === 'query') {
+    // GraphQL names a value it cannot coerce to the type of its variable this way; the document itself is fine.
+    if (response.errors.every((error) => error.message?.startsWith('Variable "$'))) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `${action} failed: ${answerText(response.errors)}.`,
+        hint: 'Fix the value of that variable in --variables: it must have the type the document declares for it.',
+        exitCode: ExitCode.usage,
+        details: { flag: '--variables', ...details }
+      });
+    }
+    throw documentError(`${action} failed: ${answerText(response.errors)}.`, FIX_DOCUMENT, details);
+  }
   const failure = failureFromErrors(response.errors, action);
-  throw failureError(failure, details, next(failure));
+  throw failureError(failure, details, await next(failure));
 }
 
 async function readAll(stream: NodeJS.ReadableStream): Promise<string> {
@@ -179,6 +192,8 @@ export interface Request {
   query: string;
   variables?: Record<string, unknown>;
   operationName?: string;
+  /** The document is the caller's input, and its answer is shown as the server gave it: the data it asked for is not checked. */
+  verbatim?: boolean;
 }
 
 /** Where a value came from: text on the command line, a file, or stdin. */
@@ -194,9 +209,6 @@ export interface ReadRequest {
 
 /** The document and its variables, each given as text, `@path` or `-`; only one of them can come from stdin. */
 export async function readRequest(input: { query: string; variables?: string; operation_name?: string }, ctx: CommandContext): Promise<ReadRequest> {
-  if (input.query === '-' && input.variables === '-') {
-    throw usageError('--query and --variables cannot both read stdin.', 'Pipe one of them, and pass the other as text or @file.', '--variables');
-  }
   const query = await readSource(input.query, '--query', ctx);
   if (!query.trim()) throw usageError('The document is empty.', 'Pass a GraphQL document as text, @file.graphql, or - with the document on stdin.', '--query');
   if (input.variables === undefined) return { body: { query, operationName: input.operation_name } };
