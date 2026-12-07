@@ -173,7 +173,7 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'db create',
     summary: 'Create a database and bind to it',
     description:
-      'Provisions a database under the signed-in account and writes its binding to .constructive/project.json in this directory. ' +
+      'Provisions a database under the signed-in account, writes the project id to .constructive/project.json, and writes the database link to the shared project store. ' +
       'A directory already bound to a live database of this account keeps it. When a call returns while the database is still provisioning, run it again with the same name to keep waiting; ' +
       'a different name starts a second database. To replace a database that is gone, use db recreate.',
     positionals: ['database_name'],
@@ -189,7 +189,7 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'Bind to a new, empty database',
     description:
       'Provisions a new database and binds this directory to it, for a database that is gone, that belongs to another account, or for a clean rebuild. ' +
-      'The old database is kept on the backend and its binding is archived in .constructive/project.json, but its tables and records do not carry over.',
+      'The old database is kept on the backend, but its tables and records do not carry over.',
     positionals: ['database_name'],
     examples: [{ command: `${CLI_NAME} db recreate my-app --dry-run`, description: 'Show the plan; nothing changes' }],
     id: (details) => details.databaseId,

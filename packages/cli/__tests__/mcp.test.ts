@@ -147,7 +147,7 @@ describe('the mcp command', () => {
   });
 
   it('answers a read signed out with the true failure, as data', async () => {
-    writeBinding(project, BINDING);
+    writeBinding(project, BINDING, undefined, stash);
     const { client, close } = await connect();
     try {
       const result = await client.callTool({ name: 'describe_schema', arguments: {} });
@@ -159,7 +159,7 @@ describe('the mcp command', () => {
   });
 
   it('sees a sign-in made while it runs, without a restart', async () => {
-    writeBinding(project, BINDING);
+    writeBinding(project, BINDING, undefined, stash);
     const { client, close } = await connect();
     try {
       const before = await client.callTool({ name: 'describe_schema', arguments: {} });
@@ -265,7 +265,7 @@ describe('constructive mcp in its own process', () => {
   it.each([[[] as string[], reads], [['--write'], [...reads, ...writes].sort()]])(
     'serves on stdio with %j: every byte of stdout is protocol, and a read signed out answers its failure',
     async (flags, expected) => {
-      writeBinding(project, BINDING);
+      writeBinding(project, BINDING, undefined, stash);
       const { stdout, stderr, code } = await exchange(['mcp', ...flags]);
       expect(code).toBe(0);
       expect(stdout.endsWith('\n')).toBe(true);

@@ -24,8 +24,8 @@ import { failedResult, failureText, type Result } from '../failure';
 import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { getHost } from '../host';
 import { projectReady } from '../ready';
-import { normalizeSdkBarrels } from '../run-codegen/barrels';
 import { readAppEndpoints } from '../run-codegen/app-endpoints';
+import { normalizeSdkBarrels } from '../run-codegen/barrels';
 
 
 const RunCodegenZod = strictObject('the input', {});
@@ -194,7 +194,7 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       },
     };
   }
-  const endpoints = await readAppEndpoints(cwd, network, store, { fallbackDatabaseName: ready.value.databaseName });
+  const endpoints = await readAppEndpoints(cwd, network, store, { fallbackDatabaseName: ready.value.databaseName, binding: { id: ready.value.databaseId } });
   if (endpoints.kind === 'failed') return endpoints;
   return { kind: 'ok', value: { context: ready.value, app, preparesApp, network, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
 }

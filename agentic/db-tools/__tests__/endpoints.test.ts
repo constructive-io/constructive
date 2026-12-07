@@ -6,7 +6,7 @@ import { configureHost } from '../src/host';
 import type { HostEndpointStore } from '../src/run-codegen/endpoint-store';
 import { appEntry, contextNameError, derivePlaneEndpoints, endpointContextFromApp, endpointsCacheFromApp, type EndpointTargets } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
-import { DATABASE_ID, memoryEndpointStore, writeBinding } from './fake-backend';
+import { DATABASE_ID, memoryEndpointStore, memoryProjectStore, writeBinding } from './fake-backend';
 
 describe('derivePlaneEndpoints', () => {
   it('swaps the first host label for the per-database vhost of each plane, with no request', () => {
@@ -67,6 +67,7 @@ describe('get_endpoints', () => {
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost/graphql' }),
       endpointNetwork: () => network,
+      projectStore: () => memoryProjectStore(),
       ...(store ? { endpointStore: () => store } : {}),
     });
 
@@ -119,8 +120,8 @@ describe('get_endpoints', () => {
     expect(result.details.success).toBe(false);
     expect(result.failure).toMatchObject({
       code: 'not-bound',
-      message: 'This directory is not bound to a database.',
-      hint: 'Call provision_database to bind the database again.',
+      message: 'This directory is not bound to a database yet (no project id in .constructive/project.json).',
+      hint: 'Create or bind a database for this directory (the person approves it), then retry.',
     });
   });
 
@@ -130,7 +131,7 @@ describe('get_endpoints', () => {
     const result = await getEndpointsTool.execute({}, { cwd });
 
     expect(result.details.success).toBe(false);
-    expect(result.failure).toMatchObject({ code: 'not-bound', message: 'No app is stored for myapp in the localnet network context.' });
+    expect(result.failure).toMatchObject({ code: 'not-bound', message: 'No app is stored for 019a1d47-5c2e-7a1b-8f00-112233445566 in the localnet network context.' });
   });
 
   it('adds the rebind hint when the stored app entry is invalid', async () => {
@@ -213,19 +214,18 @@ describe('get_endpoints', () => {
     );
   });
 
-  it('reads the network the input names', async () => {
-    const other = appEntry('d0000000-0000-4000-8000-000000000003', 'myapp', undefined, derivePlaneEndpoints('https://api.launchql.dev/graphql', 'myapp'));
-    const getApp = jest.fn((network: string) =>
-      network === 'devnet' ? { app: other, location: 'contexts/devnet.json' } : null,
-    );
+  it('fails hard when the project has no database on the network the input names', async () => {
+    const getApp = jest.fn((): null => null);
     host({ ...storeOf(), getApp });
 
     const result = await getEndpointsTool.execute({ network: 'devnet' }, { cwd });
 
-    expect(result.details.success).toBe(true);
-    expect(result.details.network).toBe('devnet');
-    expect(result.details.location).toBe('contexts/devnet.json');
-    expect(getApp).toHaveBeenCalledWith('devnet', { id: DATABASE_ID });
+    expect(result.details.success).toBe(false);
+    expect(result.failure).toMatchObject({
+      code: 'not-bound',
+      message: expect.stringContaining('has no database for the "devnet" network'),
+    });
+    expect(getApp).not.toHaveBeenCalled();
   });
 
   it('refuses a network that would name a path, before reading the store', async () => {

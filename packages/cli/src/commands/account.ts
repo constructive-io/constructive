@@ -563,7 +563,7 @@ const status: ReadCommand<InputSchema, StatusData> = {
       account: account ? { userId: account.userId, ...(account.email ? { email: account.email } : {}) } : null,
       credential: account?.credential ?? null,
       check,
-      database: await databaseState(ctx.cwd),
+      database: await databaseState(ctx.cwd, session),
       server: await version,
       ...(agentOf(session) ? { agent: agentOf(session) } : {}),
       ...(projectAgent ? { projectAgent } : {})

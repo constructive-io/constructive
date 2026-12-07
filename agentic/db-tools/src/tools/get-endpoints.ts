@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { failedResult, failureText } from '../failure';
 import { getHost } from '../host';
+import { readProjectBinding } from '../project-binding';
 import { readAppEndpoints } from '../run-codegen/app-endpoints';
 import { contextNameError } from '../run-codegen/endpoints';
 
@@ -87,8 +88,19 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
       }
     }
 
+    let binding: { id: string } | undefined;
+    if (!app) {
+      const projects = getHost().projectStore?.();
+      if (!projects) {
+        return failure({ code: 'failed', message: 'This host has no shared project store, so the database link of this directory cannot be read.' });
+      }
+      const resolved = await readProjectBinding(ctx.cwd, network, projects);
+      if (resolved.kind === 'failed') return failure(resolved.failure);
+      binding = { id: resolved.value.databaseId };
+    }
     const read = await readAppEndpoints(ctx.cwd, network, store, {
       ...(app ? { app } : {}),
+      ...(binding ? { binding } : {}),
     });
     if (read.kind === 'failed') return failure(read.failure);
     const endpoints = read.value.registry

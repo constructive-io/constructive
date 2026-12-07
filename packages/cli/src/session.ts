@@ -7,6 +7,7 @@ import {
   probeBoundDatabase,
   PROJECT_FILE,
   type ProjectFile,
+  readProjectBinding,
   readProjectFile
 } from '@agentic-kit/db-tools';
 import type { PlanAccount, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
@@ -685,8 +686,18 @@ async function boundValue(cwd: string, pick: (file: ProjectFile) => string | und
 
 const DATABASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The database id in the binding of `cwd`, checked as a database id, which is a UUID. */
-export const boundDatabaseId = (cwd: string): Promise<BoundValue> => boundValue(cwd, (file) => file.database?.id, (value) => DATABASE_ID.test(value));
+/** The database id the project uses on the session's network, checked as a database id, which is a UUID. */
+export async function boundDatabaseId(cwd: string, session: Session): Promise<BoundValue> {
+  const file = await readProjectFile(cwd);
+  if (file.kind === 'failed') return { status: 'invalid' };
+  const projectId = file.value?.id;
+  if (!projectId) return { status: 'absent' };
+  if (!DATABASE_ID.test(projectId)) return { status: 'invalid' };
+  const network = session.namedContext ?? session.context ?? currentContextName(session.store);
+  if (!network) return { status: 'invalid' };
+  const binding = await readProjectBinding(cwd, network, session.store);
+  return binding.kind === 'ok' && DATABASE_ID.test(binding.value.databaseId) ? { status: 'valid', value: binding.value.databaseId } : { status: 'invalid' };
+}
 
 const isAgentName = (value: string): boolean => {
   try {
@@ -704,8 +715,8 @@ export const boundAgent = (cwd: string): Promise<BoundValue> => boundValue(cwd, 
 export type DatabaseState = { status: 'unbound' } | { status: 'invalid' } | DatabaseProbe;
 
 /** The database `cwd` is bound to, probed on the backend. Call `bindTools` first. */
-export async function databaseState(cwd: string): Promise<DatabaseState> {
-  const bound = await boundDatabaseId(cwd);
+export async function databaseState(cwd: string, session: Session): Promise<DatabaseState> {
+  const bound = await boundDatabaseId(cwd, session);
   switch (bound.status) {
   case 'absent':
     return { status: 'unbound' };

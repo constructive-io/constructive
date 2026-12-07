@@ -114,16 +114,18 @@ describe('context export', () => {
     expect(result.json.data.context).not.toHaveProperty('updatedAt');
   });
 
-  it('reads the context of the bound backend over the chosen one', async () => {
+  it('ignores a legacy backend field and uses the chosen network', async () => {
     const store = writeNetwork('localnet', API);
     writeNetwork('devnet', 'https://api.launchql.dev/graphql');
     writeApp(store, 'localnet');
-    writeBinding(project, { backend: API, database: { id: DATABASE_ID, name: 'shop' } });
+    writeApp(store, 'devnet');
+    writeBinding(project, { backend: API, database: { id: DATABASE_ID, name: 'shop' } }, 'localnet');
+    writeBinding(project, { backend: API, database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
 
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(0);
-    expect(result.json.data).toMatchObject({ network: 'localnet', database: 'shop' });
+    expect(result.json.data).toMatchObject({ network: 'devnet', database: 'shop' });
   });
 
   it('reads --network instead of the chosen context', async () => {
@@ -132,6 +134,7 @@ describe('context export', () => {
     writeApp(store, 'localnet');
     writeApp(store, 'devnet');
     store.setCurrentContext('localnet');
+    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
 
     const result = await run(['context', 'export', '--network', 'devnet']);
 
@@ -145,6 +148,7 @@ describe('context export', () => {
     writeApp(store, 'localnet');
     writeApp(store, 'devnet');
     store.setCurrentContext('localnet');
+    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
 
     const result = await run(['context', 'export', '--context', 'devnet']);
 
@@ -159,7 +163,7 @@ describe('context export', () => {
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(1);
-    expect(result.json.error.message).toBe('No app is stored for shop in the localnet network context.');
+    expect(result.json.error.message).toBe('No app is stored for database d0000000-0000-4000-8000-000000000001 in the localnet network context.');
   });
 
   it('writes the file and reports the path it wrote', async () => {
@@ -204,6 +208,7 @@ describe('context export', () => {
     writeApp(store, 'localnet');
     writeApp(store, 'devnet');
     store.setCurrentContext('localnet');
+    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
 
     const result = await run(['endpoints', '--network', 'devnet', '--tag', 'role:data']);
 
@@ -253,8 +258,8 @@ describe('context export', () => {
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(1);
-    expect(result.json.error.message).toBe('No app is stored for shop in the localnet network context.');
-    expect(result.json.error.hint).toBe('Bind the directory again with "constructive db use shop".');
+    expect(result.json.error.message).toBe('No app is stored for database d0000000-0000-4000-8000-000000000001 in the localnet network context.');
+    expect(result.json.error.hint).toBe('Bind the directory again with "constructive db use d0000000-0000-4000-8000-000000000001".');
   });
 
   it('uses the shared not-bound error when the directory names no database', async () => {
@@ -265,7 +270,7 @@ describe('context export', () => {
 
     expect(result.code).toBe(1);
     expect(result.json.error.code).toBe('not-bound');
-    expect(result.json.error.message).toBe('This directory is not bound to a database, so it has no app.');
+    expect(result.json.error.message).toBe('This directory is not bound to a database yet (no project id in .constructive/project.json).');
   });
 
   it('refuses to write through a link that leaves the project', async () => {

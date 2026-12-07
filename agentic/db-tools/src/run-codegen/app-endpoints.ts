@@ -5,7 +5,6 @@ import {
 } from '@constructive-io/graphql-codegen/endpoint-registry';
 
 import type { Result } from '../failure';
-import { readProjectFile } from '../project-file';
 import type { HostEndpointStore } from './endpoint-store';
 import { type AppEntry, type EndpointContext, endpointContextFromApp } from './endpoints';
 
@@ -38,16 +37,12 @@ export async function readAppEndpoints(
     /** The app to read, by name or id. Default: the database the project is bound to. */
     app?: { id?: string; name?: string };
     fallbackDatabaseName?: string;
+    /** The database the project binding resolved to; callers resolve the shared project store. */
+    binding?: { id: string };
   } = {},
 ): Promise<Result<EndpointRegistryRead>> {
-  let boundId: string | undefined;
-  let boundName: string | undefined;
-  if (!options.app) {
-    const project = await readProjectFile(cwd);
-    if (project.kind === 'failed') return { kind: 'failed', failure: project.failure };
-    boundId = project.value?.database?.id;
-    boundName = project.value?.database?.name ?? options.fallbackDatabaseName;
-  }
+  const boundId = options.app ? undefined : options.binding?.id;
+  const boundName = options.app ? undefined : options.fallbackDatabaseName;
   const query = options.app ?? (boundId ? { id: boundId } : boundName ? { name: boundName } : undefined);
   if (!query) {
     return {
@@ -79,7 +74,7 @@ export async function readAppEndpoints(
     return missing(
       options.app?.name
         ? `No app named ${options.app.name} is stored in the ${network} network context.`
-        : `No app is stored for ${options.fallbackDatabaseName ?? boundName ?? options.app?.id ?? query.id} in the ${network} network context.`,
+        : `No app is stored for ${query.id ?? options.fallbackDatabaseName ?? boundName ?? options.app?.id} in the ${network} network context.`,
     );
   }
   try {

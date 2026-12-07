@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -5,6 +6,7 @@ import path from 'node:path';
 
 import type { ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
+import type { HostProjectStore, StoredProject } from '../src/project-store';
 import type { HostEndpointStore } from '../src/run-codegen/endpoint-store';
 import { type AppEntry, appEntry, derivePlaneEndpoints } from '../src/run-codegen/endpoints';
 
@@ -74,10 +76,48 @@ export async function restartFakeBackend(
 
 export const DATABASE_ID = '019a1d47-5c2e-7a1b-8f00-112233445566';
 
-/** Bind `cwd` to a database, as provisioning writes the binding. */
-export function writeBinding(cwd: string, file: ProjectFile): void {
+const storedProjects = new Map<string, StoredProject>();
+
+/** An in-memory project store: the project links a host keeps in projects.json. The map is the backing state. */
+export function memoryProjectStore(projects = storedProjects): HostProjectStore {
+  return {
+    listProjects: () => [...projects.values()],
+    getProject: (id) => projects.get(id) ?? null,
+    upsertProject: (id, entry) => {
+      const current = projects.get(id) ?? { id, name: 'project', apis: [] };
+      const next = { ...current, ...entry, id } as StoredProject;
+      projects.set(id, next);
+      return next;
+    },
+    removeProject: (id) => projects.delete(id),
+  };
+}
+
+/** Forget every project link, for a test of a folder whose project has none. */
+export function clearProjects(): void {
+  storedProjects.clear();
+}
+
+/**
+ * Write the project file of `cwd`. Test fixtures may still pass the pre-store shape: the helper translates it into
+ * the folder id plus the shared-store link provisioning now writes, so each test keeps its arrange step small.
+ */
+export function writeBinding(cwd: string, file: ProjectFile | Record<string, unknown>): void {
+  const raw = file as Record<string, unknown>;
+  const database = raw.database as { id?: string; name?: string } | undefined;
+  const clean = { ...raw };
+  delete clean.database;
+  delete clean.backend;
+  const projectId = typeof clean.id === 'string' ? clean.id : randomUUID();
+  if (database?.id) {
+    memoryProjectStore().upsertProject(projectId, {
+      name: database.name ?? 'project',
+      apis: [{ network: 'localnet', app: database.id }],
+    });
+    clean.id = projectId;
+  }
   mkdirSync(path.join(cwd, '.constructive'), { recursive: true });
-  writeFileSync(path.join(cwd, '.constructive', 'project.json'), JSON.stringify(file));
+  writeFileSync(path.join(cwd, '.constructive', 'project.json'), JSON.stringify(clean));
 }
 
 /** The answers every bound project needs: the binding probe and the app_public schema. */
@@ -132,9 +172,10 @@ export function clearEndpoints(): void {
 }
 
 /** The endpoint members a test host needs, reading the app `writeEndpointsFile` recorded. */
-export function testEndpointHost(): Pick<ToolsHost, 'endpointNetwork' | 'endpointStore'> {
+export function testEndpointHost(): Pick<ToolsHost, 'endpointNetwork' | 'endpointStore' | 'projectStore'> {
   return {
     endpointNetwork: () => 'localnet',
     endpointStore: () => memoryEndpointStore(storedApps),
+    projectStore: () => memoryProjectStore(),
   };
 }

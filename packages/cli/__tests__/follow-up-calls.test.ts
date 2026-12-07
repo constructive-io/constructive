@@ -138,8 +138,8 @@ describe('the calls a tool suggests', () => {
 
   const SCENARIOS: Array<[string, () => void, string]> = [
     ['no binding', signIn, 'not-bound'],
-    ['no database id', () => { signIn(); writeBinding(project, { database: { name: 'demo' } }); }, 'missing-credentials'],
-    ['signed out', () => writeBinding(project, { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } }), 'signed-out']
+    ['no project id', () => { signIn(); writeBinding(project, { database: { name: 'demo' } }, undefined, stash); }, 'not-bound'],
+    ['signed out', () => writeBinding(project, { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } }, undefined, stash), 'signed-out']
   ];
 
   it.each(SCENARIOS)('renders every call of every tool command that fails with %s', async (_scenario, setUp, code) => {

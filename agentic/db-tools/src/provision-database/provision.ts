@@ -18,20 +18,23 @@ import { prewarmAppWorkspace, run, type RunCommand } from '../app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../db-probe';
 import { failureText, noBackendFailure, type Result, suggest } from '../failure';
 import { answersSignedOut, thrownText } from '../graphql-http';
-import { getHost, type ProjectBinding, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
+import { getHost, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
 import {
   abandonedTickets,
   archivePendingTicket,
   bindProject,
   clearPendingTicket,
+  isUuid,
   type PendingTicket,
   PROJECT_FILE,
   type ProjectFile,
+  projectIdForBinding,
   readProjectFile,
   recordAbandoned,
   recordPendingTicket,
   updateProjectFile,
 } from '../project-file';
+import { type HostProjectStore,upsertProjectLink } from '../project-store';
 import { appEntry, derivePlaneEndpoints } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
 import { loadProvisionManifest } from './manifest';
@@ -169,18 +172,36 @@ async function readBinding(cwd: string): Promise<Result<ProjectFile>> {
   return file.kind === 'failed' ? file : { kind: 'ok', value: file.value ?? {} };
 }
 
-/** The id of the database `cwd` is bound to, if its binding can be read. */
-export async function boundDatabaseId(cwd: string): Promise<string | undefined> {
-  const binding = await boundDatabase(cwd);
-  return binding.kind === 'ok' ? binding.value?.id : undefined;
+/** The database the project uses on this network, from the shared project store; other networks are never a fallback. */
+function linkedDatabase(file: ProjectFile, store: HostProjectStore, network: string): { id?: string; invalid?: boolean } {
+  if (!file.id) return {};
+  const id = store.getProject(file.id)?.apis.find((api) => api.network === network)?.app;
+  if (id === undefined) return {};
+  return isUuid(id) ? { id } : { invalid: true };
 }
 
-/** The database `cwd` is bound to, as a plan names it. */
-async function boundDatabase(cwd: string): Promise<Result<PlanDatabase | undefined>> {
+/** The project store provisioning writes through, or why it cannot bind. */
+function projectStoreOf(host: ToolsHost): Result<HostProjectStore> {
+  try {
+    const store = host.projectStore?.();
+    if (!store) {
+      return { kind: 'failed', failure: { code: 'failed', message: 'This host has no shared project store, so the database link cannot be written.' } };
+    }
+    return { kind: 'ok', value: store };
+  } catch (err) {
+    return { kind: 'failed', failure: { code: 'failed', message: `The shared project store could not be opened: ${thrownText(err)}` } };
+  }
+}
+
+/** The database `cwd` is bound to on the selected network, as a plan names it. */
+async function boundDatabase(cwd: string, store: HostProjectStore, network: string): Promise<Result<PlanDatabase | undefined>> {
   const binding = await readBinding(cwd);
   if (binding.kind === 'failed') return binding;
-  const { database } = binding.value;
-  return { kind: 'ok', value: database ? { name: database.name ?? '', id: database.id } : undefined };
+  const linked = linkedDatabase(binding.value, store, network);
+  if (linked.invalid) {
+    return { kind: 'failed', failure: { code: 'missing-credentials', message: 'The database id in the shared project store is not of its form, so it is neither used nor shown.' } };
+  }
+  return { kind: 'ok', value: linked.id ? { name: '', id: linked.id } : undefined };
 }
 
 type ProvisionAccess = { apiEndpoint: string; modulesEndpoint: string; credential: { ownerId: string; bearer: string }; email?: string; agent?: PlanAgent };
@@ -223,8 +244,23 @@ async function provisionAccess(host: ToolsHost): Promise<Result<ProvisionAccess>
 export async function provisionDatabaseReady(replace: boolean, cwd: string): Promise<Result<PlanTarget>> {
   const access = await provisionAccess(getHost());
   if (access.kind === 'failed') return access;
-  const bound = await boundDatabase(cwd);
+  const host = getHost();
+  const storeRead = projectStoreOf(host);
+  if (storeRead.kind === 'failed') return storeRead;
+  const network = host.endpointNetwork?.();
+  if (!network) {
+    return { kind: 'failed', failure: { code: 'no-backend', message: 'No network context is chosen, so the project database link cannot be resolved.' } };
+  }
+  const bound = await boundDatabase(cwd, storeRead.value, network);
   if (bound.kind === 'failed') return bound;
+  if (bound.value) {
+    try {
+      const app = host.endpointStore?.().getApp(network, { id: bound.value.id });
+      if (app?.app.name) bound.value.name = app.app.name;
+    } catch {
+      // The database id is enough for the plan; the endpoint entry is read again when the app context is written.
+    }
+  }
   const replaces = replace ? bound.value : undefined;
   return {
     kind: 'ok',
@@ -307,6 +343,7 @@ type Run = {
   ownerId: string;
   endpointNetwork: string | null | undefined;
   endpointNetworkError?: string;
+  projectStore: HostProjectStore;
   viaTool: boolean;
   executor: ProvisionRequestExecutor;
   probe(databaseId: string): Promise<DatabaseProbe>;
@@ -358,10 +395,22 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     endpointNetworkError = thrownText(err);
   }
 
+  const storeRead = projectStoreOf(host);
+  if (storeRead.kind === 'failed') {
+    const { code, ...why } = storeRead.failure;
+    return refuse(code as ProvisionFailureCode, why);
+  }
+  if (!endpointNetwork) {
+    return refuse('no-backend', { message: 'No network context is chosen, so the project database link cannot be written.' });
+  }
   const binding = await readBinding(cwd);
   if (binding.kind === 'failed') return refuse('missing-credentials', binding.failure);
   const file = binding.value;
-  const bound = file.database?.id;
+  const linked = linkedDatabase(file, storeRead.value, endpointNetwork);
+  if (linked.invalid) {
+    return refuse('missing-credentials', { message: 'The database id in the shared project store is not of its form, so it is neither used nor shown.' });
+  }
+  const bound = linked.id;
   const r: Run = {
     host,
     cwd,
@@ -373,6 +422,7 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     ownerId: credential.ownerId,
     endpointNetwork,
     ...(endpointNetworkError ? { endpointNetworkError } : {}),
+    projectStore: storeRead.value,
     viaTool,
     executor: createProvisionExecutor({ apiEndpoint, modulesEndpoint, bearer: credential.bearer }),
     // The probe carries the account bearer, so it only ever targets the
@@ -445,39 +495,25 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
     );
   }
 
-  // The database answered on this backend under this account, so the binding names this backend and that database.
-  const databaseName = probe.name || file.database?.name || '';
+  // The database answered on this backend under this account. Keep the shared link in place; the folder file only
+  // gains the project id when the link was written before the folder write finished.
+  const databaseName = probe.name || r.name;
   const ownerId = probe.ownerId ?? r.ownerId;
-  const stale = file.backend !== r.apiEndpoint || file.database?.name !== databaseName || file.database?.ownerId !== ownerId;
-
-  const saved = await saveBinding(r, {
-    cwd: r.cwd,
-    databaseId: bound,
-    databaseName,
-    ownerId,
-    apiEndpoint: r.apiEndpoint,
-    modulesEndpoint: r.modulesEndpoint,
-    skipped: true,
-  });
-  if (saved) return saved;
+  const saved = await saveBinding(r, bound);
+  if (saved.outcome) return saved.outcome;
 
   let note = '';
-  if (stale && databaseName) {
-    try {
-      await updateProjectFile(r.cwd, (current) => ({ ...current, backend: r.apiEndpoint, database: { id: bound, name: databaseName, ownerId } }));
-      note = ` Refreshed the binding in ${PROJECT_FILE}.`;
-    } catch (err) {
-      // The binding still names the old database, so an app context stored under the probed name would be refused
-      // by every reader as belonging to another database. Fail instead, and leave the stale binding for a later run.
-      return refuse(
-        'failed',
-        {
-          message: `The database this project is bound to (ID ${bound}) was found on this backend as "${databaseName}", but its binding in ${PROJECT_FILE} could not be refreshed: ${thrownText(err)}. Its app context was not stored.`,
-          hint: 'Fix the binding file or the link it is written through, then call again to refresh it.',
-        },
-        { databaseId: bound, databaseName, ownerId, skipped: true },
-      );
-    }
+  try {
+    await updateProjectFile(r.cwd, (current) => bindProject(current, { projectId: saved.projectId ?? projectIdForBinding(current) }));
+  } catch (err) {
+    return refuse(
+      'failed',
+      {
+        message: `The database this project is bound to (ID ${bound}) was found on this backend, but its project id could not be written to ${PROJECT_FILE}: ${thrownText(err)}. Its app context was not stored.`,
+        hint: 'Fix the project file or the link it is written through, then call again.',
+      },
+      { databaseId: bound, databaseName, ownerId, skipped: true },
+    );
   }
   const contextProblem = await writeAppContextForBinding(r, databaseName, bound);
   if (contextProblem) return appContextFailure(databaseName, bound, contextProblem, { skipped: true });
@@ -957,27 +993,41 @@ function appContextFailure(databaseName: string, databaseId: string, reason: str
 // ---- binding ---------------------------------------------------------------
 
 
-async function saveBinding(r: Run, binding: ProjectBinding, ticket?: PendingTicket): Promise<Outcome | null> {
-  if (!r.host.persistBinding) return null;
+async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket): Promise<{ outcome?: Outcome; projectId?: string }> {
+  const network = r.endpointNetwork;
+  if (!network) {
+    return {
+      outcome: refuse(
+        'binding-not-saved',
+        { message: `Database "${r.name}" (ID ${databaseId}) is ready, but no network context is chosen, so its link was not saved and ${PROJECT_FILE} was left unchanged.` },
+        { databaseId },
+      ),
+    };
+  }
   try {
-    await r.host.persistBinding(binding);
-    return null;
+    const current = await readProjectFile(r.cwd);
+    if (current.kind === 'failed') throw new Error(current.failure.message);
+    const projectId = projectIdForBinding(current.value ?? {});
+    upsertProjectLink(r.projectStore, projectId, { network, app: databaseId }, path.basename(r.cwd) || r.name);
+    return { projectId };
   } catch (err) {
     // Keep the ticket recorded, so the next call resumes it and binds it.
     if (ticket) await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket)).catch(noop);
-    return refuse(
-      'binding-not-saved',
-      {
-        message: `Database "${binding.databaseName}" (ID ${binding.databaseId}) is ready, but the app couldn't save the binding (${thrownText(err)}), so ${PROJECT_FILE} was left unchanged.`,
-        ...(ticket
-          ? {
-            hint: 'Calling again with the same name binds it.',
-            calls: [again(r, 'Bind the database that is ready')],
-          }
-          : {}),
-      },
-      { databaseId: binding.databaseId, ...(ticket ? { ticketId: ticket.ticketId } : {}) },
-    );
+    return {
+      outcome: refuse(
+        'binding-not-saved',
+        {
+          message: `Database "${r.name}" (ID ${databaseId}) is ready, but its link couldn't be saved in the shared project store (${thrownText(err)}), so ${PROJECT_FILE} was left unchanged.`,
+          ...(ticket
+            ? {
+              hint: 'Calling again with the same name binds it.',
+              calls: [again(r, 'Bind the database that is ready')],
+            }
+            : {}),
+        },
+        { databaseId, ...(ticket ? { ticketId: ticket.ticketId } : {}) },
+      ),
+    };
   }
 }
 
@@ -1020,26 +1070,14 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
   if (bind.adopted && owner.status === 'suspended') {
     return refuse('db-suspended', { message: suspendedText(databaseId, owner) });
   }
-  const saved = await saveBinding(
-    r,
-    {
-      cwd: r.cwd,
-      databaseId,
-      databaseName: r.name,
-      ownerId: r.ownerId,
-      apiEndpoint: r.apiEndpoint,
-      modulesEndpoint: r.modulesEndpoint,
-      ...(bind.replaced ? { replaces: bind.replaced } : {}),
-    },
-    ticket,
-  );
-  if (saved) return saved;
+  const saved = await saveBinding(r, databaseId, ticket);
+  if (saved.outcome) return saved.outcome;
 
   // Write the binding, dropping any recorded pending request: the project is bound now. A binding it replaces stays
   // readable in the archive.
   try {
     await updateProjectFile(r.cwd, (current) =>
-      bindProject(current, { database: { id: databaseId, name: r.name, ownerId: r.ownerId }, backend: r.apiEndpoint, archivedOn: today() }),
+      bindProject(current, { projectId: saved.projectId ?? projectIdForBinding(current) }),
     );
   } catch (err) {
     return refuse(
@@ -1075,7 +1113,7 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     bind.resumed ? ' Finished an earlier request.' : '',
     bind.recovered ? ' Found it on the backend by name.' : '',
     prewarmed,
-    bind.replaced ? ` The old binding is archived in ${PROJECT_FILE}, and the old database keeps its data. Build the schema again here.` : '',
+    bind.replaced ? ` The old database keeps its data. Build the schema again here.` : '',
   ].join('');
   const named = `${r.name} (${databaseId.slice(0, 8)})`;
   const message = bind.adopted

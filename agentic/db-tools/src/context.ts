@@ -13,7 +13,8 @@ import {
   replaceCall,
   reprovisionAdvice,
 } from './host';
-import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import { readProjectBinding } from './project-binding';
+import { isDatabaseName, isEndpoint, isUuid } from './project-file';
 import { readAppEndpoints } from './run-codegen/app-endpoints';
 import type { HostEndpointStore } from './run-codegen/endpoint-store';
 
@@ -154,21 +155,22 @@ export async function resolveProjectContext(
   options: ResolveOptions = {},
 ): Promise<ResolveResult> {
   let env: Record<ContextEnvKey, string | undefined>;
-  // The backend the binding was made on: compared with the host's, never sent to.
-  let boundBackend: string | undefined;
+  const host = getHost();
   if (typeof input === 'string') {
-    const file = await readProjectFile(input);
-    if (file.kind === 'failed') return unresolved('missing-credentials', file.failure);
-    const database = file.value?.database;
-    if (!database) {
+    const store = host.projectStore?.();
+    const network = host.endpointNetwork?.();
+    if (!store || !network) {
       return unresolved('not-bound', {
-        message: `This directory is not bound to a database yet (no binding in ${PROJECT_FILE}).`,
-        hint: 'Create or bind a database for this directory (the person approves it), then retry.',
+        message: 'No network context and shared project store are available, so the database link of this directory cannot be resolved.',
+        hint: 'Choose a backend context, then retry.',
         calls: [NEW_DATABASE],
       });
     }
-    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: database.id, DATABASE_NAME: database.name, OWNER_ID: database.ownerId };
-    boundBackend = file.value?.backend;
+    const binding = await readProjectBinding(input, network, store);
+    if (binding.kind === 'failed') {
+      return unresolved(binding.failure.code === 'missing-credentials' ? 'missing-credentials' : binding.failure.code === 'failed' ? 'failed' : 'not-bound', { ...binding.failure, calls: [NEW_DATABASE] });
+    }
+    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
   } else {
     env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
     const invalid = invalidContextKeys(env);
@@ -185,7 +187,6 @@ export async function resolveProjectContext(
   // An injected pin wins for the DATA plane (the access key belongs to whatever
   // backend the host injected it for); otherwise the host's backend config,
   // the only endpoint source of a project folder.
-  const host = getHost();
   const backendRead = readBackendConfig(host);
   if (backendRead.kind === 'failed') return unresolved('no-backend', backendRead.failure);
   const backend = backendRead.value;
@@ -211,13 +212,6 @@ export async function resolveProjectContext(
   }
   if (!controlApiEndpoint || !controlModulesEndpoint) {
     return unresolved('no-backend', noBackendFailure(host.signInHint));
-  }
-  if (boundBackend && boundBackend !== controlApiEndpoint) {
-    return unresolved('db-missing', {
-      message: `This directory is bound to ${env.DATABASE_NAME ?? `database ${databaseId}`} on ${boundBackend}, and the session uses ${controlApiEndpoint}.`,
-      hint: 'Switch the session to that backend, or bind this directory to a database on this one (the person approves it).',
-      calls: [NEW_DATABASE],
-    });
   }
   const apiEndpoint = controlApiEndpoint;
   const modulesEndpoint = controlModulesEndpoint;

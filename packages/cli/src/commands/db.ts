@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails, updateProjectFile } from '@agentic-kit/db-tools';
+import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails, readProjectFile, removeProjectLink } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import { currentContextName } from '@agentic-kit/session';
 import { z } from 'zod';
@@ -26,7 +26,7 @@ import {
   readPassword,
   type Session
 } from '../session';
-import { endpointStoreFor } from './context';
+import { endpointStoreFor } from './endpoint-store';
 
 export interface DatabaseRow {
   id: string;
@@ -55,7 +55,7 @@ async function listDatabases(plane: ControlPlane, session: Session, cwd: string)
     query: LIST_DATABASES
   });
   if (response.errors.length > 0) throw backendError(response, 'Listing the databases', session);
-  const bound = await boundDatabaseId(cwd);
+  const bound = await boundDatabaseId(cwd, session);
   return (response.data?.databases?.nodes ?? []).map((node) => ({
     id: node.id,
     name: node.name ?? '',
@@ -119,7 +119,7 @@ const dbUse: ChangeCommand<typeof DbUseInput, unknown, Planned & { database: Dat
   name: 'db use',
   summary: 'Bind this directory to a database',
   description:
-    'Writes the binding (the database, its owner and the backend) to .constructive/project.json in this directory. Only a database the signed-in account owns can be bound, and only in a directory that is not bound to a live database yet.',
+    'Writes the project id to .constructive/project.json in this directory and the database link to the shared project store. Only a database the signed-in account owns can be bound, and only in a directory that is not bound to a live database yet.',
   effect: 'write',
   input: DbUseInput,
   positionals: ['database'],
@@ -173,13 +173,13 @@ const dbStatus: ReadCommand<InputSchema, DatabaseState> = {
   name: 'db status',
   summary: 'Show whether the bound database is live',
   description:
-    'Reads the binding of this directory (.constructive/project.json) and asks the backend about its database: found, suspended, missing (deleted, or access lost) or unreachable. ' +
+    'Reads the binding of this directory (.constructive/project.json and the shared project store) and asks the backend about its database: found, suspended, missing (deleted, or access lost) or unreachable. ' +
     'A binding with a value that is not of its form is invalid, and it is neither sent nor shown.',
   effect: 'read',
   async run(_input, ctx) {
     const session = await openSession(ctx);
     bindTools(session);
-    const state = await databaseState(ctx.cwd);
+    const state = await databaseState(ctx.cwd, session);
     return { data: state, text: alignColumns([['database', databaseText(state)]]).join('\n'), next: databaseNext(state, session) };
   }
 };
@@ -317,7 +317,10 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
         // the deletion succeeded; only the registry entry is best-effort
       }
     }
-    if (target.bound) await updateProjectFile(ctx.cwd, ({ database: _database, backend: _backend, ...rest }) => rest);
+    if (target.bound && network) {
+      const project = await readProjectFile(ctx.cwd);
+      if (project.kind === 'ok' && project.value?.id) removeProjectLink(session.store, project.value.id, network);
+    }
     return {
       data: { deleted: { id: target.id, name: target.name }, unbound: target.bound },
       text: `Deleted ${label}.${target.bound ? ' This directory is no longer bound to a database.' : ''}`,

@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const ENTITY_TYPE_ID = '019a1d47-5c2e-7a1b-8f00-aabbccddeeff';
@@ -66,6 +66,7 @@ beforeEach(async () => {
   rowless = /./;
   backend = await startFakeBackend(({ query }) => projectAnswer(query, 'ME') ?? backendAnswer(query));
   configureHost({
+    ...testEndpointHost(),
     account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
     backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
   });

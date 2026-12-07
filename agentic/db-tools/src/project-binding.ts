@@ -1,0 +1,58 @@
+import type { Result } from './failure';
+import { isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import type { HostProjectStore, StoredProject } from './project-store';
+
+export type ProjectBindingRead = {
+  projectId: string;
+  project: StoredProject;
+  network: string;
+  databaseId: string;
+};
+
+const failed = (message: string, hint?: string): Result<ProjectBindingRead> => ({
+  kind: 'failed',
+  failure: { code: 'not-bound', message, ...(hint ? { hint } : {}) },
+});
+
+/**
+ * Resolve the project folder to its database on exactly one network: project id in the folder, project entry in the
+ * shared store, then the apis entry of the selected network. No other network is ever used as a fallback.
+ */
+export async function readProjectBinding(cwd: string, network: string, store: HostProjectStore): Promise<Result<ProjectBindingRead>> {
+  const file = await readProjectFile(cwd);
+  if (file.kind === 'failed') return { kind: 'failed', failure: file.failure };
+  const projectId = file.value?.id;
+  if (!projectId) {
+    return failed(`This directory is not bound to a database yet (no project id in ${PROJECT_FILE}).`, 'Create or bind a database for this directory (the person approves it), then retry.');
+  }
+  let project: StoredProject | null;
+  try {
+    project = store.getProject(projectId);
+  } catch (err) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'failed',
+        message: `The shared project store could not be read: ${err instanceof Error ? err.message : String(err)}`,
+      },
+    };
+  }
+  if (!project) {
+    return failed(`Project ${projectId} has no entry in the shared project store, so this directory is not bound to a database.`, 'Bind the directory again (the person approves it).');
+  }
+  const api = project.apis.find((entry) => entry.network === network);
+  if (!api) {
+    return failed(`Project "${project.name}" (${projectId}) has no database for the "${network}" network in the shared project store.`, 'Bind the directory again on this network (the person approves it).');
+  }
+  if (!isUuid(api.app)) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'missing-credentials',
+        message: `The database id of project "${project.name}" (${projectId}) on the "${network}" network is not of its form, so it is neither used nor shown.`,
+        hint: 'Bind the directory again (the person approves it).',
+      },
+    };
+  }
+  return { kind: 'ok', value: { projectId, project, network, databaseId: api.app } };
+}

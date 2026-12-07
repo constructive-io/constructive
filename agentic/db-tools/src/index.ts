@@ -114,20 +114,31 @@ export {
   type HostProvisionOverlay,
   noBackendReason,
   type PreviewToken,
-  type ProjectBinding,
   type SecretDelivery,
   type StepUpRequest,
   type ToolsHost,
 } from './host';
 export {
+  type ProjectBindingRead,
+  readProjectBinding,
+} from './project-binding';
+export {
   type ArchivedEntry,
-  type BoundDatabase,
   type PendingTicket,
   PROJECT_FILE,
   type ProjectFile,
   readProjectFile,
   updateProjectFile,
 } from './project-file';
+export {
+  type AppstashProjectStore,
+  appstashProjectStore,
+  type HostProjectStore,
+  type ProjectApiLink,
+  removeProjectLink,
+  type StoredProject,
+  upsertProjectLink,
+} from './project-store';
 export {
   loadProvisionManifest,
   parseProvisionManifest,

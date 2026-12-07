@@ -100,6 +100,7 @@ async function signIn() {
   const planes = ['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, endpoint]);
   expect((await run(['context', 'add', endpoint, '--name', 'dev', ...planes])).code).toBe(0);
   await run(['context', 'use', 'dev']);
+  writeBinding(project, { database: DATABASE, agent: 'helper' }, 'dev');
   storeSignedIn(openStore(stash), 'dev', { userId: OWNER });
 }
 
@@ -122,7 +123,8 @@ describe('db delete', () => {
     const second = await run(['db', 'delete', '--yes', '--code-stdin'], '123456');
     expect(second.code).toBe(0);
     expect(deleted).toBe(true);
-    expect(readBinding(project)).toEqual({ agent: 'helper' });
+    expect(readBinding(project)).toMatchObject({ agent: 'helper', id: expect.any(String) });
+    expect(readBinding(project)).not.toHaveProperty('database');
     expect(ops.filter((op) => op !== 'ListDatabases')).toEqual(['StepUpPassword', 'DeleteDatabase', 'StepUpSend', 'StepUpCode', 'DeleteDatabase']);
   });
 

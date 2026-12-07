@@ -15,7 +15,7 @@ import {
 import { constructiveDbTools, constructiveGateDeps, toolSchema } from '../src';
 import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
-import { writeBinding } from './fake-backend';
+import { testEndpointHost, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const packageRoot = path.join(__dirname, '..');
@@ -226,6 +226,7 @@ describe('tool failures without a network', () => {
   // No request may leave the process: the endpoint is the discard port.
   const BACKEND = { apiEndpoint: 'http://127.0.0.1:9/graphql', modulesEndpoint: 'http://127.0.0.1:9/graphql' };
   const SIGNED_IN: ToolsHost = {
+    ...testEndpointHost(),
     account: () => ({ userId: 'user-1', accessToken: 'account-bearer' }),
     backendConfig: () => BACKEND,
   };
@@ -239,7 +240,7 @@ describe('tool failures without a network', () => {
   });
   afterEach(() => rmSync(cwd, { recursive: true, force: true }));
 
-  const BINDING: ProjectFile = { database: { id: UUID, name: 'myapp' } };
+  const BINDING = { database: { id: UUID, name: 'myapp' } } as ProjectFile;
 
   const throws = (message: string) => (): never => {
     throw new Error(message);
@@ -263,7 +264,7 @@ describe('tool failures without a network', () => {
     CONTEXT_TOOLS.map(([name, params]) => [scenario, name, params, code]);
   const ROWS: Row[] = [
     ...everyContextTool('no binding', 'not-bound'),
-    ...everyContextTool('no database id', 'missing-credentials'),
+    ...everyContextTool('no database id', 'not-bound'),
     ...everyContextTool('signed out', 'signed-out'),
     ...everyContextTool('no backend', 'no-backend'),
     ...everyContextTool('backend settings throw', 'no-backend'),

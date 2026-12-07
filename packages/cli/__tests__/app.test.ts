@@ -1,4 +1,5 @@
-import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import { appEntry, derivePlaneEndpoints } from '@agentic-kit/db-tools';
+import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -78,8 +79,12 @@ async function run(argv: string[], input?: string) {
   return { code, out, err: stderr.text(), json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }
 
-const addContext = () =>
-  run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]).then(() => run(['context', 'use', 'dev']));
+const addContext = async () => {
+  await run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]);
+  await run(['context', 'use', 'dev']);
+  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'dev');
+  openStore(stash).upsertContextApp('dev', appEntry('d0000000-0000-4000-8000-000000000001', 'shop', undefined, derivePlaneEndpoints(at('api'), 'shop')));
+};
 
 describe('the app of this directory', () => {
   it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user, until app logout", async () => {

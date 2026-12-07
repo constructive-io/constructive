@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { appstashEndpointStore, type EndpointsCache, endpointsCacheFromApp, InvalidAppContextError, readProjectFile } from '@agentic-kit/db-tools';
+import { type EndpointsCache, endpointsCacheFromApp, InvalidAppContextError } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   addBackend,
@@ -31,6 +31,7 @@ import type { CliCode } from '../errors';
 import { checkWrites } from '../project-files';
 import { CLI_NAME, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
 import { readBoundDatabase } from './bound-database';
+import { endpointStoreFor } from './endpoint-store';
 
 /**
  * A stored context as the commands show it, in the state its endpoints put it in: complete, lacking planes
@@ -330,33 +331,15 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
 
 
 const ContextExportInput = z.object({
-  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the backend this directory is bound to, else the chosen context)')
+  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the chosen context)')
 });
 
 const ContextExportFileInput = z.object({
   out: z.string().describe('File to write the endpoints context to'),
-  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the backend this directory is bound to, else the chosen context)')
+  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the chosen context)')
 });
 
 type ContextExportData = { network: string; database: string; out?: string; context: EndpointsCache };
-
-export function endpointStoreFor(store: ConfigStore, env: NodeJS.ProcessEnv) {
-  const config = stashDirectories(env).find((directory) => path.basename(directory) === 'config');
-  return appstashEndpointStore(store, {
-    contextPath: (name) => path.join(config, 'contexts', `${name}.json`)
-  });
-}
-
-const sameEndpoint = (a: string, b: string) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
-
-/** The network context of the directory's bound backend, else the chosen one. */
-function networkOf(store: ConfigStore, backend: string | undefined): string | undefined {
-  if (backend) {
-    const match = store.listContexts().find((context) => context.endpoint && sameEndpoint(context.endpoint, backend));
-    if (match) return match.name;
-  }
-  return currentContextName(store);
-}
 
 const within = (root: string, target: string): boolean => {
   const relative = path.relative(root, target);
@@ -379,9 +362,7 @@ interface ExportResolution {
 async function resolveExport(network: string | undefined, ctx: CommandContext): Promise<ExportResolution> {
   const store = openCliStore(ctx.env);
   const endpointStore = endpointStoreFor(store, ctx.env);
-  const project = await readProjectFile(ctx.cwd);
-  const backend = project.kind === 'ok' ? project.value?.backend : undefined;
-  const chosen = network ?? knownContext(ctx, store) ?? networkOf(store, backend);
+  const chosen = network ?? knownContext(ctx, store) ?? currentContextName(store);
   if (!chosen) {
     throw new CliError<CliCode>({
       code: 'not-found',
@@ -433,7 +414,7 @@ const contextExport: ReadCommand<typeof ContextExportInput, ContextExportData> =
   summary: 'Print the endpoints context of this directory',
   description:
     'Prints the app entry of the bound database from a network context of the shared Constructive stash as the endpoints context a build reads (name, endpoint, targets). ' +
-    'It reads no session and asks nothing of the backend. --network picks the context; without it, --context or the context of the bound backend is used. To write the context to a file, run context export-file.',
+    'It reads no session and asks nothing of the backend. --network picks the context; without it, --context or the active context is used. To write the context to a file, run context export-file.',
   effect: 'read',
   input: ContextExportInput,
   examples: [{ command: `${CLI_NAME} context export` }],
@@ -453,7 +434,7 @@ const contextExportFile: ChangeCommand<typeof ContextExportFileInput, ContextExp
   summary: 'Write the endpoints context of this directory to a file',
   description:
     'Writes the app entry of the bound database from a network context of the shared Constructive stash as the endpoints context a build reads (name, endpoint, targets). ' +
-    'It reads no session and asks nothing of the backend. --network picks the context; without it, --context or the context of the bound backend is used.',
+    'It reads no session and asks nothing of the backend. --network picks the context; without it, --context or the active context is used.',
   effect: 'write',
   input: ContextExportFileInput,
   positionals: ['out'],

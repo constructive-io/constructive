@@ -15,6 +15,7 @@ import type { PlanAgent, ToolCallSuggestion } from '@agentic-kit/harness';
 
 import { failureText, noBackendFailure, type Result, suggest } from './failure';
 import { thrownText } from './graphql-http';
+import type { HostProjectStore } from './project-store';
 import type { HostEndpointStore } from './run-codegen/endpoint-store';
 
 export type HostAccount = {
@@ -109,22 +110,8 @@ export type StepUpRequest = {
 };
 
 /**
- * The database a project is bound to, handed to the host before provisioning
- * writes it to the project's `.constructive/project.json`, so a host that keeps
- * its own record of the binding never ends up with a binding it doesn't know about.
+ * The database a project is bound to is kept in the shared project store, keyed by the project id in the project folder.
  */
-export type ProjectBinding = {
-  cwd: string;
-  databaseId: string;
-  databaseName: string;
-  ownerId: string;
-  apiEndpoint: string;
-  modulesEndpoint: string;
-  /** The database this binding replaced (replace mode). */
-  replaces?: string;
-  /** True when the existing binding was kept: nothing was provisioned. */
-  skipped?: boolean;
-};
 
 export interface ToolsHost {
   /**
@@ -136,6 +123,8 @@ export interface ToolsHost {
   backendConfig(): HostBackendConfig | null | undefined;
   /** The shared store of app endpoint contexts. Every endpoint read goes through it. */
   endpointStore?(): HostEndpointStore;
+  /** The shared store of project links. Every project binding read and write goes through it. */
+  projectStore?(): HostProjectStore;
   /** The network context the apps are filed under: the name of the active backend context. */
   endpointNetwork?(): string | null | undefined;
   /** Optional data-plane token broker (see DataAuthBroker). */
@@ -205,13 +194,6 @@ export interface ToolsHost {
    * or installed, and run_codegen only generates into an app that is there.
    */
   prewarmApp?: boolean;
-  /**
-   * Save a binding in the host's own store. Provisioning calls it before
-   * writing the project file, on a new binding and on a kept one (`skipped`). If it
-   * throws, the binding is left alone, the provision ticket stays recorded, and
-   * the call fails with `binding-not-saved`.
-   */
-  persistBinding?(binding: ProjectBinding): Promise<void>;
   /**
    * The ids of the sample rows the host seeded into the project's database, by table name, in seed order (null for
    * a row that did not land). A value "@<table>[<index>]" in add_records, update_records or delete_records names one of them, and delete_records
