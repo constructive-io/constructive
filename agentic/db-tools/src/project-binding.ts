@@ -1,5 +1,5 @@
 import type { Result } from './failure';
-import { isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import { isUuid, PROJECT_FILE, type ProjectFile, readProjectFile } from './project-file';
 import type { HostProjectStore, StoredProject } from './project-store';
 
 export type ProjectBindingRead = {
@@ -15,13 +15,11 @@ const failed = (message: string, hint?: string): Result<ProjectBindingRead> => (
 });
 
 /**
- * Resolve the project folder to its database on exactly one network: project id in the folder, project entry in the
+ * Resolve a project file to its database on exactly one network: project id in the folder, project entry in the
  * shared store, then the apis entry of the selected network. No other network is ever used as a fallback.
  */
-export async function readProjectBinding(cwd: string, network: string, store: HostProjectStore): Promise<Result<ProjectBindingRead>> {
-  const file = await readProjectFile(cwd);
-  if (file.kind === 'failed') return { kind: 'failed', failure: file.failure };
-  const projectId = file.value?.id;
+export function projectBindingFromFile(file: ProjectFile | null, network: string, store: HostProjectStore): Result<ProjectBindingRead> {
+  const projectId = file?.id;
   if (!projectId) {
     return failed(`This directory is not bound to a database yet (no project id in ${PROJECT_FILE}).`, 'Create or bind a database for this directory (the person approves it), then retry.');
   }
@@ -55,4 +53,11 @@ export async function readProjectBinding(cwd: string, network: string, store: Ho
     };
   }
   return { kind: 'ok', value: { projectId, project, network, databaseId: api.app } };
+}
+
+/** Resolve the project folder of `cwd` to its database on exactly one network. */
+export async function readProjectBinding(cwd: string, network: string, store: HostProjectStore): Promise<Result<ProjectBindingRead>> {
+  const file = await readProjectFile(cwd);
+  if (file.kind === 'failed') return { kind: 'failed', failure: file.failure };
+  return projectBindingFromFile(file.value, network, store);
 }

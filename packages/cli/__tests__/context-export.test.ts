@@ -7,7 +7,7 @@ import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
 import { jsonArgv } from '../test-utils/argv';
-import { writeBinding } from '../test-utils/binding';
+import { readBinding, writeBinding } from '../test-utils/binding';
 
 let stash: string;
 let project: string;
@@ -135,6 +135,8 @@ describe('context export', () => {
     writeApp(store, 'devnet');
     store.setCurrentContext('localnet');
     writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
+    const projectId = readBinding(project)?.id;
+    store.upsertProject(projectId!, { apis: [{ network: 'devnet', app: DATABASE_ID }] });
 
     const result = await run(['context', 'export', '--network', 'devnet']);
 

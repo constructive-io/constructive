@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { type EndpointsCache, endpointsCacheFromApp, InvalidAppContextError } from '@agentic-kit/db-tools';
+import { type AppEntry, type EndpointsCache, endpointsCacheFromApp } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   addBackend,
@@ -21,7 +21,7 @@ import {
   resolveSession,
   selectBackend,
   signOut,
-  stashDirectories
+  storeDirs
 } from '@agentic-kit/session';
 import * as fs from 'fs';
 import path from 'path';
@@ -31,7 +31,6 @@ import type { CliCode } from '../errors';
 import { checkWrites } from '../project-files';
 import { CLI_NAME, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
 import { readBoundDatabase } from './bound-database';
-import { endpointStoreFor } from './endpoint-store';
 
 /**
  * A stored context as the commands show it, in the state its endpoints put it in: complete, lacking planes
@@ -134,7 +133,7 @@ const contextList: ReadCommand<InputSchema, ContextRow[]> = {
     personOnly(ctx, 'context list');
     const store = openCliStore(ctx.env);
     const rows = listBackends(store).map((context) => toRow(store, context, builder(ctx)));
-    const contexts = path.join(stashDirectories(ctx.env).find((directory) => path.basename(directory) === 'config'), 'contexts');
+    const contexts = path.join(storeDirs(store).config, 'contexts');
     const warnings = rows.flatMap((row) => {
       const problem = rowProblem(row);
       if (!problem) return [];
@@ -348,7 +347,7 @@ const within = (root: string, target: string): boolean => {
 
 interface ExportResolution {
   network: string;
-  database: { id: string; name: string };
+  database: { id: string; name: string; app: AppEntry };
   appName: string;
   context: EndpointsCache;
   json: string;
@@ -361,7 +360,6 @@ interface ExportResolution {
  */
 async function resolveExport(network: string | undefined, ctx: CommandContext): Promise<ExportResolution> {
   const store = openCliStore(ctx.env);
-  const endpointStore = endpointStoreFor(store, ctx.env);
   const chosen = network ?? knownContext(ctx, store) ?? currentContextName(store);
   if (!chosen) {
     throw new CliError<CliCode>({
@@ -379,29 +377,14 @@ async function resolveExport(network: string | undefined, ctx: CommandContext): 
       next: [ctx.next(['context', 'list'], 'List the contexts')]
     });
   }
-  const database = await readBoundDatabase(ctx);
-  let stored: ReturnType<typeof endpointStore.getApp>;
-  try {
-    stored = endpointStore.getApp(chosen, { id: database.id });
-  } catch (error) {
-    if (error instanceof InvalidAppContextError) throw new CliError<CliCode>({ code: 'failed', message: error.message });
-    throw new CliError<CliCode>({ code: 'failed', message: `Could not read the ${chosen} network context: ${(error as Error).message}` });
-  }
-  if (!stored) {
-    throw new CliError<CliCode>({
-      code: 'not-bound',
-      message: `No app is stored for ${database.name} in the ${chosen} network context.`,
-      hint: `Bind the directory again with "${CLI_NAME} db use ${database.name}".`
-    });
-  }
-
+  const database = await readBoundDatabase(ctx, chosen);
   let context: EndpointsCache;
   try {
-    context = endpointsCacheFromApp(stored.app, chosen);
+    context = endpointsCacheFromApp(database.app, chosen);
   } catch (error) {
     throw new CliError<CliCode>({ code: 'failed', message: (error as Error).message });
   }
-  return { network: chosen, database, appName: stored.app.name, context, json: `${JSON.stringify(context, null, 2)}\n` };
+  return { network: chosen, database, appName: database.app.name, context, json: `${JSON.stringify(context, null, 2)}\n` };
 }
 
 /**

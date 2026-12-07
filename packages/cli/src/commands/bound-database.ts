@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode } from '@agentic-kit/command';
-import { PROJECT_FILE, readProjectBinding } from '@agentic-kit/db-tools';
+import { type AppEntry, InvalidAppContextError, PROJECT_FILE, readProjectBinding } from '@agentic-kit/db-tools';
 import { currentContextName } from '@agentic-kit/session';
 
 import type { CliCode } from '../errors';
@@ -10,9 +10,9 @@ import { endpointStoreFor } from './endpoint-store';
  * The database this directory is bound to on the selected network: project id in the folder file, project entry in
  * the shared store, apis entry of the network, then the database id. Its app entry gives the database name.
  */
-export async function readBoundDatabase(ctx: CommandContext): Promise<{ id: string; name: string }> {
+export async function readBoundDatabase(ctx: CommandContext, selectedNetwork?: string): Promise<{ id: string; name: string; app: AppEntry }> {
   const store = openCliStore(ctx.env);
-  const network = knownContext(ctx, store) ?? currentContextName(store);
+  const network = selectedNetwork ?? knownContext(ctx, store) ?? currentContextName(store);
   if (!network) {
     throw new CliError<CliCode>({
       code: 'not-bound',
@@ -32,8 +32,14 @@ export async function readBoundDatabase(ctx: CommandContext): Promise<{ id: stri
       next: [ctx.next(['db', 'use', { placeholder: 'name-or-id' }], 'Bind this directory to a database you already have'), ctx.next(['db', 'list'], 'See the databases this account has')]
     });
   }
-  const endpointStore = endpointStoreFor(store, ctx.env);
-  const stored = endpointStore.getApp(network, { id: binding.value.databaseId });
+  const endpointStore = endpointStoreFor(store);
+  let stored: ReturnType<typeof endpointStore.getApp>;
+  try {
+    stored = endpointStore.getApp(network, { id: binding.value.databaseId });
+  } catch (error) {
+    if (error instanceof InvalidAppContextError) throw new CliError<CliCode>({ code: 'failed', message: error.message });
+    throw new CliError<CliCode>({ code: 'failed', message: `Could not read the ${network} network context: ${(error as Error).message}` });
+  }
   if (!stored) {
     throw new CliError<CliCode>({
       code: 'not-bound',
@@ -41,5 +47,5 @@ export async function readBoundDatabase(ctx: CommandContext): Promise<{ id: stri
       hint: `Bind the directory again with "${CLI_NAME} db use ${binding.value.databaseId}".`
     });
   }
-  return { id: binding.value.databaseId, name: stored.app.name };
+  return { id: binding.value.databaseId, name: stored.app.name, app: stored.app };
 }

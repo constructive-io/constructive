@@ -78,30 +78,19 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
       }
     }
 
-    let app: { id?: string; name?: string } | undefined;
-    if (params.app !== undefined) {
-      app = { id: params.app };
-      try {
-        if (!store.getApp(network, app)) app = { name: params.app };
-      } catch {
-        app = { name: params.app };
-      }
-    }
+    let query: { id: string } | { nameOrId: string } | undefined;
+    if (params.app !== undefined) query = { nameOrId: params.app };
 
-    let binding: { id: string } | undefined;
-    if (!app) {
+    if (!query) {
       const projects = getHost().projectStore?.();
       if (!projects) {
         return failure({ code: 'failed', message: 'This host has no shared project store, so the database link of this directory cannot be read.' });
       }
       const resolved = await readProjectBinding(ctx.cwd, network, projects);
       if (resolved.kind === 'failed') return failure(resolved.failure);
-      binding = { id: resolved.value.databaseId };
+      query = { id: resolved.value.databaseId };
     }
-    const read = await readAppEndpoints(ctx.cwd, network, store, {
-      ...(app ? { app } : {}),
-      ...(binding ? { binding } : {}),
-    });
+    const read = readAppEndpoints(network, store, query);
     if (read.kind === 'failed') return failure(read.failure);
     const endpoints = read.value.registry
       .filter({ ...(params.name !== undefined ? { name: params.name } : {}), ...(params.kind !== undefined ? { kind: params.kind } : {}), ...(params.tags ? { tags: params.tags } : {}), ...(params.anyTags ? { anyTags: params.anyTags } : {}) })

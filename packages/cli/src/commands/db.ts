@@ -312,7 +312,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
     const network = session.context ?? currentContextName(session.store);
     if (network) {
       try {
-        endpointStoreFor(session.store, ctx.env).removeApp(network, target.id);
+        endpointStoreFor(session.store).removeApp(network, target.id);
       } catch {
         // the deletion succeeded; only the registry entry is best-effort
       }

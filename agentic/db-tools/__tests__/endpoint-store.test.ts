@@ -82,7 +82,7 @@ test('replaces an app with the same id instead of appending it', () => {
 
   endpoints.upsertApp('localnet', app('renamed'));
 
-  expect(endpoints.listApps('localnet')).toEqual([app('renamed')]);
+  expect(endpoints.getApp('localnet', { id: app().id })?.app).toEqual(app('renamed'));
 });
 
 test('keeps the other apps of a network when one is upserted', () => {
@@ -93,7 +93,8 @@ test('keeps the other apps of a network when one is upserted', () => {
   endpoints.upsertApp('localnet', app());
   endpoints.upsertApp('localnet', other);
 
-  expect(endpoints.listApps('localnet')).toEqual([app(), other]);
+  expect(endpoints.getApp('localnet', { id: app().id })?.app).toEqual(app());
+  expect(endpoints.getApp('localnet', { id: other.id })?.app).toEqual(other);
 });
 
 test('reads an app by id or by name', () => {
@@ -113,7 +114,6 @@ test('returns no app when the network context is not stored', () => {
   const endpoints = appstashEndpointStore(store as never);
 
   expect(endpoints.getApp('localnet', { id: app().id })).toBeNull();
-  expect(endpoints.listApps('localnet')).toEqual([]);
 });
 
 test('removes an app by id and leaves the others', () => {
@@ -126,7 +126,8 @@ test('removes an app by id and leaves the others', () => {
 
   endpoints.removeApp('localnet', app().id);
 
-  expect(endpoints.listApps('localnet')).toEqual([other]);
+  expect(endpoints.getApp('localnet', { id: app().id })).toBeNull();
+  expect(endpoints.getApp('localnet', { id: other.id })?.app).toEqual(other);
 });
 
 test('refuses an app entry without an id, a name, or endpoints', () => {
@@ -137,7 +138,6 @@ test('refuses an app entry without an id, a name, or endpoints', () => {
 
   expect(() => endpoints.upsertApp('localnet', broken)).toThrow(InvalidAppContextError);
   expect(() => endpoints.upsertApp('localnet', { ...app(), endpoints: [] })).toThrow(/endpoints is not a non-empty list/);
-  expect(endpoints.listApps('localnet')).toEqual([]);
 });
 
 test('refuses a stored app entry that is not the shape an app takes', () => {

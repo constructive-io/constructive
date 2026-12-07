@@ -8,7 +8,6 @@ export type HostEndpointStore = {
   upsertApp(network: string, app: AppEntry): void;
   removeApp(network: string, id: string): void;
   getApp(network: string, query: { id?: string; name?: string }): { app: AppEntry; location: string } | null;
-  listApps(network: string): AppEntry[];
 };
 
 type StoredContext = {
@@ -104,11 +103,6 @@ export function appstashEndpointStore(
       const invalid = appShapeError(entry);
       if (invalid) throw new InvalidAppContextError(location(network), invalid);
       return { app: entry as AppEntry, location: location(network) };
-    },
-    listApps(network) {
-      const stored = store.loadContext(network);
-      if (!stored) return [];
-      return storedApps(stored).filter((app): app is AppEntry => isObject(app) && typeof app.id === 'string') as AppEntry[];
     },
   };
 }

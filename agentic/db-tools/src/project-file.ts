@@ -179,25 +179,8 @@ export const recordAbandoned = (file: ProjectFile, ticketIds: readonly string[])
 /** The project id a binding keeps, or a new one for a directory that has none. */
 export const projectIdForBinding = (file: ProjectFile): string => file.id ?? randomUUID();
 
-/** Remove the pre-store link shape and every archived copy of it. */
-function withoutLinkFields(file: ProjectFile): ProjectFile {
-  const rest = { ...(file as Record<string, unknown>) };
-  delete rest.backend;
-  delete rest.database;
-  if (Array.isArray(rest.archived)) {
-    rest.archived = rest.archived.map((entry) => {
-      if (!isObject(entry)) return entry;
-      const clean = { ...entry };
-      delete clean.backend;
-      delete clean.database;
-      return clean;
-    });
-  }
-  return rest as ProjectFile;
-}
-
-/** Bind the directory to the project id, with no recorded request and no link fields in the folder file. */
+/** Bind the directory to the project id, with no recorded request. */
 export function bindProject(file: ProjectFile, binding: { projectId: string }): ProjectFile {
   if (file.id && file.id !== binding.projectId) throw new Error(`${PROJECT_FILE} changed to another project while the database was bound.`);
-  return { ...without(withoutLinkFields(file), 'pending'), id: binding.projectId };
+  return { ...without(file, 'pending'), id: binding.projectId };
 }

@@ -10,7 +10,8 @@ export {
   STASH_DIR_ENV,
   STASH_NAME,
   stashBaseDir,
-  stashDirectories
+  stashDirectories,
+  storeDirs
 } from './account-store';
 export {
   type AgentDetails,

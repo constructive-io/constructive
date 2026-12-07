@@ -20,14 +20,6 @@ export type HostProjectStore = {
   removeProject(id: string): boolean;
 };
 
-/** The part of appstash's ConfigStore the project store uses, structurally: db-tools does not depend on appstash. */
-export type AppstashProjectStore = HostProjectStore;
-
-/** The project store over appstash's projects.json file. */
-export function appstashProjectStore(store: AppstashProjectStore): HostProjectStore {
-  return store;
-}
-
 /** Add or replace the project's database link for one network, preserving every other network and app-owned field. */
 export function upsertProjectLink(
   store: HostProjectStore,

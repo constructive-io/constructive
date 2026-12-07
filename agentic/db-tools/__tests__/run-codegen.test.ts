@@ -19,7 +19,7 @@ import { postGraphQL } from '../src/graphql-http';
 import { configureHost } from '../src/host';
 import { toolPreconditions } from '../src/tools';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { clearEndpoints, testEndpointHost, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, testEndpointHost, writeEndpointsFile } from './fake-backend';
 
 const mockPost = postGraphQL as jest.MockedFunction<typeof postGraphQL>;
 const mockResolve = resolveProjectContext as jest.MockedFunction<typeof resolveProjectContext>;
@@ -30,8 +30,8 @@ const CODEGEN_ENV = { CONSTRUCTIVE_NETWORK: 'localnet' };
 
 // The app entry provision_database stores at bind time; run_codegen only reads it. The tests store it themselves,
 // since a run without it fails before anything else.
-function writeEndpoints(databaseName = 'myapp') {
-  writeEndpointsFile(cwd, 'http://api-myapp.localhost:3000/graphql', databaseName);
+function writeEndpoints(databaseName = 'myapp', databaseId = DATABASE_ID) {
+  writeEndpointsFile(cwd, 'http://api-myapp.localhost:3000/graphql', databaseName, databaseId);
 }
 
 const STUB = '// stub until codegen runs\nexport {};\n';
@@ -112,7 +112,9 @@ beforeEach(() => {
   });
   mockResolve.mockResolvedValue({
     context: {
+      databaseId: DATABASE_ID,
       databaseName: 'myapp',
+      network: 'localnet',
       controlApiEndpoint: 'http://api.localhost:3000/graphql',
       dataEndpoint: 'http://api-myapp.localhost:3000/graphql',
     } as ProjectContext,
@@ -285,60 +287,6 @@ describe('run_codegen on a composed app', () => {
     } finally {
       jest.useRealTimers();
     }
-  });
-});
-
-describe('run_codegen without a network context', () => {
-  it('fails with its own message, before anything runs', async () => {
-    composedApp({ nodeModules: true });
-    configureHost({
-      account: () => null,
-      backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql' }),
-      ...testEndpointHost(),
-      endpointNetwork: () => null,
-    });
-    const { exec, calls } = fakeExec();
-
-    const result = await createRunCodegenTool(exec).execute({}, { cwd });
-
-    expect(calls).toEqual([]);
-    expect(result.failure).toMatchObject({
-      code: 'failed',
-      message: 'No network context is chosen, so the SDK has nothing to generate from.',
-    });
-  });
-});
-
-describe('run_codegen without a stored app', () => {
-  it('fails before anything runs, naming the database and the rebind step', async () => {
-    composedApp({ nodeModules: true, stored: false });
-    clearEndpoints();
-    const { exec, calls } = fakeExec();
-
-    const result = await createRunCodegenTool(exec).execute({}, { cwd });
-
-    expect(calls).toEqual([]);
-    expect(result.failure).toMatchObject({
-      code: 'not-bound',
-      message: 'No app is stored for myapp in the localnet network context.',
-      hint: 'Call provision_database to bind the database again.',
-    });
-    expect(result.details.success).toBe(false);
-  });
-
-  it('refuses an app entry stored for another database, before anything runs', async () => {
-    composedApp({ nodeModules: true });
-    writeEndpoints('renamed');
-    const { exec, calls } = fakeExec();
-
-    const result = await createRunCodegenTool(exec).execute({}, { cwd });
-
-    expect(calls).toEqual([]);
-    expect(result.failure).toMatchObject({
-      code: 'not-bound',
-      message: 'No app is stored for myapp in the localnet network context.',
-      hint: 'Call provision_database to bind the database again.',
-    });
   });
 });
 

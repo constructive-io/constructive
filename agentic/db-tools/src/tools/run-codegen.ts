@@ -24,7 +24,6 @@ import { failedResult, failureText, type Result } from '../failure';
 import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { getHost } from '../host';
 import { projectReady } from '../ready';
-import { readAppEndpoints } from '../run-codegen/app-endpoints';
 import { normalizeSdkBarrels } from '../run-codegen/barrels';
 
 
@@ -158,32 +157,7 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       ),
     };
   }
-  let store;
-  let network: string | null | undefined;
-  try {
-    const host = getHost();
-    store = host.endpointStore?.();
-    network = host.endpointNetwork?.();
-  } catch (err) {
-    return {
-      kind: 'failed',
-      failure: {
-        code: 'failed',
-        message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
-        hint: 'Run codegen from Constructive Desktop or the CLI, which keep the app contexts in the shared stash.',
-      },
-    };
-  }
-  if (!store) {
-    return {
-      kind: 'failed',
-      failure: {
-        code: 'failed',
-        message: 'This host has no shared store for app endpoints, so the SDK has nothing to generate from.',
-        hint: 'Run codegen from Constructive Desktop or the CLI, which keep the app contexts in the shared stash.',
-      },
-    };
-  }
+  const network = ready.value.network;
   if (!network) {
     return {
       kind: 'failed',
@@ -194,8 +168,6 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       },
     };
   }
-  const endpoints = await readAppEndpoints(cwd, network, store, { fallbackDatabaseName: ready.value.databaseName, binding: { id: ready.value.databaseId } });
-  if (endpoints.kind === 'failed') return endpoints;
   return { kind: 'ok', value: { context: ready.value, app, preparesApp, network, notes: [PROJECT_CODEGEN, ...(preparesApp ? appStepsOf(app, scaffolded) : [])] } };
 }
 

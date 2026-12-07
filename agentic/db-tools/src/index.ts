@@ -119,6 +119,7 @@ export {
   type ToolsHost,
 } from './host';
 export {
+  projectBindingFromFile,
   type ProjectBindingRead,
   readProjectBinding,
 } from './project-binding';
@@ -131,8 +132,6 @@ export {
   updateProjectFile,
 } from './project-file';
 export {
-  type AppstashProjectStore,
-  appstashProjectStore,
   type HostProjectStore,
   type ProjectApiLink,
   removeProjectLink,

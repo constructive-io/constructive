@@ -36,6 +36,8 @@ export type ProjectContext = {
   apiEndpoint: string;
   modulesEndpoint: string;
   databaseName: string;
+  /** The network context a folder binding resolved through; absent for an injected context. */
+  network?: string;
   accessToken?: string;
   // Per-DB data/CRUD endpoint (api-<db>.<domain>). Empty when DATABASE_NAME is
   // absent — record tools need it; schema tools use `api` and ignore it.
@@ -155,18 +157,19 @@ export async function resolveProjectContext(
   options: ResolveOptions = {},
 ): Promise<ResolveResult> {
   let env: Record<ContextEnvKey, string | undefined>;
+  let endpointNetwork: string | null | undefined;
   const host = getHost();
   if (typeof input === 'string') {
     const store = host.projectStore?.();
-    const network = host.endpointNetwork?.();
-    if (!store || !network) {
+    endpointNetwork = host.endpointNetwork?.();
+    if (!store || !endpointNetwork) {
       return unresolved('not-bound', {
         message: 'No network context and shared project store are available, so the database link of this directory cannot be resolved.',
         hint: 'Choose a backend context, then retry.',
         calls: [NEW_DATABASE],
       });
     }
-    const binding = await readProjectBinding(input, network, store);
+    const binding = await readProjectBinding(input, endpointNetwork, store);
     if (binding.kind === 'failed') {
       return unresolved(binding.failure.code === 'missing-credentials' ? 'missing-credentials' : binding.failure.code === 'failed' ? 'failed' : 'not-bound', { ...binding.failure, calls: [NEW_DATABASE] });
     }
@@ -277,10 +280,8 @@ export async function resolveProjectContext(
   let dataEndpoint = '';
   if (typeof input === 'string') {
     let endpointStore: HostEndpointStore | undefined;
-    let endpointNetwork: string | null | undefined;
     try {
       endpointStore = host.endpointStore?.();
-      endpointNetwork = host.endpointNetwork?.();
     } catch (err) {
       return unresolved('failed', {
         message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
@@ -297,10 +298,7 @@ export async function resolveProjectContext(
         });
       }
     } else {
-      const endpoints = await readAppEndpoints(input, endpointNetwork, endpointStore, {
-        app: { id: databaseId },
-        ...(databaseName ? { fallbackDatabaseName: databaseName } : {}),
-      });
+      const endpoints = readAppEndpoints(endpointNetwork, endpointStore, { id: databaseId });
       if (endpoints.kind === 'failed') {
         if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
       } else {
@@ -344,6 +342,7 @@ export async function resolveProjectContext(
       apiEndpoint,
       modulesEndpoint,
       databaseName,
+      ...(typeof input === 'string' && endpointNetwork ? { network: endpointNetwork } : {}),
       ...(accessToken ? { accessToken } : {}),
       dataEndpoint,
       hash: probe.hash,

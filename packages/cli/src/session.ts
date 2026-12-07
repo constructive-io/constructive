@@ -6,8 +6,8 @@ import {
   type HttpGraphQLResponse,
   probeBoundDatabase,
   PROJECT_FILE,
+  projectBindingFromFile,
   type ProjectFile,
-  readProjectBinding,
   readProjectFile
 } from '@agentic-kit/db-tools';
 import type { PlanAccount, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
@@ -684,19 +684,15 @@ async function boundValue(cwd: string, pick: (file: ProjectFile) => string | und
   return valid(value) ? { status: 'valid', value } : { status: 'invalid' };
 }
 
-const DATABASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The database id the project uses on the session's network, checked as a database id, which is a UUID. */
+/** The database id the project uses on the session's network. The file and store checks are the resolver's. */
 export async function boundDatabaseId(cwd: string, session: Session): Promise<BoundValue> {
   const file = await readProjectFile(cwd);
   if (file.kind === 'failed') return { status: 'invalid' };
-  const projectId = file.value?.id;
-  if (!projectId) return { status: 'absent' };
-  if (!DATABASE_ID.test(projectId)) return { status: 'invalid' };
+  if (!file.value?.id) return { status: 'absent' };
   const network = session.namedContext ?? session.context ?? currentContextName(session.store);
   if (!network) return { status: 'invalid' };
-  const binding = await readProjectBinding(cwd, network, session.store);
-  return binding.kind === 'ok' && DATABASE_ID.test(binding.value.databaseId) ? { status: 'valid', value: binding.value.databaseId } : { status: 'invalid' };
+  const binding = projectBindingFromFile(file.value, network, session.store);
+  return binding.kind === 'ok' ? { status: 'valid', value: binding.value.databaseId } : { status: 'invalid' };
 }
 
 const isAgentName = (value: string): boolean => {

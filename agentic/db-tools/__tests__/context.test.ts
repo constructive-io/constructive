@@ -591,7 +591,7 @@ describe('the network registry as the data-plane source', () => {
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql', modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
       endpointNetwork: () => 'localnet',
       projectStore: () => memoryProjectStore(),
-      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, listApps: () => [], getApp: () => null }),
+      endpointStore: () => ({ upsertApp: () => {}, removeApp: () => {}, getApp: () => null }),
     });
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });

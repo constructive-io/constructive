@@ -92,15 +92,6 @@ export function derivePlaneEndpoints(apiEndpoint: string, databaseName: string):
   };
 }
 
-export function endpointContext(name: string, databaseName: string, targets: EndpointTargets): EndpointContext {
-  return {
-    name,
-    endpoint: targets.app.endpoint,
-    targets,
-    metadata: { databaseName },
-  };
-}
-
 /** The app entry of a database, from the plane targets derived for it. */
 export function appEntry(
   id: string,
@@ -135,7 +126,12 @@ export function endpointContextFromApp(app: AppEntry, name: string): EndpointCon
   if (missing.length) {
     throw new Error(`The app ${app.name} has no ${missing.join(', ')} endpoint.`);
   }
-  return endpointContext(name, app.name, targets as EndpointTargets);
+  return {
+    name,
+    endpoint: targets.app.endpoint,
+    targets: targets as EndpointTargets,
+    metadata: { databaseName: app.name },
+  };
 }
 
 /** The app's endpoints as the cache file a build reads, naming the binding it was written for. */

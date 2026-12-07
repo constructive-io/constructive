@@ -153,7 +153,6 @@ export function memoryEndpointStore(apps: AppEntry[], location = 'contexts/local
       const app = query.id !== undefined ? apps.find((entry) => entry.id === query.id) : apps.find((entry) => entry.name === query.name);
       return app ? { app, location } : null;
     },
-    listApps: () => [...apps],
   };
 }
 
@@ -162,8 +161,8 @@ export function memoryEndpointStore(apps: AppEntry[], location = 'contexts/local
 const storedApps: AppEntry[] = [];
 
 /** Record the app entry of the bound database, with its data plane on the fake backend. */
-export function writeEndpointsFile(_cwd: string, appEndpoint: string, databaseName = 'mydb'): void {
-  storedApps.splice(0, storedApps.length, storedApp(appEndpoint, databaseName));
+export function writeEndpointsFile(_cwd: string, appEndpoint: string, databaseName = 'mydb', databaseId = DATABASE_ID): void {
+  storedApps.splice(0, storedApps.length, storedApp(appEndpoint, databaseName, databaseId));
 }
 
 /** Empty the store, for a test of a binding whose app is not stored. */
