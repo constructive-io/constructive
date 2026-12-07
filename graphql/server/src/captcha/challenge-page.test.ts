@@ -39,6 +39,18 @@ const route = (host: string, authSettings: AuthSettings): void => {
 
 const get = (path: string, host = REALM_ON) => request(listener).get(path).set('Host', host);
 
+/** The three things the server sends for the check window, with the name each carries in a test's title. */
+const PARTS = [
+  ['the page', '/captcha'],
+  ['the script', '/captcha.js'],
+  ['the style sheet', '/captcha.css']
+] as const;
+
+/** The rules of the style sheet as the server serves it, one selector and body each. */
+const stylesheetRules = async (): Promise<Array<{ selector: string; body: string }>> =>
+  [...(await get('/captcha.css')).text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map((match) => ({ selector: match[1].trim(), body: match[2] }));
+
 /**
  * Builds a server for `siteKey` and serves the requests of the test from it on
  * a loopback address. With `secretKey` null, the server cannot verify.
@@ -80,7 +92,9 @@ type ScriptEffects = {
   navigatedTo: string[];
   reloads: () => number;
   notice: { hidden: boolean; textContent: string };
+  mount: { hidden: boolean };
   prompt: { hidden: boolean };
+  status: { hidden: boolean };
   retry: { hidden: boolean; click: () => void };
   widgetOptions: () => Record<string, (...args: unknown[]) => void>;
   setTurnstile: (next: Turnstile) => void;
@@ -101,10 +115,15 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
     },
     click: () => clickListeners.forEach((listener) => listener())
   };
+  const mount = {
+    hidden: false,
+    getAttribute: (name: string) => (name === 'data-sitekey' ? SITE_KEY : null)
+  };
   const elements: Record<string, object> = {
-    captcha: { getAttribute: (name: string) => (name === 'data-sitekey' ? SITE_KEY : null) },
+    captcha: mount,
     notice,
     prompt: { hidden: false },
+    status: { hidden: false },
     retry
   };
   const window: Record<string, unknown> = {
@@ -139,7 +158,9 @@ const runScript = (script: string, turnstile: Turnstile | null = fakeTurnstile()
     navigatedTo,
     reloads: () => reloaded,
     notice,
+    mount,
     prompt: elements.prompt as { hidden: boolean },
+    status: elements.status as { hidden: boolean },
     retry: retry as { hidden: boolean; click: () => void },
     widgetOptions: () => (window.turnstile as Turnstile).render.mock.calls[0][1],
     setTurnstile: (next: Turnstile) => {
@@ -200,19 +221,13 @@ describe('the challenge page', () => {
     expect(res.text).toContain(`data-sitekey="${SITE_KEY}"`);
   });
 
-  it.each([
-    ['the page', '/captcha'],
-    ['the script', '/captcha.js']
-  ])('sends on %s the policy the plan names, exactly', async (_what, path) => {
+  it.each(PARTS)('sends on %s the policy the plan names, exactly', async (_what, path) => {
     const res = await get(path);
 
     expect(res.headers['content-security-policy']).toBe(CSP);
   });
 
-  it.each([
-    ['the page', '/captcha'],
-    ['the script', '/captcha.js']
-  ])('lets no cache store %s and lets it name no referrer', async (_what, path) => {
+  it.each(PARTS)('lets no cache store %s and lets it name no referrer', async (_what, path) => {
     const res = await get(path);
 
     expect(res.status).toBe(200);
@@ -239,10 +254,7 @@ describe('the challenge page', () => {
     expect(hosts).toEqual(['https://challenges.cloudflare.com']);
   });
 
-  it.each([
-    ['the page', '/captcha'],
-    ['the script', '/captcha.js']
-  ])('holds no secret on %s', async (_what, path) => {
+  it.each(PARTS)('holds no secret on %s', async (_what, path) => {
     const res = await get(path);
 
     expect(res.text).not.toContain('secret-must-stay-on-the-server');
@@ -276,15 +288,78 @@ describe('the challenge page', () => {
     expect(res.text).toContain('<button id="retry" type="button" hidden>Retry</button>');
   });
 
+  it('offers a Cancel that hands a cancel to the app, and needs no script to do it', async () => {
+    const res = await get('/captcha');
+
+    expect(res.text).toContain('<a id="cancel" href="constructive://captcha?cancelled">Cancel</a>');
+  });
+
+  it('links one style sheet, from this origin and ahead of both scripts', async () => {
+    const res = await get('/captcha');
+
+    const links = [...res.text.matchAll(/<link\b[^>]*>/g)].map((match) => match[0]);
+    expect(links).toEqual(['<link rel="stylesheet" href="/captcha.css">']);
+    expect(res.text.indexOf(links[0])).toBeLessThan(res.text.indexOf('<script src="/captcha.js">'));
+    expect(res.text).toContain('<meta name="color-scheme" content="light dark">');
+  });
+
+  it('answers 200 with a style sheet on /captcha.css that loads nothing of its own and names no key', async () => {
+    const res = await get('/captcha.css');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/css/);
+    expect(res.text).not.toMatch(/@import|url\(/i);
+    expect(res.text).not.toContain(SITE_KEY);
+  });
+
+  it('says it is checking from the start, inside the one place that also holds the widget and the retry line', async () => {
+    const res = await get('/captcha');
+
+    const start = res.text.indexOf('<div id="stage">');
+    const end = res.text.indexOf('</div>\n</main>');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const stage = res.text.slice(start, end);
+    expect(stage).toContain(
+      '<p id="status" role="status"><span class="spinner" aria-hidden="true"></span>Checking&hellip;</p>'
+    );
+    for (const id of ['captcha', 'notice', 'retry']) expect(stage).toContain(`id="${id}"`);
+  });
+
+  it('keeps the space of the instruction while it is hidden, so the title and the place below it do not move', async () => {
+    const rules = (await stylesheetRules()).filter((rule) => /#prompt\[hidden\]/.test(rule.selector));
+
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule.body).not.toMatch(/display:\s*none/);
+    expect(rules.some((rule) => /visibility:\s*hidden/.test(rule.body))).toBe(true);
+  });
+
+  it('hides the box and the checking line completely once the script hides them', async () => {
+    const rules = await stylesheetRules();
+    const ids = ['captcha', 'status', 'notice', 'retry'];
+
+    // For each element, the bodies of its hidden rules that leave it displayed. Empty means hidden for good.
+    const stillShown = Object.fromEntries(
+      ids.map((id) => {
+        const own = rules.filter((rule) => new RegExp(`#${id}\\[hidden\\]`).test(rule.selector));
+        return [
+          id,
+          own.length === 0
+            ? ['no rule']
+            : own.filter((rule) => !/display:\s*none/.test(rule.body)).map((rule) => rule.body)
+        ];
+      })
+    );
+
+    expect(stillShown).toEqual({ captcha: [], status: [], notice: [], retry: [] });
+  });
+
   describe('on a realm with the check off', () => {
     beforeEach(() => {
       route(REALM_OFF, { enableCaptcha: false, captchaSiteKey: SITE_KEY });
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js']
-    ])('answers 404 on %s, uncached, with no site key, no page policy and nothing logged', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, with no site key, no page policy and nothing logged', async (_what, path) => {
       const logs = captureLogs();
 
       try {
@@ -312,10 +387,7 @@ describe('the challenge page', () => {
       route(REALM_OFF, authSettings);
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js']
-    ])('answers 404 on %s, uncached, with no page policy, and logs site-key-missing at error', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, with no page policy, and logs site-key-missing at error', async (_what, path) => {
       const logs = captureLogs();
 
       try {
@@ -340,10 +412,7 @@ describe('the challenge page', () => {
       route(REALM_OFF, { enableCaptcha: true, captchaSiteKey: OTHER_SITE_KEY });
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js']
-    ])('answers 404 on %s, uncached, sends neither site key, and logs site-key-foreign at error without either key', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, sends neither site key, and logs site-key-foreign at error without either key', async (_what, path) => {
       const logs = captureLogs();
 
       try {
@@ -410,10 +479,7 @@ describe('the challenge page', () => {
       route(REALM_ON, { enableCaptcha: true, captchaSiteKey: SITE_KEY });
     });
 
-    it.each([
-      ['the page', '/captcha'],
-      ['the script', '/captcha.js']
-    ])('answers 404 on %s, uncached, sends no site key, and logs missing-secret at error', async (_what, path) => {
+    it.each(PARTS)('answers 404 on %s, uncached, sends no site key, and logs missing-secret at error', async (_what, path) => {
       const logs = captureLogs();
 
       try {
@@ -447,6 +513,109 @@ describe('the challenge page', () => {
       expect(options.sitekey).toBe(SITE_KEY);
       expect(turnstile.reset).not.toHaveBeenCalled();
       expect(navigatedTo).toEqual([]);
+    });
+
+    it('renders the widget hidden until it needs a click, so most people never see it', () => {
+      const { widgetOptions } = runScript(script);
+
+      expect(widgetOptions().appearance).toBe('interaction-only');
+    });
+
+    it('shows the checking line until the widget asks for a click, and keeps it hidden once the token is handed off', () => {
+      const { status, widgetOptions } = runScript(script);
+
+      expect(status.hidden).toBe(false);
+      widgetOptions()['before-interactive-callback']();
+      expect(status.hidden).toBe(true);
+
+      widgetOptions().callback(TOKEN);
+      widgetOptions()['before-interactive-callback']();
+      expect(status.hidden).toBe(true);
+    });
+
+    it('hides the checking line when the widget passes with no click, so no line keeps turning after the check is done', () => {
+      const { status, widgetOptions } = runScript(script);
+
+      widgetOptions().callback(TOKEN);
+
+      expect(status.hidden).toBe(true);
+    });
+
+    it('hides the widget and the checking line under the retry line, and brings both back when the widget resets', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, mount, prompt, status, widgetOptions } = runScript(script);
+
+        widgetOptions()['error-callback']('600010');
+        expect(mount.hidden).toBe(true);
+        expect(status.hidden).toBe(true);
+        expect(prompt.hidden).toBe(true);
+
+        jest.advanceTimersByTime(2000);
+        expect(turnstile.reset).toHaveBeenCalledTimes(1);
+        expect(mount.hidden).toBe(false);
+        expect(status.hidden).toBe(false);
+        expect(prompt.hidden).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('leaves the widget and the checking line hidden once it stops and shows Retry', () => {
+      jest.useFakeTimers();
+      try {
+        const { mount, status, retry, widgetOptions } = runScript(script);
+
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          widgetOptions()['error-callback']('600010');
+          jest.advanceTimersByTime(2000);
+        }
+
+        expect(retry.hidden).toBe(false);
+        expect(mount.hidden).toBe(true);
+        expect(status.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('hides Retry again when a reset works after one that failed', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, retry, widgetOptions } = runScript(script);
+        turnstile.reset.mockImplementationOnce(() => {
+          throw new Error('no such widget');
+        });
+
+        // The first reset fails, so the page stops and shows Retry.
+        widgetOptions()['error-callback']('600010');
+        jest.advanceTimersByTime(2000);
+        expect(retry.hidden).toBe(false);
+
+        // The next error gets a reset that works, so the page is checking again.
+        widgetOptions()['error-callback']('600010');
+        jest.advanceTimersByTime(2000);
+
+        expect(turnstile.reset).toHaveBeenCalledTimes(2);
+        expect(retry.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('hides the widget and the checking line when the Turnstile script fails to load', () => {
+      jest.useFakeTimers();
+      try {
+        const { mount, status, retry, fireDomContentLoaded } = runScript(script, null);
+
+        fireDomContentLoaded();
+
+        expect(retry.hidden).toBe(false);
+        expect(mount.hidden).toBe(true);
+        expect(status.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('hands a solved token to the app as a URL, then shows a done line in place of the instruction and removes the widget', () => {
@@ -575,7 +744,8 @@ describe('the challenge page', () => {
         expect(turnstile.reset).not.toHaveBeenCalled();
         expect(turnstile.remove).not.toHaveBeenCalled();
 
-        jest.advanceTimersByTime(60_000);
+        // Short of the time limit of the checking line, which has a test of its own.
+        jest.advanceTimersByTime(29_000);
 
         expect(reloads()).toBe(0);
         expect(retry.hidden).toBe(true);
@@ -615,6 +785,116 @@ describe('the challenge page', () => {
       expect(retry.hidden).toBe(true);
       expect(navigatedTo).toHaveLength(1);
       expect(turnstile.reset).not.toHaveBeenCalled();
+    });
+
+    it('shows the checking line again when a click challenge times out, because the widget then starts over without a click', () => {
+      const { navigatedTo, notice, prompt, retry, status, widgetOptions } = runScript(script);
+
+      widgetOptions()['before-interactive-callback']();
+      widgetOptions()['timeout-callback']?.();
+
+      expect(status.hidden).toBe(false);
+      expect(prompt.hidden).toBe(false);
+      expect(notice.hidden).toBe(true);
+      expect(retry.hidden).toBe(true);
+      expect(navigatedTo).toEqual([]);
+    });
+
+    it('keeps the checking line hidden when a click challenge times out after the hand-off', () => {
+      const { status, widgetOptions } = runScript(script);
+
+      widgetOptions()['before-interactive-callback']();
+      widgetOptions().callback(TOKEN);
+      widgetOptions()['timeout-callback']?.();
+
+      expect(status.hidden).toBe(true);
+    });
+
+    it('stops and shows Retry when the checking line stays for thirty seconds with no word from the widget', () => {
+      jest.useFakeTimers();
+      try {
+        const { turnstile, mount, notice, retry, status, reloads } = runScript(script);
+
+        jest.advanceTimersByTime(29_999);
+        expect(retry.hidden).toBe(true);
+        expect(status.hidden).toBe(false);
+
+        jest.advanceTimersByTime(1);
+        expect(retry.hidden).toBe(false);
+        expect(notice.hidden).toBe(false);
+        expect(status.hidden).toBe(true);
+        expect(mount.hidden).toBe(true);
+        expect(turnstile.reset).not.toHaveBeenCalled();
+        expect(reloads()).toBe(0);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('sets no time limit while the widget waits for a click', () => {
+      jest.useFakeTimers();
+      try {
+        const { retry, widgetOptions } = runScript(script);
+
+        jest.advanceTimersByTime(20_000);
+        widgetOptions()['before-interactive-callback']();
+        jest.advanceTimersByTime(120_000);
+
+        expect(retry.hidden).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('gives the checking line a full thirty seconds again each time it comes back', () => {
+      jest.useFakeTimers();
+      try {
+        const { retry, widgetOptions } = runScript(script);
+
+        jest.advanceTimersByTime(20_000);
+        widgetOptions()['before-interactive-callback']();
+        widgetOptions()['timeout-callback']?.();
+        jest.advanceTimersByTime(29_999);
+        expect(retry.hidden).toBe(true);
+
+        jest.advanceTimersByTime(1);
+        expect(retry.hidden).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('counts the time limit again after an automatic reset', () => {
+      jest.useFakeTimers();
+      try {
+        const { retry, widgetOptions } = runScript(script);
+
+        jest.advanceTimersByTime(20_000);
+        widgetOptions()['error-callback']('600010');
+        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(29_999);
+        expect(retry.hidden).toBe(true);
+
+        jest.advanceTimersByTime(1);
+        expect(retry.hidden).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('sets no time limit once the token is handed off', () => {
+      jest.useFakeTimers();
+      try {
+        const { notice, retry, widgetOptions } = runScript(script);
+
+        widgetOptions().callback(TOKEN);
+        jest.advanceTimersByTime(120_000);
+
+        expect(retry.hidden).toBe(true);
+        expect(notice.textContent).toBe(DONE_LINE);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('does not reset a widget it already removed when a retry succeeds before the pause ends', () => {
