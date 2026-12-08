@@ -2,7 +2,7 @@ import type { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { checkStoredBackendName, storeDirs } from './account-store';
+import { checkContextName, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
 import { endSignIn, proofSignIn, type SignInProof } from './auth';
 import { type BackendConfig, checkedEndpoint, type Endpoint } from './backend-store';
@@ -29,7 +29,7 @@ function checkDatabaseId(id: string): string {
 }
 
 const appFile = (store: ConfigStore, context: string, databaseId: string): string =>
-  path.join(storeDirs(store).cache, 'apps', checkStoredBackendName(store, context), `${checkDatabaseId(databaseId)}.json`);
+  path.join(storeDirs(store).cache, 'apps', checkContextName(context), `${checkDatabaseId(databaseId)}.json`);
 
 /**
  * The auth plane of the database `databaseName` on `backend`: the backend's own auth host with its first label made

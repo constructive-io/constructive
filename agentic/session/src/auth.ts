@@ -3,7 +3,7 @@ import { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { AccountSession, checkStoredBackendName, clearSession, loadSession, saveSession, storeDirs } from './account-store';
+import { AccountSession, checkContextName, clearSession, loadSession, saveSession, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
 import { API_KEY_DAYS, buildCreateApiKeyInput, errorText, KeyRevocation, MintedApiKey, parseMintedKey, revokeKey } from './api-key';
 import { AuthTimeoutError, describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, SignInError, signInFailure, trackedFetch, withAuthTimeout } from './auth-error';
@@ -402,7 +402,7 @@ export async function signIn({
 }
 
 // A challenge waits in the cache only for the run that gives its code: one file per context, by auth endpoint.
-const challengeFile = (store: ConfigStore, context: string): string => path.join(storeDirs(store).cache, 'sign-in', `${checkStoredBackendName(store, context)}.json`);
+const challengeFile = (store: ConfigStore, context: string): string => path.join(storeDirs(store).cache, 'sign-in', `${checkContextName(context)}.json`);
 
 function readChallenges(store: ConfigStore, context: string): Record<string, SignInChallenge> {
   try {

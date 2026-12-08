@@ -5,8 +5,7 @@ import {
   addBackend,
   type BackendContext,
   backendFromEndpoints,
-  checkBackendName,
-  checkStoredBackendName,
+  checkContextName,
   type ConfigStore,
   ContextInUseError,
   ContextNameError,
@@ -97,7 +96,7 @@ const builder = (ctx: CommandContext): NextBuilder => (words, why) => ctx.next(w
 /** A context name given as input, checked: it is the stem of a file in the store. */
 function checkedName(name: string, flag: string): string {
   try {
-    return checkBackendName(name);
+    return checkContextName(name);
   } catch (error) {
     if (!(error instanceof ContextNameError)) throw error;
     throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag } });
@@ -306,8 +305,7 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
     const store = openCliStore(ctx.env);
     let name: string;
     try {
-      // A legacy `app_` backend record keeps its name here, so removing it signs it out and revokes its key first.
-      name = checkStoredBackendName(store, input.name);
+      name = checkContextName(input.name);
     } catch (error) {
       if (!(error instanceof ContextNameError)) throw error;
       throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--name' } });

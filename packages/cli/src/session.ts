@@ -17,7 +17,7 @@ import {
   type BackendConfig,
   backendFromEndpoints,
   checkAgentName,
-  checkStoredBackendName,
+  checkContextName,
   clearSignInChallenge,
   type CodeMethod,
   type ConfigStore,
@@ -206,8 +206,7 @@ export function knownContext(ctx: CommandContext, store: ConfigStore): string | 
   if (raw === undefined) return undefined;
   let named: string;
   try {
-    // A legacy `app_` backend record keeps its name, so its session and agents can still be revoked.
-    named = checkStoredBackendName(store, raw);
+    named = checkContextName(raw);
   } catch (error) {
     if (!(error instanceof ContextNameError)) throw error;
     throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--context' } });
@@ -701,7 +700,7 @@ export async function boundDatabaseId(cwd: string, session: Session): Promise<Bo
   const file = await readProjectFile(cwd);
   if (file.kind === 'failed') return { status: 'invalid', problem: file.failure.message };
   if (!file.value?.id) return { status: 'absent' };
-  const network = session.namedContext ?? session.context ?? currentContextName(session.store);
+  const network = session.context;
   if (!network) return { status: 'invalid', problem: 'No backend context is chosen, so the database link of this directory cannot be resolved.' };
   const binding = projectBindingFromFile(file.value, network, session.store);
   if (binding.kind === 'ok') {

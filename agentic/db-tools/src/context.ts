@@ -223,8 +223,6 @@ export async function resolveProjectContext(
   if (!controlApiEndpoint || !controlModulesEndpoint) {
     return unresolved('no-backend', noBackendFailure(host.signInHint));
   }
-  const apiEndpoint = controlApiEndpoint;
-  const modulesEndpoint = controlModulesEndpoint;
   const controlHeaders = { Authorization: `Bearer ${accountBearer}` };
 
   const apiClient = api.createClient({ endpoint: controlApiEndpoint, headers: controlHeaders });
@@ -327,8 +325,8 @@ export async function resolveProjectContext(
       ...(account.email ? { accountEmail: account.email } : {}),
       ...(account.agent ? { accountAgent: account.agent } : {}),
       controlApiEndpoint,
-      apiEndpoint,
-      modulesEndpoint,
+      apiEndpoint: controlApiEndpoint,
+      modulesEndpoint: controlModulesEndpoint,
       databaseName,
       ...(typeof input === 'string' && endpointNetwork ? { network: endpointNetwork } : {}),
       ...(accessToken ? { accessToken } : {}),

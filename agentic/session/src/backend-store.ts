@@ -1,7 +1,7 @@
 import { deriveSubdomainEndpoint } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
 
-import { checkBackendName, checkStoredBackendName, ContextNameError, currentContextName, loadSession } from './account-store';
+import { checkContextName, ContextNameError, currentContextName, loadSession } from './account-store';
 import { listAgentNames } from './agent-store';
 
 /** Every Constructive plane a binary talks to, one GraphQL endpoint each, as text: what a record on disk holds. */
@@ -202,7 +202,7 @@ export function contextNameFor(config: BackendEndpoints): string {
     .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
     .slice(0, 100)
     .replace(/[^a-z0-9]+$/, '');
-  return checkBackendName(name || 'backend');
+  return checkContextName(name || 'backend');
 }
 
 type Targets = Record<string, { endpoint: string }> | undefined;
@@ -228,7 +228,7 @@ function fromTargets(name: string, current: boolean, targets: Targets): NamedBac
 
 /** One stored context, or null when there is none with that name. */
 export function readBackend(store: ConfigStore, name: string): NamedBackendContext | null {
-  const ctx = store.loadContext(checkStoredBackendName(store, name));
+  const ctx = store.loadContext(checkContextName(name));
   return ctx ? fromTargets(name, name === currentContextName(store), ctx.targets) : null;
 }
 
@@ -238,7 +238,7 @@ export function listBackends(store: ConfigStore): BackendContext[] {
   return store.listContexts().flatMap((ctx): BackendContext[] => {
     const name = String(ctx.name);
     try {
-      checkStoredBackendName(store, name);
+      checkContextName(name);
     } catch (err) {
       if (!(err instanceof ContextNameError)) throw err;
       return [{ name, current: name === current, status: 'invalid-name', reason: err.message }];
@@ -274,7 +274,7 @@ export class ContextInUseError extends Error {
  * the session: removing an agent needs that sign-in, so the agents must go first.
  */
 export function backendConflict(store: ConfigStore, config: BackendConfig, name: string, { replacing = false } = {}): ContextInUseError | null {
-  checkBackendName(name);
+  checkContextName(name);
   const stored = readBackend(store, name);
   const agents = stored ? listAgentNames(store, name) : [];
   if (agents.length && (stored.status !== 'complete' || differingPlanes(stored.backend, config).length > 0)) return new ContextInUseError(name, 'agents', agents);
@@ -305,17 +305,17 @@ export type StoredContext = ReturnType<ConfigStore['loadContext']>;
 /** Write the endpoints under `name` with no check of what is filed there: for a caller that checked with `backendConflict`. */
 export function writeBackend(store: ConfigStore, config: BackendConfig, name: string): void {
   const targets = Object.fromEntries(PLANES.map((plane) => [plane, { endpoint: config[KEY[plane]] }]));
-  store.createContext(checkBackendName(name), { endpoint: config.apiEndpoint, targets });
+  store.createContext(checkContextName(name), { endpoint: config.apiEndpoint, targets });
 }
 
 /** Put back a context `writeBackend` replaced: its old endpoints, or no context when there was none. */
 export function restoreBackend(store: ConfigStore, name: string, previous: StoredContext): void {
-  if (previous) store.createContext(checkBackendName(name), { endpoint: previous.endpoint, targets: previous.targets });
-  else store.deleteContext(checkBackendName(name));
+  if (previous) store.createContext(checkContextName(name), { endpoint: previous.endpoint, targets: previous.targets });
+  else store.deleteContext(checkContextName(name));
 }
 
 export function selectBackend(store: ConfigStore, name: string): void {
-  if (!store.setCurrentContext(checkBackendName(name))) {
+  if (!store.setCurrentContext(checkContextName(name))) {
     const known = listBackends(store).map((ctx) => ctx.name);
     throw new Error(
       `No backend context named "${name}". Known contexts: ${known.join(', ') || '(none)'}. Add the backend first.`
@@ -328,7 +328,7 @@ export function selectBackend(store: ConfigStore, name: string): void {
  * sign-in), then while a session is filed under it (`signOut` first, which revokes its key).
  */
 export function removeBackend(store: ConfigStore, name: string): boolean {
-  const agents = listAgentNames(store, checkStoredBackendName(store, name));
+  const agents = listAgentNames(store, checkContextName(name));
   if (agents.length) throw new ContextInUseError(name, 'remove', agents);
   if (store.getCredentials(name)) throw new ContextInUseError(name, 'remove');
   return store.deleteContext(name);

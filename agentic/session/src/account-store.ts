@@ -82,16 +82,6 @@ export function checkContextName(name: string): string {
   return name;
 }
 
-/** A backend context name is a context name. */
-export function checkBackendName(name: string): string {
-  return checkContextName(name);
-}
-
-/** A stored backend name is a context name; the store decides whether a file is there. */
-export function checkStoredBackendName(_store: ConfigStore, name: string): string {
-  return checkContextName(name);
-}
-
 export interface AccountSession {
   userId: string;
   email: string;
@@ -143,7 +133,7 @@ function ensureContextName(store: ConfigStore): string {
 }
 
 export function loadSession(store: ConfigStore, context?: string): AccountSession | null {
-  const contextName = context === undefined ? currentContextName(store) : checkStoredBackendName(store, context);
+  const contextName = context === undefined ? currentContextName(store) : checkContextName(context);
   if (!contextName) return null;
   const creds = store.getCredentials(contextName) as StoredCredentials | null;
   if (!creds?.token || !creds.userId) return null;
@@ -179,10 +169,10 @@ export function saveSession(store: ConfigStore, session: AccountSession, context
     ...(session.issuedFor ? { issuedFor: session.issuedFor } : {}),
     ...(session.issuedFor || session.authEndpoint ? { authEndpoint: session.issuedFor?.authEndpoint ?? session.authEndpoint } : {})
   };
-  store.setCredentials(context === undefined ? ensureContextName(store) : checkStoredBackendName(store, context), credentials);
+  store.setCredentials(context === undefined ? ensureContextName(store) : checkContextName(context), credentials);
 }
 
 export function clearSession(store: ConfigStore, context?: string): void {
-  const contextName = context === undefined ? currentContextName(store) : checkStoredBackendName(store, context);
+  const contextName = context === undefined ? currentContextName(store) : checkContextName(context);
   if (contextName) store.removeCredentials(contextName);
 }

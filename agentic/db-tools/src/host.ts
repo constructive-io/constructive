@@ -108,10 +108,6 @@ export type StepUpRequest = {
   apiEndpoint: string;
 };
 
-/**
- * The database a project is bound to is kept in the shared project store, keyed by the project id in the project folder.
- */
-
 export interface ToolsHost {
   /**
    * Signed-in platform account, or null/undefined when signed out. It may be a promise: a host that mints a

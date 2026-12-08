@@ -938,8 +938,7 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
 
 // ---- binding ---------------------------------------------------------------
 
-
-async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket, databaseName = r.name): Promise<{ outcome?: Outcome; projectId?: string; writeError?: string }> {
+async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket, databaseName = r.name): Promise<{ outcome?: Outcome; writeError?: string }> {
   const network = r.endpointNetwork;
   if (!network) {
     return {
@@ -987,7 +986,7 @@ async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket, d
 
   try {
     upsertProjectApi(r.projectStore, projectId, api, { userId: r.ownerId, name: path.basename(r.cwd) || r.name, cwd: r.cwd });
-    return { projectId };
+    return {};
   } catch (err) {
     // Keep the ticket recorded, so the next call resumes it and binds it.
     if (ticket) await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket)).catch(noop);

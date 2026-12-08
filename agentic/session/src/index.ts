@@ -1,8 +1,6 @@
 export {
   type AccountSession,
-  checkBackendName,
   checkContextName,
-  checkStoredBackendName,
   ContextNameError,
   currentContextName,
   openStore,

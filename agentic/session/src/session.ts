@@ -1,7 +1,7 @@
 import type { HostAccount, HostBackendConfig } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
 
-import { checkStoredBackendName, currentContextName, loadSession, openStore, stashBaseDir } from './account-store';
+import { checkContextName, currentContextName, loadSession, openStore, stashBaseDir } from './account-store';
 import { type AgentRecord, AgentRecordUnreadable, checkAgentName, readAgent } from './agent-store';
 import { BackendConfig, BackendEndpoints, backendFromEndpoints, differingPlanes, EndpointError, EndpointProblem, Plane, planeEndpoint, PLANES, readBackend } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv, STASH_DIR_ENV } from './env';
@@ -223,8 +223,7 @@ function prepare({
       return { kind: 'invalid-override', variable: STASH_DIR_ENV, problem: (err as Error).message, fix: `Set ${STASH_DIR_ENV} to a directory, or unset it.` };
     }
   }
-  // A legacy `app_` backend record keeps its name: its session must still resolve so it can be signed out.
-  if (context !== undefined) checkStoredBackendName(opened, context);
+  if (context !== undefined) checkContextName(context);
   const backend = envBackend(env);
   if (backend.kind === 'invalid-override') return backend;
   const account = envAccount(env);
