@@ -65,6 +65,8 @@ function matches(row: Record<string, unknown>, where: Record<string, Record<stri
 }
 
 function appBackend(query: string, variables: Record<string, unknown>): GraphQLAnswer {
+  // The liveness probe resolution runs before any tool: this app serves its schema.
+  if (/^\s*\{\s*__typename\s*\}/.test(query)) return { data: { __typename: 'Query' } };
   if (/DbToolsMeta/.test(query)) return { data: { _meta: { tables: TABLES } } };
   const root = rootField(query);
   if (/^mutation/.test(query.trim())) {
@@ -118,7 +120,7 @@ afterEach(async () => {
   await backend.close();
 });
 
-const appRequests = () => backend.requests.filter((request) => request.host.startsWith('api-mydb.') && !/DbToolsMeta/.test(request.query));
+const appRequests = () => backend.requests.filter((request) => request.host.startsWith('api-mydb.') && !/DbToolsMeta|__typename/.test(request.query));
 const precondition = (tables: Record<string, unknown>[]) => constructiveGateDeps().precondition('delete_records', { tables }, cwd);
 const ready = (readiness: GateReadiness) => {
   if (readiness.kind !== 'ready') throw new Error(`blocked: ${readiness.failure.message}`);

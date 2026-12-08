@@ -105,6 +105,8 @@ function untouchedFiles() {
 beforeEach(() => {
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-tools-codegen-'));
   appDir = path.join(cwd, 'packages', 'app');
+  mockPost.mockReset();
+  mockPost.mockResolvedValue({ httpStatus: 200, data: { __typename: 'Query' }, errors: [] });
   configureHost({
     account: () => null,
     backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql' }),

@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 
-jest.mock('../src/db-probe', () => ({ probeDatabase: jest.fn() }));
+jest.mock('../src/db-probe', () => ({
+  ...jest.requireActual('../src/db-probe'),
+  probeDatabase: jest.fn(),
+  probeDatabaseDataPlane: jest.fn(),
+}));
 jest.mock('@constructive-io/sdk', () => ({
   api: { createClient: jest.fn() },
   auth: { createClient: jest.fn() },
@@ -18,7 +22,7 @@ import {
   resolveDataToken,
   resolveProjectContext,
 } from '../src/context';
-import { probeDatabase } from '../src/db-probe';
+import { probeDatabase, probeDatabaseDataPlane } from '../src/db-probe';
 import { configureHost, type ToolsHost } from '../src/host';
 import { memoryProjectStore, storedApi, testEndpointHost, writeBinding } from './fake-backend';
 
@@ -58,6 +62,7 @@ function useApp(
 }
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
+const mockDataPlane = probeDatabaseDataPlane as jest.MockedFunction<typeof probeDatabaseDataPlane>;
 const mockCreateClient = api.createClient as jest.Mock;
 
 const schemaClient = {
@@ -76,6 +81,7 @@ let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'pi-context-'));
   mockProbe.mockResolvedValue({ status: 'found', databaseId: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'u1', hash: 'h1' });
+  mockDataPlane.mockResolvedValue({ status: 'present' });
   mockCreateClient.mockReturnValue(schemaClient);
   configureHost(host());
 });
@@ -546,6 +552,19 @@ describe('the project entry as the data-plane source', () => {
 
     expect(resolved.context?.dataEndpoint).toBe('http://api-myapp.localhost:3000/graphql');
     expect(resolved.failure).toBeUndefined();
+  });
+
+  it('names a phantom when the app endpoint no longer serves a schema, though the platform rows still say app_public exists', async () => {
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
+    useApp();
+    mockDataPlane.mockResolvedValue({ status: 'phantom' });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.code).toBe('schema-unresolved');
+    expect(resolved.reason).toMatch(/is a phantom/);
+    expect(resolved.failure?.hint).toContain('Bind the directory to a new database');
   });
 
   it('reads the database name from the entry, not from a second lookup', async () => {

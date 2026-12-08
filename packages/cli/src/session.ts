@@ -693,7 +693,7 @@ async function boundValue(cwd: string, pick: (file: ProjectFile) => string | und
 /** The database id the project uses on the session's network, or why it has none. The file and store checks are the resolver's. */
 export type BoundDatabase =
   | { status: 'absent' }
-  | { status: 'valid'; value: string }
+  | { status: 'valid'; value: string; dataEndpoint?: string }
   | { status: 'unbound'; problem: string }
   | { status: 'invalid'; problem: string };
 
@@ -704,7 +704,10 @@ export async function boundDatabaseId(cwd: string, session: Session): Promise<Bo
   const network = session.namedContext ?? session.context ?? currentContextName(session.store);
   if (!network) return { status: 'invalid', problem: 'No backend context is chosen, so the database link of this directory cannot be resolved.' };
   const binding = projectBindingFromFile(file.value, network, session.store);
-  if (binding.kind === 'ok') return { status: 'valid', value: binding.value.databaseId };
+  if (binding.kind === 'ok') {
+    const dataEndpoint = binding.value.api.endpoints.find((endpoint) => endpoint.name === 'app')?.url;
+    return { status: 'valid', value: binding.value.databaseId, ...(dataEndpoint ? { dataEndpoint } : {}) };
+  }
   return binding.failure.code === 'not-bound'
     ? { status: 'unbound', problem: binding.failure.message }
     : { status: 'invalid', problem: binding.failure.message };
@@ -743,7 +746,7 @@ export async function databaseState(cwd: string, session: Session): Promise<Data
   case 'valid': {
     const probe = await probeBoundDatabase(bound.value);
     if (probe.status !== 'found') return probe;
-    const schema = await probeDatabaseSchemas(bound.value);
+    const schema = await probeDatabaseSchemas(bound.value, bound.dataEndpoint ? { dataEndpoint: bound.dataEndpoint } : {});
     return schema.status === 'phantom'
       ? {
         status: 'phantom',

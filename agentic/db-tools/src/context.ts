@@ -1,7 +1,7 @@
 import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import { api, auth, modules } from '@constructive-io/sdk';
 
-import { probeDatabase, type UnreachableCause } from './db-probe';
+import { phantomFailure, probeDatabase, probeDatabaseDataPlane, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure } from './failure';
 import {
   DEFAULT_DATA_TOKEN_SKEW_MS,
@@ -312,7 +312,7 @@ export async function resolveProjectContext(
     dataEndpoint = deriveSubdomainEndpoint(env.API_ENDPOINT ?? controlApiEndpoint, `api-${databaseName}`);
   }
 
-  const schema = await resolveSchemaId(apiClient, databaseId);
+  const schema = await resolveSchemaId(apiClient, databaseId, dataEndpoint || undefined);
   if ('failure' in schema) return unresolved('schema-unresolved', schema.failure);
   const schemaId = schema.id;
 
@@ -547,6 +547,7 @@ export async function resolveOrgName(ownerId: string): Promise<string | undefine
 async function resolveSchemaId(
   apiClient: ApiClient,
   databaseId: string,
+  dataEndpoint?: string,
 ): Promise<{ id: string } | { failure: ToolFailure }> {
   // The answer's code decides (a sign-in that ended is signed-out); an answer no code explains is this step's.
   const action = `Could not query the app_public schema for database ${databaseId}`;
@@ -568,16 +569,12 @@ async function resolveSchemaId(
   if (!result.ok) return queryFailed(failureFromErrors(result.errors ?? [], action));
 
   const appPublic = (result.data.schemas?.nodes ?? []).find((s) => s?.name === 'app_public');
-  if (!appPublic?.id) {
-    const host = getHost();
-    return {
-      failure: {
-        code: 'schema-unresolved',
-        message: `Database ${databaseId} exists on the backend, but its app_public schema is gone, so it is a phantom: the row remains while nothing can be built or read from it.`,
-        hint: reprovisionAdvice(host),
-        ...replaceCall(host),
-      },
-    };
+  if (!appPublic?.id) return { failure: phantomFailure(databaseId) };
+  // The platform's schema rows are metadata: a physical drop leaves them behind. Ask the app endpoint when the
+  // binding carries one, so a database whose schemas are gone is named a phantom instead of resolved as live.
+  if (dataEndpoint) {
+    const physical = await probeDatabaseDataPlane(dataEndpoint);
+    if (physical.status === 'phantom') return { failure: phantomFailure(databaseId) };
   }
   return { id: appPublic.id };
 }

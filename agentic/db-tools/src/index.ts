@@ -92,6 +92,7 @@ export {
   type DatabaseSchemaProbe,
   probeBoundDatabase,
   probeDatabase,
+  probeDatabaseDataPlane,
   probeDatabaseSchemas,
   type UnreachableCause,
 } from './db-probe';

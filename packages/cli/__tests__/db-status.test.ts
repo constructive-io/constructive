@@ -20,6 +20,8 @@ let savedEnv: NodeJS.ProcessEnv;
 let server: http.Server;
 let endpoint: string;
 let schemas: Array<{ id: string; name: string }>;
+/** The answer of the app endpoint to `{ __typename }`: a live schema unless a test says otherwise. */
+let dataPlane: { status?: number; body?: unknown };
 
 beforeEach(async () => {
   savedEnv = { ...process.env };
@@ -28,6 +30,7 @@ beforeEach(async () => {
   process.env.CONSTRUCTIVE_STASH_DIR = stash;
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   schemas = [];
+  dataPlane = {};
   server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
@@ -36,6 +39,10 @@ beforeEach(async () => {
       res.setHeader('content-type', 'application/json');
       if (/ProbeDatabase/.test(query)) {
         return res.end(JSON.stringify({ data: { databases: { nodes: [{ ...DATABASE, hash: 'h', suspendedAt: null, suspendedReason: null }] } } }));
+      }
+      if (/__typename/.test(query)) {
+        res.statusCode = dataPlane.status ?? 200;
+        return res.end(JSON.stringify(dataPlane.body ?? { data: { __typename: 'Query' } }));
       }
       if (/schemas/.test(query)) return res.end(JSON.stringify({ data: { schemas: { nodes: schemas } } }));
       return res.end(JSON.stringify({ data: {} }));
@@ -80,6 +87,19 @@ async function signIn() {
   storeSignedIn(openStore(stash), 'dev', { userId: OWNER });
 }
 
+/** Give the stored project entry's "dev" database the app endpoint the CLI reads for its data-plane check. */
+function bindAppEndpoint(url: string) {
+  const file = JSON.parse(fs.readFileSync(path.join(project, '.constructive', 'project.json'), 'utf8')) as { id: string };
+  const store = openStore(stash);
+  const existing = store.getProject(file.id)!;
+  const target = existing.apis.find((api) => api.network === 'dev') ?? existing.apis[0];
+  store.upsertProject(file.id, {
+    apis: existing.apis.map((api) =>
+      api === target ? { ...api, endpoints: [{ name: 'app', kind: 'graphql', url }] } : api
+    )
+  });
+}
+
 describe('db status', () => {
   it('names a database whose row exists but whose schemas are gone as a phantom, and offers a re-provision', async () => {
     await signIn();
@@ -91,9 +111,32 @@ describe('db status', () => {
     expect(result.json.meta.next.map((step: { argv: string[] }) => step.argv.join(' '))).toContain('constructive db recreate <database_name>');
   });
 
+  it('names a phantom from the app endpoint even while the platform still lists its app_public schema row', async () => {
+    await signIn();
+    schemas = [{ id: 'schema-1', name: 'app_public' }];
+    bindAppEndpoint(endpoint);
+    dataPlane = { status: 404, body: { errors: [{ message: 'HTTP 404: Not Found', extensions: { code: 'HTTP_ERROR' } }] } };
+
+    const result = await run(['db', 'status']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data).toMatchObject({ status: 'phantom', databaseId: DATABASE.id, name: 'shop' });
+    expect(result.json.meta.next.map((step: { argv: string[] }) => step.argv.join(' '))).toContain('constructive db recreate <database_name>');
+  });
+
   it('reports a database with its app_public schema as live', async () => {
     await signIn();
     schemas = [{ id: 'schema-1', name: 'app_public' }];
+
+    const result = await run(['db', 'status']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data).toMatchObject({ status: 'found', databaseId: DATABASE.id, name: 'shop' });
+  });
+
+  it('reports a database live when its app endpoint serves a schema, even with no platform schema rows', async () => {
+    await signIn();
+    bindAppEndpoint(endpoint);
 
     const result = await run(['db', 'status']);
 

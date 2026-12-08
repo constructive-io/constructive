@@ -1,8 +1,9 @@
+import type { ToolFailure } from '@agentic-kit/harness';
 import { api } from '@constructive-io/sdk';
 
 import { failureText } from './failure';
 import { answerText, classifyBackendErrors, type GraphQLError, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
-import { getHost, noBackendReason, readAccount, readBackendConfig } from './host';
+import { getHost, noBackendReason, readAccount, readBackendConfig, replaceCall, reprovisionAdvice } from './host';
 
 
 export type UnreachableCause = 'network' | 'server' | 'rate-limited' | 'auth' | 'error';
@@ -133,7 +134,54 @@ function unreachable(databaseId: string, errors: GraphQLError[], signInHint?: st
  */
 export type DatabaseSchemaProbe = { status: 'present' } | { status: 'phantom' } | { status: 'unknown'; detail: string };
 
-export async function probeDatabaseSchemas(databaseId: string): Promise<DatabaseSchemaProbe> {
+/** A database the platform still lists whose app_public schema is gone: nothing can be built or read from it. */
+export function phantomFailure(databaseId: string): ToolFailure {
+  const host = getHost();
+  return {
+    code: 'schema-unresolved',
+    message: `Database ${databaseId} exists on the backend, but its app_public schema is gone, so it is a phantom: the row remains while nothing can be built or read from it.`,
+    hint: reprovisionAdvice(host),
+    ...replaceCall(host),
+  };
+}
+
+/**
+ * Whether a database's app endpoint still serves a schema. The platform's `schema` rows are metadata: dropping the
+ * physical schemas leaves them behind, so a metadata read calls a phantom live. The app endpoint is the truth: a
+ * database with its schemas gone answers 404, or a masked internal error, and cannot build or read anything. A network
+ * failure, a rate limit or a refused credential says nothing about the schema, so the answer is unknown.
+ */
+export async function probeDatabaseDataPlane(dataEndpoint: string): Promise<DatabaseSchemaProbe> {
+  const answer = await postGraphQL<{ __typename?: string }>({ endpoint: dataEndpoint, query: '{ __typename }' });
+  if (answer.errors.length === 0) {
+    return answer.data?.__typename
+      ? { status: 'present' }
+      : { status: 'unknown', detail: 'the app endpoint answered without a GraphQL type name' };
+  }
+  if (answer.httpStatus === 404) return { status: 'phantom' };
+  switch (classifyBackendErrors(answer.errors)) {
+  case 'auth':
+  case 'forbidden':
+  case 'suspended':
+    // The endpoint answered: the schema is there, and the refusal is about the caller or the hold.
+    return { status: 'present' };
+  case 'server':
+    // The app's GraphQL layer answers HTTP 200 with a masked internal error when it cannot build the schema.
+    return answer.httpStatus === 200 ? { status: 'phantom' } : { status: 'unknown', detail: answerText(answer.errors) };
+  default:
+    return { status: 'unknown', detail: answerText(answer.errors) };
+  }
+}
+
+/**
+ * Whether the database still has its schemas, from its app endpoint when the caller knows it, else from the platform's
+ * schema rows. The data plane wins: it is the only answer that sees a physical schema drop.
+ */
+export async function probeDatabaseSchemas(databaseId: string, options: { dataEndpoint?: string } = {}): Promise<DatabaseSchemaProbe> {
+  if (options.dataEndpoint) {
+    const physical = await probeDatabaseDataPlane(options.dataEndpoint);
+    if (physical.status !== 'unknown') return physical;
+  }
   const host = getHost();
   const backendRead = readBackendConfig(host);
   if (backendRead.kind === 'failed') return { status: 'unknown', detail: failureText(backendRead.failure) };

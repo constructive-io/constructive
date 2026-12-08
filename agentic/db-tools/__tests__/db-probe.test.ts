@@ -4,7 +4,7 @@ jest.mock('../src/graphql-http', () => ({
   postGraphQL: jest.fn(),
 }));
 
-import { probeBoundDatabase, probeDatabase } from '../src/db-probe';
+import { probeBoundDatabase, probeDatabase, probeDatabaseDataPlane, probeDatabaseSchemas } from '../src/db-probe';
 import { type HttpGraphQLResponse, postGraphQL } from '../src/graphql-http';
 import { configureHost } from '../src/host';
 
@@ -103,6 +103,55 @@ describe('probeDatabase', () => {
     expect(result).toEqual({ status: 'found', databaseId: 'db-1', name: 'myapp', ownerId: 'u1', hash: undefined });
     expect(mockPost).toHaveBeenCalledTimes(2);
     expect(mockPost.mock.calls[1][0].query).not.toMatch(/hash|suspended/);
+  });
+});
+
+describe('probeDatabaseDataPlane', () => {
+  const live = (): HttpGraphQLResponse<unknown> => ({ httpStatus: 200, data: { __typename: 'Query' }, errors: [] });
+
+  it('reads a live app endpoint as present', async () => {
+    mockPost.mockResolvedValue(live());
+
+    await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toEqual({ status: 'present' });
+  });
+
+  it('reads a 404 from the app endpoint as a phantom', async () => {
+    mockPost.mockResolvedValue(failed('HTTP 404: Not Found', { code: 'HTTP_ERROR', httpStatus: 404 }, 404));
+
+    await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toEqual({ status: 'phantom' });
+  });
+
+  it('reads the masked internal error of a schema that cannot build as a phantom', async () => {
+    mockPost.mockResolvedValue(
+      failed('An unexpected error occurred.', { code: 'INTERNAL_FAILURE', class: 'internal', http: 500 }, 200),
+    );
+
+    await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toEqual({ status: 'phantom' });
+  });
+
+  it.each([
+    ['a network failure', failed('fetch failed', { code: 'NETWORK' }, null)],
+    ['a 502 from a proxy', failed('HTTP 502: Bad Gateway', { code: 'HTTP_ERROR', httpStatus: 502 }, 502)],
+  ])('leaves %s unknown, so a backend outage is not called a phantom', async (_case, response) => {
+    mockPost.mockResolvedValue(response);
+
+    await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toMatchObject({ status: 'unknown' });
+  });
+
+  it('reads a refused credential as present: the schema answered, the caller was refused', async () => {
+    mockPost.mockResolvedValue(failed('Forbidden', { code: 'FORBIDDEN', httpStatus: 403 }, 403));
+
+    await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toEqual({ status: 'present' });
+  });
+});
+
+describe('probeDatabaseSchemas', () => {
+  it('asks the app endpoint first, so a physical schema drop is a phantom even though the platform rows remain', async () => {
+    mockPost.mockResolvedValue({ httpStatus: 404, data: null, errors: [{ message: 'HTTP 404: Not Found', extensions: { code: 'HTTP_ERROR', httpStatus: 404 } }] });
+
+    await expect(probeDatabaseSchemas('db-1', { dataEndpoint: 'http://api-myapp.localhost/graphql' })).resolves.toEqual({ status: 'phantom' });
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockPost.mock.calls[0][0]).toMatchObject({ endpoint: 'http://api-myapp.localhost/graphql', query: '{ __typename }' });
   });
 });
 
