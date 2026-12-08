@@ -23,14 +23,17 @@ node "$bench/fixture.mjs" "$bench/results/config.json" 6
 ```
 
 Keep the fixture process running. It prints its temporary PGDATABASE and writes a
-driver configuration without database credentials. In another terminal, retain
-PGHOST and PGPORT, use the bootstrapped app login for the server and set PGDATABASE
-to the printed name. Stop the fixture process after the server trials to release
-the database.
+driver configuration without database credentials. The server gets its own login,
+as in production and in server-test: NOBYPASSRLS and a member of the request roles
+only, never of administrator, which a production server refuses to serve through.
+The fixture writes that login and the database name to `server.env` next to the
+driver configuration (mode 0600). In another terminal, retain PGHOST and PGPORT and
+load `server.env`. Stop the fixture process after the server trials to release the
+database and drop the login.
 
 ```sh
 bench=packages/perf-harness/benchmarks/multitenant-http
-export PGUSER=app_user PGPASSWORD=app_password
+set -a; . "$bench/results/server.env"; set +a
 export NODE_ENV=production GRAPHILE_ENV=production API_IS_PUBLIC=true
 export GRAPHILE_CACHE_MAX=3 GRAPHILE_BUILD_CONCURRENCY=1
 export GRAPHILE_BUILD_QUEUE_MAX=1 GRAPHILE_BUILD_QUEUE_WAIT_MS=500
