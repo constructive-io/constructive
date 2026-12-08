@@ -28,7 +28,7 @@ jest.mock('../src/db-probe', () => ({ probeDatabase: jest.fn() }));
 
 import { createConstructiveGatePolicy } from '@agentic-kit/harness';
 
-import { appstashEndpointStore, constructiveGateDeps } from '../src';
+import { constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../src/db-probe';
 import { configureHost, type ToolsHost } from '../src/host';
@@ -83,53 +83,11 @@ const found = (databaseId: string, ownerId = 'b0000000-0000-4000-8000-0000000000
   name: 'myapp',
 });
 
-// The shared store a provision writes to: one network context, seeded with the localnet backend.
-function memoryEndpointStore() {
-  const contexts = new Map<string, Record<string, unknown>>();
-  const seedNetwork = () => {
-    contexts.set('localnet', {
-      name: 'localnet',
-      endpoint: API,
-      targets: {
-        api: { endpoint: API },
-        auth: { endpoint: 'http://auth.localhost:3000/graphql' },
-        modules: { endpoint: 'http://modules.localhost:3000/graphql' },
-        agent: { endpoint: 'http://agent.localhost:3000/graphql' },
-        compute: { endpoint: 'http://compute.localhost:3000/graphql' },
-      },
-    });
-  };
-  return {
-    contexts,
-    seedNetwork,
-    store: {
-      loadContext: (name: string) => contexts.get(name) ?? null,
-      upsertContextApp: (network: string, app: { id: string }) => {
-        const context = contexts.get(network);
-        if (!context) throw new Error(`No context named "${network}" is stored`);
-        const apps = [...((context.apps as { id: string }[] | undefined) ?? [])];
-        const index = apps.findIndex((entry) => entry.id === app.id);
-        if (index === -1) apps.push(app);
-        else apps[index] = app;
-        context.apps = apps;
-      },
-      removeContextApp: (network: string, id: string) => {
-        const context = contexts.get(network);
-        if (!context) throw new Error(`No context named "${network}" is stored`);
-        context.apps = ((context.apps as { id: string }[] | undefined) ?? []).filter((entry) => entry.id !== id);
-      },
-    },
-  };
-}
-
-let endpointMemory: ReturnType<typeof memoryEndpointStore>;
-
 function useHost(extra: Partial<ToolsHost> = {}) {
   configureHost({
     account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token' }),
     backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
     endpointNetwork: () => 'localnet',
-    endpointStore: () => appstashEndpointStore(endpointMemory.store as never),
     projectStore: () => memoryProjectStore(),
     provisionPollDeadlineMs: 1,
     ...extra,
@@ -144,8 +102,6 @@ beforeEach(() => {
   mockListOwn.mockResolvedValue(listed());
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => found(databaseId));
-  endpointMemory = memoryEndpointStore();
-  endpointMemory.seedNetwork();
   useHost();
 });
 
@@ -379,17 +335,14 @@ describe('replace mode', () => {
   });
 
 
-  it('keeps the replaced app entry while another project links to the same database', async () => {
+  it('leaves another project that links to the replaced database untouched', async () => {
     writeProject({ backend: API, database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
     memoryProjectStore().upsertProject('11111111-1111-4111-8111-111111111111', {
       name: 'other-project',
-      apis: [{ network: 'localnet', app: 'd0000000-0000-4000-8000-0000000000a0' }],
+      apis: [{ network: 'localnet', app: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp', endpoints: [] }],
+      scope: { userId: 'b0000000-0000-4000-8000-000000000001', network: 'localnet' },
+      createdAt: 0,
     });
-    endpointMemory.store.upsertContextApp('localnet', {
-      id: 'd0000000-0000-4000-8000-0000000000a0',
-      name: 'myapp',
-      endpoints: [{ name: 'app', url: 'http://api-myapp.localhost:3000/graphql' }],
-    } as never);
     mockProbe.mockImplementation(async ({ databaseId }) =>
       databaseId === 'd0000000-0000-4000-8000-0000000000a0' ? { status: 'missing', databaseId } : found(databaseId),
     );
@@ -398,8 +351,9 @@ describe('replace mode', () => {
     const result = await hostProvision({ mode: 'replace', replaces: 'd0000000-0000-4000-8000-0000000000a0' });
 
     expect(result).toMatchObject({ success: true, replaced: 'd0000000-0000-4000-8000-0000000000a0' });
-    const apps = (endpointMemory.contexts.get('localnet')?.apps as Array<{ id: string }> | undefined) ?? [];
-    expect(apps.some((app) => app.id === 'd0000000-0000-4000-8000-0000000000a0')).toBe(true);
+    // A rebind replaces this project's entry only: the other project keeps its own cached link, and nothing is counted.
+    expect(memoryProjectStore().getProject('11111111-1111-4111-8111-111111111111')?.apis.find((api) => api.network === 'localnet')?.app)
+      .toBe('d0000000-0000-4000-8000-0000000000a0');
   });
 
 
@@ -611,69 +565,64 @@ describe('a refused request', () => {
   });
 });
 
-describe('the app entry of a binding', () => {
-  const apps = () =>
-    (endpointMemory.contexts.get('localnet')?.apps as
-      | Array<{ id: string; name: string; endpoints: Array<{ name: string; url: string; kind?: string; tags?: string[] }> }>
-      | undefined) ?? [];
+describe('the database entry of a binding', () => {
+  const storedApi = () => (binding().id ? memoryProjectStore().getProject(binding().id!)?.apis.find((api) => api.network === 'localnet') : undefined);
   const endpointsPath = () => path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
 
-  it('stores the four targets derived from the control endpoint when a database is provisioned', async () => {
+  it('stores the four endpoints derived from the control endpoint when a database is provisioned', async () => {
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: true });
-    expect(apps()).toEqual([
-      {
-        id: 'd0000000-0000-4000-8000-000000000001',
-        name: 'myapp',
-        ownerId: 'b0000000-0000-4000-8000-000000000001',
-        endpoints: [
-          { name: 'app', kind: 'graphql', url: 'http://api-myapp.localhost:3000/graphql', tags: ['role:data', 'sdk:app'] },
-          { name: 'auth', kind: 'graphql', url: 'http://auth-myapp.localhost:3000/graphql', tags: ['role:auth', 'sdk:auth'] },
-          { name: 'admin', kind: 'graphql', url: 'http://admin-myapp.localhost:3000/graphql', tags: ['role:admin', 'sdk:admin'] },
-          { name: 'storage', kind: 'graphql', url: 'http://storage-myapp.localhost:3000/graphql', tags: ['role:storage'] },
-        ],
-      },
-    ]);
+    expect(storedApi()).toEqual({
+      network: 'localnet',
+      app: 'd0000000-0000-4000-8000-000000000001',
+      name: 'myapp',
+      endpoints: [
+        { name: 'app', kind: 'graphql', url: 'http://api-myapp.localhost:3000/graphql', tags: ['role:data', 'sdk:app'] },
+        { name: 'auth', kind: 'graphql', url: 'http://auth-myapp.localhost:3000/graphql', tags: ['role:auth', 'sdk:auth'] },
+        { name: 'admin', kind: 'graphql', url: 'http://admin-myapp.localhost:3000/graphql', tags: ['role:admin', 'sdk:admin'] },
+        { name: 'storage', kind: 'graphql', url: 'http://storage-myapp.localhost:3000/graphql', tags: ['role:storage'] },
+      ],
+    });
     expect(existsSync(endpointsPath())).toBe(false);
   });
 
-  it('stores the app when a live binding is kept', async () => {
+  it('refreshes the endpoints when a live binding is kept', async () => {
     writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: true, skipped: true });
-    expect(apps()[0]?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe('http://api-myapp.localhost:3000/graphql');
+    expect(storedApi()?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe('http://api-myapp.localhost:3000/graphql');
   });
 
-  it('stores the app in the network context for a new database', async () => {
+  it('stores one entry for a new database', async () => {
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: true });
-    expect(apps()).toHaveLength(1);
-    expect(apps()[0]).toMatchObject({ id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' });
-    expect(apps()[0].endpoints).toHaveLength(4);
+    expect(memoryProjectStore().getProject(binding().id!)?.apis).toHaveLength(1);
+    expect(storedApi()).toMatchObject({ app: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' });
+    expect(storedApi()?.endpoints).toHaveLength(4);
     expect(existsSync(endpointsPath())).toBe(false);
   });
 
-  it('re-links a bound database and replaces its app entry instead of appending it', async () => {
+  it('re-links a bound database and replaces its entry instead of appending it', async () => {
     writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
 
     await provision('myapp');
-    const first = JSON.stringify(apps());
+    const first = JSON.stringify(storedApi());
     const second = await provision('myapp');
 
     expect(second.details).toMatchObject({ success: true, skipped: true });
-    expect(apps()).toHaveLength(1);
-    expect(JSON.stringify(apps())).toBe(first);
+    expect(memoryProjectStore().getProject(binding().id!)?.apis).toHaveLength(1);
+    expect(JSON.stringify(storedApi())).toBe(first);
   });
 
-  it('writes the app to the network captured when provisioning started', async () => {
+  it('writes the entry to the network captured when provisioning started', async () => {
     const network = jest.fn().mockReturnValueOnce('localnet').mockReturnValue('devnet');
     useHost({ endpointNetwork: network });
     writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
@@ -682,39 +631,20 @@ describe('the app entry of a binding', () => {
 
     expect(result.details).toMatchObject({ success: true, skipped: true });
     expect(network).toHaveBeenCalledTimes(1);
-    expect(apps()[0]?.id).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(storedApi()?.network).toBe('localnet');
   });
 
-  it('keeps the binding and fails the call when the app entry cannot be stored', async () => {
-    const store = {
-      loadContext: (): null => null,
-      upsertContextApp: () => {
-        throw new Error('The app entry contexts/localnet.json is not valid: endpoints is not a non-empty list.');
-      },
-      removeContextApp: () => {},
-    };
-    useHost({ endpointStore: () => appstashEndpointStore(store as never) });
-    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+  it('leaves no half binding when the endpoints cannot be derived from the backend host', async () => {
+    useHost({ backendConfig: () => ({ apiEndpoint: 'http://127.0.0.1:3000/graphql', modulesEndpoint: 'http://127.0.0.1:3000/modules' }) });
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    const before = memoryProjectStore().listProjects().length;
 
     const result = await provision('myapp');
 
-    expect(result.details).toMatchObject({ success: false, code: 'failed' });
-    expect(result.details.message).toContain('Bound myapp, but could not store its app context:');
-    expect(result.details.message).toContain('endpoints is not a non-empty list');
-    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
-  });
-
-  it('keeps the binding and fails the call when the chosen network context is not stored', async () => {
-    const memory = memoryEndpointStore();
-    useHost({ endpointStore: () => appstashEndpointStore(memory.store as never) });
-    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
-
-    const result = await provision('myapp');
-
-    expect(result.details).toMatchObject({ success: false, code: 'failed' });
-    expect(result.details.message).toContain('Bound myapp, but could not store its app context:');
-    expect(result.details.message).toContain('No context named "localnet" is stored');
-    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(result.details).toMatchObject({ success: false, code: 'binding-not-saved' });
+    expect(result.details.message).toContain('takes no per-database vhost');
+    expect(binding()).not.toHaveProperty('id');
+    expect(memoryProjectStore().listProjects()).toHaveLength(before);
   });
 });
 

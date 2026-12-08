@@ -144,7 +144,9 @@ describe('project context', () => {
         dir: path.join(root, 'context'),
         workTree: path.join(root, 'repo'),
         databaseId: DATABASE_ID,
-        databaseName: 'mydb'
+        databaseName: 'mydb',
+        userId: 'user-1',
+        apiEndpoint: backend.endpoint()
       });
       configureHost(createPiToolsHost({
         userId: 'user-1',
@@ -187,7 +189,6 @@ describe('pi tools host', () => {
     expect(piHost.deliverSecret).toBeUndefined();
     expect(piHost.projectStore?.().listProjects()).toEqual(expect.any(Array));
     expect(piHost.endpointNetwork?.()).toBe('pi');
-    expect(piHost.endpointStore).toEqual(expect.any(Function));
   });
 
   it('refuses to exist without a token', () => {

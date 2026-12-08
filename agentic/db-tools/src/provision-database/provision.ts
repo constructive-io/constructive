@@ -34,8 +34,8 @@ import {
   recordPendingTicket,
   updateProjectFile,
 } from '../project-file';
-import { databaseInUse, type HostProjectStore, upsertProjectLink } from '../project-store';
-import { appEntry, derivePlaneEndpoints } from '../run-codegen/endpoints';
+import { type HostProjectStore, upsertProjectApi } from '../project-store';
+import { derivePlaneEndpoints, projectApiEntry } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
 import { loadProvisionManifest } from './manifest';
 import { selectProvisionRequest } from './preset-match';
@@ -193,7 +193,7 @@ async function boundDatabase(cwd: string, store: HostProjectStore, network: stri
   if (linked.kind === 'failed') {
     return linked.failure.code === 'not-bound' ? { kind: 'ok', value: undefined } : linked;
   }
-  return { kind: 'ok', value: { name: '', id: linked.value.databaseId } };
+  return { kind: 'ok', value: { name: linked.value.api.name, id: linked.value.databaseId } };
 }
 
 type ProvisionAccess = { apiEndpoint: string; modulesEndpoint: string; credential: { ownerId: string; bearer: string }; email?: string; agent?: PlanAgent };
@@ -245,14 +245,6 @@ export async function provisionDatabaseReady(replace: boolean, cwd: string): Pro
   }
   const bound = await boundDatabase(cwd, storeRead.value, network);
   if (bound.kind === 'failed') return bound;
-  if (bound.value) {
-    try {
-      const app = host.endpointStore?.().getApp(network, { id: bound.value.id });
-      if (app?.app.name) bound.value.name = app.app.name;
-    } catch {
-      // The database id is enough for the plan; the endpoint entry is read again when the app context is written.
-    }
-  }
   const replaces = replace ? bound.value : undefined;
   return {
     kind: 'ok',
@@ -489,21 +481,18 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
   // gains the project id when the link was written before the folder write finished.
   const databaseName = probe.name || r.name;
   const ownerId = probe.ownerId ?? r.ownerId;
-  const saved = await saveBinding(r, bound);
+  const saved = await saveBinding(r, bound, undefined, databaseName);
   if (saved.outcome) {
     if (!saved.writeError) return saved.outcome;
     return refuse(
       'failed',
       {
-        message: `The database this project is bound to (ID ${bound}) was found on this backend, but its project id could not be written to ${PROJECT_FILE}: ${saved.writeError}. Its app context was not stored.`,
+        message: `The database this project is bound to (ID ${bound}) was found on this backend, but its project id could not be written to ${PROJECT_FILE}: ${saved.writeError}. Its endpoints were not stored.`,
         hint: 'Fix the project file or the link it is written through, then call again.',
       },
       { databaseId: bound, databaseName, ownerId, skipped: true },
     );
   }
-
-  const contextProblem = writeAppContextForBinding(r, databaseName, bound);
-  if (contextProblem) return appContextFailure(databaseName, bound, contextProblem, { skipped: true });
 
   const advice = r.host.toolReprovision === false ? '' : ' Replacing it with a new database is a separate change, only for an explicit clean rebuild.';
   return {
@@ -947,45 +936,33 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
   return { databaseId: done.databaseId, yours: true, ...(done.createdAt ? { createdAt: done.createdAt } : {}) };
 }
 
-/**
- * Store the app's endpoints in the active network context. The target map is derived locally from the control api
- * endpoint, with no request — the app is decoupled from the backend, and its build reads the entry from the store.
- * Returns why the entry could not be written, or null when it is in place.
- */
-function writeAppContextForBinding(r: Run, databaseName: string, databaseId: string): string | null {
-  try {
-    const store = r.host.endpointStore?.();
-    const network = r.endpointNetwork;
-    if (!store || !network) return 'This host has no shared store for app endpoints, so the app has nothing to build from.';
-    const targets = derivePlaneEndpoints(r.apiEndpoint, databaseName);
-    store.upsertApp(network, appEntry(databaseId, databaseName, r.ownerId, targets));
-    return null;
-  } catch (err) {
-    return thrownText(err);
-  }
-}
-
-// A bound database whose app context could not be stored fails the call; the binding stays, and binding again writes it.
-function appContextFailure(databaseName: string, databaseId: string, reason: string, extra?: Partial<Outcome>): Outcome {
-  return refuse(
-    'failed',
-    {
-      message: `Bound ${databaseName}, but could not store its app context: ${reason}. Call provision_database again.`,
-    },
-    { databaseId, ...extra },
-  );
-}
-
 // ---- binding ---------------------------------------------------------------
 
 
-async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket): Promise<{ outcome?: Outcome; projectId?: string; writeError?: string }> {
+async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket, databaseName = r.name): Promise<{ outcome?: Outcome; projectId?: string; writeError?: string }> {
   const network = r.endpointNetwork;
   if (!network) {
     return {
       outcome: refuse(
         'binding-not-saved',
         { message: `Database "${r.name}" (ID ${databaseId}) is ready, but no network context is chosen, so its link was not saved and ${PROJECT_FILE} was left unchanged.` },
+        { databaseId },
+      ),
+    };
+  }
+
+  // The endpoints are derived before anything is written, so a host that cannot carry per-database vhosts leaves no
+  // half binding behind. The entry carries them with the link, in the same write.
+  let api;
+  try {
+    api = projectApiEntry(network, databaseId, databaseName, derivePlaneEndpoints(r.apiEndpoint, databaseName));
+  } catch (err) {
+    return {
+      outcome: refuse(
+        'binding-not-saved',
+        {
+          message: `Database "${r.name}" (ID ${databaseId}) is ready, but its endpoints could not be derived, so its link was not saved and ${PROJECT_FILE} was left unchanged: ${thrownText(err)}`,
+        },
         { databaseId },
       ),
     };
@@ -1009,7 +986,7 @@ async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket): 
   }
 
   try {
-    upsertProjectLink(r.projectStore, projectId, { network, app: databaseId }, path.basename(r.cwd) || r.name);
+    upsertProjectApi(r.projectStore, projectId, api, { userId: r.ownerId, name: path.basename(r.cwd) || r.name });
     return { projectId };
   } catch (err) {
     // Keep the ticket recorded, so the next call resumes it and binds it.
@@ -1071,27 +1048,10 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
   if (bind.adopted && owner.status === 'suspended') {
     return refuse('db-suspended', { message: suspendedText(databaseId, owner) });
   }
+  // The entry replaces this project's database on the network in one write, endpoints included. A rebind leaves the
+  // old database alone on the platform: nothing is deleted, and nothing is counted.
   const saved = await saveBinding(r, databaseId, ticket);
   if (saved.outcome) return saved.outcome;
-
-  // The replaced database is no longer this project's app, so its entry leaves the network registry. A stale entry is
-  // harmless, so this never fails the binding.
-  if (bind.replaced) {
-    try {
-      const store = r.host.endpointStore?.();
-      const network = r.endpointNetwork;
-      if (store && network && !databaseInUse(r.projectStore, network, bind.replaced)) store.removeApp(network, bind.replaced);
-    } catch {
-      // the old database keeps its data; only its registry entry is best-effort
-    }
-  }
-
-  const contextProblem = writeAppContextForBinding(r, r.name, databaseId);
-  if (contextProblem) {
-    return appContextFailure(r.name, databaseId, contextProblem, {
-      ...(bind.replaced ? { replaced: bind.replaced } : {}),
-    });
-  }
 
   // Settle the concurrent prewarm so the scaffold + install are in place before
   // run_codegen runs. A failure here is non-fatal: run_codegen redoes the work.

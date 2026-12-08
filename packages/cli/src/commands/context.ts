@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { type AppEntry, type EndpointsCache, endpointsCacheFromApp } from '@agentic-kit/db-tools';
+import { type EndpointsCache, endpointsCacheFromApi, type ProjectApi } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   addBackend,
@@ -348,7 +348,7 @@ const within = (root: string, target: string): boolean => {
 
 interface ExportResolution {
   network: string;
-  database: { id: string; name: string; app: AppEntry };
+  database: { id: string; name: string; api: ProjectApi };
   appName: string;
   context: EndpointsCache;
   json: string;
@@ -381,11 +381,15 @@ async function resolveExport(network: string | undefined, ctx: CommandContext): 
   const database = await readBoundDatabase(ctx, chosen);
   let context: EndpointsCache;
   try {
-    context = endpointsCacheFromApp(database.app, chosen);
+    context = endpointsCacheFromApi(database.api, chosen);
   } catch (error) {
-    throw new CliError<CliCode>({ code: 'failed', message: (error as Error).message });
+    throw new CliError<CliCode>({
+      code: 'not-bound',
+      message: `The project entry for database ${database.id} has no usable endpoints on the "${chosen}" network: ${(error as Error).message}`,
+      hint: `Bind the directory again with "${CLI_NAME} db use ${database.id}", or re-provision it.`,
+    });
   }
-  return { network: chosen, database, appName: database.app.name, context, json: `${JSON.stringify(context, null, 2)}\n` };
+  return { network: chosen, database, appName: database.name, context, json: `${JSON.stringify(context, null, 2)}\n` };
 }
 
 function writeExportFile(inputOut: string, resolved: ExportResolution, ctx: CommandContext): ContextExportData & { text: string } {

@@ -1,5 +1,4 @@
-import { appEntry, derivePlaneEndpoints } from '@agentic-kit/db-tools';
-import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -83,7 +82,6 @@ const addContext = async () => {
   await run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]);
   await run(['context', 'use', 'dev']);
   writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'dev');
-  openStore(stash).upsertContextApp('dev', appEntry('d0000000-0000-4000-8000-000000000001', 'shop', undefined, derivePlaneEndpoints(at('api'), 'shop')));
 };
 
 describe('the app of this directory', () => {

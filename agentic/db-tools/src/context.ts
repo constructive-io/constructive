@@ -15,8 +15,8 @@ import {
 } from './host';
 import { readProjectBinding } from './project-binding';
 import { isDatabaseName, isEndpoint, isUuid } from './project-file';
-import { endpointMissingHint, readAppEndpoints } from './run-codegen/app-endpoints';
-import type { HostEndpointStore } from './run-codegen/endpoint-store';
+import type { ProjectApi } from './project-store';
+import { endpointMissingHint } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -158,9 +158,15 @@ export async function resolveProjectContext(
 ): Promise<ResolveResult> {
   let env: Record<ContextEnvKey, string | undefined>;
   let endpointNetwork: string | null | undefined;
+  let boundApi: ProjectApi | undefined;
   const host = getHost();
   if (typeof input === 'string') {
-    const store = host.projectStore?.();
+    let store;
+    try {
+      store = host.projectStore?.();
+    } catch (err) {
+      return unresolved('failed', { message: `Could not read the shared project store: ${err instanceof Error ? err.message : String(err)}` });
+    }
     endpointNetwork = host.endpointNetwork?.();
     if (!store || !endpointNetwork) {
       return unresolved('not-bound', {
@@ -173,6 +179,7 @@ export async function resolveProjectContext(
     if (binding.kind === 'failed') {
       return unresolved(binding.failure.code === 'missing-credentials' ? 'missing-credentials' : binding.failure.code === 'failed' ? 'failed' : 'not-bound', { ...binding.failure, calls: [NEW_DATABASE] });
     }
+    boundApi = binding.value.api;
     env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
   } else {
     env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
@@ -278,42 +285,23 @@ export async function resolveProjectContext(
   const databaseName = env.DATABASE_NAME || probe.name || '';
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
   let dataEndpoint = '';
-  if (typeof input === 'string') {
-    let endpointStore: HostEndpointStore | undefined;
-    try {
-      endpointStore = host.endpointStore?.();
-    } catch (err) {
+  if (boundApi) {
+    // The endpoints come straight out of the project entry: the apis entry of the selected network is the binding,
+    // and its cached endpoints are all a build or a data-plane call reads.
+    const target = boundApi.endpoints.find((endpoint) => endpoint.name === 'app')?.url ?? '';
+    if (target && !backendEndpointTarget(target, backend)) {
       return unresolved('failed', {
-        message: `Could not read the app context store: ${err instanceof Error ? err.message : String(err)}`,
+        message: `The project entry for database ${databaseId} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
+        hint: host.endpointMissingHint ?? endpointMissingHint,
       });
     }
-    if (!endpointStore || !endpointNetwork) {
-      // The control plane needs no data endpoint; the data plane cannot resolve one without the store.
-      if (options.plane === 'data') {
-        return unresolved('not-bound', {
-          message: endpointStore
-            ? 'No network context is chosen, so the app context of the bound database cannot be read.'
-            : 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
-          hint: host.endpointMissingHint ?? endpointMissingHint,
-        });
-      }
-    } else {
-      const endpoints = readAppEndpoints(endpointNetwork, endpointStore, { id: databaseId }, host.endpointMissingHint);
-      if (endpoints.kind === 'failed') {
-        if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
-      } else {
-        // The app endpoint receives app bearer tokens, so it must be an endpoint of this backend — a configured one or
-        // a derivable sibling host. A foreign host fails closed here, before any token use, whatever plane resolved.
-        const target = endpoints.value.context.targets.app?.endpoint ?? '';
-        if (target && !backendEndpointTarget(target, backend)) {
-          return unresolved('failed', {
-            message: `The app context ${endpoints.value.location} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
-            hint: host.endpointMissingHint ?? endpointMissingHint,
-          });
-        }
-        dataEndpoint = target;
-      }
+    if (!target && options.plane === 'data') {
+      return unresolved('not-bound', {
+        message: `The project entry for database ${databaseId} on the "${endpointNetwork}" network has no cached app endpoint.`,
+        hint: host.endpointMissingHint ?? endpointMissingHint,
+      });
     }
+    dataEndpoint = target;
   } else if (databaseName) {
     // An injected context has no project folder and no app entry. Its data
     // plane is the documented local derivation — the per-database vhost of the
@@ -581,10 +569,13 @@ async function resolveSchemaId(
 
   const appPublic = (result.data.schemas?.nodes ?? []).find((s) => s?.name === 'app_public');
   if (!appPublic?.id) {
+    const host = getHost();
     return {
       failure: {
         code: 'schema-unresolved',
-        message: `Database ${databaseId} has no app_public schema. The database may not be fully provisioned yet.`,
+        message: `Database ${databaseId} exists on the backend, but its app_public schema is gone, so it is a phantom: the row remains while nothing can be built or read from it.`,
+        hint: reprovisionAdvice(host),
+        ...replaceCall(host),
       },
     };
   }

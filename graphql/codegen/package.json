@@ -36,8 +36,8 @@
     "clean": "makage clean",
     "prepack": "npm run build",
     "copy:templates": "mkdir -p dist/core/codegen/templates && cp src/core/codegen/templates/*.ts dist/core/codegen/templates/",
-    "build": "makage build && npm run copy:templates && npm run compile:endpoint-registry && npm run write:exports",
-    "build:dev": "makage build --dev && npm run copy:templates && npm run compile:endpoint-registry && npm run write:exports",
+    "build": "makage build && npm run copy:templates && npm run write:exports",
+    "build:dev": "makage build --dev && npm run copy:templates && npm run write:exports",
     "dev": "ts-node ./src/index.ts",
     "lint": "eslint . --fix",
     "fmt": "oxfmt --write .",
@@ -51,7 +51,6 @@
     "example:sdk": "tsx examples/react-hooks-sdk-test.tsx",
     "example:orm": "tsx examples/orm-sdk-test.ts",
     "example:sdk:typecheck": "tsc --noEmit --jsx react --esModuleInterop --skipLibCheck --moduleResolution node examples/react-hooks-sdk-test.tsx",
-    "compile:endpoint-registry": "tsc -p tsconfig.endpoint-registry.json && tsc -p tsconfig.endpoint-registry.esm.json",
     "write:exports": "node scripts/write-exports.mjs"
   },
   "dependencies": {
@@ -109,10 +108,6 @@
     ".": {
       "types": "./index.d.ts",
       "default": "./index.js"
-    },
-    "./endpoint-registry": {
-      "types": "./core/codegen/templates/endpoint-registry.d.ts",
-      "default": "./core/codegen/templates/endpoint-registry.js"
     },
     "./*": "./*"
   }

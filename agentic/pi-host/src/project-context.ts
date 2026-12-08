@@ -15,17 +15,20 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { derivePlaneEndpoints, type ProjectApi,projectApiEntry } from '@agentic-kit/pi/host';
 
 type StoredProject = {
   id: string;
   name: string;
-  apis: { network: string; app: string }[];
+  createdAt: number;
+  scope: { userId: string; network: string };
+  apis: ProjectApi[];
   [key: string]: unknown;
 };
 
 /**
  * The ephemeral project store of this host process. A Job has no person-owned
- * appstash store, but the tools still resolve folder id → project link → database;
+ * appstash store, but the tools still resolve folder id → project entry → database;
  * these process-local entries keep that link outside the git clone and outside
  * the project file. Random project ids keep concurrent runs apart.
  */
@@ -50,6 +53,8 @@ export const piProjectStore = {
       ...entry,
       id,
       name: entry.name ?? existing?.name ?? id,
+      createdAt: entry.createdAt ?? existing?.createdAt ?? Date.now(),
+      scope: entry.scope ?? existing?.scope ?? { userId: 'pi', network: PI_PROJECT_NETWORK },
       apis: entry.apis ?? existing?.apis ?? []
     };
     projects.set(id, merged);
@@ -68,6 +73,10 @@ export interface ProjectContextRequest {
   databaseId: string;
   /** The database's name, which the record tools need. */
   databaseName?: string;
+  /** The account that owns the binding; absent keeps the ephemeral host's own label. */
+  userId?: string;
+  /** The control api endpoint of the Job's backend; without it the entry carries no endpoints. */
+  apiEndpoint?: string;
 }
 
 export class ProjectContextInsideWorkTreeError extends Error {
@@ -103,9 +112,23 @@ export async function materializeProjectContext(
   }
 
   const projectId = randomUUID();
+  const name = request.databaseName ?? projectId;
+  // The entry carries its endpoints like every other project entry. A Job that
+  // knows its backend derives them; without one, resolution reports the entry
+  // as unbound and asks for a re-provision.
+  let endpoints: ProjectApi['endpoints'] = [];
+  if (request.apiEndpoint && request.databaseName) {
+    try {
+      endpoints = projectApiEntry(PI_PROJECT_NETWORK, request.databaseId, name, derivePlaneEndpoints(request.apiEndpoint, request.databaseName)).endpoints;
+    } catch {
+      // A backend on an IP host cannot carry per-database vhosts; the control plane still works, and the data plane
+      // reports the entry as unbound until the host provisions under a named domain.
+    }
+  }
   piProjectStore.upsertProject(projectId, {
-    name: request.databaseName ?? projectId,
-    apis: [{ network: PI_PROJECT_NETWORK, app: request.databaseId }]
+    name,
+    scope: { userId: request.userId ?? 'pi', network: PI_PROJECT_NETWORK },
+    apis: [{ network: PI_PROJECT_NETWORK, app: request.databaseId, name, endpoints }]
   });
   await mkdir(path.join(request.dir, '.constructive'), { recursive: true, mode: 0o700 });
   await writeFile(path.join(request.dir, '.constructive', 'project.json'), `${JSON.stringify({ id: projectId }, null, 2)}\n`, { mode: 0o600 });

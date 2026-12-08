@@ -1,3 +1,5 @@
+import type { ProjectApi, ProjectApiEndpoint } from '../project-store';
+
 /** One endpoint of an app: what speaks at the URL, and tags a reader filters by. */
 export type EndpointTarget = { endpoint: string; kind: string; tags: string[] };
 
@@ -6,26 +8,8 @@ export type EndpointTargets = Record<EndpointTargetName, EndpointTarget>;
 
 export const ENDPOINT_TARGET_NAMES = ['app', 'auth', 'admin', 'storage'] as const;
 
-/** One endpoint of an app on a network, as the network context stores it. */
-export type AppEndpoint = {
-  name: string;
-  kind?: string;
-  url: string;
-  tags?: string[];
-  metadata?: Record<string, unknown>;
-};
-
-/**
- * An app (a database) on a network, listed inside that network's context. Keyed by the database id, with the database
- * name for display and lookup; it holds no credentials.
- */
-export type AppEntry = {
-  id: string;
-  name: string;
-  ownerId?: string;
-  endpoints: AppEndpoint[];
-  metadata?: Record<string, unknown>;
-};
+/** The step that restores an app entry a resolution needs, in words a failure can carry. */
+export const endpointMissingHint = 'Bind the directory to the database again.';
 
 /**
  * The endpoints of one app as plain data, in the shape of a stored CLI context (`name`, `endpoint`, `targets`). A build
@@ -57,7 +41,7 @@ export function contextNameError(name: string): string | null {
 /**
  * The target map of one database, derived locally from the control api endpoint: swap its first host label for the
  * per-database vhost of each plane (api.example.com becomes admin-<db>.example.com). No request is made: the app is
- * decoupled from the backend, and the app entry provisioning stores is all it reads. The data plane is `api-<db>`, not
+ * decoupled from the backend, and the entry provisioning stores is all it reads. The data plane is `api-<db>`, not
  * `app-<db>`. Throws when the api endpoint is not a URL.
  */
 export function derivePlaneEndpoints(apiEndpoint: string, databaseName: string): EndpointTargets {
@@ -69,7 +53,7 @@ export function derivePlaneEndpoints(apiEndpoint: string, databaseName: string):
     labels[0] = `${label}-${databaseName}`;
     url.hostname = labels.join('.');
     // A host that takes no vhost (an IP literal, for one) leaves the assignment unchanged: every plane would be
-    // the control endpoint, which is not a plane. Refuse it instead of writing an app context that sends app
+    // the control endpoint, which is not a plane. Refuse it instead of writing an entry that sends app
     // traffic to the platform API.
     if (url.hostname === control.hostname && labels[0] !== first) {
       throw new Error(
@@ -92,50 +76,45 @@ export function derivePlaneEndpoints(apiEndpoint: string, databaseName: string):
   };
 }
 
-/** The app entry of a database, from the plane targets derived for it. */
-export function appEntry(
-  id: string,
-  databaseName: string,
-  ownerId: string | undefined,
-  targets: EndpointTargets,
-): AppEntry {
-  return {
-    id,
-    name: databaseName,
-    ...(ownerId ? { ownerId } : {}),
-    endpoints: ENDPOINT_TARGET_NAMES.map((name) => ({
-      name,
-      kind: targets[name].kind,
-      url: targets[name].endpoint,
-      tags: targets[name].tags,
-    })),
-  };
+/** The embedded endpoints of a database, from the plane targets derived for it. */
+export function projectApiEndpoints(targets: EndpointTargets): ProjectApiEndpoint[] {
+  return ENDPOINT_TARGET_NAMES.map((name) => ({
+    name,
+    kind: targets[name].kind,
+    url: targets[name].endpoint,
+    tags: targets[name].tags,
+  }));
+}
+
+/** The apis entry of a database on a network, with its endpoints, as provisioning stores it. */
+export function projectApiEntry(network: string, app: string, name: string, targets: EndpointTargets): ProjectApi {
+  return { network, app, name, endpoints: projectApiEndpoints(targets) };
 }
 
 /** The app's endpoints as the target map an app builds from. */
-export function endpointContextFromApp(app: AppEntry, name: string): EndpointContext {
+export function endpointContextFromApi(api: ProjectApi, name = api.network): EndpointContext {
   const targets = {} as Record<string, EndpointTarget>;
-  for (const endpoint of app.endpoints) {
+  for (const endpoint of api.endpoints) {
     targets[endpoint.name] = {
       endpoint: endpoint.url,
       kind: endpoint.kind ?? 'graphql',
       tags: endpoint.tags ?? [],
     };
   }
-  const missing = ENDPOINT_TARGET_NAMES.filter((name) => !targets[name]?.endpoint);
+  const missing = ENDPOINT_TARGET_NAMES.filter((target) => !targets[target]?.endpoint);
   if (missing.length) {
-    throw new Error(`The app ${app.name} has no ${missing.join(', ')} endpoint.`);
+    throw new Error(`The database ${api.name} has no ${missing.join(', ')} endpoint.`);
   }
   return {
     name,
     endpoint: targets.app.endpoint,
     targets: targets as EndpointTargets,
-    metadata: { databaseName: app.name },
+    metadata: { databaseName: api.name },
   };
 }
 
 /** The app's endpoints as the cache file a build reads, naming the binding it was written for. */
-export function endpointsCacheFromApp(app: AppEntry, network: string): EndpointsCache {
-  const { metadata: _metadata, ...context } = endpointContextFromApp(app, network);
-  return { ...context, metadata: { databaseId: app.id, network } };
+export function endpointsCacheFromApi(api: ProjectApi, network = api.network): EndpointsCache {
+  const context = endpointContextFromApi(api, network);
+  return { name: context.name, endpoint: context.endpoint, targets: context.targets, metadata: { databaseId: api.app, network } };
 }

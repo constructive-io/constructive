@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
 import type { ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
-import type { HostProjectStore, StoredProject } from '../src/project-store';
-import type { HostEndpointStore } from '../src/run-codegen/endpoint-store';
-import { type AppEntry, appEntry, derivePlaneEndpoints } from '../src/run-codegen/endpoints';
+import type { HostProjectStore, ProjectApi, StoredProject } from '../src/project-store';
+import { derivePlaneEndpoints, projectApiEntry } from '../src/run-codegen/endpoints';
 
 /** A GraphQL answer, sent with HTTP 200 unless it gives another `status`. */
 export type GraphQLAnswer = { data?: unknown; errors?: unknown[]; status?: number };
@@ -60,8 +59,8 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
 
 /**
  * Close `backend` and start another for the rest of a test. `refresh` runs with the new backend so a fixture that
- * carries its port (the endpoints file) is written again: the replacement reuses the port when it can, but a listener
- * that took it would leave the fixture stale.
+ * carries its port (the project entry's endpoints) is written again: the replacement reuses the port when it can, but
+ * a listener that took it would leave the fixture stale.
  */
 export async function restartFakeBackend(
   backend: FakeBackend,
@@ -75,16 +74,26 @@ export async function restartFakeBackend(
 }
 
 export const DATABASE_ID = '019a1d47-5c2e-7a1b-8f00-112233445566';
+export const OWNER_ID = 'ME';
+export const NETWORK = 'localnet';
 
 const storedProjects = new Map<string, StoredProject>();
 
-/** An in-memory project store: the project links a host keeps in projects.json. The map is the backing state. */
+const emptyProject = (id: string): StoredProject => ({
+  id,
+  name: 'project',
+  createdAt: 0,
+  scope: { userId: OWNER_ID, network: NETWORK },
+  apis: [],
+});
+
+/** An in-memory project store: the entries a host keeps in projects.json. The map is the backing state. */
 export function memoryProjectStore(projects = storedProjects): HostProjectStore {
   return {
     listProjects: () => [...projects.values()],
     getProject: (id) => projects.get(id) ?? null,
     upsertProject: (id, entry) => {
-      const current = projects.get(id) ?? { id, name: 'project', apis: [] };
+      const current = projects.get(id) ?? emptyProject(id);
       const next = { ...current, ...entry, id } as StoredProject;
       projects.set(id, next);
       return next;
@@ -98,9 +107,27 @@ export function clearProjects(): void {
   storedProjects.clear();
 }
 
+/** The database entry provisioning stores, with its data plane on the fake backend. */
+export function storedApi(appEndpoint: string, databaseName = 'mydb', id = DATABASE_ID, network = NETWORK): ProjectApi {
+  const control = appEndpoint.replace(/^(https?:\/\/)[^.]+\./, '$1api.');
+  const targets = derivePlaneEndpoints(control, databaseName);
+  targets.app.endpoint = appEndpoint;
+  return projectApiEntry(network, id, databaseName, targets);
+}
+
+/** The project id of the folder binding, if any. */
+function projectIdOf(cwd: string): string | undefined {
+  try {
+    const file = JSON.parse(readFileSync(path.join(cwd, '.constructive', 'project.json'), 'utf8')) as { id?: unknown };
+    return typeof file.id === 'string' ? file.id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Write the project file of `cwd`. Test fixtures may still pass the pre-store shape: the helper translates it into
- * the folder id plus the shared-store link provisioning now writes, so each test keeps its arrange step small.
+ * the folder id plus the shared-store entry provisioning now writes, so each test keeps its arrange step small.
  */
 export function writeBinding(cwd: string, file: ProjectFile | Record<string, unknown>): void {
   const raw = file as Record<string, unknown>;
@@ -110,14 +137,50 @@ export function writeBinding(cwd: string, file: ProjectFile | Record<string, unk
   delete clean.backend;
   const projectId = typeof clean.id === 'string' ? clean.id : randomUUID();
   if (database?.id) {
-    memoryProjectStore().upsertProject(projectId, {
-      name: database.name ?? 'project',
-      apis: [{ network: 'localnet', app: database.id }],
+    const name = database.name ?? 'project';
+    const store = memoryProjectStore();
+    const existing = store.getProject(projectId);
+    // A link without endpoints, as a migration leaves an entry whose app was not found. A test that needs a data
+    // plane calls writeEndpointsFile once its backend is up.
+    const api: ProjectApi = { network: NETWORK, app: database.id, name, endpoints: [] };
+    store.upsertProject(projectId, {
+      name: existing?.name ?? name,
+      apis: [...(existing?.apis ?? []).filter((entry) => entry.network !== NETWORK), api],
+      scope: existing?.scope ?? { userId: OWNER_ID, network: NETWORK },
+      createdAt: existing?.createdAt ?? 0,
     });
     clean.id = projectId;
   }
   mkdirSync(path.join(cwd, '.constructive'), { recursive: true });
   writeFileSync(path.join(cwd, '.constructive', 'project.json'), JSON.stringify(clean));
+}
+
+/** Record the endpoints of the bound database, with its data plane on the fake backend. */
+export function writeEndpointsFile(cwd: string, appEndpoint: string, databaseName = 'mydb', databaseId = DATABASE_ID): void {
+  const projectId = projectIdOf(cwd);
+  if (!projectId) return;
+  const store = memoryProjectStore();
+  const existing = store.getProject(projectId);
+  const api = storedApi(appEndpoint, databaseName, databaseId);
+  store.upsertProject(projectId, {
+    name: existing?.name ?? databaseName,
+    apis: [...(existing?.apis ?? []).filter((entry) => entry.network !== NETWORK), api],
+    scope: existing?.scope ?? { userId: OWNER_ID, network: NETWORK },
+    createdAt: existing?.createdAt ?? 0,
+  });
+}
+
+/** Empty the endpoints of the bound project, for a test of a binding whose entry has none. */
+export function clearEndpoints(): void {
+  for (const [id, project] of storedProjects) storedProjects.set(id, { ...project, apis: [] });
+}
+
+/** The host members a test needs, reading the project entries this module records. */
+export function testEndpointHost(): Pick<ToolsHost, 'endpointNetwork' | 'projectStore'> {
+  return {
+    endpointNetwork: () => NETWORK,
+    projectStore: () => memoryProjectStore(),
+  };
 }
 
 /** The answers every bound project needs: the binding probe and the app_public schema. */
@@ -127,55 +190,4 @@ export function projectAnswer(query: string, ownerId: string): GraphQLAnswer | u
   }
   if (/schemas/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }] } } };
   return undefined;
-}
-
-/** The app entry provisioning stores, with its data plane on the fake backend. */
-export function storedApp(appEndpoint: string, databaseName = 'mydb', id = DATABASE_ID): AppEntry {
-  const control = appEndpoint.replace(/^(https?:\/\/)[^.]+\./, '$1api.');
-  const targets = derivePlaneEndpoints(control, databaseName);
-  targets.app.endpoint = appEndpoint;
-  return appEntry(id, databaseName, 'ME', targets);
-}
-
-/** An in-memory endpoint store: the apps a host keeps in its network context. The array is the backing state. */
-export function memoryEndpointStore(apps: AppEntry[], location = 'contexts/localnet.json'): HostEndpointStore {
-  return {
-    upsertApp: (_network, app) => {
-      const index = apps.findIndex((entry) => entry.id === app.id);
-      if (index === -1) apps.push(app);
-      else apps[index] = app;
-    },
-    removeApp: (_network, id) => {
-      const index = apps.findIndex((entry) => entry.id === id);
-      if (index !== -1) apps.splice(index, 1);
-    },
-    getApp: (_network, query) => {
-      const app = query.id !== undefined ? apps.find((entry) => entry.id === query.id) : apps.find((entry) => entry.name === query.name);
-      return app ? { app, location } : null;
-    },
-    listApps: () => [...apps],
-  };
-}
-
-// The app a test's project is bound to, as the shared store holds it. `writeEndpointsFile` replaces it, so a test
-// keeps its call shape while the endpoints come from the store and never from the project folder.
-const storedApps: AppEntry[] = [];
-
-/** Record the app entry of the bound database, with its data plane on the fake backend. */
-export function writeEndpointsFile(_cwd: string, appEndpoint: string, databaseName = 'mydb', databaseId = DATABASE_ID): void {
-  storedApps.splice(0, storedApps.length, storedApp(appEndpoint, databaseName, databaseId));
-}
-
-/** Empty the store, for a test of a binding whose app is not stored. */
-export function clearEndpoints(): void {
-  storedApps.length = 0;
-}
-
-/** The endpoint members a test host needs, reading the app `writeEndpointsFile` recorded. */
-export function testEndpointHost(): Pick<ToolsHost, 'endpointNetwork' | 'endpointStore' | 'projectStore'> {
-  return {
-    endpointNetwork: () => 'localnet',
-    endpointStore: () => memoryEndpointStore(storedApps),
-    projectStore: () => memoryProjectStore(),
-  };
 }

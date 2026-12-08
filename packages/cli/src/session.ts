@@ -5,6 +5,7 @@ import {
   type DatabaseProbe,
   type HttpGraphQLResponse,
   probeBoundDatabase,
+  probeDatabaseSchemas,
   projectBindingFromFile,
   type ProjectFile,
   readProjectFile
@@ -44,6 +45,7 @@ import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from './errors';
+import { migrateProjects } from './project-migration';
 
 export const CLI_NAME = 'constructive';
 
@@ -135,7 +137,11 @@ function invalidOverride(variable: string, problem: string, fix: string): CliErr
 /** The shared store under `CONSTRUCTIVE_STASH_DIR`, or the `invalid-override` error for an empty one. */
 export function openCliStore(env: NodeJS.ProcessEnv): ConfigStore {
   try {
-    return openStore(stashBaseDir(env));
+    const store = openStore(stashBaseDir(env));
+    // The first run folds the old keyed store into the array store with embedded endpoints, then strips the
+    // contexts' apps arrays. It is a no-op once the store is migrated.
+    migrateProjects(store);
+    return store;
   } catch (error) {
     if (env.CONSTRUCTIVE_STASH_DIR !== '') throw error;
     throw invalidOverride('CONSTRUCTIVE_STASH_DIR', (error as Error).message, 'Set CONSTRUCTIVE_STASH_DIR to a directory, or unset it.');
@@ -720,6 +726,8 @@ export const boundAgent = (cwd: string): Promise<BoundValue> => boundValue(cwd, 
 export type DatabaseState =
   | { status: 'unbound'; problem?: string }
   | { status: 'invalid'; problem: string }
+  /** The platform still lists the database, but its schemas are gone: nothing can be built or read from it. */
+  | { status: 'phantom'; databaseId: string; name?: string; ownerId?: string }
   | DatabaseProbe;
 
 /** The database `cwd` is bound to, probed on the backend. Call `bindTools` first. */
@@ -732,8 +740,19 @@ export async function databaseState(cwd: string, session: Session): Promise<Data
     return { status: 'unbound', problem: bound.problem };
   case 'invalid':
     return { status: 'invalid', problem: bound.problem };
-  case 'valid':
-    return probeBoundDatabase(bound.value);
+  case 'valid': {
+    const probe = await probeBoundDatabase(bound.value);
+    if (probe.status !== 'found') return probe;
+    const schema = await probeDatabaseSchemas(bound.value);
+    return schema.status === 'phantom'
+      ? {
+        status: 'phantom',
+        databaseId: probe.databaseId,
+        ...(probe.name ? { name: probe.name } : {}),
+        ...(probe.ownerId ? { ownerId: probe.ownerId } : {})
+      }
+      : probe;
+  }
   }
 }
 
@@ -808,7 +827,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'db-suspended': steps(DB_STATUS),
   'database-unavailable': steps(DB_STATUS),
   'app-missing': generateWithoutApp,
-  'schema-unresolved': steps(DB_STATUS),
+  'schema-unresolved': steps(DB_RECREATE, DB_STATUS),
   'binding-live': steps(DB_STATUS),
   'binding-changed': steps(DB_STATUS),
   'binding-not-saved': steps(DB_STATUS),
@@ -839,6 +858,8 @@ export function databaseNext(state: DatabaseState, session: Session): NextStep[]
     return [];
   case 'found':
     return [SCHEMA_SHOW(session.next)];
+  case 'phantom':
+    return [DB_RECREATE(session.next)];
   case 'missing':
     return [DB_RECREATE(session.next)];
   case 'suspended':
@@ -870,6 +891,8 @@ export function databaseText(state: DatabaseState): string {
     return state.problem;
   case 'found':
     return `${databaseLabel(state.name, state.databaseId)}, live`;
+  case 'phantom':
+    return `${databaseLabel(state.name, state.databaseId)}, a phantom: its row exists but its schemas are gone, so nothing can be built or read from it`;
   case 'suspended':
     return `${databaseLabel(state.name, state.databaseId)}, suspended since ${dayOf(state.suspendedAt)}${state.suspendedReason ? ` (${state.suspendedReason})` : ''}. Its data is kept.`;
   case 'missing':

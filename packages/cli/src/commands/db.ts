@@ -1,7 +1,6 @@
 import { type ChangeCommand, CliError, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails, readProjectFile, removeProjectLink } from '@agentic-kit/db-tools';
+import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
-import { currentContextName } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
@@ -26,7 +25,6 @@ import {
   readPassword,
   type Session
 } from '../session';
-import { endpointStoreFor } from './endpoint-store';
 
 export interface DatabaseRow {
   id: string;
@@ -236,7 +234,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
   name: 'db delete',
   summary: 'Delete a database and everything in it',
   description:
-    'Deletes the database the name or ID gives (default: the one this directory is bound to), with its tables, rows and files, and removes this directory\'s binding when it named that database. ' +
+    'Deletes the database the name or ID gives (default: the one this directory is bound to), with its tables, rows and files. This is a platform operation only: the shared project store is not changed, so a project that used the database keeps its cached endpoints, and resolution names the phantom. ' +
     `${STEP_UP_WORDS} The password comes from a prompt or --password-stdin; the code from a prompt, or from a second run with --code-stdin. The account must have email codes on.`,
   effect: 'destructive',
   input: DbDeleteInput,
@@ -258,7 +256,6 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
         title: `Delete database ${target.name || target.id}`,
         message: [
           `- database  ${databaseLabel(target.name, target.id)}, with its tables, rows and files`,
-          ...(target.bound ? [`- binding   this directory stops using it (${PROJECT_FILE})`] : []),
           '! This cannot be undone.',
           `! ${STEP_UP_WORDS}`
         ].join('\n'),
@@ -308,22 +305,11 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
       response = await remove();
     }
     if (response.errors.length > 0) throw backendError(response, `Deleting ${label}`, session);
-    // The database is gone, so its app entry goes from the chosen network. A stale entry is harmless.
-    const network = session.context ?? currentContextName(session.store);
-    if (network) {
-      try {
-        endpointStoreFor(session.store).removeApp(network, target.id);
-      } catch {
-        // the deletion succeeded; only the registry entry is best-effort
-      }
-    }
-    if (target.bound && network) {
-      const project = await readProjectFile(ctx.cwd);
-      if (project.kind === 'ok' && project.value?.id) removeProjectLink(session.store, project.value.id, network);
-    }
+    // A platform operation only: the shared store is not scanned and nothing is cleaned up. A project that used the
+    // database keeps its cached endpoints, and resolution reports the phantom with a re-provision step.
     return {
-      data: { deleted: { id: target.id, name: target.name }, unbound: target.bound },
-      text: `Deleted ${label}.${target.bound ? ' This directory is no longer bound to a database.' : ''}`,
+      data: { deleted: { id: target.id, name: target.name } },
+      text: `Deleted ${label}.`,
       next: [ctx.next(['db', 'create', { placeholder: 'database_name' }], 'Create a database for this directory'), ctx.next(['db', 'list'], 'See the databases left')]
     };
   }

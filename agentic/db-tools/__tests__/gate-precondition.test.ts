@@ -45,6 +45,7 @@ describe('a gated call never runs unasked', () => {
     // create_api_key acts on the data plane, where another account's live
     // database serves as it does in the Preview, so its check passes: the gate asks.
     backend = await startFakeBackend(({ query }) => projectAnswer(query, 'OTHER-ACCOUNT') ?? { data: {} });
+    bind();
     writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     const delivered: string[] = [];
     configureHost({
@@ -56,7 +57,6 @@ describe('a gated call never runs unasked', () => {
         delivered.push(delivery.envVar);
       },
     });
-    bind();
 
     const tool = constructiveDbTools.find((candidate) => candidate.name === 'create_api_key');
     const input = { key_name: 'deploy bot' };
@@ -123,6 +123,7 @@ describe('the plan names what the call acts on', () => {
 
   beforeEach(async () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
+    bind();
     writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
       ...testEndpointHost(),
@@ -130,7 +131,6 @@ describe('the plan names what the call acts on', () => {
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
       previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1', email: 'sam@app.test' }),
     });
-    bind();
   });
 
   it.each<[string, Record<string, unknown>, () => PlanTarget]>([

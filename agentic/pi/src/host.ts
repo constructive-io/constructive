@@ -6,8 +6,6 @@
  */
 export {
   type ActiveDataToken,
-  type AppEntry,
-  appEntry,
   configureHost,
   type DataAuthBroker,
   DEFAULT_DATA_TOKEN_SKEW_MS,
@@ -15,9 +13,10 @@ export {
   getHost,
   type HostAccount,
   type HostBackendConfig,
-  type HostEndpointStore,
   type HostProvisionOverlay,
   type PreviewToken,
+  type ProjectApi,
+  projectApiEntry,
   type SecretDelivery,
   type StepUpRequest,
   type ToolsHost,

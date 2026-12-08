@@ -1,12 +1,14 @@
 import type { Result } from './failure';
 import { isUuid, PROJECT_FILE, type ProjectFile, readProjectFile } from './project-file';
-import type { HostProjectStore, StoredProject } from './project-store';
+import type { HostProjectStore, ProjectApi, StoredProject } from './project-store';
 
 export type ProjectBindingRead = {
   projectId: string;
   project: StoredProject;
   network: string;
   databaseId: string;
+  /** The database entry of the selected network, with the endpoints it embeds. */
+  api: ProjectApi;
 };
 
 const failed = (message: string, hint?: string): Result<ProjectBindingRead> => ({
@@ -52,7 +54,7 @@ export function projectBindingFromFile(file: ProjectFile | null, network: string
       },
     };
   }
-  return { kind: 'ok', value: { projectId, project, network, databaseId: api.app } };
+  return { kind: 'ok', value: { projectId, project, network, databaseId: api.app, api } };
 }
 
 /** Resolve the project folder of `cwd` to its database on exactly one network. */

@@ -1,4 +1,4 @@
-import { appEntry, derivePlaneEndpoints } from '@agentic-kit/db-tools';
+import { derivePlaneEndpoints, projectApiEntry } from '@agentic-kit/db-tools';
 import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -94,9 +94,22 @@ function writeNetwork(name = 'localnet', endpoint = API) {
 }
 
 function writeApp(store: ReturnType<typeof openStore>, network = 'localnet', databaseName = 'shop', id = DATABASE_ID) {
-  const app = appEntry(id, databaseName, 'u1', derivePlaneEndpoints(API, databaseName));
-  store.upsertContextApp(network, app);
-  return app;
+  const projectId = readBinding(project)?.id as string;
+  const existing = store.getProject(projectId);
+  const api = projectApiEntry(network, id, databaseName, derivePlaneEndpoints(API, databaseName));
+  store.upsertProject(projectId, {
+    name: existing?.name ?? databaseName,
+    apis: [...(existing?.apis ?? []).filter((entry) => entry.network !== network), api],
+    scope: existing?.scope ?? { userId: 'u1', network },
+    createdAt: existing?.createdAt ?? Date.now()
+  });
+  return api;
+}
+
+/** Empty the project entry's apis, as a migration leaves an entry whose app was not found. */
+function clearApis(store: ReturnType<typeof openStore>) {
+  const projectId = readBinding(project)?.id as string;
+  store.upsertProject(projectId, { apis: [] });
 }
 
 const outPath = () => path.join(project, 'packages', 'app', 'node_modules', '.cache', 'constructive', 'endpoints.json');
@@ -135,8 +148,6 @@ describe('context export', () => {
     writeApp(store, 'devnet');
     store.setCurrentContext('localnet');
     writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
-    const projectId = readBinding(project)?.id;
-    store.upsertProject(projectId!, { apis: [{ network: 'devnet', app: DATABASE_ID }] });
 
     const result = await run(['context', 'export', '--network', 'devnet']);
 
@@ -158,14 +169,14 @@ describe('context export', () => {
     expect(result.json.data).toMatchObject({ network: 'devnet', database: 'shop', context: { name: 'devnet' } });
   });
 
-  it('does not export another database of the same name', async () => {
+  it('exports the database the project entry names, and no other', async () => {
     const store = writeNetwork();
     writeApp(store, 'localnet', 'shop', 'd0000000-0000-4000-8000-000000000002');
 
     const result = await run(['context', 'export']);
 
-    expect(result.code).toBe(1);
-    expect(result.json.error.message).toBe('No app is stored for database d0000000-0000-4000-8000-000000000001 in the localnet network context.');
+    expect(result.code).toBe(0);
+    expect(result.json.data.context.metadata).toEqual({ databaseId: 'd0000000-0000-4000-8000-000000000002', network: 'localnet' });
   });
 
   it('writes the file with context export --out, the documented interface', async () => {
@@ -231,7 +242,7 @@ describe('context export', () => {
     expect(result.code).toBe(0);
     expect(result.json.data.network).toBe('devnet');
     expect(result.json.data.endpoints).toEqual([
-      { name: 'app', endpoint: 'http://api-shop.localhost:3000/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] }
+      { name: 'app', endpoint: 'https://api-shop.launchql.dev/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] }
     ]);
   });
 
@@ -268,14 +279,15 @@ describe('context export', () => {
     expect(result.json.error.message).toBe('No network context named missing is stored.');
   });
 
-  it('says no app is stored for a bound database with none', async () => {
-    writeNetwork();
+  it('says the project entry has no database for the network', async () => {
+    const store = writeNetwork();
+    clearApis(store);
 
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(1);
-    expect(result.json.error.message).toBe('No app is stored for database d0000000-0000-4000-8000-000000000001 in the localnet network context.');
-    expect(result.json.error.hint).toBe('Bind the directory again with "constructive db use d0000000-0000-4000-8000-000000000001".');
+    expect(result.json.error.message).toContain('has no database for the "localnet" network');
+    expect(result.json.error.hint).toBe('Bind the directory again on this network (the person approves it).');
   });
 
   it('uses the shared not-bound error when the directory names no database', async () => {
@@ -303,17 +315,21 @@ describe('context export', () => {
     fs.rmSync(outside, { recursive: true, force: true });
   });
 
-  it('fails with the context path when the stored app entry is invalid', async () => {
-    writeNetwork();
-    const file = path.join(stash, '.constructive', 'config', 'contexts', 'localnet.json');
-    const context = JSON.parse(fs.readFileSync(file, 'utf8'));
-    context.apps = [{ id: DATABASE_ID, name: 'shop' }];
-    fs.writeFileSync(file, JSON.stringify(context));
+  it('fails not-bound when the project entry has no usable endpoints, and offers a re-provision', async () => {
+    const store = writeNetwork();
+    const projectId = readBinding(project)?.id as string;
+    const existing = store.getProject(projectId)!;
+    store.upsertProject(projectId, {
+      apis: [{ network: 'localnet', app: DATABASE_ID, name: 'shop', endpoints: [] }],
+      scope: existing.scope,
+      createdAt: existing.createdAt
+    });
 
     const result = await run(['context', 'export']);
 
     expect(result.code).toBe(1);
-    expect(result.json.error.message).toContain(`The app entry in ${file} is not valid:`);
-    expect(result.json.error.message).toContain('endpoints is not a non-empty list');
+    expect(result.json.error.code).toBe('not-bound');
+    expect(result.json.error.message).toContain('has no usable endpoints on the "localnet" network');
+    expect(result.json.error.hint).toContain('re-provision');
   });
 });

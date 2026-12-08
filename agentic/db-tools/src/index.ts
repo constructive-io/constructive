@@ -89,8 +89,10 @@ export {
 } from './context';
 export {
   type DatabaseProbe,
+  type DatabaseSchemaProbe,
   probeBoundDatabase,
   probeDatabase,
+  probeDatabaseSchemas,
   type UnreachableCause,
 } from './db-probe';
 export { failureFromErrors,type FailureMeaning } from './failure';
@@ -132,11 +134,14 @@ export {
   updateProjectFile,
 } from './project-file';
 export {
+  branchDatabaseName,
   type HostProjectStore,
-  type ProjectApiLink,
-  removeProjectLink,
+  type ProjectApi,
+  type ProjectApiEndpoint,
+  type ProjectEntryInput,
+  type ProjectScope,
   type StoredProject,
-  upsertProjectLink,
+  upsertProjectApi,
 } from './project-store';
 export {
   loadProvisionManifest,
@@ -164,28 +169,18 @@ export {
 } from './provision-database/resolve';
 export { type RecordsDetails } from './records/rows';
 export {
-  type EndpointRegistryRead,
-  readAppEndpoints,
-} from './run-codegen/app-endpoints';
-export {
-  type AppstashContextStore,
-  appstashEndpointStore,
-  type HostEndpointStore,
-  InvalidAppContextError,
-} from './run-codegen/endpoint-store';
-export {
-  type AppEndpoint,
-  type AppEntry,
-  appEntry,
   contextNameError,
   derivePlaneEndpoints,
   type EndpointContext,
-  endpointContextFromApp,
+  endpointContextFromApi,
+  endpointMissingHint,
   type EndpointsCache,
-  endpointsCacheFromApp,
+  endpointsCacheFromApi,
   type EndpointTarget,
   type EndpointTargetName,
   type EndpointTargets,
+  projectApiEndpoints,
+  projectApiEntry,
 } from './run-codegen/endpoints';
 export {
   accessOf,

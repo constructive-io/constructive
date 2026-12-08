@@ -1,5 +1,7 @@
+import { api } from '@constructive-io/sdk';
+
 import { failureText } from './failure';
-import { answerText, classifyBackendErrors, type GraphQLError, postGraphQL, retryAfterOf } from './graphql-http';
+import { answerText, classifyBackendErrors, type GraphQLError, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
 import { getHost, noBackendReason, readAccount, readBackendConfig } from './host';
 
 
@@ -121,6 +123,36 @@ function unreachable(databaseId: string, errors: GraphQLError[], signInHint?: st
     };
   default:
     return { status: 'unreachable', databaseId, cause: 'error', detail };
+  }
+}
+
+/**
+ * Whether a database the platform still lists still has its schemas. A row whose app_public schema is gone is a
+ * phantom: the database cannot be built or read, and the fix is to provision a new one. The check is best-effort: an
+ * answer it cannot get leaves the database's liveness to the probe.
+ */
+export type DatabaseSchemaProbe = { status: 'present' } | { status: 'phantom' } | { status: 'unknown'; detail: string };
+
+export async function probeDatabaseSchemas(databaseId: string): Promise<DatabaseSchemaProbe> {
+  const host = getHost();
+  const backendRead = readBackendConfig(host);
+  if (backendRead.kind === 'failed') return { status: 'unknown', detail: failureText(backendRead.failure) };
+  const accountRead = await readAccount(host, backendRead.value);
+  if (accountRead.kind === 'failed') return { status: 'unknown', detail: failureText(accountRead.failure) };
+  const account = accountRead.value;
+  const bearer = account?.apiKey ?? account?.accessToken;
+  const endpoint = backendRead.value?.apiEndpoint;
+  if (!bearer || !endpoint) return { status: 'unknown', detail: noBackendReason(host.signInHint) };
+  try {
+    const client = api.createClient({ endpoint, headers: { Authorization: `Bearer ${bearer}` } });
+    const result = await client.schema
+      .findMany({ select: { id: true, name: true }, where: { databaseId: { equalTo: databaseId } } })
+      .execute();
+    if (!result.ok) return { status: 'unknown', detail: answerText(result.errors ?? []) };
+    const names = (result.data.schemas?.nodes ?? []).map((node) => node.name);
+    return names.includes('app_public') ? { status: 'present' } : { status: 'phantom' };
+  } catch (err) {
+    return { status: 'unknown', detail: thrownText(err) };
   }
 }
 

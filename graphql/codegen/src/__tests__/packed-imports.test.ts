@@ -39,7 +39,6 @@ describe('the packed layout', () => {
 
   it.each([
     ['the root', '@constructive-io/graphql-codegen', 'index.js'],
-    ['the endpoint registry reader', '@constructive-io/graphql-codegen/endpoint-registry', 'endpoint-registry.js'],
     ['an extensionless deep directory import', '@constructive-io/graphql-codegen/core/codegen/orm', 'orm/index.js'],
     ['an extensionless deep file import', '@constructive-io/graphql-codegen/core/codegen/orm/client-generator', 'client-generator.js'],
     ['a deep import with its extension', '@constructive-io/graphql-codegen/core/codegen/orm/index.js', 'orm/index.js'],

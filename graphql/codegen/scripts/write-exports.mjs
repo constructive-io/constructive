@@ -36,10 +36,6 @@ const file = path.join(dist, 'package.json');
 const pkg = JSON.parse(readFileSync(file, 'utf8'));
 pkg.exports = {
   '.': { types: './index.d.ts', default: './index.js' },
-  './endpoint-registry': {
-    types: './core/codegen/templates/endpoint-registry.d.ts',
-    default: './core/codegen/templates/endpoint-registry.js',
-  },
   ...Object.fromEntries(Object.entries(entries).sort()),
   './*': './*',
 };
