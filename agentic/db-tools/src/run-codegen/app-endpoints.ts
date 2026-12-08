@@ -19,16 +19,18 @@ type EndpointQuery = { id: string } | { name: string } | { nameOrId: string };
 
 type ProjectEndpointReadOptions = {
   binding?: { id: string };
+  /** Host-supplied recovery wording for a missing app entry. */
+  hint?: string;
 };
 
-export const endpointMissingHint = 'Call provision_database to bind the database again.';
+export const endpointMissingHint = 'Bind the directory to the database again.';
 
-const missing = (message: string) => ({
+const missing = (message: string, hint: string) => ({
   kind: 'failed' as const,
-  failure: { code: 'not-bound' as const, message, hint: endpointMissingHint },
+  failure: { code: 'not-bound' as const, message, hint },
 });
 
-function readEndpointQuery(network: string, store: HostEndpointStore, query: EndpointQuery): Result<EndpointRegistryRead> {
+function readEndpointQuery(network: string, store: HostEndpointStore, query: EndpointQuery, hint = endpointMissingHint): Result<EndpointRegistryRead> {
   try {
     const stored =
       'nameOrId' in query
@@ -41,6 +43,7 @@ function readEndpointQuery(network: string, store: HostEndpointStore, query: End
           : 'nameOrId' in query
             ? `No app named ${query.nameOrId} is stored in the ${network} network context.`
             : `No app is stored for ${query.id} in the ${network} network context.`,
+        hint,
       );
     }
     const context = endpointContextFromApp(stored.app, network);
@@ -52,7 +55,7 @@ function readEndpointQuery(network: string, store: HostEndpointStore, query: End
       failure: {
         code: 'failed',
         message: err instanceof Error ? err.message : String(err),
-        hint: endpointMissingHint,
+        hint,
       },
     };
   }
@@ -66,6 +69,7 @@ export function readAppEndpoints(
   network: string,
   store: HostEndpointStore,
   query: EndpointQuery,
+  hint?: string,
 ): Result<EndpointRegistryRead>;
 export function readAppEndpoints(
   cwd: string,
@@ -77,9 +81,10 @@ export function readAppEndpoints(
   first: string,
   second: string | HostEndpointStore,
   third: HostEndpointStore | EndpointQuery,
-  options: ProjectEndpointReadOptions = {},
+  optionsOrHint: ProjectEndpointReadOptions | string = {},
 ): Result<EndpointRegistryRead> | Promise<Result<EndpointRegistryRead>> {
-  if (typeof second !== 'string') return readEndpointQuery(first, second, third as EndpointQuery);
-  if (!options.binding?.id) return Promise.resolve(missing('This directory is not bound to a database.'));
-  return Promise.resolve(readEndpointQuery(second, third as HostEndpointStore, { id: options.binding.id }));
+  const options = typeof optionsOrHint === 'string' ? { hint: optionsOrHint } : optionsOrHint;
+  if (typeof second !== 'string') return readEndpointQuery(first, second, third as EndpointQuery, options.hint);
+  if (!options.binding?.id) return Promise.resolve(missing('This directory is not bound to a database.', options.hint ?? endpointMissingHint));
+  return Promise.resolve(readEndpointQuery(second, third as HostEndpointStore, { id: options.binding.id }, options.hint));
 }

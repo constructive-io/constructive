@@ -142,6 +142,8 @@ export interface ToolsHost {
   previewToken?(database: { databaseId: string; databaseName: string }): Promise<PreviewToken | null>;
   /** Host-specific instruction for signing in to the app, in place of the desktop wording, when a record tool finds no one. */
   appSignInHint?: string;
+  /** Host-specific instruction for restoring a missing app endpoint binding, in the host's own commands or tools. */
+  endpointMissingHint?: string;
   /** Treat tokens expiring within this window as already expired. Default 30s. */
   dataTokenSkewMs?: number;
   /**

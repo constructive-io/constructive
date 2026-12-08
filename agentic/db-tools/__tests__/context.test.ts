@@ -43,9 +43,10 @@ function useApp(
   appEndpoint = 'http://api-myapp.localhost:3000/graphql',
   databaseName = 'myapp',
   id = DATABASE,
+  extra: Partial<ToolsHost> = {},
 ) {
   const entry = storedApp(appEndpoint, databaseName, id);
-  configureHost(host({ endpointStore: () => memoryEndpointStore([entry]) }));
+  configureHost(host({ endpointStore: () => memoryEndpointStore([entry]), ...extra }));
   return entry;
 }
 
@@ -243,7 +244,7 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context).toBeNull();
     expect(resolved.failure).toMatchObject({
       code: 'not-bound',
-      hint: 'Call provision_database to bind the database again.',
+      hint: 'Bind the directory to the database again.',
     });
     expect(resolved.reason).toContain('No app is stored for d0000000-0000-4000-8000-000000000001');
   });
@@ -257,7 +258,7 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.code).toBe('not-bound');
     expect(resolved.failure).toMatchObject({
       code: 'not-bound',
-      hint: 'Call provision_database to bind the database again.',
+      hint: 'Bind the directory to the database again.',
     });
   });
 
@@ -298,7 +299,7 @@ describe('resolveProjectContext sources', () => {
     ['a different port than the backend', 'http://api-myapp.localhost:9999/graphql'],
   ])('refuses the stored app target with %s, before any token use', async (_label, target) => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
-    useApp(target);
+    useApp(target, 'myapp', DATABASE, { endpointMissingHint: 'Use the host recovery command.' });
     mockProbe.mockClear();
 
     const resolved = await resolveProjectContext(dir, { plane: 'data' });
@@ -306,7 +307,7 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context).toBeNull();
     expect(resolved.failure?.message).toContain('is not an endpoint of this backend');
     expect(resolved.failure?.message).toContain('Nothing was sent to it');
-    expect(resolved.failure?.hint).toBe('Call provision_database to bind the database again.');
+    expect(resolved.failure?.hint).toBe('Use the host recovery command.');
     // The control plane never leaves the host backend, and nothing resolves the data plane.
     for (const call of mockProbe.mock.calls) {
       expect(JSON.stringify(call)).not.toContain(target);

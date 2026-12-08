@@ -168,6 +168,20 @@ describe('context export', () => {
     expect(result.json.error.message).toBe('No app is stored for database d0000000-0000-4000-8000-000000000001 in the localnet network context.');
   });
 
+  it('writes the file with context export --out, the documented interface', async () => {
+    writeApp(writeNetwork());
+
+    const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data.out).toBe('packages/app/node_modules/.cache/constructive/endpoints.json');
+    expect(JSON.parse(fs.readFileSync(outPath(), 'utf8'))).toMatchObject({
+      name: 'localnet',
+      endpoint: 'http://api-shop.localhost:3000/graphql',
+      metadata: { databaseId: DATABASE_ID, network: 'localnet' }
+    });
+  });
+
   it('writes the file and reports the path it wrote', async () => {
     writeApp(writeNetwork());
 

@@ -15,7 +15,7 @@ import {
 } from './host';
 import { readProjectBinding } from './project-binding';
 import { isDatabaseName, isEndpoint, isUuid } from './project-file';
-import { readAppEndpoints } from './run-codegen/app-endpoints';
+import { endpointMissingHint, readAppEndpoints } from './run-codegen/app-endpoints';
 import type { HostEndpointStore } from './run-codegen/endpoint-store';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
@@ -294,11 +294,11 @@ export async function resolveProjectContext(
           message: endpointStore
             ? 'No network context is chosen, so the app context of the bound database cannot be read.'
             : 'This host has no shared store for app endpoints, so the app context of the bound database cannot be read.',
-          hint: 'Call provision_database to bind the database again.',
+          hint: host.endpointMissingHint ?? endpointMissingHint,
         });
       }
     } else {
-      const endpoints = readAppEndpoints(endpointNetwork, endpointStore, { id: databaseId });
+      const endpoints = readAppEndpoints(endpointNetwork, endpointStore, { id: databaseId }, host.endpointMissingHint);
       if (endpoints.kind === 'failed') {
         if (options.plane === 'data') return unresolved(endpoints.failure.code === 'not-bound' ? 'not-bound' : 'failed', endpoints.failure);
       } else {
@@ -308,7 +308,7 @@ export async function resolveProjectContext(
         if (target && !backendEndpointTarget(target, backend)) {
           return unresolved('failed', {
             message: `The app context ${endpoints.value.location} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
-            hint: 'Call provision_database to bind the database again.',
+            hint: host.endpointMissingHint ?? endpointMissingHint,
           });
         }
         dataEndpoint = target;

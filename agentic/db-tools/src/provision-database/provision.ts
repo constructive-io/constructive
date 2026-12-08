@@ -7,7 +7,7 @@
 //  - a recorded ticket that reads back empty, or a call that lost its ticket,
 //    finds an in-flight provision of the same name before anything new is
 //    requested, and a completed one is only reported (binding it is `adopt`);
-//  - the host saves the binding before the project file is written.
+//  - the host writes the project file before the shared store link, so a failed folder write leaves no orphan project entry.
 
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -34,7 +34,7 @@ import {
   recordPendingTicket,
   updateProjectFile,
 } from '../project-file';
-import { type HostProjectStore,upsertProjectLink } from '../project-store';
+import { databaseInUse, type HostProjectStore, upsertProjectLink } from '../project-store';
 import { appEntry, derivePlaneEndpoints } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
 import { loadProvisionManifest } from './manifest';
@@ -490,20 +490,18 @@ async function keepBinding(r: Run, file: ProjectFile, bound: string, adopt?: str
   const databaseName = probe.name || r.name;
   const ownerId = probe.ownerId ?? r.ownerId;
   const saved = await saveBinding(r, bound);
-  if (saved.outcome) return saved.outcome;
-
-  try {
-    await updateProjectFile(r.cwd, (current) => bindProject(current, { projectId: saved.projectId ?? projectIdForBinding(current) }));
-  } catch (err) {
+  if (saved.outcome) {
+    if (!saved.writeError) return saved.outcome;
     return refuse(
       'failed',
       {
-        message: `The database this project is bound to (ID ${bound}) was found on this backend, but its project id could not be written to ${PROJECT_FILE}: ${thrownText(err)}. Its app context was not stored.`,
+        message: `The database this project is bound to (ID ${bound}) was found on this backend, but its project id could not be written to ${PROJECT_FILE}: ${saved.writeError}. Its app context was not stored.`,
         hint: 'Fix the project file or the link it is written through, then call again.',
       },
       { databaseId: bound, databaseName, ownerId, skipped: true },
     );
   }
+
   const contextProblem = writeAppContextForBinding(r, databaseName, bound);
   if (contextProblem) return appContextFailure(databaseName, bound, contextProblem, { skipped: true });
 
@@ -981,7 +979,7 @@ function appContextFailure(databaseName: string, databaseId: string, reason: str
 // ---- binding ---------------------------------------------------------------
 
 
-async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket): Promise<{ outcome?: Outcome; projectId?: string }> {
+async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket): Promise<{ outcome?: Outcome; projectId?: string; writeError?: string }> {
   const network = r.endpointNetwork;
   if (!network) {
     return {
@@ -992,10 +990,25 @@ async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket): 
       ),
     };
   }
+
+  let projectId = '';
   try {
-    const current = await readProjectFile(r.cwd);
-    if (current.kind === 'failed') throw new Error(current.failure.message);
-    const projectId = projectIdForBinding(current.value ?? {});
+    await updateProjectFile(r.cwd, (current) => {
+      projectId = projectIdForBinding(current);
+      return bindProject(current, { projectId });
+    });
+  } catch (err) {
+    return {
+      outcome: refuse(
+        'binding-write-failed',
+        { message: `Database "${r.name}" (ID ${databaseId}) is ready, but writing ${PROJECT_FILE} failed: ${thrownText(err)}. Its link was not saved in the shared project store.` },
+        { databaseId },
+      ),
+      writeError: thrownText(err),
+    };
+  }
+
+  try {
     upsertProjectLink(r.projectStore, projectId, { network, app: databaseId }, path.basename(r.cwd) || r.name);
     return { projectId };
   } catch (err) {
@@ -1005,7 +1018,7 @@ async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket): 
       outcome: refuse(
         'binding-not-saved',
         {
-          message: `Database "${r.name}" (ID ${databaseId}) is ready, but its link couldn't be saved in the shared project store (${thrownText(err)}), so ${PROJECT_FILE} was left unchanged.`,
+          message: `Database "${r.name}" (ID ${databaseId}) is ready, but its link couldn't be saved in the shared project store (${thrownText(err)}). ${PROJECT_FILE} names the project, and no database link is saved for it yet.`,
           ...(ticket
             ? {
               hint: 'Calling again with the same name binds it.',
@@ -1061,27 +1074,13 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
   const saved = await saveBinding(r, databaseId, ticket);
   if (saved.outcome) return saved.outcome;
 
-  // Write the binding, dropping any recorded pending request: the project is bound now. A binding it replaces stays
-  // readable in the archive.
-  try {
-    await updateProjectFile(r.cwd, (current) =>
-      bindProject(current, { projectId: saved.projectId ?? projectIdForBinding(current) }),
-    );
-  } catch (err) {
-    return refuse(
-      'binding-write-failed',
-      { message: `Database provisioned (ID: ${databaseId}) but writing ${PROJECT_FILE} failed: ${thrownText(err)}` },
-      { databaseId },
-    );
-  }
-
   // The replaced database is no longer this project's app, so its entry leaves the network registry. A stale entry is
   // harmless, so this never fails the binding.
   if (bind.replaced) {
     try {
       const store = r.host.endpointStore?.();
       const network = r.endpointNetwork;
-      if (store && network) store.removeApp(network, bind.replaced);
+      if (store && network && !databaseInUse(r.projectStore, network, bind.replaced)) store.removeApp(network, bind.replaced);
     } catch {
       // the old database keeps its data; only its registry entry is best-effort
     }

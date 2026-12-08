@@ -165,7 +165,7 @@ describe('get_endpoints', () => {
     expect(result.failure).toMatchObject({
       code: 'failed',
       message: 'The app entry in contexts/localnet.json is not valid: endpoints is not a non-empty list.',
-      hint: 'Call provision_database to bind the database again.',
+      hint: 'Bind the directory to the database again.',
     });
   });
 

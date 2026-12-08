@@ -155,12 +155,43 @@ export function backendFromEndpoints(endpoints: { api: string } & Partial<Record
 }
 
 /**
- * A backend is a named context in the shared store, named after the api
- * endpoint's host without a leading `api.` (https://api.example.com/graphql ->
- * example.com), a port joined by a dash (example.com-8443). Credentials hang
- * off the context, so each backend keeps an independent session.
+ * The backend endpoint grid shared with Desktop: every plane is
+ * `{scheme}://{plane}.{suffix}[:{port}]/graphql`, with the same scheme, suffix
+ * and port. Anything else is not one of the well-known grids.
+ */
+function endpointGrid(config: BackendEndpoints): { scheme: string; suffix: string; port: string } | null {
+  let grid: { scheme: string; suffix: string; port: string } | null = null;
+  for (const plane of PLANES) {
+    let url: URL;
+    try {
+      url = new URL(planeEndpoint(config, plane));
+    } catch {
+      return null;
+    }
+    if (url.pathname !== '/graphql' || url.search || url.hash || url.username || url.password) return null;
+    if (!url.hostname.startsWith(`${plane}.`)) return null;
+    const next = { scheme: url.protocol, suffix: url.hostname.slice(plane.length + 1), port: url.port };
+    if (!next.suffix) return null;
+    if (grid === null) grid = next;
+    else if (grid.scheme !== next.scheme || grid.suffix !== next.suffix || grid.port !== next.port) return null;
+  }
+  return grid;
+}
+
+/**
+ * A backend is a named context in the shared store. The two well-known endpoint
+ * grids keep the names existing Desktop sessions and model keys already use:
+ * localnet for `http://*.localhost/graphql` on port 80, devnet for
+ * `https://*.launchql.dev/graphql` on port 443. Every other backend is named
+ * after the api endpoint's host without a leading `api.`
+ * (https://api.example.com/graphql -> example.com), a port joined by a dash
+ * (example.com-8443). Credentials hang off the context, so each backend keeps
+ * an independent session.
  */
 export function contextNameFor(config: BackendEndpoints): string {
+  const grid = endpointGrid(config);
+  if (grid?.scheme === 'http:' && grid.suffix === 'localhost' && grid.port === '') return 'localnet';
+  if (grid?.scheme === 'https:' && grid.suffix === 'launchql.dev' && grid.port === '') return 'devnet';
   const { host, hostname } = new URL(config.apiEndpoint);
   const labels = hostname.split('.');
   const raw = labels[0] === 'api' && labels.length >= 2 ? host.slice('api.'.length) : host;

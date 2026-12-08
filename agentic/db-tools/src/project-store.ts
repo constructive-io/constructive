@@ -40,3 +40,8 @@ export function removeProjectLink(store: HostProjectStore, projectId: string, ne
   if (apis.length === existing.apis.length) return existing;
   return store.upsertProject(projectId, { apis });
 }
+
+/** True when any project in the shared store uses the database on this network. */
+export function databaseInUse(store: HostProjectStore, network: string, databaseId: string): boolean {
+  return store.listProjects().some((project) => project.apis.some((api) => api.network === network && api.app === databaseId));
+}

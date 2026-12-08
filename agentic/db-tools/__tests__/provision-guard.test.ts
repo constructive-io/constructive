@@ -379,6 +379,30 @@ describe('replace mode', () => {
   });
 
 
+  it('keeps the replaced app entry while another project links to the same database', async () => {
+    writeProject({ backend: API, database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
+    memoryProjectStore().upsertProject('11111111-1111-4111-8111-111111111111', {
+      name: 'other-project',
+      apis: [{ network: 'localnet', app: 'd0000000-0000-4000-8000-0000000000a0' }],
+    });
+    endpointMemory.store.upsertContextApp('localnet', {
+      id: 'd0000000-0000-4000-8000-0000000000a0',
+      name: 'myapp',
+      endpoints: [{ name: 'app', url: 'http://api-myapp.localhost:3000/graphql' }],
+    } as never);
+    mockProbe.mockImplementation(async ({ databaseId }) =>
+      databaseId === 'd0000000-0000-4000-8000-0000000000a0' ? { status: 'missing', databaseId } : found(databaseId),
+    );
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000002')));
+
+    const result = await hostProvision({ mode: 'replace', replaces: 'd0000000-0000-4000-8000-0000000000a0' });
+
+    expect(result).toMatchObject({ success: true, replaced: 'd0000000-0000-4000-8000-0000000000a0' });
+    const apps = (endpointMemory.contexts.get('localnet')?.apps as Array<{ id: string }> | undefined) ?? [];
+    expect(apps.some((app) => app.id === 'd0000000-0000-4000-8000-0000000000a0')).toBe(true);
+  });
+
+
   it("refuses the tool's reprovision when the host turned it off", async () => {
     useHost({ toolReprovision: false, reprovisionHint: 'Approve the rebuild card in the app.' });
     writeProject({ database: { id: 'd0000000-0000-4000-8000-0000000000a0' } });
@@ -393,7 +417,7 @@ describe('replace mode', () => {
 });
 
 describe('saving the binding', () => {
-  it('writes the shared store link before the project file', async () => {
+  it('writes the project file before the shared store link', async () => {
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
     const envAtSave: string[] = [];
     const base = memoryProjectStore();
@@ -411,8 +435,22 @@ describe('saving the binding', () => {
 
     expect(result.details.success).toBe(true);
     expect(envAtSave).toHaveLength(1);
-    expect(envAtSave[0]).not.toMatch(/d0000000/);
+    expect(envAtSave[0]).toMatch(/"id":/);
     expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+
+  it('leaves no shared project entry when the folder file cannot be written', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    const folder = path.dirname(bindingPath());
+    mkdirSync(folder, { recursive: true });
+    chmodSync(folder, 0o500);
+    const before = memoryProjectStore().listProjects().length;
+
+    const result = await provision('myapp');
+    chmodSync(folder, 0o700);
+
+    expect(result.details).toMatchObject({ success: false, code: 'binding-write-failed' });
+    expect(memoryProjectStore().listProjects()).toHaveLength(before);
   });
 
   it('keeps what else the project file holds, and tells git to leave the file out', async () => {

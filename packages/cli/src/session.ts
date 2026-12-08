@@ -5,7 +5,6 @@ import {
   type DatabaseProbe,
   type HttpGraphQLResponse,
   probeBoundDatabase,
-  PROJECT_FILE,
   projectBindingFromFile,
   type ProjectFile,
   readProjectFile
@@ -360,6 +359,7 @@ export function configureTools(session: Session): void {
       ...(session.agent ? { agent: session.agent } : {})
     }),
     prewarmApp: false,
+    endpointMissingHint: `Run \`${CLI_NAME} db use <database> --yes\` to bind this directory to the database again.`,
     reprovisionHint:
       `Run \`${CLI_NAME} db recreate <name>\` to bind this directory to a new database. ` +
       'The old database is kept; the new one starts with no tables and no records.'
@@ -684,15 +684,24 @@ async function boundValue(cwd: string, pick: (file: ProjectFile) => string | und
   return valid(value) ? { status: 'valid', value } : { status: 'invalid' };
 }
 
-/** The database id the project uses on the session's network. The file and store checks are the resolver's. */
-export async function boundDatabaseId(cwd: string, session: Session): Promise<BoundValue> {
+/** The database id the project uses on the session's network, or why it has none. The file and store checks are the resolver's. */
+export type BoundDatabase =
+  | { status: 'absent' }
+  | { status: 'valid'; value: string }
+  | { status: 'unbound'; problem: string }
+  | { status: 'invalid'; problem: string };
+
+export async function boundDatabaseId(cwd: string, session: Session): Promise<BoundDatabase> {
   const file = await readProjectFile(cwd);
-  if (file.kind === 'failed') return { status: 'invalid' };
+  if (file.kind === 'failed') return { status: 'invalid', problem: file.failure.message };
   if (!file.value?.id) return { status: 'absent' };
   const network = session.namedContext ?? session.context ?? currentContextName(session.store);
-  if (!network) return { status: 'invalid' };
+  if (!network) return { status: 'invalid', problem: 'No backend context is chosen, so the database link of this directory cannot be resolved.' };
   const binding = projectBindingFromFile(file.value, network, session.store);
-  return binding.kind === 'ok' ? { status: 'valid', value: binding.value.databaseId } : { status: 'invalid' };
+  if (binding.kind === 'ok') return { status: 'valid', value: binding.value.databaseId };
+  return binding.failure.code === 'not-bound'
+    ? { status: 'unbound', problem: binding.failure.message }
+    : { status: 'invalid', problem: binding.failure.message };
 }
 
 const isAgentName = (value: string): boolean => {
@@ -707,8 +716,11 @@ const isAgentName = (value: string): boolean => {
 /** The agent the binding of `cwd` names, checked as an agent name: a run still acts as the person unless it says --as. */
 export const boundAgent = (cwd: string): Promise<BoundValue> => boundValue(cwd, (file) => file.agent, isAgentName);
 
-/** `invalid`: the binding holds a value not of its form, so it names no database, and nothing of it is sent anywhere. */
-export type DatabaseState = { status: 'unbound' } | { status: 'invalid' } | DatabaseProbe;
+/** `invalid`: the binding cannot be read or holds a value not of its form, so it names no database, and nothing of it is sent anywhere. */
+export type DatabaseState =
+  | { status: 'unbound'; problem?: string }
+  | { status: 'invalid'; problem: string }
+  | DatabaseProbe;
 
 /** The database `cwd` is bound to, probed on the backend. Call `bindTools` first. */
 export async function databaseState(cwd: string, session: Session): Promise<DatabaseState> {
@@ -716,8 +728,10 @@ export async function databaseState(cwd: string, session: Session): Promise<Data
   switch (bound.status) {
   case 'absent':
     return { status: 'unbound' };
+  case 'unbound':
+    return { status: 'unbound', problem: bound.problem };
   case 'invalid':
-    return { status: 'invalid' };
+    return { status: 'invalid', problem: bound.problem };
   case 'valid':
     return probeBoundDatabase(bound.value);
   }
@@ -853,7 +867,7 @@ export function databaseText(state: DatabaseState): string {
   case 'unbound':
     return 'not bound to this directory';
   case 'invalid':
-    return `${PROJECT_FILE} holds a value that is not of its form, so it is not shown. Remove the file, then bind again.`;
+    return state.problem;
   case 'found':
     return `${databaseLabel(state.name, state.databaseId)}, live`;
   case 'suspended':

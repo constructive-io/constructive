@@ -153,10 +153,11 @@ describe('project context', () => {
         modulesEndpoint: backend.endpoint('modules.localhost')
       }));
 
-      const resolved = await resolveProjectContext(dir);
+      const resolved = await resolveProjectContext(dir, { plane: 'data' });
 
       expect(resolved.failure).toBeUndefined();
       expect(resolved.context).toMatchObject({ databaseId: DATABASE_ID, databaseName: 'mydb', accountUserId: 'user-1' });
+      expect(resolved.context?.dataEndpoint).toContain('api-mydb.');
     } finally {
       await backend.close();
     }
@@ -186,6 +187,7 @@ describe('pi tools host', () => {
     expect(piHost.deliverSecret).toBeUndefined();
     expect(piHost.projectStore?.().listProjects()).toEqual(expect.any(Array));
     expect(piHost.endpointNetwork?.()).toBe('pi');
+    expect(piHost.endpointStore).toEqual(expect.any(Function));
   });
 
   it('refuses to exist without a token', () => {

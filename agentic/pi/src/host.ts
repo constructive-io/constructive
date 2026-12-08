@@ -6,12 +6,16 @@
  */
 export {
   type ActiveDataToken,
+  type AppEntry,
+  appEntry,
   configureHost,
   type DataAuthBroker,
   DEFAULT_DATA_TOKEN_SKEW_MS,
+  derivePlaneEndpoints,
   getHost,
   type HostAccount,
   type HostBackendConfig,
+  type HostEndpointStore,
   type HostProvisionOverlay,
   type PreviewToken,
   type SecretDelivery,

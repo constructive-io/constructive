@@ -90,7 +90,7 @@ export const getEndpointsTool: HarnessTool<typeof GetEndpointsZod, GetEndpointsD
       if (resolved.kind === 'failed') return failure(resolved.failure);
       query = { id: resolved.value.databaseId };
     }
-    const read = readAppEndpoints(network, store, query);
+    const read = readAppEndpoints(network, store, query, getHost().endpointMissingHint);
     if (read.kind === 'failed') return failure(read.failure);
     const endpoints = read.value.registry
       .filter({ ...(params.name !== undefined ? { name: params.name } : {}), ...(params.kind !== undefined ? { kind: params.kind } : {}), ...(params.tags ? { tags: params.tags } : {}), ...(params.anyTags ? { anyTags: params.anyTags } : {}) })
