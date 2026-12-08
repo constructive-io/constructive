@@ -232,7 +232,7 @@ describe('the captcha gate', () => {
     mockCacheGet.mockReturnValue(undefined);
     mockCacheGraphileInstance.mockResolvedValue(undefined);
     mockCreateGraphileInstance.mockResolvedValue({ handler: jest.fn() });
-    mockMakeIntrospectionWiring.mockReturnValue({ presets: [], pgService: {} });
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
     mockCreateGrafastCacheLimitsPreset.mockReturnValue({});
 
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
