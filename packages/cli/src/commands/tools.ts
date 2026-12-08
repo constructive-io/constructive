@@ -59,6 +59,19 @@ const SCHEMA_SHOW = step(['schema', 'show'], 'See the tables and fields');
 const TEMPLATE_LIST = step(['template', 'list'], 'See the templates');
 const ENTITY_TYPE_LIST = step(['entity-type', 'list'], 'See the entity types');
 
+/** The input of a whole blueprint of two new tables that link, as the last example of blueprint apply shows it. */
+const LINKED_TABLES = {
+  name: 'music',
+  description: 'Artists and their albums',
+  definition: {
+    tables: [
+      { table_name: 'artists', nodes: [OWNER_NODE], fields: [{ name: 'name', type: 'text', is_required: true }], policies: [OWNER_ONLY_RULE] },
+      { table_name: 'albums', nodes: [OWNER_NODE], fields: [{ name: 'title', type: 'text', is_required: true }], policies: [OWNER_ONLY_RULE] }
+    ],
+    relations: [{ $type: 'RelationBelongsTo', source_table: 'albums', target_table: 'artists', field_name: 'artist_id', delete_action: 'c', is_required: true }]
+  }
+};
+
 const FIRST_TABLE = (ctx: CommandContext): NextStep =>
   ctx.nextFor('table add', { name: 'tasks', field: ['title:text:required'], node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] }, 'Add a first table, whose rows only their owner reads and changes');
 
@@ -255,6 +268,9 @@ export const toolEntries: ToolCommandEntry[] = [
   toolCommand(addRelationTool, {
     name: 'relation add',
     summary: 'Link two tables',
+    description:
+      'Links two tables that exist already: belongs_to adds a foreign-key column to the source table, and many_to_many creates a junction table. ' +
+      `To create two new tables that link, use one "${CLI_NAME} blueprint apply" in place of table add and relation add: the last example of "${CLI_NAME} blueprint apply --help" is a whole blueprint of two such tables.`,
     positionals: ['source_table', 'target_table'],
     examples: changeExamples('relation add tasks projects --field-name project_id', { plan: 'See the plan of tasks.project_id, which references projects' }),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
@@ -337,7 +353,17 @@ export const toolEntries: ToolCommandEntry[] = [
   toolCommand(provisionBlueprintTool, {
     name: 'blueprint apply',
     summary: 'Create tables from a blueprint',
-    examples: changeExamples('blueprint apply --input @blueprint.json', { plan: 'See the tables the blueprint makes; nothing changes' }),
+    description:
+      'Creates new tables, with their fields, access rules, and the relations, indexes and constraints between them, in one plan. ' +
+      'Put tables that link to each other in one blueprint, so their relations are made with them. The last example is a whole blueprint of two such tables. ' +
+      'A file for --input holds the whole input as one JSON object: {"name", "description", "definition"}.',
+    examples: [
+      ...changeExamples('blueprint apply --input @blueprint.json', { plan: 'See the tables the blueprint makes; nothing changes' }),
+      {
+        command: `${CLI_NAME} blueprint apply --name ${LINKED_TABLES.name} --description '${LINKED_TABLES.description}' --definition '${JSON.stringify(LINKED_TABLES.definition)}' --dry-run`,
+        description: 'See the plan of two new tables whose rows only their owner reads and changes; each album needs an artist, and deleting an artist deletes the albums; nothing changes'
+      }
+    ],
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   ...accessEntries,

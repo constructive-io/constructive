@@ -1,4 +1,5 @@
 import { ExitCode, renderReference } from '@agentic-kit/command';
+import { blueprintProblems, BlueprintZod, expandBlueprintDefaults } from '@agentic-kit/db-tools';
 import { OVERRIDE_ENV_VARS, STASH_DIR_ENV } from '@agentic-kit/session';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
@@ -150,6 +151,18 @@ describe('the examples of the help', () => {
     const words = shellWords(line.slice(line.lastIndexOf('|') + 1));
     expect(words[0]).toBe('constructive');
     expect(await run([...words.slice(1), '--help'])).toMatchObject({ code: 0 });
+  });
+
+  it('of blueprint apply hold a complete blueprint of two new tables that link, which the blueprint JSON Schema takes', () => {
+    const blueprint = createConstructiveCli().manifest().commands.find((command) => command.name === 'blueprint apply');
+    const words = shellWords(blueprint?.examples?.find((example) => example.command.includes('--definition'))?.command ?? '');
+    expect(words).toEqual(expect.arrayContaining(['--name', '--description', '--definition']));
+    const flag = (name: string) => words[words.indexOf(name) + 1];
+    const definition = JSON.parse(flag('--definition'));
+    expect(BlueprintZod.safeParse({ name: flag('--name'), description: flag('--description'), definition }).success).toBe(true);
+    expect(blueprintProblems(expandBlueprintDefaults(definition))).toEqual([]);
+    expect(definition.tables).toHaveLength(2);
+    expect(definition.relations).toEqual([expect.objectContaining({ $type: 'RelationBelongsTo', is_required: true })]);
   });
 });
 
