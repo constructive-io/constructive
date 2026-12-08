@@ -80,9 +80,13 @@ function blueprintMessage(input: Record<string, unknown> | undefined, access: Pl
       ...under(countedLines(table)),
     ];
   });
-  const links = arr(definition?.relations).map(
-    (relation) => `+ link  ${String(relation.source_table ?? '?')} -> ${String(relation.target_table ?? '?')}${relationKind(relation)}`
-  );
+  const links = arr(definition?.relations).map((relation) => {
+    const field = str(relation, 'field_name');
+    // The column of a RelationHasMany is on its target table; the column of every other relation is on its source.
+    const onTarget = relation.$type === 'RelationHasMany';
+    const end = (table: unknown, holds: boolean) => `${String(table ?? '?')}${field && holds ? `.${field}` : ''}`;
+    return `+ link  ${end(relation.source_table, !onTarget)} -> ${end(relation.target_table, onTarget)}${relationKind(relation)}`;
+  });
   return [...tables, ...links, ...countedLines(definition)].join('\n');
 }
 
