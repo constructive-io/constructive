@@ -32,7 +32,7 @@
     "12factor-env": "workspace:^",
     "@pgpmjs/logger": "workspace:^",
     "express": "^5.2.1",
-    "grafserv": "1.0.3",
+    "grafserv": "1.0.4",
     "graphile-realtime-subscriptions": "workspace:^",
     "lru-cache": "^11.2.7",
     "pg-cache": "workspace:^",
