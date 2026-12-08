@@ -36,7 +36,7 @@
     "graphile-realtime-subscriptions": "workspace:^",
     "lru-cache": "^11.2.7",
     "pg-cache": "workspace:^",
-    "postgraphile": "5.3.0-aardvark.next-20261126000638"
+    "postgraphile": "5.3.0-aardvark.main-20261207134635"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
