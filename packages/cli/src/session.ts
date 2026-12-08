@@ -885,10 +885,10 @@ const refusesRules = (failure: ToolFailure): boolean =>
  * decision that the CLI adds none. A new code does not compile until it has an
  * entry.
  */
-export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure: ToolFailure) => NextStep[]> = {
-  'invalid-input': (ctx, failure) => [
+export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure: ToolFailure, command: string) => NextStep[]> = {
+  'invalid-input': (ctx, failure, command) => [
     ...(refusesRules(failure) ? [ctx.next(['help', 'rules'], 'Read the shape of a rule: its type, privileges, role and data')] : []),
-    ctx.followUp(['--schema'], { why: 'See every input property', drop: ['yes'] })
+    ctx.next([...command.split(' '), '--schema'], 'See every input property')
   ],
   'query-too-large': steps(),
   'not-found': steps(),
@@ -941,9 +941,9 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
  */
 const CLI_STEPS_FIRST: ReadonlySet<ToolFailureCode> = new Set<ToolFailureCode>(['name-taken']);
 
-/** The steps after a tool failure: the calls the tool suggests, as commands, and the CLI's own commands for its code. */
-export function failureNext(failure: ToolFailure, ctx: CommandContext, calls: NextStep[] = []): NextStep[] {
-  const own = FAILURE_NEXT[failure.code](ctx, failure);
+/** The steps after a failure of `command`: the calls the tool suggests, as commands, and the CLI's own commands for its code. */
+export function failureNext(failure: ToolFailure, ctx: CommandContext, calls: NextStep[], command: string): NextStep[] {
+  const own = FAILURE_NEXT[failure.code](ctx, failure, command);
   return CLI_STEPS_FIRST.has(failure.code) ? [...own, ...calls] : [...calls, ...own];
 }
 

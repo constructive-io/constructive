@@ -781,7 +781,7 @@ describe('--as', () => {
 
   it('leaves --as out of the codegen step after app-missing, since codegen signs in as no one', async () => {
     const { ctx } = await commandContext(['--as', 'helper'], { env, cwd: project });
-    const [step] = FAILURE_NEXT['app-missing'](ctx, { code: 'app-missing', message: 'No app.', context: { appEndpoint: 'http://app.example.com/graphql' } });
+    const [step] = FAILURE_NEXT['app-missing'](ctx, { code: 'app-missing', message: 'No app.', context: { appEndpoint: 'http://app.example.com/graphql' } }, 'db codegen');
     expect(step.argv).toEqual(['constructive', 'codegen', '--endpoint', 'http://app.example.com/graphql', '--orm', '--output', path.join(project, 'codegen')]);
   });
 

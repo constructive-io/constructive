@@ -228,25 +228,25 @@ async function appTablesOf(operation: Operation, target: Target): Promise<string
  * The next steps for a failed document: for one the row rules of the app refused, the read of the rules of its tables,
  * since the platform account says nothing there; for one too large, where to read the arguments that limit its root fields.
  */
-function documentNext(input: DocumentInput, operation: Operation, target: Target, ctx: CommandContext): RequestNext {
+function documentNext(input: DocumentInput, operation: Operation, target: Target, ctx: CommandContext, command: string): RequestNext {
   return async (failure) => {
     if (failure.code === 'permission-denied' && target.plane === 'app') {
       const tables = await appTablesOf(operation, target);
       if (tables.length) return tables.map((table) => ctx.nextFor('access explain', { table_name: table }, `See the rules of ${table}, which refused this ${operation.type} to the user signed in to the app`));
     }
-    if (failure.code !== 'query-too-large') return failureNext(failure, ctx);
+    if (failure.code !== 'query-too-large') return failureNext(failure, ctx, [], command);
     const fields = [...new Set(operation.fields.map((field) => field.name))].slice(0, 3);
     return fields.map((field) => ctx.next(['api', 'describe', field, ...targetWords(input)], `See the arguments that limit the rows of ${field}`));
   };
 }
 
-async function request(input: DocumentInput, ctx: CommandContext, accept: (operation: Operation) => void) {
+async function request(input: DocumentInput, ctx: CommandContext, command: string, accept: (operation: Operation) => void) {
   const session = await openSession(ctx);
   const read = await readRequest(input, ctx);
   const operation = selectOperation(operationsOf(read.body.query), input.operation_name);
   accept(operation);
   const target = await resolveTarget(input, session, ctx);
-  return { target, operation, read, failureNext: documentNext(input, operation, target, ctx) };
+  return { target, operation, read, failureNext: documentNext(input, operation, target, ctx, command) };
 }
 
 type Requested = Awaited<ReturnType<typeof request>>;
@@ -324,7 +324,7 @@ const apiQuery: ReadCommand<typeof DOCUMENT_INPUT, unknown> = {
     { command: `${CLI_NAME} api query @query.graphql --variables '{"first":10}' --plane modules` }
   ],
   async run(input, ctx) {
-    const requested = await request(input, ctx, (operation) => {
+    const requested = await request(input, ctx, 'api query', (operation) => {
       if (isChange(operation)) throw otherCommand(ctx, 'api query', 'api mutate', `it runs ${describeOperation(operation)}, which can change data`);
     });
     return shown(await sendDocument(input, requested, `The query on ${requested.target.endpoint}`, ctx), requested.target);
@@ -346,7 +346,7 @@ const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> 
   examples: changeExamples('api mutate @create.graphql --variables @vars.json', { plan: 'See the plan; nothing is sent' }),
   notes: ['Give a secret (a password, a token) in --variables - or @file, never as text on the command line.'],
   async plan(input, ctx) {
-    const requested = await request(input, ctx, (selected) => {
+    const requested = await request(input, ctx, 'api mutate', (selected) => {
       if (!isChange(selected)) throw otherCommand(ctx, 'api mutate', 'api query', 'the operation that runs only reads');
     });
     return {

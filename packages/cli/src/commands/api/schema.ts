@@ -172,10 +172,10 @@ export function describe(schema: IntrospectionSchema, name: string, limit: numbe
   return undefined;
 }
 
-async function introspect(input: TargetInput, ctx: CommandContext): Promise<{ schema: IntrospectionSchema; target: Target }> {
+async function introspect(input: TargetInput, ctx: CommandContext, command: string): Promise<{ schema: IntrospectionSchema; target: Target }> {
   const session = await openSession(ctx);
   const target = await resolveTarget(input, session, ctx);
-  const data = (await send(target, { query: getIntrospectionQuery() }, `Reading the schema of ${target.endpoint}`, (failure) => failureNext(failure, ctx))) as IntrospectionQuery;
+  const data = (await send(target, { query: getIntrospectionQuery() }, `Reading the schema of ${target.endpoint}`, (failure) => failureNext(failure, ctx, [], command))) as IntrospectionQuery;
   return { schema: data.__schema, target };
 }
 
@@ -222,7 +222,7 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Match[]; total: numb
   examples: [{ command: `${CLI_NAME} api search database` }, { command: `${CLI_NAME} api search blueprint --plane modules` }],
   async run(input, ctx) {
     const { limit } = input;
-    const { schema, target } = await introspect(input, ctx);
+    const { schema, target } = await introspect(input, ctx, 'api search');
     const all = search(schema, input.term);
     const matches = all.slice(0, limit);
     const next = all.length > matches.length
@@ -254,7 +254,7 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
   examples: [{ command: `${CLI_NAME} api describe Database` }, { command: `${CLI_NAME} api describe databases` }],
   async run(input, ctx) {
     const { limit } = input;
-    const { schema, target } = await introspect(input, ctx);
+    const { schema, target } = await introspect(input, ctx, 'api describe');
     const description = describe(schema, input.name, limit);
     if (!description) {
       throw new CliError<CliCode>({

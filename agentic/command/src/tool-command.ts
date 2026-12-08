@@ -197,9 +197,10 @@ export const toolFailureExit = (code: ToolFailureCode): number => FAILURE_EXIT_C
 
 /**
  * The steps that follow a failure in this run, in order: `calls` are the calls the tool suggests, rendered as
- * commands, and the CLI adds the commands it knows and the tools do not, before or after them.
+ * commands, and the CLI adds the commands it knows and the tools do not, before or after them. `command` is the path
+ * of the command that failed, for a step that runs it with other input.
  */
-export type FailureNext = (failure: ToolFailure, ctx: CommandContext, calls: NextStep[]) => NextStep[];
+export type FailureNext = (failure: ToolFailure, ctx: CommandContext, calls: NextStep[], command: string) => NextStep[];
 
 // The failure's own record, which a CliError has no field for: the id to
 // report for a masked error, and the backend's public context.
@@ -256,7 +257,7 @@ export function toCliCommand<TSchema extends z.ZodType, TDetails, TInput extends
   };
   const failureNext = (failure: ToolFailure, ctx: CommandContext): NextStep[] => {
     const calls = stepsFor(failure.calls, ctx, deps);
-    return unique(deps.failureNext ? deps.failureNext(failure, ctx, calls) : calls);
+    return unique(deps.failureNext ? deps.failureNext(failure, ctx, calls, options.name) : calls);
   };
   const finish = (result: HarnessToolResult<TDetails>, params: Params, ctx: CommandContext): CommandResult<unknown> => {
     if (result.failure) throw failureError(result.failure, result.details, failureNext(result.failure, ctx));

@@ -170,7 +170,7 @@ const cli = createCli({
     gate,
     onUnrenderedCall: (call, reason) => unrendered.push({ tool: call.tool, reason }),
     // What the CLI passes: the command a person runs for a failure code, built for this run, and where it goes.
-    failureNext: (failure, ctx, calls) => {
+    failureNext: (failure, ctx, calls, _command) => {
       if (failure.code === 'signed-out') return [...calls, ctx.next(['login'], 'Sign in')];
       if (failure.code === 'not-bound') return [...calls, ctx.next(['db', 'create', 'my app'], 'Create a database for this directory')];
       if (failure.code === 'name-taken') return [ctx.next(['thing', 'use', 'posts'], 'Use the thing you hold'), ...calls];
