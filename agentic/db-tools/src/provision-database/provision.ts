@@ -986,7 +986,7 @@ async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket, d
   }
 
   try {
-    upsertProjectApi(r.projectStore, projectId, api, { userId: r.ownerId, name: path.basename(r.cwd) || r.name });
+    upsertProjectApi(r.projectStore, projectId, api, { userId: r.ownerId, name: path.basename(r.cwd) || r.name, cwd: r.cwd });
     return { projectId };
   } catch (err) {
     // Keep the ticket recorded, so the next call resumes it and binds it.

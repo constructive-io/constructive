@@ -39,6 +39,24 @@ describe('upsertProjectApi', () => {
     expect(second.createdAt).toBe(first.createdAt);
     expect(second.scope).toEqual({ userId: 'u1', network: 'localnet' });
   });
+
+  it('writes the project folder path as a core field', () => {
+    const store = memoryProjectStore();
+
+    const project = upsertProjectApi(store, 'p1', api('localnet', 'db-1'), { userId: 'u1', name: 'myapp', cwd: '/work/myapp' });
+
+    expect(project.cwd).toBe('/work/myapp');
+    expect(store.getProject('p1')?.cwd).toBe('/work/myapp');
+  });
+
+  it('keeps a folder path the entry already has when the caller gives none', () => {
+    const store = memoryProjectStore();
+    upsertProjectApi(store, 'p1', api('localnet', 'db-1'), { userId: 'u1', name: 'myapp', cwd: '/work/myapp' });
+
+    const project = upsertProjectApi(store, 'p1', api('localnet', 'db-2'), { userId: 'u1', name: 'myapp' });
+
+    expect(project.cwd).toBe('/work/myapp');
+  });
 });
 
 describe('branchDatabaseName', () => {

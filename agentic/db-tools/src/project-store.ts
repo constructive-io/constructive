@@ -28,6 +28,8 @@ export type StoredProject = {
   /** Epoch milliseconds. */
   createdAt: number;
   scope: ProjectScope;
+  /** The project folder path, machine-local. Core, because every tool that binds a folder writes it. */
+  cwd?: string;
   /** Parent project of a worktree entry. */
   parentId?: string;
   /** Branch a worktree entry was made for. */
@@ -56,7 +58,7 @@ export function upsertProjectApi(
   store: HostProjectStore,
   projectId: string,
   api: ProjectApi,
-  fallback: { userId: string; name: string },
+  fallback: { userId: string; name: string; cwd?: string },
 ): StoredProject {
   const existing = store.getProject(projectId);
   const current = existing?.apis ?? [];
@@ -69,6 +71,8 @@ export function upsertProjectApi(
     apis,
     scope: existing?.scope ?? { userId: fallback.userId, network: api.network },
     createdAt: existing?.createdAt ?? Date.now(),
+    // The folder is core: the CLI binds from inside the project, and the desktop reads this to show the entry.
+    ...((fallback.cwd ?? existing?.cwd) ? { cwd: fallback.cwd ?? existing?.cwd } : {}),
   });
 }
 

@@ -610,6 +610,14 @@ describe('the database entry of a binding', () => {
     expect(existsSync(endpointsPath())).toBe(false);
   });
 
+  it('stores the project folder path in the entry, so a CLI-bound project is visible to the desktop', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    await provision('myapp');
+
+    expect(memoryProjectStore().getProject(binding().id!)?.cwd).toBe(cwd);
+  });
+
   it('re-links a bound database and replaces its entry instead of appending it', async () => {
     writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
 
