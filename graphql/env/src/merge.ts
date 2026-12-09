@@ -5,6 +5,7 @@ import deepmerge from 'deepmerge';
 import { normalizeGraphileBuildLimits } from './build-limits';
 import { getGraphQLEnvVars } from './env';
 import { normalizeGrafastCacheLimits } from './grafast-cache-limits';
+import { normalizeServerHttp } from './server-http';
 import { normalizeServerShutdown } from './server-shutdown';
 import { normalizeServerWebSockets } from './server-websockets';
 
@@ -65,6 +66,10 @@ export const getEnvOptions = (
   const buildLimits = normalizeGraphileBuildLimits(options.graphile?.buildLimits);
   if (buildLimits !== undefined && options.graphile) {
     options.graphile = { ...options.graphile, buildLimits };
+  }
+  const http = normalizeServerHttp(options.server?.http);
+  if (http !== undefined && options.server) {
+    options.server = { ...options.server, http };
   }
   const shutdown = normalizeServerShutdown(options.server?.shutdown);
   if (shutdown !== undefined && options.server) {

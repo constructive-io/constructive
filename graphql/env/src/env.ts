@@ -7,6 +7,7 @@ import {
   parseGrafastCacheLimitEnv
 } from './grafast-cache-limits';
 import { getScopedIntrospectionEnv } from './scoped-introspection';
+import { getServerHttpEnv } from './server-http';
 import { getServerShutdownEnv } from './server-shutdown';
 import { getServerWebSocketEnv } from './server-websockets';
 
@@ -16,6 +17,7 @@ import { getServerWebSocketEnv } from './server-websockets';
 export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial<ConstructiveOptions> => {
   const scopedIntrospection = getScopedIntrospectionEnv(env);
   const buildLimits = getBuildLimitsEnv(env);
+  const http = getServerHttpEnv(env);
   const shutdown = getServerShutdownEnv(env);
   const websockets = getServerWebSocketEnv(env);
   const {
@@ -114,8 +116,9 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
           : GRAPHILE_SCHEMA
       })
     },
-    ...((shutdown !== undefined || websockets !== undefined) && {
+    ...((http !== undefined || shutdown !== undefined || websockets !== undefined) && {
       server: {
+        ...(http !== undefined && { http }),
         ...(shutdown !== undefined && { shutdown }),
         ...(websockets !== undefined && { websockets })
       }

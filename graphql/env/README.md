@@ -91,6 +91,15 @@ PostgreSQL extensions or change the API's exposed schemas.
 Each cache limit must be a safe integer of at least `2`. When omitted, Grafast's
 upstream default for that cache remains in effect.
 
+### HTTP Connections
+- `GRAPHQL_KEEP_ALIVE_TIMEOUT_MS` - How long the GraphQL server keeps an idle keep-alive connection open (default `95000`; `0` never closes one)
+
+Maps to `server.http.keepAliveTimeoutMs`. It must be an integer from `0` to
+`86400000`, and longer than the idle timeout of the proxy in front of the
+server (Traefik 90 s, AWS ALB and nginx 60 s by default). The explorer (`cnc
+explorer`) uses the same setting. See the `@constructive-io/graphql-server`
+README.
+
 ### Server Shutdown
 - `GRAPHQL_SHUTDOWN_DELAY_MS` - After SIGTERM, how long the GraphQL server keeps serving before it refuses new connections (default `5000`)
 - `GRAPHQL_SHUTDOWN_GRACE_MS` - How long in-flight requests may run once new connections are refused (default `15000`)

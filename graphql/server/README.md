@@ -185,8 +185,21 @@ Configuration is merged from defaults, config files, and env vars via `@construc
 | `GRAPHQL_DEBUG_SAMPLER_ENABLED` | Enables periodic NDJSON sampling when observability is on | `true`                                   |
 | `GRAPHQL_DEBUG_SAMPLER_INTERVAL_MS` | Sampler interval in milliseconds | `10000`                                                       |
 | `GRAPHQL_DEBUG_SAMPLER_DIR`    | Override output directory for sampler logs | `graphql/server/logs`                                     |
+| `GRAPHQL_KEEP_ALIVE_TIMEOUT_MS` | How long an idle keep-alive connection stays open; `0` never closes one | `95000`                                 |
 | `GRAPHQL_SHUTDOWN_DELAY_MS`    | After SIGTERM, how long the server keeps serving before it refuses new connections | `5000`                   |
 | `GRAPHQL_SHUTDOWN_GRACE_MS`    | How long in-flight requests may run once new connections are refused | `15000`                                 |
+
+## Behind a proxy
+
+A proxy keeps idle connections to the server open and sends later requests on
+them. The server must not be the first to close one: a proxy that has just
+written a request to a connection the server is closing gets no answer, does
+not retry a POST, and replies 502. Node closes idle connections after 5
+seconds, sooner than any common proxy, so the server keeps them open for 95
+seconds instead, longer than the idle timeouts of Traefik (90 s), AWS ALB and
+nginx (60 s). Behind a proxy that keeps them longer, set
+`GRAPHQL_KEEP_ALIVE_TIMEOUT_MS` (or `server.http.keepAliveTimeoutMs`) above its
+timeout.
 
 ## Shutdown
 
