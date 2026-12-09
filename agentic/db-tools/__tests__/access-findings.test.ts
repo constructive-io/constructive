@@ -349,6 +349,14 @@ describe('a reused column that is not as the rule\'s Data node makes it', () => 
     expect(finding.details).toEqual(['owner_id has no default, and DataDirectOwner gives it the id of the person who makes the row, so a create must send it itself.']);
   });
 
+  test('a default the Data node gives counts only when a rule that reads the column lets people create, as only a create fills a default', () => {
+    const assignee: TableField = { name: 'assignee_id', type: 'uuid', required: false, default: null };
+    const reads = policy('AuthzDirectOwner', ['select', 'update'], { entity_field: 'assignee_id' });
+
+    expect(fired({ ...on([...PRIVATE, reads]), fields: [assignee] }).map(([id]) => id)).not.toContain('reused-column-differs');
+    expect(accessFindings({ ...on([policy('AuthzDirectOwner', ALL, { entity_field: 'assignee_id' })]), fields: [assignee] }).find((entry) => entry.id === 'reused-column-differs').columns).toEqual(['assignee_id']);
+  });
+
   test('columnGaps: the type, the required flag and the default, against the Data node', () => {
     const gaps = columnGaps([{ name: 'entity_id', type: 'text', required: false, default: null }], TEAM_RULES);
     expect(gaps.map(({ column, node, gaps: kinds }) => [column, node, kinds])).toEqual([['entity_id', 'DataEntityMembership', ['type', 'required']]]);
