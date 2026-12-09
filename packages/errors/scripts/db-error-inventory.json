@@ -5136,11 +5136,11 @@
     "class": "public"
   },
   "NOT_AUTHENTICATED": {
-    "count": 130,
+    "count": 138,
     "dynamic": false,
     "sample": "NOT_AUTHENTICATED",
-    "n_source": 30,
-    "n_generated": 33,
+    "n_source": 31,
+    "n_generated": 34,
     "class": "public"
   },
   "NOT_AUTHORIZED": {
@@ -5264,7 +5264,7 @@
     "class": "public"
   },
   "PARENT_EXECUTION_NOT_FOUND": {
-    "count": 2,
+    "count": 4,
     "dynamic": false,
     "sample": "PARENT_EXECUTION_NOT_FOUND",
     "n_source": 1,
@@ -5284,6 +5284,14 @@
     "sample": "PASSWORD_LEN",
     "n_source": 1,
     "n_generated": 6,
+    "class": "public"
+  },
+  "PASSWORD_REQUIRED": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "PASSWORD_REQUIRED",
+    "n_source": 1,
+    "n_generated": 4,
     "class": "public"
   },
   "PASSWORD_RESET_LOCKED_EXCEED_ATTEMPTS": {
@@ -7608,11 +7616,11 @@
     "class": "public"
   },
   "TOO_MANY_REQUESTS": {
-    "count": 69,
+    "count": 71,
     "dynamic": false,
     "sample": "TOO_MANY_REQUESTS",
     "n_source": 2,
-    "n_generated": 32,
+    "n_generated": 33,
     "class": "public"
   },
   "TOTP_ALREADY_ENABLED": {
@@ -7900,11 +7908,11 @@
     "class": "public"
   },
   "WEBAUTHN_CREDENTIAL_NOT_FOUND": {
-    "count": 8,
+    "count": 12,
     "dynamic": false,
     "sample": "WEBAUTHN_CREDENTIAL_NOT_FOUND",
-    "n_source": 2,
-    "n_generated": 4,
+    "n_source": 3,
+    "n_generated": 5,
     "class": "public"
   },
   "WEBAUTHN_REGISTER_CHALLENGE_NOT_FOUND_OR_EXPIRED": {
@@ -7916,19 +7924,19 @@
     "class": "public"
   },
   "WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED": {
-    "count": 8,
+    "count": 12,
     "dynamic": false,
     "sample": "WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED",
-    "n_source": 2,
-    "n_generated": 4,
+    "n_source": 3,
+    "n_generated": 5,
     "class": "public"
   },
   "WEBAUTHN_SIGN_IN_DISABLED": {
-    "count": 6,
+    "count": 8,
     "dynamic": false,
     "sample": "WEBAUTHN_SIGN_IN_DISABLED",
     "n_source": 0,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "public"
   },
   "WEBAUTHN_SIGN_UP_DISABLED": {
@@ -7936,6 +7944,14 @@
     "dynamic": false,
     "sample": "WEBAUTHN_SIGN_UP_DISABLED",
     "n_source": 0,
+    "n_generated": 3,
+    "class": "public"
+  },
+  "WEBAUTHN_USER_VERIFICATION_REQUIRED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "WEBAUTHN_USER_VERIFICATION_REQUIRED",
+    "n_source": 1,
     "n_generated": 3,
     "class": "public"
   },
