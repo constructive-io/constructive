@@ -284,7 +284,8 @@ describe('context export', () => {
 
     expect(result.code).toBe(1);
     expect(result.json.error.code).toBe('not-bound');
-    expect(result.json.error.message).toBe('This directory is not bound to a database yet (no project id in .constructive/project.json).');
+    expect(result.json.error.message).toBe(`No database is linked to ${project}: it has no project id in .constructive/project.json.`);
+    expect(result.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3))).toEqual([['db', 'use'], ['db', 'list']]);
   });
 
   it('refuses to write through a link that leaves the project', async () => {

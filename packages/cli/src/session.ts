@@ -874,7 +874,7 @@ export async function boundDatabaseId(cwd: string, session: Session): Promise<Bo
   if (!file.value?.id) return { status: 'absent' };
   const network = session.context;
   if (!network) return { status: 'invalid', problem: 'No backend context is chosen, so the database link of this directory cannot be resolved.' };
-  const binding = projectBindingFromFile(file.value, network, session.store);
+  const binding = projectBindingFromFile(file.value, network, session.store, cwd);
   if (binding.kind === 'ok') {
     const dataEndpoint = binding.value.api.endpoints.find((endpoint) => endpoint.name === 'app')?.url;
     return { status: 'valid', value: binding.value.databaseId, ...(dataEndpoint ? { dataEndpoint } : {}) };
