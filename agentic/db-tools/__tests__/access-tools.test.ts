@@ -1156,6 +1156,32 @@ describe('a key a rule object does not have is refused, not dropped', () => {
   });
 });
 
+describe('describe_node_type', () => {
+  it('lists the node types a table takes, and none that the backend builds no table with', async () => {
+    const result = await run('describe_node_type', {});
+
+    const names = result.details.types.map((type: { name: string }) => type.name);
+    expect(names).toEqual(expect.arrayContaining(['DataDirectOwner', 'DataOwnedFields', 'AuthzColumnSecurity', 'CheckOwnedRelation']));
+    for (const refused of ['CheckGreaterThan', 'CheckLessThan', 'CheckNotEqual', 'CheckOneOf', 'DataBulk', 'DataDenormalized', 'TableOrganizationSettings', 'TableUserProfiles', 'TableUserSettings', 'AuthzAllowAll']) {
+      expect(names).not.toContain(refused);
+    }
+  });
+
+  it('describes one node type: its parameters and the columns it adds', async () => {
+    const node = allNodeTypes.find((entry) => entry.name === 'DataDirectOwner');
+
+    const result = await run('describe_node_type', { type: 'DataDirectOwner' });
+
+    expect(result.details.type).toMatchObject({ name: 'DataDirectOwner', parameterSchema: node.parameter_schema, columns: [{ name: 'owner_id', type: 'uuid', required: true }] });
+  });
+
+  it('says where a check goes instead, with the call that lists the node types', async () => {
+    const result = await run('describe_node_type', { type: 'CheckOneOf' });
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('check_constraints'), calls: [suggests('describe_node_type', {})] });
+  });
+});
+
 describe('describe_policy_type', () => {
   const authz = allNodeTypes.filter((node) => node.category === 'authz');
 

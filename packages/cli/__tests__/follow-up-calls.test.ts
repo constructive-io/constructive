@@ -102,7 +102,7 @@ describe('the calls a tool suggests', () => {
   });
 
   // Every tool command that needs the bound database, with its inputs; db create and db recreate need none,
-  // access types reads only the registry, and endpoints reads only the app entry in the store.
+  // access types and table nodes read only the registry, and endpoints reads only the app entry in the store.
   const CONTEXT_COMMANDS: string[][] = [
     ['db', 'codegen'],
     ['schema', 'show'],
@@ -134,7 +134,7 @@ describe('the calls a tool suggests', () => {
   it('lists every tool command that needs the bound database', () => {
     const names = createToolCommands(toolEntries).map((command) => command.name);
     const listed = CONTEXT_COMMANDS.map((argv) => names.find((name) => argv.join(' ').startsWith(name)));
-    expect([...listed, 'db create', 'db recreate', 'access types', 'endpoints'].sort()).toEqual([...names].sort());
+    expect([...listed, 'db create', 'db recreate', 'access types', 'table nodes', 'endpoints'].sort()).toEqual([...names].sort());
   });
 
   const SCENARIOS: Array<[string, () => void, string]> = [

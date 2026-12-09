@@ -13,6 +13,7 @@ import { ownedProjectReady } from '../ready';
 import { readSchemas, relationTablesMissing, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas } from '../schema-resolve';
 import { addedFindings, columnChange, columnPlan, planTableAccess, type TableFinding } from '../table-access';
 import { addedByBackend, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
+import { tableNodeProblems } from './node-types';
 
 export type ProvisionBlueprintReady = ProjectContext & { ownerId: string; definition: BlueprintDefinition; related?: RelatedColumns };
 
@@ -66,12 +67,14 @@ function fieldNodeClash(table: BlueprintTable & { table_name: string }): ToolFai
 }
 
 /**
- * The checks of a blueprint that need no backend: each rule's shape and data against its node (the columns of the
- * other tables it reads included), the rules each table sends (`rulesToSend`), the registry's blueprint JSON Schema
- * over what the backend would receive, and for each new table its fields beside its nodes, the columns its rules read
- * and the Data nodes that add them. It answers the definition with each table's rules as the backend creates them.
+ * The checks of a blueprint that need no backend: the node types of each table, each rule's shape and data against
+ * its node (the columns of the other tables it reads included), the rules each table sends (`rulesToSend`), the
+ * registry's blueprint JSON Schema over what the backend would receive, and for each new table its fields beside its
+ * nodes, the columns its rules read and the Data nodes that add them. It answers the definition with each table's rules as the backend creates them.
  */
 function blueprintChecks(definition: BlueprintDefinition, context: { roles: readonly string[] | undefined; related: RelatedColumns }): Result<BlueprintDefinition> {
+  const nodes = tableNodeProblems(definition.tables);
+  if (nodes) return { kind: 'failed', failure: nodes };
   const tables: BlueprintTable[] = [];
   for (const table of definition.tables) {
     const name = table.table_name ?? 'of the module';

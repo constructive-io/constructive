@@ -156,6 +156,20 @@ function neededColumns(type: NonNullable<PolicyTypeDetails['type']>, properties:
   return named.length ? named : [type.tableKind ? NEEDS[type.tableKind] : 'not known'];
 }
 
+/** Each parameter of a node's JSON Schema as an aligned row: its name, type, default, whether it is required, and its description. */
+export function parameterLines(parameterSchema: unknown): string[] {
+  const schema = (parameterSchema ?? {}) as NodeSchema;
+  const required = new Set(schema.required ?? []);
+  const parameters = Object.entries(schema.properties ?? {}).map(([name, parameter]) => [
+    `    ${name}`,
+    typeWords(parameter),
+    parameter.default === undefined ? '' : `default ${valueWords(parameter.default)}`,
+    required.has(name) ? 'required' : '',
+    parameter.description ?? ''
+  ]);
+  return parameters.length ? columns(parameters) : ['    none'];
+}
+
 /** With no type, a table of every rule type with its risks under its row; with one, its words, its parameters, and the columns it needs. */
 export function typesText(details: PolicyTypeDetails): string {
   if (!details.type) {
@@ -165,17 +179,8 @@ export function typesText(details: PolicyTypeDetails): string {
     return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)])].join('\n');
   }
   const { type } = details;
-  const schema = (type.parameterSchema ?? {}) as NodeSchema;
-  const properties = schema.properties ?? {};
-  const required = new Set(schema.required ?? []);
+  const properties = ((type.parameterSchema ?? {}) as NodeSchema).properties ?? {};
   const label = (name: string, lines: string[]) => lines.map((line) => `  ${name.padEnd(11)} ${line}`);
-  const parameters = Object.entries(properties).map(([name, parameter]) => [
-    `    ${name}`,
-    typeWords(parameter),
-    parameter.default === undefined ? '' : `default ${valueWords(parameter.default)}`,
-    required.has(name) ? 'required' : '',
-    parameter.description ?? ''
-  ]);
   return [
     type.name,
     ...(type.summary ? [`  ${type.summary}`] : []),
@@ -184,7 +189,7 @@ export function typesText(details: PolicyTypeDetails): string {
     ...label('avoid when', type.avoidWhen),
     ...label('risk', type.risks),
     '  parameters',
-    ...(parameters.length ? columns(parameters) : ['    none']),
+    ...parameterLines(type.parameterSchema),
     '  needs on the table',
     ...neededColumns(type, properties).map((line) => `    ${line}`)
   ].join('\n');

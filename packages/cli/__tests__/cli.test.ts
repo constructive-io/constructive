@@ -21,7 +21,7 @@ const IN_SCOPE = [
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
   'app login', 'app signup', 'app logout', 'records add', 'records update', 'records delete', 'records list',
-  'schema show', 'table add', 'table delete', 'blueprint apply',
+  'schema show', 'table add', 'table nodes', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
   'access types', 'access explain', 'access set', 'access add',
   'entity-type list', 'entity-type create', 'entity-type delete',

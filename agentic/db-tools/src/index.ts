@@ -234,6 +234,7 @@ export const {
   deleteRecordsTool,
   deleteTableTool,
   deleteTemplateTool,
+  describeNodeTypeTool,
   describePolicyTypeTool,
   describeSchemaTool,
   explainAccessTool,

@@ -194,6 +194,24 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     expect(sent()).toBeUndefined();
   });
 
+  it.each([
+    ['a check, which goes in check_constraints', 'CheckGreaterThan', 'CheckGreaterThan is a check constraint, not a node: give it in the check_constraints of the table'],
+    ['a type the backend builds no table with', 'DataBulk', 'The backend builds no table with DataBulk'],
+    ['a rule type', 'AuthzAllowAll', 'AuthzAllowAll is a rule type, not a node'],
+    ['a name that is no node type', 'DataFoo', 'DataFoo is not a node type'],
+  ])('refuses a node that is %s, with the call that lists the node types a table takes, and sends nothing', async (_case, node, message) => {
+    const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', nodes: [node], policies: [{ $type: 'AuthzAllowAll' }] }] } };
+
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message: expect.stringContaining(`Table "notes": ${message}`),
+      calls: [expect.objectContaining({ tool: 'describe_node_type', input: {} })],
+    });
+    expect(sent()).toBeUndefined();
+  });
+
   it('keeps a field that a rule\'s node adds with the same type, as the backend does', async () => {
     const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', fields: [{ name: 'owner_id', type: 'uuid' }], policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }] }] } };
 

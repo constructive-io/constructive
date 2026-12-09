@@ -26,6 +26,7 @@ import {
   deleteRecordsTool,
   deleteTableTool,
   deleteTemplateTool,
+  describeNodeTypeTool,
   describeSchemaTool,
   type FieldBlueprint,
   fieldsAddedByNodes,
@@ -46,12 +47,12 @@ import {
   updateRecordsTool,
   updateTemplateTool
 } from '@agentic-kit/db-tools';
-import { createConstructiveGatePolicy, identifierParam, type ToolCallSuggestion } from '@agentic-kit/harness';
+import { alignColumns, createConstructiveGatePolicy, identifierParam, type ToolCallSuggestion } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { bindTools, changeExamples, CLI_NAME, failureNext, openSession } from '../session';
-import { accessEntries, findingWarnings, OWNER_NODE, OWNER_ONLY_RULE, RULE_FLAG, RULE_TYPES_NOTE } from './access';
+import { accessEntries, findingWarnings, OWNER_NODE, OWNER_ONLY_RULE, parameterLines, RULE_FLAG, RULE_TYPES_NOTE } from './access';
 
 /** A next step of the success hook of a tool command, built for its run. */
 const step = (words: string[], why: string) => (ctx: CommandContext): NextStep => ctx.next(words, why);
@@ -120,6 +121,25 @@ function badField(index: number, why: string): CliError {
     details: { flag: '--field', path: `[${index}]` }
   });
 }
+
+type NodeTypeDetails = Awaited<ReturnType<typeof describeNodeTypeTool.execute>>['details'];
+type NodeColumns = NonNullable<NodeTypeDetails['types']>[number]['columns'];
+
+const columnWords = (list: NodeColumns, withTypes = false): string =>
+  list === null ? 'not known' : list.map((column) => (withTypes ? `${column.name} ${column.type}` : column.name)).join(', ') || 'none';
+
+/** With no type, a table of every node type a table takes, with the first sentence of what it does; with one, all of it, the columns it adds, and its parameters. */
+export function nodeTypesText(details: NodeTypeDetails): string {
+  if (!details.type) {
+    const rows = (details.types ?? []).map((type) => [type.name, columnWords(type.columns), type.description.split(/(?<=\.)\s/)[0]]);
+    return alignColumns([['TYPE', 'ADDS COLUMNS', 'WHAT IT DOES'], ...rows]).join('\n');
+  }
+  const { type } = details;
+  return [type.name, `  ${type.description}`, `  adds columns: ${columnWords(type.columns, true)}`, '  parameters', ...parameterLines(type.parameterSchema)].join('\n');
+}
+
+/** The line of help that sends a person writing --node to the node types. */
+const NODE_TYPES_NOTE = `The node types: ${CLI_NAME} table nodes, and ${CLI_NAME} table nodes <type> for one.`;
 
 /** A `--node`: a Data node as its type (DataDirectOwner), or as JSON with its parameters; the tool checks the type and the data. */
 const NodeFlag = z.union([
@@ -277,10 +297,20 @@ export const toolEntries: ToolCommandEntry[] = [
     examples: changeExamples(`table add tasks --field title:text:required --field done:boolean:default=false --node ${OWNER_NODE} --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, {
       plan: 'See the plan of a table whose rows only their owner reads and changes'
     }),
-    notes: [RULE_TYPES_NOTE],
+    notes: [RULE_TYPES_NOTE, NODE_TYPES_NOTE],
     text: tableAddText,
     warnings: ({ findings }) => findingWarnings(findings),
     next: (details, _params, ctx) => tableAddNext(details, ctx)
+  }),
+  toolCommand(describeNodeTypeTool, {
+    name: 'table nodes',
+    summary: 'List the node types a table takes, or show one',
+    positionals: ['type'],
+    text: nodeTypesText,
+    examples: [
+      { command: `${CLI_NAME} table nodes` },
+      { command: `${CLI_NAME} table nodes DataDirectOwner`, description: 'Before writing --node for table add' }
+    ]
   }),
   toolCommand(deleteTableTool, {
     name: 'table delete',
