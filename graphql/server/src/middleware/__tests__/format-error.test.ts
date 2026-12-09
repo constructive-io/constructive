@@ -203,13 +203,7 @@ describe('formatError', () => {
     expect(result.extensions?.context).toBeUndefined();
   });
 
-  it.each([
-    ['23505', 'UNIQUE_VIOLATION', 'That value already exists.'],
-    ['23503', 'FOREIGN_KEY_VIOLATION', 'A related record is required or still referenced.'],
-    ['23502', 'NOT_NULL_VIOLATION', 'A required value is missing.'],
-    ['23514', 'CHECK_VIOLATION', 'A value did not satisfy a constraint.'],
-    ['23P01', 'EXCLUSION_VIOLATION', 'A value conflicts with an existing record.'],
-  ])('normalizes native constraint SQLSTATE %s without exposing error details', (sqlState, code, message) => {
+  const expectMaskedNativeError = (sqlState: string, code: string, message: string) => {
     const pgError = Object.assign(new Error('constraint private_constraint on app_private.internal_table failed'), {
       code: sqlState,
       schema: 'app_private',
@@ -228,7 +222,22 @@ describe('formatError', () => {
       path: ['updateRecord'],
       extensions: { code, class: 'public' },
     });
-  });
+  };
+
+  it.each([
+    ['23505', 'UNIQUE_VIOLATION', 'That value already exists.'],
+    ['23503', 'FOREIGN_KEY_VIOLATION', 'A related record is required or still referenced.'],
+    ['23502', 'NOT_NULL_VIOLATION', 'A required value is missing.'],
+    ['23514', 'CHECK_VIOLATION', 'A value did not satisfy a constraint.'],
+    ['23P01', 'EXCLUSION_VIOLATION', 'A value conflicts with an existing record.'],
+    ['23001', 'FOREIGN_KEY_VIOLATION', 'A related record is required or still referenced.'],
+  ])('normalizes native constraint SQLSTATE %s without exposing error details', expectMaskedNativeError);
+
+  it.each([
+    ['22001', 'STRING_DATA_RIGHT_TRUNCATION', 'A value is too long.'],
+    ['22003', 'NUMERIC_VALUE_OUT_OF_RANGE', 'A number is out of range.'],
+    ['22026', 'STRING_DATA_LENGTH_MISMATCH', 'A value does not have the required length.'],
+  ])('normalizes native data exception SQLSTATE %s without exposing error details', expectMaskedNativeError);
 
   it('masks an unmapped PostgreSQL error even if the wrapper has a public code', () => {
     const pgError = Object.assign(new Error('column "internal_column" does not exist'), { code: '42703' });
