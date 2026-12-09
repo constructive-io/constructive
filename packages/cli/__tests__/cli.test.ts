@@ -20,7 +20,7 @@ const IN_SCOPE = [
   'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
-  'app login', 'app signup', 'app logout', 'records add', 'records update', 'records delete', 'records list',
+  'app login', 'app signup', 'app logout', 'app members', 'app members add', 'app members approve', 'app members defaults', 'records add', 'records update', 'records delete', 'records list',
   'schema show', 'table add', 'table nodes', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
   'access types', 'access explain', 'access set', 'access add',
@@ -101,7 +101,7 @@ describe('the registry', () => {
     const manifest = createConstructiveCli().manifest();
     const planned = manifest.commands.filter((command) => command.effect !== 'read' && !command.immediate && !command.passthrough && !command.stdout);
     expect(planned.filter((command) => command.effect === 'destructive').map((command) => command.name).sort()).toEqual([
-      'access set', 'agent delete', 'agent grant', 'api mutate', 'db delete', 'db recreate', 'entity-type delete',
+      'access set', 'agent delete', 'agent grant', 'api mutate', 'app members approve', 'app members defaults', 'db delete', 'db recreate', 'entity-type delete',
       'field delete', 'field retype', 'records delete', 'records update', 'setup agent', 'table delete', 'template delete'
     ]);
   });
@@ -1195,6 +1195,9 @@ describe('every change command', () => {
     'db use': [['db', 'use', 'demo']],
     'db codegen': [['db', 'codegen']],
     'db delete': [['db', 'delete', 'shop']],
+    'app members add': [['app', 'members', 'add', 'tester@example.com', '--save-password', 'tester.pw']],
+    'app members approve': [['app', 'members', 'approve', uuid]],
+    'app members defaults': [['app', 'members', 'defaults', '--approved']],
     'records add': [['records', 'add', 'notes', '--records', '[{"title":"a"}]']],
     'records update': [['records', 'update', 'notes', '--records', '[{"id":"00000000-0000-4000-8000-000000000003","title":"b"}]']],
     'records delete': [['records', 'delete', 'notes', '--all']],
@@ -1267,8 +1270,11 @@ describe('every change command', () => {
       }
       // Their apply signs in with the person's password and never sends the stored key, so it works all the same.
       const afresh = ['agent add', 'agent renew', 'setup agent'];
+      // They act as the owner of the app with the app sign-in only, so what stops them is that no one is signed in to the app.
+      const asAppOwner = ['app members add', 'app members approve', 'app members defaults'];
+      const outcome = (name: string): unknown[] => (asAppOwner.includes(name) ? [4, 'app-signed-out', 'app'] : [4, 'signed-out', 'login']);
       expect(outcomes).toEqual(Object.fromEntries(Object.keys(RUNS).filter((name) => !local.includes(name)).flatMap((name) =>
-        afresh.includes(name) ? [[name, [3]], [`${name} --dry-run`, [0]]] : [[name, [4, 'signed-out', 'login']], [`${name} --dry-run`, [4, 'signed-out', 'login']]])));
+        afresh.includes(name) ? [[name, [3]], [`${name} --dry-run`, [0]]] : [[name, outcome(name)], [`${name} --dry-run`, outcome(name)]])));
     } finally {
       await backend.close();
     }
