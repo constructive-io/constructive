@@ -153,6 +153,13 @@ describe('the examples of the help', () => {
     expect(await run([...words.slice(1), '--help'])).toMatchObject({ code: 0 });
   });
 
+  it('of records list use --fields, which its help names outside the examples as a global flag', async () => {
+    const { out } = await run(['records', 'list', '--help']);
+    const [beforeExamples, afterExamples] = out.split('Examples:');
+    expect(afterExamples).toContain('--fields id,title');
+    expect(`${beforeExamples}${afterExamples.slice(afterExamples.indexOf('Notes:'))}`).toContain('--fields is a global flag');
+  });
+
   it('of blueprint apply hold a complete blueprint of two new tables that link, which the blueprint JSON Schema takes', () => {
     const blueprint = createConstructiveCli().manifest().commands.find((command) => command.name === 'blueprint apply');
     const words = shellWords(blueprint?.examples?.find((example) => example.command.includes('--definition'))?.command ?? '');

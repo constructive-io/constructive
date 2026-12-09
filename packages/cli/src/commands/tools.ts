@@ -422,7 +422,10 @@ export const toolEntries: ToolCommandEntry[] = [
       { command: `${CLI_NAME} records list tasks` },
       { command: `${CLI_NAME} records list tasks --where '{"done":false}' --fields id,title`, description: 'Only the rows whose done is false, and only their id and title columns' }
     ],
-    notes: [`For related rows, totals or another order, send GraphQL to the app: ${CLI_NAME} api query --plane app '<document>'.`],
+    notes: [
+      `--fields is a global flag, so the flags above do not list it: --fields id,title keeps only the id and title columns of each row (${CLI_NAME} --help).`,
+      `For related rows, totals or another order, send GraphQL to the app: ${CLI_NAME} api query --plane app '<document>'.`
+    ],
     data: (details) => details.rows,
     text: (details) => (details.rows.length ? undefined : details.message),
     warnings: (details) =>
