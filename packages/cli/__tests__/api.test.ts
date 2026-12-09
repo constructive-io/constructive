@@ -609,6 +609,17 @@ describe('api search and api describe', () => {
     expect(json.data.matches.map((match: { name: string }) => match.name)).toEqual(['invitesModules', 'orgInvites', 'createOrgInvite', 'InvitesModule', 'InvitesModuleConnection', 'OrgInvite']);
   });
 
+  it.each(['organization', 'Organizations', 'team'])('says what an organization is in this API for %s, whose name no operation holds, and first finds its operations', async (term) => {
+    const { code, json } = await run(['api', 'search', term, '--plane', 'modules']);
+    expect(code).toBe(0);
+    expect(json.meta.next.slice(0, 3).map((step: { command: string }) => step.command)).toEqual([
+      'constructive api search createUser --plane auth',
+      'constructive api search OrgInvite --plane admin',
+      'constructive api search OrgMembership --plane admin'
+    ]);
+    expect(json.meta.warnings).toContainEqual(expect.stringMatching(/^An organization is a user of type 2 /));
+  });
+
   it.each([[['api', 'search', 'database']], [['api', 'search', 'database', '--plane', 'modules']]])('does not point %j to the app plane when that is not the case', async (argv) => {
     if (argv.includes('--plane')) writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
     const { json } = await run(argv);

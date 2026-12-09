@@ -271,6 +271,24 @@ function descriptionText(description: Description): string {
   return lines.join('\n');
 }
 
+/** The words people use for an organization. No name of this API holds them: it names an organization Org, and makes one as a user. */
+const ORGANIZATION_WORDS = new Set(['org', 'orgs', 'organization', 'organizations', 'organisation', 'organisations', 'team', 'teams']);
+
+/** What an organization is in this API. */
+export const ORGANIZATION_TEXT =
+  'An organization is a user of type 2 (a person is type 1): createUser on the auth plane makes one with "type": 2, and its invites and members are OrgInvite and OrgMembership on the admin plane.';
+
+/** The searches that find the operations of an organization, each on the plane that has them. */
+export const organizationSteps = (ctx: CommandContext): NextStep[] => [
+  ctx.nextFor('api search', { term: 'createUser', plane: 'auth' }, 'Find the mutation that makes an organization: a user of type 2'),
+  ctx.nextFor('api search', { term: 'OrgInvite', plane: 'admin' }, 'Find the operations that invite a member to an organization'),
+  ctx.nextFor('api search', { term: 'OrgMembership', plane: 'admin' }, 'Find the operations that list and change the members of an organization')
+];
+
+/** For a term that names an organization, which no name of this API holds: what one is, and the searches that find its operations. */
+const aboutTerm = (term: string, ctx: CommandContext): { warnings: string[]; next: NextStep[] } =>
+  ORGANIZATION_WORDS.has(term.toLowerCase()) ? { warnings: [ORGANIZATION_TEXT], next: organizationSteps(ctx) } : { warnings: [], next: [] };
+
 const SearchInput = z.object({
   term: z.string().describe('A part of a type or field name, in any case'),
   limit: z.number().int().min(1, { error: 'must be 1 or more' }).default(20).describe('Show at most this many matches'),
@@ -289,12 +307,19 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Array<Match | PlaneM
   examples: [{ command: `${CLI_NAME} api search invite` }, { command: `${CLI_NAME} api search blueprint --plane modules` }],
   async run(input, ctx) {
     const { limit } = input;
+    const about = aboutTerm(input.term, ctx);
     if (input.plane !== undefined) {
       const { schema, target } = await introspect(input, ctx, 'api search');
       const all = search(schema, input.term);
       const matches = all.slice(0, limit);
       const text = matches.length ? matches.map(matchLine).join('\n') : `No type or field name holds "${input.term}".`;
-      return { data: { matches, total: all.length }, text, empty: matches.length === 0, next: searchNext(all, matches, () => input.plane, ctx), warnings: targetWarnings(target) };
+      return {
+        data: { matches, total: all.length },
+        text,
+        empty: matches.length === 0,
+        next: [...about.next, ...searchNext(all, matches, () => input.plane, ctx)],
+        warnings: [...about.warnings, ...targetWarnings(target)]
+      };
     }
     const session = await openSession(ctx);
     const reachable = await reachableTargets(session, ctx);
@@ -309,8 +334,8 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Array<Match | PlaneM
       data: { matches, total: all.length },
       text,
       empty: matches.length === 0,
-      next: searchNext(all, matches, () => matches[0].planes[0], ctx),
-      warnings: [...reachable.warnings, ...readWarnings(reads)]
+      next: [...about.next, ...searchNext(all, matches, () => matches[0].planes[0], ctx)],
+      warnings: [...about.warnings, ...reachable.warnings, ...readWarnings(reads)]
     };
   }
 };
