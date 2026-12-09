@@ -7,6 +7,7 @@ import { accountCommands } from './commands/account';
 import { agentCommands } from './commands/agents';
 import { apiCommands } from './commands/api';
 import { appCommands } from './commands/app';
+import { appMemberCommands } from './commands/app-members';
 import { contextCommands } from './commands/context';
 import { dbCommands } from './commands/db';
 import { mcpCommand } from './commands/mcp';
@@ -125,6 +126,7 @@ function commandsWith(tools: CommandDefinition[]): CommandDefinition[] {
     ...contextCommands,
     ...dbCommands,
     ...appCommands,
+    ...appMemberCommands,
     ...tools,
     ...apiCommands,
     mcpCommand,

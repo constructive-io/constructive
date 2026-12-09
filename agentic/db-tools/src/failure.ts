@@ -250,6 +250,7 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
   case 'ACCESS_SUSPENDED':
     return { code: 'database-unavailable' };
   case 'FORBIDDEN':
+  case 'PERMISSION_DENIED':
     return { code: 'permission-denied', ...(meaning.rows ? { hint: ROWS_REFUSED_HINT } : {}) };
   case 'READ_ONLY_TRANSACTION':
     return READ_ONLY;

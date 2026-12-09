@@ -74,7 +74,7 @@ describe('the result of table add', () => {
     ]
   };
 
-  it('says in one sentence each that the backend stored another name, and names the stored table in its next steps', async () => {
+  it('says in one sentence each that the backend stored another name, and names the stored table in its next steps, the last of which adds rows', async () => {
     const text = tableAddText(details);
     expect(text).toContain('The backend stored the table "a_b_c" as "abc", and the field "x_y" as "xy". Use the stored names in other commands.');
     const stash = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-stash-'));
@@ -82,7 +82,7 @@ describe('the result of table add', () => {
       const env: NodeJS.ProcessEnv = { ...process.env, CONSTRUCTIVE_STASH_DIR: stash };
       for (const name of OVERRIDE_ENV_VARS) delete env[name];
       const { ctx } = await commandContext([], { env, cwd: stash });
-      expect(tableAddNext(details, ctx).map((step) => step.argv.slice(1))).toEqual([['schema', 'show'], ['access', 'explain', 'abc']]);
+      expect(tableAddNext(details, ctx).map((step) => step.argv.slice(1))).toEqual([['schema', 'show'], ['access', 'explain', 'abc'], ['records', 'add', 'abc', '--records', '<json>']]);
     } finally {
       fs.rmSync(stash, { recursive: true, force: true });
     }

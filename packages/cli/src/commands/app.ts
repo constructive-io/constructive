@@ -54,7 +54,7 @@ export async function appUserOf(session: Session, cwd: string): Promise<AppUser 
 }
 
 const AppLoginInput = z.object({
-  email: z.string().describe("Email of an account of the app: one of the app's own users. The app keeps its own accounts, apart from your Constructive account"),
+  email: z.string().describe('Email of an account of the app. For a database you created, your own Constructive email is one, with the same password'),
   ...PASSWORD_STDIN,
   ...CODE_STDIN
 });
@@ -67,7 +67,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
   description:
     "Signs in to the app of the database bound to this directory, as one of the app's own users, and keeps the sign-in in your store for that database. " +
     "The records commands, the record tools of mcp and api with --plane app act as that user, under the app's own row rules. " +
-    `The app keeps its own accounts: when you created the database, your Constructive email and password are its first one, and "${CLI_NAME} app signup" adds another, to test what a second user sees. ` +
+    `The app keeps its own accounts: when you created the database, your Constructive email and password are its first one, as its owner. "${CLI_NAME} app members add" makes a test user that signs in at once, to test what a second user sees; "${CLI_NAME} app signup" signs one up as the sign-up page of the app does. ` +
     'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag; a second factor, as login takes it.',
   effect: 'write',
   immediate: true,

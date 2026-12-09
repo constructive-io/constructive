@@ -17,6 +17,40 @@ const NOTES = [{ id: 'n1', body: 'Buy milk', done: false }, { id: 'n2', body: 'C
 // How many notes the app API counts, when it counts more than NOTES holds.
 let noteCount: number | undefined;
 
+const WAITING = '0b6d5c1e-0000-4000-8000-000000000002';
+const APPROVED = '0b6d5c1e-0000-4000-8000-000000000003';
+const TESTER = '0b6d5c1e-0000-4000-8000-000000000004';
+type Membership = { id: string; actorId: string; isOwner: boolean; isAdmin: boolean; isVerified: boolean; isApproved: boolean; isActive: boolean; isBanned: boolean; isDisabled: boolean };
+const membership = (actorId: string, state: Partial<Membership> = {}): Membership => ({
+  id: `m-${actorId}`, actorId, isOwner: false, isAdmin: false, isVerified: false, isApproved: false, isActive: false, isBanned: false, isDisabled: false, ...state
+});
+// The members and the membership defaults of the app shop, as its admin plane keeps them.
+let members: Membership[];
+let defaults: { id: string; isVerified: boolean; isApproved: boolean };
+
+/** The admin plane of the app shop, as the backend answers its owner: it makes a user with an invite, and approves a member. */
+function adminAnswer(query: string, variables: Record<string, any>): unknown {
+  // A user of the app who is not its admin, as the backend refuses them.
+  if (variables.email === 'refused@example.com') return { data: { provisionAppUser: null }, errors: [{ message: 'PERMISSION_DENIED', path: ['provisionAppUser'], extensions: { code: 'PERMISSION_DENIED', class: 'public' } }] };
+  if (query.includes('provisionAppUser')) {
+    if (variables.email === 'taken@example.com') return { data: { provisionAppUser: { result: { userId: APPROVED, inviteId: null, created: false } } } };
+    if (!members.some((member) => member.actorId === TESTER)) members.push(membership(TESTER));
+    return { data: { provisionAppUser: { result: { userId: TESTER, inviteId: 'i-tester', created: true } } } };
+  }
+  if (query.includes('appInvites')) return { data: { appInvites: { nodes: variables.id === 'i-tester' ? [{ inviteToken: 'invite-tok' }] : [] } } };
+  if (query.includes('updateAppMembershipDefault')) {
+    defaults = { ...defaults, ...variables.patch };
+    return { data: { updateAppMembershipDefault: { appMembershipDefault: defaults } } };
+  }
+  if (query.includes('updateAppMembership')) {
+    const member = members.find((candidate) => candidate.id === variables.id);
+    Object.assign(member, { isApproved: true, isActive: member.isVerified });
+    return { data: { updateAppMembership: { appMembership: member } } };
+  }
+  const found = variables.userId ? members.filter((member) => member.actorId === variables.userId) : members;
+  return { data: { appMemberships: { nodes: found }, appMembershipDefaults: { nodes: [defaults] } } };
+}
+
 let stash: string;
 let project: string;
 let savedEnv: NodeJS.ProcessEnv;
@@ -32,6 +66,8 @@ beforeEach(async () => {
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
   noteCount = undefined;
+  members = [membership('buyer-1', { isOwner: true, isAdmin: true, isVerified: true, isApproved: true, isActive: true }), membership(WAITING, { isVerified: true }), membership(APPROVED, { isVerified: true, isApproved: true, isActive: true })];
+  defaults = { id: 'd-1', isVerified: false, isApproved: false };
   // Each plane is a host of its own, as the backend serves them: the app of the database "shop" is auth-shop and api-shop.
   server = http.createServer((req, res) => {
     let body = '';
@@ -48,8 +84,17 @@ beforeEach(async () => {
       // The platform rejects the stored key of the person.
       if (query.includes('currentUser')) return res.end(JSON.stringify({ data: { currentUser: null } }));
       if (host === 'auth-shop.localhost' && query.includes('signOut')) return res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
+      if (host === 'admin-shop.localhost') {
+        seen.at(-1).input = variables;
+        return res.end(JSON.stringify(adminAnswer(query, variables ?? {})));
+      }
       // Both auth planes take a sign-up and resend a confirmation email, and refuse the sign-in of an address not confirmed yet.
-      if (host.startsWith('auth') && query.includes('signUp')) return res.end(JSON.stringify({ data: { signUp: { clientMutationId: null } } }));
+      // A sign-up with the invite of the user the app made sets its password, and verifies and approves it.
+      if (host.startsWith('auth') && query.includes('signUp')) {
+        seen.at(-1).input = variables?.input;
+        if (variables?.input?.inviteToken === 'invite-tok') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true, isApproved: true, isActive: true });
+        return res.end(JSON.stringify({ data: { signUp: { clientMutationId: null } } }));
+      }
       if (host.startsWith('auth') && query.includes('sendVerificationEmail')) {
         return res.end(JSON.stringify({ data: { sendVerificationEmail: { result: variables?.input?.email !== 'confirmed@example.com' } } }));
       }
@@ -264,6 +309,147 @@ describe('the other planes of the app of this directory', () => {
     const planned = await run(['api', 'mutate', document, '--variables', '-', '--plane', 'app-auth', '--dry-run'], '{"input":{"email":"new@example.com","password":"not-shown"}}');
     expect(planned.json.data.plan.target).toEqual({ kind: 'no-credential', endpoint: at('auth-shop') });
     expect(planned.out).not.toContain('not-shown');
+  });
+});
+
+describe('the members of the app of this directory', () => {
+  const signedInToApp = async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+  };
+  const stepWords = (json: { meta: { next?: Array<{ argv: string[] }> } }) => (json.meta.next ?? []).map((step) => step.argv.slice(1).filter((word) => word !== '--json'));
+
+  it('lists each member with their state and what a new member starts with, read on the admin plane of the app as the app sign-in, with a step that approves each member who waits', async () => {
+    await signedInToApp();
+    const { code, json } = await run(['app', 'members']);
+    expect(code).toBe(0);
+    expect(seen.at(-1)).toMatchObject({ host: 'admin-shop.localhost', bearer: 'app-token' });
+    expect(json.data.members).toEqual([
+      expect.objectContaining({ userId: 'buyer-1', isOwner: true, isActive: true }),
+      expect.objectContaining({ userId: WAITING, isVerified: true, isApproved: false, isActive: false }),
+      expect.objectContaining({ userId: APPROVED, isApproved: true })
+    ]);
+    expect(json.data.defaults).toEqual({ isVerified: false, isApproved: false });
+    expect(stepWords(json)).toEqual([['app', 'members', 'approve', WAITING], ['app', 'members', 'add', '<email>', '--save-password', '<file>']]);
+
+    const text = (await run(['app', 'members', '--format', 'text'])).out;
+    expect(text).toMatch(/^buyer-1 +owner +yes +yes +yes +you: buyer@example\.com$/m);
+    expect(text).toMatch(new RegExp(`^${WAITING} +member +yes +no +no$`, 'm'));
+    expect(text).toMatch(/New members start not verified and not approved\./);
+  });
+
+  it('gives approve steps for the three newest members who wait, the newest first', async () => {
+    await signedInToApp();
+    const later = ['0b6d5c1e-0000-4000-8000-000000000005', '0b6d5c1e-0000-4000-8000-000000000006', '0b6d5c1e-0000-4000-8000-000000000007'];
+    members.push(...later.map((userId) => membership(userId)));
+    const { json } = await run(['app', 'members']);
+    expect(stepWords(json).slice(0, 3)).toEqual([...later].reverse().map((userId) => ['app', 'members', 'approve', userId]));
+  });
+
+  it('warns that the list holds only what the app user signed in may see when that user is not the owner or an admin, with the step that signs in as the owner', async () => {
+    await signedInToApp();
+    Object.assign(members[0], { isOwner: false, isAdmin: false });
+    const { code, json } = await run(['app', 'members']);
+    expect(code).toBe(0);
+    expect(json.meta.warnings).toEqual([expect.stringMatching(/^buyer@example\.com is not the owner or an admin of the app shop, so the list holds only the members that user may see\./)]);
+    expect(stepWords(json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+  });
+
+  it("refuses with no app sign-in before it sends anything to the app, and its step signs in to the app with the person's own email", async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    for (const argv of [['app', 'members'], ['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--yes'], ['app', 'members', 'approve', WAITING, '--yes']]) {
+      const { code, json } = await run(argv, 'test-pw');
+      expect(code).toBe(4);
+      expect(json.error.code).toBe('app-signed-out');
+      expect(stepWords(json)[0]).toEqual(['app', 'login', '--email', 'dev@example.com', '--password-stdin']);
+    }
+    expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
+  });
+
+  it('makes a test user that signs in at once: the app makes it as the owner, it takes its invite with no credential and a new password, which goes only to a file that only the person reads', async () => {
+    await signedInToApp();
+    const { code, json, out, err } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', 'tester.pw', '--yes']);
+    expect(code).toBe(0);
+    const file = path.join(fs.realpathSync(project), 'tester.pw');
+    expect(json.data).toMatchObject({ user: { userId: TESTER, email: 'tester@example.com' }, member: { isVerified: true, isApproved: true, isActive: true } });
+    expect(fs.realpathSync(json.data.passwordFile)).toBe(file);
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    const password = fs.readFileSync(file, 'utf8');
+    expect(password.length).toBeGreaterThanOrEqual(24);
+
+    const made = seen.find((call) => /provisionAppUser/.test(call.query));
+    expect(made).toMatchObject({ host: 'admin-shop.localhost', bearer: 'app-token', input: { email: 'tester@example.com' } });
+    const claim = seen.find((call) => /signUp/.test(call.query));
+    expect(claim).toMatchObject({ host: 'auth-shop.localhost', bearer: undefined, input: { email: 'tester@example.com', password, inviteToken: 'invite-tok' } });
+    expect(out + err).not.toContain(password);
+    expect(out + err).not.toContain('invite-tok');
+    expect(stepWords(json)).toEqual([['app', 'login', '--email', 'tester@example.com', '--password-stdin']]);
+  });
+
+  it('takes the password from stdin; an address with an account, a file that exists or a run under --as changes nothing, and a refusal points to the owner', async () => {
+    await signedInToApp();
+    const piped = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--yes'], 'chosen-pw');
+    expect(piped.code).toBe(0);
+    expect(seen.find((call) => /signUp/.test(call.query)).input).toMatchObject({ password: 'chosen-pw' });
+    expect(piped.out + piped.err).not.toContain('chosen-pw');
+
+    const before = seen.length;
+    const taken = await run(['app', 'members', 'add', 'taken@example.com', '--save-password', 'taken.pw', '--yes']);
+    expect(taken.code).toBe(1);
+    expect(taken.json.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/has an account of taken@example\.com already/) });
+    expect(fs.existsSync(path.join(project, 'taken.pw'))).toBe(false);
+    expect(seen.slice(before).filter((call) => /signUp|appInvites/.test(call.query))).toEqual([]);
+
+    fs.writeFileSync(path.join(project, 'kept.pw'), 'kept');
+    const sent = seen.length;
+    const exists = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', 'kept.pw', '--yes']);
+    expect(exists.code).toBe(2);
+    expect(exists.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--save-password' } });
+    expect(fs.readFileSync(path.join(project, 'kept.pw'), 'utf8')).toBe('kept');
+    const agent = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', 'new.pw', '--as', 'helper', '--yes']);
+    expect(agent.code).toBe(2);
+    expect(agent.json.error.details).toMatchObject({ flag: '--as' });
+    expect(seen.length).toBe(sent);
+
+    const refused = await run(['app', 'members', 'add', 'refused@example.com', '--password-stdin', '--yes'], 'pw-12345678');
+    expect(refused.json.error.code).toBe('permission-denied');
+    expect(stepWords(refused.json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+  });
+
+  it('approves a member who waits by user id, says so of one approved already, and names no member it does not find', async () => {
+    await signedInToApp();
+    const approved = await run(['app', 'members', 'approve', WAITING, '--yes']);
+    expect(approved.code).toBe(0);
+    expect(seen.at(-1)).toMatchObject({ host: 'admin-shop.localhost', bearer: 'app-token', query: expect.stringContaining('updateAppMembership'), input: { id: `m-${WAITING}` } });
+    expect(approved.json.data.member).toMatchObject({ userId: WAITING, isApproved: true, isActive: true });
+
+    const before = seen.length;
+    const again = await run(['app', 'members', 'approve', APPROVED, '--yes', '--format', 'text']);
+    expect(again.code).toBe(0);
+    expect(again.err).toMatch(/approved already; nothing changed/);
+    expect(seen.slice(before).filter((call) => /updateAppMembership/.test(call.query))).toEqual([]);
+
+    const unknown = await run(['app', 'members', 'approve', '0b6d5c1e-0000-4000-8000-0000000000ff', '--yes']);
+    expect(unknown.code).toBe(1);
+    expect(unknown.json.error.code).toBe('not-found');
+    expect(stepWords(unknown.json)).toEqual([['app', 'members']]);
+  });
+
+  it('sets what a new member starts with, changes nothing when it is so already, and needs a flag', async () => {
+    await signedInToApp();
+    const set = await run(['app', 'members', 'defaults', '--approved', '--yes']);
+    expect(set.code).toBe(0);
+    expect(seen.at(-1).input).toEqual({ id: 'd-1', patch: { isApproved: true } });
+    expect(set.json.data.defaults).toEqual({ isVerified: false, isApproved: true });
+
+    const same = await run(['app', 'members', 'defaults', '--no-verified', '--dry-run']);
+    expect(same.json.data.plan.message).toMatch(/nothing changes/);
+
+    const none = await run(['app', 'members', 'defaults', '--yes']);
+    expect(none.code).toBe(2);
+    expect(none.json.error.code).toBe('missing-input');
   });
 });
 

@@ -212,7 +212,13 @@ export function tableAddText(details: ProvisionBlueprintDetails): string {
 
 /** The steps after table add, with the table under the name the backend stored. */
 export function tableAddNext(details: ProvisionBlueprintDetails, ctx: CommandContext): NextStep[] {
-  return [SCHEMA_SHOW(ctx), ...details.tables.map((table) => ctx.nextFor('access explain', { table_name: table.name }, 'See its rules in plain words'))];
+  return [
+    SCHEMA_SHOW(ctx),
+    ...details.tables.flatMap((table) => [
+      ctx.nextFor('access explain', { table_name: table.name }, 'See its rules in plain words'),
+      ctx.next(['records', 'add', table.name, '--records', { placeholder: 'json' }], 'Add rows to it as the user signed in to the app (app login)')
+    ])
+  ];
 }
 
 export const gate = createConstructiveGatePolicy(constructiveGateDeps());

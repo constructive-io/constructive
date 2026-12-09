@@ -88,6 +88,12 @@ const EVENTS: Event[] = [
     sent: answer('UNAUTHENTICATED', { code: 'UNAUTHENTICATED', class: 'public' }),
     code: 'signed-out',
   },
+  {
+    // What a live app answered when a user who is not its admin called provisionAppUser.
+    event: 'a procedure refuses a caller without the capability (PERMISSION_DENIED raise)',
+    sent: answer('PERMISSION_DENIED', { code: 'PERMISSION_DENIED', class: 'public' }),
+    code: 'permission-denied',
+  },
 ];
 
 const ROWS = EVENTS.map(({ event, sent, code }) => [event, sent, code] as const);

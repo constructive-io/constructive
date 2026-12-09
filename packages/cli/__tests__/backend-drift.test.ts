@@ -85,15 +85,30 @@ describe('the map of the backend mutations (backend-mutations.json)', () => {
   });
 });
 
+type CheckedAppPlane = 'app-admin' | 'app-auth';
+
+// The admin and auth planes of an app come from the modules that make the platform's own, so their documents are checked there.
+const SCHEMA_OF: Record<CheckedAppPlane, ServedPlane> = { 'app-admin': 'admin', 'app-auth': 'auth' };
+
 /** The plane each GraphQL document written in the CLI source is sent to. */
-const PLANE_OF: Record<string, ServedPlane> = {
+const PLANE_OF: Record<string, ServedPlane | CheckedAppPlane> = {
   ListDatabases: 'api',
   StepUpPassword: 'auth',
   StepUpSend: 'auth',
   StepUpCode: 'auth',
   DeleteDatabase: 'api',
-  createI18NModule: 'modules'
+  createI18NModule: 'modules',
+  AppMembers: 'app-admin',
+  AppMember: 'app-admin',
+  AppMembershipDefaults: 'app-admin',
+  ProvisionAppUser: 'app-admin',
+  AppInviteToken: 'app-admin',
+  ClaimAppInvite: 'app-auth',
+  ApproveAppMember: 'app-admin',
+  SetAppMembershipDefaults: 'app-admin'
 };
+
+const schemaOf = (plane: ServedPlane | CheckedAppPlane): GraphQLSchema => schemas[plane in SCHEMA_OF ? SCHEMA_OF[plane as CheckedAppPlane] : (plane as ServedPlane)];
 
 /** The GraphQL documents written as string literals in the CLI source, by operation name, or by first field when unnamed. */
 function sourceDocuments(): Array<[string, string]> {
@@ -122,6 +137,6 @@ describe('the GraphQL documents written in the CLI source', () => {
   });
 
   it.each(documents)('%s is valid on its plane', (name, text) => {
-    expect(validate(schemas[PLANE_OF[name]], parse(text)).map((error) => error.message)).toEqual([]);
+    expect(validate(schemaOf(PLANE_OF[name]), parse(text)).map((error) => error.message)).toEqual([]);
   });
 });

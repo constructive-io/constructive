@@ -15,6 +15,7 @@ import { alignColumns as columns, findingLine } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import { changeExamples, CLI_NAME } from '../session';
+import { testUserSteps } from './app-members';
 
 type PolicyTypeDetails = Awaited<ReturnType<typeof describePolicyTypeTool.execute>>['details'];
 
@@ -254,7 +255,7 @@ export const accessEntries = [
     ],
     notes: ['It says what each stored rule checks, not who passes it: a finding fires when the structure may let in more people than meant, or lock out people who should pass.'],
     empty: (details) => details.tables.length === 0,
-    next: (details, _params, ctx) => explainNext(details, ctx)
+    next: (details, _params, ctx) => [...explainNext(details, ctx), ...(details.tables.length ? testUserSteps(ctx) : [])]
   }),
   toolCommand(setAccessTool, {
     name: 'access set',
@@ -265,7 +266,7 @@ export const accessEntries = [
     toInput: rulesInput,
     examples: changeExamples(`access set tasks --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, { plan: 'See the rules now and after, in words; nothing changes' }),
     notes: [RULE_TYPES_NOTE],
-    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now')]
+    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), ...testUserSteps(ctx)]
   }),
   toolCommand(addPoliciesTool, {
     name: 'access add',
@@ -279,6 +280,6 @@ export const accessEntries = [
       plan: 'See the plan that also lets every member of the app read the rows'
     }),
     warnings: ({ findings }) => findingWarnings(findings),
-    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now')]
+    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), ...testUserSteps(ctx)]
   })
 ];
