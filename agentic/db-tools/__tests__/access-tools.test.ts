@@ -770,7 +770,14 @@ describe('what an access change does to the table', () => {
 
     const ready = await constructiveGateDeps().precondition('provision_blueprint', input, cwd);
 
-    expect(ready).toMatchObject({ kind: 'blocked', failure: { code: 'invalid-input', message: expect.stringContaining('AuthzPeerOwnership reads the column "peer_id"') } });
+    expect(ready).toMatchObject({
+      kind: 'blocked',
+      failure: {
+        code: 'invalid-input',
+        message: 'Table "notes", rule 1 (AuthzPeerOwnership) reads the column "peer_id", which no field or node of notes adds, so the backend cannot build the rule.',
+        hint: 'Add peer_id to the fields of notes, or name a column it has.',
+      },
+    });
   });
 
   it('says a change refused in a read-only transaction is read-only, with no call that writes', async () => {
@@ -949,15 +956,24 @@ describe('rules as the backend will store them', () => {
       return (created.variables.input as { blueprint: { definition: { tables: Array<{ table_name: string; policies: SentPolicy[] }> } } }).blueprint.definition;
     };
 
-    it('provision_blueprint: sends a new table of the blueprint by its name, which the backend resolves once it has made the tables, and an existing one by its id', async () => {
-      const definition = {
-        tables: [
-          { table_name: 'notes', fields: [{ name: 'title', type: 'text' }], policies: [readsByName('note_shares', 'reviewers')] },
-          { table_name: 'note_shares', fields: [{ name: 'title', type: 'text' }], policies: [] },
-        ],
-      };
+    const notesReading = (name: string) => ({
+      tables: [
+        { table_name: 'notes', fields: [{ name: 'title', type: 'text' }], policies: [readsByName('note_shares', name)] },
+        { table_name: 'note_shares', fields: [{ name: 'title', type: 'text' }], policies: [] },
+      ],
+    });
 
-      const result = await run('provision_blueprint', { name: 'notes', description: 'Notes', definition });
+    it('provision_blueprint: sends a table of the blueprint, and one table of the database has, by its name, which the backend resolves after the relations', async () => {
+      const result = await run('provision_blueprint', { name: 'notes', description: 'Notes', definition: notesReading('reviewers') });
+
+      expect(result.failure).toBeUndefined();
+      expect(blueprintSent().tables[0].policies[0].data).toEqual({ ref_table: 'note_shares', join, exists: { ref_table: 'reviewers', join } });
+    });
+
+    it('provision_blueprint: sends the id of an app table whose name a table of a module has too, which the backend cannot resolve by the name', async () => {
+      otherTables.push({ id: 'b-reviewers', name: 'reviewers', category: 'MODULE', schemaId: 'schema-billing' });
+
+      const result = await run('provision_blueprint', { name: 'notes', description: 'Notes', definition: notesReading('reviewers') });
 
       expect(result.failure).toBeUndefined();
       expect(blueprintSent().tables[0].policies[0].data).toEqual({ ref_table: 'note_shares', join, exists: { ref_table: 'reviewers', ref_table_id: REVIEWERS, join } });
@@ -1102,7 +1118,8 @@ describe('rules as the backend will store them', () => {
           hint:
             'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there. ' +
             'When that table links to the other, the node DataInheritFromParent copies the column on each write: "parent_fk_field" is the column that links, and "fields" lists the columns to copy. ' +
-            'The node needs the column that links as a field of the table: in a blueprint, list it in the table\'s "fields" too, not only in the relation.',
+            'In a blueprint, the backend builds the node before the relations, so list the column that links in the table\'s "fields" too, not only in the relation, ' +
+            'and give the node "parent_table", the table it links to.',
           calls: [suggests('describe_node_type', { type: 'DataInheritFromParent' })],
         },
       });

@@ -7,7 +7,7 @@ import { expandBlueprintDefaults } from '../src/blueprint/blueprint-defaults';
 import { blueprintProblems } from '../src/blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault, toFieldType } from '../src/blueprint/field-type';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 
 describe('field-type conversions', () => {
   it('round-trips array types', () => {
@@ -162,13 +162,16 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
   let cwd: string;
   let backend: FakeBackend;
 
-  // The project database has the schemas app_public and sales, the table users, and refuses to create a blueprint.
+  // The project database has the schemas app_public and sales, the table users with its id, and refuses to create a
+  // blueprint.
+  const USERS_ID = 'b0000000-0000-4000-8000-0000000000a1';
   function answer({ query }: SeenRequest): GraphQLAnswer {
     if (/ProbeDatabase/.test(query)) return projectAnswer(query, 'ME');
     if (/\bschemas\b/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }, { id: 'schema-2', name: 'sales' }] } } };
     if (/createBlueprint/.test(query)) return { data: null, errors: [{ message: 'the test backend refuses every change' }] };
-    if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'users' }] } } };
-    return { data: {} };
+    if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: USERS_ID, name: 'users', schemaId: 'schema-1', category: 'APP' }] } } };
+    if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'id', type: { name: 'uuid' }, isRequired: true, defaultValue: null, tableId: USERS_ID }] } } };
+    return emptyAnswer(query);
   }
 
   beforeEach(async () => {
@@ -441,5 +444,150 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     await tool.execute(tool.parameters.parse(params), { cwd });
 
     expect((sent()?.input.blueprint.definition.tables as Array<{ fields: unknown[] }>)[0].fields).toEqual([{ name: 'owner_id', type: { name: 'uuid' } }]);
+  });
+
+  // The shapes of w5x-blueprint-phases.sh: the backend builds the nodes and the rules of each table with the table, but
+  // a rule that names a table by "ref_table" alone after the relations; and a junction table's nodes and rules before
+  // its link columns.
+  describe('in the order the backend builds a blueprint', () => {
+    const OWNER = { $type: 'AuthzDirectOwner', privileges: ['select', 'insert', 'update', 'delete'], data: { entity_field: 'owner_id' } };
+    const reads = (table: string, local: string, ref: string, more: Record<string, unknown> = {}) => ({ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: table, join: [{ local_column: local, ref_column: ref }], ...more } });
+    const ownerOf = (column: string) => ({ $type: 'AuthzDirectOwner', privileges: ['select'], policy_name: 'linked_reads', data: { entity_field: column } });
+    const projects = { table_name: 'projects', nodes: ['DataDirectOwner'], fields: [{ name: 'name', type: 'text' }], policies: [OWNER] };
+    const tasks = (policies: unknown[] = [], fields: unknown[] = []) => ({ table_name: 'tasks', nodes: ['DataDirectOwner'], fields: [{ name: 'title', type: 'text' }, ...fields], policies: [OWNER, ...policies] });
+    const belongs = { $type: 'RelationBelongsTo', source_table: 'tasks', target_table: 'projects', field_name: 'project_id', delete_action: 'c' };
+    const many = (more: Record<string, unknown> = {}) => ({
+      $type: 'RelationManyToMany',
+      source_table: 'tasks',
+      target_table: 'projects',
+      junction_table_name: 'links',
+      source_field_name: 'task_id',
+      target_field_name: 'project_id',
+      use_composite_key: true,
+      ...more,
+    });
+    const board = (definition: Record<string, unknown>) => ({ name: 'board', description: 'Tasks', definition });
+    const sentRules = () => {
+      const definition = sent()?.input.blueprint.definition as { tables: Array<{ policies?: unknown[] }>; relations?: Array<{ policies?: unknown[] }> };
+      return [...definition.tables, ...(definition.relations ?? [])].flatMap((entry) => entry.policies ?? []);
+    };
+
+    it.each([
+      ['a rule that names a sibling by "ref_table" alone and reads the column a relation adds', { tables: [projects, tasks([reads('projects', 'project_id', 'id')])], relations: [belongs] }, 'projects'],
+      ['a rule that names the junction table of a relation of the blueprint', { tables: [projects, tasks([reads('links', 'id', 'task_id')])], relations: [many()] }, 'links'],
+      ['a rule that names a table that exists by "ref_table" alone and reads the column a relation adds', { tables: [projects, tasks([reads('users', 'project_id', 'id')])], relations: [belongs] }, 'users'],
+    ])('takes %s, which the backend builds after the relations, and sends the name as given', async (_case, definition, named) => {
+      const result = await tool.execute(tool.parameters.parse(board(definition)), { cwd });
+
+      expect(result.failure?.message).toMatch(/^Failed to provision "board"/);
+      expect(sentRules()).toContainEqual(expect.objectContaining({ data: expect.objectContaining({ ref_table: named }) }));
+    });
+
+    it('takes a relation whose node is a name and whose rule names a sibling by "ref_table" alone, and sends them as the registry has them', async () => {
+      const definition = { tables: [projects, tasks()], relations: [many({ nodes: ['DataDirectOwner'], policies: [OWNER, reads('tasks', 'owner_id', 'owner_id')] })] };
+
+      await tool.execute(tool.parameters.parse(board(definition)), { cwd });
+
+      const [relation] = (sent()?.input.blueprint.definition as { relations: Array<Record<string, unknown>> }).relations;
+      expect(relation.nodes).toEqual([{ $type: 'DataDirectOwner' }]);
+      expect(relation.policies).toEqual([
+        expect.objectContaining({ $type: 'AuthzDirectOwner', policy_role: 'authenticated' }),
+        expect.objectContaining({ $type: 'AuthzValueExists', policy_role: 'authenticated', data: expect.objectContaining({ ref_table: 'tasks' }) }),
+      ]);
+    });
+
+    it.each([
+      [
+        'a rule that names no table',
+        tasks([ownerOf('project_id')]),
+        'Table "tasks", rule 2 (AuthzDirectOwner) reads the column "project_id", which relation 1 (RelationBelongsTo) adds to tasks. ' +
+          'The backend builds this rule with the table, before the relations, so the column does not exist yet.',
+        'List project_id in the fields of tasks too, with "is_required": true as the relation has it: the relation then links the column that is there.',
+      ],
+      [
+        'a rule that names a table with its schema',
+        tasks([{ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: 'app_public', ref_table: 'users', join: [{ local_column: 'project_id', ref_column: 'id' }] } }]),
+        'Table "tasks", rule 2 (AuthzValueExists) reads the column "project_id", which relation 1 (RelationBelongsTo) adds to tasks. ' +
+          'The backend builds this rule with the table, before the relations, so the column does not exist yet.',
+        'List project_id in the fields of tasks too, with "is_required": true as the relation has it: the relation then links the column that is there. ' +
+          'Or name users by "ref_table" alone, with no "ref_schema": the backend builds such a rule after the relations.',
+      ],
+    ])('refuses %s that reads the column a relation adds, which the backend builds before the relations, and gives the ways that work', async (_case, table, message, hint) => {
+      const result = await tool.execute(tool.parameters.parse(board({ tables: [projects, table], relations: [belongs] })), { cwd });
+
+      expect(result.failure).toEqual({ code: 'invalid-input', message, hint });
+      expect(sent()).toBeUndefined();
+    });
+
+    const junctionAsTable =
+      'Write links as a table of the blueprint, with task_id and project_id in its fields ("is_required": true) and the relation\'s nodes and rules, ' +
+      'and a RelationBelongsTo from it to tasks on task_id and one to projects on project_id, in place of the RelationManyToMany.';
+
+    it.each([
+      ['names no table', ownerOf('project_id'), 'rule 2 (AuthzDirectOwner) reads the column "project_id"'],
+      ['names a sibling by "ref_table" alone', reads('tasks', 'task_id', 'id'), 'rule 2 (AuthzValueExists) reads the column "task_id"'],
+    ])('refuses a rule of a junction table that %s and reads a link column, which the backend adds after the rules, and gives the way that works', async (_case, rule, reading) => {
+      const definition = { tables: [projects, tasks()], relations: [many({ nodes: ['DataDirectOwner'], policies: [OWNER, rule] })] };
+
+      const result = await tool.execute(tool.parameters.parse(board(definition)), { cwd });
+
+      expect(result.failure).toEqual({
+        code: 'invalid-input',
+        message:
+          `Relation 1 (RelationManyToMany), ${reading}, a link column of the junction table links. ` +
+          'The backend makes the junction table with the relation\'s nodes and rules, and adds its link columns after them, so the column does not exist yet.',
+        hint: junctionAsTable,
+      });
+      expect(sent()).toBeUndefined();
+    });
+
+    it('refuses rules of a table and of a junction table that read each other into a loop', async () => {
+      const definition = {
+        tables: [projects, tasks([reads('links', 'id', 'task_id')])],
+        relations: [many({ nodes: ['DataDirectOwner'], policies: [OWNER, reads('tasks', 'owner_id', 'owner_id')] })],
+      };
+
+      const result = await tool.execute(tool.parameters.parse(board(definition)), { cwd });
+
+      expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringMatching(/^The rules of (tasks|links) read (links|tasks), and the rules of (links|tasks) read (tasks|links), so for "authenticated" the database refuses select/) });
+      expect(sent()).toBeUndefined();
+    });
+
+    const inherit = (data: Record<string, unknown>) => ({ $type: 'DataInheritFromParent', data: { parent_fk_field: 'task_id', fields: ['owner_id'], ...data } });
+    const reviewers = (nodes: unknown[], fields: unknown[] = []) => ({ table_name: 'reviewers', nodes: ['DataDirectOwner', ...nodes], fields, policies: [OWNER] });
+    const reviewerOf = { $type: 'RelationBelongsTo', source_table: 'reviewers', target_table: 'tasks', field_name: 'task_id', delete_action: 'c' };
+    const taskId = [{ name: 'task_id', type: 'uuid', is_required: true }];
+
+    it.each([
+      [
+        'its link column in the fields and no "parent_table"',
+        { tables: [projects, tasks(), reviewers([inherit({})], taskId)], relations: [reviewerOf] },
+        'Table "reviewers": DataInheritFromParent finds its parent table by the link of task_id, and the backend adds that link with the relations, after the node, so the build fails without "parent_table".',
+        'Give DataInheritFromParent "parent_table": "tasks".',
+      ],
+      [
+        'its link column from a relation',
+        { tables: [projects, tasks(), reviewers([inherit({ parent_table: 'tasks' })])], relations: [reviewerOf] },
+        'Table "reviewers": DataInheritFromParent reads its link column "task_id" when the backend builds the table, and relation 1 (RelationBelongsTo) adds task_id later, with the relations, so the build fails.',
+        'List task_id in the fields of reviewers too, with "is_required": true as the relation has it.',
+      ],
+      [
+        'its link column from a relation and no "parent_table"',
+        { tables: [projects, tasks(), reviewers([inherit({})])], relations: [reviewerOf] },
+        'Table "reviewers": DataInheritFromParent reads its link column "task_id" when the backend builds the table, and relation 1 (RelationBelongsTo) adds task_id later, with the relations, so the build fails.',
+        'List task_id in the fields of reviewers too, with "is_required": true as the relation has it, and give DataInheritFromParent "parent_table": "tasks".',
+      ],
+      [
+        'a link column of its junction table',
+        { tables: [projects, tasks()], relations: [many({ nodes: ['DataDirectOwner', inherit({ parent_table: 'tasks' })], policies: [OWNER] })] },
+        'Relation 1 (RelationManyToMany): DataInheritFromParent reads its link column "task_id" when the backend makes the junction table links, and the backend adds the link columns after the relation\'s nodes, so the build fails.',
+        junctionAsTable,
+      ],
+    ])('refuses DataInheritFromParent with %s, which the build fails on, and gives the fix', async (_case, definition, message, hint) => {
+      const result = await tool.execute(tool.parameters.parse(board(definition)), { cwd });
+
+      expect(result.failure).toMatchObject({ code: 'invalid-input', message, hint, calls: [expect.objectContaining({ tool: 'describe_node_type', input: { type: 'DataInheritFromParent' } })] });
+      expect(sent()).toBeUndefined();
+    });
   });
 });

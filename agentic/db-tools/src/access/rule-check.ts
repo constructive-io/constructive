@@ -426,7 +426,8 @@ export function readLoopFailure(tables: readonly ReadingTable[], changed: readon
       ? "Let the rule read only the row's own columns, or another table whose rules do not lead back to this one."
       : 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there. ' +
         `When that table links to the other, the node ${INHERIT} copies the column on each write: "parent_fk_field" is the column that links, and "fields" lists the columns to copy. ` +
-        'The node needs the column that links as a field of the table: in a blueprint, list it in the table\'s "fields" too, not only in the relation.',
+        'In a blueprint, the backend builds the node before the relations, so list the column that links in the table\'s "fields" too, not only in the relation, ' +
+        'and give the node "parent_table", the table it links to.',
     ...(self ? {} : { calls: [{ tool: 'describe_node_type', input: { type: INHERIT }, why: `See the parameters of ${INHERIT}` }] })
   };
 }
