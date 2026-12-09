@@ -49,11 +49,13 @@ import { generationOf } from './cache-generation';
 import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
+import { IdleReleasingPgSubscriber } from './pg-subscriber';
 import type { ClosableWebSocket } from './websocket';
 import {
   authenticatedWebSocketRequest,
   forwardWebSocketUpgrade,
   rememberWebSocket,
+  restartSubscribedSockets,
   watchWebSocketCredentials
 } from './websocket';
 
@@ -155,6 +157,30 @@ export const isGraphiqlEnabled = (
   graphileOptions?: ConstructiveOptions['graphile'],
   nodeEnv: string | undefined = process.env.NODE_ENV
 ): boolean => graphileOptions?.graphiql ?? nodeEnv !== 'production';
+
+/**
+ * When PostgreSQL drops the connection a handler's subscriptions listen on,
+ * have their clients reconnect and subscribe again. `handler` is looked up at
+ * that moment: the preset exists before the handler built from it.
+ */
+const resubscribeWhenInterrupted = (
+  preset: GraphileConfig.Preset,
+  key: string,
+  handler: () => GraphileCacheEntry | undefined
+): void => {
+  for (const { pgSubscriber } of preset.pgServices ?? []) {
+    if (!(pgSubscriber instanceof IdleReleasingPgSubscriber)) continue;
+    pgSubscriber.onInterrupted = () => {
+      const entry = handler();
+      if (!entry) return;
+      const closed = restartSubscribedSockets(entry);
+      log.warn(
+        `PostGraphile[${key}] lost the PostgreSQL connection its subscriptions listen on; ` +
+          `closed ${closed} WebSocket(s) so their clients subscribe again`
+      );
+    };
+  }
+};
 
 /**
  * Build a PostGraphile v5 preset for a tenant.
@@ -586,6 +612,8 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         platform?.platform,
         opts
       );
+      let handler: GraphileCacheEntry | undefined;
+      resubscribeWhenInterrupted(preset, key, () => handler);
       const instance = await observeGraphileBuild(
         {
           cacheKey: key,
@@ -600,6 +628,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         }),
         { enabled: observabilityEnabled }
       );
+      handler = instance;
       // The service entry this build read was evicted while it ran: the
       // handler describes a service that may no longer exist, so it is
       // released rather than admitted, and the requests resolve it again.
