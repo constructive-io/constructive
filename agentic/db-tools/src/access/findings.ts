@@ -167,6 +167,30 @@ export function granted(input: Pick<TableAccessInput, 'grants'>, role: string, p
     .some((item) => String(Array.isArray(item) ? item[0] : item).toLowerCase() === privilege);
 }
 
+const RULE_PRIVILEGES: TablePrivilege[] = ['select', 'insert', 'update', 'delete'];
+
+/**
+ * The grants the rules need beside the grants `have`: each role a rule names gets each privilege of its rules that
+ * `have` does not grant it on any column, on every column. A rule lets a role in only where the table grants that role
+ * the operation; a grant `have` gives is neither repeated nor widened.
+ */
+export function ruleRoleGrants(
+  rules: ReadonlyArray<{ policy_role?: string; privileges?: readonly string[] }>,
+  have: NonNullable<TableAccessInput['grants']>
+): NonNullable<TableAccessInput['grants']> {
+  const byRole = new Map<string, Set<string>>();
+  for (const rule of rules) {
+    const role = rule.policy_role ?? SIGNED_IN;
+    const privileges = byRole.get(role) ?? new Set<string>();
+    for (const privilege of rule.privileges ?? []) privileges.add(privilege.toLowerCase());
+    byRole.set(role, privileges);
+  }
+  return [...byRole].flatMap(([role, privileges]) => {
+    const missing = RULE_PRIVILEGES.filter((privilege) => privileges.has(privilege) && !granted({ grants: have }, role, privilege));
+    return missing.length ? [{ roles: [role], privileges: missing.map((privilege) => [privilege, '*']) }] : [];
+  });
+}
+
 function rolesOf(input: TableAccessInput, parts: Part[]): string[] {
   const named = [...parts.map((item) => item.role), ...(input.grants ?? []).flatMap((grant) => grant.roles)];
   const roles = new Set([SIGNED_IN, ...named.filter((role) => role !== PUBLIC), ...(named.includes(PUBLIC) ? [ANONYMOUS] : [])]);
@@ -203,6 +227,12 @@ const FINDINGS: Record<string, FindingWords> = {
       'The table grants this operation to a role that no rule names, so the database refuses it for that role unless the role is a member of a role a rule names; the signed-in ("authenticated") and the signed-out ("anonymous") are not members of each other.',
     risk: 'People of that role who expect to do it cannot, unless their role is a member of a role a rule names.',
     fix: 'Add a rule for this operation for that role, or for public, or remove the grant.'
+  },
+  'policy-without-grant': {
+    level: 'medium',
+    summary: 'A rule lets a role do this, but the table grants that role nothing of it, so the database refuses it, and the app\'s API may leave it out.',
+    risk: 'The people the rule names cannot do it, and the app\'s API may offer no way to.',
+    fix: 'Set the same rules again: a change of rules grants each role the operations its rules let it do where the table grants it none.'
   },
   'policies-without-row-security': {
     level: 'high',
@@ -266,7 +296,9 @@ interface Literal {
 type Clause = Literal[];
 const MAX_CLAUSES = 64;
 
-const checkOf = (literal: Literal): AccessCheck | undefined => (literal.leaf ? ACCESS_CHECKS[literal.leaf.type] : undefined);
+const NAMED_BY_CONDITION: AccessCheck = { person: 'named' };
+
+const checkOf = (literal: Literal): AccessCheck | undefined => (literal.leaf ? (literal.leaf.caller ? NAMED_BY_CONDITION : ACCESS_CHECKS[literal.leaf.type]) : undefined);
 
 function clausesOf(expr: Expr, positive = true): Clause[] | undefined {
   if (expr.kind === 'leaf') return [[{ leaf: expr, positive }]];
@@ -515,6 +547,9 @@ export function accessFindings(input: TableAccessInput): AccessFinding[] {
       !rlsOff &&
       parts.some(lets) &&
       rolesOf(input, parts).some((role) => granted(input, role, PRIVILEGE[operation]) && !parts.some((item) => appliesTo(item, role) && lets(item))),
+    // A rule for public reaches every role, some of which the table may mean to keep out, so only a rule of one role counts.
+    'policy-without-grant': (parts, operation) =>
+      Boolean(input.grants) && !rlsOff && parts.some((item) => item.role !== PUBLIC && permissiveClauses([item]).length > 0 && !granted(input, item.role, PRIVILEGE[operation])),
     'policies-without-row-security': (parts) => rlsOff && parts.length > 0,
     'anyone-can-change': (parts, operation) =>
       operation !== 'read' &&

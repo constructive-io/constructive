@@ -36,6 +36,15 @@ function expandField(field: unknown): unknown {
   return { ...rest, type, ...(value === undefined ? {} : { default: value }) };
 }
 
+const newTableGrants = (policies: unknown[]) => [...DEFAULT_GRANTS, ...ruleRoleGrants(policies.filter(isRecord), DEFAULT_GRANTS)];
+
+// The junction table a many-to-many relation makes, with row security on, gets the grants of a new table unless the
+// relation gives its own; a relation that names a junction table that exists changes no grant.
+function expandRelation(relation: unknown): unknown {
+  if (!isRecord(relation) || relation.$type !== 'RelationManyToMany' || relation.junction_table_id != null || relation.grants !== undefined) return relation;
+  return { ...relation, grants: newTableGrants(listOf(relation.policies).map(expandPolicy)) };
+}
+
 // A new table: DataId first, its own nodes, the Data nodes its rules need, DataTimestamps last; its fields as given (the
 // backend creates them before the nodes, and a node keeps a column that exists); row security on and the default
 // grants unless it gives its own.
@@ -60,7 +69,7 @@ function expandTable(table: unknown): unknown {
   return {
     ...table,
     use_rls: table.use_rls ?? true,
-    grants: table.grants ?? [...DEFAULT_GRANTS, ...ruleRoleGrants(policies.filter(isRecord))],
+    grants: table.grants ?? newTableGrants(policies),
     nodes,
     ...(Array.isArray(table.policies) ? { policies } : {}),
     ...(fields === undefined ? {} : { fields }),
@@ -71,10 +80,15 @@ function expandTable(table: unknown): unknown {
  * The blueprint the backend receives, with every key the caller gave. A new table (one with a table_name) gets DataId,
  * its own nodes, the Data nodes its rules need (node-type-registry's `dataNodesForPolicies`) and DataTimestamps; row
  * security and the default grants when it gives none; each rule's role, privileges and kind when it gives none; and its
- * fields, each field's type and default in the backend's form. An entry that attaches to
+ * fields, each field's type and default in the backend's form. The junction table of a many-to-many relation gets the
+ * default grants when the relation gives none. An entry that attaches to
  * a module's table, and every other key of the definition, goes as given. Nothing here checks the blueprint: the
  * registry's JSON Schema and the backend do.
  */
 export function expandBlueprintDefaults(definition: Record<string, unknown>): Record<string, unknown> {
-  return { ...definition, ...(Array.isArray(definition.tables) ? { tables: definition.tables.map(expandTable) } : {}) };
+  return {
+    ...definition,
+    ...(Array.isArray(definition.tables) ? { tables: definition.tables.map(expandTable) } : {}),
+    ...(Array.isArray(definition.relations) ? { relations: definition.relations.map(expandRelation) } : {}),
+  };
 }

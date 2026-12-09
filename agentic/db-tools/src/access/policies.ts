@@ -225,6 +225,8 @@ export interface Leaf {
   type: string;
   /** Normal form. */
   data: Record<string, unknown>;
+  /** A value rule whose own conditions let in only the rows of the table it reads whose column is the signed-in person's id. */
+  caller?: true;
 }
 
 /** A policy's expression: one node, or a composite's and/or/not tree. `raw` is a part no Authz node describes. */
@@ -234,7 +236,36 @@ const RAW: Expr = { kind: 'raw' };
 
 export function exprOf(type: string, data: Record<string, unknown>): Expr {
   if (type === COMPOSITE) return treeOf(data);
-  return { kind: 'leaf', type, data: normalData(type, data ?? {}) };
+  const leaf: Leaf = { kind: 'leaf', type, data: normalData(type, data ?? {}) };
+  return VALUE_RULES.has(type) && CONDITIONS.some((key) => namesCaller(data?.[key])) ? { ...leaf, caller: true } : leaf;
+}
+
+const sval = (node: unknown): unknown => (isObject(node) && isObject(node.String) ? node.String.sval : undefined);
+const svals = (nodes: unknown): string => JSON.stringify(Array.isArray(nodes) ? nodes.map(sval) : []);
+// Conditions, as sent or as stored compiled, that hold only for a row whose column is the signed-in person's id: the
+// test {"field": <column>, "op": "=", "value": {"schema": "jwt_public", "function": "current_user_id"}} on its own or
+// under AND. Under OR or NOT, or with another operator, value, path or column, other people may pass.
+function namesCaller(conditions: unknown): boolean {
+  if (Array.isArray(conditions)) return conditions.some(namesCaller);
+  if (!isObject(conditions)) return false;
+  const combinators = COMBINATORS.filter((key) => key in conditions);
+  if (combinators.length) return combinators.length === 1 && combinators[0] === 'AND' && namesCaller(conditions.AND);
+  if (isObject(conditions.BoolExpr)) return conditions.BoolExpr.boolop === 'AND_EXPR' && namesCaller(conditions.BoolExpr.args);
+  const compared = conditions.A_Expr;
+  if (isObject(compared)) {
+    const call = isObject(compared.rexpr) && isObject(compared.rexpr.FuncCall) ? compared.rexpr.FuncCall : undefined;
+    return compared.kind === 'AEXPR_OP' && svals(compared.name) === '["="]' && isObject(compared.lexpr) && isObject(compared.lexpr.ColumnRef) && call?.args === undefined && svals(call?.funcname) === '["jwt_public","current_user_id"]';
+  }
+  const { value } = conditions;
+  return (
+    conditions.op === '=' &&
+    conditions.path === undefined &&
+    conditions.ref === undefined &&
+    isObject(value) &&
+    Object.keys(value).length === 2 &&
+    value.schema === 'jwt_public' &&
+    value.function === 'current_user_id'
+  );
 }
 
 // The composite's tree: one key per level. A stored rule may hold a stored boolean expression, read by its operator.

@@ -49,7 +49,7 @@ export async function addPoliciesReady(params: AddPoliciesParams, cwd: string): 
   if (read.kind === 'failed') return read;
   const table = read.value;
   const now = accessInputOf(table);
-  const grants = [...LIST_GRANTS, ...ruleRoleGrants(params.policies)];
+  const grants = [...LIST_GRANTS, ...ruleRoleGrants(params.policies, LIST_GRANTS)];
   const prepared = await storedRules(context, params.policies, { table, grants });
   if (prepared.kind === 'failed') return prepared;
   const { policies, scopes, related } = prepared.value;

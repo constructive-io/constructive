@@ -807,6 +807,23 @@ describe('a plan shows every input that changes what the call does', () => {
     expect(message('add_relation', link)).toBe('+ tasks.project_id  -> projects  on delete no action');
   });
 
+  it('add_relation and provision_blueprint: the rules, grants and findings of the junction table a many-to-many relation makes', () => {
+    const junction: PlanTableAccess = {
+      table: 'post_tags',
+      after: { rules: [], grants: ['select, insert, update and delete to authenticated'], rowSecurity: true },
+      findingsAdded: [{ id: 'granted-without-policy', level: 'low', summary: 'No rule lets anyone do it.' }],
+      findingsRemoved: []
+    };
+    const relation = { $type: 'RelationManyToMany', source_table: 'posts', target_table: 'tags', junction_table_name: 'post_tags' };
+    const shown = (tool: string, input: Record<string, unknown>) => buildConfirmPrompt(tool, input, { target: TARGET, access: [junction] }).message.split('\n');
+
+    for (const lines of [shown('add_relation', { ...relation, relation_type: 'many_to_many' }), shown('provision_blueprint', { definition: { tables: [], relations: [relation] } })]) {
+      expect(lines).toContainEqual(expect.stringMatching(/^ +rule +none$/));
+      expect(lines).toContainEqual(expect.stringMatching(/^ +grant +select, insert, update and delete to authenticated$/));
+      expect(lines).toContainEqual(expect.stringMatching(/^ +! .*No rule lets anyone do it\./));
+    }
+  });
+
   it('create_entity_type: each option it is created with', () => {
     expect(message('create_entity_type', { name: 'team', prefix: 'team', parent_entity: 'org', is_visible: true, has_invites: true, has_storage: true })).toBe(
       '+ entity type team  a table for its rows, and tables for who belongs to each one\n    prefix team, under org, visible, with invites, storage'

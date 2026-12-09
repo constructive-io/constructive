@@ -1,4 +1,5 @@
 import type { HarnessTool, HarnessToolResult, ToolFailure } from '@agentic-kit/harness';
+import type { BlueprintDefinition } from 'node-type-registry';
 
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
 import { buildBlueprint } from '../blueprint-construction';
@@ -19,12 +20,14 @@ export type AddRelationDetails = {
 
 type ToolResult = HarnessToolResult<AddRelationDetails>;
 
+export type AddRelationReady = ProjectContext & { ownerId: string; definition: BlueprintDefinition };
+
 /**
  * What add_relation checks before it changes anything: an owned project, a source table of the app's own (the table
  * that gets the column), a target the tables list (the users table too), and no field or junction table of the new
- * name.
+ * name. It gives the relation-only blueprint it sends, whose junction table gets the grants of a new table.
  */
-export async function addRelationReady(params: Params, cwd: string): Promise<Result<ProjectContext & { ownerId: string }>> {
+export async function addRelationReady(params: Params, cwd: string): Promise<Result<AddRelationReady>> {
   const type = params.relation_type ?? 'belongs_to';
   const ready = await ownedProjectReady(cwd);
   if (ready.kind === 'failed') return ready;
@@ -52,9 +55,10 @@ export async function addRelationReady(params: Params, cwd: string): Promise<Res
     return { kind: 'failed', failure: failureFromError(err, 'Failed to resolve schema') };
   }
 
+  const definition = expandBlueprintDefaults({ tables: [], relations: buildRelation(params) }) as unknown as BlueprintDefinition;
   if (type === 'many_to_many') {
     const taken = await tablesTaken(ready.value, [{ name: params.junction_table_name }]);
-    return taken ? { kind: 'failed', failure: taken } : ready;
+    return taken ? { kind: 'failed', failure: taken } : { kind: 'ok', value: { ...ready.value, definition } };
   }
   if (source.fields.some((field) => field.name === (storedName(params.field_name) ?? params.field_name))) {
     const again = Object.fromEntries(Object.entries(params).filter(([key]) => key !== 'field_name'));
@@ -70,7 +74,7 @@ export async function addRelationReady(params: Params, cwd: string): Promise<Res
       },
     };
   }
-  return ready;
+  return { kind: 'ok', value: { ...ready.value, definition } };
 }
 
 function fail(failure: ToolFailure): ToolResult {
@@ -90,9 +94,7 @@ export const addRelationTool: HarnessTool<typeof AddRelationZod, AddRelationDeta
     const ready = await addRelationReady(params, ctx.cwd);
     if (ready.kind === 'failed') return fail(ready.failure);
     const type = params.relation_type ?? 'belongs_to';
-    const { modules, databaseId, schemaId, ownerId } = ready.value;
-
-    const definition = expandBlueprintDefaults({ tables: [], relations: buildRelation(params) });
+    const { modules, databaseId, schemaId, ownerId, definition } = ready.value;
     const uniqueName = `add_relation_${Date.now()}`;
 
     try {
@@ -104,7 +106,7 @@ export const addRelationTool: HarnessTool<typeof AddRelationZod, AddRelationDeta
             name: uniqueName,
             displayName: `${params.source_table} → ${params.target_table}`,
             description: `Add ${type} relation`,
-            definition,
+            definition: definition as unknown as Record<string, unknown>,
           },
           select: { id: true },
         })

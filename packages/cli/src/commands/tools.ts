@@ -386,6 +386,7 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'Link two tables',
     description:
       'Links two tables that exist already: belongs_to adds a foreign-key column to the source table, and many_to_many creates a junction table. ' +
+      `The junction table gets the grants a new table gets and no rule, so no one reaches its rows until "${CLI_NAME} access add <junction table> --rule <rule>" gives it rules. ` +
       'The source table must be a table of the app. The target can also be the users table: then each row links to a user, for example an assignee. ' +
       `To create two new tables that link, use one "${CLI_NAME} blueprint apply" in place of table add and relation add: the last example of "${CLI_NAME} blueprint apply --help" is a whole blueprint of two such tables.`,
     positionals: ['source_table', 'target_table'],

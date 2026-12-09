@@ -97,6 +97,15 @@ const closeToAnyone: FindingFix = (table, ctx) => [
   accessTypesStep(ctx)
 ];
 
+// access set of the rules the table has keeps them, and grants each role the operations they let it do where the table
+// grants it none.
+const grantRules: FindingFix = (table, ctx) => [
+  ctx.next(
+    ['access', 'set', table.name, ...table.rules.flatMap(({ words: _words, risks: _risks, ...rule }) => ['--rule', JSON.stringify(rule)]), '--dry-run'],
+    'See the plan that keeps the rules of the table and grants each role what its rules let it do; nothing changes'
+  )
+];
+
 /** The commands that carry out the fix of a finding, by its id; a finding whose fix no command makes has none. */
 const FINDING_FIXES: Record<string, FindingFix> = {
   'owner-outlives-membership': replaceRules,
@@ -106,6 +115,7 @@ const FINDING_FIXES: Record<string, FindingFix> = {
   'write-without-read': replaceRules,
   'raw-part-may-widen': replaceRules,
   'new-app-members-refused': ownOwnerColumn,
+  'policy-without-grant': grantRules,
   'granted-without-policy': (table, ctx) => [
     ctx.nextFor('access add', { table_name: table.name, rule: { placeholder: 'rule' } }, 'Add a rule for the operation no one can do'),
     accessTypesStep(ctx)

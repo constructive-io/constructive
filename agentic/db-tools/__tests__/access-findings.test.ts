@@ -77,6 +77,18 @@ describe('findings', () => {
     expect(fired(on([policy('AuthzEntityMembership', ALL, TEAM)]))).toEqual([]);
   });
 
+  test('policy-without-grant: a rule lets a role do what the table grants it nothing of; a rule for public, or unknown grants, is not', () => {
+    const owner = policy('AuthzDirectOwner', ['select', 'insert'], { entity_field: 'owner_id' });
+    const anonymous = policy('AuthzAllowAll', ['select'], {}, { role: 'anonymous' });
+    const readOnly = [{ roles: ['authenticated'], privileges: [['select', '*']] }];
+
+    expect(fired({ policies: [owner, anonymous], grants: readOnly, rls_enabled: true })).toContainEqual(['policy-without-grant', ['read', 'create']]);
+    expect(fired({ policies: [owner], grants: [], rls_enabled: true })).toContainEqual(['policy-without-grant', ['read', 'create']]);
+    expect(fired({ policies: [owner, anonymous], grants: [...GRANT_ALL, { roles: ['anonymous'], privileges: [['select', '*']] }], rls_enabled: true }).map(([id]) => id)).not.toContain('policy-without-grant');
+    expect(fired({ policies: [policy('AuthzAllowAll', ['select'], {}, { role: 'public' })], grants: readOnly, rls_enabled: true }).map(([id]) => id)).not.toContain('policy-without-grant');
+    expect(fired({ policies: [owner] }).map(([id]) => id)).not.toContain('policy-without-grant');
+  });
+
   test('granted-role-without-policy: a rule for one role and a grant to another, which may be a member of it', () => {
     const grants = [{ roles: ['authenticated'], privileges: [['select', '*'], ['insert', '*']] }, { roles: ['authenticated_client'], privileges: [['select', '*']] }];
     expect(fired({ policies: [policy('AuthzAllowAll', ['select', 'insert'])], grants, rls_enabled: true })).toEqual([
@@ -227,7 +239,7 @@ describe('new-app-members-refused', () => {
 describe('write-without-read', () => {
   test('a write needs the read grant', () => {
     const noSelect = { policies: TEAM_RULES, grants: [{ roles: ['authenticated'], privileges: CHANGES.map((privilege) => [privilege, '*']) }], rls_enabled: true };
-    expect(fired(noSelect)).toEqual([['write-without-read', ['create', 'update', 'delete']]]);
+    expect(fired(noSelect)).toEqual([['policy-without-grant', ['read']], ['write-without-read', ['create', 'update', 'delete']]]);
     expect(fired(on(PRIVATE))).toEqual([['new-app-members-refused', ['read', 'create', 'update', 'delete']]]);
   });
 
@@ -339,6 +351,43 @@ describe('a stored part no Authz node describes is not neutral', () => {
     expect(fired(on([LIVE_RAW_COMPOSITE])).map(([id]) => id)).not.toContain('raw-part-may-widen');
     expect(fired(on([policy('AuthzComposite', ['select'], { BoolExpr: { boolop: 'OR_EXPR', args: [{ AuthzAppMembership: {} }, RAW_TRUE] } })]))).toContainEqual(['raw-part-may-widen', ['read']]);
     expect(fired(on([policy('AuthzMystery', ['select'])]))).toContainEqual(['raw-part-may-widen', ['read']]);
+  });
+});
+
+describe('a value rule whose own conditions compare a column of the table it reads with the signed-in person', () => {
+  const ME = { schema: 'jwt_public', function: 'current_user_id' };
+  const mine = { field: 'owner_id', op: '=', value: ME };
+  const open = { field: 'status', op: '=', value: 'open' };
+  const word = (sval: string) => ({ String: { sval } });
+  const compare = (op: string, rexpr: unknown) => ({ A_Expr: { kind: 'AEXPR_OP', name: [word(op)], lexpr: { ColumnRef: { fields: [word('d'), word('owner_id')] } }, rexpr } });
+  const meCall = { FuncCall: { funcname: [word('jwt_public'), word('current_user_id')] } };
+  const storedMine = compare('=', meCall);
+  const storedOpen = { A_Expr: { kind: 'AEXPR_OP', name: [word('=')], lexpr: { ColumnRef: { fields: [word('d'), word('status')] } }, rexpr: { A_Const: { sval: word('open') } } } };
+  const READS = { ref_table: 'collections', join: [{ local_column: 'collection_id', ref_column: 'id' }] };
+
+  it.each([
+    ['names the person', 'AuthzValueExists', { conditions: [mine] }],
+    ['names the person', 'AuthzValueExists', { conditions: mine }],
+    ['names the person', 'AuthzValueExists', { conditions: [open, mine] }],
+    ['names the person', 'AuthzValueExists', { conditions: { AND: [open, mine] } }],
+    ['names the person', 'AuthzValueExists', { conditions_ast: storedMine }],
+    ['names the person', 'AuthzValueExists', { conditions_ast: { BoolExpr: { boolop: 'AND_EXPR', args: [storedOpen, storedMine] } } }],
+    ['names the person', 'AuthzValueMatch', { conditions: [mine], match: { ref_column: 'role', allowed: ['editor'], operator: 'in' } }],
+    ['anyone', 'AuthzValueExists', {}],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, op: '!=' }] }],
+    ['anyone', 'AuthzValueExists', { conditions: { OR: [open, mine] } }],
+    ['anyone', 'AuthzValueExists', { conditions: { NOT: mine } }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ field: 'owner_id', op: '=', ref: { field: 'editor_id' } }] }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, value: '00000000-0000-0000-0000-000000000001' }] }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, value: { schema: 'jwt_public', function: 'current_principal_id' } }] }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, field: 'meta', path: ['owner'] }] }],
+    ['anyone', 'AuthzValueExists', { exists: { ref_table: 'grants', join: [{ local_column: 'id', ref_column: 'collection_id' }], conditions: [mine] } }],
+    ['anyone', 'AuthzValueExists', { conditions_ast: compare('<>', meCall) }],
+    ['anyone', 'AuthzValueExists', { conditions_ast: { BoolExpr: { boolop: 'OR_EXPR', args: [storedOpen, storedMine] } } }]
+  ])('%s: %s with %j', (verdict, type, conditions) => {
+    const ids = fired(on([policy(type, ['select', 'update'], { ...READS, ...conditions })])).map(([id]) => id);
+
+    expect(ids.includes('anyone-can-change') ? 'anyone' : 'names the person').toBe(verdict);
   });
 });
 

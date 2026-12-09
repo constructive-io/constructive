@@ -812,7 +812,7 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const { policies, scopes, related } = prepared.value;
   const nodes = neededNodes(policies, table);
   if (nodes.kind === 'failed') return nodes;
-  const grants = ruleRoleGrants(params.policies);
+  const grants = ruleRoleGrants(params.policies, table.grants);
   const provision: Provision = { nodes: nodes.value, policies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
   const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data as Record<string, unknown> }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
@@ -854,7 +854,7 @@ export const setAccessTool: HarnessTool<typeof SetAccessZod, SetAccessDetails> =
   name: 'set_access',
   label: 'Set access',
   description:
-    'Replace every access rule of a table with a list of rules, in one change; the grants stay, and the columns the rules need are added. The plan marks each rule as kept, added or removed.',
+    'Replace every access rule of a table with a list of rules, in one change; the grants stay, each role a rule names gets the grant of each operation its rules let it do where the table grants it none, and the columns the rules need are added. The plan marks each rule as kept, added or removed.',
   promptSnippet: 'set_access: replace the access rules of a table with a list of rules. Gated.',
   parameters: SetAccessZod,
   effect: 'destructive',
