@@ -213,7 +213,7 @@ These fields let a generic grid read and edit any table without guessing names o
 
   In a `manyToMany` entry, `junctionLeftConstraint.deleteRule` says what deleting this row does to its link rows in the junction, and `junctionRightConstraint.deleteRule` says the same for deleting a row on the other side. The linked rows on the other side are never deleted through the junction.
 
-  The rule is reported as declared. A `SET NULL` key can list the columns it clears (`ON DELETE SET NULL (project_id)`, PostgreSQL 15 and later), and `_meta` doesn't send that list, so a client reads the result from the key columns' `isNotNull`:
+  The rule is reported as declared. A `SET NULL` key can list the columns it clears (`ON DELETE SET NULL (project_id)`, PostgreSQL 15 and later), and `_meta` doesn't send that list, so a client reads the result from the `isNotNull` of the foreign key's own columns. Those are `fields` on a `MetaForeignKeyConstraint` and `remoteKeys` on a has-one or has-many, not `keys`, which are the referenced columns and are `NOT NULL` for a primary key:
 
   - When every key column is `NOT NULL`, the usual case in a junction, the delete fails while related rows exist.
   - When every key column is nullable, the delete clears the key, or its listed columns, and the related rows stay.
