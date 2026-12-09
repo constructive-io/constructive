@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.31.8](https://github.com/constructive-io/constructive/compare/safegres@1.31.7...safegres@1.31.8) (2026-12-09)
+
+**Note:** Version bump only for package safegres
+
 ## [1.31.7](https://github.com/constructive-io/constructive/compare/safegres@1.31.6...safegres@1.31.7) (2026-12-05)
 
 **Note:** Version bump only for package safegres

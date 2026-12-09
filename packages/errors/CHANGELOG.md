@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.29.0](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.28.0...@constructive-io/errors@0.29.0) (2026-12-09)
+
+### Features
+
+- **errors:** register PASSWORD_REQUIRED (and refresh the constructive-db error audit) ([#2150](https://github.com/constructive-io/constructive/issues/2150)) ([342f324](https://github.com/constructive-io/constructive/commit/342f324c1e622073d5fa4b3b65adc20e04d76285))
+
 # [0.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.27.5...@constructive-io/errors@0.28.0) (2026-12-05)
 
 ### Features

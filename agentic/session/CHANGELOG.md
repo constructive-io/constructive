@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.4.0...@agentic-kit/session@0.5.0) (2026-12-09)
+
+### Features
+
+- **cli:** confirm a sign-up's email from the CLI with signup --confirm <link> ([#2151](https://github.com/constructive-io/constructive/issues/2151)) ([efe1ff3](https://github.com/constructive-io/constructive/commit/efe1ff3722cb03f2135b5e46a9be743b4a13df8b))
+
 # [0.4.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.3.0...@agentic-kit/session@0.4.0) (2026-12-09)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/cli",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive CLI",
   "main": "index.js",
