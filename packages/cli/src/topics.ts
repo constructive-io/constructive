@@ -44,7 +44,7 @@ ${table([
 
 \`server\` reads the Postgres variables (\`PGHOST\`, \`PGPORT\`, \`PGUSER\`, \`PGPASSWORD\`, \`PGDATABASE\`) for the database it serves.
 
-A backend whose api host does not start with \`api.\` needs all four endpoint variables. The planes ${and(DERIVED_PLANES.map(code))} have no variable: \`--plane\` finds them only from an api endpoint whose host starts with \`api.\`. The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
+A backend whose api host does not start with \`api.\` needs all four endpoint variables. The planes ${and(DERIVED_PLANES.map(code))} have no variable, and \`--plane\` finds them only when the api host starts with \`api.\` (api.example.com gives admin.example.com). The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
 
 A variable set wrong, or without the one it needs, stops every command with \`invalid-override\` (exit 2). \`--context\` with a variable that chooses another backend is \`context-conflict\`, and \`--as\` with any \`CONSTRUCTIVE_*\` credential or endpoint variable is \`agent-conflict\` (both exit 2): the run cannot tell whose credential to use.`;
 
