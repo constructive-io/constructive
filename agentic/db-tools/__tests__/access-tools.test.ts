@@ -1085,7 +1085,11 @@ describe('rules as the backend will store them', () => {
           message:
             'The rules of posts read reviewers, and the rules of reviewers read posts, so for "authenticated" the database refuses insert on posts with "infinite recursion detected in policy": ' +
             'it checks the rules of each table a rule reads, and that leads back to a table whose rules it is checking.',
-          hint: 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there.',
+          hint:
+            'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there. ' +
+            'When that table links to the other, the node DataInheritFromParent copies the column on each write: "parent_fk_field" is the column that links, and "fields" lists the columns to copy. ' +
+            'The node needs the column that links as a field of the table: in a blueprint, list it in the table\'s "fields" too, not only in the relation.',
+          calls: [suggests('describe_node_type', { type: 'DataInheritFromParent' })],
         },
       });
       expect(provisions()).toEqual([]);

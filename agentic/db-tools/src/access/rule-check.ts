@@ -404,6 +404,9 @@ export function readLoop(tables: readonly ReadingTable[], changed: readonly Read
   return null;
 }
 
+// The node that copies columns of a linked row: the way out of a loop between two tables that link.
+const INHERIT = 'DataInheritFromParent';
+
 /** The failure that names the first loop of `readLoop`, with the way out, or null. */
 export function readLoopFailure(tables: readonly ReadingTable[], changed: readonly ReadingTable[]): ToolFailure | null {
   const loop = readLoop(tables, changed);
@@ -420,6 +423,9 @@ export function readLoopFailure(tables: readonly ReadingTable[], changed: readon
       'it checks the rules of each table a rule reads, and that leads back to a table whose rules it is checking.',
     hint: self
       ? "Let the rule read only the row's own columns, or another table whose rules do not lead back to this one."
-      : 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there.'
+      : 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there. ' +
+        `When that table links to the other, the node ${INHERIT} copies the column on each write: "parent_fk_field" is the column that links, and "fields" lists the columns to copy. ` +
+        'The node needs the column that links as a field of the table: in a blueprint, list it in the table\'s "fields" too, not only in the relation.',
+    ...(self ? {} : { calls: [{ tool: 'describe_node_type', input: { type: INHERIT }, why: `See the parameters of ${INHERIT}` }] })
   };
 }
