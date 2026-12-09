@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.20.7](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.20.6...@pgpmjs/bundle@0.20.7) (2026-12-09)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
 ## [0.20.6](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.20.5...@pgpmjs/bundle@0.20.6) (2026-12-05)
 
 **Note:** Version bump only for package @pgpmjs/bundle
