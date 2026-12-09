@@ -266,6 +266,44 @@ export async function passwordSignIn(authEndpoint: Endpoint, email: string, pass
 }
 
 /**
+ * Ask `authEndpoint` for a new account of `email` with `password`, which stores nothing here. The backend answers the
+ * same whether or not the address has an account already, so nothing here says which: an address that is new gets the
+ * confirmation email, and the account signs in once its link is opened. Throws a `SignInError`.
+ */
+export async function signUp(authEndpoint: Endpoint, email: string, password: string): Promise<{ email: string }> {
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail || !password) throw new SignInError('invalid-input', 'Email and password are required.');
+  const http = trackedFetch(authEndpoint);
+  const request = auth.createClient({ endpoint: authEndpoint, fetch: http.fetch }).mutation
+    .signUp({ input: { email: trimmedEmail, password } }, { select: { clientMutationId: true } })
+    .unwrap();
+  try {
+    await request;
+  } catch (err) {
+    throw signInFailure(err, authEndpoint, http.status(), 'sign-up');
+  }
+  return { email: trimmedEmail };
+}
+
+/**
+ * Ask `authEndpoint` to send the confirmation email of `email` again. False when the backend sent none: it sends none
+ * to an address with no account, to one already confirmed, or shortly after the last one. Throws a `SignInError`.
+ */
+export async function resendConfirmation(authEndpoint: Endpoint, email: string): Promise<boolean> {
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail) throw new SignInError('invalid-input', 'The email is required.');
+  const http = trackedFetch(authEndpoint);
+  const request = auth.createClient({ endpoint: authEndpoint, fetch: http.fetch }).mutation
+    .sendVerificationEmail({ input: { email: trimmedEmail } }, { select: { result: true } })
+    .unwrap();
+  try {
+    return ((await request) as { sendVerificationEmail?: { result?: boolean | null } } | undefined)?.sendVerificationEmail?.result === true;
+  } catch (err) {
+    throw signInFailure(err, authEndpoint, http.status(), 'request for the confirmation email');
+  }
+}
+
+/**
  * End a password sign-in's session on the server, so no bearer session is left behind. Throws, in our own words, when
  * the server does not end it: the session then ends at its own expiry. A caller to whom that does not matter ignores it.
  */

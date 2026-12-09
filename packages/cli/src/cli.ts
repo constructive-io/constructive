@@ -157,11 +157,11 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
     flagSuggestFor: GLOBAL_SYNONYMS,
     actsForAgent: (globals) => globals.as !== undefined,
     notes: [
-      `Sign in first with "${CLI_NAME} login"; "${CLI_NAME} status" names whatever is still missing.`,
+      `Sign in first with "${CLI_NAME} login", after "${CLI_NAME} signup" when you have no account yet; "${CLI_NAME} status" names whatever is still missing.`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
       'Every change has a plan: on exit 3 the plan, with what it acts on, where and as whom, is in error.details.plan. Show it to the person, and once they approve, run the --approve <id> step in meta.next: it applies that plan and no other.',
       `These have no plan, so they change at once and refuse --dry-run: ${noPlan.join(', ')}. ` +
-        "They change only the person's sign-in or stored contexts, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",
+        "They change only the person's sign-in or stored contexts, ask a backend or an app for a new account, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",
       `Pass --json: every command then prints one JSON envelope on stdout, but ${passthrough.join(', ')}, which take their own flags and print their own output. ` +
         'Without it a command prints text. meta.next lists the commands to run next, each with argv to run as it is and placeholders to fill first; ' +
         'error.userActionRequired means the next step needs the person: their approval of the plan (exit 3), or their password to sign in (exit 4). ' +

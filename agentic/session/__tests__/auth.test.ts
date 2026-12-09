@@ -8,16 +8,16 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { loadSession, openStore, saveSession, storeDirs } from '../src/account-store';
-import { loadSignInChallenge, saveSignInChallenge, signIn, type SignInChallenge, signOut, verifySession } from '../src/auth';
+import { loadSignInChallenge, resendConfirmation, saveSignInChallenge, signIn, type SignInChallenge, signOut, signUp, verifySession } from '../src/auth';
 import { BackendUnreachableError, SignInError, signInFailure } from '../src/auth-error';
-import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, removeBackend, selectBackend } from '../src/backend-store';
+import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, type Endpoint, removeBackend, selectBackend } from '../src/backend-store';
 import { OperationStoppedError } from '../src/operation';
 import { resolveSession } from '../src/session';
 
 type Reply = { data?: unknown; errors?: unknown[] } | { status: number; retryAfter?: string } | { redirect: string } | 'hang' | 'reset';
 
 interface Call {
-  op: 'signIn' | 'signOut' | 'createApiKey' | 'revokeApiKey' | 'currentUser' | 'sendMfaChallengeCode' | 'completeMfaChallenge';
+  op: 'signIn' | 'signUp' | 'sendVerificationEmail' | 'signOut' | 'createApiKey' | 'revokeApiKey' | 'currentUser' | 'sendMfaChallengeCode' | 'completeMfaChallenge';
   bearer?: string;
   variables: any;
 }
@@ -33,7 +33,7 @@ class FakeAuth {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', async () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = (['signIn', 'signOut', 'createApiKey', 'revokeApiKey', 'currentUser', 'sendMfaChallengeCode', 'completeMfaChallenge'] as const).find((name) => query.includes(name));
+      const op = (['signIn', 'signUp', 'sendVerificationEmail', 'signOut', 'createApiKey', 'revokeApiKey', 'currentUser', 'sendMfaChallengeCode', 'completeMfaChallenge'] as const).find((name) => query.includes(name));
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
       const call: Call = { op, bearer, variables };
       this.calls.push(call);
@@ -316,6 +316,33 @@ describe('a context that holds a session of another backend', () => {
     } finally {
       await other.stop();
     }
+  });
+});
+
+describe('signUp and resendConfirmation', () => {
+  const at = () => auth.endpoint as Endpoint;
+
+  it('asks the auth endpoint for the account with the trimmed email and the password, with no credential, and stores nothing', async () => {
+    auth.replies.signUp = () => ({ data: { signUp: { clientMutationId: null } } });
+    await expect(signUp(at(), ' new@example.com ', 'pw')).resolves.toEqual({ email: 'new@example.com' });
+    expect(auth.calls).toEqual([{ op: 'signUp', bearer: undefined, variables: { input: { email: 'new@example.com', password: 'pw' } } }]);
+    expect(loadSession(store, auth.context())).toBeNull();
+  });
+
+  it('gives a refused sign-up as a sign-in error that names the sign-up, and rejects empty input without a network call', async () => {
+    auth.replies.signUp = () => failure('ACCOUNT_EXISTS');
+    const error = await signInError(signUp(at(), 'new@example.com', 'pw'));
+    expect(error).toMatchObject({ kind: 'refused', code: 'ACCOUNT_EXISTS', message: expect.stringContaining('refused the sign-up') });
+    auth.calls = [];
+    expect((await signInError(signUp(at(), 'new@example.com', ''))).kind).toBe('invalid-input');
+    expect((await signInError(resendConfirmation(at(), ' '))).kind).toBe('invalid-input');
+    expect(auth.calls).toEqual([]);
+  });
+
+  it('says whether the backend sent the confirmation email again', async () => {
+    auth.replies.sendVerificationEmail = (call) => ({ data: { sendVerificationEmail: { result: call.variables.input.email === 'new@example.com' } } });
+    await expect(resendConfirmation(at(), 'new@example.com')).resolves.toBe(true);
+    await expect(resendConfirmation(at(), 'done@example.com')).resolves.toBe(false);
   });
 });
 

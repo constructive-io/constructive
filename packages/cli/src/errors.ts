@@ -34,7 +34,7 @@ export const CLI_ERROR_CODES = {
   'not-a-person': { exit: '2', meaning: 'The stored sign-in is a principal\'s, and only a person adds or changes agents: sign in as the person.' },
   'second-factor-required': { exit: '4', meaning: 'The password was accepted, and the sign-in waits for the code of the account\'s second factor: run the step in meta.next with the code on stdin.' },
   'second-factor-unsupported': { exit: '4', meaning: 'The account\'s only second factor gives no code to type, such as a security key: sign in through the app.' },
-  'sign-in-refused': { exit: '1', meaning: 'The backend refused the sign-in, for the reason its message gives (a locked account, for example): wait, or ask an administrator.' },
+  'sign-in-refused': { exit: '1', meaning: 'The backend refused the sign-in, for the reason its message gives (an address not confirmed yet, a locked account): follow the hint, wait, or ask an administrator.' },
   'store-unusable': {
     exit: '1',
     meaning:

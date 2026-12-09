@@ -55,11 +55,16 @@ import {
   rejectedError,
   rejectedWords,
   repairStep,
+  resendStep,
   revocationWarning,
+  runSignUp,
   type Session,
+  SIGN_UP_FLAGS,
   signedOutError,
   signInFailed,
   signInSteps,
+  type SignUpData,
+  signUpText,
   withSignInProof
 } from '../session';
 import { mayWords } from './agents';
@@ -203,7 +208,7 @@ function contextToFile(ctx: CommandContext): string | null {
  * (CONSTRUCTIVE_API_ENDPOINT, else the context), also when --api-endpoint names its api endpoint; another
  * --api-endpoint is a new backend filed under --context when given; with neither, a prompt.
  */
-async function loginTarget(input: LoginInput, ctx: CommandContext): Promise<LoginTarget> {
+async function loginTarget(input: { api_endpoint?: string }, ctx: CommandContext, command: 'login' | 'signup' = 'login'): Promise<LoginTarget> {
   const store = openCliStore(ctx);
   const context = contextToFile(ctx) ?? undefined;
   const asTarget = (target: Extract<SignInTarget, { kind: 'target' }>, typed: string): LoginTarget => ({
@@ -235,7 +240,7 @@ async function loginTarget(input: LoginInput, ctx: CommandContext): Promise<Logi
   }
   }
   if (!ctx.interactive) {
-    throw usageError('missing-input', `"${CLI_NAME} login" needs --api-endpoint, because no backend is chosen yet.`, {
+    throw usageError('missing-input', `"${CLI_NAME} ${command}" needs --api-endpoint, because no backend is chosen yet.`, {
       cause: `There is no active context and CONSTRUCTIVE_API_ENDPOINT is not set, and ${NO_PROMPT_CAUSE}.`,
       hint: 'Pass the api GraphQL endpoint of the backend, for example --api-endpoint https://api.example.com/graphql.',
       flag: '--api-endpoint'
@@ -324,7 +329,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
       );
     } catch (error) {
       if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-      if (error instanceof SignInError) throw signInFailed(error);
+      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'signup', step: resendStep(ctx.next, 'signup', input.email) });
       if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
       throw error;
     }
@@ -355,6 +360,53 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
       next: [
         ...(unbound ? [ctx.next(['db', 'create', placeholder('database_name')], 'Create a database for this directory')] : []),
         ctx.next(['status'], 'See the account, the backend and the bound database')
+      ]
+    };
+  }
+};
+
+const SignUpInput = z.object({
+  email: z.string().describe('Email of the new account'),
+  api_endpoint: LoginInput.shape.api_endpoint,
+  ...PASSWORD_STDIN,
+  ...SIGN_UP_FLAGS
+});
+
+type SignUpResult = SignUpData & { apiEndpoint: string };
+
+const signup: ImmediateCommand<typeof SignUpInput, SignUpResult> = {
+  name: 'signup',
+  summary: 'Create an account with email and password',
+  description:
+    'Asks the backend for a new account, and stores nothing: the backend emails a confirmation link to the address, and the account signs in with login once the link is opened. ' +
+    'The backend is the one login would sign in to: --api-endpoint, else CONSTRUCTIVE_API_ENDPOINT, else the context. ' +
+    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag. --resend only sends the confirmation email again.',
+  effect: 'write',
+  immediate: true,
+  input: SignUpInput,
+  examples: [
+    { command: `${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com`, description: 'On a terminal: the password is prompted' },
+    { command: `printf %s "$PASSWORD" | ${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com --password-stdin`, description: 'From a script or an agent' },
+    { command: `${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com --resend`, description: 'Send the confirmation email again' }
+  ],
+  async run(input, ctx) {
+    personOnly(ctx, 'signup', 'creates the account of a person, and an agent has no part in it');
+    const target = await loginTarget(input, ctx, 'signup');
+    const { backend } = target;
+    const signedUp = await runSignUp(ctx, input, {
+      authEndpoint: backend.authEndpoint,
+      command: 'signup',
+      prompt: 'Password for the new account',
+      cause: `Signing up at ${backend.apiEndpoint} (from ${target.from}).`
+    });
+    // login repeats the backend this run named, so the step works before any context is stored.
+    const endpoint = input.api_endpoint !== undefined ? ['--api-endpoint', input.api_endpoint] : [];
+    return {
+      data: { ...signedUp, apiEndpoint: backend.apiEndpoint },
+      text: signUpText(signedUp, input.resend, `The backend at ${backend.apiEndpoint}`),
+      next: [
+        ctx.next(['login', ...endpoint, '--email', signedUp.email, ...passwordWords(ctx.interactive)], 'Sign in, once the link in the confirmation email is opened'),
+        ...(input.resend ? [] : [ctx.next(['signup', ...endpoint, '--email', signedUp.email, '--resend'], 'Send the confirmation email again, if none came')])
       ]
     };
   }
@@ -592,4 +644,4 @@ const status: ReadCommand<InputSchema, StatusData> = {
   }
 };
 
-export const accountCommands = [login, logout, whoami, status];
+export const accountCommands = [signup, login, logout, whoami, status];

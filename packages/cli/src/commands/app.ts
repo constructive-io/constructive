@@ -4,7 +4,7 @@ import { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, CODE_STDIN, openSession, PASSWORD_STDIN, personOnly, type Session, signedOutError, signInFailed, withSignInProof } from '../session';
+import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, CODE_STDIN, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
 export type BoundApp = { database: { id: string; name: string }; context: string; backend: ActiveBackend; signIn: AppSession | null };
@@ -62,7 +62,7 @@ export async function appUserOf(session: Session, cwd: string): Promise<AppUser 
 }
 
 const AppLoginInput = z.object({
-  email: z.string().describe("Email of an account of the app: one of the app's own users, not your Constructive account"),
+  email: z.string().describe("Email of an account of the app: one of the app's own users. The app keeps its own accounts, apart from your Constructive account"),
   ...PASSWORD_STDIN,
   ...CODE_STDIN
 });
@@ -75,6 +75,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
   description:
     "Signs in to the app of the database bound to this directory, as one of the app's own users, and keeps the sign-in in your store for that database. " +
     "The records commands, the record tools of mcp and api with --plane app act as that user, under the app's own row rules. " +
+    `The app keeps its own accounts: when you created the database, your Constructive email and password are its first one, and "${CLI_NAME} app signup" adds another, to test what a second user sees. ` +
     'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag; a second factor, as login takes it.',
   effect: 'write',
   immediate: true,
@@ -97,7 +98,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
     try {
       signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email: input.email, ...proof }));
     } catch (error) {
-      if (error instanceof SignInError) throw signInFailed(error);
+      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'app signup', step: resendStep(ctx.next, 'app signup', input.email) });
       throw error;
     }
     const data: AppLoginData = {
@@ -111,6 +112,49 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
       next: [
         ctx.next(['records', 'add', { placeholder: 'table' }, '--records', { placeholder: 'json' }], 'Add rows as this user', AS_PERSON),
         ctx.next(['records', 'list', { placeholder: 'table' }], 'Read rows as this user', AS_PERSON)
+      ]
+    };
+  }
+};
+
+const AppSignUpInput = z.object({
+  email: z.string().describe("Email of the new account of the app: one of the app's own users"),
+  ...PASSWORD_STDIN,
+  ...SIGN_UP_FLAGS
+});
+
+type AppSignUpData = SignUpData & { database: { id: string; name: string } };
+
+const appSignup: ImmediateCommand<typeof AppSignUpInput, AppSignUpData> = {
+  name: 'app signup',
+  summary: 'Add a user to the app of this directory',
+  description:
+    "Asks the app of the database bound to this directory for a new account, one of the app's own users, as its sign-up page would: a second user to test the row rules with, for example. " +
+    'It stores nothing and leaves the app sign-in as it is: sign in as the new user with app login. An app that confirms addresses emails a link to open first; --resend sends it again. ' +
+    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag.',
+  effect: 'write',
+  immediate: true,
+  input: AppSignUpInput,
+  examples: [
+    { command: `printf %s "$APP_PASSWORD" | ${CLI_NAME} app signup --email second@example.com --password-stdin`, description: 'From a script or an agent' },
+    { command: `${CLI_NAME} app signup --email second@example.com --resend`, description: 'Send the confirmation email again' }
+  ],
+  async run(input, ctx) {
+    personOnly(ctx, 'app signup', "creates one of the app's own users with a password of its own, and an agent has no part in it");
+    const session = await openSession(ctx);
+    const app = await boundApp(session, ctx);
+    const signedUp = await runSignUp(ctx, input, {
+      authEndpoint: appAuthEndpoint(app.backend, app.database.name),
+      command: 'app signup',
+      prompt: 'Password for the new app user',
+      cause: `Signing up to the app ${app.database.name}.`
+    });
+    return {
+      data: { ...signedUp, database: app.database },
+      text: signUpText(signedUp, input.resend, `The app ${app.database.name}`),
+      next: [
+        ctx.next(['app', 'login', '--email', signedUp.email, ...passwordWords(ctx.interactive)], 'Sign in to the app as this user', AS_PERSON),
+        ...(input.resend ? [] : [ctx.next(['app', 'signup', '--email', signedUp.email, '--resend'], 'Send the confirmation email again, if the app sends one and none came', AS_PERSON)])
       ]
     };
   }
@@ -135,4 +179,4 @@ const appLogout: ImmediateCommand<z.ZodObject<Record<string, never>>, { database
   }
 };
 
-export const appCommands = [appLogin, appLogout];
+export const appCommands = [appLogin, appSignup, appLogout];
