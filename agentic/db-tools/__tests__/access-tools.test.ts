@@ -484,6 +484,20 @@ describe('explain_access', () => {
       ]);
     });
 
+    it('add_relation many_to_many gives the junction table the grants of a new table, and its plan shows them and that no rule lets anyone in yet', async () => {
+      otherTables = [{ id: 't2', name: 'tags', category: 'APP', schemaId: 'schema-1' }];
+      const input = { relation_type: 'many_to_many', source_table: 'posts', target_table: 'tags', junction_table_name: 'post_tags' };
+
+      const planned = await planOf('add_relation', input);
+      const result = await run('add_relation', input);
+
+      expect(planned).toMatchObject({ table: 'post_tags', after: { grants: ['select, insert, update and delete to authenticated'], rules: [] } });
+      expect(planned.findingsAdded.map((finding) => finding.id)).toEqual(['granted-without-policy']);
+      expect(result.failure).toBeUndefined();
+      const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+      expect((created.variables.input as { blueprint: { definition: { relations: unknown[] } } }).blueprint.definition.relations).toEqual([expect.objectContaining({ junction_table_name: 'post_tags', grants: GRANTS })]);
+    });
+
     it('add_relation from users says the relation can end at users', async () => {
       const result = await run('add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' });
 
@@ -1366,6 +1380,24 @@ describe('what provision_blueprint says it made', () => {
     expect(result.failure).toBeUndefined();
     expect(result.details.created).toBe(1);
     expect((result.content[0] as { text: string }).text).toBe('Created 1 table from "links":\n  - post_tags (the junction table of posts and tags)');
+  });
+});
+
+describe('set_access grants what its rules need', () => {
+  it('grants each role a rule names each operation its rules let it do that the table does not grant it yet', async () => {
+    grantRows = GRANT_ROWS.filter(({ privilege }) => privilege === 'SELECT');
+    const rules = [
+      { $type: 'AuthzDirectOwner', privileges: ['select', 'insert'], data: { entity_field: 'owner_id' } },
+      { $type: 'AuthzAllowAll', privileges: ['select'], policy_role: 'anonymous' },
+    ];
+
+    const result = await run('set_access', { table_name: 'posts', policies: rules });
+
+    expect(result.failure).toBeUndefined();
+    expect((provisions()[0].variables.input as { secureTableProvision: Sent }).secureTableProvision.grants).toEqual([
+      { roles: ['authenticated'], privileges: [['insert', '*']] },
+      { roles: ['anonymous'], privileges: [['select', '*']] },
+    ]);
   });
 });
 

@@ -88,9 +88,19 @@ function blueprintMessage(input: Record<string, unknown> | undefined, access: Pl
     // The column of a RelationHasMany is on its target table; the column of every other relation is on its source.
     const onTarget = relation.$type === 'RelationHasMany';
     const end = (table: unknown, holds: boolean) => `${String(table ?? '?')}${field && holds ? `.${field}` : ''}`;
-    return `+ link  ${end(relation.source_table, !onTarget)} -> ${end(relation.target_table, onTarget)}${relationKind(relation)}`;
-  });
+    return [
+      `+ link  ${end(relation.source_table, !onTarget)} -> ${end(relation.target_table, onTarget)}${relationKind(relation)}`,
+      ...under(junctionAccess(relation, access)),
+    ];
+  }).flat();
   return [...tables, ...links, ...countedLines(definition)].join('\n');
+}
+
+// The rule and grant lines of the junction table a many-to-many relation makes, when the gate resolved them.
+function junctionAccess(relation: Record<string, unknown> | undefined, access: PlanTableAccess[] | undefined): string[] {
+  const name = str(relation, 'junction_table_name');
+  const found = name ? access?.find((entry) => entry.table === name) : undefined;
+  return found ? planAccessLines(found) : [];
 }
 
 function accessMessage(tableName: string, access: PlanTableAccess[] | undefined, policies: Record<string, unknown>[]): string {
@@ -242,7 +252,7 @@ function describeCall(
     const source = str(input, 'source_table') ?? '?';
     const linked = str(input, 'target_table') ?? '?';
     const message = str(input, 'relation_type') === 'many_to_many'
-      ? `+ ${str(input, 'junction_table_name') ?? '?'}  links ${source} <-> ${linked}`
+      ? [`+ ${str(input, 'junction_table_name') ?? '?'}  links ${source} <-> ${linked}`, ...under(junctionAccess(input, access))].join('\n')
       : `+ ${source}.${str(input, 'field_name') ?? '?'}  -> ${linked}  ${onDelete(input?.delete_action)}${input?.is_required === true ? '  required' : ''}`;
     return { title: `Link ${source} to ${linked}`, message };
   }

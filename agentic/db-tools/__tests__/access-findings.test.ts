@@ -77,6 +77,18 @@ describe('findings', () => {
     expect(fired(on([policy('AuthzEntityMembership', ALL, TEAM)]))).toEqual([]);
   });
 
+  test('policy-without-grant: a rule lets a role do what the table grants it nothing of; a rule for public, or unknown grants, is not', () => {
+    const owner = policy('AuthzDirectOwner', ['select', 'insert'], { entity_field: 'owner_id' });
+    const anonymous = policy('AuthzAllowAll', ['select'], {}, { role: 'anonymous' });
+    const readOnly = [{ roles: ['authenticated'], privileges: [['select', '*']] }];
+
+    expect(fired({ policies: [owner, anonymous], grants: readOnly, rls_enabled: true })).toContainEqual(['policy-without-grant', ['read', 'create']]);
+    expect(fired({ policies: [owner], grants: [], rls_enabled: true })).toContainEqual(['policy-without-grant', ['read', 'create']]);
+    expect(fired({ policies: [owner, anonymous], grants: [...GRANT_ALL, { roles: ['anonymous'], privileges: [['select', '*']] }], rls_enabled: true }).map(([id]) => id)).not.toContain('policy-without-grant');
+    expect(fired({ policies: [policy('AuthzAllowAll', ['select'], {}, { role: 'public' })], grants: readOnly, rls_enabled: true }).map(([id]) => id)).not.toContain('policy-without-grant');
+    expect(fired({ policies: [owner] }).map(([id]) => id)).not.toContain('policy-without-grant');
+  });
+
   test('granted-role-without-policy: a rule for one role and a grant to another, which may be a member of it', () => {
     const grants = [{ roles: ['authenticated'], privileges: [['select', '*'], ['insert', '*']] }, { roles: ['authenticated_client'], privileges: [['select', '*']] }];
     expect(fired({ policies: [policy('AuthzAllowAll', ['select', 'insert'])], grants, rls_enabled: true })).toEqual([
@@ -227,7 +239,7 @@ describe('new-app-members-refused', () => {
 describe('write-without-read', () => {
   test('a write needs the read grant', () => {
     const noSelect = { policies: TEAM_RULES, grants: [{ roles: ['authenticated'], privileges: CHANGES.map((privilege) => [privilege, '*']) }], rls_enabled: true };
-    expect(fired(noSelect)).toEqual([['write-without-read', ['create', 'update', 'delete']]]);
+    expect(fired(noSelect)).toEqual([['policy-without-grant', ['read']], ['write-without-read', ['create', 'update', 'delete']]]);
     expect(fired(on(PRIVATE))).toEqual([['new-app-members-refused', ['read', 'create', 'update', 'delete']]]);
   });
 

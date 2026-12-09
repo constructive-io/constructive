@@ -154,6 +154,19 @@ describe('the next steps of access explain', () => {
     expect(step.why).toMatch(/^Only if not everyone who can use the table should make this change/);
   });
 
+  it('gives a table whose rule lacks its grant the access set of the same rules, which adds the grant, as a plan that changes nothing', async () => {
+    const { ctx: real } = await commandContext([], { env, cwd: stash });
+    const given = { $type: 'AuthzDirectOwner', privileges: ['select', 'insert'], permissive: true, policy_role: 'authenticated', data: { entity_field: 'owner_id' } };
+    const rules = [{ ...given, words: 'words', risks: ['risk'] }] as unknown as ExplainedTable['rules'];
+
+    const steps = explainNext({ tables: [{ ...table([finding('policy-without-grant')]), rules }] }, real);
+
+    expect(steps.map((step) => step.argv.slice(1))).toEqual([['access', 'set', 'notes', '--rule', JSON.stringify(given), '--dry-run']]);
+    expect(steps[0].why).toMatch(/grant/);
+    // Signed out is the only thing that stops it: the words parse.
+    expect((await run(steps[0].argv.slice(1))).code).toBe(4);
+  });
+
   describe('new-app-members-refused', () => {
     const ALL = ['select', 'insert', 'update', 'delete'];
     const rule = (type: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) =>

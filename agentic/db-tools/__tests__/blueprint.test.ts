@@ -92,6 +92,26 @@ describe('expandBlueprintDefaults', () => {
     expect(notes.grants).toEqual([{ roles: ['authenticated'], privileges: [['select', '*'], ['insert', '*'], ['update', '*'], ['delete', '*']] }]);
   });
 
+  it('gives the junction table a many-to-many relation makes the grants a new table gets, and keeps the grants a relation gives', () => {
+    const link = { $type: 'RelationManyToMany', source_table: 'posts', target_table: 'tags', junction_table_name: 'post_tags', delete_action: 'c' };
+    const readOnly = [{ roles: ['authenticated'], privileges: [['select', '*']] }];
+    const [made, given, existing] = expand({
+      tables: [],
+      relations: [
+        { ...link, policies: [{ $type: 'AuthzAllowAll', privileges: ['select'], policy_role: 'anonymous' }] },
+        { ...link, grants: readOnly },
+        { ...link, junction_table_id: 'j1' },
+      ],
+    }).relations as Array<Record<string, unknown>>;
+
+    expect(made.grants).toEqual([
+      { roles: ['authenticated'], privileges: [['select', '*'], ['insert', '*'], ['update', '*'], ['delete', '*']] },
+      { roles: ['anonymous'], privileges: [['select', '*']] },
+    ]);
+    expect(given.grants).toEqual(readOnly);
+    expect(existing).not.toHaveProperty('grants');
+  });
+
   it('keeps every key of the definition it does not fill in, at the top and in a table', () => {
     const indexes = [{ table_name: 'posts', columns: ['title'], access_method: 'btree' }];
     const expanded = expand({

@@ -1,4 +1,4 @@
-export { ACCESS_CHECKS, type AccessCheck, type AccessFinding, accessFindings, type ColumnGap, columnGaps, type ColumnRead, columnsReadByPolicies, granted, type TableAccessInput, type TableField } from './findings';
+export { ACCESS_CHECKS, type AccessCheck, type AccessFinding, accessFindings, type ColumnGap, columnGaps, type ColumnRead, columnsReadByPolicies, granted, ruleRoleGrants, type TableAccessInput, type TableField } from './findings';
 export {
   type AccessOperation,
   BUILT_IN_SCOPES,
@@ -28,7 +28,6 @@ export {
   type NeededDataNode,
   ONTO_EXISTING_TABLE,
   ROW_ID,
-  ruleRoleGrants,
   TABLE_NEEDS,
   type TableKind
 } from './provisioning';

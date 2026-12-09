@@ -312,11 +312,26 @@ export async function provisionBlueprintReady(params: Blueprint, cwd: string): P
   return { kind: 'ok', value: { ...ready.value, definition, ...(related ? { related } : {}) } };
 }
 
-// The access of each table a blueprint creates: its rules and grants as the backend receives them, with the read-only
-// limit the backend adds beside a team rule, its own fields and the columns its nodes add (a new table has no rows),
-// and the names the backend stores differently.
-export const provisionBlueprintPlan = ({ definition, related }: Pick<ProvisionBlueprintReady, 'definition' | 'related'>): PlanTableAccess[] =>
-  definition.tables.flatMap((table) => {
+// The access of each table a blueprint creates, then of the junction table of each many-to-many relation: its rules
+// and grants as the backend receives them, with the read-only limit the backend adds beside a team rule, its own fields
+// and the columns its nodes add (a new table has no rows), and the names the backend stores differently.
+type Junction = { $type: 'RelationManyToMany'; junction_table_name: string; junction_table_id?: string; policies?: BlueprintPolicy[]; grants?: TableAccessInput['grants'] };
+
+// The junction tables the relations make, with the name they give: the build makes each with row security on.
+const newJunctions = (definition: BlueprintDefinition): Junction[] =>
+  ((definition.relations ?? []) as unknown as Junction[]).filter(
+    (relation) => relation.$type === 'RelationManyToMany' && typeof relation.junction_table_name === 'string' && relation.junction_table_id == null,
+  );
+
+function junctionPlan({ junction_table_name: name, policies = [], grants }: Junction): PlanTableAccess {
+  const rules = policies.filter(isRule);
+  const access = planTableAccess(name, undefined, { policies: [...rules.map(tablePolicyFromBlueprint), ...addedByBackend(rules, grants)], grants, rls_enabled: true });
+  const notes = [renameNote('table', name), ...readOnlyNotes(rules, grants)].filter((note): note is string => note !== undefined);
+  return { ...access, ...(notes.length ? { notes } : {}) };
+}
+
+export const provisionBlueprintPlan = ({ definition, related }: Pick<ProvisionBlueprintReady, 'definition' | 'related'>): PlanTableAccess[] => [
+  ...definition.tables.flatMap((table) => {
     if (typeof table.table_name !== 'string') return [];
     const policies = (table.policies ?? []) as BlueprintPolicy[];
     const grants = table.grants as TableAccessInput['grants'];
@@ -340,7 +355,9 @@ export const provisionBlueprintPlan = ({ definition, related }: Pick<ProvisionBl
     const names = [renameNote('table', table.table_name), ...(table.fields ?? []).map((field) => renameNote('field', field.name))];
     const notes = [...names.filter((note): note is string => note !== undefined), ...readOnlyNotes(policies, grants), ...columns.notes];
     return [{ ...access, ...(table.schema_name ? { schema: table.schema_name } : {}), ...columnPlan(columns, false), ...(notes.length ? { notes } : {}) }];
-  });
+  }),
+  ...newJunctions(definition).map(junctionPlan),
+];
 
 type ProvisionedField = {
   /** As the backend stored it. */
