@@ -1,0 +1,6 @@
+{
+  "name": "semantic-crm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PGPM module for the read-only semantic CRM demo"
+}

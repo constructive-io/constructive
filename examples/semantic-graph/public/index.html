@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semantic Graph | Constructive</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span aria-hidden="true">▰</span> CONSTRUCTIVE <span class="divider" aria-hidden="true">/</span> LABS</div>
+    <div class="live"><span aria-hidden="true"></span> PostgreSQL + PGPM</div>
+  </header>
+  <main>
+    <header class="intro">
+      <p class="kicker">PROTOTYPE 01 / VIRTUAL KNOWLEDGE GRAPH</p>
+      <h1>Semantic Graph</h1>
+      <p>Explore the same CRM data as different viewers. PostgreSQL decides which relationships each viewer can follow.</p>
+    </header>
+    <section class="controls" aria-label="Graph settings">
+      <label>Viewer
+        <select id="actor">
+          <option value="member">Atlas member</option>
+          <option value="lead">Atlas lead</option>
+          <option value="guest">Beacon member</option>
+        </select>
+      </label>
+      <label>Start resource
+        <select id="root">
+          <option value="urn:crm:atlas:person:alice">Alice Chen · Atlas</option>
+          <option value="urn:crm:atlas:person:devon">Devon Vale · Atlas</option>
+          <option value="urn:crm:atlas:org:fieldwork">Fieldwork Studio · Atlas</option>
+          <option value="urn:crm:beacon:person:alice">Alice Diaz · Beacon</option>
+        </select>
+      </label>
+      <label>Direction
+        <select id="direction">
+          <option value="both">Both directions</option>
+          <option value="outgoing">Outgoing</option>
+          <option value="incoming">Incoming</option>
+        </select>
+      </label>
+      <label>Hop limit
+        <select id="depth">
+          <option value="0">0 · Start only</option>
+          <option value="1">1 hop</option>
+          <option value="2" selected>2 hops</option>
+          <option value="3">3 hops</option>
+          <option value="4">4 hops</option>
+        </select>
+      </label>
+    </section>
+    <div class="panels">
+      <section class="panel">
+        <header class="panel-heading">
+          <div><p class="kicker">01 / QUERY</p><h2>The visible graph</h2></div>
+          <p id="status" role="status">Loading…</p>
+        </header>
+        <div class="canvas">
+          <svg id="graph" viewBox="0 0 680 312" role="img" aria-label="Visible people and organizations"></svg>
+          <p id="empty" hidden></p>
+        </div>
+        <footer class="legend">
+          <span><i class="person"></i> Person</span>
+          <span><i class="organization"></i> Organization</span>
+          <span><i class="link"></i> worksFor</span>
+        </footer>
+      </section>
+      <section class="panel">
+        <header class="panel-heading">
+          <div><p class="kicker">02 / EXPORT</p><h2>JSON-LD</h2></div>
+          <button id="download" type="button" disabled>Download</button>
+        </header>
+        <pre id="output" tabindex="0" aria-label="JSON-LD response">{}</pre>
+      </section>
+    </div>
+    <aside class="hint"><strong>Try this:</strong> Start at Alice Chen with two hops, then switch from Atlas member to Atlas lead. The lead can follow a path the member cannot. Switch to Beacon member and keep the Atlas start to check tenant isolation.</aside>
+    <footer class="page-footer">Synthetic data and demo viewers only. The viewer selector is not a sign-in.</footer>
+  </main>
+</body>
+</html>
