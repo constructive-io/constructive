@@ -82,7 +82,7 @@ describe('the result of table add', () => {
       const env: NodeJS.ProcessEnv = { ...process.env, CONSTRUCTIVE_STASH_DIR: stash };
       for (const name of OVERRIDE_ENV_VARS) delete env[name];
       const { ctx } = await commandContext([], { env, cwd: stash });
-      expect(tableAddNext(details, ctx).map((step) => step.argv.slice(1))).toEqual([['schema', 'show'], ['access', 'explain', 'abc'], ['records', 'add', 'abc', '--records', '<json>']]);
+      expect((await tableAddNext(details, ctx)).map((step) => step.argv.slice(1))).toEqual([['schema', 'show'], ['access', 'explain', 'abc'], ['records', 'add', 'abc', '--records', '<json>']]);
     } finally {
       fs.rmSync(stash, { recursive: true, force: true });
     }

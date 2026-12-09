@@ -31,6 +31,7 @@ import {
   activeAccount,
   type ActiveBackend,
   activeBackend,
+  appSignInStep,
   AS_PERSON,
   boundAgent,
   boundDatabaseId,
@@ -723,7 +724,10 @@ const status: ReadCommand<InputSchema, StatusData> = {
       next: [
         ...statusNext(session, data),
         ...(data.projectAgent ? [projectAgentStep(ctx, 'status', data.projectAgent)] : []),
-        ...(app?.user ? [ctx.next(['app', 'logout'], 'Sign the app user out of the app of this directory')] : [])
+        ...(app?.user ? [ctx.next(['app', 'logout'], 'Sign the app user out of the app of this directory')] : []),
+        ...(app && !app.user && data.database.status === 'found'
+          ? [appSignInStep(ctx, session.agent ? undefined : account?.email, `Sign in to the app ${app.database.name} as its owner, with the person's own email and password: app members and records act as that sign-in`)]
+          : [])
       ]
     };
   }

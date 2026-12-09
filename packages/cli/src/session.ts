@@ -83,13 +83,28 @@ export function changeExamples(words: string, options: { plan?: string; secret?:
 
 const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
-/** The step that signs in to the app of the bound database, which the record commands act as. */
-export const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app: your own email and password, for a database you created.`;
+/** What signs in to the app of the bound database, which the record commands and the owner's commands act as. */
+export const APP_SIGN_IN_HINT =
+  `The app needs the person's own sign-in: \`${CLI_NAME} app login --email <email>\` with their email and password (for a database they created, those of their account). ` +
+  'Only the person has the password: they run it in their own terminal, which asks for it, or name the variable or file that holds it for --password-stdin.';
+
+/** The condition of the app sign-in step on a run that cannot prompt. */
+const PERSON_SIGNS_IN =
+  "Only with the person's own password: they run it in their own terminal, which asks for it, or name the variable or file that holds it for --password-stdin";
+
+/** The condition of a step that acts as the app sign-in while there is none. */
+export const AFTER_APP_SIGN_IN = 'Only once the person is signed in to the app, with the app login step';
+
+/** The step that signs the person in to the app of this directory: their own email and password, which only they give. */
+export function appSignInStep(ctx: CommandContext, email: string | undefined, why: string): NextStep {
+  const step = ctx.next(['app', 'login', '--email', email ?? placeholder('email'), ...passwordWords(ctx.interactive)], why, AS_PERSON);
+  return ctx.interactive ? step : { ...step, when: PERSON_SIGNS_IN };
+}
 
 /** How a person tests the rules of a table for real, in the words explain_access ends with. */
 const TEST_RULES_HINT =
-  `Test these rules for real as two users of the app, trying the table as each in turn: \`${CLI_NAME} app members add <email> --save-password <file>\` makes one, ` +
-  `and \`cat <file> | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
+  'Test these rules for real as two users of the app, trying the table as each in turn: with the person\'s own app sign-in as the owner (app login), ' +
+  `\`${CLI_NAME} app members add <email> --save-password <file>\` makes one, and \`cat <file> | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;
@@ -859,7 +874,7 @@ export async function boundDatabaseId(cwd: string, session: Session): Promise<Bo
   if (!file.value?.id) return { status: 'absent' };
   const network = session.context;
   if (!network) return { status: 'invalid', problem: 'No backend context is chosen, so the database link of this directory cannot be resolved.' };
-  const binding = projectBindingFromFile(file.value, network, session.store);
+  const binding = projectBindingFromFile(file.value, network, session.store, cwd);
   if (binding.kind === 'ok') {
     const dataEndpoint = binding.value.api.endpoints.find((endpoint) => endpoint.name === 'app')?.url;
     return { status: 'valid', value: binding.value.databaseId, ...(dataEndpoint ? { dataEndpoint } : {}) };
@@ -1010,10 +1025,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'limit-reached': steps(DB_LIST, DB_DELETE),
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
-  'app-signed-out': (ctx) => [
-    ctx.next(['app', 'login', '--email', placeholder('email'), '--password-stdin'], 'Sign in to the app with one of its accounts: your own email and password, for a database you created', AS_PERSON),
-    ctx.next(['app', 'signup', '--email', placeholder('email'), '--password-stdin'], 'Or add a user to the app first', AS_PERSON)
-  ],
+  'app-signed-out': (ctx) => [appSignInStep(ctx, undefined, "Sign in to the app with the person's own email and password, for a database they created")],
   'not-bound': steps(DB_USE, DB_LIST),
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),
@@ -1272,22 +1284,18 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
     }
     const value = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
     const lines = value.split(/\r?\n/).length;
-    if (value && lines > (two ? 2 : 1)) {
-      throw new CliError<CliCode>({
-        code: 'invalid-input',
-        message: `${flag} reads ${two ? `two lines from stdin, ${two.holds}` : `${secret.what} from stdin as one line`}, and stdin held ${lines} lines, so nothing was sent.`,
-        hint: `Pipe ${two ? `those two lines` : secret.what} and nothing else, for example: printf ${two ? `'%s\\n%s' ${two.pipe}` : `%s ${secret.pipe}`} | ${CLI_NAME} ${command} ${flag}.`,
-        exitCode: ExitCode.usage,
-        details: { flag }
-      });
-    }
-    if (value) return value;
+    if (value && lines <= (two ? 2 : 1)) return value;
+    const again = ctx.followUp([], { why: `Run it again with ${two ? `the two lines` : secret.what} piped to stdin` });
+    const reads = `${flag} reads ${two ? `two lines from stdin, ${two.holds}` : `${secret.what} from stdin as one line`}`;
+    const example = `printf ${two ? `'%s\\n%s' ${two.pipe}` : `%s ${secret.pipe}`} | ${again.command}`;
     throw new CliError<CliCode>({
       code: 'invalid-input',
-      message: `${flag} read nothing from stdin.`,
-      hint: `Pipe ${secret.what} into the command, for example: printf %s ${secret.pipe} | ${CLI_NAME} ${command} ${flag}.`,
+      message: `${reads}, and stdin ${value ? `held ${lines} lines` : 'was empty'}, so nothing was sent.`,
+      ...(value ? {} : { cause: 'A variable that is unset or empty, or an empty file, pipes nothing.' }),
+      hint: `Pipe ${two ? 'those two lines' : secret.what} and nothing else, for example: ${example}.`,
       exitCode: ExitCode.usage,
-      details: { flag }
+      details: { flag },
+      next: [again]
     });
   }
   if (!ctx.interactive) {

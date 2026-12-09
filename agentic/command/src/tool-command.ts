@@ -51,7 +51,7 @@ interface ToolCommandBase<TParams, TDetails> {
   /** Whether a read found nothing (`CommandResult.empty`), for details that are not a list. */
   empty?(details: TDetails): boolean;
   /** The commands to run after a call that succeeded; build each with `ctx.next`. */
-  next?(details: TDetails, params: TParams, ctx: CommandContext): NextStep[];
+  next?(details: TDetails, params: TParams, ctx: CommandContext): NextStep[] | Promise<NextStep[]>;
   /**
    * This command's input for a call of its tool that a tool suggests (the inverse of `mapInput`), or undefined when
    * this command cannot make that call. Without it, the call's params are the input when this command takes each of
@@ -259,10 +259,10 @@ export function toCliCommand<TSchema extends z.ZodType, TDetails, TInput extends
     const calls = stepsFor(failure.calls, ctx, deps);
     return unique(deps.failureNext ? deps.failureNext(failure, ctx, calls, options.name) : calls);
   };
-  const finish = (result: HarnessToolResult<TDetails>, params: Params, ctx: CommandContext): CommandResult<unknown> => {
+  const finish = async (result: HarnessToolResult<TDetails>, params: Params, ctx: CommandContext): Promise<CommandResult<unknown>> => {
     if (result.failure) throw failureError(result.failure, result.details, failureNext(result.failure, ctx));
     const content = textOf(result.content);
-    const next = unique(stepsFor(result.calls, ctx, deps), options.next?.(result.details, params, ctx) ?? []);
+    const next = unique(stepsFor(result.calls, ctx, deps), (await options.next?.(result.details, params, ctx)) ?? []);
     const id = options.id?.(result.details);
     const warnings = options.warnings?.(result.details) ?? [];
     return {

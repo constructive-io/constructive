@@ -543,7 +543,11 @@ describe('the app sign-in a record tool acts as', () => {
     expect(previewToken).toHaveBeenCalledWith({ databaseId: 'd0000000-0000-4000-8000-000000000001', databaseName: 'myapp' });
 
     previewToken.mockResolvedValue(null as never);
-    expect((await resolveDataToken(context)).failure).toMatchObject({ code: 'app-signed-out', hint: 'Sign in to the app with its own account.' });
+    expect((await resolveDataToken(context)).failure).toMatchObject({
+      code: 'app-signed-out',
+      message: 'There is no usable sign-in to the app myapp, and the record tools act as a user signed in to it.',
+      hint: 'Sign in to the app with its own account.'
+    });
   });
 });
 

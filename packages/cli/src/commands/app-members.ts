@@ -7,8 +7,9 @@ import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { activeAccount, APP_SIGN_IN_HINT, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readPassword, type Session, type StoredCredentialUse } from '../session';
+import { activeAccount, APP_SIGN_IN_HINT, appSignInStep, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readPassword, type Session, type StoredCredentialUse } from '../session';
 import { type RequestNext, resolveTarget, send, type Target } from './api/target';
+import { afterAppSignIn } from './app';
 
 const MEMBERS = 'query AppMembers { appMemberships(orderBy: CREATED_AT_ASC) { nodes { id actorId isOwner isAdmin isVerified isApproved isActive isBanned isDisabled } } appMembershipDefaults(first: 1) { nodes { id isVerified isApproved } } }';
 const MEMBER = 'query AppMember($userId: UUID!) { appMemberships(where: { actorId: { equalTo: $userId } }, first: 1) { nodes { id actorId isOwner isAdmin isVerified isApproved isActive isBanned isDisabled } } }';
@@ -41,15 +42,12 @@ const yesNo = (value: boolean): string => (value ? 'yes' : 'no');
 
 const ACTIVE_WORDS = "A member is active once verified (their email confirmed) and approved; the app's member rules count only active members.";
 
-function ownerLogin(session: Session, ctx: CommandContext, why: string): NextStep {
-  const email = activeAccount(session)?.email;
-  return ctx.next(['app', 'login', '--email', email ?? { placeholder: 'email' }, ...passwordWords(ctx.interactive)], why, AS_PERSON);
-}
+const ownerLogin = (session: Session, ctx: CommandContext, why: string): NextStep => appSignInStep(ctx, activeAccount(session)?.email, why);
 
 /** The steps after a failed request: a refusal means the app user signed in is not the owner or an admin of the app. */
 const ownerNext = (session: Session, ctx: CommandContext, command: string): RequestNext => (failure) =>
   failure.code === 'permission-denied'
-    ? [ownerLogin(session, ctx, 'Sign in to the app as its owner, with your own email and password: only the owner or an admin of the app manages its members')]
+    ? [ownerLogin(session, ctx, "Sign in to the app as its owner, with the person's own email and password: only the owner or an admin of the app manages its members")]
     : failureNext(failure, ctx, [], command);
 
 /** The admin plane of the app of this directory, with the app sign-in, which must be there: the members are the owner's to see and change. */
@@ -61,7 +59,7 @@ async function ownerTarget(session: Session, ctx: CommandContext, command: strin
     message: `${CLI_NAME} ${command} acts as the owner of the app ${target.database?.name}, and no one is signed in to the app.`,
     hint: APP_SIGN_IN_HINT
   };
-  throw failureError(failure, undefined, [ownerLogin(session, ctx, 'Sign in to the app as its owner, with your own email and password')]);
+  throw failureError(failure, undefined, [ownerLogin(session, ctx, "Sign in to the app as its owner, with the person's own email and password")]);
 }
 
 const planTarget = (admin: OwnerTarget) => ({ kind: 'database' as const, database: admin.database, apiEndpoint: admin.endpoint, account: admin.credential.account });
@@ -76,11 +74,12 @@ const membersStep = (ctx: CommandContext): NextStep => ctx.next(['app', 'members
 const addStep = (ctx: CommandContext): NextStep =>
   ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', { placeholder: 'file' }], 'Make a test user of the app, who signs in at once', AS_PERSON);
 
-/** The steps that test the rules of a table for real: make a user of the app, then sign in to the app as it. */
-export const testUserSteps = (ctx: CommandContext): NextStep[] => [
-  addStep(ctx),
-  ctx.next(['app', 'login', '--email', { placeholder: 'email' }, '--password-stdin'], 'Sign in to the app as that user, with its password file on stdin, and try the table as it', AS_PERSON)
-];
+/** The steps that test the rules of a table for real: make a user of the app as its owner, then sign in to the app as it. */
+export const testUserSteps = (ctx: CommandContext): Promise<NextStep[]> =>
+  afterAppSignIn(ctx, [
+    addStep(ctx),
+    ctx.next(['app', 'login', '--email', { placeholder: 'email' }, '--password-stdin'], 'Sign in to the app as that user, with its password file on stdin, and try the table as it', AS_PERSON)
+  ]);
 
 function membersText(database: string, signedIn: PlanAccount, members: AppMember[], defaults: Defaults | null): string {
   const rows = [
@@ -135,7 +134,7 @@ const appMembers: ReadCommand<z.ZodObject<Record<string, never>>, MembersData> =
       return {
         ...result,
         warnings: [`${account.email} is not the owner or an admin of the app ${admin.database.name}, so the list holds only the members that user may see. Sign in to the app as its owner to see every member.`],
-        next: [ownerLogin(session, ctx, 'Sign in to the app as its owner, with your own email and password, to see every member')]
+        next: [ownerLogin(session, ctx, "Sign in to the app as its owner, with the person's own email and password, to see every member")]
       };
     }
     const waiting = members.filter((member) => !member.isApproved && !member.isBanned).slice(-3).reverse();

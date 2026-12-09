@@ -55,6 +55,7 @@ import { z } from 'zod';
 import type { CliCode } from '../errors';
 import { bindTools, changeExamples, CLI_NAME, failureNext, openSession } from '../session';
 import { accessEntries, findingWarnings, OWNER_NODE, OWNER_ONLY_RULE, parameterLines, RULE_FLAG, RULE_TYPES_NOTE } from './access';
+import { afterAppSignIn } from './app';
 
 /** A next step of the success hook of a tool command, built for its run. */
 const step = (words: string[], why: string) => (ctx: CommandContext): NextStep => ctx.next(words, why);
@@ -237,13 +238,14 @@ export function tableAddText(details: ProvisionBlueprintDetails): string {
 }
 
 /** The steps after table add, with the table under the name the backend stored. */
-export function tableAddNext(details: ProvisionBlueprintDetails, ctx: CommandContext): NextStep[] {
+export async function tableAddNext(details: ProvisionBlueprintDetails, ctx: CommandContext): Promise<NextStep[]> {
   return [
     SCHEMA_SHOW(ctx),
-    ...details.tables.flatMap((table) => [
-      ctx.nextFor('access explain', { table_name: table.name }, 'See its rules in plain words'),
-      ctx.next(['records', 'add', table.name, '--records', { placeholder: 'json' }], 'Add rows to it as the user signed in to the app (app login)')
-    ])
+    ...details.tables.map((table) => ctx.nextFor('access explain', { table_name: table.name }, 'See its rules in plain words')),
+    ...(await afterAppSignIn(
+      ctx,
+      details.tables.map((table) => ctx.next(['records', 'add', table.name, '--records', { placeholder: 'json' }], 'Add rows to it as the user signed in to the app (app login)'))
+    ))
   ];
 }
 

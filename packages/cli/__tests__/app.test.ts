@@ -1,3 +1,5 @@
+import type { NextStep } from '@agentic-kit/command';
+import { type ExplainedTable, getHost } from '@agentic-kit/db-tools';
 import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -7,8 +9,12 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
+import { accessEntries } from '../src/commands/access';
+import { tableAddNext } from '../src/commands/tools';
+import { configureTools } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
+import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
 
 type Seen = { host: string; bearer?: string; query: string; input?: Record<string, unknown> };
@@ -365,7 +371,8 @@ describe('the members of the app of this directory', () => {
       const { code, json } = await run(argv, 'test-pw');
       expect(code).toBe(4);
       expect(json.error.code).toBe('app-signed-out');
-      expect(stepWords(json)[0]).toEqual(['app', 'login', '--email', 'dev@example.com', '--password-stdin']);
+      expect(stepWords(json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+      expect(json.meta.next[0].when).toMatch(/^Only with the person's own password/);
     }
     expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
   });
@@ -568,6 +575,20 @@ describe('records list', () => {
     expect(confirm.out + confirm.err + login.out + login.err).not.toMatch(/second-pw|tok-1|extra-x9/);
   });
 
+  it('refuses an empty stdin, says that what was piped in was empty and what stdin must hold, and steps to the same run', async () => {
+    await addContext();
+    const before = seen.length;
+    const login = await run(['app', 'login', '--email', 'second@example.com', '--password-stdin'], '');
+    expect(login.code).toBe(2);
+    expect(login.json.error).toMatchObject({ code: 'invalid-input', message: "--password-stdin reads the person's password from stdin as one line, and stdin was empty, so nothing was sent.", details: { flag: '--password-stdin' } });
+    expect(login.json.error.cause).toMatch(/unset or empty/);
+    expect(login.json.error.hint).toContain('printf %s "$PASSWORD" | constructive app login --email second@example.com --password-stdin');
+    expect(login.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['app', 'login', '--email', 'second@example.com', '--password-stdin']]);
+    const confirm = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], '\n');
+    expect(confirm.json.error.message).toMatch(/^--password-stdin reads two lines from stdin, the link of the confirmation email once .*, and stdin was empty/);
+    expect(seen.filter((call, i) => i >= before && /verifyEmail|signIn/.test(call.query))).toEqual([]);
+  });
+
   it('confirms the address with the link of the email and the password from stdin, with no browser; a wrong password or a value that is no link changes nothing and says so', async () => {
     await addContext();
     const emailId = '0f0e0d0c-0000-4000-8000-000000000001';
@@ -622,12 +643,55 @@ describe('records list', () => {
     expect(none.out + none.err).toMatch(/sent no confirmation email to confirmed@example\.com/);
   });
 
-  it('tells a run with no app sign-in that the account that created the database is an app user, and how to add another', async () => {
+  it("tells a run with no app sign-in that the app needs the person's own sign-in, as a step for the person, and gives no way around it", async () => {
     await addContext();
     storeSignedIn(openStore(stash));
     const { json } = await run(['records', 'list', 'notes']);
-    expect(json.error).toMatchObject({ code: 'app-signed-out', hint: expect.stringMatching(/your own email and password, for a database you created/) });
-    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3))).toEqual([['app', 'login'], ['app', 'signup']]);
+    expect(json.error).toMatchObject({ code: 'app-signed-out', hint: expect.stringMatching(/^The app needs the person's own sign-in: .*Only the person has the password/) });
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['app', 'login', '--email', '<email>', '--password-stdin']]);
+    expect(json.meta.next[0].when).toMatch(/^Only with the person's own password/);
+  });
+});
+
+describe('the steps that act as the app sign-in', () => {
+  const notes: ExplainedTable = { name: 'notes', rules: [], grants: [], rowSecurity: true, findings: [] };
+  const words = (steps: NextStep[]) => steps.map((step) => step.argv.slice(1).filter((word) => word !== '--json'));
+  const nextOf = (name: string) => accessEntries.find((entry) => entry.options.name === name).options.next;
+
+  it("put the person's own sign-in to the app first when no one is signed in to it, and wait for it; with an app sign-in they are as before", async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    const { ctx } = await commandContext([], { env: process.env, cwd: project });
+    const signIn = ['app', 'login', '--email', 'dev@example.com', '--password-stdin'];
+    const testUser = [['app', 'members', 'add', '<email>', '--save-password', '<file>'], ['app', 'login', '--email', '<email>', '--password-stdin']];
+
+    for (const name of ['access explain', 'access set', 'access add']) {
+      const steps = await nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, ctx);
+      const first = steps.findIndex((step) => step.argv[1] === 'app');
+      expect(words(steps.slice(first))).toEqual([signIn, ...testUser]);
+      expect(steps[first].when).toMatch(/^Only with the person's own password/);
+      expect(steps.slice(first + 1).map((step) => step.when)).toEqual([expect.stringMatching(/^Only once the person is signed in to the app/), expect.stringMatching(/^Only once/)]);
+    }
+    const added = await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx);
+    expect(words(added).slice(-2)).toEqual([signIn, ['records', 'add', 'notes', '--records', '<json>']]);
+    expect(added.at(-1).when).toMatch(/^Only once the person is signed in to the app/);
+    const status = await run(['status']);
+    expect(words(status.json.meta.next)).toContainEqual(signIn);
+
+    await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+    const steps = await nextOf('access add')({ tables: [notes] }, { table_name: 'notes' }, ctx);
+    expect(words(steps)).toEqual([['access', 'explain', 'notes'], ...testUser]);
+    expect(steps.filter((step) => step.when)).toEqual([]);
+    expect(words(await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx)).at(-1)).toEqual(['records', 'add', 'notes', '--records', '<json>']);
+    expect(words((await run(['status'])).json.meta.next)).not.toContainEqual(signIn);
+  });
+
+  it('end the access explain prose with the test users, which it says the owner makes with the person\'s app sign-in', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    const { session } = await commandContext([], { env: process.env, cwd: project });
+    configureTools(session);
+    expect(getHost().testRulesHint).toMatch(/^Test these rules for real as two users of the app, .*: with the person's own app sign-in as the owner \(app login\), `constructive app members add/);
   });
 });
 
