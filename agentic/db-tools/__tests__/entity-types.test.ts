@@ -37,12 +37,28 @@ function makeModules() {
         builder({ deleteEntityTypeProvision: { entityTypeProvision: ROW } }),
       ),
     },
+    // Every database has members of its own users and organizations, with these prefixes.
+    membershipsModule: {
+      findMany: jest.fn().mockReturnValue(builder({ membershipsModules: { nodes: [{ prefix: 'app' }, { prefix: 'org' }] } })),
+    },
   };
 }
 
-function useContext(modules: ReturnType<typeof makeModules>) {
+/** The tables the database has, as the api plane lists them. */
+function makeApi(tables: string[] = []) {
+  const nodes = tables.map((name, i) => ({ id: `t-${i}`, name, schemaId: 's-1', category: 'APP', useRls: true }));
+  const none = (key: string) => ({ findMany: jest.fn().mockReturnValue({ execute: async () => ({ ok: true, data: { [key]: { nodes: [] as unknown[] } } as Record<string, { nodes: unknown[] }> }) }) });
+  return {
+    table: { findMany: jest.fn().mockReturnValue({ execute: async () => ({ ok: true, data: { tables: { nodes } } }) }) },
+    field: none('fields'),
+    policy: none('policies'),
+    tableGrant: none('tableGrants'),
+  };
+}
+
+function useContext(modules: ReturnType<typeof makeModules>, api = makeApi()) {
   mockResolve.mockResolvedValue({
-    context: { modules, databaseId: 'db-1' },
+    context: { modules, api, databaseId: 'db-1' },
     reason: '',
   } as never);
 }
@@ -117,6 +133,39 @@ describe('the entity type tools', () => {
       expect.objectContaining({ where: { id: 'etp-1' } }),
     );
     expect(result.details.message).toMatch(/remains in the API schema/);
+  });
+
+  it('refuses a prefix that members of the database have, before any change, though no entity type has it', async () => {
+    const modules = makeModules();
+    modules.entityTypeProvision.findMany.mockReturnValue(builder({ entityTypeProvisions: { nodes: [], totalCount: 0 } }));
+    useContext(modules);
+    const result = await create({ name: 'org' });
+    expect(modules.entityTypeProvision.create).not.toHaveBeenCalled();
+    expect(result.failure).toMatchObject({ code: 'name-taken', message: expect.stringContaining('members with the prefix "org"') });
+    expect(result.failure?.hint).toContain('"app" and "org"');
+  });
+
+  it('refuses a name whose entity table is a table the database has, before any change', async () => {
+    const modules = makeModules();
+    useContext(modules, makeApi(['teams']));
+    const result = await create({ name: 'team' });
+    expect(modules.entityTypeProvision.create).not.toHaveBeenCalled();
+    expect(result.failure).toMatchObject({ code: 'name-taken', message: expect.stringContaining('a table named "teams"') });
+    expect(result.failure?.calls).toEqual([expect.objectContaining({ tool: 'describe_schema' })]);
+  });
+
+  it('says of a name the backend refuses as taken that an entity type or a table may hold it, with both lists', async () => {
+    const modules = makeModules();
+    modules.entityTypeProvision.create.mockReturnValue({
+      unwrap: async () => {
+        throw Object.assign(new Error('That value already exists.'), { errors: [{ message: 'That value already exists.', extensions: { code: 'UNIQUE_VIOLATION', class: 'public', httpStatus: 200 } }] });
+      },
+    });
+    useContext(modules);
+    const result = await create({ name: 'team' });
+    expect(result.failure).toMatchObject({ code: 'name-taken', message: expect.stringContaining('by an entity type or by a table of that name') });
+    expect(result.failure?.message).not.toContain('already exists in this database');
+    expect(result.failure?.calls?.map((call) => call.tool)).toEqual(['list_entity_types', 'describe_schema']);
   });
 
   it('surfaces client errors as a failed result', async () => {
