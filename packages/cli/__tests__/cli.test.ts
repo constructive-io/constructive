@@ -123,12 +123,12 @@ describe('the registry', () => {
     expect(top[at(/"constructive --llms"/) + 1]).toMatch(/plan.*--approve <id>.*--yes/);
   });
 
-  it('names in the root notes every change with no plan that refuses --dry-run, as the manifest marks it, and the agent setup', () => {
+  it('names in the root notes every change with no plan that refuses --dry-run, as the manifest marks it, the agent setup, the organization and the blueprint shape', () => {
     const manifest = createConstructiveCli().manifest();
     const none = manifest.commands.filter((command) => command.effect !== 'read' && !command.passthrough && (command.immediate || command.stdout === 'reserved')).map((command) => command.name);
     const listed = manifest.notes.map((note) => /^These have no plan, so they change at once and refuse --dry-run: ([^.]+)\./.exec(note)?.[1]).find(Boolean);
     expect(listed?.split(', ')).toEqual(none);
-    for (const words of ['"constructive setup agent"', '--as <name>', '"constructive mcp"']) {
+    for (const words of ['"constructive setup agent"', '--as <name>', '"constructive mcp"', '"constructive org"', '"constructive blueprint apply --schema"']) {
       expect(manifest.notes.filter((note) => note.includes(words))).toHaveLength(1);
     }
   });
