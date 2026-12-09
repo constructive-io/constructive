@@ -115,7 +115,11 @@ const PLANE_OF: Record<string, ServedPlane | CheckedAppPlane> = {
   BackupCodes: 'auth',
   ChangePassword: 'auth',
   SendDeletionToken: 'auth',
-  DeleteAccount: 'auth'
+  DeleteAccount: 'auth',
+  MakeOrganization: 'auth',
+  OrganizationsOfAccount: 'auth',
+  InviteOrgMember: 'admin',
+  OrgMembers: 'admin'
 };
 
 const schemaOf = (plane: ServedPlane | CheckedAppPlane): GraphQLSchema => schemas[plane in SCHEMA_OF ? SCHEMA_OF[plane as CheckedAppPlane] : (plane as ServedPlane)];

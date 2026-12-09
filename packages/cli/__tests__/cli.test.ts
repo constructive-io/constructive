@@ -166,14 +166,15 @@ describe('the registry', () => {
     expect(create.out).toContain('the organization of your Constructive account is something else: "constructive org" gives the steps that reach it.');
   });
 
-  it.each([[['org', '--help', '--json']], [['orgs']], [['organization', 'create', 'my-team']], [['team']], [['invite', 'sam@example.com']]])('answers %j with what an organization is, and the searches that find its operations', async (argv) => {
+  it.each([[['org', '--help', '--json']], [['orgs']], [['organization', 'create', 'my-team']], [['team']], [['invite', 'sam@example.com']]])('answers %j with what an organization is, and the operations that make one, find its id, invite a member and see the members, in that order', async (argv) => {
     const { code, json } = await run(argv);
     expect(code).toBe(2);
-    expect(json.error).toMatchObject({ code: 'unknown-command', hint: expect.stringMatching(/^An organization is a user of type 2 /) });
-    expect(json.meta.next.map((step: { command: string }) => step.command)).toEqual([
-      'constructive api search createUser --plane auth',
-      'constructive api search OrgInvite --plane admin',
-      'constructive api search OrgMembership --plane admin'
+    expect(json.error).toMatchObject({ code: 'unknown-command', hint: expect.stringMatching(/^An organization is a user of type 2 .*becomes its owner/) });
+    expect(json.meta.next.map((step: { command: string; why: string }) => [step.command, step.why])).toEqual([
+      ['constructive api describe createUser --plane auth', expect.stringContaining('createUser(input: {user: {displayName: "<name>", type: 2}})')],
+      ['constructive api describe users --plane auth', expect.stringContaining('users(where: {type: {equalTo: 2}})')],
+      ['constructive api describe createOrgInvite --plane admin', expect.stringContaining('createOrgInvite(input: {orgInvite: {entityId: "<organization id>", email: "<email>"}})')],
+      ['constructive api describe orgMemberships --plane admin', expect.stringContaining('orgMemberships(where: {entityId: {equalTo: "<organization id>"}})')]
     ]);
   });
 

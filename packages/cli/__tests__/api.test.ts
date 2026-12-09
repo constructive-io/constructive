@@ -657,10 +657,11 @@ describe('api search and api describe', () => {
   it.each(['organization', 'Organizations', 'team'])('says what an organization is in this API for %s, whose name no operation holds, and first finds its operations', async (term) => {
     const { code, json } = await run(['api', 'search', term, '--plane', 'modules']);
     expect(code).toBe(0);
-    expect(json.meta.next.slice(0, 3).map((step: { command: string }) => step.command)).toEqual([
-      'constructive api search createUser --plane auth',
-      'constructive api search OrgInvite --plane admin',
-      'constructive api search OrgMembership --plane admin'
+    expect(json.meta.next.slice(0, 4).map((step: { command: string }) => step.command)).toEqual([
+      'constructive api describe createUser --plane auth',
+      'constructive api describe users --plane auth',
+      'constructive api describe createOrgInvite --plane admin',
+      'constructive api describe orgMemberships --plane admin'
     ]);
     expect(json.meta.warnings).toContainEqual(expect.stringMatching(/^An organization is a user of type 2 /));
   });
