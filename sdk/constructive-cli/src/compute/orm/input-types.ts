@@ -4267,19 +4267,19 @@ export type DatabaseFunctionGraphSelect = {
   databaseFunctionGraphExecutionsByGraphId?: {
     select: DatabaseFunctionGraphExecutionSelect;
     first?: number;
-    filter?: DatabaseFunctionGraphExecutionFilter;
+    where?: DatabaseFunctionGraphExecutionFilter;
     orderBy?: DatabaseFunctionGraphExecutionOrderBy[];
   };
   functionDefinitionsByGraphId?: {
     select: FunctionDefinitionSelect;
     first?: number;
-    filter?: FunctionDefinitionFilter;
+    where?: FunctionDefinitionFilter;
     orderBy?: FunctionDefinitionOrderBy[];
   };
   repositoryWorkflowsByGraphId?: {
     select: RepositoryWorkflowSelect;
     first?: number;
-    filter?: RepositoryWorkflowFilter;
+    where?: RepositoryWorkflowFilter;
     orderBy?: RepositoryWorkflowOrderBy[];
   };
 };
@@ -4420,7 +4420,7 @@ export type FunctionApiBindingSelect = {
   functionInvocationsByApiBindingId?: {
     select: FunctionInvocationSelect;
     first?: number;
-    filter?: FunctionInvocationFilter;
+    where?: FunctionInvocationFilter;
     orderBy?: FunctionInvocationOrderBy[];
   };
 };
@@ -4498,25 +4498,25 @@ export type FunctionDefinitionSelect = {
   functionApiBindings?: {
     select: FunctionApiBindingSelect;
     first?: number;
-    filter?: FunctionApiBindingFilter;
+    where?: FunctionApiBindingFilter;
     orderBy?: FunctionApiBindingOrderBy[];
   };
   functionCapabilityBindingsByFunctionId?: {
     select: FunctionCapabilityBindingSelect;
     first?: number;
-    filter?: FunctionCapabilityBindingFilter;
+    where?: FunctionCapabilityBindingFilter;
     orderBy?: FunctionCapabilityBindingOrderBy[];
   };
   functionSchedules?: {
     select: FunctionScheduleSelect;
     first?: number;
-    filter?: FunctionScheduleFilter;
+    where?: FunctionScheduleFilter;
     orderBy?: FunctionScheduleOrderBy[];
   };
   webhookEndpoints?: {
     select: WebhookEndpointSelect;
     first?: number;
-    filter?: WebhookEndpointFilter;
+    where?: WebhookEndpointFilter;
     orderBy?: WebhookEndpointOrderBy[];
   };
 };
@@ -4598,19 +4598,19 @@ export type FunctionGraphSelect = {
   functionGraphExecutionsByGraphId?: {
     select: FunctionGraphExecutionSelect;
     first?: number;
-    filter?: FunctionGraphExecutionFilter;
+    where?: FunctionGraphExecutionFilter;
     orderBy?: FunctionGraphExecutionOrderBy[];
   };
   platformFunctionDefinitionsByGraphId?: {
     select: PlatformFunctionDefinitionSelect;
     first?: number;
-    filter?: PlatformFunctionDefinitionFilter;
+    where?: PlatformFunctionDefinitionFilter;
     orderBy?: PlatformFunctionDefinitionOrderBy[];
   };
   platformRepositoryWorkflowsByGraphId?: {
     select: PlatformRepositoryWorkflowSelect;
     first?: number;
-    filter?: PlatformRepositoryWorkflowFilter;
+    where?: PlatformRepositoryWorkflowFilter;
     orderBy?: PlatformRepositoryWorkflowOrderBy[];
   };
 };
@@ -4801,7 +4801,7 @@ export type ImageSelect = {
   imageGrants?: {
     select: ImageGrantSelect;
     first?: number;
-    filter?: ImageGrantFilter;
+    where?: ImageGrantFilter;
     orderBy?: ImageGrantOrderBy[];
   };
 };
@@ -4904,43 +4904,43 @@ export type NamespaceSelect = {
   functionDeploymentsByNamespaceIdAndDatabaseId?: {
     select: FunctionDeploymentSelect;
     first?: number;
-    filter?: FunctionDeploymentFilter;
+    where?: FunctionDeploymentFilter;
     orderBy?: FunctionDeploymentOrderBy[];
   };
   registryBindingsByNamespaceIdAndDatabaseId?: {
     select: RegistryBindingSelect;
     first?: number;
-    filter?: RegistryBindingFilter;
+    where?: RegistryBindingFilter;
     orderBy?: RegistryBindingOrderBy[];
   };
   resourceDefinitionsByNamespaceIdAndDatabaseId?: {
     select: ResourceDefinitionSelect;
     first?: number;
-    filter?: ResourceDefinitionFilter;
+    where?: ResourceDefinitionFilter;
     orderBy?: ResourceDefinitionOrderBy[];
   };
   resourceInstallationsByNamespaceIdAndDatabaseId?: {
     select: ResourceInstallationSelect;
     first?: number;
-    filter?: ResourceInstallationFilter;
+    where?: ResourceInstallationFilter;
     orderBy?: ResourceInstallationOrderBy[];
   };
   resourcesByNamespaceIdAndDatabaseId?: {
     select: ResourceSelect;
     first?: number;
-    filter?: ResourceFilter;
+    where?: ResourceFilter;
     orderBy?: ResourceOrderBy[];
   };
   serviceBindingsByNamespaceIdAndDatabaseId?: {
     select: ServiceBindingSelect;
     first?: number;
-    filter?: ServiceBindingFilter;
+    where?: ServiceBindingFilter;
     orderBy?: ServiceBindingOrderBy[];
   };
   webhookEndpointsByNamespaceIdAndDatabaseId?: {
     select: WebhookEndpointSelect;
     first?: number;
-    filter?: WebhookEndpointFilter;
+    where?: WebhookEndpointFilter;
     orderBy?: WebhookEndpointOrderBy[];
   };
 };
@@ -5030,7 +5030,7 @@ export type PlatformFunctionApiBindingSelect = {
   platformFunctionInvocationsByApiBindingId?: {
     select: PlatformFunctionInvocationSelect;
     first?: number;
-    filter?: PlatformFunctionInvocationFilter;
+    where?: PlatformFunctionInvocationFilter;
     orderBy?: PlatformFunctionInvocationOrderBy[];
   };
 };
@@ -5108,25 +5108,25 @@ export type PlatformFunctionDefinitionSelect = {
   platformFunctionApiBindingsByFunctionDefinitionId?: {
     select: PlatformFunctionApiBindingSelect;
     first?: number;
-    filter?: PlatformFunctionApiBindingFilter;
+    where?: PlatformFunctionApiBindingFilter;
     orderBy?: PlatformFunctionApiBindingOrderBy[];
   };
   platformFunctionCapabilityBindingsByFunctionId?: {
     select: PlatformFunctionCapabilityBindingSelect;
     first?: number;
-    filter?: PlatformFunctionCapabilityBindingFilter;
+    where?: PlatformFunctionCapabilityBindingFilter;
     orderBy?: PlatformFunctionCapabilityBindingOrderBy[];
   };
   platformFunctionSchedulesByFunctionDefinitionId?: {
     select: PlatformFunctionScheduleSelect;
     first?: number;
-    filter?: PlatformFunctionScheduleFilter;
+    where?: PlatformFunctionScheduleFilter;
     orderBy?: PlatformFunctionScheduleOrderBy[];
   };
   platformWebhookEndpointsByFunctionDefinitionId?: {
     select: PlatformWebhookEndpointSelect;
     first?: number;
-    filter?: PlatformWebhookEndpointFilter;
+    where?: PlatformWebhookEndpointFilter;
     orderBy?: PlatformWebhookEndpointOrderBy[];
   };
 };
@@ -5263,7 +5263,7 @@ export type PlatformImageSelect = {
   platformImageGrantsByImageId?: {
     select: PlatformImageGrantSelect;
     first?: number;
-    filter?: PlatformImageGrantFilter;
+    where?: PlatformImageGrantFilter;
     orderBy?: PlatformImageGrantOrderBy[];
   };
 };
@@ -5361,43 +5361,43 @@ export type PlatformNamespaceSelect = {
   platformFunctionDeploymentsByNamespaceId?: {
     select: PlatformFunctionDeploymentSelect;
     first?: number;
-    filter?: PlatformFunctionDeploymentFilter;
+    where?: PlatformFunctionDeploymentFilter;
     orderBy?: PlatformFunctionDeploymentOrderBy[];
   };
   platformRegistryBindingsByNamespaceId?: {
     select: PlatformRegistryBindingSelect;
     first?: number;
-    filter?: PlatformRegistryBindingFilter;
+    where?: PlatformRegistryBindingFilter;
     orderBy?: PlatformRegistryBindingOrderBy[];
   };
   platformResourceDefinitionsByNamespaceId?: {
     select: PlatformResourceDefinitionSelect;
     first?: number;
-    filter?: PlatformResourceDefinitionFilter;
+    where?: PlatformResourceDefinitionFilter;
     orderBy?: PlatformResourceDefinitionOrderBy[];
   };
   platformResourceInstallationsByNamespaceId?: {
     select: PlatformResourceInstallationSelect;
     first?: number;
-    filter?: PlatformResourceInstallationFilter;
+    where?: PlatformResourceInstallationFilter;
     orderBy?: PlatformResourceInstallationOrderBy[];
   };
   platformResourcesByNamespaceId?: {
     select: PlatformResourceSelect;
     first?: number;
-    filter?: PlatformResourceFilter;
+    where?: PlatformResourceFilter;
     orderBy?: PlatformResourceOrderBy[];
   };
   platformServiceBindingsByNamespaceId?: {
     select: PlatformServiceBindingSelect;
     first?: number;
-    filter?: PlatformServiceBindingFilter;
+    where?: PlatformServiceBindingFilter;
     orderBy?: PlatformServiceBindingOrderBy[];
   };
   platformWebhookEndpointsByNamespaceId?: {
     select: PlatformWebhookEndpointSelect;
     first?: number;
-    filter?: PlatformWebhookEndpointFilter;
+    where?: PlatformWebhookEndpointFilter;
     orderBy?: PlatformWebhookEndpointOrderBy[];
   };
 };
@@ -5451,7 +5451,7 @@ export type PlatformProposalCommentSelect = {
   platformProposalReactionsByCommentId?: {
     select: PlatformProposalReactionSelect;
     first?: number;
-    filter?: PlatformProposalReactionFilter;
+    where?: PlatformProposalReactionFilter;
     orderBy?: PlatformProposalReactionOrderBy[];
   };
 };
@@ -5510,43 +5510,43 @@ export type PlatformProposalSelect = {
   childPlatformProposals?: {
     select: PlatformProposalSelect;
     first?: number;
-    filter?: PlatformProposalFilter;
+    where?: PlatformProposalFilter;
     orderBy?: PlatformProposalOrderBy[];
   };
   platformBuildsByProposalId?: {
     select: PlatformBuildSelect;
     first?: number;
-    filter?: PlatformBuildFilter;
+    where?: PlatformBuildFilter;
     orderBy?: PlatformBuildOrderBy[];
   };
   platformProposalCommentsByProposalId?: {
     select: PlatformProposalCommentSelect;
     first?: number;
-    filter?: PlatformProposalCommentFilter;
+    where?: PlatformProposalCommentFilter;
     orderBy?: PlatformProposalCommentOrderBy[];
   };
   platformProposalFileViewsByProposalId?: {
     select: PlatformProposalFileViewSelect;
     first?: number;
-    filter?: PlatformProposalFileViewFilter;
+    where?: PlatformProposalFileViewFilter;
     orderBy?: PlatformProposalFileViewOrderBy[];
   };
   platformProposalReactionsByProposalId?: {
     select: PlatformProposalReactionSelect;
     first?: number;
-    filter?: PlatformProposalReactionFilter;
+    where?: PlatformProposalReactionFilter;
     orderBy?: PlatformProposalReactionOrderBy[];
   };
   platformProposalReviewsByProposalId?: {
     select: PlatformProposalReviewSelect;
     first?: number;
-    filter?: PlatformProposalReviewFilter;
+    where?: PlatformProposalReviewFilter;
     orderBy?: PlatformProposalReviewOrderBy[];
   };
   platformProposalsChunksByPlatformProposalsId?: {
     select: PlatformProposalsChunkSelect;
     first?: number;
-    filter?: PlatformProposalsChunkFilter;
+    where?: PlatformProposalsChunkFilter;
     orderBy?: PlatformProposalsChunkOrderBy[];
   };
 };
@@ -5669,13 +5669,13 @@ export type PlatformRegistrySelect = {
   platformRegistryBindingsByRegistryId?: {
     select: PlatformRegistryBindingSelect;
     first?: number;
-    filter?: PlatformRegistryBindingFilter;
+    where?: PlatformRegistryBindingFilter;
     orderBy?: PlatformRegistryBindingOrderBy[];
   };
   platformRegistryGrantsByRegistryId?: {
     select: PlatformRegistryGrantSelect;
     first?: number;
-    filter?: PlatformRegistryGrantFilter;
+    where?: PlatformRegistryGrantFilter;
     orderBy?: PlatformRegistryGrantOrderBy[];
   };
 };
@@ -5733,31 +5733,31 @@ export type PlatformRepositorySelect = {
   platformBuildsByRepositoryId?: {
     select: PlatformBuildSelect;
     first?: number;
-    filter?: PlatformBuildFilter;
+    where?: PlatformBuildFilter;
     orderBy?: PlatformBuildOrderBy[];
   };
   platformProposalsByRepositoryId?: {
     select: PlatformProposalSelect;
     first?: number;
-    filter?: PlatformProposalFilter;
+    where?: PlatformProposalFilter;
     orderBy?: PlatformProposalOrderBy[];
   };
   platformRepositoryEventsByRepositoryId?: {
     select: PlatformRepositoryEventSelect;
     first?: number;
-    filter?: PlatformRepositoryEventFilter;
+    where?: PlatformRepositoryEventFilter;
     orderBy?: PlatformRepositoryEventOrderBy[];
   };
   platformRepositoryRequiredChecksByRepositoryId?: {
     select: PlatformRepositoryRequiredCheckSelect;
     first?: number;
-    filter?: PlatformRepositoryRequiredCheckFilter;
+    where?: PlatformRepositoryRequiredCheckFilter;
     orderBy?: PlatformRepositoryRequiredCheckOrderBy[];
   };
   platformRepositoryWorkflowsByRepositoryId?: {
     select: PlatformRepositoryWorkflowSelect;
     first?: number;
-    filter?: PlatformRepositoryWorkflowFilter;
+    where?: PlatformRepositoryWorkflowFilter;
     orderBy?: PlatformRepositoryWorkflowOrderBy[];
   };
 };
@@ -5781,7 +5781,7 @@ export type PlatformRepositoryEventSelect = {
   platformBuildsByEventId?: {
     select: PlatformBuildSelect;
     first?: number;
-    filter?: PlatformBuildFilter;
+    where?: PlatformBuildFilter;
     orderBy?: PlatformBuildOrderBy[];
   };
 };
@@ -5826,13 +5826,13 @@ export type PlatformRepositoryWorkflowSelect = {
   platformBuildsByWorkflowId?: {
     select: PlatformBuildSelect;
     first?: number;
-    filter?: PlatformBuildFilter;
+    where?: PlatformBuildFilter;
     orderBy?: PlatformBuildOrderBy[];
   };
   platformRepositoryRequiredChecksByWorkflowId?: {
     select: PlatformRepositoryRequiredCheckSelect;
     first?: number;
-    filter?: PlatformRepositoryRequiredCheckFilter;
+    where?: PlatformRepositoryRequiredCheckFilter;
     orderBy?: PlatformRepositoryRequiredCheckOrderBy[];
   };
 };
@@ -5887,7 +5887,7 @@ export type PlatformResourceSelect = {
   platformResourceStatusChecksByResourceId?: {
     select: PlatformResourceStatusCheckSelect;
     first?: number;
-    filter?: PlatformResourceStatusCheckFilter;
+    where?: PlatformResourceStatusCheckFilter;
     orderBy?: PlatformResourceStatusCheckOrderBy[];
   };
 };
@@ -5938,7 +5938,7 @@ export type PlatformResourceDefinitionSelect = {
   platformResourcesByResourceDefinitionId?: {
     select: PlatformResourceSelect;
     first?: number;
-    filter?: PlatformResourceFilter;
+    where?: PlatformResourceFilter;
     orderBy?: PlatformResourceOrderBy[];
   };
 };
@@ -5973,13 +5973,13 @@ export type PlatformResourceInstallationSelect = {
   platformRegistriesByInstallationId?: {
     select: PlatformRegistrySelect;
     first?: number;
-    filter?: PlatformRegistryFilter;
+    where?: PlatformRegistryFilter;
     orderBy?: PlatformRegistryOrderBy[];
   };
   platformResourcesByInstallationId?: {
     select: PlatformResourceSelect;
     first?: number;
-    filter?: PlatformResourceFilter;
+    where?: PlatformResourceFilter;
     orderBy?: PlatformResourceOrderBy[];
   };
 };
@@ -6167,7 +6167,7 @@ export type PlatformWebhookEndpointSelect = {
   platformWebhookEventsByEndpointId?: {
     select: PlatformWebhookEventSelect;
     first?: number;
-    filter?: PlatformWebhookEventFilter;
+    where?: PlatformWebhookEventFilter;
     orderBy?: PlatformWebhookEventOrderBy[];
   };
 };
@@ -6230,7 +6230,7 @@ export type ProposalCommentSelect = {
   proposalReactionsByCommentId?: {
     select: ProposalReactionSelect;
     first?: number;
-    filter?: ProposalReactionFilter;
+    where?: ProposalReactionFilter;
     orderBy?: ProposalReactionOrderBy[];
   };
 };
@@ -6290,43 +6290,43 @@ export type ProposalSelect = {
   builds?: {
     select: BuildSelect;
     first?: number;
-    filter?: BuildFilter;
+    where?: BuildFilter;
     orderBy?: BuildOrderBy[];
   };
   childProposals?: {
     select: ProposalSelect;
     first?: number;
-    filter?: ProposalFilter;
+    where?: ProposalFilter;
     orderBy?: ProposalOrderBy[];
   };
   proposalComments?: {
     select: ProposalCommentSelect;
     first?: number;
-    filter?: ProposalCommentFilter;
+    where?: ProposalCommentFilter;
     orderBy?: ProposalCommentOrderBy[];
   };
   proposalFileViews?: {
     select: ProposalFileViewSelect;
     first?: number;
-    filter?: ProposalFileViewFilter;
+    where?: ProposalFileViewFilter;
     orderBy?: ProposalFileViewOrderBy[];
   };
   proposalReactions?: {
     select: ProposalReactionSelect;
     first?: number;
-    filter?: ProposalReactionFilter;
+    where?: ProposalReactionFilter;
     orderBy?: ProposalReactionOrderBy[];
   };
   proposalReviews?: {
     select: ProposalReviewSelect;
     first?: number;
-    filter?: ProposalReviewFilter;
+    where?: ProposalReviewFilter;
     orderBy?: ProposalReviewOrderBy[];
   };
   proposalsChunksByProposalsId?: {
     select: ProposalsChunkSelect;
     first?: number;
-    filter?: ProposalsChunkFilter;
+    where?: ProposalsChunkFilter;
     orderBy?: ProposalsChunkOrderBy[];
   };
 };
@@ -6455,13 +6455,13 @@ export type RegistrySelect = {
   registryBindings?: {
     select: RegistryBindingSelect;
     first?: number;
-    filter?: RegistryBindingFilter;
+    where?: RegistryBindingFilter;
     orderBy?: RegistryBindingOrderBy[];
   };
   registryGrants?: {
     select: RegistryGrantSelect;
     first?: number;
-    filter?: RegistryGrantFilter;
+    where?: RegistryGrantFilter;
     orderBy?: RegistryGrantOrderBy[];
   };
 };
@@ -6521,31 +6521,31 @@ export type RepositorySelect = {
   builds?: {
     select: BuildSelect;
     first?: number;
-    filter?: BuildFilter;
+    where?: BuildFilter;
     orderBy?: BuildOrderBy[];
   };
   proposals?: {
     select: ProposalSelect;
     first?: number;
-    filter?: ProposalFilter;
+    where?: ProposalFilter;
     orderBy?: ProposalOrderBy[];
   };
   repositoryEvents?: {
     select: RepositoryEventSelect;
     first?: number;
-    filter?: RepositoryEventFilter;
+    where?: RepositoryEventFilter;
     orderBy?: RepositoryEventOrderBy[];
   };
   repositoryRequiredChecks?: {
     select: RepositoryRequiredCheckSelect;
     first?: number;
-    filter?: RepositoryRequiredCheckFilter;
+    where?: RepositoryRequiredCheckFilter;
     orderBy?: RepositoryRequiredCheckOrderBy[];
   };
   repositoryWorkflows?: {
     select: RepositoryWorkflowSelect;
     first?: number;
-    filter?: RepositoryWorkflowFilter;
+    where?: RepositoryWorkflowFilter;
     orderBy?: RepositoryWorkflowOrderBy[];
   };
 };
@@ -6570,7 +6570,7 @@ export type RepositoryEventSelect = {
   buildsByEventId?: {
     select: BuildSelect;
     first?: number;
-    filter?: BuildFilter;
+    where?: BuildFilter;
     orderBy?: BuildOrderBy[];
   };
 };
@@ -6617,13 +6617,13 @@ export type RepositoryWorkflowSelect = {
   buildsByWorkflowId?: {
     select: BuildSelect;
     first?: number;
-    filter?: BuildFilter;
+    where?: BuildFilter;
     orderBy?: BuildOrderBy[];
   };
   repositoryRequiredChecksByWorkflowId?: {
     select: RepositoryRequiredCheckSelect;
     first?: number;
-    filter?: RepositoryRequiredCheckFilter;
+    where?: RepositoryRequiredCheckFilter;
     orderBy?: RepositoryRequiredCheckOrderBy[];
   };
 };
@@ -6679,7 +6679,7 @@ export type ResourceSelect = {
   resourceStatusChecks?: {
     select: ResourceStatusCheckSelect;
     first?: number;
-    filter?: ResourceStatusCheckFilter;
+    where?: ResourceStatusCheckFilter;
     orderBy?: ResourceStatusCheckOrderBy[];
   };
 };
@@ -6731,7 +6731,7 @@ export type ResourceDefinitionSelect = {
   resources?: {
     select: ResourceSelect;
     first?: number;
-    filter?: ResourceFilter;
+    where?: ResourceFilter;
     orderBy?: ResourceOrderBy[];
   };
 };
@@ -6768,13 +6768,13 @@ export type ResourceInstallationSelect = {
   registriesByInstallationId?: {
     select: RegistrySelect;
     first?: number;
-    filter?: RegistryFilter;
+    where?: RegistryFilter;
     orderBy?: RegistryOrderBy[];
   };
   resourcesByInstallationId?: {
     select: ResourceSelect;
     first?: number;
-    filter?: ResourceFilter;
+    where?: ResourceFilter;
     orderBy?: ResourceOrderBy[];
   };
 };
@@ -6968,7 +6968,7 @@ export type WebhookEndpointSelect = {
   webhookEventsByEndpointId?: {
     select: WebhookEventSelect;
     first?: number;
-    filter?: WebhookEventFilter;
+    where?: WebhookEventFilter;
     orderBy?: WebhookEventOrderBy[];
   };
 };
@@ -20551,27 +20551,82 @@ export interface DeleteWebhookEventInput {
 }
 // ============ Connection Fields Map ============
 export const connectionFieldsMap = {
+  Build: {
+    event: {
+      one: 'RepositoryEvent',
+    },
+    proposal: {
+      one: 'Proposal',
+    },
+    repository: {
+      one: 'Repository',
+    },
+    workflow: {
+      one: 'RepositoryWorkflow',
+    },
+  },
   DatabaseFunctionGraph: {
     databaseFunctionGraphExecutionsByGraphId: 'DatabaseFunctionGraphExecution',
     functionDefinitionsByGraphId: 'FunctionDefinition',
     repositoryWorkflowsByGraphId: 'RepositoryWorkflow',
   },
+  DatabaseFunctionGraphExecution: {
+    graph: {
+      one: 'DatabaseFunctionGraph',
+    },
+  },
   FunctionApiBinding: {
     functionInvocationsByApiBindingId: 'FunctionInvocation',
+    functionDefinition: {
+      one: 'FunctionDefinition',
+    },
+  },
+  FunctionCapabilityBinding: {
+    function: {
+      one: 'FunctionDefinition',
+    },
   },
   FunctionDefinition: {
     functionApiBindings: 'FunctionApiBinding',
     functionCapabilityBindingsByFunctionId: 'FunctionCapabilityBinding',
     functionSchedules: 'FunctionSchedule',
     webhookEndpoints: 'WebhookEndpoint',
+    graph: {
+      one: 'DatabaseFunctionGraph',
+    },
+  },
+  FunctionDeployment: {
+    namespaceByNamespaceIdAndDatabaseId: {
+      one: 'Namespace',
+    },
   },
   FunctionGraph: {
     functionGraphExecutionsByGraphId: 'FunctionGraphExecution',
     platformFunctionDefinitionsByGraphId: 'PlatformFunctionDefinition',
     platformRepositoryWorkflowsByGraphId: 'PlatformRepositoryWorkflow',
   },
+  FunctionGraphExecution: {
+    graph: {
+      one: 'FunctionGraph',
+    },
+  },
+  FunctionInvocation: {
+    apiBinding: {
+      one: 'FunctionApiBinding',
+    },
+  },
+  FunctionSchedule: {
+    functionDefinition: {
+      one: 'FunctionDefinition',
+    },
+  },
   Image: {
     imageGrants: 'ImageGrant',
+  },
+  ImageGrant: {
+    image: {
+      one: 'Image',
+    },
   },
   Namespace: {
     functionDeploymentsByNamespaceIdAndDatabaseId: 'FunctionDeployment',
@@ -20582,17 +20637,62 @@ export const connectionFieldsMap = {
     serviceBindingsByNamespaceIdAndDatabaseId: 'ServiceBinding',
     webhookEndpointsByNamespaceIdAndDatabaseId: 'WebhookEndpoint',
   },
+  PlatformBuild: {
+    event: {
+      one: 'PlatformRepositoryEvent',
+    },
+    proposal: {
+      one: 'PlatformProposal',
+    },
+    repository: {
+      one: 'PlatformRepository',
+    },
+    workflow: {
+      one: 'PlatformRepositoryWorkflow',
+    },
+  },
   PlatformFunctionApiBinding: {
     platformFunctionInvocationsByApiBindingId: 'PlatformFunctionInvocation',
+    functionDefinition: {
+      one: 'PlatformFunctionDefinition',
+    },
+  },
+  PlatformFunctionCapabilityBinding: {
+    function: {
+      one: 'PlatformFunctionDefinition',
+    },
   },
   PlatformFunctionDefinition: {
     platformFunctionApiBindingsByFunctionDefinitionId: 'PlatformFunctionApiBinding',
     platformFunctionCapabilityBindingsByFunctionId: 'PlatformFunctionCapabilityBinding',
     platformFunctionSchedulesByFunctionDefinitionId: 'PlatformFunctionSchedule',
     platformWebhookEndpointsByFunctionDefinitionId: 'PlatformWebhookEndpoint',
+    graph: {
+      one: 'FunctionGraph',
+    },
+  },
+  PlatformFunctionDeployment: {
+    namespace: {
+      one: 'PlatformNamespace',
+    },
+  },
+  PlatformFunctionInvocation: {
+    apiBinding: {
+      one: 'PlatformFunctionApiBinding',
+    },
+  },
+  PlatformFunctionSchedule: {
+    functionDefinition: {
+      one: 'PlatformFunctionDefinition',
+    },
   },
   PlatformImage: {
     platformImageGrantsByImageId: 'PlatformImageGrant',
+  },
+  PlatformImageGrant: {
+    image: {
+      one: 'PlatformImage',
+    },
   },
   PlatformNamespace: {
     platformFunctionDeploymentsByNamespaceId: 'PlatformFunctionDeployment',
@@ -20605,6 +20705,9 @@ export const connectionFieldsMap = {
   },
   PlatformProposalComment: {
     platformProposalReactionsByCommentId: 'PlatformProposalReaction',
+    proposal: {
+      one: 'PlatformProposal',
+    },
   },
   PlatformProposal: {
     childPlatformProposals: 'PlatformProposal',
@@ -20614,10 +20717,55 @@ export const connectionFieldsMap = {
     platformProposalReactionsByProposalId: 'PlatformProposalReaction',
     platformProposalReviewsByProposalId: 'PlatformProposalReview',
     platformProposalsChunksByPlatformProposalsId: 'PlatformProposalsChunk',
+    parent: {
+      one: 'PlatformProposal',
+    },
+    repository: {
+      one: 'PlatformRepository',
+    },
+  },
+  PlatformProposalFileView: {
+    proposal: {
+      one: 'PlatformProposal',
+    },
+  },
+  PlatformProposalReaction: {
+    comment: {
+      one: 'PlatformProposalComment',
+    },
+    proposal: {
+      one: 'PlatformProposal',
+    },
+  },
+  PlatformProposalReview: {
+    proposal: {
+      one: 'PlatformProposal',
+    },
+  },
+  PlatformProposalsChunk: {
+    platformProposals: {
+      one: 'PlatformProposal',
+    },
+  },
+  PlatformRegistryBinding: {
+    namespace: {
+      one: 'PlatformNamespace',
+    },
+    registry: {
+      one: 'PlatformRegistry',
+    },
   },
   PlatformRegistry: {
     platformRegistryBindingsByRegistryId: 'PlatformRegistryBinding',
     platformRegistryGrantsByRegistryId: 'PlatformRegistryGrant',
+    installation: {
+      one: 'PlatformResourceInstallation',
+    },
+  },
+  PlatformRegistryGrant: {
+    registry: {
+      one: 'PlatformRegistry',
+    },
   },
   PlatformRepository: {
     platformBuildsByRepositoryId: 'PlatformBuild',
@@ -20628,26 +20776,82 @@ export const connectionFieldsMap = {
   },
   PlatformRepositoryEvent: {
     platformBuildsByEventId: 'PlatformBuild',
+    repository: {
+      one: 'PlatformRepository',
+    },
+  },
+  PlatformRepositoryRequiredCheck: {
+    repository: {
+      one: 'PlatformRepository',
+    },
+    workflow: {
+      one: 'PlatformRepositoryWorkflow',
+    },
   },
   PlatformRepositoryWorkflow: {
     platformBuildsByWorkflowId: 'PlatformBuild',
     platformRepositoryRequiredChecksByWorkflowId: 'PlatformRepositoryRequiredCheck',
+    graph: {
+      one: 'FunctionGraph',
+    },
+    repository: {
+      one: 'PlatformRepository',
+    },
   },
   PlatformResource: {
     platformResourceStatusChecksByResourceId: 'PlatformResourceStatusCheck',
+    installation: {
+      one: 'PlatformResourceInstallation',
+    },
+    namespace: {
+      one: 'PlatformNamespace',
+    },
+    resourceDefinition: {
+      one: 'PlatformResourceDefinition',
+    },
   },
   PlatformResourceDefinition: {
     platformResourcesByResourceDefinitionId: 'PlatformResource',
+    namespace: {
+      one: 'PlatformNamespace',
+    },
   },
   PlatformResourceInstallation: {
     platformRegistriesByInstallationId: 'PlatformRegistry',
     platformResourcesByInstallationId: 'PlatformResource',
+    namespace: {
+      one: 'PlatformNamespace',
+    },
+  },
+  PlatformResourceStatusCheck: {
+    resource: {
+      one: 'PlatformResource',
+    },
+  },
+  PlatformServiceBinding: {
+    namespace: {
+      one: 'PlatformNamespace',
+    },
   },
   PlatformWebhookEndpoint: {
     platformWebhookEventsByEndpointId: 'PlatformWebhookEvent',
+    functionDefinition: {
+      one: 'PlatformFunctionDefinition',
+    },
+    namespace: {
+      one: 'PlatformNamespace',
+    },
+  },
+  PlatformWebhookEvent: {
+    endpoint: {
+      one: 'PlatformWebhookEndpoint',
+    },
   },
   ProposalComment: {
     proposalReactionsByCommentId: 'ProposalReaction',
+    proposal: {
+      one: 'Proposal',
+    },
   },
   Proposal: {
     builds: 'Build',
@@ -20657,10 +20861,55 @@ export const connectionFieldsMap = {
     proposalReactions: 'ProposalReaction',
     proposalReviews: 'ProposalReview',
     proposalsChunksByProposalsId: 'ProposalsChunk',
+    parent: {
+      one: 'Proposal',
+    },
+    repository: {
+      one: 'Repository',
+    },
+  },
+  ProposalFileView: {
+    proposal: {
+      one: 'Proposal',
+    },
+  },
+  ProposalReaction: {
+    comment: {
+      one: 'ProposalComment',
+    },
+    proposal: {
+      one: 'Proposal',
+    },
+  },
+  ProposalReview: {
+    proposal: {
+      one: 'Proposal',
+    },
+  },
+  ProposalsChunk: {
+    proposals: {
+      one: 'Proposal',
+    },
+  },
+  RegistryBinding: {
+    namespaceByNamespaceIdAndDatabaseId: {
+      one: 'Namespace',
+    },
+    registry: {
+      one: 'Registry',
+    },
   },
   Registry: {
     registryBindings: 'RegistryBinding',
     registryGrants: 'RegistryGrant',
+    installation: {
+      one: 'ResourceInstallation',
+    },
+  },
+  RegistryGrant: {
+    registry: {
+      one: 'Registry',
+    },
   },
   Repository: {
     builds: 'Build',
@@ -20671,25 +20920,87 @@ export const connectionFieldsMap = {
   },
   RepositoryEvent: {
     buildsByEventId: 'Build',
+    repository: {
+      one: 'Repository',
+    },
+  },
+  RepositoryRequiredCheck: {
+    repository: {
+      one: 'Repository',
+    },
+    workflow: {
+      one: 'RepositoryWorkflow',
+    },
   },
   RepositoryWorkflow: {
     buildsByWorkflowId: 'Build',
     repositoryRequiredChecksByWorkflowId: 'RepositoryRequiredCheck',
+    graph: {
+      one: 'DatabaseFunctionGraph',
+    },
+    repository: {
+      one: 'Repository',
+    },
   },
   Resource: {
     resourceStatusChecks: 'ResourceStatusCheck',
+    installation: {
+      one: 'ResourceInstallation',
+    },
+    namespaceByNamespaceIdAndDatabaseId: {
+      one: 'Namespace',
+    },
+    resourceDefinition: {
+      one: 'ResourceDefinition',
+    },
   },
   ResourceDefinition: {
     resources: 'Resource',
+    namespaceByNamespaceIdAndDatabaseId: {
+      one: 'Namespace',
+    },
   },
   ResourceInstallation: {
     registriesByInstallationId: 'Registry',
     resourcesByInstallationId: 'Resource',
+    namespaceByNamespaceIdAndDatabaseId: {
+      one: 'Namespace',
+    },
+  },
+  ResourceStatusCheck: {
+    resource: {
+      one: 'Resource',
+    },
+  },
+  ServiceBinding: {
+    namespaceByNamespaceIdAndDatabaseId: {
+      one: 'Namespace',
+    },
   },
   WebhookEndpoint: {
     webhookEventsByEndpointId: 'WebhookEvent',
+    functionDefinition: {
+      one: 'FunctionDefinition',
+    },
+    namespaceByNamespaceIdAndDatabaseId: {
+      one: 'Namespace',
+    },
   },
-} as Record<string, Record<string, string>>;
+  WebhookEvent: {
+    endpoint: {
+      one: 'WebhookEndpoint',
+    },
+  },
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface AddEdgeInput {
   clientMutationId?: string;

@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.25.14](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.13...@constructive-io/playwright-test@3.25.14) (2026-12-09)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
+## [3.25.13](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.12...@constructive-io/playwright-test@3.25.13) (2026-12-05)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
+## [3.25.12](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.11...@constructive-io/playwright-test@3.25.12) (2026-12-05)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
+## [3.25.11](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.10...@constructive-io/playwright-test@3.25.11) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
+## [3.25.10](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.9...@constructive-io/playwright-test@3.25.10) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
+## [3.25.9](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.8...@constructive-io/playwright-test@3.25.9) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
+## [3.25.8](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.7...@constructive-io/playwright-test@3.25.8) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
+## [3.25.7](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.6...@constructive-io/playwright-test@3.25.7) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
 ## [3.25.6](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.5...@constructive-io/playwright-test@3.25.6) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/playwright-test

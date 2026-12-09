@@ -3,6 +3,32 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.23.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.3...@pgpmjs/migrate-client@1.23.4) (2026-12-09)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.2...@pgpmjs/migrate-client@1.23.3) (2026-12-05)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.1...@pgpmjs/migrate-client@1.23.2) (2026-12-04)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.0...@pgpmjs/migrate-client@1.23.1) (2026-12-04)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+# [1.23.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.22.7...@pgpmjs/migrate-client@1.23.0) (2026-12-04)
+
+### Features
+
+- **sdk:** plan catalog in the usage target, and fix nested ORM selections ([#2139](https://github.com/constructive-io/constructive/issues/2139)) ([24118e6](https://github.com/constructive-io/constructive/commit/24118e60933164cf244bf9440d5f64708bd4d761))
+
+## [1.22.7](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.22.6...@pgpmjs/migrate-client@1.22.7) (2026-12-04)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
 ## [1.22.6](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.22.5...@pgpmjs/migrate-client@1.22.6) (2026-12-04)
 
 **Note:** Version bump only for package @pgpmjs/migrate-client

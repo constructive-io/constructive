@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.1.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.0.2...node-type-registry@2.1.0) (2026-12-09)
+
+### Features
+
+- **cli:** close the agent-experience gaps that a stress test and four eval rounds found ([#2148](https://github.com/constructive-io/constructive/issues/2148)) ([0f558a3](https://github.com/constructive-io/constructive/commit/0f558a36e3fdab75c7e062b02c45d3f84c95b46c))
+
+## [2.0.2](https://github.com/constructive-io/constructive/compare/node-type-registry@2.0.1...node-type-registry@2.0.2) (2026-12-04)
+
+**Note:** Version bump only for package node-type-registry
+
 ## [2.0.1](https://github.com/constructive-io/constructive/compare/node-type-registry@2.0.0...node-type-registry@2.0.1) (2026-12-02)
 
 **Note:** Version bump only for package node-type-registry

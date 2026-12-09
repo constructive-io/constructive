@@ -95,7 +95,7 @@ export function notFound(what: 'Table' | 'Field', name: string, message: string,
     return {
       code: 'not-found',
       message: `${message} The backend stores that name as "${stored}", and a ${what.toLowerCase()} of that name exists.`,
-      hint: `Call again with the name "${stored}".`,
+      hint: `Try again with the name "${stored}".`,
       calls: [DESCRIBE_SCHEMA],
     };
   }

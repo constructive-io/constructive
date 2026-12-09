@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.17.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.9...@agentic-kit/db-tools@0.17.0) (2026-12-09)
+
+### Features
+
+- **cli:** close the agent-experience gaps that a stress test and four eval rounds found ([#2148](https://github.com/constructive-io/constructive/issues/2148)) ([0f558a3](https://github.com/constructive-io/constructive/commit/0f558a36e3fdab75c7e062b02c45d3f84c95b46c))
+
+## [0.16.9](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.8...@agentic-kit/db-tools@0.16.9) (2026-12-05)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.16.8](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.7...@agentic-kit/db-tools@0.16.8) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.16.7](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.6...@agentic-kit/db-tools@0.16.7) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.16.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.5...@agentic-kit/db-tools@0.16.6) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.16.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.4...@agentic-kit/db-tools@0.16.5) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.16.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.3...@agentic-kit/db-tools@0.16.4) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
 ## [0.16.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.2...@agentic-kit/db-tools@0.16.3) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/db-tools

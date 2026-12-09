@@ -83,12 +83,13 @@ export interface AgentIdentity {
 
 /**
  * `set-up-again`: the agent's key has ended or the backend refused it; the
- * person renews the key. `unreadable`: its record cannot be read, so only
- * removing the agent and adding it again helps.
+ * person renews the key. `gone`: the backend no longer has the agent, so only
+ * removing it here and adding it again helps. `unreadable`: its record cannot
+ * be read, so only removing the agent and adding it again helps.
  * `mint-failed`: no token could be minted (no answer, or a server error); the
  * key is unchanged, so a retry is safe.
  */
-export type AgentUnusableReason = 'not-found' | 'issuer-mismatch' | 'set-up-again' | 'unreadable' | 'mint-failed';
+export type AgentUnusableReason = 'not-found' | 'issuer-mismatch' | 'set-up-again' | 'gone' | 'unreadable' | 'mint-failed';
 
 const CREDENTIAL_VARS = ['CONSTRUCTIVE_USER_ID', 'CONSTRUCTIVE_ACCESS_TOKEN', 'CONSTRUCTIVE_API_KEY'] as const;
 const REQUIRED_CREDENTIAL_VARS = ['CONSTRUCTIVE_USER_ID', 'CONSTRUCTIVE_ACCESS_TOKEN'] as const;

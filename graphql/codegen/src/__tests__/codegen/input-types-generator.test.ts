@@ -563,7 +563,7 @@ describe('entity select types', () => {
     expect(result.content).toContain('posts?: {');
     expect(result.content).toContain('select: PostSelect;');
     expect(result.content).toContain('first?: number;');
-    expect(result.content).toContain('filter?: PostFilter;');
+    expect(result.content).toContain('where?: PostFilter;');
     expect(result.content).toContain('orderBy?: PostsOrderBy[];');
   });
 

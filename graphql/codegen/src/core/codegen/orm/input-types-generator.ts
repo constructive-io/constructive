@@ -1028,7 +1028,7 @@ function buildSelectTypeLiteral(
             })(),
             (() => {
               const p = t.tsPropertySignature(
-                t.identifier('filter'),
+                t.identifier('where'),
                 t.tsTypeAnnotation(t.tsTypeReference(t.identifier(filterName))),
               );
               p.optional = true;
@@ -1088,7 +1088,7 @@ function buildSelectTypeLiteral(
             })(),
             (() => {
               const p = t.tsPropertySignature(
-                t.identifier('filter'),
+                t.identifier('where'),
                 t.tsTypeAnnotation(t.tsTypeReference(t.identifier(filterName))),
               );
               p.optional = true;
@@ -1991,8 +1991,10 @@ function generatePayloadTypes(
 
 /**
  * Generate a runtime map of entity type → { fieldName: relatedTypeName }
- * for all hasMany and manyToMany relations. Used by buildSelections()
- * to detect connection fields that need `nodes { ... }` wrapping.
+ * for every relation. hasMany and manyToMany relations map to the related
+ * type name, which buildSelections() wraps in `nodes { ... }`; belongsTo and
+ * hasOne relations map to `{ one: relatedTypeName }` so selections nested under
+ * a single row still know their entity type.
  */
 function generateConnectionFieldsMap(
   tables: Table[],
@@ -2032,6 +2034,29 @@ function generateConnectionFieldsMap(
       );
     }
 
+    const singleRelations: [string | null, string][] = [
+      ...table.relations.belongsTo.map(
+        (r): [string | null, string] => [r.fieldName, r.referencesTable],
+      ),
+      ...table.relations.hasOne.map(
+        (r): [string | null, string] => [r.fieldName, r.referencedByTable],
+      ),
+    ];
+    for (const [fieldName, relatedTable] of singleRelations) {
+      if (!fieldName) continue;
+      fieldEntries.push(
+        t.objectProperty(
+          t.stringLiteral(fieldName),
+          t.objectExpression([
+            t.objectProperty(
+              t.identifier('one'),
+              t.stringLiteral(getRelatedTypeName(relatedTable, tableByName)),
+            ),
+          ]),
+        ),
+      );
+    }
+
     if (fieldEntries.length > 0) {
       properties.push(
         t.objectProperty(
@@ -2055,7 +2080,15 @@ function generateConnectionFieldsMap(
               t.identifier('Record'),
               t.tsTypeParameterInstantiation([
                 t.tsStringKeyword(),
-                t.tsStringKeyword(),
+                t.tsUnionType([
+                  t.tsStringKeyword(),
+                  t.tsTypeLiteral([
+                    t.tsPropertySignature(
+                      t.identifier('one'),
+                      t.tsTypeAnnotation(t.tsStringKeyword()),
+                    ),
+                  ]),
+                ]),
               ]),
             ),
           ]),

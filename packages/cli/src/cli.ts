@@ -1,4 +1,5 @@
 import { type Cli, type CommandDefinition, createCli } from '@agentic-kit/command';
+import { withRequestSignal } from '@agentic-kit/db-tools';
 import { getPackageJson } from 'inquirerer';
 import { z } from 'zod';
 
@@ -12,13 +13,15 @@ import { mcpCommand } from './commands/mcp';
 import { passthroughCommands } from './commands/passthrough';
 import { setupCommands } from './commands/setup';
 import { toolCommands } from './commands/tools';
-import { CLI_NAME, retryRejectedAgent } from './session';
+import { CLI_NAME, refuseRejectedCredential, retryRejectedAgent, type StoredCredentialUse } from './session';
 import { helpTopics } from './topics';
 
 /**
  * A command whose steps, under --as, get one new token after the backend refuses the agent's: a read and a plan change
- * nothing, so they run once more; an apply, or a change that runs at once, does not. A server and a passthrough command
- * keep their own.
+ * nothing, so they run once more; an apply, or a change that runs at once, does not. A plan is never shown for a
+ * stored credential the backend rejects, unless its apply never sends it (`sendsStoredCredential: false`): input the
+ * plan refuses costs no request, and a plan that needs none still stops at the check. A server and a passthrough
+ * command keep their own.
  */
 function withAgentRetry(command: CommandDefinition): CommandDefinition {
   if ('passthrough' in command || 'serve' in command) return command;
@@ -29,24 +32,110 @@ function withAgentRetry(command: CommandDefinition): CommandDefinition {
   const { plan, apply } = command;
   return {
     ...command,
-    plan: (input, ctx) => retryRejectedAgent(ctx, true, async () => plan(input, ctx)),
+    plan: (input, ctx) => retryRejectedAgent(ctx, true, async () => {
+      const planned = await plan(input, ctx);
+      if ((planned as StoredCredentialUse).sendsStoredCredential !== false) await refuseRejectedCredential(ctx);
+      return planned;
+    }),
     apply: (input, planned, ctx) => retryRejectedAgent(ctx, false, async () => apply(input, planned, ctx))
   };
 }
 
+/** Every backend request a step of the command starts ends with the run: Ctrl-C closes its connection, and the run does not wait for the backend. */
+function withRunSignal(command: CommandDefinition): CommandDefinition {
+  if ('passthrough' in command || 'serve' in command) return command;
+  if (command.effect === 'read' || 'immediate' in command) {
+    const { run } = command;
+    return { ...command, run: (input, ctx) => withRequestSignal(ctx.signal, () => run(input, ctx)) };
+  }
+  const { plan, apply } = command;
+  return {
+    ...command,
+    plan: (input, ctx) => withRequestSignal(ctx.signal, () => plan(input, ctx)),
+    apply: (input, planned, ctx) => withRequestSignal(ctx.signal, () => apply(input, planned, ctx))
+  };
+}
+
+/** The words people and agents type for the last word of a command, which "did you mean" answers with that command. */
+const VERB_SYNONYMS: Record<string, string[]> = {
+  list: ['ls'],
+  add: ['create', 'new', 'insert'],
+  create: ['add', 'new'],
+  update: ['edit'],
+  use: ['switch', 'select', 'set'],
+  status: ['show', 'info'],
+  delete: ['rm', 'remove', 'drop'],
+  remove: ['rm', 'delete']
+};
+
+/** Other words that mean a command, for "did you mean" only. */
+const COMMAND_SYNONYMS: Record<string, string[]> = {
+  login: ['signin', 'sign-in', 'log-in', 'auth', 'auth login'],
+  logout: ['signout', 'sign-out', 'log-out', 'auth', 'auth logout'],
+  whoami: ['me', 'auth', 'auth status'],
+  status: ['info'],
+  'schema show': ['schema list', 'schema get', 'schema describe', 'tables', 'table list', 'table show'],
+  'access explain': ['access show', 'access list', 'access get'],
+  'field update': ['field rename'],
+  'field retype': ['field alter'],
+  'api query': ['query', 'graphql', 'api run'],
+  'records list': ['records get', 'records show', 'records read', 'rows'],
+  'api mutate': ['mutate', 'mutation', 'api mutation'],
+  'blueprint apply': ['blueprint create'],
+  'setup agent': ['init']
+};
+
+/** The flag names people and agents type for a flag of a command, by command and property, for "did you mean" only. */
+const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
+  login: { email: ['user', 'username'], api_endpoint: ['endpoint', 'url', 'api', 'server', 'host'], password_stdin: ['password', 'pass', 'p'], code_stdin: ['code', 'otp'] },
+  'agent add': { organization: ['org'], password_stdin: ['password'] },
+  'db create': { database_name: ['name', 'database', 'db'] },
+  'table add': { name: ['table', 'title'], field: ['column', 'columns'], rule: ['policy', 'policies'] },
+  'field add': { table_name: ['table'], field_name: ['name', 'column'], type: ['data-type'], is_required: ['required', 'not-null'], is_unique: ['unique'], default_value: ['default'] },
+  'field update': { new_name: ['rename', 'to', 'name'], is_required: ['required', 'not-null'], is_unique: ['unique'], default_value: ['default'] },
+  'relation add': { relation_type: ['type'], delete_action: ['on-delete'], field_name: ['fk', 'column'] },
+  'records add': { records: ['rows', 'data', 'record'] },
+  'records delete': { rows: ['id', 'ids', 'row'], where: ['filter'] },
+  'records list': { rows: ['id', 'ids', 'row'], where: ['filter'], limit: ['n', 'max', 'first'] },
+  'api query': { variables: ['vars', 'var'], operation_name: ['operation'], plane: ['endpoint'] },
+  'api search': { limit: ['n', 'max', 'first'] },
+  'template update': { patch: ['set'] },
+  'setup agent': { host: ['client', 'ide'], organization: ['org'] },
+  mcp: { write: ['rw'] }
+};
+
+const GLOBAL_SYNONYMS = { context: ['profile', 'env', 'ctx'], as: ['agent'] };
+
+/** A command with the words that mean it, and the names that mean its flags, which only "did you mean" reads. */
+function withSynonyms(command: CommandDefinition, names: ReadonlySet<string>): CommandDefinition {
+  const words = command.name.split(' ');
+  const verb = words.length > 1 ? VERB_SYNONYMS[words[words.length - 1]] ?? [] : [];
+  // A synonym that is a command of its own is that command.
+  const suggestFor = [...verb.map((synonym) => [...words.slice(0, -1), synonym].join(' ')), ...(COMMAND_SYNONYMS[command.name] ?? [])].filter((name) => !names.has(name));
+  const flags = FLAG_SYNONYMS[command.name];
+  if ('passthrough' in command) return suggestFor.length ? { ...command, suggestFor } : command;
+  return { ...command, ...(suggestFor.length ? { suggestFor } : {}), ...(flags ? { flagSuggestFor: flags } : {}) };
+}
+
 /** Every command of the binary with `tools` as its tool commands, in help order. */
-const commandsWith = (tools: CommandDefinition[]): CommandDefinition[] => [
-  ...accountCommands,
-  ...agentCommands,
-  ...contextCommands,
-  ...dbCommands,
-  ...appCommands,
-  ...tools,
-  ...apiCommands,
-  mcpCommand,
-  ...setupCommands(),
-  ...passthroughCommands
-].map(withAgentRetry);
+function commandsWith(tools: CommandDefinition[]): CommandDefinition[] {
+  const all = [
+    ...accountCommands,
+    ...agentCommands,
+    ...contextCommands,
+    ...dbCommands,
+    ...appCommands,
+    ...tools,
+    ...apiCommands,
+    mcpCommand,
+    ...setupCommands(),
+    ...passthroughCommands
+  ];
+  const names = new Set(all.map((command) => command.name));
+  const unknown = [...Object.keys(COMMAND_SYNONYMS), ...Object.keys(FLAG_SYNONYMS)].filter((name) => !names.has(name));
+  if (unknown.length) throw new Error(`The synonyms name ${unknown.join(', ')}, which ${unknown.length === 1 ? 'is not a command' : 'are not commands'}. Rename or remove them.`);
+  return all.map((command) => withRunSignal(withAgentRetry(withSynonyms(command, names))));
+}
 
 export const commands = commandsWith(toolCommands);
 
@@ -65,6 +154,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
     version: getPackageJson(__dirname).version,
     description: 'Use Constructive from a terminal or an agent.',
     globals: GLOBALS,
+    flagSuggestFor: GLOBAL_SYNONYMS,
     actsForAgent: (globals) => globals.as !== undefined,
     notes: [
       `Sign in first with "${CLI_NAME} login"; "${CLI_NAME} status" names whatever is still missing.`,
@@ -74,7 +164,8 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
         "They change only the person's sign-in or stored contexts, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",
       `Pass --json: every command then prints one JSON envelope on stdout, but ${passthrough.join(', ')}, which take their own flags and print their own output. ` +
         'Without it a command prints text. meta.next lists the commands to run next, each with argv to run as it is and placeholders to fill first; ' +
-        'error.userActionRequired (exit 3 and 4) means only the person can take the next step.',
+        'error.userActionRequired means the next step needs the person: their approval of the plan (exit 3), or their password to sign in (exit 4). ' +
+        'Run the sign-in step only when the person asked you to and gave the secret in an environment variable or a file, piped to --password-stdin.',
       `"${CLI_NAME} setup agent" sets a project up for an agent host in one plan: an agent of the person, its name in the project binding (.constructive/project.json), and the MCP entry that runs the tools as that agent.`,
       'A command acts as the person who signed in unless it says --as <name>; then it acts as that agent of the person, with its own key, and it may not change the schema unless the person grants it.',
       `"${CLI_NAME} mcp" serves only the tools that read unless --write (as the person) or an agent that may change the schema (--as) says otherwise; each tool that writes asks the host to get the person's approval of every call. Use --read-only for a host that cannot ask.`

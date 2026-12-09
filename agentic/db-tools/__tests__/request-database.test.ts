@@ -1,7 +1,14 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { backendRequest, NoAnswerError, withRequestSignal } from '../src/graphql-http';
 import {
+  createProvisionExecutor,
+  isTransientProvisionError,
   ProvisionPendingError,
   type ProvisionRequestExecutor,
   ProvisionSignedOutError,
+  type ProvisionStage,
   type ProvisionTicket,
   ProvisionTicketLostError,
   requestDatabaseProvision,
@@ -46,6 +53,7 @@ function run(args: {
   polls?: (ProvisionTicket | null | Error)[];
   deadlineMs?: number;
   resumeTicketId?: string;
+  onStage?: (stage: ProvisionStage) => void;
 }) {
   const polls = [...(args.polls ?? [])];
   const pollCalls: string[] = [];
@@ -72,11 +80,46 @@ function run(args: {
     pollIntervalMs: 0,
     pollDeadlineMs: args.deadlineMs ?? 5_000,
     resumeTicketId: args.resumeTicketId,
+    onStage: args.onStage,
   });
   return { promise, request, pollCalls };
 }
 
 describe('requestDatabaseProvision', () => {
+  const stop = () => new NoAnswerError('stopped', 'the request was stopped', true, false);
+
+  it.each([
+    ['a poll after the request', { initial: ticket(), polls: [stop()] }],
+    ['the first read of a recorded ticket', { initial: ticket(), polls: [stop()], resumeTicketId: 'ticket-1' }],
+  ])('leaves the provision pending when the run is stopped during %s', async (_case, args) => {
+    const { promise } = run(args);
+
+    await expect(promise).rejects.toEqual(expect.objectContaining({ constructor: ProvisionPendingError, ticketId: 'ticket-1' }));
+  });
+
+  it('stops waiting between polls at once when the run is stopped, and leaves the provision pending', async () => {
+    const stopRun = new AbortController();
+    const poll = jest.fn(async () => ticket());
+    const started = Date.now();
+    const promise = withRequestSignal(stopRun.signal, () =>
+      requestDatabaseProvision({
+        apiEndpoint: 'http://api.test/graphql',
+        modulesEndpoint: 'http://modules.test/graphql',
+        bearer: 'bearer-token',
+        databaseName: 'my_app',
+        domain: 'localhost',
+        request: { presetSlug: 'b2b:storage' },
+        executor: { request: async () => ticket(), poll, listOwn: async () => [] },
+        pollIntervalMs: 10_000,
+      }),
+    );
+    setTimeout(() => stopRun.abort(), 50);
+
+    await expect(promise).rejects.toEqual(expect.objectContaining({ constructor: ProvisionPendingError, ticketId: 'ticket-1' }));
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(poll).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['UNAUTHENTICATED', Object.assign(new Error('GraphQL Error: Unauthenticated.'), { errors: [{ message: 'Unauthenticated.', extensions: { code: 'UNAUTHENTICATED' } }] })],
     ['an HTTP 401', httpError(401)],
@@ -97,6 +140,23 @@ describe('requestDatabaseProvision', () => {
       domain: 'localhost',
       request: { presetSlug: 'b2b:storage' },
     });
+  });
+
+  it('tells each stage it waits in once, as the ticket moves: queued, provisioning, then the owner setup', async () => {
+    const stages: ProvisionStage[] = [];
+    const { promise } = run({
+      initial: ticket(),
+      polls: [ticket(), ticket({ status: 'in_progress' }), ticket({ status: 'in_progress' }), ticket({ status: 'completed', bootstrapStatus: 'in_progress', databaseId: 'db-id' }), done],
+      onStage: (stage) => stages.push(stage),
+    });
+    await expect(promise).resolves.toEqual({ databaseId: 'db-id', ticketId: 'ticket-1' });
+    expect(stages).toEqual(['queued', 'provisioning', 'owner-setup']);
+  });
+
+  it('tells no stage when the first ticket is done, so nothing waits', async () => {
+    const stages: ProvisionStage[] = [];
+    await run({ initial: done, onStage: (stage) => stages.push(stage) }).promise;
+    expect(stages).toEqual([]);
   });
 
   it('resolves a fully completed ticket without ever polling', async () => {
@@ -231,5 +291,53 @@ describe('requestDatabaseProvision', () => {
     const { promise, pollCalls } = run({ initial: ticket(), deadlineMs: 0 });
     await expect(promise).rejects.toThrow(/timed out.*status: pending.*bootstrapStatus: pending/);
     expect(pollCalls).toEqual([]);
+  });
+});
+
+describe('a provisioning request to a backend that never answers', () => {
+  const limit = backendRequest.timeLimitMs;
+  let server: http.Server;
+  let endpoint: string;
+
+  beforeEach(async () => {
+    backendRequest.timeLimitMs = 300;
+    server = http.createServer(() => undefined);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
+  });
+
+  afterEach(async () => {
+    backendRequest.timeLimitMs = limit;
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('ends at the time limit, and the poll reads it as a failure to retry', async () => {
+    const executor = createProvisionExecutor({ apiEndpoint: endpoint, modulesEndpoint: endpoint, bearer: 'test-token' });
+    const err = await executor.poll('a0000000-0000-4000-8000-000000000001').catch((error: unknown) => error);
+
+    expect(err).toMatchObject({ message: expect.stringContaining('nothing came within 0.3 s') });
+    expect(isTransientProvisionError(err)).toBe(true);
+  }, 5_000);
+});
+
+describe('a provisioning read whose answer has no list', () => {
+  it('fails as a backend fault, so no ticket reads as none in flight', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: { databaseProvisionModules: null } }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
+    try {
+      const executor = createProvisionExecutor({ apiEndpoint: endpoint, modulesEndpoint: endpoint, bearer: 'test-token' });
+      const err = await executor.listOwn({ databaseName: 'shop', ownerId: 'u1' }).catch((error: unknown) => error);
+
+      expect(err).toMatchObject({ errors: [{ extensions: { code: 'INCOMPLETE_ANSWER' } }] });
+      expect(isTransientProvisionError(err)).toBe(true);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });

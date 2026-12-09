@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.20.12](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.11...pglite-test@1.20.12) (2026-12-09)
+
+**Note:** Version bump only for package pglite-test
+
+## [1.20.11](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.10...pglite-test@1.20.11) (2026-12-05)
+
+**Note:** Version bump only for package pglite-test
+
+## [1.20.10](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.9...pglite-test@1.20.10) (2026-12-04)
+
+**Note:** Version bump only for package pglite-test
+
+## [1.20.9](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.8...pglite-test@1.20.9) (2026-12-04)
+
+**Note:** Version bump only for package pglite-test
+
+## [1.20.8](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.7...pglite-test@1.20.8) (2026-12-04)
+
+**Note:** Version bump only for package pglite-test
+
+## [1.20.7](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.6...pglite-test@1.20.7) (2026-12-04)
+
+**Note:** Version bump only for package pglite-test
+
 ## [1.20.6](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.5...pglite-test@1.20.6) (2026-12-04)
 
 **Note:** Version bump only for package pglite-test

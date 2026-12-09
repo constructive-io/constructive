@@ -106,7 +106,8 @@ const DefinitionZod = z
       ),
   })
   .describe(
-    'The blueprint: tables, and optionally relations ({$type: "RelationBelongsTo", source_table, target_table, field_name, ...; ' +
+    'The blueprint: tables, and optionally relations ({$type: "RelationBelongsTo", source_table, target_table, field_name, ' +
+      'delete_action ("c" deletes the rows that point at a deleted row, "r" refuses the delete, "n" empties the field; required), is_required; ' +
       'source_schema and target_schema name the schema of each end}), indexes, unique_constraints, check_constraints, full_text_searches, ' +
       'entity_types and the other keys of a blueprint. The whole blueprint is checked against the blueprint JSON Schema of node-type-registry ' +
       'before anything changes.',

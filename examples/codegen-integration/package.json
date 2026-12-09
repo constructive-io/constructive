@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/examples-codegen-integration",
-  "version": "2.21.6",
+  "version": "2.21.13",
   "private": true,
   "scripts": {
     "codegen": "tsx scripts/codegen-runner.ts",

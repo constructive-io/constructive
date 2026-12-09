@@ -1,7 +1,8 @@
+import { NoAnswerError } from '@agentic-kit/db-tools';
 import { auth } from '@constructive-io/sdk';
 import { ConfigStore } from 'appstash';
 
-import { currentContextName, loadSession } from './account-store';
+import { currentContextName, isContextName, loadSession } from './account-store';
 import {
   agentEntryExists,
   AgentNameError,
@@ -20,10 +21,21 @@ import {
 } from './agent-store';
 import { errorText, type KeyRevocation, revokeKey } from './api-key';
 import { endSignIn, proofSignIn, type SignInProof } from './auth';
-import { describeAuthError, errorCodes, isNetworkError, isUnavailable, publicRefusal, RedirectRefusedError, trackedFetch, withAuthTimeout } from './auth-error';
+import {
+  BackendStatusError,
+  BackendUnreachableError,
+  describeAuthError,
+  errorCodes,
+  isNetworkError,
+  isUnavailable,
+  publicRefusal,
+  RedirectRefusedError,
+  trackedFetch,
+  transportKind
+} from './auth-error';
 import { type BackendConfig, differingPlanes, type Endpoint, readBackend } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv } from './env';
-import { Operation, type StepFailure, undoneText } from './operation';
+import { afterStop, Operation, OperationStoppedError, type StepFailure, undoneText } from './operation';
 import { agentBinding, renewFix, type ResolvedAgentSession, type Session, type SessionAccount } from './session';
 
 /**
@@ -53,25 +65,39 @@ export type AgentErrorKind =
   | 'sign-in-required'
   | 'step-up-required'
   | 'name-taken'
+  /** The backend holds the name for an agent outside this account, as agent names are unique across the backend. */
+  | 'name-in-use'
   | 'not-found'
+  /** The backend no longer has the agent's principal: it was deleted, from another computer or in the app. */
+  | 'gone'
+  /** The answer to a change was lost, so the backend may have made it: removing the agent clears what it made. */
+  | 'answer-lost'
   | 'unreadable-record'
   /** Another backend than the person's session issued the agent's key, and only that backend can change it. */
   | 'issuer-mismatch'
   /** The backend holds something the operation would make again. */
   | 'conflict'
   | 'refused'
+  | 'rate-limited'
   | 'backend-unreachable'
   | 'server-error';
 
-/** A failed agent operation. `code` is the server's error code when it gave one. No secret is in it. */
+/**
+ * A failed agent operation. `code` is the server's error code when it gave one; `context` is the other context of this
+ * store that records the agent, when that is why it failed. No secret is in it.
+ */
 export class AgentError extends Error {
+  readonly context?: string;
+
   constructor(
     readonly kind: AgentErrorKind,
     message: string,
-    readonly code?: string
+    readonly code?: string,
+    options?: ErrorOptions & { context?: string }
   ) {
-    super(message);
+    super(message, options);
     this.name = 'AgentError';
+    if (options?.context) this.context = options.context;
   }
 }
 
@@ -79,8 +105,9 @@ const SIGN_IN_AGAIN = 'Sign in again with your password, then retry.';
 
 /** Classified by facts only: no answer, the HTTP status, then `extensions.code`. */
 function agentFailure(err: unknown, what: string, endpoint: string, status: number | undefined): AgentError {
-  if (isNetworkError(err)) return new AgentError('backend-unreachable', `${what} failed: ${describeAuthError(err)}`);
+  if (isNetworkError(err)) return new AgentError('backend-unreachable', `${what} failed: ${describeAuthError(err)}`, undefined, { cause: err });
   if (err instanceof RedirectRefusedError) return new AgentError('server-error', `${what} failed: ${err.message}`, `HTTP_${err.status}`);
+  if (err instanceof BackendStatusError) return new AgentError(transportKind(err), `${what} failed: ${describeAuthError(err)}.`, `HTTP_${err.status}`);
   if (status !== undefined && (status < 200 || status >= 300)) {
     return new AgentError('server-error', `${what} failed: the server at ${endpoint} answered HTTP ${status}. Retry later, or check the backend logs.`, `HTTP_${status}`);
   }
@@ -91,7 +118,9 @@ function agentFailure(err: unknown, what: string, endpoint: string, status: numb
   if (code.startsWith('PRINCIPAL_CANNOT_') || code === 'PRINCIPAL_REQUIRED') {
     return new AgentError('not-a-person', `${what} was refused: only the person, not an agent, may do this (${code}). Run it signed in as yourself.`, code);
   }
-  if (code === 'PRINCIPAL_NOT_FOUND') return new AgentError('not-found', `${what} failed: the backend has no such principal (${code}).`, code);
+  if (code === 'PRINCIPAL_NOT_FOUND' || code === 'PRINCIPAL_NOT_OWNED') {
+    return new AgentError('gone', `${what} failed: the backend no longer has this agent of yours (${code}); it was deleted, from another computer or in the app.`, code);
+  }
   const refusal = publicRefusal(err);
   if (!refusal || isUnavailable(refusal)) return new AgentError('server-error', `${what} failed: ${describeAuthError(err)}. Retry later, or check the backend logs.`, code);
   const kind: AgentErrorKind = refusal.status === 404 ? 'not-found' : refusal.status === 409 ? 'conflict' : 'refused';
@@ -100,12 +129,12 @@ function agentFailure(err: unknown, what: string, endpoint: string, status: numb
 
 type AuthClient = ReturnType<typeof auth.createClient>;
 
-/** One auth-plane call with the sign-in timeout, its failure classified. */
+/** One auth-plane call, its failure classified. */
 async function call<T>(endpoint: Endpoint, bearer: string | undefined, what: string, request: (client: AuthClient) => { unwrap(): Promise<T> }): Promise<T> {
   const http = trackedFetch(endpoint);
   const client = auth.createClient({ endpoint, fetch: http.fetch, ...(bearer ? { headers: { Authorization: `Bearer ${bearer}` } } : {}) });
   try {
-    return await withAuthTimeout(request(client).unwrap(), endpoint);
+    return await request(client).unwrap();
   } catch (err) {
     throw agentFailure(err, what, endpoint, http.status());
   }
@@ -143,10 +172,11 @@ function storedBearer(owner: SignedInPerson): string {
 
 /**
  * Run `task` with a new sign-in of the person (`proof`: the password, or the code of the challenge it started), which a
- * key for a principal needs, and end that sign-in on the server when it is done, so no bearer session is left behind.
+ * key for a principal needs, and end that sign-in on the server when it is done, also after `signal` stopped the run,
+ * so no bearer session is left behind.
  * Throws a `SignInError` when the sign-in fails; `SecondFactorRequired` when the password needs a code.
  */
-async function withFreshSignIn<T>(owner: SignedInPerson, proof: SignInProof, task: (bearer: string) => Promise<T>): Promise<T> {
+async function withFreshSignIn<T>(owner: SignedInPerson, proof: SignInProof, signal: AbortSignal | undefined, task: (bearer: string) => Promise<T>): Promise<T> {
   const endpoint = owner.backend.authEndpoint;
   if (!owner.account.email) throw new AgentError('sign-in-required', `The stored session records no email to sign in with. ${SIGN_IN_AGAIN}`);
   const fresh = await proofSignIn(endpoint, owner.account.email, proof);
@@ -156,14 +186,15 @@ async function withFreshSignIn<T>(owner: SignedInPerson, proof: SignInProof, tas
     }
     return await task(fresh.accessToken);
   } finally {
-    await endSignIn(endpoint, fresh.accessToken);
+    await afterStop(signal, () => endSignIn(endpoint, fresh.accessToken)).catch((): void => undefined);
   }
 }
 
 /**
- * An agent as listed, in one of four states: `ready`, `set-up-again` (its key has ended), `issuer-mismatch` (the
- * context now names other endpoints), or `unreadable` (its record cannot be read; `problem` says why). An agent that
- * is `ready` keeps working until its key ends (`keyExpiresAt`) or it is removed, also after the person signs out.
+ * An agent as listed, in one of five states: `ready`, `set-up-again` (its key has ended), `issuer-mismatch` (the
+ * context now names other endpoints), `gone` (the backend no longer has it, which only `checkAgents` reads), or
+ * `unreadable` (its record cannot be read; `problem` says why). An agent that is `ready` keeps working until its key
+ * ends (`keyExpiresAt`) or it is removed, also after the person signs out.
  */
 export type AgentInfo = AgentDetails | { name: string; context: string; state: 'unreadable'; problem: string };
 
@@ -171,12 +202,14 @@ export interface AgentDetails {
   name: string;
   context: string;
   principalId: string;
+  /** The person who added the agent. */
+  ownerId: string;
   schemaChanges: boolean;
   organization?: string;
   createdAt: string;
   keyExpiresAt: string;
-  /** `set-up-again`: the key has ended. `issuer-mismatch`: the context now names other endpoints. */
-  state: 'ready' | 'set-up-again' | 'issuer-mismatch';
+  /** `set-up-again`: the key has ended. `issuer-mismatch`: the context now names other endpoints. `gone`: the backend no longer has it. */
+  state: 'ready' | 'set-up-again' | 'issuer-mismatch' | 'gone';
 }
 
 function infoOf(store: ConfigStore, record: AgentRecord): AgentDetails {
@@ -188,6 +221,7 @@ function infoOf(store: ConfigStore, record: AgentRecord): AgentDetails {
     name: record.name,
     context: record.context,
     principalId: record.principalId,
+    ownerId: record.ownerId,
     schemaChanges: record.schemaChanges,
     ...(record.organization ? { organization: record.organization } : {}),
     createdAt: record.createdAt,
@@ -224,6 +258,44 @@ function issuedRecord(store: ConfigStore, owner: SignedInPerson, name: string): 
 const nameTaken = (name: string, context: string) =>
   new AgentError('name-taken', `There is already an agent named "${name}" under the context "${context}". Pick another name, or remove that agent first.`);
 
+/** The other context of this store than `except` that records an agent `matches` picks; undefined when none does. */
+function recordedUnder(store: ConfigStore, except: string, matches: (record: AgentRecord) => boolean): string | undefined {
+  for (const { name } of store.listContexts()) {
+    const context = String(name);
+    if (context === except || !isContextName(context)) continue;
+    for (const agent of listAgentNames(store, context)) {
+      try {
+        const record = readAgent(store, context, agent);
+        if (record && matches(record)) return context;
+      } catch (err) {
+        if (!(err instanceof AgentRecordUnreadable)) throw err;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** An agent of the person on the backend that this context has no record of; `recordedUnder` names the other context of this store that has one. */
+export interface UnrecordedAgent {
+  name: string;
+  principalId: string;
+  recordedUnder?: string;
+}
+
+/**
+ * The other context of this store that records an agent `name` of the person's backend, which holds the name there:
+ * agent names are unique across the backend. Undefined when none does.
+ */
+export function contextRecording({ store, session, name }: { store: ConfigStore; session: Session; name: string }): string | undefined {
+  const owner = person(session);
+  return recordedUnder(store, owner.context, (record) => record.name === name && differingPlanes(record.issuedFor, owner.backend).length === 0);
+}
+
+function unrecordedOf(store: ConfigStore, context: string, principal: { principalId: string; name: string }): UnrecordedAgent {
+  const recorded = recordedUnder(store, context, (record) => record.principalId === principal.principalId);
+  return { name: principal.name, principalId: principal.principalId, ...(recorded ? { recordedUnder: recorded } : {}) };
+}
+
 function checkedName(name: string): string {
   try {
     return checkAgentName(name);
@@ -233,18 +305,25 @@ function checkedName(name: string): string {
   }
 }
 
+/** The signal that stops an agent operation, and what the person reads when it did, by the step it stopped in. */
+interface AgentStop {
+  signal?: AbortSignal;
+  words: (step: string) => string;
+}
+
 /**
  * An agent operation (`Operation`): a failure before its commit throws the AgentError it was (or `map` makes of it),
- * with what was undone after its message.
+ * with what was undone after its message; a stop throws an `OperationStoppedError` with `stop.words`.
  */
-function agentOperation(map: (failure: StepFailure) => Error | undefined = () => undefined): Operation {
+function agentOperation(map: (failure: StepFailure) => Error | undefined = () => undefined, stop?: AgentStop): Operation {
   return new Operation((failure) => {
     const tail = undoneText(failure.undone);
-    const cause = map(failure) ?? failure.cause;
     const message = (text: string): string => (tail ? `${text} ${tail}` : text);
-    if (cause instanceof AgentError) return new AgentError(cause.kind, message(cause.message), cause.code);
+    if (failure.stopped && stop) return new OperationStoppedError(message(stop.words(failure.step)));
+    const cause = map(failure) ?? failure.cause;
+    if (cause instanceof AgentError) return new AgentError(cause.kind, message(cause.message), cause.code, cause.context ? { context: cause.context } : undefined);
     return new Error(message(errorText(cause)), { cause });
-  });
+  }, stop?.signal);
 }
 
 async function createPrincipal(endpoint: Endpoint, bearer: string, name: string, organization: string | undefined): Promise<string> {
@@ -255,10 +334,16 @@ async function createPrincipal(endpoint: Endpoint, bearer: string, name: string,
     )
   ).then(
     (data) => (data as { createPrincipal?: { result?: string } })?.createPrincipal?.result,
-    (err: unknown) => {
-      // The backend keeps one principal per name: this store has no record of the one it has.
-      if (err instanceof AgentError && err.kind === 'conflict') {
-        throw new AgentError('name-taken', `The backend has an agent named "${name}" already, which this computer has no record of. Pick another name.`, err.code);
+    async (err: unknown) => {
+      // The backend keeps one principal per name, across every account: this store has no record of the one it has.
+      if (err instanceof AgentError && err.kind === 'conflict') throw await nameHeld(endpoint, bearer, name, err.code);
+      const lost = err instanceof AgentError && err.cause instanceof BackendUnreachableError && err.cause.cause instanceof NoAnswerError && err.cause.cause.mayHaveArrived ? err.cause.cause : undefined;
+      if (lost) {
+        throw new AgentError(
+          'answer-lost',
+          `Creating the agent: the answer was lost (${lost.message}), so the backend may have made the agent "${name}" all the same, and nothing was stored here. ` +
+            'Add it again: if the backend made it, the add says so.'
+        );
       }
       throw err;
     }
@@ -269,6 +354,53 @@ async function createPrincipal(endpoint: Endpoint, bearer: string, name: string,
 
 async function deletePrincipal(endpoint: Endpoint, bearer: string, principalId: string, what: string): Promise<unknown> {
   return call(endpoint, bearer, what, (client) => client.mutation.deletePrincipal({ input: { principalId } }, { select: { result: true } }));
+}
+
+type PrincipalFilter = { userId: { in: string[] } } | { name: { equalTo: string } };
+
+/** The person's principals on the backend (those `where` picks), by the user id that names each, read with the person's bearer. */
+async function ownPrincipals(endpoint: Endpoint, bearer: string, where?: PrincipalFilter): Promise<Array<{ principalId: string; name: string | null }>> {
+  const data = await call(endpoint, bearer, 'Reading your agents on the backend', (client) => client.principal.findMany({ select: { userId: true, name: true }, ...(where ? { where } : {}) }));
+  const nodes = (data as { principals?: { nodes?: Array<{ userId?: string | null; name?: string | null }> } })?.principals?.nodes ?? [];
+  return nodes.flatMap((node) => (node.userId ? [{ principalId: node.userId, name: node.name ?? null }] : []));
+}
+
+/**
+ * The refusal of a name the backend holds already: an agent of this person that no context of this store records, which
+ * another computer or app may use, or an agent of another account, whose name this person cannot use.
+ */
+async function nameHeld(endpoint: Endpoint, bearer: string, name: string, code: string | undefined): Promise<AgentError> {
+  const own = await ownPrincipals(endpoint, bearer, { name: { equalTo: name } }).then(
+    (found): boolean | undefined => found.length > 0,
+    (): undefined => undefined
+  );
+  if (own) {
+    return new AgentError(
+      'name-taken',
+      `The backend has an agent of yours named "${name}", with no record under this context; another computer or app may use it. ` +
+        'Add this one under another name; or, if nothing uses it, delete it, which deletes it on the backend, then add it again.',
+      code
+    );
+  }
+  if (own === false) {
+    return new AgentError('name-in-use', `The name "${name}" is in use by an agent outside this account, and agent names are unique across the backend. Pick another name.`, code);
+  }
+  return new AgentError(
+    'name-in-use',
+    `The name "${name}" is in use on the backend, and whether by an agent of yours could not be read. Pick another name; or, if the agent is yours, remove it, which deletes it on the backend.`,
+    code
+  );
+}
+
+/** True only when the backend answered that the person has no principal `principalId`; false when it has, or could not be asked. */
+async function principalGone(store: ConfigStore, record: AgentRecord, endpoint: Endpoint): Promise<boolean> {
+  const owner = loadSession(store, record.context);
+  if (!owner || owner.userId !== record.ownerId) return false;
+  try {
+    return (await ownPrincipals(endpoint, owner.apiKey ?? owner.accessToken, { userId: { in: [record.principalId] } })).length === 0;
+  } catch {
+    return false;
+  }
 }
 
 async function revokeAgentKey(endpoint: Endpoint, bearer: string, keyId: string, what: string): Promise<void> {
@@ -344,6 +476,7 @@ export async function createAgent({
   name,
   organization,
   allowSchemaChanges,
+  signal,
   ...proof
 }: {
   store: ConfigStore;
@@ -351,12 +484,23 @@ export async function createAgent({
   name: string;
   organization?: string;
   allowSchemaChanges: boolean;
+  /** Once it aborts, nothing more is sent or stored, the principal made is deleted again, and an `OperationStoppedError` says so. */
+  signal?: AbortSignal;
 } & SignInProof): Promise<AgentInfo> {
   const agentName = checkedName(name);
   const owner = person(session);
   const context = owner.context;
   if (agentEntryExists(store, context, agentName)) throw nameTaken(agentName, context);
-  return withFreshSignIn(owner, proof as SignInProof, (bearer) => createWith(store, owner, bearer, agentName, organization, allowSchemaChanges));
+  const elsewhere = contextRecording({ store, session, name: agentName });
+  if (elsewhere) {
+    throw new AgentError(
+      'name-taken',
+      `The agent "${agentName}" is recorded under the context "${elsewhere}" of this computer, and agent names are unique across the backend. Add this one under another name, or use that agent from its context.`,
+      undefined,
+      { context: elsewhere }
+    );
+  }
+  return withFreshSignIn(owner, proof as SignInProof, signal, (bearer) => createWith(store, owner, bearer, agentName, organization, allowSchemaChanges, signal));
 }
 
 /**
@@ -364,11 +508,26 @@ export async function createAgent({
  *
  * The steps after the first need no undo of their own: deleting the principal ends its scope and its key.
  */
-async function createWith(store: ConfigStore, owner: SignedInPerson, bearer: string, agentName: string, organization: string | undefined, allowSchemaChanges: boolean): Promise<AgentInfo> {
+async function createWith(
+  store: ConfigStore,
+  owner: SignedInPerson,
+  bearer: string,
+  agentName: string,
+  organization: string | undefined,
+  allowSchemaChanges: boolean,
+  signal: AbortSignal | undefined
+): Promise<AgentInfo> {
   const context = owner.context;
   const endpoint = owner.backend.authEndpoint;
+  const stop: AgentStop = {
+    signal,
+    words: (step) =>
+      step === 'create the principal'
+        ? `The agent add was stopped while the backend made the agent "${agentName}", so it may have made it all the same, and nothing was stored here. Add it again: if the backend made it, the add says so.`
+        : `The agent add was stopped before "${agentName}" was stored, so nothing was stored here.`
+  };
   // Another add of this name may have finished since the first check.
-  const op = agentOperation(({ cause }) => ((cause as NodeJS.ErrnoException)?.code === 'EEXIST' ? nameTaken(agentName, context) : undefined));
+  const op = agentOperation(({ cause }) => ((cause as NodeJS.ErrnoException)?.code === 'EEXIST' ? nameTaken(agentName, context) : undefined), stop);
   const principalId = await op.step('create the principal', () => createPrincipal(endpoint, bearer, agentName, organization), {
     run: (id) => deletePrincipal(endpoint, bearer, id, 'Deleting the half-made agent'),
     undone: 'The principal it made was deleted again.',
@@ -393,6 +552,52 @@ async function createWith(store: ConfigStore, owner: SignedInPerson, bearer: str
     createAgentEntry(store, record);
     return info;
   });
+}
+
+/**
+ * `agents` with the state the backend gives them: `gone` for an agent of this backend and of the signed-in person whose
+ * principal it no longer has (the backend shows a person only their own), and `unrecorded`, the person's agents on the
+ * backend that this context has no record of. One read with the person's stored bearer; when it fails, the states stay
+ * as they were and `unchecked` says why.
+ */
+export async function checkAgents({
+  store,
+  session,
+  agents
+}: {
+  store: ConfigStore;
+  session: Session;
+  agents: AgentInfo[];
+}): Promise<{ agents: AgentInfo[]; unrecorded: UnrecordedAgent[]; unchecked?: string }> {
+  let owner: SignedInPerson;
+  let found: Array<{ principalId: string; name: string | null }>;
+  try {
+    owner = person(session);
+    found = await ownPrincipals(owner.backend.authEndpoint, storedBearer(owner));
+  } catch (err) {
+    return { agents, unrecorded: [], unchecked: errorText(err) };
+  }
+  const held = new Set(found.map(({ principalId }) => principalId));
+  const checked = agents.map((info): AgentInfo =>
+    (info.state === 'ready' || info.state === 'set-up-again') && info.ownerId === owner.account.userId && !held.has(info.principalId) ? { ...info, state: 'gone' } : info
+  );
+  const listed = new Set(agents.flatMap((info) => (info.state === 'unreadable' ? [info.name] : [info.name, info.principalId])));
+  const unrecorded = found
+    .filter((principal): principal is { principalId: string; name: string } => principal.name !== null && !listed.has(principal.principalId) && !listed.has(principal.name))
+    .map((principal) => unrecordedOf(store, owner.context, principal))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { agents: checked, unrecorded };
+}
+
+/**
+ * The agent `name` of the person on the backend that this context has no record of, as an add whose answer was lost
+ * leaves it, or another computer or app made; null when this context records it or the backend has no such agent.
+ */
+export async function unrecordedAgent({ store, session, name }: { store: ConfigStore; session: Session; name: string }): Promise<UnrecordedAgent | null> {
+  const owner = person(session);
+  if (agentEntryExists(store, owner.context, checkedName(name))) return null;
+  const [found] = await ownPrincipals(owner.backend.authEndpoint, storedBearer(owner), { name: { equalTo: name } });
+  return found ? unrecordedOf(store, owner.context, { principalId: found.principalId, name }) : null;
 }
 
 export function listAgents({ store, context }: { store: ConfigStore; context?: string }): AgentInfo[] {
@@ -428,7 +633,7 @@ async function mint(record: AgentRecord, authEndpoint: Endpoint): Promise<Cached
     result = (data as { mintAccessToken?: { result?: typeof result } })?.mintAccessToken?.result;
   } catch (err) {
     if (!(err instanceof AgentError)) throw err;
-    if (err.kind === 'sign-in-required' || err.kind === 'not-found') {
+    if (err.kind === 'sign-in-required' || err.kind === 'gone') {
       return unusable('set-up-again', `The backend no longer accepts the key of the agent "${record.name}" (${err.code}): the agent was removed, or its key was revoked or has ended.`, renewFix(record.name));
     }
     return unusable('mint-failed', err.message, 'Retry: the key of the agent is unchanged.');
@@ -481,7 +686,15 @@ export async function agentSession({
     token = cached;
   } else {
     const minted = await mint(record, bound.backend.authEndpoint);
-    if ('kind' in minted) return minted;
+    if ('kind' in minted) {
+      if (minted.reason !== 'set-up-again' || !(await principalGone(store, record, bound.backend.authEndpoint))) return minted;
+      return {
+        ...minted,
+        reason: 'gone',
+        problem: `The agent "${record.name}" is gone from the backend: it was deleted, from another computer or in the app, so its key works no more.`,
+        fix: 'Remove the agent here, then add it again if you still need it.'
+      };
+    }
     writeCachedToken(store, bound.context, record.name, minted);
     token = minted;
   }
@@ -544,14 +757,26 @@ export interface AgentRenewal {
  * which ends every token minted with it. A failure before the new key is
  * stored keeps the old key and the record as they were.
  */
-export async function renewAgentKey({ store, session, name, ...proof }: { store: ConfigStore; session: Session; name: string } & SignInProof): Promise<AgentRenewal> {
+export async function renewAgentKey({
+  store,
+  session,
+  name,
+  signal,
+  ...proof
+}: {
+  store: ConfigStore;
+  session: Session;
+  name: string;
+  /** Once it aborts, nothing more is sent or stored, the new key is revoked again, and an `OperationStoppedError` says so. */
+  signal?: AbortSignal;
+} & SignInProof): Promise<AgentRenewal> {
   const agentName = checkedName(name);
   const owner = person(session);
   const record = issuedRecord(store, owner, agentName);
   const endpoint = owner.backend.authEndpoint;
-  return withFreshSignIn(owner, proof as SignInProof, async (bearer) => {
+  return withFreshSignIn(owner, proof as SignInProof, signal, async (bearer) => {
     //   create the new key [undo: revoke it] -> COMMIT: store it -> drop the cached token -> revoke the old key
-    const op = agentOperation();
+    const op = agentOperation(undefined, { signal, words: () => 'The renewal was stopped before the new key was stored.' });
     const key = await op.step('create the new key', () => createKey(endpoint, bearer, record.principalId, agentName), {
       run: (made) => revokeAgentKey(endpoint, bearer, made.keyId, 'Revoking the new key that could not be stored'),
       undone: 'The new key was revoked again; the old key still works.',
@@ -596,6 +821,7 @@ export async function removeAgent({ store, session, name }: { store: ConfigStore
   try {
     record = ownedRecord(store, owner.context, agentName);
   } catch (err) {
+    if (err instanceof AgentError && err.kind === 'not-found') return removeUnrecorded(store, owner, agentName);
     if (!(err instanceof AgentError && err.kind === 'unreadable-record')) throw err;
     deleteAgent(store, owner.context, agentName);
     return {
@@ -624,7 +850,7 @@ export async function removeAgent({ store, session, name }: { store: ConfigStore
       if (payload.result !== true) throw new AgentError('server-error', 'Removing the agent failed: the server did not confirm that its principal was deleted.');
       return 'removed';
     } catch (err) {
-      if (err instanceof AgentError && err.kind === 'not-found') return 'already-gone';
+      if (err instanceof AgentError && err.kind === 'gone') return 'already-gone';
       if (err instanceof AgentError) throw new AgentError(err.kind, `${err.message} The agent is still stored, and its credential still works.`, err.code);
       throw err;
     }
@@ -641,4 +867,30 @@ export async function removeAgent({ store, session, name }: { store: ConfigStore
       problem: `The principal of the agent "${agentName}" was deleted, which ended its key and its tokens, but its entry here could not be removed (${errorText(cause)}). Remove the agent again to remove the entry.`
     })
   );
+}
+
+/**
+ * Remove an agent this context has no record of, as an add whose answer was lost leaves it: its principal is found on
+ * the backend by name and deleted. Not found when the backend has no agent of that name either, or when another context
+ * of this store records it, which still uses it.
+ */
+async function removeUnrecorded(store: ConfigStore, owner: SignedInPerson, name: string): Promise<AgentRemoval> {
+  const endpoint = owner.backend.authEndpoint;
+  const bearer = storedBearer(owner);
+  const [found] = await ownPrincipals(endpoint, bearer, { name: { equalTo: name } });
+  if (!found) throw new AgentError('not-found', `There is no agent named "${name}" under the context "${owner.context}", on this computer or on the backend.`);
+  const { recordedUnder: context } = unrecordedOf(store, owner.context, { principalId: found.principalId, name });
+  if (context) {
+    throw new AgentError(
+      'not-found',
+      `There is no agent named "${name}" under the context "${owner.context}": the context "${context}" of this computer records it and uses it, so it was not deleted. Delete it from that context.`,
+      undefined,
+      { context }
+    );
+  }
+  const data = await deletePrincipal(endpoint, bearer, found.principalId, 'Removing the agent');
+  if ((data as { deletePrincipal?: { result?: unknown } | null })?.deletePrincipal?.result !== true) {
+    throw new AgentError('server-error', 'Removing the agent failed: the server did not confirm that its principal was deleted.');
+  }
+  return { kind: 'removed', name };
 }

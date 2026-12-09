@@ -1,7 +1,7 @@
 import { failureText, type HarnessToolResult, listed, nearestName, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
 
 import { BlueprintBuildError, BuildNotQueuedError } from './blueprint-construction';
-import { answerText, type GraphQLError, isSignedOutCode, retryAfterOf, statusOf, thrownText } from './graphql-http';
+import { answerText, answerWords, type GraphQLError, isSignedOutCode, lostChange, NoAnswerError, retryAfterOf, statusOf, thrownText, transportFailure, unansweredError } from './graphql-http';
 
 export { failureText };
 
@@ -22,6 +22,11 @@ export class ToolFailureError extends Error {
 /** A failed call, with the tool's own `details`. */
 export function failedResult<TDetails>(failure: ToolFailure, details: TDetails): HarnessToolResult<TDetails> {
   return { content: [{ type: 'text', text: failureText(failure) }], details, failure };
+}
+
+/** The refusal of a call that needs the account, when no one is signed in; `hint` is the host's sign-in step. */
+export function signedOutFailure(hint?: string): ToolFailure {
+  return { code: 'signed-out', message: 'No one is signed in.', hint: hint ?? 'Sign in to the app, then retry.' };
 }
 
 export function noBackendFailure(hint?: string): ToolFailure {
@@ -73,7 +78,7 @@ export function noRowCreated(action: string, check?: ToolCallSuggestion): ToolFa
   return {
     code: 'no-rows-changed',
     message: `${action}: ${NO_NEW_ROW.charAt(0).toLowerCase()}${NO_NEW_ROW.slice(1)}`,
-    ...(check ? { hint: 'Check whether it exists before you call again.', calls: [check] } : {}),
+    ...(check ? { hint: 'Check whether it exists before you try again.', calls: [check] } : {}),
   };
 }
 
@@ -104,23 +109,30 @@ export const MISSING_OWNER: ToolFailure = {
  * already taken ('a field named "slug" already exists on "posts"'), and
  * `check` the read that shows what exists; without `taken`, a duplicate is a
  * `conflict` with other rows. `rows` names the app table a call on rows acts
- * on, so a refusal suggests the read of its rules; a refusal on the control
+ * on, so a refusal suggests the read of its rules, and `keys` the rows it tried
+ * to change, when it knows them; a refusal on the control
  * plane is about the account's rights on the database, which those rules do
  * not decide. `notNull` is what a refused NOT NULL means for a call that adds
  * required columns to a table that may have rows. `policyTypes` are the policy
  * types a call that builds access rules sends, for the calls that show their
- * parameters when a rule is refused.
+ * parameters when a rule is refused. `change` names the change the call made
+ * ('the insert into "posts"'), for a message that says it may have been
+ * applied when its answer was lost, in place of the action's "failed".
  */
 export type FailureMeaning = {
   taken?: string;
   check?: ToolCallSuggestion;
-  rows?: { table: string };
+  rows?: { table: string; keys?: Array<string | number> };
   notNull?: { message: string; hint: string; calls: ToolCallSuggestion[] };
   policyTypes?: readonly string[];
+  change?: string;
 };
 
 /** The read of a table's rules, for a refusal on its rows. */
 export const explainAccessCall = (table: string): ToolCallSuggestion => suggest('explain_access', { table_name: table }, 'See the rules of the table');
+
+export const listRowsCall = ({ table, keys }: { table: string; keys?: Array<string | number> }): ToolCallSuggestion =>
+  suggest('list_records', { table_name: table, ...(keys?.length ? { rows: keys } : {}) }, 'See whether the change is there before you try it again');
 
 /** The next step of a refusal on the rows of an app table, in words. */
 export const ROWS_REFUSED_HINT = "The table's rules or grants refuse this person: read the rules of the table to see who they let in.";
@@ -235,8 +247,6 @@ function measured(context: Context, keys: string[]): string {
 function byCode(code: string, meaning: FailureMeaning, context: Context): Why | undefined {
   if (isSignedOutCode(code)) return { code: 'signed-out', hint: 'Sign in again, then retry.' };
   switch (code) {
-  case 'NETWORK':
-    return { code: 'backend-unreachable', hint: 'Check the backend is running, then retry.', retryable: true };
   case 'ACCESS_SUSPENDED':
     return { code: 'database-unavailable' };
   case 'FORBIDDEN':
@@ -304,7 +314,7 @@ function rateLimited(seconds: number | undefined): Why {
   return {
     code: 'rate-limited',
     message: `the backend is limiting how many requests it takes${seconds === undefined ? '' : `, and asks to wait ${seconds} seconds`}.`,
-    hint: seconds === undefined ? 'Wait a moment, then call again.' : `Wait ${seconds} seconds, then call again.`,
+    hint: seconds === undefined ? 'Wait a moment, then try again.' : `Wait ${seconds} seconds, then try again.`,
     retryable: true,
   };
 }
@@ -328,11 +338,13 @@ function unknownType(context: Context): Why {
   };
 }
 
+// No answer, a 429, a 5xx or an answer without its data: read as on every other request path.
+function byTransport(list: readonly GraphQLError[]): Why | undefined {
+  const transport = transportFailure(list);
+  return transport && { code: transport.code, hint: transport.hint, retryable: transport.retryable };
+}
+
 function byStatus(status: number, meaning: FailureMeaning): Why | undefined {
-  if (status === 429) return rateLimited(undefined);
-  if (status >= 500) {
-    return { code: 'backend-unreachable', hint: 'Check the backend is running, then retry.', retryable: true };
-  }
   if (status === 401) return { code: 'signed-out', hint: 'Sign in again, then retry.' };
   if (status === 403) return { code: 'permission-denied', ...(meaning.rows ? { hint: ROWS_REFUSED_HINT } : {}) };
   return undefined;
@@ -375,6 +387,7 @@ function decide(list: readonly GraphQLError[], meaning: FailureMeaning, internal
   return (
     list.map((error) => byPublicCode(error, meaning)).find(Boolean) ??
     (internal && meaning.policyTypes ? policyInternal(meaning, errorIdOf(internal)) : undefined) ??
+    byTransport(list) ??
     list.map((error) => byStatus(statusOf(error) ?? 0, meaning)).find(Boolean) ??
     (internal
       ? {
@@ -402,9 +415,17 @@ export function failureFromErrors(
   const list = errors ?? [];
   const { message, ...why } = classify(list, meaning) ?? { code: 'failed' };
   const errorId = list.map(errorIdOf).find(Boolean);
-  // A refusal on rows suggests the read of the table's rules, as data beside the hint.
-  const calls = meaning.rows && (why.code === 'permission-denied' || why.code === 'no-rows-changed') ? { calls: [explainAccessCall(meaning.rows.table)] } : {};
-  return { ...why, message: `${action}: ${message ?? `${answerText(list)}.`}`, ...(errorId ? { errorId } : {}), ...calls };
+  // A refusal on rows suggests the read of the table's rules, and a change of rows that may have been applied the read
+  // of its rows, as data beside the hint.
+  const calls = !meaning.rows
+    ? {}
+    : why.code === 'permission-denied' || why.code === 'no-rows-changed'
+      ? { calls: [explainAccessCall(meaning.rows.table)] }
+      : lostChange(list) ? { calls: [listRowsCall(meaning.rows)] } : {};
+  const text = meaning.change && lostChange(list)
+    ? `${meaning.change.charAt(0).toUpperCase()}${meaning.change.slice(1)} may have been applied: ${answerWords(list)}.`
+    : `${action}: ${message ?? `${answerText(list)}.`}`;
+  return { ...why, message: text, ...(errorId ? { errorId } : {}), ...calls };
 }
 
 /**
@@ -414,6 +435,7 @@ export function failureFromErrors(
 export function failureFromError(err: unknown, action: string, meaning: FailureMeaning = {}): ToolFailure {
   if (err instanceof ToolFailureError) return err.failure;
   if (err instanceof BuildNotQueuedError) return noRowCreated(action, DESCRIBE_SCHEMA);
+  if (err instanceof NoAnswerError) return failureFromErrors([unansweredError(err)], action, meaning);
   const errors = (err as { errors?: unknown } | null)?.errors;
   if (Array.isArray(errors) && errors.length > 0) return failureFromErrors(errors as GraphQLError[], action, meaning);
   const detail = thrownText(err);
@@ -422,7 +444,7 @@ export function failureFromError(err: unknown, action: string, meaning: FailureM
       code: 'failed',
       message: `${action}: ${detail}`,
       hint:
-        'The backend queued the build, so check the tables that exist before you call again: another call queues the same tables a second time. ' +
+        'The backend queued the build, so check the tables that exist before you try again: another try queues the same tables a second time. ' +
         'If the message gives no reason, give the construction id to the backend operator.',
       calls: [DESCRIBE_SCHEMA],
     };

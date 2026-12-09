@@ -3,8 +3,8 @@
 // UNDER the account (account-owned + enumerable): the database's owner_id is the
 // account's own userId, and the account's API key (falling back to its session
 // token) is the bearer that authenticates the provision mutation. A
-// signed-in session with no usable bearer (keychain locked) is an
-// explicit error, never a silent throwaway owner.
+// signed-in session with no usable bearer (keychain locked) gives null, which the
+// caller refuses, never a silent throwaway owner.
 // Side-effect-free so the branch is unit-testable without runtime/network.
 
 export type AccountCredential = {
@@ -13,22 +13,9 @@ export type AccountCredential = {
   apiKey?: string;
 };
 
-export type ProvisionCredential =
-  | { mode: 'account'; ownerId: string; bearer: string }
-  | { mode: 'error'; reason: string };
+export type ProvisionCredential = { ownerId: string; bearer: string };
 
-export function selectProvisionCredential(
-  account: AccountCredential | null | undefined,
-  signInHint?: string,
-): ProvisionCredential {
+export function selectProvisionCredential(account: AccountCredential | null | undefined): ProvisionCredential | null {
   const bearer = account?.apiKey ?? account?.accessToken;
-  if (account?.userId && bearer) {
-    return { mode: 'account', ownerId: account.userId, bearer };
-  }
-  return {
-    mode: 'error',
-    reason: `No usable account credential. ${
-      signInHint ?? 'Sign in (or unlock your session) before provisioning a database.'
-    }`,
-  };
+  return account?.userId && bearer ? { ownerId: account.userId, bearer } : null;
 }

@@ -1,7 +1,7 @@
 import type { ToolFailure } from '@agentic-kit/harness';
 import { api } from '@constructive-io/sdk';
 
-import { failureText } from './failure';
+import { failureText, signedOutFailure } from './failure';
 import { answerText, classifyBackendErrors, type GraphQLError, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
 import { getHost, noBackendReason, readAccount, readBackendConfig, replaceCall, reprovisionAdvice } from './host';
 
@@ -228,7 +228,7 @@ export async function probeBoundDatabase(databaseId: string): Promise<DatabasePr
       status: 'unreachable',
       databaseId,
       cause: 'auth',
-      detail: `No usable account credential. ${host.signInHint ?? 'Sign in to the app, then retry.'}`,
+      detail: failureText(signedOutFailure(host.signInHint)),
     };
   }
   const endpoint = backendRead.value?.apiEndpoint;

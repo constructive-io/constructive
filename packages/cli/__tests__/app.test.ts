@@ -1,4 +1,4 @@
-import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -9,8 +9,13 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
+import { storeSignedIn } from '../test-utils/sessions';
 
 type Seen = { host: string; bearer?: string; query: string };
+
+const NOTES = [{ id: 'n1', body: 'Buy milk', done: false }, { id: 'n2', body: 'Call back', done: true }];
+// How many notes the app API counts, when it counts more than NOTES holds.
+let noteCount: number | undefined;
 
 let stash: string;
 let project: string;
@@ -26,6 +31,7 @@ beforeEach(async () => {
   process.env.CONSTRUCTIVE_STASH_DIR = stash;
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
+  noteCount = undefined;
   // Each plane is a host of its own, as the backend serves them: the app of the database "shop" is auth-shop and api-shop.
   server = http.createServer((req, res) => {
     let body = '';
@@ -35,10 +41,49 @@ beforeEach(async () => {
       const host = String(req.headers.host).split(':')[0];
       seen.push({ host, bearer: req.headers.authorization?.replace(/^Bearer /, ''), query });
       res.setHeader('content-type', 'application/json');
+      // The liveness probe of the app endpoint, which every bound app answers.
+      if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return res.end(JSON.stringify({ data: { __typename: 'Query' } }));
+      // Both planes have currentUser, and refuse a field User does not have as the backend does.
+      if (/\bidd\b/.test(query)) return res.end(JSON.stringify({ errors: [{ message: 'Cannot query field "idd" on type "User". Did you mean "id"?', locations: [{ line: 1, column: 17 }] }] }));
+      // The platform rejects the stored key of the person.
+      if (query.includes('currentUser')) return res.end(JSON.stringify({ data: { currentUser: null } }));
       if (host === 'auth-shop.localhost' && query.includes('signOut')) return res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
       if (host === 'auth-shop.localhost') {
         const ok = variables?.input?.password === 'app-pw';
         return res.end(JSON.stringify({ data: { signIn: { result: ok ? { userId: 'buyer-1', accessToken: 'app-token', accessTokenExpiresAt: '2030-01-01T00:00:00Z', mfaRequired: false } : null } } }));
+      }
+      // The api plane has none of the app's tables, and refuses a document that names one as the backend does.
+      const unknown = /\b(notes|createNote|bogus)\b/.exec(query)?.[1];
+      const root = unknown === 'createNote' ? 'Mutation' : 'Query';
+      if (host === 'api.localhost' && unknown) return res.end(JSON.stringify({ errors: [{ message: `Cannot query field "${unknown}" on type "${root}".`, locations: [{ line: 1, column: 3 }] }] }));
+      if (host === 'api-shop.localhost' && query.includes('__schema')) {
+        return res.end(JSON.stringify({ data: { __schema: { queryType: { fields: [{ name: 'notes' }, { name: 'currentUser' }] }, mutationType: { fields: [{ name: 'createNote' }] } } } }));
+      }
+      if (host === 'api-shop.localhost' && query.includes('_meta')) {
+        const field = (name: string, extra = {}) => ({ name, columnName: name, type: { gqlType: name === 'id' ? 'UUID' : 'String', isArray: false }, ...extra });
+        const notes = {
+          name: 'Note',
+          tableName: 'notes',
+          query: { all: 'notes', one: 'note', create: 'createNote', update: 'updateNote', delete: 'deleteNote' },
+          inflection: { tableType: 'Note' },
+          fields: [field('id', { isPrimaryKey: true }), field('body'), field('done', { type: { gqlType: 'Boolean', isArray: false } })]
+        };
+        return res.end(JSON.stringify({ data: { _meta: { tables: [notes] } } }));
+      }
+      // The rows of notes the app user sees, as the app API reads a connection.
+      if (host === 'api-shop.localhost' && /\bnotes\(/.test(query)) {
+        const body = variables?.where?.body?.equalTo;
+        const found = NOTES.filter((note) => body === undefined || note.body === body);
+        return res.end(JSON.stringify({ data: { notes: { totalCount: noteCount ?? found.length, nodes: found.slice(0, variables?.first) } } }));
+      }
+      if (host === 'api.localhost' && query.includes('ProbeDatabase')) {
+        return res.end(JSON.stringify({ data: { databases: { nodes: [{ id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: 'u1', hash: 'h', suspendedAt: null, suspendedReason: null }] } } }));
+      }
+      if (host === 'api.localhost' && query.includes('schemas')) return res.end(JSON.stringify({ data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }] } } }));
+      // The row rules of notes refuse this user, with the answer the backend gives.
+      const refused = /\b(createNote|note)\(/.exec(query)?.[1];
+      if (host === 'api-shop.localhost' && refused) {
+        return res.end(JSON.stringify({ data: { [refused]: null }, errors: [{ message: 'You do not have permission to do that.', path: [refused], extensions: { code: 'FORBIDDEN', class: 'public', httpStatus: 200 } }] }));
       }
       res.end(JSON.stringify({ data: { tasks: { nodes: [] } } }));
     });
@@ -85,7 +130,7 @@ const addContext = async () => {
 };
 
 describe('the app of this directory', () => {
-  it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user, until app logout", async () => {
+  it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user; after app logout a document goes with no sign-in, and one the app refuses answers as records list does", async () => {
     await addContext();
 
     const login = await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
@@ -93,6 +138,7 @@ describe('the app of this directory', () => {
     expect(login.json.data).toMatchObject({ database: { name: 'shop' }, account: { userId: 'buyer-1', email: 'buyer@example.com' } });
     expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', bearer: undefined });
     expect(login.out).not.toContain('app-token');
+    expect(login.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3))).toEqual([['records', 'add'], ['records', 'list']]);
 
     const read = await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
     expect(read.code).toBe(0);
@@ -101,8 +147,31 @@ describe('the app of this directory', () => {
     expect((await run(['app', 'logout'])).json.data).toMatchObject({ signedOut: true });
     expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', bearer: 'app-token' });
     const signedOut = await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
+    expect(signedOut.code).toBe(0);
     expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost', bearer: undefined });
     expect(signedOut.json.meta.warnings).toEqual([expect.stringMatching(/No one is signed in to the app shop/)]);
+
+    storeSignedIn(openStore(stash));
+    const refused = await run(['api', 'query', '{ note(id: "n1") { id } }', '--plane', 'app']);
+    const records = await run(['records', 'list', 'notes']);
+    expect(refused.code).toBe(4);
+    expect(refused.json.error).toMatchObject({ code: 'app-signed-out', hint: records.json.error.hint, userActionRequired: true });
+    expect(refused.json.meta.next).toEqual(records.json.meta.next);
+    expect(JSON.stringify(refused.json)).not.toMatch(/the user signed in to the app/);
+  });
+
+  it('names in status the app user signed in to the app of this directory, with the app logout step, until app logout', async () => {
+    await addContext();
+    await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+    const signedIn = await run(['status']);
+    expect(signedIn.json.data.app).toEqual({ database: { id: expect.any(String), name: 'shop' }, user: { userId: 'buyer-1', email: 'buyer@example.com', expiresAt: '2030-01-01T00:00:00Z' } });
+    expect(signedIn.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).join(' '))).toContain('app logout');
+    expect((await run(['status', '--format', 'text'])).out).toMatch(/^app user +buyer@example\.com, on the app of shop until 2030-01-01$/m);
+
+    await run(['app', 'logout']);
+    const signedOut = await run(['status']);
+    expect(signedOut.json.data.app).toMatchObject({ database: { name: 'shop' }, user: null });
+    expect(signedOut.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).join(' '))).not.toContain('app logout');
   });
 
   it('names the app user a change on the app plane is sent as once, in its plan', async () => {
@@ -111,6 +180,19 @@ describe('the app of this directory', () => {
     const { code, out } = await run(['api', 'mutate', 'mutation { deleteTask(input: { id: "t1" }) { clientMutationId } }', '--plane', 'app', '--dry-run', '--format', 'text']);
     expect(code).toBe(0);
     expect(out).toMatch(/^ {2}Database shop \(d0000000\) at http:\/\/api-shop\.localhost:\d+\/graphql, as buyer@example\.com$/m);
+  });
+
+  it('plans a change on the app plane, which sends the app sign-in, even when the platform rejects the stored key', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash), 'dev');
+    await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+    const mutation = 'mutation { deleteTask(input: { id: "t1" }) { clientMutationId } }';
+    const app = await run(['api', 'mutate', mutation, '--plane', 'app', '--dry-run']);
+    expect(app.json.error?.code).toBeUndefined();
+    expect(app.code).toBe(0);
+    const platform = await run(['api', 'mutate', mutation, '--dry-run']);
+    expect(platform.code).toBe(4);
+    expect(platform.json.error.code).toBe('signed-out');
   });
 
   it('keeps nothing when the app refuses the password, and names no app for a directory with no binding', async () => {
@@ -124,5 +206,86 @@ describe('the app of this directory', () => {
     const unbound = await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
     expect(unbound.json.error.code).toBe('not-bound');
     expect(unbound.json.meta.next.map((step: { argv: string[] }) => step.argv[1])).toEqual(['db', 'db']);
+  });
+});
+
+describe('a document for the app of this directory, sent to the api plane', () => {
+  it.each([
+    [['api', 'query', '{ notes { nodes { id } } }']],
+    [['api', 'mutate', 'mutation { createNote(input: { note: { body: "x" } }) { clientMutationId } }', '--yes']]
+  ])('%j says its root field is on the app, and the first step sends it there, as a new plan for a change', async (argv) => {
+    await addContext();
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('Cannot query field'), hint: expect.stringMatching(/app.*--plane app/) });
+    const words = json.meta.next[0].argv.slice(1).filter((word: string) => word !== '--json');
+    expect(words).toEqual([...argv.filter((word) => word !== '--yes'), '--plane', 'app']);
+
+    await run(words);
+    expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost' });
+  });
+
+  it.each([
+    ['the app has no such root field either', '{ bogus }'],
+    ['the api plane has the root field and refuses a field inside it, as the app would', '{ currentUser { idd } }']
+  ])('keeps the error as the api plane gave it when %s', async (_case, document) => {
+    await addContext();
+    const { json } = await run(['api', 'query', document]);
+    expect(json.error.message).toContain('Cannot query field');
+    expect(json.error.hint).not.toContain('--plane app');
+    expect(JSON.stringify(json.meta?.next ?? [])).not.toContain('--plane');
+  });
+});
+
+describe('a document the row rules of the app refuse', () => {
+  it.each([
+    [['api', 'mutate', 'mutation { createNote(input: { note: { body: "x" } }) { clientMutationId } }', '--plane', 'app', '--yes']],
+    [['api', 'query', '{ note(id: "n1") { id } }', '--plane', 'app']]
+  ])('%j: the step reads the rules of the table that refused it, not the platform account', async (argv) => {
+    await addContext();
+    await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+    const { json } = await run(argv);
+    expect(json.error.code).toBe('permission-denied');
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['access', 'explain', 'notes']]);
+  });
+});
+
+describe('records list', () => {
+  const list = async (argv: string[]) => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+    return run(['records', 'list', 'notes', ...argv]);
+  };
+
+  it('gives the rows the app user reads as its data, in text a header of the column names over one tab-separated line per row, and --fields picks columns of each row', async () => {
+    const { code, json } = await list([]);
+    expect(code).toBe(0);
+    expect(json.data).toEqual(NOTES);
+    expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost', bearer: 'app-token' });
+
+    expect((await run(['records', 'list', 'notes', '--format', 'text'])).out).toBe('id\tbody\tdone\nn1\tBuy milk\tfalse\nn2\tCall back\ttrue\n');
+    expect((await run(['records', 'list', 'notes', '--fields', 'body', '--format', 'text'])).out).toBe('body\nBuy milk\nCall back\n');
+  });
+
+  it('warns when the limit left rows out, with the step that reads them all', async () => {
+    const { json } = await list(['--limit', '1']);
+    expect(json.data).toEqual([NOTES[0]]);
+    expect(json.meta.warnings).toEqual([expect.stringMatching(/^Showing 1 of 2 rows of notes\./)]);
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['records', 'list', 'notes', '--limit', '2']]);
+  });
+
+  it('names only --where when more rows match than one read gives, and no step that reads them all', async () => {
+    noteCount = 600;
+    const { json } = await list(['--limit', '2']);
+    expect(json.meta.warnings).toEqual(['Showing 2 of 600 rows of notes. Narrow the read with --where: one read gives at most 500 rows.']);
+    expect(json.meta.next ?? []).toEqual([]);
+  });
+
+  it('writes nothing to a pipe when no row matches, and says so on stderr', async () => {
+    const { code, out, err } = await list(['--where', '{"body":"Nothing"}', '--format', 'text']);
+    expect(code).toBe(0);
+    expect(out).toBe('');
+    expect(err).toMatch(/No row of notes that the user signed in to the app can see matches\./);
   });
 });

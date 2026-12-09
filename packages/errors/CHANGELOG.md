@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.27.5...@constructive-io/errors@0.28.0) (2026-12-05)
+
+### Features
+
+- **errors:** register the flow graph error codes and audit pgpm-modules ([#2146](https://github.com/constructive-io/constructive/issues/2146)) ([9890b15](https://github.com/constructive-io/constructive/commit/9890b156fe3a9f52e967810ed5c61fb36dea3dae))
+
+## [0.27.5](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.27.4...@constructive-io/errors@0.27.5) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/errors
+
 ## [0.27.4](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.27.3...@constructive-io/errors@0.27.4) (2026-12-04)
 
 ### Bug Fixes

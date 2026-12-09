@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.37.8](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.37.7...@constructive-io/graphql-types@3.37.8) (2026-12-05)
+
+**Note:** Version bump only for package @constructive-io/graphql-types
+
+## [3.37.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.37.6...@constructive-io/graphql-types@3.37.7) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/graphql-types
+
+## [3.37.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.37.5...@constructive-io/graphql-types@3.37.6) (2026-12-04)
+
+### Bug Fixes
+
+- **captcha:** verify Turnstile tokens and gate the calls that send ([#2117](https://github.com/constructive-io/constructive/issues/2117)) ([a55f549](https://github.com/constructive-io/constructive/commit/a55f5492466913b2672ece0e7d7108088474685a))
+
+## [3.37.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.37.4...@constructive-io/graphql-types@3.37.5) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-env:** re-check the credentials of open WebSockets ([#2138](https://github.com/constructive-io/constructive/issues/2138)) ([ce48a0b](https://github.com/constructive-io/constructive/commit/ce48a0b33722055c3bacc0ef81b8eaa6f7c104e1))
+
 ## [3.37.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.37.3...@constructive-io/graphql-types@3.37.4) (2026-12-04)
 
 ### Bug Fixes

@@ -2619,13 +2619,13 @@ export type ApiSelect = {
   apiSchemas?: {
     select: ApiSchemaSelect;
     first?: number;
-    filter?: ApiSchemaFilter;
+    where?: ApiSchemaFilter;
     orderBy?: ApiSchemaOrderBy[];
   };
   corsSettings?: {
     select: CorsSettingSelect;
     first?: number;
-    filter?: CorsSettingFilter;
+    where?: CorsSettingFilter;
     orderBy?: CorsSettingOrderBy[];
   };
 };
@@ -2757,205 +2757,205 @@ export type DatabaseSelect = {
   checkConstraints?: {
     select: CheckConstraintSelect;
     first?: number;
-    filter?: CheckConstraintFilter;
+    where?: CheckConstraintFilter;
     orderBy?: CheckConstraintOrderBy[];
   };
   compositeTypes?: {
     select: CompositeTypeSelect;
     first?: number;
-    filter?: CompositeTypeFilter;
+    where?: CompositeTypeFilter;
     orderBy?: CompositeTypeOrderBy[];
   };
   databaseTransfers?: {
     select: DatabaseTransferSelect;
     first?: number;
-    filter?: DatabaseTransferFilter;
+    where?: DatabaseTransferFilter;
     orderBy?: DatabaseTransferOrderBy[];
   };
   defaultPrivileges?: {
     select: DefaultPrivilegeSelect;
     first?: number;
-    filter?: DefaultPrivilegeFilter;
+    where?: DefaultPrivilegeFilter;
     orderBy?: DefaultPrivilegeOrderBy[];
   };
   derives?: {
     select: DeriveSelect;
     first?: number;
-    filter?: DeriveFilter;
+    where?: DeriveFilter;
     orderBy?: DeriveOrderBy[];
   };
   domainTypes?: {
     select: DomainTypeSelect;
     first?: number;
-    filter?: DomainTypeFilter;
+    where?: DomainTypeFilter;
     orderBy?: DomainTypeOrderBy[];
   };
   embeddingChunks?: {
     select: EmbeddingChunkSelect;
     first?: number;
-    filter?: EmbeddingChunkFilter;
+    where?: EmbeddingChunkFilter;
     orderBy?: EmbeddingChunkOrderBy[];
   };
   enums?: {
     select: EnumSelect;
     first?: number;
-    filter?: EnumFilter;
+    where?: EnumFilter;
     orderBy?: EnumOrderBy[];
   };
   exclusionConstraints?: {
     select: ExclusionConstraintSelect;
     first?: number;
-    filter?: ExclusionConstraintFilter;
+    where?: ExclusionConstraintFilter;
     orderBy?: ExclusionConstraintOrderBy[];
   };
   fieldBehaviors?: {
     select: FieldBehaviorSelect;
     first?: number;
-    filter?: FieldBehaviorFilter;
+    where?: FieldBehaviorFilter;
     orderBy?: FieldBehaviorOrderBy[];
   };
   fields?: {
     select: FieldSelect;
     first?: number;
-    filter?: FieldFilter;
+    where?: FieldFilter;
     orderBy?: FieldOrderBy[];
   };
   foreignKeyConstraintBehaviors?: {
     select: ForeignKeyConstraintBehaviorSelect;
     first?: number;
-    filter?: ForeignKeyConstraintBehaviorFilter;
+    where?: ForeignKeyConstraintBehaviorFilter;
     orderBy?: ForeignKeyConstraintBehaviorOrderBy[];
   };
   foreignKeyConstraints?: {
     select: ForeignKeyConstraintSelect;
     first?: number;
-    filter?: ForeignKeyConstraintFilter;
+    where?: ForeignKeyConstraintFilter;
     orderBy?: ForeignKeyConstraintOrderBy[];
   };
   fullTextSearches?: {
     select: FullTextSearchSelect;
     first?: number;
-    filter?: FullTextSearchFilter;
+    where?: FullTextSearchFilter;
     orderBy?: FullTextSearchOrderBy[];
   };
   functions?: {
     select: FunctionSelect;
     first?: number;
-    filter?: FunctionFilter;
+    where?: FunctionFilter;
     orderBy?: FunctionOrderBy[];
   };
   indices?: {
     select: IndexSelect;
     first?: number;
-    filter?: IndexFilter;
+    where?: IndexFilter;
     orderBy?: IndexOrderBy[];
   };
   partitions?: {
     select: PartitionSelect;
     first?: number;
-    filter?: PartitionFilter;
+    where?: PartitionFilter;
     orderBy?: PartitionOrderBy[];
   };
   policies?: {
     select: PolicySelect;
     first?: number;
-    filter?: PolicyFilter;
+    where?: PolicyFilter;
     orderBy?: PolicyOrderBy[];
   };
   primaryKeyConstraints?: {
     select: PrimaryKeyConstraintSelect;
     first?: number;
-    filter?: PrimaryKeyConstraintFilter;
+    where?: PrimaryKeyConstraintFilter;
     orderBy?: PrimaryKeyConstraintOrderBy[];
   };
   schemaGrants?: {
     select: SchemaGrantSelect;
     first?: number;
-    filter?: SchemaGrantFilter;
+    where?: SchemaGrantFilter;
     orderBy?: SchemaGrantOrderBy[];
   };
   schemas?: {
     select: SchemaSelect;
     first?: number;
-    filter?: SchemaFilter;
+    where?: SchemaFilter;
     orderBy?: SchemaOrderBy[];
   };
   spatialRelations?: {
     select: SpatialRelationSelect;
     first?: number;
-    filter?: SpatialRelationFilter;
+    where?: SpatialRelationFilter;
     orderBy?: SpatialRelationOrderBy[];
   };
   tableBehaviors?: {
     select: TableBehaviorSelect;
     first?: number;
-    filter?: TableBehaviorFilter;
+    where?: TableBehaviorFilter;
     orderBy?: TableBehaviorOrderBy[];
   };
   tableGrants?: {
     select: TableGrantSelect;
     first?: number;
-    filter?: TableGrantFilter;
+    where?: TableGrantFilter;
     orderBy?: TableGrantOrderBy[];
   };
   tables?: {
     select: TableSelect;
     first?: number;
-    filter?: TableFilter;
+    where?: TableFilter;
     orderBy?: TableOrderBy[];
   };
   triggerFunctions?: {
     select: TriggerFunctionSelect;
     first?: number;
-    filter?: TriggerFunctionFilter;
+    where?: TriggerFunctionFilter;
     orderBy?: TriggerFunctionOrderBy[];
   };
   triggers?: {
     select: TriggerSelect;
     first?: number;
-    filter?: TriggerFilter;
+    where?: TriggerFilter;
     orderBy?: TriggerOrderBy[];
   };
   uniqueConstraintBehaviors?: {
     select: UniqueConstraintBehaviorSelect;
     first?: number;
-    filter?: UniqueConstraintBehaviorFilter;
+    where?: UniqueConstraintBehaviorFilter;
     orderBy?: UniqueConstraintBehaviorOrderBy[];
   };
   uniqueConstraints?: {
     select: UniqueConstraintSelect;
     first?: number;
-    filter?: UniqueConstraintFilter;
+    where?: UniqueConstraintFilter;
     orderBy?: UniqueConstraintOrderBy[];
   };
   viewBehaviors?: {
     select: ViewBehaviorSelect;
     first?: number;
-    filter?: ViewBehaviorFilter;
+    where?: ViewBehaviorFilter;
     orderBy?: ViewBehaviorOrderBy[];
   };
   viewGrants?: {
     select: ViewGrantSelect;
     first?: number;
-    filter?: ViewGrantFilter;
+    where?: ViewGrantFilter;
     orderBy?: ViewGrantOrderBy[];
   };
   viewRules?: {
     select: ViewRuleSelect;
     first?: number;
-    filter?: ViewRuleFilter;
+    where?: ViewRuleFilter;
     orderBy?: ViewRuleOrderBy[];
   };
   viewTables?: {
     select: ViewTableSelect;
     first?: number;
-    filter?: ViewTableFilter;
+    where?: ViewTableFilter;
     orderBy?: ViewTableOrderBy[];
   };
   views?: {
     select: ViewSelect;
     first?: number;
-    filter?: ViewFilter;
+    where?: ViewFilter;
     orderBy?: ViewOrderBy[];
   };
 };
@@ -3070,19 +3070,19 @@ export type DomainSelect = {
   domainEvents?: {
     select: DomainEventSelect;
     first?: number;
-    filter?: DomainEventFilter;
+    where?: DomainEventFilter;
     orderBy?: DomainEventOrderBy[];
   };
   domainVerifications?: {
     select: DomainVerificationSelect;
     first?: number;
-    filter?: DomainVerificationFilter;
+    where?: DomainVerificationFilter;
     orderBy?: DomainVerificationOrderBy[];
   };
   routes?: {
     select: RouteSelect;
     first?: number;
-    filter?: RouteFilter;
+    where?: RouteFilter;
     orderBy?: RouteOrderBy[];
   };
 };
@@ -3173,7 +3173,7 @@ export type EmailIdentitySelect = {
   emailSiteIdentities?: {
     select: EmailSiteIdentitySelect;
     first?: number;
-    filter?: EmailSiteIdentityFilter;
+    where?: EmailSiteIdentityFilter;
     orderBy?: EmailSiteIdentityOrderBy[];
   };
 };
@@ -3196,7 +3196,7 @@ export type EmailProviderAccountSelect = {
   emailIdentitiesByProviderAccountId?: {
     select: EmailIdentitySelect;
     first?: number;
-    filter?: EmailIdentityFilter;
+    where?: EmailIdentityFilter;
     orderBy?: EmailIdentityOrderBy[];
   };
 };
@@ -3345,43 +3345,43 @@ export type FieldSelect = {
   embeddingChunksByEmbeddingFieldId?: {
     select: EmbeddingChunkSelect;
     first?: number;
-    filter?: EmbeddingChunkFilter;
+    where?: EmbeddingChunkFilter;
     orderBy?: EmbeddingChunkOrderBy[];
   };
   embeddingChunksByParentFkFieldId?: {
     select: EmbeddingChunkSelect;
     first?: number;
-    filter?: EmbeddingChunkFilter;
+    where?: EmbeddingChunkFilter;
     orderBy?: EmbeddingChunkOrderBy[];
   };
   fieldBehaviors?: {
     select: FieldBehaviorSelect;
     first?: number;
-    filter?: FieldBehaviorFilter;
+    where?: FieldBehaviorFilter;
     orderBy?: FieldBehaviorOrderBy[];
   };
   partitionsByPartitionKeyId?: {
     select: PartitionSelect;
     first?: number;
-    filter?: PartitionFilter;
+    where?: PartitionFilter;
     orderBy?: PartitionOrderBy[];
   };
   spatialRelations?: {
     select: SpatialRelationSelect;
     first?: number;
-    filter?: SpatialRelationFilter;
+    where?: SpatialRelationFilter;
     orderBy?: SpatialRelationOrderBy[];
   };
   spatialRelationsByRefFieldId?: {
     select: SpatialRelationSelect;
     first?: number;
-    filter?: SpatialRelationFilter;
+    where?: SpatialRelationFilter;
     orderBy?: SpatialRelationOrderBy[];
   };
   webauthnSettingsByUserFieldId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
 };
@@ -3434,7 +3434,7 @@ export type ForeignKeyConstraintSelect = {
   foreignKeyConstraintBehaviors?: {
     select: ForeignKeyConstraintBehaviorSelect;
     first?: number;
-    filter?: ForeignKeyConstraintBehaviorFilter;
+    where?: ForeignKeyConstraintBehaviorFilter;
     orderBy?: ForeignKeyConstraintBehaviorOrderBy[];
   };
 };
@@ -3483,67 +3483,67 @@ export type FunctionSelect = {
   pubkeySettingsBySignInRecordFailureFunctionId?: {
     select: PubkeySettingSelect;
     first?: number;
-    filter?: PubkeySettingFilter;
+    where?: PubkeySettingFilter;
     orderBy?: PubkeySettingOrderBy[];
   };
   pubkeySettingsBySignInRequestChallengeFunctionId?: {
     select: PubkeySettingSelect;
     first?: number;
-    filter?: PubkeySettingFilter;
+    where?: PubkeySettingFilter;
     orderBy?: PubkeySettingOrderBy[];
   };
   pubkeySettingsBySignInWithChallengeFunctionId?: {
     select: PubkeySettingSelect;
     first?: number;
-    filter?: PubkeySettingFilter;
+    where?: PubkeySettingFilter;
     orderBy?: PubkeySettingOrderBy[];
   };
   pubkeySettingsBySignUpWithKeyFunctionId?: {
     select: PubkeySettingSelect;
     first?: number;
-    filter?: PubkeySettingFilter;
+    where?: PubkeySettingFilter;
     orderBy?: PubkeySettingOrderBy[];
   };
   rlsSettingsByAuthenticateFunctionId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   rlsSettingsByAuthenticateStrictFunctionId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   rlsSettingsByCurrentIpAddressFunctionId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   rlsSettingsByCurrentRoleFunctionId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   rlsSettingsByCurrentRoleIdFunctionId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   rlsSettingsByCurrentUserAgentFunctionId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   triggers?: {
     select: TriggerSelect;
     first?: number;
-    filter?: TriggerFilter;
+    where?: TriggerFilter;
     orderBy?: TriggerOrderBy[];
   };
 };
@@ -3614,13 +3614,13 @@ export type ManagedDomainSelect = {
   domainEvents?: {
     select: DomainEventSelect;
     first?: number;
-    filter?: DomainEventFilter;
+    where?: DomainEventFilter;
     orderBy?: DomainEventOrderBy[];
   };
   domainVerifications?: {
     select: DomainVerificationSelect;
     first?: number;
-    filter?: DomainVerificationFilter;
+    where?: DomainVerificationFilter;
     orderBy?: DomainVerificationOrderBy[];
   };
 };
@@ -3691,7 +3691,7 @@ export type PlatformApiSelect = {
   platformApiSchemasByApiId?: {
     select: PlatformApiSchemaSelect;
     first?: number;
-    filter?: PlatformApiSchemaFilter;
+    where?: PlatformApiSchemaFilter;
     orderBy?: PlatformApiSchemaOrderBy[];
   };
 };
@@ -3771,13 +3771,13 @@ export type PlatformDomainSelect = {
   platformDomainEventsByDomainId?: {
     select: PlatformDomainEventSelect;
     first?: number;
-    filter?: PlatformDomainEventFilter;
+    where?: PlatformDomainEventFilter;
     orderBy?: PlatformDomainEventOrderBy[];
   };
   platformDomainVerificationsByDomainId?: {
     select: PlatformDomainVerificationSelect;
     first?: number;
-    filter?: PlatformDomainVerificationFilter;
+    where?: PlatformDomainVerificationFilter;
     orderBy?: PlatformDomainVerificationOrderBy[];
   };
 };
@@ -3844,7 +3844,7 @@ export type PlatformEmailIdentitySelect = {
   platformEmailSiteIdentitiesByEmailIdentityId?: {
     select: PlatformEmailSiteIdentitySelect;
     first?: number;
-    filter?: PlatformEmailSiteIdentityFilter;
+    where?: PlatformEmailSiteIdentityFilter;
     orderBy?: PlatformEmailSiteIdentityOrderBy[];
   };
 };
@@ -3866,7 +3866,7 @@ export type PlatformEmailProviderAccountSelect = {
   platformEmailIdentitiesByProviderAccountId?: {
     select: PlatformEmailIdentitySelect;
     first?: number;
-    filter?: PlatformEmailIdentityFilter;
+    where?: PlatformEmailIdentityFilter;
     orderBy?: PlatformEmailIdentityOrderBy[];
   };
 };
@@ -3906,13 +3906,13 @@ export type PlatformManagedDomainSelect = {
   platformDomainEventsByManagedDomainId?: {
     select: PlatformDomainEventSelect;
     first?: number;
-    filter?: PlatformDomainEventFilter;
+    where?: PlatformDomainEventFilter;
     orderBy?: PlatformDomainEventOrderBy[];
   };
   platformDomainVerificationsByManagedDomainId?: {
     select: PlatformDomainVerificationSelect;
     first?: number;
-    filter?: PlatformDomainVerificationFilter;
+    where?: PlatformDomainVerificationFilter;
     orderBy?: PlatformDomainVerificationOrderBy[];
   };
 };
@@ -3982,37 +3982,37 @@ export type PlatformSiteSelect = {
   platformPagesBySiteId?: {
     select: PlatformPageSelect;
     first?: number;
-    filter?: PlatformPageFilter;
+    where?: PlatformPageFilter;
     orderBy?: PlatformPageOrderBy[];
   };
   platformSiteAppLinksBySiteId?: {
     select: PlatformSiteAppLinkSelect;
     first?: number;
-    filter?: PlatformSiteAppLinkFilter;
+    where?: PlatformSiteAppLinkFilter;
     orderBy?: PlatformSiteAppLinkOrderBy[];
   };
   platformSiteDeepLinksBySiteId?: {
     select: PlatformSiteDeepLinkSelect;
     first?: number;
-    filter?: PlatformSiteDeepLinkFilter;
+    where?: PlatformSiteDeepLinkFilter;
     orderBy?: PlatformSiteDeepLinkOrderBy[];
   };
   platformSiteErrorPagesBySiteId?: {
     select: PlatformSiteErrorPageSelect;
     first?: number;
-    filter?: PlatformSiteErrorPageFilter;
+    where?: PlatformSiteErrorPageFilter;
     orderBy?: PlatformSiteErrorPageOrderBy[];
   };
   platformSiteModulesBySiteId?: {
     select: PlatformSiteModuleSelect;
     first?: number;
-    filter?: PlatformSiteModuleFilter;
+    where?: PlatformSiteModuleFilter;
     orderBy?: PlatformSiteModuleOrderBy[];
   };
   platformSiteThemesBySiteId?: {
     select: PlatformSiteThemeSelect;
     first?: number;
-    filter?: PlatformSiteThemeFilter;
+    where?: PlatformSiteThemeFilter;
     orderBy?: PlatformSiteThemeOrderBy[];
   };
 };
@@ -4247,7 +4247,7 @@ export type RedirectSelect = {
   routesByTargetRedirectId?: {
     select: RouteSelect;
     first?: number;
-    filter?: RouteFilter;
+    where?: RouteFilter;
     orderBy?: RouteOrderBy[];
   };
 };
@@ -4345,103 +4345,103 @@ export type SchemaSelect = {
   apiSchemas?: {
     select: ApiSchemaSelect;
     first?: number;
-    filter?: ApiSchemaFilter;
+    where?: ApiSchemaFilter;
     orderBy?: ApiSchemaOrderBy[];
   };
   compositeTypes?: {
     select: CompositeTypeSelect;
     first?: number;
-    filter?: CompositeTypeFilter;
+    where?: CompositeTypeFilter;
     orderBy?: CompositeTypeOrderBy[];
   };
   defaultPrivileges?: {
     select: DefaultPrivilegeSelect;
     first?: number;
-    filter?: DefaultPrivilegeFilter;
+    where?: DefaultPrivilegeFilter;
     orderBy?: DefaultPrivilegeOrderBy[];
   };
   domainTypes?: {
     select: DomainTypeSelect;
     first?: number;
-    filter?: DomainTypeFilter;
+    where?: DomainTypeFilter;
     orderBy?: DomainTypeOrderBy[];
   };
   enums?: {
     select: EnumSelect;
     first?: number;
-    filter?: EnumFilter;
+    where?: EnumFilter;
     orderBy?: EnumOrderBy[];
   };
   functions?: {
     select: FunctionSelect;
     first?: number;
-    filter?: FunctionFilter;
+    where?: FunctionFilter;
     orderBy?: FunctionOrderBy[];
   };
   platformApiSchemas?: {
     select: PlatformApiSchemaSelect;
     first?: number;
-    filter?: PlatformApiSchemaFilter;
+    where?: PlatformApiSchemaFilter;
     orderBy?: PlatformApiSchemaOrderBy[];
   };
   pubkeySettings?: {
     select: PubkeySettingSelect;
     first?: number;
-    filter?: PubkeySettingFilter;
+    where?: PubkeySettingFilter;
     orderBy?: PubkeySettingOrderBy[];
   };
   rlsSettingsByAuthenticateSchemaId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   rlsSettingsByRoleSchemaId?: {
     select: RlsSettingSelect;
     first?: number;
-    filter?: RlsSettingFilter;
+    where?: RlsSettingFilter;
     orderBy?: RlsSettingOrderBy[];
   };
   schemaGrants?: {
     select: SchemaGrantSelect;
     first?: number;
-    filter?: SchemaGrantFilter;
+    where?: SchemaGrantFilter;
     orderBy?: SchemaGrantOrderBy[];
   };
   tables?: {
     select: TableSelect;
     first?: number;
-    filter?: TableFilter;
+    where?: TableFilter;
     orderBy?: TableOrderBy[];
   };
   views?: {
     select: ViewSelect;
     first?: number;
-    filter?: ViewFilter;
+    where?: ViewFilter;
     orderBy?: ViewOrderBy[];
   };
   webauthnSettings?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
   webauthnSettingsByCredentialsSchemaId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
   webauthnSettingsBySessionSecretsSchemaId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
   webauthnSettingsBySessionsSchemaId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
 };
@@ -4503,43 +4503,43 @@ export type SiteSelect = {
   pages?: {
     select: PageSelect;
     first?: number;
-    filter?: PageFilter;
+    where?: PageFilter;
     orderBy?: PageOrderBy[];
   };
   routesByServingSiteId?: {
     select: RouteSelect;
     first?: number;
-    filter?: RouteFilter;
+    where?: RouteFilter;
     orderBy?: RouteOrderBy[];
   };
   siteAppLinks?: {
     select: SiteAppLinkSelect;
     first?: number;
-    filter?: SiteAppLinkFilter;
+    where?: SiteAppLinkFilter;
     orderBy?: SiteAppLinkOrderBy[];
   };
   siteDeepLinks?: {
     select: SiteDeepLinkSelect;
     first?: number;
-    filter?: SiteDeepLinkFilter;
+    where?: SiteDeepLinkFilter;
     orderBy?: SiteDeepLinkOrderBy[];
   };
   siteErrorPages?: {
     select: SiteErrorPageSelect;
     first?: number;
-    filter?: SiteErrorPageFilter;
+    where?: SiteErrorPageFilter;
     orderBy?: SiteErrorPageOrderBy[];
   };
   siteModules?: {
     select: SiteModuleSelect;
     first?: number;
-    filter?: SiteModuleFilter;
+    where?: SiteModuleFilter;
     orderBy?: SiteModuleOrderBy[];
   };
   siteThemes?: {
     select: SiteThemeSelect;
     first?: number;
-    filter?: SiteThemeFilter;
+    where?: SiteThemeFilter;
     orderBy?: SiteThemeOrderBy[];
   };
 };
@@ -4784,157 +4784,157 @@ export type TableSelect = {
   checkConstraints?: {
     select: CheckConstraintSelect;
     first?: number;
-    filter?: CheckConstraintFilter;
+    where?: CheckConstraintFilter;
     orderBy?: CheckConstraintOrderBy[];
   };
   derives?: {
     select: DeriveSelect;
     first?: number;
-    filter?: DeriveFilter;
+    where?: DeriveFilter;
     orderBy?: DeriveOrderBy[];
   };
   derivesBySourceTableId?: {
     select: DeriveSelect;
     first?: number;
-    filter?: DeriveFilter;
+    where?: DeriveFilter;
     orderBy?: DeriveOrderBy[];
   };
   embeddingChunks?: {
     select: EmbeddingChunkSelect;
     first?: number;
-    filter?: EmbeddingChunkFilter;
+    where?: EmbeddingChunkFilter;
     orderBy?: EmbeddingChunkOrderBy[];
   };
   embeddingChunksByChunksTableId?: {
     select: EmbeddingChunkSelect;
     first?: number;
-    filter?: EmbeddingChunkFilter;
+    where?: EmbeddingChunkFilter;
     orderBy?: EmbeddingChunkOrderBy[];
   };
   exclusionConstraints?: {
     select: ExclusionConstraintSelect;
     first?: number;
-    filter?: ExclusionConstraintFilter;
+    where?: ExclusionConstraintFilter;
     orderBy?: ExclusionConstraintOrderBy[];
   };
   fields?: {
     select: FieldSelect;
     first?: number;
-    filter?: FieldFilter;
+    where?: FieldFilter;
     orderBy?: FieldOrderBy[];
   };
   foreignKeyConstraints?: {
     select: ForeignKeyConstraintSelect;
     first?: number;
-    filter?: ForeignKeyConstraintFilter;
+    where?: ForeignKeyConstraintFilter;
     orderBy?: ForeignKeyConstraintOrderBy[];
   };
   foreignKeyConstraintsByRefTableId?: {
     select: ForeignKeyConstraintSelect;
     first?: number;
-    filter?: ForeignKeyConstraintFilter;
+    where?: ForeignKeyConstraintFilter;
     orderBy?: ForeignKeyConstraintOrderBy[];
   };
   fullTextSearches?: {
     select: FullTextSearchSelect;
     first?: number;
-    filter?: FullTextSearchFilter;
+    where?: FullTextSearchFilter;
     orderBy?: FullTextSearchOrderBy[];
   };
   indices?: {
     select: IndexSelect;
     first?: number;
-    filter?: IndexFilter;
+    where?: IndexFilter;
     orderBy?: IndexOrderBy[];
   };
   policies?: {
     select: PolicySelect;
     first?: number;
-    filter?: PolicyFilter;
+    where?: PolicyFilter;
     orderBy?: PolicyOrderBy[];
   };
   primaryKeyConstraints?: {
     select: PrimaryKeyConstraintSelect;
     first?: number;
-    filter?: PrimaryKeyConstraintFilter;
+    where?: PrimaryKeyConstraintFilter;
     orderBy?: PrimaryKeyConstraintOrderBy[];
   };
   spatialRelations?: {
     select: SpatialRelationSelect;
     first?: number;
-    filter?: SpatialRelationFilter;
+    where?: SpatialRelationFilter;
     orderBy?: SpatialRelationOrderBy[];
   };
   spatialRelationsByRefTableId?: {
     select: SpatialRelationSelect;
     first?: number;
-    filter?: SpatialRelationFilter;
+    where?: SpatialRelationFilter;
     orderBy?: SpatialRelationOrderBy[];
   };
   tableBehaviors?: {
     select: TableBehaviorSelect;
     first?: number;
-    filter?: TableBehaviorFilter;
+    where?: TableBehaviorFilter;
     orderBy?: TableBehaviorOrderBy[];
   };
   tableGrants?: {
     select: TableGrantSelect;
     first?: number;
-    filter?: TableGrantFilter;
+    where?: TableGrantFilter;
     orderBy?: TableGrantOrderBy[];
   };
   tablesByInheritsId?: {
     select: TableSelect;
     first?: number;
-    filter?: TableFilter;
+    where?: TableFilter;
     orderBy?: TableOrderBy[];
   };
   triggers?: {
     select: TriggerSelect;
     first?: number;
-    filter?: TriggerFilter;
+    where?: TriggerFilter;
     orderBy?: TriggerOrderBy[];
   };
   uniqueConstraints?: {
     select: UniqueConstraintSelect;
     first?: number;
-    filter?: UniqueConstraintFilter;
+    where?: UniqueConstraintFilter;
     orderBy?: UniqueConstraintOrderBy[];
   };
   viewTables?: {
     select: ViewTableSelect;
     first?: number;
-    filter?: ViewTableFilter;
+    where?: ViewTableFilter;
     orderBy?: ViewTableOrderBy[];
   };
   views?: {
     select: ViewSelect;
     first?: number;
-    filter?: ViewFilter;
+    where?: ViewFilter;
     orderBy?: ViewOrderBy[];
   };
   webauthnSettingsByCredentialsTableId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
   webauthnSettingsBySessionCredentialsTableId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
   webauthnSettingsBySessionSecretsTableId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
   webauthnSettingsBySessionsTableId?: {
     select: WebauthnSettingSelect;
     first?: number;
-    filter?: WebauthnSettingFilter;
+    where?: WebauthnSettingFilter;
     orderBy?: WebauthnSettingOrderBy[];
   };
 };
@@ -5036,7 +5036,7 @@ export type UniqueConstraintSelect = {
   uniqueConstraintBehaviors?: {
     select: UniqueConstraintBehaviorSelect;
     first?: number;
-    filter?: UniqueConstraintBehaviorFilter;
+    where?: UniqueConstraintBehaviorFilter;
     orderBy?: UniqueConstraintBehaviorOrderBy[];
   };
 };
@@ -5085,25 +5085,25 @@ export type ViewSelect = {
   viewBehaviors?: {
     select: ViewBehaviorSelect;
     first?: number;
-    filter?: ViewBehaviorFilter;
+    where?: ViewBehaviorFilter;
     orderBy?: ViewBehaviorOrderBy[];
   };
   viewGrants?: {
     select: ViewGrantSelect;
     first?: number;
-    filter?: ViewGrantFilter;
+    where?: ViewGrantFilter;
     orderBy?: ViewGrantOrderBy[];
   };
   viewRules?: {
     select: ViewRuleSelect;
     first?: number;
-    filter?: ViewRuleFilter;
+    where?: ViewRuleFilter;
     orderBy?: ViewRuleOrderBy[];
   };
   viewTables?: {
     select: ViewTableSelect;
     first?: number;
-    filter?: ViewTableFilter;
+    where?: ViewTableFilter;
     orderBy?: ViewTableOrderBy[];
   };
 };
@@ -14602,6 +14602,43 @@ export const connectionFieldsMap = {
   Api: {
     apiSchemas: 'ApiSchema',
     corsSettings: 'CorsSetting',
+    apiSetting: {
+      one: 'ApiSetting',
+    },
+  },
+  ApiSchema: {
+    api: {
+      one: 'Api',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  ApiSetting: {
+    api: {
+      one: 'Api',
+    },
+  },
+  CheckConstraint: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  CompositeType: {
+    database: {
+      one: 'Database',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  CorsSetting: {
+    api: {
+      one: 'Api',
+    },
   },
   Database: {
     checkConstraints: 'CheckConstraint',
@@ -14639,16 +14676,119 @@ export const connectionFieldsMap = {
     viewTables: 'ViewTable',
     views: 'View',
   },
+  DatabaseTransfer: {
+    database: {
+      one: 'Database',
+    },
+  },
+  DefaultPrivilege: {
+    database: {
+      one: 'Database',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  Derive: {
+    database: {
+      one: 'Database',
+    },
+    sourceTable: {
+      one: 'Table',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
   Domain: {
     domainEvents: 'DomainEvent',
     domainVerifications: 'DomainVerification',
     routes: 'Route',
   },
+  DomainEvent: {
+    domain: {
+      one: 'Domain',
+    },
+    domainVerification: {
+      one: 'DomainVerification',
+    },
+    managedDomain: {
+      one: 'ManagedDomain',
+    },
+  },
+  DomainType: {
+    database: {
+      one: 'Database',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  DomainVerification: {
+    domain: {
+      one: 'Domain',
+    },
+    managedDomain: {
+      one: 'ManagedDomain',
+    },
+  },
   EmailIdentity: {
     emailSiteIdentities: 'EmailSiteIdentity',
+    providerAccount: {
+      one: 'EmailProviderAccount',
+    },
   },
   EmailProviderAccount: {
     emailIdentitiesByProviderAccountId: 'EmailIdentity',
+  },
+  EmailSiteIdentity: {
+    emailIdentity: {
+      one: 'EmailIdentity',
+    },
+    site: {
+      one: 'Site',
+    },
+  },
+  EmbeddingChunk: {
+    chunksTable: {
+      one: 'Table',
+    },
+    database: {
+      one: 'Database',
+    },
+    embeddingField: {
+      one: 'Field',
+    },
+    parentFkField: {
+      one: 'Field',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  Enum: {
+    database: {
+      one: 'Database',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  ExclusionConstraint: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  FieldBehavior: {
+    database: {
+      one: 'Database',
+    },
+    field: {
+      one: 'Field',
+    },
   },
   Field: {
     embeddingChunksByEmbeddingFieldId: 'EmbeddingChunk',
@@ -14658,9 +14798,40 @@ export const connectionFieldsMap = {
     spatialRelations: 'SpatialRelation',
     spatialRelationsByRefFieldId: 'SpatialRelation',
     webauthnSettingsByUserFieldId: 'WebauthnSetting',
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  ForeignKeyConstraintBehavior: {
+    database: {
+      one: 'Database',
+    },
+    foreignKeyConstraint: {
+      one: 'ForeignKeyConstraint',
+    },
   },
   ForeignKeyConstraint: {
     foreignKeyConstraintBehaviors: 'ForeignKeyConstraintBehavior',
+    database: {
+      one: 'Database',
+    },
+    refTable: {
+      one: 'Table',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  FullTextSearch: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
   },
   Function: {
     pubkeySettingsBySignInRecordFailureFunctionId: 'PubkeySetting',
@@ -14674,27 +14845,121 @@ export const connectionFieldsMap = {
     rlsSettingsByCurrentRoleIdFunctionId: 'RlsSetting',
     rlsSettingsByCurrentUserAgentFunctionId: 'RlsSetting',
     triggers: 'Trigger',
+    database: {
+      one: 'Database',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  Index: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
   },
   ManagedDomain: {
     domainEvents: 'DomainEvent',
     domainVerifications: 'DomainVerification',
   },
+  Page: {
+    site: {
+      one: 'Site',
+    },
+  },
+  Partition: {
+    database: {
+      one: 'Database',
+    },
+    partitionKey: {
+      one: 'Field',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
   PlatformApi: {
     platformApiSchemasByApiId: 'PlatformApiSchema',
+    platformApiSettingByApiId: {
+      one: 'PlatformApiSetting',
+    },
+    platformCorsSettingByApiId: {
+      one: 'PlatformCorsSetting',
+    },
+  },
+  PlatformApiSchema: {
+    api: {
+      one: 'PlatformApi',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  PlatformApiSetting: {
+    api: {
+      one: 'PlatformApi',
+    },
+  },
+  PlatformCorsSetting: {
+    api: {
+      one: 'PlatformApi',
+    },
   },
   PlatformDomain: {
     platformDomainEventsByDomainId: 'PlatformDomainEvent',
     platformDomainVerificationsByDomainId: 'PlatformDomainVerification',
   },
+  PlatformDomainEvent: {
+    domain: {
+      one: 'PlatformDomain',
+    },
+    domainVerification: {
+      one: 'PlatformDomainVerification',
+    },
+    managedDomain: {
+      one: 'PlatformManagedDomain',
+    },
+  },
+  PlatformDomainVerification: {
+    domain: {
+      one: 'PlatformDomain',
+    },
+    managedDomain: {
+      one: 'PlatformManagedDomain',
+    },
+  },
   PlatformEmailIdentity: {
     platformEmailSiteIdentitiesByEmailIdentityId: 'PlatformEmailSiteIdentity',
+    providerAccount: {
+      one: 'PlatformEmailProviderAccount',
+    },
   },
   PlatformEmailProviderAccount: {
     platformEmailIdentitiesByProviderAccountId: 'PlatformEmailIdentity',
   },
+  PlatformEmailSiteIdentity: {
+    emailIdentity: {
+      one: 'PlatformEmailIdentity',
+    },
+    site: {
+      one: 'PlatformSite',
+    },
+  },
   PlatformManagedDomain: {
     platformDomainEventsByManagedDomainId: 'PlatformDomainEvent',
     platformDomainVerificationsByManagedDomainId: 'PlatformDomainVerification',
+  },
+  PlatformPage: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  PlatformSiteAppLink: {
+    site: {
+      one: 'PlatformSite',
+    },
   },
   PlatformSite: {
     platformPagesBySiteId: 'PlatformPage',
@@ -14703,9 +14968,138 @@ export const connectionFieldsMap = {
     platformSiteErrorPagesBySiteId: 'PlatformSiteErrorPage',
     platformSiteModulesBySiteId: 'PlatformSiteModule',
     platformSiteThemesBySiteId: 'PlatformSiteTheme',
+    platformEmailSiteIdentityBySiteId: {
+      one: 'PlatformEmailSiteIdentity',
+    },
+    platformSiteMetadatumBySiteId: {
+      one: 'PlatformSiteMetadatum',
+    },
+    platformSiteReleaseBySiteId: {
+      one: 'PlatformSiteRelease',
+    },
+    platformSiteWebConfigBySiteId: {
+      one: 'PlatformSiteWebConfig',
+    },
+  },
+  PlatformSiteDeepLink: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  PlatformSiteErrorPage: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  PlatformSiteMetadatum: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  PlatformSiteModule: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  PlatformSiteRelease: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  PlatformSiteTheme: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  PlatformSiteWebConfig: {
+    site: {
+      one: 'PlatformSite',
+    },
+  },
+  Policy: {
+    database: {
+      one: 'Database',
+    },
+    derivedFromPolicy: {
+      one: 'Policy',
+    },
+    derivedFromTable: {
+      one: 'Table',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  PrimaryKeyConstraint: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  PubkeySetting: {
+    schema: {
+      one: 'Schema',
+    },
+    signInRecordFailureFunction: {
+      one: 'Function',
+    },
+    signInRequestChallengeFunction: {
+      one: 'Function',
+    },
+    signInWithChallengeFunction: {
+      one: 'Function',
+    },
+    signUpWithKeyFunction: {
+      one: 'Function',
+    },
   },
   Redirect: {
     routesByTargetRedirectId: 'Route',
+  },
+  RlsSetting: {
+    authenticateFunction: {
+      one: 'Function',
+    },
+    authenticateSchema: {
+      one: 'Schema',
+    },
+    authenticateStrictFunction: {
+      one: 'Function',
+    },
+    currentIpAddressFunction: {
+      one: 'Function',
+    },
+    currentRoleFunction: {
+      one: 'Function',
+    },
+    currentRoleIdFunction: {
+      one: 'Function',
+    },
+    currentUserAgentFunction: {
+      one: 'Function',
+    },
+    roleSchema: {
+      one: 'Schema',
+    },
+  },
+  Route: {
+    domain: {
+      one: 'Domain',
+    },
+    servingSite: {
+      one: 'Site',
+    },
+    targetApi: {
+      one: 'Api',
+    },
+    targetRedirect: {
+      one: 'Redirect',
+    },
+    targetSite: {
+      one: 'Site',
+    },
   },
   Schema: {
     apiSchemas: 'ApiSchema',
@@ -14725,6 +15119,22 @@ export const connectionFieldsMap = {
     webauthnSettingsByCredentialsSchemaId: 'WebauthnSetting',
     webauthnSettingsBySessionSecretsSchemaId: 'WebauthnSetting',
     webauthnSettingsBySessionsSchemaId: 'WebauthnSetting',
+    database: {
+      one: 'Database',
+    },
+  },
+  SchemaGrant: {
+    database: {
+      one: 'Database',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  SiteAppLink: {
+    site: {
+      one: 'Site',
+    },
   },
   Site: {
     pages: 'Page',
@@ -14734,6 +15144,78 @@ export const connectionFieldsMap = {
     siteErrorPages: 'SiteErrorPage',
     siteModules: 'SiteModule',
     siteThemes: 'SiteTheme',
+    emailSiteIdentity: {
+      one: 'EmailSiteIdentity',
+    },
+    siteMetadatum: {
+      one: 'SiteMetadatum',
+    },
+    siteRelease: {
+      one: 'SiteRelease',
+    },
+    siteWebConfig: {
+      one: 'SiteWebConfig',
+    },
+  },
+  SiteDeepLink: {
+    site: {
+      one: 'Site',
+    },
+  },
+  SiteErrorPage: {
+    site: {
+      one: 'Site',
+    },
+  },
+  SiteMetadatum: {
+    site: {
+      one: 'Site',
+    },
+  },
+  SiteModule: {
+    site: {
+      one: 'Site',
+    },
+  },
+  SiteRelease: {
+    site: {
+      one: 'Site',
+    },
+  },
+  SiteTheme: {
+    site: {
+      one: 'Site',
+    },
+  },
+  SiteWebConfig: {
+    site: {
+      one: 'Site',
+    },
+  },
+  SpatialRelation: {
+    database: {
+      one: 'Database',
+    },
+    field: {
+      one: 'Field',
+    },
+    refField: {
+      one: 'Field',
+    },
+    refTable: {
+      one: 'Table',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  TableBehavior: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
   },
   Table: {
     checkConstraints: 'CheckConstraint',
@@ -14762,17 +15244,149 @@ export const connectionFieldsMap = {
     webauthnSettingsBySessionCredentialsTableId: 'WebauthnSetting',
     webauthnSettingsBySessionSecretsTableId: 'WebauthnSetting',
     webauthnSettingsBySessionsTableId: 'WebauthnSetting',
+    database: {
+      one: 'Database',
+    },
+    inherits: {
+      one: 'Table',
+    },
+    partition: {
+      one: 'Partition',
+    },
+    schema: {
+      one: 'Schema',
+    },
+  },
+  TableGrant: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  Trigger: {
+    database: {
+      one: 'Database',
+    },
+    function: {
+      one: 'Function',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  TriggerFunction: {
+    database: {
+      one: 'Database',
+    },
+  },
+  UniqueConstraintBehavior: {
+    database: {
+      one: 'Database',
+    },
+    uniqueConstraint: {
+      one: 'UniqueConstraint',
+    },
   },
   UniqueConstraint: {
     uniqueConstraintBehaviors: 'UniqueConstraintBehavior',
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
+  },
+  ViewBehavior: {
+    database: {
+      one: 'Database',
+    },
+    view: {
+      one: 'View',
+    },
   },
   View: {
     viewBehaviors: 'ViewBehavior',
     viewGrants: 'ViewGrant',
     viewRules: 'ViewRule',
     viewTables: 'ViewTable',
+    database: {
+      one: 'Database',
+    },
+    schema: {
+      one: 'Schema',
+    },
+    table: {
+      one: 'Table',
+    },
   },
-} as Record<string, Record<string, string>>;
+  ViewGrant: {
+    database: {
+      one: 'Database',
+    },
+    view: {
+      one: 'View',
+    },
+  },
+  ViewRule: {
+    database: {
+      one: 'Database',
+    },
+    view: {
+      one: 'View',
+    },
+  },
+  ViewTable: {
+    database: {
+      one: 'Database',
+    },
+    table: {
+      one: 'Table',
+    },
+    view: {
+      one: 'View',
+    },
+  },
+  WebauthnSetting: {
+    credentialsSchema: {
+      one: 'Schema',
+    },
+    credentialsTable: {
+      one: 'Table',
+    },
+    schema: {
+      one: 'Schema',
+    },
+    sessionCredentialsTable: {
+      one: 'Table',
+    },
+    sessionSecretsSchema: {
+      one: 'Schema',
+    },
+    sessionSecretsTable: {
+      one: 'Table',
+    },
+    sessionsSchema: {
+      one: 'Schema',
+    },
+    sessionsTable: {
+      one: 'Table',
+    },
+    userField: {
+      one: 'Field',
+    },
+  },
+} as Record<
+  string,
+  Record<
+    string,
+    | string
+    | {
+        one: string;
+      }
+  >
+>;
 // ============ Custom Input Types (from schema) ============
 export interface AcceptDatabaseTransferInput {
   clientMutationId?: string;

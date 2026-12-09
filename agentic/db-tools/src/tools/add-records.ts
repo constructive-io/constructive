@@ -1,8 +1,8 @@
 import { type HarnessTool, identifierParam, strictObject } from '@agentic-kit/harness';
 import {
   buildPostGraphileCreate,
-  toCamelCaseSingular,
   toCreateMutationName,
+  toTableFieldName,
 } from '@constructive-io/graphql-query/generators';
 import { z } from 'zod';
 
@@ -15,6 +15,7 @@ const AddRecordsZod = strictObject('the input', {
     .describe('Name of the table to insert rows into (snake_case, singular or plural).'),
   records: z
     .array(z.record(z.string(), z.unknown()))
+    .min(1, { error: 'give at least one row' })
     .describe(
       'Rows to insert. Each is an object of the table\'s column names (snake_case) → value. A value "@<table>[<index>]" is the id of a sample row seeded when the app was built.',
     ),
@@ -40,7 +41,7 @@ export const addRecordsTool: HarnessTool<typeof AddRecordsZod, RecordsDetails> =
     const { userId, tables, records } = ready.value;
 
     const table = cleanTable(ready.value.table);
-    const singularName = toCamelCaseSingular(table.name, table);
+    const singularName = toTableFieldName(table.name, table);
 
     // Constructive app tables scope rows by entityId (the owning user's id). The
     // create input requires it, but callers won't know it — backfill it with the

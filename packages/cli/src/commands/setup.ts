@@ -1,7 +1,7 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type NextStep, type Planned } from '@agentic-kit/command';
 import { PROJECT_FILE, updateProjectFile } from '@agentic-kit/db-tools';
 import { alignColumns, listed } from '@agentic-kit/harness';
-import { type AgentDetails, type AgentInfo, checkAgentName, createAgent, grantSchemaChanges, renewAgentKey } from '@agentic-kit/session';
+import { type AgentDetails, type AgentInfo, checkAgentName, createAgent, grantSchemaChanges, type KeyRevocation, renewAgentKey } from '@agentic-kit/session';
 import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -11,8 +11,8 @@ import { z } from 'zod';
 import type { CliCode } from '../errors';
 import { type Host, HOST_SETUP, HOSTS, readText, SERVER, serverOf, UNREADABLE } from '../hosts';
 import { checkWrites } from '../project-files';
-import { boundAgent, type BoundValue, CLI_NAME, CODE_STDIN, controlPlane, dayOf, openStoredPersonSession, PASSWORD_STDIN, personOnly, planAccount, type Session } from '../session';
-import { agentError, agentsOf, heldTo, type Owner, owner, PASSWORD_WORDS, proofNeeds, SCHEMA_CHANGES_FLAG, SCHEMA_CHANGES_SCOPE, withAgentSignIn } from './agents';
+import { agentNameInput, boundAgent, type BoundValue, changeExamples, CLI_NAME, CODE_STDIN, controlPlane, dayOf, openStoredPersonSession, PASSWORD_STDIN, personOnly, planAccount, revocationWarning, type Session, type StoredCredentialUse } from '../session';
+import { agentError, agentsOf, heldTo, type Owner, owner, PASSWORD_WORDS, proofNeeds, refuseRecordedElsewhere, SCHEMA_CHANGES_FLAG, SCHEMA_CHANGES_SCOPE, withAgentSignIn } from './agents';
 
 /** What the person decides on: the agent's own credential is not a sandbox for a program that runs as them. */
 export const SHELL_LIMIT = "The agent's limits cover Constructive's tools, not its own shell commands, which can use your sign-in.";
@@ -165,7 +165,7 @@ type AgentPlan = { kind: 'add' } | { kind: 'existing'; info: AgentDetails; renew
 const makesKey = (agent: AgentPlan): boolean => agent.kind === 'add' || agent.renew;
 
 const SetupInput = z.object({
-  name: z.string().optional().describe('The name of the agent (default: the one the project binding names, else the folder name)'),
+  name: agentNameInput().optional().describe('The name of the agent (default: the one the project binding names, else the folder name)'),
   host: z.array(z.enum(HOSTS)).optional().describe('The agent hosts to set up (default: the ones this directory shows)'),
   allow_schema_changes: z.boolean().optional().describe(SCHEMA_CHANGES_FLAG),
   organization: z.string().optional().describe('The id of the organization the agent is held to'),
@@ -174,7 +174,7 @@ const SetupInput = z.object({
 });
 
 /** What `apply` sets up: the agent, the binding and the host entries, exactly as the plan said, and the facts the plan was made from. */
-interface SetupPlanned extends Planned {
+interface SetupPlanned extends Planned, StoredCredentialUse {
   session: Session;
   who: Owner;
   name: string;
@@ -235,7 +235,7 @@ const run = promisify(execFile);
 async function hostAdded(action: Extract<McpAction, { kind: 'host-command' }>, host: Host, name: string, readOnly: boolean, ctx: CommandContext): Promise<string | undefined> {
   const command = `"${action.argv.join(' ')}"`;
   try {
-    await run(action.argv[0], action.argv.slice(1), { cwd: ctx.cwd, env: ctx.env, timeout: 30_000 });
+    await run(action.argv[0], action.argv.slice(1), { cwd: ctx.cwd, env: ctx.env, timeout: 30_000, signal: ctx.signal });
   } catch (error) {
     const stderr = String((error as { stderr?: unknown }).stderr ?? '').trim().split('\n')[0];
     return `${command} failed (${stderr || (error as Error).message}), so the entry was not added to ${action.file}.`;
@@ -293,10 +293,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
     effect: 'destructive',
     input: SetupInput,
     positionals: ['name'],
-    examples: [
-      { command: `${CLI_NAME} setup agent helper --dry-run`, description: 'Show what it would add and write; nothing changes' },
-      { command: `printf %s "$PASSWORD" | ${CLI_NAME} setup agent helper --host claude --password-stdin --yes`, description: 'From a script' }
-    ],
+    examples: changeExamples('setup agent helper --host claude', { plan: 'See what it would add and write; nothing changes', secret: true }),
     async plan(input, ctx) {
       personOnly(ctx, 'setup agent');
       const bound = await boundAgent(ctx.cwd);
@@ -323,6 +320,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
           next: [ctx.next(['agent', 'delete', name], 'Delete it first')]
         });
       }
+      if (!existing) refuseRecordedElsewhere(session, name, ctx);
       const asked = input.allow_schema_changes === true;
       const known = existing && existing.state !== 'unreadable' ? existing : undefined;
       if (known && input.organization !== undefined && known.organization !== input.organization) {
@@ -364,6 +362,8 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       return {
         plan: { title: `Set up this directory for ${labels}`, message: lines.join('\n'), target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) } },
         ...(makesKey(agent) ? proofNeeds(input) : {}),
+        // Only a grant to an agent that exists sends the stored credential; a new key signs in afresh.
+        ...(agent.kind === 'existing' && agent.grant ? {} : { sendsStoredCredential: false as const }),
         session,
         who,
         name,
@@ -394,22 +394,35 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
         });
       }
       let info: AgentInfo;
+      let previousKey: KeyRevocation | undefined;
       try {
         if (agent.kind === 'add') {
           info = await withAgentSignIn(ctx, input, session, who, 'setup agent', (proof) =>
-            createAgent({ store: session.store, session: session.state, ...proof, name, allowSchemaChanges: schemaChanges, ...(input.organization ? { organization: input.organization } : {}) })
+            createAgent({ store: session.store, session: session.state, ...proof, name, allowSchemaChanges: schemaChanges, ...(input.organization ? { organization: input.organization } : {}), signal: ctx.signal })
           );
         } else {
-          info = agent.renew ? (await withAgentSignIn(ctx, input, session, who, 'setup agent', (proof) => renewAgentKey({ store: session.store, session: session.state, ...proof, name }))).agent : agent.info;
+          info = agent.info;
+          if (agent.renew) {
+            const renewal = await withAgentSignIn(ctx, input, session, who, 'setup agent', (proof) => renewAgentKey({ store: session.store, session: session.state, ...proof, name, signal: ctx.signal }));
+            ({ agent: info, previousKey } = renewal);
+          }
           if (agent.grant) info = await grantSchemaChanges({ store: session.store, session: session.state, name });
         }
       } catch (error) {
-        agentError(error, ctx);
+        agentError(error, ctx, name);
+      }
+      const revocation = previousKey && revocationWarning(previousKey, `the agent "${name}"`);
+      if (ctx.signal.aborted) {
+        throw new CliError<CliCode>({
+          code: 'interrupted',
+          message: `${agent.kind === 'add' ? `The agent "${name}" was added` : agent.renew || agent.grant ? `The agent "${name}" was changed` : `The agent "${name}" was kept as it was`} before the stop, and no project or host file was written. Run setup agent again to write them.${revocation ? ` ${revocation}` : ''}`,
+          exitCode: ExitCode.interrupted
+        });
       }
 
       await updateProjectFile(ctx.cwd, (file) => (file.agent === name ? file : { ...file, agent: name }));
 
-      const warnings: string[] = [];
+      const warnings: string[] = revocation ? [revocation] : [];
       const hostLines: string[] = [];
       const results: Array<{ host: Host; file: string; entry: Entry; action: McpAction['kind']; change?: 'add' | 'remove'; block?: string }> = [];
       for (const { host, entry, action } of mcps) {
@@ -455,6 +468,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
       }
       return {
         data: { agent: info, owner: who, binding: { file: PROJECT_FILE, key: 'agent', name }, hosts: results, ...(settingsResult ? { settings: settingsResult } : {}) },
+        id: name,
         text: [
           `Set up agent ${name} (${schemaChanges ? 'may change the schema' : 'read only'}) for this directory.`,
           ...(schemaChanges ? [`! ${SCHEMA_CHANGES_SCOPE}`] : []),

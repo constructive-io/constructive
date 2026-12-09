@@ -1,6 +1,10 @@
+import { getNodeEnv } from '@pgpmjs/env';
+import { Logger } from '@pgpmjs/logger';
 import type { Pool } from 'pg';
 
 import type { ApiStructure } from '../types';
+
+const log = new Logger('api-roles');
 
 export const API_ROLE_VALIDATION_SQL = `
 WITH configured_roles AS MATERIALIZED (
@@ -53,4 +57,73 @@ export const validateApiRoles = async (pool: Pool, api: ApiStructure): Promise<v
     error.apiId = api.apiId;
     throw error;
   }
+};
+
+/**
+ * The login the pool connects as. Startup and routing queries run as it with
+ * no role switch, so it must not bypass RLS itself or be able to `SET ROLE`
+ * into a role that does. `$1` names another role to check; null checks the
+ * session's own login.
+ */
+export const SERVER_LOGIN_VALIDATION_SQL = `
+WITH login AS MATERIALIZED (
+  SELECT oid, rolname, rolsuper, rolbypassrls
+  FROM pg_catalog.pg_roles WHERE rolname = COALESCE($1::name, session_user)
+)
+SELECT login.rolname,
+  CASE
+    WHEN login.rolsuper OR login.rolbypassrls
+      THEN 'superuser or BYPASSRLS'
+    WHEN EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles AS r
+      WHERE (r.rolsuper OR r.rolbypassrls)
+        AND pg_catalog.pg_has_role(login.oid, r.oid, 'SET')
+    ) THEN 'member of privileged role'
+  END AS reason
+FROM login`;
+
+interface LoginCheck {
+  rolname: string;
+  reason: string | null;
+}
+
+const loginChecks = new WeakMap<Pool, Promise<LoginCheck | undefined>>();
+const warnedLogins = new WeakSet<Pool>();
+
+/** One catalog query per pool; a failed query is retried by the next caller. */
+const checkLogin = (pool: Pool): Promise<LoginCheck | undefined> => {
+  const cached = loginChecks.get(pool);
+  if (cached) return cached;
+  const pending = pool
+    .query<LoginCheck>(SERVER_LOGIN_VALIDATION_SQL, [null])
+    .then(({ rows }) => rows[0]);
+  loginChecks.set(pool, pending);
+  pending.catch(() => {
+    if (loginChecks.get(pool) === pending) loginChecks.delete(pool);
+  });
+  return pending;
+};
+
+/**
+ * Refuse to serve through a login that can bypass RLS. Production refuses;
+ * elsewhere (local development often connects as a superuser) it warns once.
+ */
+export const validateServerLogin = async (
+  pool: Pool,
+  refuse = getNodeEnv() === 'production'
+): Promise<void> => {
+  const login = await checkLogin(pool);
+  if (!login?.reason) return;
+  const message = `Server login ${login.rolname} can bypass RLS: ${login.reason}.`;
+  if (!refuse) {
+    if (!warnedLogins.has(pool)) {
+      warnedLogins.add(pool);
+      log.warn(`${message} A production server refuses to serve through this login.`);
+    }
+    return;
+  }
+  const error = new Error(message) as Error & { code: string; login: string };
+  error.code = 'SERVER_LOGIN_FORBIDDEN';
+  error.login = login.rolname;
+  throw error;
 };

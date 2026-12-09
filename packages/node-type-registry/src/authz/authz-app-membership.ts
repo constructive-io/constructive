@@ -51,7 +51,8 @@ export const AuthzAppMembership: NodeTypeDefinition = {
   tags: ['membership', 'authz'],
   summary: 'Any active member of the app gets every row; the row itself is not checked.',
   use_when: [
-    'Rows that belong to the whole app, not to one team or person.',
+    'Rows that belong to the whole app, not to one team or person, in an app that approves its members. ' +
+      'New members start unapproved unless the app changes its defaults, and this rule refuses them until they are approved.',
     'App-wide admin screens, with is_admin or a capability.'
   ],
   avoid_when: [

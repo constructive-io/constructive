@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.13.7](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.6...@pgpmjs/portability@0.13.7) (2026-12-05)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.13.6](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.5...@pgpmjs/portability@0.13.6) (2026-12-04)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
 ## [0.13.5](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.4...@pgpmjs/portability@0.13.5) (2026-12-04)
 
 **Note:** Version bump only for package @pgpmjs/portability

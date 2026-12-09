@@ -128,7 +128,7 @@ describe('a call that did only part of what was asked', () => {
 
     expect(result.failure).toMatchObject({ code: 'partial' });
     expect(result.failure.message).toBe(
-      'Inserted 2 of 3 rows into posts; 1 were not inserted (row 1: the backend answered "That value already exists").',
+      'Inserted 2 of 3 rows into posts; 1 was not inserted (row 1: the backend answered "That value already exists").',
     );
     expect(result.details).toMatchObject({
       success: false,

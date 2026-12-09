@@ -16,8 +16,8 @@ import type { PlanAgent, PlanDatabase, PlanTarget, ToolFailure } from '@agentic-
 
 import { prewarmAppWorkspace, run, type RunCommand } from '../app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../db-probe';
-import { failureText, noBackendFailure, type Result, suggest } from '../failure';
-import { answersSignedOut, thrownText } from '../graphql-http';
+import { failureText, noBackendFailure, type Result, signedOutFailure, suggest } from '../failure';
+import { answersSignedOut, answerWords, type GraphQLError, lostChange, NoAnswerError, thrownText, transportFailure, unansweredError } from '../graphql-http';
 import { getHost, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
 import { projectBindingFromFile } from '../project-binding';
 import {
@@ -75,6 +75,8 @@ export type ProvisionInput = {
 export type ProvisionFailureCode =
   | 'signed-out'
   | 'backend-unreachable'
+  | 'backend-error'
+  | 'rate-limited'
   | 'db-missing'
   | 'db-suspended'
   | 'account-mismatch'
@@ -144,6 +146,8 @@ function withoutFailure({ failure: _failure, ...details }: Outcome): Details {
   return details;
 }
 
+const PROBE_CODE = { network: 'backend-unreachable', server: 'backend-error', error: 'backend-error', 'rate-limited': 'rate-limited' } as const;
+
 // A probe the backend could not answer: a rejected account credential needs a
 // sign-in, which the probe's detail already asks for; anything else, a retry.
 function unanswered(
@@ -154,7 +158,7 @@ function unanswered(
 ): Outcome {
   return probe.cause === 'auth'
     ? refuse('signed-out', { message }, extra)
-    : refuse('backend-unreachable', { message, hint, retryable: true }, extra);
+    : refuse(PROBE_CODE[probe.cause], { message, hint, retryable: true }, extra);
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -208,17 +212,15 @@ type ProvisionAccess = { apiEndpoint: string; modulesEndpoint: string; credentia
 async function provisionAccess(host: ToolsHost): Promise<Result<ProvisionAccess>> {
   const backendRead = readBackendConfig(host);
   if (backendRead.kind === 'failed') return { kind: 'failed', failure: { ...backendRead.failure, code: 'no-backend' } };
+  const accountRead = await readAccount(host, backendRead.value);
+  if (accountRead.kind === 'failed') return { kind: 'failed', failure: { ...accountRead.failure, code: 'signed-out' } };
+  const credential = selectProvisionCredential(accountRead.value);
+  if (!credential) return { kind: 'failed', failure: signedOutFailure(host.signInHint) };
   const apiEndpoint = backendRead.value?.apiEndpoint;
   const modulesEndpoint = backendRead.value?.modulesEndpoint;
   if (!apiEndpoint || !modulesEndpoint) {
     const noBackend = noBackendFailure(host.signInHint);
     return { kind: 'failed', failure: { ...noBackend, message: `Cannot provision a database: ${noBackend.message}` } };
-  }
-  const accountRead = await readAccount(host, backendRead.value);
-  if (accountRead.kind === 'failed') return { kind: 'failed', failure: { ...accountRead.failure, code: 'signed-out' } };
-  const credential = selectProvisionCredential(accountRead.value, host.signInHint);
-  if (credential.mode === 'error') {
-    return { kind: 'failed', failure: { code: 'signed-out', message: `Cannot provision a database: ${credential.reason}` } };
   }
   const account = accountRead.value;
   return {
@@ -559,6 +561,8 @@ async function checkReplace(r: Run, input: ProvisionInput, bound: string | undef
 
 type Lookup = { inFlight: ProvisionTicket[]; refusal?: Outcome; problem?: string };
 
+const errorsOf = (err: unknown): GraphQLError[] => (err as { errors?: GraphQLError[] } | null)?.errors ?? [];
+
 // The account's in-flight provisions of this name, newest first. A lookup that
 // can't reach the backend refuses (nothing may be requested blind); one that
 // gets another error leaves the caller to decide.
@@ -572,14 +576,14 @@ async function findInFlight(r: Run, skip: ReadonlySet<string>): Promise<Lookup> 
         inFlight: [],
         refusal: refuse('signed-out', {
           message: `The backend did not accept the account credential while this call checked for a provision of "${r.name}" already in progress. Nothing was requested.`,
-          hint: r.host.signInHint ?? 'Sign in again, then call again.',
+          hint: r.host.signInHint ?? 'Sign in again, then try again.',
         }),
       };
     }
     if (isTransientProvisionError(err)) {
       return {
         inFlight: [],
-        refusal: refuse('backend-unreachable', {
+        refusal: refuse(transportFailure(errorsOf(err))?.code ?? 'backend-unreachable', {
           message: `Could not check the backend for a provision of "${r.name}" already in progress (${thrownText(err)}). Nothing was requested.`,
           hint: 'Retry once the backend answers.',
           retryable: true,
@@ -648,7 +652,7 @@ async function requestAndBind(
         'pending-other',
         {
           message: `A provision of "${recorded.databaseName}" (ticket ${recorded.ticketId}) is still recorded for this project.`,
-          hint: `Call again with the name "${recorded.databaseName}" to finish it; another name would start a second database.`,
+          hint: `Try again with the name "${recorded.databaseName}" to finish it; another name would start a second database.`,
           calls: [suggest(againTool(r), { database_name: recorded.databaseName }, 'Finish the provision recorded for this project')],
         },
         { ticketId: recorded.ticketId },
@@ -729,6 +733,7 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
         pollDeadlineMs:
           current && current.attempts >= MAX_PENDING_ATTEMPTS ? 0 : pollDeadline(r.host.provisionPollDeadlineMs),
         resumeTicketId: current?.ticketId,
+        onStage: (stage) => r.host.provisionProgress?.(r.name, stage),
       });
       break;
     } catch (err) {
@@ -756,7 +761,7 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
           'ticket-lost',
           {
             message: `The provision of "${r.name}" (ticket ${err.ticketId}) can no longer be found on this backend, and ${checked}.`,
-            hint: 'Nothing was created, and the record is cleared, so calling again requests a new database.',
+            hint: 'Nothing was created, and the record is cleared, so trying again requests a new database.',
             calls: [again(r, 'Request the database again')],
           },
           { ticketId: err.ticketId },
@@ -803,7 +808,7 @@ async function pendingResult(r: Run, ticket: PendingTicket, reason: string, reco
       { ticketId },
     );
   }
-  const waiting = `call again with the same name, "${r.name}", to keep waiting on it`;
+  const waiting = `try again with the same name, "${r.name}", to keep waiting on it`;
   const message = recordedOk
     ? `Database "${r.name}" is still provisioning (${reason}). The request is recorded in ${PROJECT_FILE}; ${waiting}. Don't change the name: that starts a second database.`
     : `Database "${r.name}" is still provisioning (${reason}). Recording its ticket in ${PROJECT_FILE} failed, but the backend still has it: ${waiting}. Don't change the name: that starts a second database.`;
@@ -861,7 +866,7 @@ async function signedOutWaiting(r: Run, ticket: PendingTicket, reason: string): 
       message:
         `The backend did not accept the account credential while it read the provision of "${r.name}" (ticket ${ticket.ticketId}): ${reason}. ` +
         `The database may still be on its way${recorded ? `, and the request stays recorded in ${PROJECT_FILE}` : ''}.`,
-      hint: `${r.host.signInHint ?? 'Sign in again'}, then call again with the same name to keep waiting on it. Don't change the name: that starts a second database.`,
+      hint: `${r.host.signInHint ?? 'Sign in again.'} Then try again with the same name to keep waiting on it. Don't change the name: that starts a second database.`,
       calls: [again(r, 'Keep waiting on the recorded request once signed in')],
     },
     { ticketId: ticket.ticketId },
@@ -870,29 +875,46 @@ async function signedOutWaiting(r: Run, ticket: PendingTicket, reason: string): 
 
 async function requestFailure(r: Run, err: unknown): Promise<Outcome> {
   const detail = thrownText(err);
+  const errors = err instanceof NoAnswerError ? [unansweredError(err)] : errorsOf(err);
+  const transport = transportFailure(errors);
+  if (transport) {
+    const lost = lostChange(errors);
+    const words = lost?.extensions?.code === 'NETWORK'
+      ? `The backend did not answer the request for the database "${r.name}" (${lost.message})`
+      : `The request for the database "${r.name}" ended in an error (${answerWords(errors)})`;
+    return refuse(transport.code, {
+      message: lost ? `${words}, so the database may have been requested all the same.` : `Could not request the database "${r.name}": ${transport.detail}. Nothing was requested.`,
+      hint: lost
+        ? "Try again with the same name: that follows the request if the backend got it, and requests the database if not, so it never makes a second one. Don't change the name: another name starts a second database."
+        : transport.hint,
+      // The same name finds what an earlier request made, so the same call is safe to retry.
+      retryable: true,
+      calls: [again(r, lost ? 'Follow the request the backend may have got, or request the database if it never arrived' : 'Request the database again')],
+    });
+  }
   if (answersSignedOut(err)) {
     return refuse('signed-out', {
       message: `${REFUSED}${refusalCode(err) ? ` (${refusalCode(err)})` : ''}: the backend did not accept the account credential.`,
-      hint: r.host.signInHint ?? 'Sign in again, then call again.',
+      hint: r.host.signInHint ?? 'Sign in again, then try again.',
     });
   }
   switch (refusalCode(err)) {
   case 'BILLING_PLAN_REQUIRED':
     return refuse('plan-required', {
       message: `${REFUSED} (BILLING_PLAN_REQUIRED): this account has no active plan, and this backend requires one before it creates a database.`,
-      hint: 'Choose a plan for this account under Billing → Plans in the Constructive dashboard, then call again.',
+      hint: 'Choose a plan for this account under Billing → Plans in the Constructive dashboard, then try again.',
       calls: [again(r, 'Request the database again once the account has a plan')],
     });
   case 'LIMIT_REACHED':
     return refuse('limit-reached', {
       message: `${REFUSED} (LIMIT_REACHED): this account has as many databases as its plan allows.`,
-      hint: 'Delete a database this account no longer needs, or choose a plan that allows more under Billing → Plans in the Constructive dashboard, then call again.',
+      hint: 'Delete a database this account no longer needs, or choose a plan that allows more under Billing → Plans in the Constructive dashboard, then try again.',
       calls: [again(r, 'Request the database again once the account has room for it')],
     });
   case 'BILLING_QUOTA_EXCEEDED':
     return refuse('limit-reached', {
       message: `${REFUSED} (BILLING_QUOTA_EXCEEDED): this account has used up the allowance of its plan.`,
-      hint: 'Choose a plan with a larger allowance under Billing → Plans in the Constructive dashboard, or wait for the allowance to renew, then call again.',
+      hint: 'Choose a plan with a larger allowance under Billing → Plans in the Constructive dashboard, or wait for the allowance to renew, then try again.',
       calls: [again(r, 'Request the database again once the allowance allows it')],
     });
   default:
@@ -906,7 +928,8 @@ async function requestFailure(r: Run, err: unknown): Promise<Outcome> {
       'name-taken',
       {
         message: `Database provisioning failed: ${detail}. The name "${r.name}" belongs to a database this account provisioned earlier (ID ${heldBy.databaseId}${when}) that this project isn't bound to, so it was not bound.`,
-        hint: 'Call again with another database name.',
+        hint: 'Try again with another database name.',
+        context: { heldBy: { databaseId: heldBy.databaseId, databaseName: r.name } },
         calls: [anotherName(r)],
       },
       { heldBy },
@@ -914,7 +937,7 @@ async function requestFailure(r: Run, err: unknown): Promise<Outcome> {
   }
   return refuse('name-taken', {
     message: `Database provisioning failed: ${detail}. The database name is already taken on the backend.`,
-    hint: 'Call again with another database name.',
+    hint: 'Try again with another database name.',
     calls: [anotherName(r)],
   });
 }
@@ -1040,7 +1063,7 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     }
     return refuse('failed', {
       message: `Database provisioning returned database ${databaseId}, but ${why} the signed-in account, so it was not bound.`,
-      hint: 'Call again to request a new database.',
+      hint: 'Try again to request a new database.',
       calls: [again(r, 'Request a new database')],
     });
   }

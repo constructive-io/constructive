@@ -2,8 +2,8 @@
 name: constructive-testing
 description: "PostgreSQL testing frameworks — pgsql-test (RLS, seeding, snapshots, JWT context, scenario setup), drizzle-orm-test (type-safe Drizzle testing), supabase-test (Supabase RLS testing). Use when writing database tests, testing RLS policies, seeding test data, or testing with any Constructive test framework."
 compatibility: pgsql-test, drizzle-orm-test, supabase-test, Jest/Vitest, PostgreSQL
-  triggers: "user, model"
 metadata:
+  triggers: "user, model"
   author: constructive-io
   version: "2.0.0"
 ---

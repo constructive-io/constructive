@@ -222,6 +222,9 @@ export function newTableFieldLines(fields: ConfirmPreviewField[], access: PlanTa
 const findingColumns = (finding: PlanFinding): string =>
   finding.columns?.length ? ` Column${finding.columns.length === 1 ? '' : 's'}: ${listed(finding.columns)}.` : '';
 
+/** A finding a change brings, in one line: its level, what it says, and the columns it names. */
+export const findingLine = (finding: PlanFinding): string => `finding (${finding.level}): ${finding.summary}${findingColumns(finding)}`;
+
 /**
  * The access of one table as change-list lines: its rules and grants (marked against the rules now, when the table
  * exists), row security, the columns the change adds or keeps, the findings and the notes. For a table the plan
@@ -246,9 +249,7 @@ export function planAccessLines(access: PlanTableAccess): string[] {
   }
   const lines = columns(before ? items : items.map((item) => item.slice(1)));
   if (!after.rowSecurity) lines.push('! Row security is off, so the rules do not apply.');
-  for (const finding of access.findingsAdded) {
-    lines.push(`! finding (${finding.level}): ${finding.summary}${findingColumns(finding)}`, ...indented(finding.details ?? []));
-  }
+  for (const finding of access.findingsAdded) lines.push(`! ${findingLine(finding)}`, ...indented(finding.details ?? []));
   for (const finding of access.findingsRemoved) lines.push(`- finding: ${finding.summary}${findingColumns(finding)}`);
   if (access.failsIfRows?.length) {
     const verb = access.failsIfRows.length === 1 ? 'is' : 'are';

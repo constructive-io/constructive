@@ -74,6 +74,7 @@ describe('constructiveDbTools', () => {
       'add_records',
       'update_records',
       'delete_records',
+      'list_records',
       'list_entity_types',
       'create_entity_type',
       'delete_entity_type',

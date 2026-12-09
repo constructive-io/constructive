@@ -40,9 +40,14 @@ export {
   ConstructiveServerOptions,
   SERVER_SHUTDOWN_CLEANUP_MS,
   serverShutdownDefaults,
-  ServerShutdownOptions} from './server';
+  ServerShutdownOptions,
+  serverWebSocketDefaults,
+  ServerWebSocketOptions} from './server';
 
 // Export SMS types
 export {
   DevSmsOptions,
   SmsOptions} from './sms';
+
+// Export captcha types
+export { CaptchaOptions } from './captcha';

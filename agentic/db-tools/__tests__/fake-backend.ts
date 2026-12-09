@@ -4,6 +4,8 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
+import { Kind, type OperationDefinitionNode, parse } from 'graphql';
+
 import type { ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import type { HostProjectStore, ProjectApi, StoredProject } from '../src/project-store';
@@ -36,7 +38,11 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
       const parsed = JSON.parse(body || '{}') as { query?: string; variables?: Record<string, unknown> };
       const request = { host: req.headers.host ?? '', query: parsed.query ?? '', variables: parsed.variables ?? {} };
       requests.push(request);
-      const { status, ...sent } = answer(request);
+      // The liveness probe every bound app answers, so a fake that models the data plane does not read as a phantom.
+      const answered = /^\s*\{\s*__typename\s*\}\s*$/.test(request.query)
+        ? { data: { __typename: 'Query' } }
+        : answer(request);
+      const { status, ...sent } = answered;
       res.statusCode = status ?? 200;
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify(sent));
@@ -71,6 +77,22 @@ export async function restartFakeBackend(
   const next = await startFakeBackend(answer);
   refresh(next);
   return next;
+}
+
+const EMPTY_CONNECTION: Record<string, unknown> = { nodes: [], edges: [], totalCount: 0, pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null } };
+
+/**
+ * What a server answers when it holds nothing: every root field the document asks for, a connection as an empty list
+ * and any other field as null. A fake answers this for what it does not model, as the backend would.
+ */
+export function emptyAnswer(query: string): GraphQLAnswer {
+  const operation = parse(query).definitions.find((definition): definition is OperationDefinitionNode => definition.kind === Kind.OPERATION_DEFINITION);
+  const roots = (operation?.selectionSet.selections ?? []).flatMap((field) => {
+    if (field.kind !== Kind.FIELD) return [];
+    const connection = field.selectionSet?.selections.some((inner) => inner.kind === Kind.FIELD && (inner.name.value === 'nodes' || inner.name.value === 'edges'));
+    return [[(field.alias ?? field.name).value, connection ? EMPTY_CONNECTION : null]];
+  });
+  return { data: Object.fromEntries(roots) };
 }
 
 export const DATABASE_ID = '019a1d47-5c2e-7a1b-8f00-112233445566';

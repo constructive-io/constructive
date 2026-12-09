@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.42.12](https://github.com/constructive-io/constructive/compare/pgpm@5.42.11...pgpm@5.42.12) (2026-12-09)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.11](https://github.com/constructive-io/constructive/compare/pgpm@5.42.10...pgpm@5.42.11) (2026-12-05)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.10](https://github.com/constructive-io/constructive/compare/pgpm@5.42.9...pgpm@5.42.10) (2026-12-04)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.9](https://github.com/constructive-io/constructive/compare/pgpm@5.42.8...pgpm@5.42.9) (2026-12-04)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.8](https://github.com/constructive-io/constructive/compare/pgpm@5.42.7...pgpm@5.42.8) (2026-12-04)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.7](https://github.com/constructive-io/constructive/compare/pgpm@5.42.6...pgpm@5.42.7) (2026-12-04)
+
+**Note:** Version bump only for package pgpm
+
 ## [5.42.6](https://github.com/constructive-io/constructive/compare/pgpm@5.42.5...pgpm@5.42.6) (2026-12-04)
 
 **Note:** Version bump only for package pgpm

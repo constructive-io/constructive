@@ -202,7 +202,7 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
           return fail({
             code: 'unsupported',
             message: `This deployment does not support scoping a principal at create time (no ${missing.join(', ')} on createPrincipal). No key was minted.`,
-            hint: 'If an unscoped key that acts as the signed-in user is acceptable, call again without the scope and without read-only.',
+            hint: 'If an unscoped key that acts as the signed-in user is acceptable, try again without the scope and without read-only.',
             calls: [unscoped],
           });
         }
@@ -227,7 +227,7 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
         return fail({
           code: 'name-taken',
           message: `Principal "${principalName}" already exists, and its scope cannot be verified against the requested one. No key was minted.`,
-          hint: 'Call again with a new principal name for a scoped key, or without the scope and without read-only for an unscoped key on the existing principal.',
+          hint: 'Try again with a new principal name for a scoped key, or without the scope and without read-only for an unscoped key on the existing principal.',
           calls: [newPrincipal, unscoped],
         });
       }
@@ -242,7 +242,7 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
           return fail({
             code: 'name-taken',
             message: `Principal "${principalName}" already exists with a narrower scope (entity-scoped or read-only), so a key minted under it would not act as the signed-in user. No key was minted.`,
-            hint: 'Call again with a new principal name.',
+            hint: 'Try again with a new principal name.',
             calls: [newPrincipal],
           });
         }

@@ -16,6 +16,7 @@ import type { PlanAgent, ToolCallSuggestion } from '@agentic-kit/harness';
 import { failureText, noBackendFailure, type Result, suggest } from './failure';
 import { thrownText } from './graphql-http';
 import type { HostProjectStore } from './project-store';
+import type { ProvisionStage } from './provision-database/request-database';
 
 export type HostAccount = {
   userId: string;
@@ -146,6 +147,11 @@ export interface ToolsHost {
    * pipeline) can wait longer for a cold provision on a loaded backend.
    */
   provisionPollDeadlineMs?: number;
+  /**
+   * Told when provision_database starts to wait for a database, and each time the wait moves to another stage, so
+   * the host can show that a slow provision is still going. A CLI prints a line on stderr.
+   */
+  provisionProgress?(database: string, stage: ProvisionStage): void;
   /**
    * Optional provision overlay: pick a base preset and/or layer module
    * add/remove on top of it. The base module list always comes from the pinned

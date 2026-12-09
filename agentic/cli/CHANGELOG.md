@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.25.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.7...@agentic-kit/cli@0.25.0) (2026-12-09)
+
+### Features
+
+- **cli:** close the agent-experience gaps that a stress test and four eval rounds found ([#2148](https://github.com/constructive-io/constructive/issues/2148)) ([0f558a3](https://github.com/constructive-io/constructive/commit/0f558a36e3fdab75c7e062b02c45d3f84c95b46c))
+
+## [0.24.7](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.6...@agentic-kit/cli@0.24.7) (2026-12-05)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
+## [0.24.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.5...@agentic-kit/cli@0.24.6) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
+## [0.24.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.4...@agentic-kit/cli@0.24.5) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
+## [0.24.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.3...@agentic-kit/cli@0.24.4) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
+## [0.24.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.2...@agentic-kit/cli@0.24.3) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
+## [0.24.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.1...@agentic-kit/cli@0.24.2) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
 ## [0.24.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.24.0...@agentic-kit/cli@0.24.1) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/cli

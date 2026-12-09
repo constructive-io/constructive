@@ -1,6 +1,9 @@
 export {
   type AccountSession,
   checkContextName,
+  CONTEXT_NAME_MAX,
+  CONTEXT_NAME_PATTERN,
+  CONTEXT_NAME_RULE,
   ContextNameError,
   currentContextName,
   openStore,
@@ -9,7 +12,8 @@ export {
   STASH_NAME,
   stashBaseDir,
   stashDirectories,
-  storeDirs
+  storeDirs,
+  StoreUnusableError
 } from './account-store';
 export {
   type AgentDetails,
@@ -19,15 +23,19 @@ export {
   type AgentRemoval,
   type AgentRenewal,
   agentSession,
+  checkAgents,
+  contextRecording,
   createAgent,
   grantSchemaChanges,
   listAgents,
   removeAgent,
   renewAgentKey,
   revokeSchemaChanges,
-  SCHEMA_READ_ONLY_MASK
+  SCHEMA_READ_ONLY_MASK,
+  type UnrecordedAgent,
+  unrecordedAgent
 } from './agent';
-export { checkAgentName } from './agent-store';
+export { AGENT_NAME_RULE, checkAgentName } from './agent-store';
 export { keyEndsSoon, type KeyRevocation, SIGN_IN_AGAIN_WITHIN_MS } from './api-key';
 export { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession } from './app-session';
 export {
@@ -54,6 +62,7 @@ export {
   type BackendContext,
   type BackendEndpoints,
   backendFromEndpoints,
+  checkedEndpoint,
   ContextInUseError,
   contextNameFor,
   type Endpoint,
@@ -67,6 +76,7 @@ export {
   selectBackend
 } from './backend-store';
 export { type ConstructiveEnv, getConstructiveEnv } from './env';
+export { OperationStoppedError } from './operation';
 export {
   type AgentIdentity,
   type AgentUnusableReason,

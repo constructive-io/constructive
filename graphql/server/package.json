@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/graphql-server",
-  "version": "5.37.6",
+  "version": "5.40.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive GraphQL Server",
   "main": "index.js",
@@ -44,6 +44,7 @@
   ],
   "dependencies": {
     "@agentic-kit/ollama": "workspace:*",
+    "@constructive-io/captcha": "workspace:^",
     "@constructive-io/csrf": "workspace:^",
     "@constructive-io/errors": "workspace:^",
     "@constructive-io/express-context": "workspace:^",

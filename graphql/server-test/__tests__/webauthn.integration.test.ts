@@ -49,6 +49,15 @@ const SIGN_IN_FINISH = `
   }
 `;
 
+const STEP_UP_BEGIN = `mutation { webauthnStepUpBegin(input: {}) { options challengeId } }`;
+const STEP_UP_FINISH = `
+  mutation ($response: JSON!, $challengeId: UUID!) {
+    webauthnStepUpFinish(input: { response: $response, challengeId: $challengeId }) {
+      verified
+    }
+  }
+`;
+
 describe('WebAuthn over GraphQL', () => {
   let request: supertest.Agent;
   let teardown: () => Promise<void>;
@@ -106,7 +115,9 @@ describe('WebAuthn over GraphQL', () => {
       'webauthnRegisterBegin',
       'webauthnRegisterFinish',
       'webauthnSignInBegin',
-      'webauthnSignInFinish'
+      'webauthnSignInFinish',
+      'webauthnStepUpBegin',
+      'webauthnStepUpFinish'
     ]));
   });
 
@@ -165,6 +176,62 @@ describe('WebAuthn over GraphQL', () => {
     const response = await authenticator.assertion(first.options, ORIGIN, 1);
     const res = await post(SIGN_IN_FINISH, { response, challengeId: second.challengeId });
     expect(codeOf(res)).toBe('WEBAUTHN_VERIFICATION_FAILED');
+  });
+
+  describe('step-up', () => {
+    const beginStepUp = async () => {
+      const begin = await post(STEP_UP_BEGIN, {}, SESSION);
+      expect(begin.body.errors).toBeUndefined();
+      return begin.body.data.webauthnStepUpBegin as { options: any; challengeId: string };
+    };
+
+    it('marks the signed-in session verified after a user-verified tap, without minting a session', async () => {
+      const { authenticator } = await register();
+      const { options, challengeId } = await beginStepUp();
+      // Whatever the tenant's sign-in policy says, a step-up asks for the PIN or biometric.
+      expect(options.userVerification).toBe('required');
+      const response = await authenticator.assertion(options, ORIGIN, 1);
+      const finish = await post(STEP_UP_FINISH, { response, challengeId }, SESSION);
+      expect(finish.body.errors).toBeUndefined();
+      expect(finish.body.data.webauthnStepUpFinish).toEqual({ verified: true });
+      const cookies = ([] as string[]).concat(finish.headers['set-cookie'] ?? []);
+      expect(cookies.some((c) => c.startsWith('constructive_session='))).toBe(false);
+    });
+
+    it('refuses a tap that did not verify the user', async () => {
+      const { authenticator } = await register();
+      const { options, challengeId } = await beginStepUp();
+      const response = await authenticator.assertion({ ...options, userVerification: 'preferred' }, ORIGIN, 1);
+      const res = await post(STEP_UP_FINISH, { response, challengeId }, SESSION);
+      expect(codeOf(res)).toBe('WEBAUTHN_VERIFICATION_FAILED');
+      expect(res.body.data?.webauthnStepUpFinish ?? null).toBeNull();
+    });
+
+    it('refuses an assertion from an origin outside the policy', async () => {
+      const { authenticator } = await register();
+      const { options, challengeId } = await beginStepUp();
+      const response = await authenticator.assertion(options, 'https://evil.example', 1);
+      const res = await post(STEP_UP_FINISH, { response, challengeId }, SESSION);
+      expect(codeOf(res)).toBe('WEBAUTHN_VERIFICATION_FAILED');
+    });
+
+    it('consumes the challenge once', async () => {
+      const { authenticator } = await register();
+      const { options, challengeId } = await beginStepUp();
+      const response = await authenticator.assertion(options, ORIGIN, 1);
+      expect((await post(STEP_UP_FINISH, { response, challengeId }, SESSION)).body.errors).toBeUndefined();
+      const replay = await post(STEP_UP_FINISH, { response, challengeId }, SESSION);
+      expect(codeOf(replay)).toBe('WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED');
+    });
+
+    it('refuses to begin or finish without a session', async () => {
+      expect(codeOf(await post(STEP_UP_BEGIN))).toBe('UNAUTHENTICATED');
+      const { authenticator } = await register();
+      const { options, challengeId } = await beginStepUp();
+      const response = await authenticator.assertion(options, ORIGIN, 1);
+      const res = await post(STEP_UP_FINISH, { response, challengeId });
+      expect(codeOf(res)).toBe('UNAUTHENTICATED');
+    });
   });
 
   it('rejects a sign-counter regression', async () => {

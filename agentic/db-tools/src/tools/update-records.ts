@@ -11,6 +11,7 @@ const UpdateRecordsZod = strictObject('the input', {
     .describe('Name of the table whose rows to change (snake_case, singular or plural).'),
   records: z
     .array(z.record(z.string(), z.unknown()))
+    .min(1, { error: 'give at least one row' })
     .describe(
       'One object per row. Its primary key column (usually "id") names the row: its id, or "@<table>[<index>]" for a sample row seeded when the app was built. The other keys are the columns to set, by column name (snake_case); a value may also be "@<table>[<index>]".',
     ),

@@ -10,7 +10,7 @@ import { CLI_NAME, knownContext, openCliStore } from '../session';
  * the shared store, apis entry of the network, then the database id and the endpoints it embeds.
  */
 export async function readBoundDatabase(ctx: CommandContext, selectedNetwork?: string): Promise<{ id: string; name: string; api: ProjectApi }> {
-  const store = openCliStore(ctx.env);
+  const store = openCliStore(ctx);
   const network = selectedNetwork ?? knownContext(ctx, store) ?? currentContextName(store);
   if (!network) {
     throw new CliError<CliCode>({

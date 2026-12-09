@@ -2,7 +2,8 @@ import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harne
 import { api, auth, modules } from '@constructive-io/sdk';
 
 import { phantomFailure, probeDatabase, probeDatabaseDataPlane, type UnreachableCause } from './db-probe';
-import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure } from './failure';
+import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure, signedOutFailure } from './failure';
+import { statusAdapter } from './graphql-http';
 import {
   DEFAULT_DATA_TOKEN_SKEW_MS,
   getHost,
@@ -14,7 +15,7 @@ import {
   reprovisionAdvice,
 } from './host';
 import { readProjectBinding } from './project-binding';
-import { isDatabaseName, isEndpoint, isUuid } from './project-file';
+import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE } from './project-file';
 import type { ProjectApi } from './project-store';
 import { endpointMissingHint } from './run-codegen/endpoints';
 
@@ -159,6 +160,8 @@ export async function resolveProjectContext(
   let env: Record<ContextEnvKey, string | undefined>;
   let endpointNetwork: string | null | undefined;
   let boundApi: ProjectApi | undefined;
+  // A directory with no binding is reported only to someone signed in, as main does: the sign-in is checked first.
+  let deferredBindingFailure: Why | undefined;
   const host = getHost();
   if (typeof input === 'string') {
     let store;
@@ -168,19 +171,26 @@ export async function resolveProjectContext(
       return unresolved('failed', { message: `Could not read the shared project store: ${err instanceof Error ? err.message : String(err)}` });
     }
     endpointNetwork = host.endpointNetwork?.();
+    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: undefined, DATABASE_NAME: undefined, OWNER_ID: undefined };
     if (!store || !endpointNetwork) {
-      return unresolved('not-bound', {
+      deferredBindingFailure = {
         message: 'No network context and shared project store are available, so the database link of this directory cannot be resolved.',
         hint: 'Choose a backend context, then retry.',
         calls: [NEW_DATABASE],
-      });
+      };
+    } else {
+      const binding = await readProjectBinding(input, endpointNetwork, store);
+      if (binding.kind === 'failed') {
+        if (binding.failure.code === 'not-bound') {
+          deferredBindingFailure = { ...binding.failure, calls: [NEW_DATABASE] };
+        } else {
+          return unresolved(binding.failure.code === 'missing-credentials' ? 'missing-credentials' : 'failed', { ...binding.failure, calls: [NEW_DATABASE] });
+        }
+      } else {
+        boundApi = binding.value.api;
+        env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
+      }
     }
-    const binding = await readProjectBinding(input, endpointNetwork, store);
-    if (binding.kind === 'failed') {
-      return unresolved(binding.failure.code === 'missing-credentials' ? 'missing-credentials' : binding.failure.code === 'failed' ? 'failed' : 'not-bound', { ...binding.failure, calls: [NEW_DATABASE] });
-    }
-    boundApi = binding.value.api;
-    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
   } else {
     env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
     const invalid = invalidContextKeys(env);
@@ -192,7 +202,7 @@ export async function resolveProjectContext(
     }
   }
   const accessToken = env.ACCESS_TOKEN;
-  const databaseId = env.DATABASE_ID!;
+  const databaseId = env.DATABASE_ID;
 
   // An injected pin wins for the DATA plane (the access key belongs to whatever
   // backend the host injected it for); otherwise the host's backend config,
@@ -214,10 +224,22 @@ export async function resolveProjectContext(
   const account = accountRead.value;
   const accountBearer = account?.apiKey ?? account?.accessToken;
   if (!accountBearer) {
+    const signedOut = signedOutFailure(host.signInHint);
+    const signedOutDatabaseName = env.DATABASE_NAME || boundApi?.name || '';
+    const appUser = databaseId ? await host.previewToken?.({ databaseId, databaseName: signedOutDatabaseName })?.catch((): null => null) : null;
+    if (!appUser) return unresolved('missing-credentials', signedOut);
+    const app = signedOutDatabaseName ? `the app ${signedOutDatabaseName}` : 'the app of this database';
     return unresolved('missing-credentials', {
-      code: 'signed-out',
-      message: 'No usable account credential to reach the Constructive control plane.',
-      hint: host.signInHint ?? 'Sign in to the app, then retry.',
+      ...signedOut,
+      message: `No one is signed in to a Constructive account. A user is signed in to ${app}, but that sign-in cannot find the app's database: only the account sign-in can.`,
+    });
+  }
+  // Binding a directory needs a sign-in, so a directory with no binding is reported only to someone signed in.
+  if (!databaseId) {
+    return unresolved('not-bound', deferredBindingFailure ?? {
+      message: `This directory is not bound to a database yet (no binding in ${PROJECT_FILE}).`,
+      hint: 'Create or bind a database for this directory (the person approves it), then retry.',
+      calls: [NEW_DATABASE],
     });
   }
   if (!controlApiEndpoint || !controlModulesEndpoint) {
@@ -225,7 +247,7 @@ export async function resolveProjectContext(
   }
   const controlHeaders = { Authorization: `Bearer ${accountBearer}` };
 
-  const apiClient = api.createClient({ endpoint: controlApiEndpoint, headers: controlHeaders });
+  const apiClient = api.createClient({ adapter: statusAdapter(controlApiEndpoint, controlHeaders) });
 
   // Always probe the bound database — the DATABASE_ID stamp proves it WAS
   // bound, never that the database still exists (backend refresh, deletion,
@@ -317,7 +339,7 @@ export async function resolveProjectContext(
   return {
     context: {
       api: apiClient,
-      modules: modules.createClient({ endpoint: controlModulesEndpoint, headers: controlHeaders }),
+      modules: modules.createClient({ adapter: statusAdapter(controlModulesEndpoint, controlHeaders) }),
       databaseId,
       schemaId,
       ownerId,
@@ -347,23 +369,23 @@ function unreachableFailure(endpoint: string, cause: UnreachableCause, detail: s
     };
   case 'error':
     return {
-      code: 'backend-unreachable',
+      code: 'backend-error',
       message: `The Constructive backend at ${endpoint} answered with an error while checking the bound database (${detail}).`,
       hint: "Retry; if it keeps failing, check the backend's logs.",
       retryable: true,
     };
   case 'server':
     return {
-      code: 'backend-unreachable',
+      code: 'backend-error',
       message: `The Constructive backend at ${endpoint} is failing (${detail}).`,
-      hint: 'Check it is running, then retry.',
+      hint: "Retry later; if it keeps failing, tell the backend's operator.",
       retryable: true,
     };
   case 'rate-limited':
     return {
       code: 'rate-limited',
       message: `The Constructive backend at ${endpoint} is limiting how many requests it takes (${detail}).`,
-      hint: 'Wait, as long as the message says when the backend gave a time, then call again.',
+      hint: 'Wait, as long as the message says when the backend gave a time, then try again.',
       retryable: true,
     };
   default:
@@ -522,10 +544,7 @@ export async function resolveOrgName(ownerId: string): Promise<string | undefine
     if (!bearer) return undefined;
     const authEndpoint = config?.authEndpoint ?? derivedAuthEndpoint(config?.apiEndpoint);
     if (!authEndpoint) return undefined;
-    const client = auth.createClient({
-      endpoint: authEndpoint,
-      headers: { Authorization: `Bearer ${bearer}` },
-    });
+    const client = auth.createClient({ adapter: statusAdapter(authEndpoint, { Authorization: `Bearer ${bearer}` }) });
     const result = await client.user
       .findMany({
         select: { displayName: true, username: true },

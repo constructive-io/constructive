@@ -3,6 +3,60 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.40.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.39.0...@constructive-io/graphql-server@5.40.0) (2026-12-09)
+
+### Bug Fixes
+
+- **server:** bring back the route of the bot check style sheet ([0d1977d](https://github.com/constructive-io/constructive/commit/0d1977daa93e14939273e4d48be430beb62202f1))
+- **server:** bring the checking line back after a timed-out bot check, and keep the page reachable when zoomed ([85af719](https://github.com/constructive-io/constructive/commit/85af719a69c0437acec26d0d5b4d82061eb67e05))
+- **server:** give the bot check page's checking line a time limit, and drop a trailing comma ([0935464](https://github.com/constructive-io/constructive/commit/0935464ea9e55113b6fba4794e16ef01ed1c974e))
+- **server:** hide Retry when the bot check starts over after a failed reset ([ade3814](https://github.com/constructive-io/constructive/commit/ade38145d47769bd3f3fdd4dc9aaeeda0755103e))
+- **server:** keep the instruction's space when it is hidden on the bot check page ([dd86c2f](https://github.com/constructive-io/constructive/commit/dd86c2f7e31d50030261b7b928350d077f282b2d)), closes [#2144](https://github.com/constructive-io/constructive/issues/2144)
+- **server:** style the bot check page and hide the widget until a click is needed ([3dd2dac](https://github.com/constructive-io/constructive/commit/3dd2dac44501237730f7f858593a405db5a89994))
+
+### Features
+
+- **server:** offer a Cancel on the bot check page ([6301883](https://github.com/constructive-io/constructive/commit/63018837f3771867829cb2b9259af5fb15ed370e)), closes [constructive-desktop#376](https://github.com/constructive-desktop/issues/376)
+
+# [5.39.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.2...@constructive-io/graphql-server@5.39.0) (2026-12-05)
+
+### Features
+
+- **server:** webauthnStepUpBegin/Finish mark the session MFA-verified after a passkey tap ([#2145](https://github.com/constructive-io/constructive/issues/2145)) ([f5e50ae](https://github.com/constructive-io/constructive/commit/f5e50ae2a1818b90cdebdd8541dc8b02659e67ed))
+
+## [5.38.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.1...@constructive-io/graphql-server@5.38.2) (2026-12-05)
+
+### Bug Fixes
+
+- **graphql-server:** refuse to serve through a login that can bypass RLS ([#2140](https://github.com/constructive-io/constructive/issues/2140)) ([caf2f42](https://github.com/constructive-io/constructive/commit/caf2f421baa28eeca6044eb86cdbd0fd2d05251f))
+
+## [5.38.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.0...@constructive-io/graphql-server@5.38.1) (2026-12-04)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+# [5.38.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.8...@constructive-io/graphql-server@5.38.0) (2026-12-04)
+
+### Bug Fixes
+
+- **captcha:** verify Turnstile tokens and gate the calls that send ([#2117](https://github.com/constructive-io/constructive/issues/2117)) ([a55f549](https://github.com/constructive-io/constructive/commit/a55f5492466913b2672ece0e7d7108088474685a))
+
+### Features
+
+- **captcha:** serve the challenge page the desktop app loads ([#2119](https://github.com/constructive-io/constructive/issues/2119)) ([8bec0dd](https://github.com/constructive-io/constructive/commit/8bec0dd15ea4ebbaf045369890fa32370b30c170)), closes [#2117](https://github.com/constructive-io/constructive/issues/2117)
+
+## [5.37.8](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.7...@constructive-io/graphql-server@5.37.8) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server,graphql-env:** re-check the credentials of open WebSockets ([#2138](https://github.com/constructive-io/constructive/issues/2138)) ([ce48a0b](https://github.com/constructive-io/constructive/commit/ce48a0b33722055c3bacc0ef81b8eaa6f7c104e1))
+- **graphql-server:** close a retired handler's WebSockets so clients resubscribe ([#2137](https://github.com/constructive-io/constructive/issues/2137)) ([4cdb9e1](https://github.com/constructive-io/constructive/commit/4cdb9e1d1954294538ead4ed350450409dcada3b))
+
+## [5.37.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.6...@constructive-io/graphql-server@5.37.7) (2026-12-04)
+
+### Bug Fixes
+
+- **graphql-server:** keep open WebSockets out of the HTTP request budget ([#2132](https://github.com/constructive-io/constructive/issues/2132)) ([0ab7e4c](https://github.com/constructive-io/constructive/commit/0ab7e4c301041a59b51302b534e22d843f16e132))
+
 ## [5.37.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.37.5...@constructive-io/graphql-server@5.37.6) (2026-12-04)
 
 ### Bug Fixes

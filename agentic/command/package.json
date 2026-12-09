@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/command",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "the typed command layer of the Constructive CLI on zod, with one approval step for every change, and the binding of a HarnessTool to a command",
   "main": "index.js",

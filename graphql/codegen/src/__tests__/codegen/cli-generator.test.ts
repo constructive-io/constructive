@@ -1,4 +1,10 @@
-import { generateCli, generateMultiTargetCli, resolveBuiltinNames } from '../../core/codegen/cli';
+import {
+  generateCli,
+  generateCustomCommand,
+  generateMultiTargetCli,
+  generateTableCommand,
+  resolveBuiltinNames,
+} from '../../core/codegen/cli';
 import type { MultiTargetDocsInput } from '../../core/codegen/cli/docs-generator';
 import {
   generateMultiTargetReadme,
@@ -916,5 +922,56 @@ describe('cli stashName', () => {
       const file = multi.files.find((f) => f.fileName === fileName);
       expect(file!.content).toContain('stashName: "shared"');
     }
+  });
+});
+
+describe('cli-generator argument coercion and failures', () => {
+  const grantOp: Operation = {
+    name: 'grantCredits',
+    kind: 'mutation',
+    args: [
+      {
+        name: 'input',
+        type: createTypeRef('NON_NULL', null, createTypeRef('INPUT_OBJECT', 'GrantCreditsInput')),
+      },
+    ],
+    returnType: createTypeRef('OBJECT', 'GrantCreditsPayload'),
+  };
+  const typeRegistry: TypeRegistry = new Map([
+    [
+      'GrantCreditsInput',
+      {
+        kind: 'INPUT_OBJECT',
+        name: 'GrantCreditsInput',
+        inputFields: [
+          { name: 'amount', type: createTypeRef('SCALAR', 'BigInt') },
+          { name: 'metadata', type: createTypeRef('SCALAR', 'JSON') },
+          { name: 'reason', type: createTypeRef('SCALAR', 'String') },
+          {
+            name: 'tags',
+            type: createTypeRef('LIST', null, createTypeRef('SCALAR', 'JSON')),
+          },
+        ],
+      },
+    ],
+  ]);
+  const file = generateCustomCommand(grantOp, { typeRegistry });
+
+  it('coerces JSON and BigInt input fields of a custom operation by type', () => {
+    expect(file.content).toContain('coerceNestedAnswers(parsedAnswers, {');
+    expect(file.content).toMatch(/"input\.amount": "bigint"/);
+    expect(file.content).toMatch(/"input\.metadata": "json"/);
+    expect(file.content).not.toContain('input.reason');
+    expect(file.content).not.toContain('input.tags');
+    expect(file.content).toContain('coercedAnswers as unknown as GrantCreditsVariables');
+  });
+
+  it('fails the command when the API rejects it', () => {
+    expect(file.content).toContain('.execute().then(ensureOk)');
+    const table = generateTableCommand(carTable);
+    const executes = table.content.match(/\.execute\(\)/g) ?? [];
+    const guarded = table.content.match(/\.execute\(\)\.then\(ensureOk\)/g) ?? [];
+    expect(executes.length).toBeGreaterThan(0);
+    expect(guarded.length).toBe(executes.length);
   });
 });

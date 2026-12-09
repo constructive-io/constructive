@@ -21,7 +21,7 @@ const { sessionToolsHost } = require(${JSON.stringify(sessionEntry)});
 
 module.exports = createDbTools(
   sessionToolsHost({ signInHint: 'Run \`agent login\` to sign in.', repairHint: ${JSON.stringify(REPAIR_HINT)} }),
-  { excludeTools: ['add_records', 'update_records', 'delete_records', 'create_api_key'] }
+  { excludeTools: ['add_records', 'update_records', 'delete_records', 'list_records', 'create_api_key'] }
 );
 `;
 }

@@ -236,6 +236,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       node-type-registry:
         specifier: workspace:^
         version: link:../../packages/node-type-registry/dist
@@ -458,9 +461,6 @@ importers:
       '@constructive-io/errors':
         specifier: workspace:^
         version: link:../../packages/errors/dist
-      '@constructive-io/fetch':
-        specifier: ^1.2.0
-        version: 1.2.0
       '@constructive-io/sdk':
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist
@@ -1837,6 +1837,9 @@ importers:
       jest:
         specifier: ^30.4.2
         version: 30.4.2(@types/node@22.19.11)(ts-node@10.9.2(@types/node@22.19.11)(typescript@6.0.3))
+      nested-obj:
+        specifier: ^0.2.3
+        version: 0.2.3
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -2215,6 +2218,9 @@ importers:
       '@agentic-kit/ollama':
         specifier: workspace:*
         version: link:../../agentic/ollama/dist
+      '@constructive-io/captcha':
+        specifier: workspace:^
+        version: link:../../packages/captcha/dist
       '@constructive-io/csrf':
         specifier: workspace:^
         version: link:../../packages/csrf/dist
@@ -2679,6 +2685,19 @@ importers:
         version: 0.8.0
     publishDirectory: dist
 
+  packages/captcha:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.19.11
+        version: 22.19.19
+      makage:
+        specifier: ^0.8.0
+        version: 0.8.0
+      ts-node:
+        specifier: ^10.9.2
+        version: 10.9.2(@types/node@22.19.19)(typescript@6.0.3)
+    publishDirectory: dist
+
   packages/cli:
     dependencies:
       '@agentic-kit/command':
@@ -2696,9 +2715,6 @@ importers:
       '@agentic-kit/session':
         specifier: workspace:^
         version: link:../../agentic/session/dist
-      '@constructive-io/fetch':
-        specifier: ^1.2.0
-        version: 1.2.0
       '@constructive-io/graphql-codegen':
         specifier: workspace:^
         version: link:../../graphql/codegen/dist
@@ -2926,10 +2942,6 @@ importers:
     publishDirectory: dist
 
   packages/node-type-registry:
-    dependencies:
-      blocks-schema:
-        specifier: ^0.5.4
-        version: 0.5.5
     devDependencies:
       '@babel/generator':
         specifier: ^7.29.0
@@ -2940,6 +2952,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      blocks-schema:
+        specifier: ^0.5.4
+        version: 0.5.5
       makage:
         specifier: ^0.8.0
         version: 0.8.0
@@ -20398,6 +20413,24 @@ snapshots:
       '@tsconfig/node14': 1.0.3
       '@tsconfig/node16': 1.0.4
       '@types/node': 22.19.11
+      acorn: 8.15.0
+      acorn-walk: 8.3.4
+      arg: 4.1.3
+      create-require: 1.1.1
+      diff: 4.0.2
+      make-error: 1.3.6
+      typescript: 6.0.3
+      v8-compile-cache-lib: 3.0.1
+      yn: 3.1.1
+
+  ts-node@10.9.2(@types/node@22.19.19)(typescript@6.0.3):
+    dependencies:
+      '@cspotcode/source-map-support': 0.8.1
+      '@tsconfig/node10': 1.0.12
+      '@tsconfig/node12': 1.0.11
+      '@tsconfig/node14': 1.0.3
+      '@tsconfig/node16': 1.0.4
+      '@types/node': 22.19.19
       acorn: 8.15.0
       acorn-walk: 8.3.4
       arg: 4.1.3

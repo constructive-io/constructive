@@ -9,6 +9,7 @@ jest.mock('@constructive-io/express-context', () => ({
   }))
 }));
 
+import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
 import type { Request, Response } from 'express';
 import type { Pool } from 'pg';
@@ -16,6 +17,7 @@ import { getPgPool } from 'pg-cache';
 
 import type { ApiOptions } from '../../types';
 import { createApiMiddleware, getApiConfig, getSvcKey } from '../api';
+import { API_ROLE_VALIDATION_SQL, SERVER_LOGIN_VALIDATION_SQL } from '../api-roles';
 import { evictAllServiceKeys } from '../cache-generation';
 
 const mockGetPgPool = getPgPool as jest.MockedFunction<typeof getPgPool>;
@@ -120,7 +122,8 @@ describe('api middleware routing priority', () => {
     const calls = query.mock.calls.length;
     await getApiConfig(createPrivateOptions(), req);
     expect(query).toHaveBeenCalledTimes(calls);
-    expect(query.mock.calls.filter(([sql]) => sql.includes('pg_catalog.pg_roles'))).toHaveLength(1);
+    expect(query.mock.calls.filter(([sql]) => sql === API_ROLE_VALIDATION_SQL)).toHaveLength(1);
+    expect(query.mock.calls.filter(([sql]) => sql === SERVER_LOGIN_VALIDATION_SQL)).toHaveLength(1);
     expect(query.mock.calls).toEqual(expect.arrayContaining([
       [expect.stringContaining('FROM function_resolution.api_by_name($1, $2)'), ['db-123', 'customer-api']]
     ]));
@@ -139,6 +142,7 @@ describe('missing served role on an X-Api-Name row', () => {
 
   const poolWithApiRow = (row: Record<string, unknown>, forbidden: string[] = []): void => {
     const query = jest.fn(async (_sql: string, params: unknown[]) => {
+      if (_sql === SERVER_LOGIN_VALIDATION_SQL) return { rows: [] };
       if (_sql.includes('pg_catalog.pg_roles')) return { rows: forbidden.map((rolname) => ({ rolname, reason: 'superuser or BYPASSRLS' })) };
       if (Array.isArray(params[0])) {
         return { rows: (params[0] as string[]).map((schema_name) => ({ schema_name })) };
@@ -253,6 +257,7 @@ describe('API resolution across listener recovery', () => {
       let reads = 0;
       let validations = 0;
       const query = jest.fn(async (sql: string) => {
+        if (sql === SERVER_LOGIN_VALIDATION_SQL) return { rows: [] };
         if (sql.includes('pg_catalog.pg_roles')) {
           if (++validations !== 1) return { rows: [] };
           startValidation();
@@ -300,5 +305,73 @@ describe('api middleware when the database cannot be reached', () => {
 
     expect(next).toHaveBeenCalledWith(refused);
     expect(res.status).not.toHaveBeenCalled();
+  });
+});
+
+describe('server login that can bypass RLS', () => {
+  const env = process.env.NODE_ENV;
+
+  beforeEach(() => {
+    svcCache.clear();
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    svcCache.clear();
+    if (env === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = env;
+    jest.restoreAllMocks();
+  });
+
+  const request = () => createRequest({
+    host: 'admin.localhost', 'X-Database-Id': 'db-123', 'X-Api-Name': 'customer-api'
+  });
+
+  const poolWithPrivilegedLogin = () => {
+    const query = jest.fn(async (sql: string, params: unknown[]) => {
+      if (sql === SERVER_LOGIN_VALIDATION_SQL) {
+        return { rows: [{ rolname: 'deploy_superuser', reason: 'superuser or BYPASSRLS' }] };
+      }
+      if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
+      if (Array.isArray(params[0])) {
+        return { rows: (params[0] as string[]).map((schema_name) => ({ schema_name })) };
+      }
+      return { rows: [{
+        api_id: 'api-123', database_id: 'db-123', role_name: 'authenticated',
+        anon_role: 'anonymous', is_public: false, schemas: ['api_public']
+      }] };
+    });
+    mockGetPgPool.mockReturnValue({ query } as unknown as Pool);
+    return query;
+  };
+
+  it('answers 500 in production and caches nothing', async () => {
+    process.env.NODE_ENV = 'production';
+    poolWithPrivilegedLogin();
+    const res = { status: jest.fn().mockReturnThis(), send: jest.fn() };
+    const next = jest.fn();
+
+    await createApiMiddleware(createPrivateOptions())(request(), res as unknown as Response, next);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(next).not.toHaveBeenCalled();
+    expect(svcCache.size).toBe(0);
+  });
+
+  it('rejects with SERVER_LOGIN_FORBIDDEN in production', async () => {
+    process.env.NODE_ENV = 'production';
+    poolWithPrivilegedLogin();
+    await expect(getApiConfig(createPrivateOptions(), request())).rejects.toMatchObject({
+      code: 'SERVER_LOGIN_FORBIDDEN', login: 'deploy_superuser'
+    });
+  });
+
+  it('serves outside production', async () => {
+    process.env.NODE_ENV = 'development';
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    poolWithPrivilegedLogin();
+    await expect(getApiConfig(createPrivateOptions(), request())).resolves.toMatchObject({
+      roleName: 'authenticated', anonRole: 'anonymous'
+    });
   });
 });

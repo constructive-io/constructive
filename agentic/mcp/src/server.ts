@@ -25,6 +25,7 @@ import {
   McpServer,
   type RequestStateCodec,
   type ServerContext,
+  type StandardSchemaWithJSON,
   type ToolAnnotations
 } from '@modelcontextprotocol/server';
 import { serveStdio as serveSdkStdio, type StdioServerHandle, StdioServerTransport } from '@modelcontextprotocol/server/stdio';
@@ -57,18 +58,43 @@ const CHANGE_ANNOTATIONS: ToolAnnotations = { readOnlyHint: false, destructiveHi
 
 const isServed = (tool: AnyHarnessTool, readOnly: boolean): boolean => tool.effect === 'read' || !readOnly;
 
+// Some model APIs refuse a tool whose input schema has one of these at its root.
+const ROOT_COMBINATORS = ['anyOf', 'oneOf', 'allOf', 'not'];
+
+type JsonSchemaObject = Record<string, unknown>;
+
+const withoutRootRule = (json: JsonSchemaObject): JsonSchemaObject =>
+  Object.fromEntries(Object.entries(json).filter(([key]) => key !== 'x-rule' && !ROOT_COMBINATORS.includes(key)));
+
 /**
- * The schema the SDK checks a call with: the tool's parameters behind the
- * harness's null rule (null for an optional key that does not take null is not
- * given). A preprocess step has no JSON Schema of its own, so tools/list shows
- * the parameters as they are.
+ * The input schema and description tools/list publishes for a tool. The SDK checks a call with the tool's parameters
+ * behind the harness's null rule (null for an optional key that does not take null is not given); a preprocess step
+ * has no JSON Schema of its own, so tools/list shows the parameters. A combinator at their root is left out of what is
+ * listed, and the rule it states, in the words of the schema's `x-rule`, ends the description; a call is still checked
+ * against it.
  */
-function inputSchemaOf(tool: AnyHarnessTool): z.ZodType<Record<string, unknown>, unknown> {
+function listedTool(tool: AnyHarnessTool): { inputSchema: StandardSchemaWithJSON<unknown, Record<string, unknown>>; description: string } {
   if (tool.parameters._zod.def.type !== 'object') {
     throw new Error(`The tool "${tool.name}" takes parameters that are not an object, and an MCP tool's input must be one. Wrap them in z.object().`);
   }
   const parameters = tool.parameters as z.ZodObject;
-  return z.preprocess((value) => normalizeToolParams(parameters, value), parameters);
+  const checked: StandardSchemaWithJSON<unknown, Record<string, unknown>> = z.preprocess((value) => normalizeToolParams(parameters, value), parameters);
+  const standard = checked['~standard'];
+  const json = standard.jsonSchema.input({ target: 'draft-2020-12' });
+  const combinators = ROOT_COMBINATORS.filter((key) => key in json);
+  if (combinators.length === 0) return { inputSchema: checked, description: tool.description };
+  const rule = json['x-rule'];
+  if (typeof rule !== 'string' || !rule.trim()) {
+    throw new Error(
+      `The tool "${tool.name}" has ${combinators.join(' and ')} at the root of its input schema, which some model APIs refuse, so MCP leaves it out of the listed schema, but the schema gives no "x-rule" to say its rule in the description. ` +
+        'Add the rule in one sentence beside it, as .meta({ ..., "x-rule": "<the rule>" }).'
+    );
+  }
+  const jsonSchema = {
+    input: (options: Parameters<typeof standard.jsonSchema.input>[0]) => withoutRootRule(standard.jsonSchema.input(options)),
+    output: (options: Parameters<typeof standard.jsonSchema.output>[0]) => withoutRootRule(standard.jsonSchema.output(options))
+  };
+  return { inputSchema: { '~standard': { ...standard, jsonSchema } }, description: `${tool.description} ${rule.trim()}` };
 }
 
 const toolList = (tools: readonly AnyHarnessTool[]): string => {
@@ -248,7 +274,7 @@ function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOp
 /** A factory of MCP servers that serve `tools`, one server per connection (or per request on HTTP). */
 export function createMcpServerFactory(options: McpToolsOptions): () => McpServer {
   const served = options.tools.filter((tool) => isServed(tool, options.readOnly));
-  const schemas = served.map(inputSchemaOf);
+  const listed = served.map(listedTool);
   const instructions = serverInstructions(served, options.readOnly, options.instructions);
   // One key for every server this factory makes, so a preview minted by one can be answered on another (HTTP).
   const codec = createRequestStateCodec<Shown>({ key: randomBytes(32) });
@@ -262,9 +288,9 @@ export function createMcpServerFactory(options: McpToolsOptions): () => McpServe
         tool.name,
         {
           title: tool.label,
-          description: tool.description,
+          description: listed[index].description,
           annotations: tool.effect === 'read' ? READ_ANNOTATIONS : CHANGE_ANNOTATIONS,
-          inputSchema: schemas[index]
+          inputSchema: listed[index].inputSchema
         },
         handlerFor(tool, server, options, codec)
       );

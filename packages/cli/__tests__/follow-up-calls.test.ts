@@ -127,7 +127,8 @@ describe('the calls a tool suggests', () => {
     ['template', 'delete', 'Demo'],
     ['records', 'add', 'notes', '--records', '[{"title":"a"}]'],
     ['records', 'update', 'notes', '--records', '[{"id":"00000000-0000-4000-8000-000000000003","title":"b"}]'],
-    ['records', 'delete', 'notes', '--all']
+    ['records', 'delete', 'notes', '--all'],
+    ['records', 'list', 'notes']
   ];
 
   it('lists every tool command that needs the bound database', () => {

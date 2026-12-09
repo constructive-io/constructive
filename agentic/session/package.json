@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/session",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "the shared Constructive sign-in: backend contexts, email and password sign-in, the stored session, agent credentials and the CONSTRUCTIVE_* environment overrides, for every binary",
   "main": "index.js",
@@ -31,7 +31,6 @@
   "dependencies": {
     "@agentic-kit/db-tools": "workspace:^",
     "@constructive-io/errors": "workspace:^",
-    "@constructive-io/fetch": "^1.2.0",
     "@constructive-io/sdk": "workspace:^",
     "appstash": "^0.10.0"
   },

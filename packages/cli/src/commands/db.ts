@@ -1,4 +1,4 @@
-import { type ChangeCommand, CliError, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { type ChangeCommand, CliError, type CommandContext, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
 import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import { z } from 'zod';
@@ -9,6 +9,7 @@ import {
   backendError,
   bindTools,
   boundDatabaseId,
+  changeExamples,
   CLI_NAME,
   type ControlPlane,
   controlPlane,
@@ -64,15 +65,19 @@ async function listDatabases(plane: ControlPlane, session: Session, cwd: string)
   }));
 }
 
-/** The databases as a table: `*` marks the bound one, and OWNER shows only when the list holds a database of another owner. */
-function databasesText(rows: DatabaseRow[]): string {
+/**
+ * The databases as a table: `*` marks the bound one, and OWNER shows only when the list holds a database of another
+ * owner. A terminal also gets a line that says what `*` means.
+ */
+function databasesText(rows: DatabaseRow[], ctx: CommandContext): string {
   if (!rows.length) return 'No databases yet.';
   const owners = rows.some((row) => !row.yours);
-  const table = alignColumns([
+  const table = ctx.table(
     ['', 'NAME', 'ID', 'CREATED', ...(owners ? ['OWNER'] : [])],
-    ...rows.map((row) => [row.bound ? '*' : '', row.name ?? '', row.id, row.createdAt ? dayOf(row.createdAt) : '', ...(owners ? [row.yours ? 'you' : row.ownerId ?? ''] : [])])
-  ]);
-  return [...table, ...(rows.some((row) => row.bound) ? ['* bound to this directory'] : [])].join('\n');
+    rows.map((row) => [row.bound ? '*' : '', row.name ?? '', row.id, row.createdAt ? dayOf(row.createdAt) : '', ...(owners ? [row.yours ? 'you' : row.ownerId ?? ''] : [])])
+  );
+  const marked = rows.some((row) => row.bound) && (ctx.stdout as { isTTY?: boolean }).isTTY;
+  return marked ? `${table}\n* bound to this directory` : table;
 }
 
 const dbList: ReadCommand<InputSchema, DatabaseRow[]> = {
@@ -85,7 +90,7 @@ const dbList: ReadCommand<InputSchema, DatabaseRow[]> = {
     const rows = await listDatabases(controlPlane(session), session, ctx.cwd);
     return {
       data: rows,
-      text: databasesText(rows),
+      text: databasesText(rows, ctx),
       next: rows.some((row) => row.yours)
         ? [ctx.next(['db', 'use', { placeholder: 'name-or-id' }], 'Bind this directory to one of yours')]
         : [ctx.next(['db', 'create', { placeholder: 'name' }], 'Create a database for this directory')]
@@ -121,7 +126,7 @@ const dbUse: ChangeCommand<typeof DbUseInput, unknown, Planned & { database: Dat
   effect: 'write',
   input: DbUseInput,
   positionals: ['database'],
-  examples: [{ command: `${CLI_NAME} db use my-app --yes` }],
+  examples: changeExamples('db use my-app'),
   async plan({ database }, ctx) {
     const session = await openSession(ctx);
     bindTools(session);
@@ -163,7 +168,7 @@ const dbUse: ChangeCommand<typeof DbUseInput, unknown, Planned & { database: Dat
     bindTools(await openSession(ctx));
     const details = await provisionDatabase({ databaseName: target.name, adopt: target.id }, { cwd: ctx.cwd, signal: ctx.signal });
     if (!details.success) throw bindError(details, target.name);
-    return { data: details, text: details.message, next: [ctx.next(['schema', 'show'], 'See its tables')] };
+    return { data: details, text: details.message, id: target.id, next: [ctx.next(['schema', 'show'], 'See its tables')] };
   }
 };
 
@@ -239,10 +244,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
   effect: 'destructive',
   input: DbDeleteInput,
   positionals: ['database'],
-  examples: [
-    { command: `${CLI_NAME} db delete old-app --dry-run`, description: 'Show what it deletes; nothing changes' },
-    { command: `printf %s "$PASSWORD" | ${CLI_NAME} db delete old-app --yes --password-stdin`, description: 'From a script: it emails a code, then says the second step' }
-  ],
+  examples: changeExamples('db delete old-app', { plan: 'See what it deletes; nothing changes', secret: true, scriptNote: 'it emails a code, then says the second step' }),
   async plan({ database }, ctx) {
     const session = await openSession(ctx);
     bindTools(session);

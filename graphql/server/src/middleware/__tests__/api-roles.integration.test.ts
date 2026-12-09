@@ -2,7 +2,7 @@ import { QuoteUtils } from '@pgsql/quotes';
 import { randomUUID } from 'crypto';
 import { getConnections, PgTestClient } from 'pgsql-test';
 
-import { API_ROLE_VALIDATION_SQL } from '../api-roles';
+import { API_ROLE_VALIDATION_SQL, SERVER_LOGIN_VALIDATION_SQL } from '../api-roles';
 
 describe('API role validation SQL', () => {
   let pg: PgTestClient;
@@ -130,5 +130,80 @@ describe('API role validation SQL', () => {
   it('accepts an empty served schema list', async () => {
     await createOwnedTable(schema);
     expect(await validate([])).toEqual([]);
+  });
+});
+
+describe('server login validation SQL', () => {
+  let pg: PgTestClient;
+  let db: PgTestClient;
+  let teardown: () => Promise<void>;
+  let role: string;
+  let parent: string;
+  const quote = QuoteUtils.quoteIdentifier;
+
+  beforeAll(async () => {
+    ({ pg, db, teardown } = await getConnections({}, []));
+  });
+
+  afterAll(async () => {
+    await teardown();
+  });
+
+  beforeEach(async () => {
+    await pg.beforeEach();
+    await db.beforeEach();
+    const prefix = `server_login_${randomUUID().replaceAll('-', '')}`;
+    role = `${prefix}_login`;
+    parent = `${prefix}_parent`;
+    await pg.query(`CREATE ROLE ${quote(role)} NOLOGIN NOSUPERUSER NOBYPASSRLS;
+      CREATE ROLE ${quote(parent)} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+  });
+
+  afterEach(async () => {
+    await db.afterEach();
+    await pg.afterEach();
+  });
+
+  const check = async (name: string | null) =>
+    (await pg.query(SERVER_LOGIN_VALIDATION_SQL, [name])).rows;
+
+  it('accepts a plain login', async () => {
+    expect(await check(role)).toEqual([{ rolname: role, reason: null }]);
+  });
+
+  it.each(['SUPERUSER', 'BYPASSRLS'])('rejects a %s login', async (attribute) => {
+    await pg.query(`ALTER ROLE ${quote(role)} ${attribute}`);
+    expect(await check(role)).toEqual([{ rolname: role, reason: 'superuser or BYPASSRLS' }]);
+  });
+
+  it.each(['SUPERUSER', 'BYPASSRLS'])('rejects a login that can SET ROLE into a %s role', async (attribute) => {
+    await pg.query(`ALTER ROLE ${quote(parent)} ${attribute};
+      GRANT ${quote(parent)} TO ${quote(role)} WITH INHERIT FALSE, SET TRUE`);
+    expect(await check(role)).toEqual([{ rolname: role, reason: 'member of privileged role' }]);
+  });
+
+  it('accepts privileged membership without SET', async () => {
+    await pg.query(`ALTER ROLE ${quote(parent)} BYPASSRLS;
+      GRANT ${quote(parent)} TO ${quote(role)} WITH INHERIT TRUE, SET FALSE`);
+    expect(await check(role)).toEqual([{ rolname: role, reason: null }]);
+  });
+
+  it('accepts membership in request roles that do not bypass RLS', async () => {
+    await pg.query(`GRANT ${quote(parent)} TO ${quote(role)} WITH SET TRUE`);
+    expect(await check(role)).toEqual([{ rolname: role, reason: null }]);
+  });
+
+  it('checks the session login when no role is named', async () => {
+    const [{ admin, privileged }] = (await pg.query(`SELECT session_user AS admin,
+      (SELECT rolsuper OR rolbypassrls FROM pg_catalog.pg_roles WHERE rolname = session_user) AS privileged`)).rows;
+    expect(privileged).toBe(true);
+    expect(await check(null)).toEqual([{ rolname: admin, reason: 'superuser or BYPASSRLS' }]);
+
+    await pg.query(`SET LOCAL SESSION AUTHORIZATION ${quote(role)}`);
+    try {
+      expect(await check(null)).toEqual([{ rolname: role, reason: null }]);
+    } finally {
+      await pg.query('RESET SESSION AUTHORIZATION');
+    }
   });
 });

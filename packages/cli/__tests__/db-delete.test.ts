@@ -23,6 +23,7 @@ let ops: string[];
 let codesOn: boolean;
 let mfaVerified: boolean;
 let deleted: boolean;
+let deleteStatus: number | undefined;
 
 beforeEach(async () => {
   savedEnv = { ...process.env };
@@ -34,18 +35,20 @@ beforeEach(async () => {
   codesOn = true;
   mfaVerified = false;
   deleted = false;
+  deleteStatus = undefined;
   // The backend's step-up, as it answers: a password step meets fresh_auth, and the delete then asks for a code.
   server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = /(ListDatabases|StepUpPassword|StepUpSend|StepUpCode|DeleteDatabase)/.exec(query)?.[1] ?? 'other';
+      const op = /(ListDatabases|ProbeDatabase|StepUpPassword|StepUpSend|StepUpCode|DeleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
       ops.push(op);
       const answer = (data: unknown) => res.end(JSON.stringify(data));
       res.setHeader('content-type', 'application/json');
       switch (op) {
       case 'ListDatabases':
+      case 'ProbeDatabase':
         return answer({ data: { databases: { nodes: deleted ? [] : [{ ...DATABASE, createdAt: '2026-12-01T00:00:00Z' }] } } });
       case 'StepUpPassword':
         return answer({ data: { verifyPassword: { result: variables.input.password === 'pw' } } });
@@ -54,7 +57,13 @@ beforeEach(async () => {
       case 'StepUpCode':
         mfaVerified = variables.input.code === '123456';
         return answer({ data: { verifyStepUpCode: { result: mfaVerified } } });
+      case 'currentUser':
+        return answer({ data: { currentUser: { id: OWNER } } });
       case 'DeleteDatabase':
+        if (deleteStatus) {
+          res.statusCode = deleteStatus;
+          return res.end();
+        }
         if (!mfaVerified) return answer({ data: { deleteDatabase: null }, errors: [{ message: 'STEP_UP_REQUIRED_MFA', path: ['deleteDatabase'], extensions: { code: 'STEP_UP_REQUIRED_MFA', class: 'public' } }] });
         deleted = true;
         return answer({ data: { deleteDatabase: { clientMutationId: null } } });
@@ -64,7 +73,7 @@ beforeEach(async () => {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
+  endpoint = `http://api.localhost:${(server.address() as AddressInfo).port}/graphql`;
   writeBinding(project, { backend: endpoint, database: DATABASE, agent: 'helper' });
 });
 
@@ -104,6 +113,19 @@ async function signIn() {
   storeSignedIn(openStore(stash), 'dev', { userId: OWNER });
 }
 
+describe('db use', () => {
+  it('binds the directory and, without a terminal, puts the id of the database alone on stdout', async () => {
+    await signIn();
+    writeBinding(project, {});
+    const { code, out } = await run(['db', 'use', 'shop', '--yes', '--format', 'text']);
+    expect(code).toBe(0);
+    expect(out).toBe(`${DATABASE.id}\n`);
+    const projectId = readBinding(project)!.id as string;
+    expect(readBinding(project)).not.toHaveProperty('database');
+    expect(openStore(stash).getProject(projectId)?.apis.find((api) => api.network === 'dev')?.app).toBe(DATABASE.id);
+  });
+});
+
 describe('db delete', () => {
   it('checks the password, emails a code when the backend asks for one, and deletes on the run that gives it, leaving the store alone', async () => {
     await signIn();
@@ -128,7 +150,7 @@ describe('db delete', () => {
     // A platform operation only: the project entry keeps its cached link, and resolution names the phantom later.
     const projectId = readBinding(project)!.id as string;
     expect(openStore(stash).getProject(projectId)?.apis.find((api) => api.network === 'dev')?.app).toBe(DATABASE.id);
-    expect(ops.filter((op) => op !== 'ListDatabases')).toEqual(['StepUpPassword', 'DeleteDatabase', 'StepUpSend', 'StepUpCode', 'DeleteDatabase']);
+    expect(ops.filter((op) => op !== 'ListDatabases' && op !== 'currentUser')).toEqual(['StepUpPassword', 'DeleteDatabase', 'StepUpSend', 'StepUpCode', 'DeleteDatabase']);
   });
 
   it('deletes nothing, and says to turn email codes on, for an account without them', async () => {
@@ -137,6 +159,20 @@ describe('db delete', () => {
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
     expect(result.json.error).toMatchObject({ code: 'step-up-required', hint: expect.stringMatching(/Turn on email codes/) });
     expect(deleted).toBe(false);
+  });
+
+  it('says a delete that ended with HTTP 503 may have been applied, and is not to be retried as is', async () => {
+    await signIn();
+    deleteStatus = 503;
+
+    const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
+
+    expect(result.json.error).toMatchObject({
+      code: 'backend-error',
+      retryable: false,
+      message: expect.stringMatching(/HTTP 503; the change may have been applied all the same\.$/),
+      hint: 'Check whether the change was applied before you retry it.'
+    });
   });
 
   it('sends no delete when the backend does not accept the password', async () => {

@@ -1,10 +1,11 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type NextWord, type ReadCommand } from '@agentic-kit/command';
-import { PROJECT_FILE } from '@agentic-kit/db-tools';
+import { backendFetch, PROJECT_FILE } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   type AgentIdentity,
   type BackendConfig,
   checkContextName,
+  checkedEndpoint,
   ContextInUseError,
   ContextNameError,
   contextNameFor,
@@ -13,16 +14,15 @@ import {
   keyEndsSoon,
   type KeyRevocation,
   listAgents,
+  OperationStoppedError,
   type Plane,
   sessionProblem,
   signIn,
   SignInError,
   type SignInTarget,
   signInTarget,
-  signOut,
-  verifySession
+  signOut
 } from '@agentic-kit/session';
-import { createFetch } from '@constructive-io/fetch';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
@@ -31,8 +31,9 @@ import {
   activeAccount,
   type ActiveBackend,
   activeBackend,
-  agentStep,
   boundAgent,
+  boundDatabaseId,
+  checkedCredential,
   CLI_NAME,
   clockOf,
   CODE_STDIN,
@@ -51,6 +52,8 @@ import {
   passwordWords,
   personOnly,
   planeList,
+  rejectedError,
+  rejectedWords,
   repairStep,
   revocationWarning,
   type Session,
@@ -60,20 +63,28 @@ import {
   withSignInProof
 } from '../session';
 import { mayWords } from './agents';
-import { contextInUse } from './context';
+import { type AppUser, appUserOf } from './app';
+import { contextInUse, ENDPOINT, refuseEndpoints } from './context';
 
 /** Key-value lines, the keys padded to the widest: the layout of whoami and status. */
 const pairs = (rows: string[][]): string => alignColumns(rows).join('\n');
 
-const LoginInput = z.object({
-  email: z.string().describe('Email of the account'),
-  api_endpoint: z
-    .string()
-    .optional()
-    .describe('The api GraphQL endpoint of the backend, for example https://api.example.com/graphql. Default: the backend CONSTRUCTIVE_API_ENDPOINT names, else the backend of the context'),
-  ...PASSWORD_STDIN,
-  ...CODE_STDIN
-});
+const LoginInput = z
+  .object({
+    email: z.string().describe('Email of the account'),
+    api_endpoint: z
+      .string()
+      .optional()
+      .meta({
+        ...ENDPOINT,
+        description: 'The api GraphQL endpoint of the backend, for example https://api.example.com/graphql. https, or http for localhost. Default: the backend CONSTRUCTIVE_API_ENDPOINT names, else the backend of the context'
+      }),
+    ...PASSWORD_STDIN,
+    ...CODE_STDIN
+  })
+  .superRefine(({ api_endpoint: api }, ctx) => {
+    if (api !== undefined) refuseEndpoints(ctx, () => checkedEndpoint('api', api));
+  });
 
 type LoginInput = z.output<typeof LoginInput>;
 
@@ -193,7 +204,7 @@ function contextToFile(ctx: CommandContext): string | null {
  * --api-endpoint is a new backend filed under --context when given; with neither, a prompt.
  */
 async function loginTarget(input: LoginInput, ctx: CommandContext): Promise<LoginTarget> {
-  const store = openCliStore(ctx.env);
+  const store = openCliStore(ctx);
   const context = contextToFile(ctx) ?? undefined;
   const asTarget = (target: Extract<SignInTarget, { kind: 'target' }>, typed: string): LoginTarget => ({
     backend: target.backend,
@@ -285,32 +296,6 @@ function whoamiData(session: Session, account: ActiveAccount, backend: ActiveBac
   };
 }
 
-type Checked = { session: Session; check: CredentialCheck | null };
-
-/**
- * What the backend says of the credential, and the session it says it of. Under --as, a token it refuses gets one new
- * token and one more check (`agentStep`); no new token, or a second refusal, is the agent's session with no check.
- */
-async function checkedCredential(ctx: CommandContext, opened: Session): Promise<Checked> {
-  const checked = async (session: Session): Promise<Checked> => ({ session, check: session.state.kind === 'signed-in' ? await verifySession(session.state) : null });
-  const rejected = (outcome: Checked): outcome is Checked & { check: Extract<CredentialCheck, { kind: 'rejected' }> } => outcome.check?.kind === 'rejected';
-  const step = await agentStep(ctx, { again: true, run: (renewed) => checked(renewed ?? opened), refused: rejected });
-  return step.kind === 'done' ? step.outcome : { session: step.session, check: null };
-}
-
-function rejectedError(session: Session, check: Extract<CredentialCheck, { kind: 'rejected' }>): CliError {
-  return new CliError<CliCode>({
-    code: 'credential-rejected',
-    message: session.agent
-      ? `The backend rejected the access token of the agent "${session.agent}" (${check.reason}): the agent was deleted, or its key was revoked.`
-      : `The backend rejected the stored credential (${check.reason}), so commands that need it fail.`,
-    hint: session.agent ? `Renew its key as the person with "${CLI_NAME} agent renew ${session.agent}", or add the agent again if it was deleted.` : 'Sign in again.',
-    next: signInSteps(session),
-    exitCode: ExitCode.signInRequired,
-    ...(check.code ? { details: { serverCode: check.code } } : {})
-  });
-}
-
 const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
   name: 'login',
   summary: 'Sign in with email and password',
@@ -330,12 +315,15 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
     personOnly(ctx, 'login');
     const target = await loginTarget(input, ctx);
     const { backend } = target;
-    const store = openCliStore(ctx.env);
+    const store = openCliStore(ctx);
     const step = { store, context: target.context ?? contextNameFor(backend), authEndpoint: backend.authEndpoint, email: input.email, command: 'login', prompt: 'Password', cause: targetLine(target) };
     let result;
     try {
-      result = await withSignInProof(ctx, input, step, (proof) => signIn({ store, backend, ...(target.context ? { context: target.context } : {}), email: input.email, ...proof }));
+      result = await withSignInProof(ctx, input, step, (proof) =>
+        signIn({ store, backend, ...(target.context ? { context: target.context } : {}), email: input.email, signal: ctx.signal, ...proof })
+      );
     } catch (error) {
+      if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
       if (error instanceof SignInError) throw signInFailed(error);
       if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
       throw error;
@@ -350,12 +338,22 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
       check: { kind: 'accepted' }
     };
     const warnings = [revocationWarning(previousKey, 'the replaced session')].filter((warning): warning is string => !!warning);
+    if (ctx.signal.aborted) {
+      throw new CliError<CliCode>({
+        code: 'interrupted',
+        message: [`The sign-in was stored before the stop: ${input.email} is signed in under the context "${context}".`, ...warnings].join(' '),
+        exitCode: ExitCode.interrupted,
+        details: { signedIn: true, context }
+      });
+    }
+    // A directory with a binding keeps it: a script that runs the first step must not make a second database.
+    const unbound = (await boundDatabaseId(ctx.cwd, await openSession(ctx))).status === 'absent';
     return {
       data,
       text: loginText(data),
       warnings: warnings.length ? warnings : undefined,
       next: [
-        ctx.next(['db', 'create', placeholder('database_name')], 'Create a database for this directory'),
+        ...(unbound ? [ctx.next(['db', 'create', placeholder('database_name')], 'Create a database for this directory')] : []),
         ctx.next(['status'], 'See the account, the backend and the bound database')
       ]
     };
@@ -434,7 +432,7 @@ const logout: ImmediateCommand<InputSchema, LogoutData> = {
 const whoami: ReadCommand<InputSchema, WhoamiData> = {
   name: 'whoami',
   summary: 'Show who is signed in',
-  description: 'Asks the backend once whether it accepts the credential. Fails with signed-out or credential-rejected (exit 4) when there is no usable credential. Never prints a token.',
+  description: 'Asks the backend once whether it accepts the credential. Fails with signed-out (exit 4) when there is no usable credential, or the backend rejects it. Never prints a token.',
   effect: 'read',
   async run(_input, ctx) {
     const { session, check } = await checkedCredential(ctx, await openSession(ctx));
@@ -454,7 +452,7 @@ export type ServerVersion =
   | { status: 'unknown'; reason: 'no-version-route' | 'unreachable' | 'bad-answer'; url: string; detail?: string };
 
 /** How status asks the server its version: the fetch and the limit. The tests give it a fetch that reaches no network. */
-export const versionRequest: { fetch: typeof fetch; timeoutMs: number } = { fetch: createFetch(), timeoutMs: 3000 };
+export const versionRequest: { fetch: typeof fetch; timeoutMs: number } = { fetch: backendFetch(), timeoutMs: 3000 };
 
 /** GET /version beside the api endpoint; it never throws, so status never fails on it. */
 async function serverVersion(apiEndpoint: string, signal: AbortSignal | undefined): Promise<ServerVersion> {
@@ -504,6 +502,8 @@ export interface StatusData {
   agent?: AgentView;
   /** Without --as: the agent the project binding names, whose run this is not. */
   projectAgent?: ProjectAgent;
+  /** The app user signed in to the app of the bound database; absent with no bound database. */
+  app?: AppUser;
 }
 
 function statusNext(session: Session, data: StatusData): NextStep[] {
@@ -514,7 +514,7 @@ function statusNext(session: Session, data: StatusData): NextStep[] {
 
 function accountRows(data: StatusData): string[][] {
   const check = data.check ? checkWords(data.check) : '';
-  if (data.problem) return [['account', data.problem]];
+  if (data.problem) return [['account', data.account ? `${data.account.email ?? data.account.userId}: ${data.problem}` : data.problem]];
   if (data.agent && data.account) return agentRows(data.agent, data.account, check);
   if (!data.account) return [['account', 'signed out']];
   const source = data.credential.source === 'environment' ? ' (from the environment)' : '';
@@ -528,13 +528,19 @@ function backendRow(data: StatusData): string[] {
   return ['backend', data.missingPlanes ? `context ${data.context} lacks the ${planeList(data.missingPlanes)}` : 'none chosen'];
 }
 
+function appUserWords({ database, user }: AppUser): string {
+  if (!user) return `none signed in to the app of ${database.name}`;
+  return `${user.email}, on the app of ${database.name}${user.expiresAt ? ` until ${dayOf(user.expiresAt)}` : ''}`;
+}
+
 function statusText(data: StatusData): string {
   return pairs([
     backendRow(data),
     ...(data.server ? [['server', serverWords(data.server)]] : []),
     ...accountRows(data),
     ...(data.projectAgent ? [['agent', projectAgentLine(data.projectAgent)]] : []),
-    ['database', databaseText(data.database)]
+    ['database', databaseText(data.database)],
+    ...(data.app ? [['app user', appUserWords(data.app)]] : [])
   ]);
 }
 
@@ -552,28 +558,36 @@ const status: ReadCommand<InputSchema, StatusData> = {
     const version = backend ? serverVersion(backend.apiEndpoint, ctx.signal) : null;
     const { session, check } = await checkedCredential(ctx, opened);
     const account = activeAccount(session);
-    const problem = session.state.kind === 'issuer-mismatch' || session.state.kind === 'invalid-backend' || session.state.kind === 'agent-unusable' ? sessionProblem(session.state) : null;
+    const problem = session.state.kind === 'issuer-mismatch' || session.state.kind === 'invalid-backend' || session.state.kind === 'agent-unusable'
+      ? sessionProblem(session.state)
+      : check?.kind === 'rejected' && !session.agent ? rejectedWords(session) : null;
     const projectAgent = await projectAgentOf(session, ctx.cwd);
+    const app = await appUserOf(session, ctx.cwd);
     const data: StatusData = {
       context: sessionContext(session),
       backend,
       ...(session.state.kind === 'incomplete-backend' ? { missingPlanes: session.state.missing } : {}),
       ...(problem ? { problem } : {}),
-      signedIn: account !== null,
+      signedIn: account !== null && check?.kind !== 'rejected',
       account: account ? { userId: account.userId, ...(account.email ? { email: account.email } : {}) } : null,
       credential: account?.credential ?? null,
       check,
       database: await databaseState(ctx.cwd, session),
       server: await version,
       ...(agentOf(session) ? { agent: agentOf(session) } : {}),
-      ...(projectAgent ? { projectAgent } : {})
+      ...(projectAgent ? { projectAgent } : {}),
+      ...(app ? { app } : {})
     };
     const warning = account && check?.kind !== 'rejected' ? keyEndWarning(session, account) : undefined;
     return {
       data,
       text: statusText(data),
       ...(warning ? { warnings: [warning] } : {}),
-      next: [...statusNext(session, data), ...(data.projectAgent ? [projectAgentStep(ctx, 'status', data.projectAgent)] : [])]
+      next: [
+        ...statusNext(session, data),
+        ...(data.projectAgent ? [projectAgentStep(ctx, 'status', data.projectAgent)] : []),
+        ...(app?.user ? [ctx.next(['app', 'logout'], 'Sign the app user out of the app of this directory')] : [])
+      ]
     };
   }
 };

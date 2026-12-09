@@ -685,7 +685,7 @@ exports[`cli-generator generates commands/car.ts 1`] = `
  */
 import { CLIOptions, Inquirerer, extractFirst } from "inquirerer";
 import { getClient } from "../executor";
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../utils";
+import { coerceAnswers, ensureOk, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../utils";
 import type { FieldSchema } from "../utils";
 import type { CreateCarInput, CarPatch, CarSelect, CarFilter, CarsOrderBy } from "../../orm/input-types";
 import type { FindManyArgs, FindFirstArgs } from "../../orm/select-types";
@@ -751,7 +751,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       select: CarSelect;
     }>(argv, defaultSelect);
     const client = getClient();
-    const result = await client.car.findMany(findManyArgs).execute();
+    const result = await client.car.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to list records.");
@@ -775,7 +775,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       select: CarSelect;
     }>(argv, defaultSelect);
     const client = getClient();
-    const result = await client.car.findFirst(findFirstArgs).execute();
+    const result = await client.car.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to find record.");
@@ -804,7 +804,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         isElectric: true,
         createdAt: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Record not found.");
@@ -855,7 +855,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         isElectric: true,
         createdAt: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to create record.");
@@ -914,7 +914,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         isElectric: true,
         createdAt: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to update record.");
@@ -941,7 +941,7 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
       select: {
         id: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to delete record.");
@@ -1119,7 +1119,7 @@ exports[`cli-generator generates commands/current-user.ts (custom query) 1`] = `
  */
 import { CLIOptions, Inquirerer } from "inquirerer";
 import { getClient } from "../executor";
-import { buildSelectFromPaths } from "../utils";
+import { ensureOk, buildSelectFromPaths } from "../utils";
 import type { UserSelect } from "../../orm/input-types";
 export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirerer, _options: CLIOptions) => {
   try {
@@ -1133,7 +1133,7 @@ export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirer
       select: selectFields
     } as unknown as {
       select: UserSelect;
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed: currentUser");
@@ -1153,7 +1153,7 @@ exports[`cli-generator generates commands/driver.ts 1`] = `
  */
 import { CLIOptions, Inquirerer, extractFirst } from "inquirerer";
 import { getClient } from "../executor";
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../utils";
+import { coerceAnswers, ensureOk, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../utils";
 import type { FieldSchema } from "../utils";
 import type { CreateDriverInput, DriverPatch, DriverSelect, DriverFilter, DriversOrderBy } from "../../orm/input-types";
 import type { FindManyArgs, FindFirstArgs } from "../../orm/select-types";
@@ -1213,7 +1213,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       select: DriverSelect;
     }>(argv, defaultSelect);
     const client = getClient();
-    const result = await client.driver.findMany(findManyArgs).execute();
+    const result = await client.driver.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to list records.");
@@ -1234,7 +1234,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       select: DriverSelect;
     }>(argv, defaultSelect);
     const client = getClient();
-    const result = await client.driver.findFirst(findFirstArgs).execute();
+    const result = await client.driver.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to find record.");
@@ -1260,7 +1260,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         name: true,
         licenseNumber: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Record not found.");
@@ -1296,7 +1296,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         name: true,
         licenseNumber: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to create record.");
@@ -1340,7 +1340,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         name: true,
         licenseNumber: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to update record.");
@@ -1367,7 +1367,7 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
       select: {
         id: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to delete record.");
@@ -1387,7 +1387,7 @@ exports[`cli-generator generates commands/login.ts (custom mutation) 1`] = `
  */
 import { CLIOptions, Inquirerer } from "inquirerer";
 import { getClient } from "../executor";
-import { buildSelectFromPaths } from "../utils";
+import { ensureOk, buildSelectFromPaths } from "../utils";
 import type { LoginVariables } from "../../orm/mutation";
 import type { LoginPayloadSelect } from "../../orm/input-types";
 export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirerer, _options: CLIOptions) => {
@@ -1413,7 +1413,7 @@ export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirer
       select: selectFields
     } as unknown as {
       select: LoginPayloadSelect;
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed: login");
@@ -3113,7 +3113,7 @@ exports[`multi-target cli generator generates target-prefixed custom commands wi
  */
 import { CLIOptions, Inquirerer } from "inquirerer";
 import { getClient, getStore } from "../../executor";
-import { buildSelectFromPaths } from "../../utils";
+import { ensureOk, buildSelectFromPaths } from "../../utils";
 import type { LoginVariables } from "../../../orm/mutation";
 import type { LoginPayloadSelect } from "../../../orm/input-types";
 export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirerer, _options: CLIOptions) => {
@@ -3139,7 +3139,7 @@ export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirer
       select: selectFields
     } as unknown as {
       select: LoginPayloadSelect;
-    }).execute();
+    }).execute().then(ensureOk);
     if (argv.saveToken && result) {
       const tokenValue = result.token || result.jwtToken || result.accessToken;
       if (tokenValue) {
@@ -3172,7 +3172,7 @@ exports[`multi-target cli generator generates target-prefixed table commands 1`]
  */
 import { CLIOptions, Inquirerer, extractFirst } from "inquirerer";
 import { getClient } from "../../executor";
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../../utils";
+import { coerceAnswers, ensureOk, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../../utils";
 import type { FieldSchema } from "../../utils";
 import type { CreateUserInput, UserPatch, UserSelect, UserFilter, UsersOrderBy } from "../../../orm/input-types";
 import type { FindManyArgs, FindFirstArgs } from "../../../orm/select-types";
@@ -3232,7 +3232,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       select: UserSelect;
     }>(argv, defaultSelect);
     const client = getClient("auth");
-    const result = await client.user.findMany(findManyArgs).execute();
+    const result = await client.user.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to list records.");
@@ -3253,7 +3253,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       select: UserSelect;
     }>(argv, defaultSelect);
     const client = getClient("auth");
-    const result = await client.user.findFirst(findFirstArgs).execute();
+    const result = await client.user.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to find record.");
@@ -3279,7 +3279,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         email: true,
         name: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Record not found.");
@@ -3315,7 +3315,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         email: true,
         name: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to create record.");
@@ -3359,7 +3359,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         email: true,
         name: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to update record.");
@@ -3386,7 +3386,7 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
       select: {
         id: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to delete record.");
@@ -3406,7 +3406,7 @@ exports[`multi-target cli generator generates target-prefixed table commands 2`]
  */
 import { CLIOptions, Inquirerer, extractFirst } from "inquirerer";
 import { getClient } from "../../executor";
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../../utils";
+import { coerceAnswers, ensureOk, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../../utils";
 import type { FieldSchema } from "../../utils";
 import type { CreateMemberInput, MemberPatch, MemberSelect, MemberFilter, MembersOrderBy } from "../../../orm/input-types";
 import type { FindManyArgs, FindFirstArgs } from "../../../orm/select-types";
@@ -3464,7 +3464,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       select: MemberSelect;
     }>(argv, defaultSelect);
     const client = getClient("members");
-    const result = await client.member.findMany(findManyArgs).execute();
+    const result = await client.member.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to list records.");
@@ -3484,7 +3484,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       select: MemberSelect;
     }>(argv, defaultSelect);
     const client = getClient("members");
-    const result = await client.member.findFirst(findFirstArgs).execute();
+    const result = await client.member.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to find record.");
@@ -3509,7 +3509,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         id: true,
         role: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Record not found.");
@@ -3538,7 +3538,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         id: true,
         role: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to create record.");
@@ -3575,7 +3575,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         id: true,
         role: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to update record.");
@@ -3602,7 +3602,7 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
       select: {
         id: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to delete record.");
@@ -3622,7 +3622,7 @@ exports[`multi-target cli generator generates target-prefixed table commands 3`]
  */
 import { CLIOptions, Inquirerer, extractFirst } from "inquirerer";
 import { getClient } from "../../executor";
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../../utils";
+import { coerceAnswers, ensureOk, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from "../../utils";
 import type { FieldSchema } from "../../utils";
 import type { CreateCarInput, CarPatch, CarSelect, CarFilter, CarsOrderBy } from "../../../orm/input-types";
 import type { FindManyArgs, FindFirstArgs } from "../../../orm/select-types";
@@ -3688,7 +3688,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       select: CarSelect;
     }>(argv, defaultSelect);
     const client = getClient("app");
-    const result = await client.car.findMany(findManyArgs).execute();
+    const result = await client.car.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to list records.");
@@ -3712,7 +3712,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       select: CarSelect;
     }>(argv, defaultSelect);
     const client = getClient("app");
-    const result = await client.car.findFirst(findFirstArgs).execute();
+    const result = await client.car.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to find record.");
@@ -3741,7 +3741,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         isElectric: true,
         createdAt: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Record not found.");
@@ -3792,7 +3792,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         isElectric: true,
         createdAt: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to create record.");
@@ -3851,7 +3851,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         isElectric: true,
         createdAt: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to update record.");
@@ -3878,7 +3878,7 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
       select: {
         id: true
       }
-    }).execute();
+    }).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error("Failed to delete record.");

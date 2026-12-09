@@ -83,7 +83,10 @@ let policiesFail: boolean;
 let policiesSignedOut: boolean;
 // How many reads of the policies fail before one passes.
 let policyFailures: number;
+let policyFailure: GraphQLAnswer;
 let grantRows: typeof GRANT_ROWS;
+// The tables the backend has beside "posts": the users table lives in a schema of its module, not in the app's own (schema-1).
+let otherTables: Array<{ id: string; name: string; category: string; schemaId: string }>;
 let backend: FakeBackend;
 let cwd: string;
 
@@ -149,18 +152,27 @@ function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
     }
     return { data: { createSecureTableProvision: { secureTableProvision: { id: 'stp-1', tableId: 't1', tableName: 'posts' } } } };
   }
+  // A blueprint build, which makes its tables at once.
+  if (/createBlueprint\b/.test(query)) return { data: { createBlueprint: { blueprint: { id: 'bp-1', name: 'notes_1' } } } };
+  if (/constructBlueprint/.test(query)) return { data: { constructBlueprint: { result: 'bc-1' } } };
+  if (/blueprintConstructions\b/.test(query)) return { data: { blueprintConstructions: { nodes: [{ status: 'constructed', tableMap: { notes: 't9' } }] } } };
   if (/\bentityTypeProvisions\b/.test(query)) return { data: { entityTypeProvisions: { nodes: [{ id: 'et-1', prefix: 'channel', outMembershipType: 3 }] } } };
   if (/\bapis\b/.test(query)) return { data: { apis: { nodes: [{ roleName: 'authenticated', anonRole: 'anonymous' }, { roleName: 'app_member', anonRole: null }] } } };
   if (/\btableGrants\b/.test(query)) return { data: { tableGrants: { nodes: grantRows } } };
   if (/\bpolicies\b/.test(query)) {
-    if (policiesFail || policyFailures-- > 0) return { data: null, errors: [{ message: 'connect ECONNREFUSED', extensions: { code: 'NETWORK' } }] };
+    if (policiesFail || policyFailures-- > 0) return policyFailure;
     if (policiesSignedOut) return { data: null, errors: [{ message: 'Sign in to continue.', extensions: { code: 'UNAUTHENTICATED', class: 'public' } }] };
     return { data: { policies: { nodes: livePolicies ?? storedPolicies(stored.rules) } } };
   }
   if (/\bfields\b/.test(query)) {
     return { data: { fields: { nodes: stored.fields } } };
   }
-  if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'posts', category: 'APP', useRls: stored.useRls }] } } };
+  if (/\btables\b/.test(query)) {
+    const where = variables.where as { schemaId?: { equalTo: string }; name?: { in: string[] } };
+    const tables = [{ id: 't1', name: 'posts', category: 'APP', schemaId: 'schema-1' }, ...otherTables]
+      .filter((table) => (!where.schemaId || table.schemaId === where.schemaId.equalTo) && (!where.name || where.name.in.includes(table.name)));
+    return { data: { tables: { nodes: tables.map((table) => ({ ...table, useRls: stored.useRls })) } } };
+  }
   return { data: {} };
 }
 
@@ -176,7 +188,9 @@ beforeEach(async () => {
   policiesFail = false;
   policiesSignedOut = false;
   policyFailures = 0;
+  policyFailure = { data: null, errors: [{ message: 'connect ECONNREFUSED', extensions: { code: 'NETWORK' } }] };
   grantRows = GRANT_ROWS;
+  otherTables = [];
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost({
@@ -222,7 +236,30 @@ type Planned = {
 };
 const planOf = async (toolName: string, input: Record<string, unknown>) => ((await constructiveGateDeps().precondition(toolName, input, cwd)) as unknown as Planned).access[0];
 
+describe('describe_schema', () => {
+  beforeEach(() => {
+    otherTables = [{ id: 't2', name: 'comments', category: 'APP', schemaId: 'schema-1' }];
+  });
+
+  it('shows one table, in the shape it has among all the tables', async () => {
+    const all = await run('describe_schema', {});
+    const one = await run('describe_schema', { table_name: 'posts' });
+
+    expect(all.details.tables.map((table: { name: string }) => table.name)).toEqual(['posts', 'comments']);
+    expect(one.details).toEqual({ tables: [all.details.tables[0]] });
+    expect((one.content[0] as { text: string }).text).toBe((all.content[0] as { text: string }).text.split('\n\n')[0]);
+  });
+
+  it('refuses a table that is not there, with the call that shows every table', async () => {
+    const result = await run('describe_schema', { table_name: 'post' });
+
+    expect(result.failure).toMatchObject({ code: 'not-found', message: expect.stringContaining('"post"'), calls: [suggests('describe_schema', {})] });
+  });
+});
+
 describe('explain_access', () => {
+  const risksOf = (name: string) => allNodeTypes.find((node) => node.name === name).risks ?? [];
+
   it('gives each stored rule in words, the grants, row security and the findings, and no answer about people', async () => {
     const result = await run('explain_access', { table_name: 'posts' });
 
@@ -231,14 +268,108 @@ describe('explain_access', () => {
     expect(table).toEqual({
       name: 'posts',
       rules: [
-        { $type: 'AuthzEntityMembership', privileges: ALL, permissive: true, policy_role: 'authenticated', words: explainPolicy('AuthzEntityMembership', TEAM_DATA), data: TEAM_DATA },
-        { $type: 'AuthzNotReadOnly', privileges: ['insert', 'update', 'delete'], permissive: false, policy_role: 'authenticated', words: explainPolicy('AuthzNotReadOnly', TEAM_DATA), data: TEAM_DATA },
+        { $type: 'AuthzEntityMembership', privileges: ALL, permissive: true, policy_role: 'authenticated', words: explainPolicy('AuthzEntityMembership', TEAM_DATA), risks: risksOf('AuthzEntityMembership'), data: TEAM_DATA },
+        { $type: 'AuthzNotReadOnly', privileges: ['insert', 'update', 'delete'], permissive: false, policy_role: 'authenticated', words: explainPolicy('AuthzNotReadOnly', TEAM_DATA), risks: risksOf('AuthzNotReadOnly'), data: TEAM_DATA },
       ],
       grants: ['select, insert, update and delete to authenticated'],
       rowSecurity: true,
       findings: accessFindings(liveInput(TEAM)),
     });
     expect(result.content[0]).toMatchObject({ text: expect.stringContaining(`rule (select, insert, update, delete): ${explainPolicy('AuthzEntityMembership', TEAM_DATA)}`) });
+  });
+
+  it('ends its text with how the person tests the rules, which these tools cannot do for lack of app users', async () => {
+    const result = await run('explain_access', { table_name: 'posts' });
+
+    expect((result.content[0] as { text: string }).text.split('\n').at(-1)).toMatch(/person .* two app users.*these tools cannot create an app user/);
+  });
+
+  it('gives beside each rule the risks of its types, a composite\'s own and its parts\', and says each risk once in the text', async () => {
+    stored.rules = [
+      ...PRIVATE,
+      { $type: 'AuthzComposite', privileges: ['select'], policy_name: 'either', data: { OR: [{ AuthzAppMembership: {} }, { AuthzPublishable: {} }] } },
+    ];
+
+    const result = await run('explain_access', { table_name: 'posts' });
+
+    const [owner, composite] = result.details.tables[0].rules;
+    expect(owner.risks).toEqual(risksOf('AuthzAppMemberOwner'));
+    expect(composite.risks).toEqual([...new Set([...risksOf('AuthzComposite'), ...risksOf('AuthzAppMembership'), ...risksOf('AuthzPublishable')])]);
+    const { text } = result.content[0] as { text: string };
+    expect(text).toContain('New app members start unapproved');
+    for (const risk of new Set([...owner.risks, ...composite.risks])) expect(text.split(`risk: ${risk}`).length - 1).toBe(1);
+  });
+
+  it.each([
+    ['explain_access', {}],
+    ['set_access', { policies: PRIVATE }],
+  ])('%s: a rule type given as the table says it is a rule type, and sends to that type before the tables', async (name, extra) => {
+    const result = await run(name, { table_name: 'AuthzDirectOwner', ...extra });
+
+    expect(result.failure).toMatchObject({
+      code: 'not-found',
+      message: expect.stringContaining('"AuthzDirectOwner" is a rule type, not a table'),
+      calls: [suggests('describe_policy_type', { type: 'AuthzDirectOwner' }), suggests('describe_schema', {})],
+    });
+  });
+
+  describe('a table the tools list outside the app\'s own schema', () => {
+    beforeEach(() => {
+      otherTables = [{ id: 't-users', name: 'users', category: 'MODULE', schemaId: 'schema-users' }];
+    });
+
+    it('explain_access reads it by the name every list gives it', async () => {
+      const listed = await run('explain_access', {});
+      expect(listed.details.tables.map((table: { name: string }) => table.name)).toContain('users');
+
+      const result = await run('explain_access', { table_name: 'users' });
+
+      expect(result.failure).toBeUndefined();
+      expect(result.details.tables.map((table: { name: string }) => table.name)).toEqual(['users']);
+    });
+
+    it.each([
+      ['set_access', PRIVATE],
+      ['add_policies', OWN_READS],
+    ])('%s says plainly that it changes only the rules of the app\'s own tables, sends nothing, and points to the read of its rules', async (name, policies) => {
+      const result = await run(name, { table_name: 'users', policies });
+
+      expect(result.failure).toMatchObject({
+        code: 'unsupported',
+        message: expect.stringContaining('"users" is not one of the app\'s own tables'),
+        calls: [suggests('explain_access', { table_name: 'users' })],
+      });
+      expectTextNamesNoTool(result.failure);
+      expect(provisions()).toEqual([]);
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ['delete_table', { table_name: 'users' }],
+      ['create_field', { table_name: 'users', field_name: 'nickname', type: 'text' }],
+      ['update_field', { table_name: 'users', field_name: 'email', new_name: 'mail' }],
+      ['retype_field', { table_name: 'users', field_name: 'email', type: 'citext' }],
+      ['delete_field', { table_name: 'users', field_name: 'email' }],
+      ['add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' }],
+      ['add_relation', { source_table: 'posts', target_table: 'users', field_name: 'author_id' }],
+    ])('%s %j says the table is not one of the app\'s own, changes nothing, and points to the owner column instead of the schema read', async (name, params) => {
+      const result = await run(name, params);
+
+      expect(result.failure).toMatchObject({
+        code: 'unsupported',
+        message: expect.stringContaining('"users" is not one of the app\'s own tables'),
+        calls: [suggests('describe_policy_type', { type: 'AuthzDirectOwner' })],
+      });
+      expectTextNamesNoTool(result.failure);
+      expect(backend.requests.some(({ query }) => /^\s*mutation/.test(query))).toBe(false);
+    });
+
+    it('add_relation to users says, after the owner column, that a link to another user is a relation these tools do not make', async () => {
+      const toUsers = await run('add_relation', { source_table: 'tasks', target_table: 'users', field_name: 'assignee_id' });
+      const fromUsers = await run('add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' });
+
+      expect(toUsers.failure?.hint).toMatch(/owner_id column that points at the user\. A link to another user, such as an assignee, is a relation these tools do not make\.$/);
+      expect(fromUsers.failure?.hint).not.toMatch(/assignee/);
+    });
   });
 
   it('shows a required column no rule sets while it is true, from the field facts it passes', async () => {
@@ -721,7 +852,11 @@ describe('set_access reads the access back and compares it with the plan', () =>
     expect(result.failure).toMatchObject({ code: 'conflict', message: expect.stringContaining('the comparison of AuthzComposite is exact, not by meaning') });
   });
 
-  it('reads once more after a short wait when the read-back fails in a way that can pass, and then reports what it read', async () => {
+  it.each<[string, GraphQLAnswer]>([
+    ['no answer', { data: null, errors: [{ message: 'connect ECONNREFUSED', extensions: { code: 'NETWORK' } }] }],
+    ['a failing backend', { status: 503, errors: [{ message: 'Service Unavailable' }] }],
+  ])('reads once more after a short wait when the read-back fails in a way that can pass (%s), and then reports what it read', async (_kind, failure) => {
+    policyFailure = failure;
     afterProvision = () => {
       holds(storedPolicies(TEAM))();
       policyFailures = 1;
@@ -805,6 +940,31 @@ describe('plans that show access', () => {
     expect(access[0]).toMatchObject({ table: 'notes', findingsRemoved: [] });
     expect(access[0].before).toBeUndefined();
     expect(access[0].after.rules.map((rule) => rule.words)).toEqual([...wordsOf(TEAM), explainPolicy('AuthzNotReadOnly', TEAM_DATA)]);
+  });
+});
+
+describe('the findings a change adds, in its result', () => {
+  it('add_policies: gives them as the plan gave them, for a run approved without the plan shown', async () => {
+    stored.rules = OWN_READS;
+    const input = { table_name: 'posts', policies: PRIVATE };
+
+    const planned = await planOf('add_policies', input);
+    const result = await run('add_policies', input);
+
+    expect(result.failure).toBeUndefined();
+    expect(planned.findingsAdded.map((finding) => finding.id)).toContain('new-app-members-refused');
+    expect(result.details.findings).toEqual(planned.findingsAdded.map((finding) => ({ table: 'posts', ...finding })));
+  });
+
+  it('provision_blueprint: gives them for each new table, as the plan gave them', async () => {
+    const input = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', policies: PRIVATE }] } };
+
+    const { access } = (await constructiveGateDeps().precondition('provision_blueprint', input, cwd)) as unknown as Planned;
+    const result = await run('provision_blueprint', input);
+
+    expect(result.failure).toBeUndefined();
+    expect(access[0].findingsAdded.map((finding) => finding.id)).toContain('new-app-members-refused');
+    expect(result.details.findings).toEqual(access[0].findingsAdded.map((finding) => ({ table: 'notes', ...finding })));
   });
 });
 
@@ -963,8 +1123,29 @@ describe('describe_policy_type', () => {
   it('lists every policy type with its summary and what it needs on the table', async () => {
     const result = await run('describe_policy_type', {});
 
-    expect(result.details.types).toEqual(policyNodeTypes.map((node) => ({ name: node.name, summary: node.summary, tableKind: TABLE_NEEDS[node.name]?.kind })));
+    expect(result.details.types).toEqual(
+      policyNodeTypes.map((node) => ({ name: node.name, summary: node.summary, tableKind: TABLE_NEEDS[node.name]?.kind, ontoExistingTable: expect.stringMatching(/^(yes|no)\b/), risks: node.risks ?? [] }))
+    );
     expect(result.details.types.map((type: { name: string }) => type.name)).not.toContain('AuthzColumnSecurity');
+  });
+
+  it('gives the risks of each type in the list, in its details and its text', async () => {
+    const result = await run('describe_policy_type', {});
+
+    const node = authz.find((entry) => entry.name === 'AuthzAppMemberOwner');
+    expect(node.risks.some((risk) => /New app members start unapproved/.test(risk))).toBe(true);
+    const type = result.details.types.find((entry: { name: string }) => entry.name === 'AuthzAppMemberOwner');
+    expect(type.risks).toEqual(node.risks);
+    const lines = [`AuthzAppMemberOwner (onto an existing table: ${type.ontoExistingTable}): ${node.summary}`, ...node.risks.map((risk) => `  risk: ${risk}`)];
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining(lines.join('\n')) });
+  });
+
+  it('says in words what the kind of each type means, in its details and its text', async () => {
+    const result = await run('describe_policy_type', {});
+
+    expect(result.details.types.find((type: { name: string }) => type.name === 'AuthzDirectOwner').ontoExistingTable).toBe('yes, a Data node adds its columns');
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('AuthzDirectOwner (onto an existing table: yes, a Data node adds its columns): ') });
+    expect(result.content[0]).toMatchObject({ text: expect.not.stringContaining('has-module') });
   });
 
   it('describes one node: its parameters, its plain words and the columns it needs', async () => {
@@ -975,6 +1156,7 @@ describe('describe_policy_type', () => {
       name: 'AuthzMemberOwner',
       summary: node.summary,
       tableKind: TABLE_NEEDS.AuthzMemberOwner.kind,
+      ontoExistingTable: 'yes, a Data node adds its columns',
       parameterSchema: node.parameter_schema,
       useWhen: node.use_when ?? [],
       avoidWhen: node.avoid_when ?? [],

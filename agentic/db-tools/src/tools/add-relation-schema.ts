@@ -33,7 +33,21 @@ export const AddRelationZod = strictObject('the input', {
       'belongs_to only: make the FK NOT NULL. Defaults to false — a NOT NULL FK fails if the source table already has rows.',
     )
     .optional(),
-});
+})
+  .superRefine((params, ctx) => {
+    if ((params.relation_type ?? 'belongs_to') === 'belongs_to') {
+      if (!params.field_name) ctx.addIssue({ code: 'custom', message: 'a belongs_to relation needs the name of its foreign-key column on the source table', path: ['field_name'] });
+    } else if (!params.junction_table_name) {
+      ctx.addIssue({ code: 'custom', message: 'a many_to_many relation needs the name of its junction table', path: ['junction_table_name'] });
+    }
+  })
+  .meta({
+    anyOf: [
+      { required: ['field_name'], properties: { relation_type: { const: 'belongs_to' } } },
+      { required: ['relation_type', 'junction_table_name'], properties: { relation_type: { const: 'many_to_many' } } },
+    ],
+    'x-rule': 'A belongs_to relation (the default) needs field_name; a many_to_many relation needs junction_table_name.',
+  });
 
 export type AddRelationParams = z.infer<typeof AddRelationZod>;
 

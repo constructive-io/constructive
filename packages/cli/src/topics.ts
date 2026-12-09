@@ -1,4 +1,4 @@
-import { AGENT_VARIABLES, COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic } from '@agentic-kit/command';
+import { AGENT_VARIABLES, COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic, toolFailureExit } from '@agentic-kit/command';
 import { alignColumns, TOOL_FAILURE_CODES, TOOL_FAILURE_MEANINGS } from '@agentic-kit/harness';
 import { STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
 
@@ -55,12 +55,14 @@ ${table([
     [String(ExitCode.ok), 'done', ''],
     [String(ExitCode.failure), 'failed', 'error.code says why; meta.next holds the steps'],
     [String(ExitCode.usage), 'bad input; nothing ran', '<command> --schema'],
-    [String(ExitCode.approvalRequired), 'needs approval; nothing changed', 'show error.details.plan, then run the --approve step'],
-    [String(ExitCode.signInRequired), 'sign in first', 'meta.next holds the sign-in step'],
-    [String(ExitCode.interrupted), 'canceled at a prompt, or interrupted (Ctrl-C)', 'a cancel changed nothing; after Ctrl-C during a change, check the state first']
+    [String(ExitCode.approvalRequired), 'needs the person\'s approval; nothing changed', 'show error.details.plan, then run the --approve step once they approve'],
+    [String(ExitCode.signInRequired), 'needs the person\'s sign-in', 'meta.next holds the sign-in step, which takes their password'],
+    [String(ExitCode.hangup), 'stopped because the terminal closed (SIGHUP)', 'as for 130'],
+    [String(ExitCode.interrupted), 'canceled at a prompt, or interrupted (Ctrl-C)', 'a cancel changed nothing; after Ctrl-C during a change, check the state first'],
+    [String(ExitCode.terminated), 'stopped by SIGTERM, such as a time limit of the caller', 'as for 130']
   ])}
 
-Exit 3 and 4 say that only a person can take the next step, so a script tells "ask the person" from "failed" without reading the output; in JSON, \`error.userActionRequired\` is true for them. A failure also has a code: \`error.code\` in JSON, and \`Error (<code>)\` in text. A code means the same in every command.
+Exit 3 and 4 say that the next step needs the person: their approval of the plan (exit 3), or their password, or the code of their second factor, to sign in (exit 4). A script tells "ask the person" from "failed" without reading the output; in JSON, \`error.userActionRequired\` is true for them. An agent runs the sign-in step only when the person asked it to and gave the secret in an environment variable or a file, which it pipes to \`--password-stdin\`. A failure also has a code: \`error.code\` in JSON, and \`Error (<code>)\` in text. A code means the same in every command.
 
 The codes of the command line:
 
@@ -72,12 +74,12 @@ ${list(Object.entries(CLI_ERROR_CODES).map(([name, { exit, meaning }]) => `${cod
 
 The codes of the database tools, in the database commands and the MCP tools:
 
-${list(TOOL_FAILURE_CODES.map((name) => `${code(name)}: ${TOOL_FAILURE_MEANINGS[name]}`))}`;
+${list(TOOL_FAILURE_CODES.map((name) => `${code(name)} (exit ${toolFailureExit(name)}): ${TOOL_FAILURE_MEANINGS[name]}`))}`;
 
 function output(commands: CommandDefinition[]): string {
   const own = commands.filter((command) => 'passthrough' in command);
   const serve = commands.filter((command) => 'serve' in command);
-  return `A command prints text, unless \`--json\` asks for JSON. stdout holds only the answer: what a read found, or the ID of what a change made when stdout is not a terminal, so \`id=$(${CLI_NAME} db create shop --yes)\` keeps the database ID alone. The receipt of a change, its plan, the prompts, the warnings, the errors and the \`Next:\` block of the commands to run next go to stderr.
+  return `A command prints text, unless \`--json\` asks for JSON. stdout holds only the answer: what a read found, or, when stdout is not a terminal, the ID or name of what a change made or changed, so \`id=$(${CLI_NAME} db create shop --yes)\` keeps the database ID alone. The receipt of a change, its plan, the prompts, the warnings, the errors and the \`Next:\` block of the commands to run next go to stderr.
 
 With \`--json\` (or \`--format json\`), stdout holds one JSON envelope, for a success and for a failure, indented on a terminal and on one line otherwise:
 
@@ -94,7 +96,7 @@ ${names(own)} take their own flags and print their own output. ${names(serve)} k
 
 \`--help\`, \`--version\`, \`--schema\` and \`--llms\` print to stdout: \`--schema\` the JSON Schema of a command's input (and of its output, when it declares one), \`--llms\` a Markdown index for agents, and \`--llms --json\` the full manifest.
 
-A command never prompts when stdin or stderr is not a terminal, with \`--json\`, \`--no-input\` or \`--tty false\`, when \`CI\` is set, or when an agent runs it (${and(AGENT_VARIABLES.map(code))} is set): a missing value fails with \`missing-input\` (exit 2), and \`error.details.missing\` names the flags. \`--no-color\` or \`NO_COLOR\` prints prompts without styles. \`--input '<json>'\`, \`--input @file.json\` or \`--input -\` gives the whole input as JSON; flags override its keys.`;
+A command never prompts when stdin or stderr is not a terminal, with \`--json\`, \`--no-input\` or \`--tty=false\` (or \`--no-tty\`), when \`CI\` is set, or when an agent runs it (${and(AGENT_VARIABLES.map(code))} is set): a missing value fails with \`missing-input\` (exit 2), and \`error.details.missing\` names the flags. \`--no-color\` or \`NO_COLOR\` prints prompts without styles. \`--input '<json>'\`, \`--input @file.json\` or \`--input -\` gives the whole input as JSON; flags override its keys.`;
 }
 
 function approval(commands: CommandDefinition[]): string {
@@ -145,11 +147,13 @@ A command acts as you unless it says \`--as <name>\`. Then it acts as that agent
 ${list([
     'When the backend refuses the agent\'s token before it ends, a read or a plan gets one new token and runs again. A change that is being applied does not run again by itself, since part of it may be made: it fails with `signed-out` (exit 1, retryable).',
     'A key that ended, or a second refusal, is `agent-unusable` (exit 4), and the step is `agent renew <name>`, which you run as yourself. A token that could not be minted for a moment is `agent-unusable` with exit 1, retryable.',
+    'An agent the backend no longer has, deleted from another computer or in the app, is `agent-unusable` (exit 4) too, and `agent list` shows it as `gone`: the steps are `agent delete <name>`, which removes its entry, then `agent add <name>`.',
+    'An agent of yours that the backend has and this context does not record is `not-recorded-here` in `agent list`. Another context, computer or app may use it, and agent names are unique across the backend, so add yours under another name. `agent delete <name>` deletes it on the backend, which stops it wherever it is used; an `agent add` whose answer was lost also leaves such an agent. `agent add` and `agent delete` refuse a name that another context of this computer records, and name that context.',
     'A change the backend refuses because the agent may not change the schema is `permission-denied`, and the step is `agent grant <name> --schema-changes`, as yourself.',
     'Without `--as`, in a project whose binding names an agent (`agent` in `.constructive/project.json`), `whoami` and `status` name it and give the `--as <name>` step. An entry that is not a valid agent name is never shown.'
   ])}
 
-\`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.constructive/project.json\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It installs no skill; its next step is \`${SKILLS.command}\`.
+\`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.constructive/project.json\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It finds a host by a file only that host writes (${hosts.map((host) => `${host.label}: ${host.found.map(code).join(' or ')}`).join('; ')}); with none, name the host with \`--host\`. It installs no skill; its next step is \`${SKILLS.command}\`. \`agent grant\` and \`agent revoke\` change only the agent's right and write no file; \`setup agent\` is the command that writes the host files and the binding.
 
 \`${CLI_NAME} mcp\` serves the tools behind the database commands to an agent host, over MCP on stdin and stdout. With \`--as <name>\` it serves the tools that write only when the agent may change the schema and \`--read-only\` is not given. Without \`--as\` it acts as you and serves only the tools that read, unless \`--write\`. Each change, a delete among them, shows you its plan in a form, and runs only when you accept it; a host that cannot show the form gets the plan back, and nothing changes.
 

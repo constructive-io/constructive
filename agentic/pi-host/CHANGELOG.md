@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.9.10](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.9...@agentic-kit/pi-host@0.9.10) (2026-12-09)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
+## [0.9.9](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.8...@agentic-kit/pi-host@0.9.9) (2026-12-05)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
+## [0.9.8](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.7...@agentic-kit/pi-host@0.9.8) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
+## [0.9.7](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.6...@agentic-kit/pi-host@0.9.7) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
+## [0.9.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.5...@agentic-kit/pi-host@0.9.6) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
+## [0.9.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.4...@agentic-kit/pi-host@0.9.5) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
+## [0.9.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.3...@agentic-kit/pi-host@0.9.4) (2026-12-04)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
 ## [0.9.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.2...@agentic-kit/pi-host@0.9.3) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/pi-host

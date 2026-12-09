@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.19.7](https://github.com/constructive-io/constructive/compare/pgsql-client@4.19.6...pgsql-client@4.19.7) (2026-12-05)
+
+**Note:** Version bump only for package pgsql-client
+
+## [4.19.6](https://github.com/constructive-io/constructive/compare/pgsql-client@4.19.5...pgsql-client@4.19.6) (2026-12-04)
+
+**Note:** Version bump only for package pgsql-client
+
 ## [4.19.5](https://github.com/constructive-io/constructive/compare/pgsql-client@4.19.4...pgsql-client@4.19.5) (2026-12-04)
 
 **Note:** Version bump only for package pgsql-client

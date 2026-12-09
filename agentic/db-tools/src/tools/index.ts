@@ -1,16 +1,13 @@
 import { type AnyHarnessTool, type ConfirmPreview, type PlanTableAccess, type PlanTarget, requireApproval } from '@agentic-kit/harness';
-import type { BlueprintPolicy } from 'node-type-registry';
 
-import { type TableAccessInput, tablePolicyFromBlueprint } from '../access';
-import { fieldTypeToTypeName, toFieldDefault } from '../blueprint/field-type';
 import type { ProjectContext } from '../context';
 import type { Result } from '../failure';
 import { provisionDatabaseReady } from '../provision-database/provision';
 import { accountTarget, databaseTarget, ownedProjectReady, projectReady } from '../ready';
 import { deleteRecordsReady } from '../records/delete-selection';
+import { appReady } from '../records/rows';
 import { renameNote } from '../schema-resolve';
-import { columnChange, columnPlan, planTableAccess } from '../table-access';
-import { addedByBackend, describePolicyTypeTool, explainAccessTool, readOnlyNotes, setAccessPlan, setAccessReady, setAccessTool } from './access';
+import { describePolicyTypeTool, explainAccessTool, setAccessPlan, setAccessReady, setAccessTool } from './access';
 import { addPoliciesPlan, addPoliciesReady, addPoliciesTool } from './add-policies';
 import { addRecordsReady, addRecordsTool } from './add-records';
 import { addRelationReady, addRelationTool } from './add-relation';
@@ -19,6 +16,7 @@ import { deleteRecordsPlan, deleteRecordsTool } from './delete-records';
 import { describeSchemaTool } from './describe-schema';
 import { createEntityTypeReady, createEntityTypeTool, deleteEntityTypeReady, deleteEntityTypeTool, listEntityTypesTool } from './entity-types';
 import { getEndpointsTool } from './get-endpoints';
+import { listRecordsTool } from './list-records';
 import {
   createFieldReady,
   createFieldTool,
@@ -31,7 +29,7 @@ import {
   updateFieldReady,
   updateFieldTool,
 } from './mutations';
-import { type ProvisionBlueprintReady, provisionBlueprintReady, provisionBlueprintTool } from './provision-blueprint';
+import { provisionBlueprintPlan, provisionBlueprintReady, provisionBlueprintTool } from './provision-blueprint';
 import { provisionDatabaseTool, replaceDatabaseTool } from './provision-database';
 import { runCodegenReady, runCodegenTool } from './run-codegen';
 import {
@@ -75,6 +73,7 @@ export const servedTools = gated({
   addRecordsTool,
   updateRecordsTool,
   deleteRecordsTool,
+  listRecordsTool,
   listEntityTypesTool,
   createEntityTypeTool,
   deleteEntityTypeTool,
@@ -129,36 +128,6 @@ const newRelationNotes = (params: { field_name?: string; junction_table_name?: s
   params.junction_table_name ? renameNote('table', params.junction_table_name) : undefined,
 ];
 
-// The access of each table a blueprint creates: its rules and grants as the backend receives them, with the read-only
-// limit the backend adds beside a team rule, its own fields and the columns its nodes add (a new table has no rows),
-// and the names the backend stores differently.
-const blueprintAccess = ({ definition, related }: Pick<ProvisionBlueprintReady, 'definition' | 'related'>): PlanTableAccess[] =>
-  definition.tables.flatMap((table) => {
-    if (typeof table.table_name !== 'string') return [];
-    const policies = (table.policies ?? []) as BlueprintPolicy[];
-    const grants = table.grants as TableAccessInput['grants'];
-    const rules = policies.map(tablePolicyFromBlueprint);
-    // The blueprint was refused before this when a rule reads a column the table will not have.
-    const change = columnChange(table.table_name, (table.fields ?? []).map(({ name }) => ({ name })), table.nodes ?? [], rules);
-    const columns = change.kind === 'ok' ? change.value : { added: [], reused: [], failsIfRows: [], fields: [], notes: [] };
-    const own = (table.fields ?? []).map((field) => ({
-      name: field.name,
-      required: field.is_required === true,
-      default: typeof field.default === 'object' ? field.default : toFieldDefault(field.default) ?? null,
-      type: fieldTypeToTypeName(field.type),
-    }));
-    const access = planTableAccess(table.table_name, undefined, {
-      policies: [...rules, ...addedByBackend(policies, grants)],
-      grants,
-      rls_enabled: table.use_rls !== false,
-      fields: [...own, ...columns.fields],
-      ...(related ? { related } : {}),
-    });
-    const names = [renameNote('table', table.table_name), ...(table.fields ?? []).map((field) => renameNote('field', field.name))];
-    const notes = [...names.filter((note): note is string => note !== undefined), ...readOnlyNotes(policies, grants), ...columns.notes];
-    return [{ ...access, ...(table.schema_name ? { schema: table.schema_name } : {}), ...columnPlan(columns, false), ...(notes.length ? { notes } : {}) }];
-  });
-
 const project = (_params: unknown, cwd: string) => projectReady(cwd);
 const onDatabase = (check: (params: any, cwd: string) => Promise<Result<ProjectContext>>) => targeting(check, (context) => databaseTarget(context));
 
@@ -180,7 +149,7 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [replaceDatabaseTool.name, targeting((_params, cwd) => provisionDatabaseReady(true, cwd), (target) => target)],
   [describeSchemaTool.name, onDatabase(project)],
   [listTemplatesTool.name, targeting(project, accountTarget)],
-  [provisionBlueprintTool.name, targeting(provisionBlueprintReady, (context) => databaseTarget(context), blueprintAccess)],
+  [provisionBlueprintTool.name, targeting(provisionBlueprintReady, (context) => databaseTarget(context), provisionBlueprintPlan)],
   [addRelationTool.name, targeting(addRelationReady, (context) => databaseTarget(context), undefined, newRelationNotes)],
   [deleteTableTool.name, targeting(deleteTableReady, onTable)],
   [createFieldTool.name, targeting(createFieldReady, onTable, undefined, newFieldNote)],
@@ -188,7 +157,7 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [retypeFieldTool.name, targeting(retypeFieldReady, onTable)],
   [deleteFieldTool.name, targeting(deleteFieldReady, onTable)],
   [addPoliciesTool.name, targeting(addPoliciesReady, onTable, addPoliciesPlan)],
-  [applyTemplateTool.name, targeting(applyTemplateReady, ({ context }) => databaseTarget(context), blueprintAccess)],
+  [applyTemplateTool.name, targeting(applyTemplateReady, ({ context }) => databaseTarget(context), provisionBlueprintPlan)],
   [createTemplateTool.name, targeting((_params, cwd) => ownedProjectReady(cwd), accountTarget)],
   [updateTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
   [deleteTemplateTool.name, targeting(templateReady, ({ context }) => accountTarget(context))],
@@ -201,6 +170,7 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
       return ready.kind === 'failed' ? ready : { kind: 'ok', value: deleteRecordsPlan(ready.value) };
     },
   ],
+  [listRecordsTool.name, targeting((_params, cwd) => appReady(cwd, 'read'), (ready) => databaseTarget(ready.context, ready))],
   [listEntityTypesTool.name, onDatabase(project)],
   [createEntityTypeTool.name, onDatabase(createEntityTypeReady)],
   [deleteEntityTypeTool.name, onDatabase(deleteEntityTypeReady)],

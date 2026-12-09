@@ -367,11 +367,12 @@ try {
 
 ## Server-Aware Naming
 
-All generators automatically use server-inferred names from introspection when available, falling back to local inflection conventions:
+All generators automatically use server-inferred names from introspection when available, falling back to local inflection conventions only when the server gives no name. The root fields and the record field of a create or update can differ: table `s3fabcde` has the root fields `s3fabcdes` and `s3fabcde`, and the record field `s3Fabcde`.
 
 ```ts
 import {
-  toCamelCaseSingular,
+  toFindOneQueryName,
+  toTableFieldName,
   toCamelCasePlural,
   toCreateMutationName,
   toPatchFieldName,
@@ -379,7 +380,8 @@ import {
 } from '@constructive-io/graphql-query';
 
 // Uses table.query/table.inflection if available, falls back to convention
-toCamelCaseSingular('DeliveryZone', table);   // "deliveryZone" (from table.inflection.tableFieldName)
+toFindOneQueryName('DeliveryZone', table);    // "deliveryZone" (from table.query.one)
+toTableFieldName('DeliveryZone', table);      // "deliveryZone" (from table.inflection.tableFieldName)
 toCamelCasePlural('DeliveryZone', table);     // "deliveryZones" (from table.query.all)
 toCreateMutationName('User', table);          // "createUser" (from table.query.create)
 toPatchFieldName('User', table);              // "userPatch" (from table.query.patchFieldName)
@@ -464,8 +466,9 @@ GraphQL Schema (introspection or _meta)
 
 | Function | Description |
 |---|---|
-| `toCamelCaseSingular(name, table?)` | Server-aware singular name |
-| `toCamelCasePlural(name, table?)` | Server-aware plural name |
+| `toFindOneQueryName(name, table?)` | Root field that reads one row by its primary key |
+| `toTableFieldName(name, table?)` | Field that holds the record in a create input and in create and update payloads |
+| `toCamelCasePlural(name, table?)` | Root list field |
 | `toCreateMutationName(name, table?)` | Create mutation operation name |
 | `toUpdateMutationName(name, table?)` | Update mutation operation name |
 | `toDeleteMutationName(name, table?)` | Delete mutation operation name |

@@ -1,7 +1,7 @@
 export { type Approval, decideApproval, type PlanData } from './approval';
 export { AGENT_VARIABLES, createCli } from './cli';
 export { renderReference } from './help';
-export { flagName } from './input';
+export { flagName, visibleText } from './input';
 export {
   failureError,
   type FailureNext,
@@ -13,7 +13,8 @@ export {
   toolCommand,
   type ToolCommandDeps,
   type ToolCommandEntry,
-  type ToolCommandOptions
+  type ToolCommandOptions,
+  toolFailureExit
 } from './tool-command';
 export type {
   ChangeCommand,

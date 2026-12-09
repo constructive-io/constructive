@@ -132,7 +132,7 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       failure: {
         code: 'missing-credentials',
         message: 'The project context names no database, and the backend reported no name for it.',
-        hint: 'Give the context the database name, or bind this directory to its database again, then call again.',
+        hint: 'Give the context the database name, or bind this directory to its database again, then try again.',
       },
     };
   }
@@ -144,7 +144,7 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       failure: noApp(
         ready.value,
         'There is no app in packages/app to generate the SDK into, and this host does not create one, so nothing was written.',
-        'Generate the SDK from the endpoint in the result, or add an app in packages/app, then call again.',
+        'Generate the SDK from the endpoint in the result, or add an app in packages/app, then try again.',
       ),
     };
   }
@@ -154,7 +154,7 @@ export async function runCodegenReady(cwd: string): Promise<Result<RunCodegenRea
       failure: noApp(
         ready.value,
         'The app in packages/app has no installed packages, and this host does not install them, so nothing was written.',
-        "Install the app's packages from its lockfile, then call again.",
+        "Install the app's packages from its lockfile, then try again.",
       ),
     };
   }

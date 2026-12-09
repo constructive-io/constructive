@@ -99,11 +99,19 @@ export {
 export { failureFromErrors,type FailureMeaning } from './failure';
 export { constructiveGateDeps, type ConstructiveGateResolvers } from './gate';
 export {
+  answerText,
   type BackendErrorKind,
+  backendFetch,
+  backendRequest,
   classifyBackendErrors,
   type HttpGraphQLResponse,
+  NoAnswerError,
   postGraphQL,
+  retryAfterSeconds,
   statusAdapter,
+  type TransportFailure,
+  transportFailure,
+  withRequestSignal,
 } from './graphql-http';
 export { type PostGraphQLArgs } from './graphql-http';
 export {
@@ -163,11 +171,13 @@ export {
   type ProvisionFailureCode,
   type ProvisionInput,
 } from './provision-database/provision';
+export type { ProvisionStage } from './provision-database/request-database';
 export {
   moduleKey,
   type ProvisionOverlay,
   resolveProvisionModules,
 } from './provision-database/resolve';
+export { checkSelector, ONE_SELECTOR } from './records/delete-selection';
 export { type RecordsDetails } from './records/rows';
 export {
   contextNameError,
@@ -197,7 +207,7 @@ export {
   SchemaReadError,
   type TableAccess,
 } from './schema-model';
-export { accessState, asWritten, grantWords, planRule, ruleWords, type WrittenRule } from './table-access';
+export { accessState, asWritten, grantWords, planRule, ruleWords, type TableFinding, type WrittenRule } from './table-access';
 export { toolSchema } from './tool-schema';
 export { type ExplainedRule, type ExplainedTable } from './tools/access';
 export { type AddPoliciesDetails } from './tools/add-policies';
@@ -205,6 +215,7 @@ export { type AddRelationDetails } from './tools/add-relation';
 export { type CreateApiKeyDetails } from './tools/create-api-key';
 export { type DescribeSchemaDetails } from './tools/describe-schema';
 export { type EntityTypesDetails, type EntityTypeSummary } from './tools/entity-types';
+export { checkRowsOrWhere, type ListRecordsDetails, ROWS_OR_WHERE } from './tools/list-records';
 export { type MutationDetails } from './tools/mutations';
 export { type ProvisionBlueprintDetails } from './tools/provision-blueprint';
 export { type RunCodegenDetails, type RunCodegenTimings } from './tools/run-codegen';
@@ -228,6 +239,7 @@ export const {
   explainAccessTool,
   getEndpointsTool,
   listEntityTypesTool,
+  listRecordsTool,
   listTemplatesTool,
   provisionBlueprintTool,
   provisionDatabaseTool,

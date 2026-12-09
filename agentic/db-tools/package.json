@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/db-tools",
-  "version": "0.16.3",
+  "version": "0.17.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "harness-neutral Constructive database tools \u2014 provisioning, schema, policies, records, templates and codegen as HarnessTools any adapter can bind",
   "main": "index.js",
@@ -36,6 +36,7 @@
     "@constructive-io/graphql-query": "workspace:^",
     "@constructive-io/sdk": "workspace:^",
     "ajv": "^8.20.0",
+    "graphql": "16.13.0",
     "node-type-registry": "workspace:^",
     "zod": "^4.4.3"
   },

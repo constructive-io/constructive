@@ -1,16 +1,14 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import { type EndpointsCache, endpointsCacheFromApi, type ProjectApi } from '@agentic-kit/db-tools';
-import { alignColumns } from '@agentic-kit/harness';
 import {
   addBackend,
   type BackendContext,
   backendFromEndpoints,
-  checkContextName,
   type ConfigStore,
   ContextInUseError,
-  ContextNameError,
   currentContextName,
   EndpointError,
+  type EndpointProblem,
   type KeyRevocation,
   listAgents,
   listBackends,
@@ -28,7 +26,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { checkWrites } from '../project-files';
-import { CLI_NAME, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
+import { changeExamples, CLI_NAME, contextNameInput, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
 import { readBoundDatabase } from './bound-database';
 
 /**
@@ -61,12 +59,12 @@ function rowProblem(row: ContextRow): { short: string; sentence: string } | null
 }
 
 /** The contexts as a table: `*` marks the active one, and one that cannot be used says why. */
-function contextsText(rows: ContextRow[]): string {
+function contextsText(rows: ContextRow[], ctx: CommandContext): string {
   if (!rows.length) return 'No contexts yet.';
-  return alignColumns([
+  return ctx.table(
     ['', 'NAME', 'API ENDPOINT', ''],
-    ...rows.map((row) => [row.current ? '*' : '', row.name, 'apiEndpoint' in row ? row.apiEndpoint ?? '' : '', rowProblem(row)?.short ?? ''])
-  ]).join('\n');
+    rows.map((row) => [row.current ? '*' : '', row.name, 'apiEndpoint' in row ? row.apiEndpoint ?? '' : '', rowProblem(row)?.short ?? ''])
+  );
 }
 
 function toRow(store: ConfigStore, context: BackendContext, next: NextBuilder): ContextRow {
@@ -93,16 +91,6 @@ export function contextRow(store: ConfigStore, name: string, next: NextBuilder):
 
 const builder = (ctx: CommandContext): NextBuilder => (words, why) => ctx.next(words, why);
 
-/** A context name given as input, checked: it is the stem of a file in the store. */
-function checkedName(name: string, flag: string): string {
-  try {
-    return checkContextName(name);
-  } catch (error) {
-    if (!(error instanceof ContextNameError)) throw error;
-    throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag } });
-  }
-}
-
 function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): CliError {
   const known = listBackends(store).map((context) => context.name);
   return new CliError<CliCode>({
@@ -119,7 +107,7 @@ function nextFor(store: ConfigStore, row: ContextRow, ctx: CommandContext): Next
   return [ctx.next(['status'], 'Check the account and the project')];
 }
 
-const NAME_INPUT = z.object({ name: z.string().describe('Name of the context, as context list shows it') });
+const NAME_INPUT = z.object({ name: contextNameInput().describe('Name of the context, as context list shows it') });
 
 const contextList: ReadCommand<InputSchema, ContextRow[]> = {
   name: 'context list',
@@ -130,7 +118,7 @@ const contextList: ReadCommand<InputSchema, ContextRow[]> = {
   effect: 'read',
   run(_input, ctx) {
     personOnly(ctx, 'context list');
-    const store = openCliStore(ctx.env);
+    const store = openCliStore(ctx);
     const rows = listBackends(store).map((context) => toRow(store, context, builder(ctx)));
     const contexts = path.join(storeDirs(store).config, 'contexts');
     const warnings = rows.flatMap((row) => {
@@ -139,21 +127,53 @@ const contextList: ReadCommand<InputSchema, ContextRow[]> = {
       const fix = row.status === 'invalid-name' ? `To drop it, remove its file from ${contexts} by hand.` : `Run: ${'repair' in row ? row.repair.command : ''}`;
       return [`The context "${row.name}" ${problem.sentence} ${fix}`];
     });
-    return { data: rows, text: contextsText(rows), warnings: warnings.length ? warnings : undefined };
+    return { data: rows, text: contextsText(rows, ctx), warnings: warnings.length ? warnings : undefined };
   }
 };
 
-const PLANE_INPUT = (plane: Plane) =>
-  z.string().optional().describe(`The ${plane} GraphQL endpoint. Default: derived from an api endpoint whose host starts with "api." (api.example.com gives ${plane}.example.com)`);
+// What a pattern can state of an endpoint: an http or https URL with a host. The check of the session package decides the rest.
+export const ENDPOINT = { format: 'uri', pattern: '^\\s*[Hh][Tt][Tt][Pp][Ss]?://[^\\s/?#]' };
 
-const ContextAddInput = z.object({
-  api_endpoint: z.string().describe('The api GraphQL endpoint, for example https://api.example.com/graphql'),
-  name: z.string().optional().describe('Name of the context. Default: the api host without its leading "api."'),
-  auth_endpoint: PLANE_INPUT('auth'),
-  modules_endpoint: PLANE_INPUT('modules'),
-  agent_endpoint: PLANE_INPUT('agent'),
-  compute_endpoint: PLANE_INPUT('compute')
-});
+const PLANE_INPUT = (plane: Plane) =>
+  z.string().optional().meta({ ...ENDPOINT, description: `The ${plane} GraphQL endpoint. Default: derived from an api endpoint whose host starts with "api." (api.example.com gives ${plane}.example.com)` });
+
+/** Why an endpoint cannot be one, in words that do not repeat it. */
+const ENDPOINT_WORDS: Record<EndpointProblem, string> = {
+  'not-a-url': 'must be an absolute URL, such as https://api.example.com/graphql',
+  scheme: 'must be an http or https URL',
+  insecure: 'must use https; plain http is accepted only for this machine (localhost)',
+  userinfo: 'must not hold a user name or password; sign in with email and password instead',
+  'not-derivable': 'give every plane endpoint (--auth-endpoint, --modules-endpoint, --agent-endpoint and --compute-endpoint): they are derived only from an api endpoint whose host starts with "api."'
+};
+
+/** Refuses the input, on the flag of the plane, when `check`, an endpoint check of the session package, throws. */
+export function refuseEndpoints(ctx: z.RefinementCtx, check: () => unknown): void {
+  try {
+    check();
+  } catch (error) {
+    if (!(error instanceof EndpointError)) throw error;
+    ctx.addIssue({ code: 'custom', message: ENDPOINT_WORDS[error.reason], path: [`${error.plane}_endpoint`] });
+  }
+}
+
+const OTHER_PLANES = ['auth_endpoint', 'modules_endpoint', 'agent_endpoint', 'compute_endpoint'] as const;
+
+const ContextAddInput = z
+  .object({
+    api_endpoint: z.string().meta({ ...ENDPOINT, description: 'The api GraphQL endpoint, for example https://api.example.com/graphql. https, or http for localhost' }),
+    name: contextNameInput().optional().describe('Name of the context. Default: the api host without its leading "api."'),
+    auth_endpoint: PLANE_INPUT('auth'),
+    modules_endpoint: PLANE_INPUT('modules'),
+    agent_endpoint: PLANE_INPUT('agent'),
+    compute_endpoint: PLANE_INPUT('compute')
+  })
+  .superRefine((input, ctx) => refuseEndpoints(ctx, () => backendOf(input)))
+  .meta({ anyOf: [{ properties: { api_endpoint: { pattern: '^\\s*[Hh][Tt][Tt][Pp][Ss]?://[Aa][Pp][Ii]\\.' } } }, { required: [...OTHER_PLANES] }] });
+
+type ContextAddValues = { api_endpoint: string } & Partial<Record<(typeof OTHER_PLANES)[number], string>>;
+
+const backendOf = (input: ContextAddValues) =>
+  backendFromEndpoints({ api: input.api_endpoint, auth: input.auth_endpoint, modules: input.modules_endpoint, agent: input.agent_endpoint, compute: input.compute_endpoint });
 
 /** The steps that delete each agent of a context, as the person: deleting one needs the sign-in, so they come first. */
 const agentDeleteSteps = (context: string, agents: string[], ctx: CommandContext) =>
@@ -209,37 +229,18 @@ const contextAdd: ImmediateCommand<typeof ContextAddInput, ContextRow> = {
   ],
   run(input, ctx) {
     personOnly(ctx, 'context add');
-    let backend;
-    try {
-      backend = backendFromEndpoints({
-        api: input.api_endpoint,
-        auth: input.auth_endpoint,
-        modules: input.modules_endpoint,
-        agent: input.agent_endpoint,
-        compute: input.compute_endpoint
-      });
-    } catch (error) {
-      if (!(error instanceof EndpointError)) throw error;
-      throw new CliError<CliCode>({
-        code: 'invalid-input',
-        message: error.message,
-        hint: error.reason === 'not-derivable' ? 'Pass --auth-endpoint, --modules-endpoint, --agent-endpoint and --compute-endpoint.' : undefined,
-        exitCode: ExitCode.usage,
-        details: { flag: `--${error.plane}-endpoint` }
-      });
-    }
-    const store = openCliStore(ctx.env);
+    const backend = backendOf(input);
+    const store = openCliStore(ctx);
     let added;
     try {
-      added = addBackend(store, backend, input.name === undefined ? undefined : checkedName(input.name, '--name'));
+      added = addBackend(store, backend, input.name);
     } catch (error) {
       if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then store the endpoints again');
-      if (!(error instanceof ContextNameError)) throw error;
-      throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, hint: 'Pass a name for the context with --name.', exitCode: ExitCode.usage, details: { flag: '--name' } });
+      throw error;
     }
     const row = contextRow(store, added.name, builder(ctx));
     const next = row.current ? nextFor(store, row, ctx) : [ctx.next(['context', 'use', row.name], 'Make it the active context')];
-    return { data: row, text: `Added context ${row.name} (${backend.apiEndpoint}).`, next };
+    return { data: row, text: `Added context ${row.name} (${backend.apiEndpoint}).`, id: row.name, next };
   }
 };
 
@@ -253,13 +254,14 @@ const contextUse: ImmediateCommand<typeof NAME_INPUT, ContextRow> = {
   examples: [{ command: `${CLI_NAME} context use example.com` }],
   run(input, ctx) {
     personOnly(ctx, 'context use');
-    const name = checkedName(input.name, '--name');
-    const store = openCliStore(ctx.env);
+    const { name } = input;
+    const store = openCliStore(ctx);
     if (!store.loadContext(name)) throw unknownContext(store, name, ctx);
     selectBackend(store, name);
     const row = contextRow(store, name, builder(ctx));
     return {
       data: row,
+      id: name,
       text: rowProblem(row) ? `${name} is now the active context, but it ${rowProblem(row).sentence}.` : `${name} is now the active context.`,
       next: nextFor(store, row, ctx)
     };
@@ -302,24 +304,30 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
   examples: [{ command: `${CLI_NAME} context remove example.com` }],
   async run(input, ctx) {
     personOnly(ctx, 'context remove');
-    const store = openCliStore(ctx.env);
-    let name: string;
-    try {
-      name = checkContextName(input.name);
-    } catch (error) {
-      if (!(error instanceof ContextNameError)) throw error;
-      throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--name' } });
-    }
+    const { name } = input;
+    const store = openCliStore(ctx);
     if (!store.loadContext(name)) throw unknownContext(store, name, ctx);
     const agents = listAgents({ store, context: name }).map((agent) => agent.name);
     if (agents.length) throw agentsInContext(name, agents, ctx);
     // The stored session of this context, whatever the environment says: it is the one being removed.
     const signedOut = await signOut({ store, session: resolveSession({ context: name, env: {}, store }) });
-    removeBackend(store, name);
     const key = signedOut.kind === 'cleared' ? signedOut.key : null;
     const warning = key ? revocationWarning(key, `the session of "${name}"`) : undefined;
+    if (ctx.signal.aborted) {
+      throw new CliError<CliCode>({
+        code: 'interrupted',
+        message: [
+          signedOut.kind === 'cleared' ? `The session of "${name}" was removed before the stop, and the context was kept.` : `The context "${name}" was kept.`,
+          'Remove it again to finish.',
+          ...(warning ? [warning] : [])
+        ].join(' '),
+        exitCode: ExitCode.interrupted
+      });
+    }
+    removeBackend(store, name);
     return {
       data: { name, removed: true, signedOut: key !== null, key },
+      id: name,
       text: key ? `Signed out of "${name}" (${KEY_TEXT[key.kind]}), and removed the context.` : `Removed the context "${name}".`,
       warnings: warning ? [warning] : undefined
     };
@@ -358,7 +366,7 @@ interface ExportResolution {
  * selected by the bound database's id only: a name match on another database must never be exported for it.
  */
 async function resolveExport(network: string | undefined, ctx: CommandContext): Promise<ExportResolution> {
-  const store = openCliStore(ctx.env);
+  const store = openCliStore(ctx);
   const chosen = network ?? knownContext(ctx, store) ?? currentContextName(store);
   if (!chosen) {
     throw new CliError<CliCode>({
@@ -454,7 +462,7 @@ const contextExportFile: ChangeCommand<typeof ContextExportFileInput, ContextExp
   effect: 'write',
   input: ContextExportFileInput,
   positionals: ['out'],
-  examples: [{ command: `${CLI_NAME} context export-file packages/app/node_modules/.cache/constructive/endpoints.json --yes` }],
+  examples: changeExamples('context export-file endpoints.json', { plan: 'See the file it writes; nothing changes' }),
   async plan(input, ctx) {
     personOnly(ctx, 'context export-file');
     const resolved = await resolveExport(input.network, ctx);

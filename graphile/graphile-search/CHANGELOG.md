@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.22.10](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.9...graphile-search@2.22.10) (2026-12-05)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.22.9](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.8...graphile-search@2.22.9) (2026-12-04)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.22.8](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.7...graphile-search@2.22.8) (2026-12-04)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.22.7](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.6...graphile-search@2.22.7) (2026-12-04)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.22.6](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.5...graphile-search@2.22.6) (2026-12-04)
+
+### Bug Fixes
+
+- **graphile-search:** read BM25 indexes from each build's own introspection ([#2118](https://github.com/constructive-io/constructive/issues/2118)) ([941729d](https://github.com/constructive-io/constructive/commit/941729d744368b4799013a566fb1d8b70a4d9e9e))
+
 ## [2.22.5](https://github.com/constructive-io/constructive/compare/graphile-search@2.22.4...graphile-search@2.22.5) (2026-12-04)
 
 **Note:** Version bump only for package graphile-search

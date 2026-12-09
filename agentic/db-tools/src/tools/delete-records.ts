@@ -2,11 +2,11 @@ import { type HarnessTool, type HarnessToolResult, identifierParam, listed, type
 import { buildPostGraphileDelete, toDeleteMutationName } from '@constructive-io/graphql-query/generators';
 import { z } from 'zod';
 
-import { DESCRIBE_SCHEMA, failureFromErrors, noRowsChanged, type Result } from '../failure';
+import { DESCRIBE_SCHEMA, failureFromErrors, noRowsChanged, type Result, suggest } from '../failure';
 import { answerText, type GraphQLError, thrownText } from '../graphql-http';
 import { databaseTarget } from '../ready';
 import { type DeleteEffect, deleteEffects, pointOf, rowsOf, sqlName, tablesNotChecked } from '../records/delete-effects';
-import { type DeleteRecordsReady, deleteRecordsReady } from '../records/delete-selection';
+import { checkSelector, type DeleteRecordsReady, deleteRecordsReady, ONE_SELECTOR } from '../records/delete-selection';
 import { cleanTable, findMetaTable, type RawMetaTable } from '../records/meta';
 import { type AppReady, appReady, isSuspended, primaryKeyOf, recordsFailed, UNAVAILABLE } from '../records/rows';
 import type { Resolved } from './index';
@@ -20,11 +20,13 @@ const DeleteTableZod = strictObject('a table', {
     .optional(),
   where: z
     .record(z.string(), z.unknown())
-    .describe('Delete every row whose columns have these values: column name (snake_case) -> value; null matches an empty column.')
+    .meta({ minProperties: 1, description: 'Delete every row whose columns have these values: column name (snake_case) -> value; null matches an empty column.' })
     .optional(),
   sample: z.literal(true).describe('Delete every sample row seeded when the app was built that is still there.').optional(),
   all: z.literal(true).describe('Delete every row of the table that the person signed in to the app can see.').optional(),
-});
+})
+  .superRefine(checkSelector)
+  .meta(ONE_SELECTOR);
 
 const DeleteRecordsZod = strictObject('the input', {
   tables: z
@@ -142,17 +144,24 @@ async function deleteRows({ adapter, tables }: AppReady, planned: readonly Plann
     return failed({ code: 'database-unavailable', message: `${UNAVAILABLE} ${before}` });
   }
   if (failedCount > 0 && deletedCount === 0) {
-    const action = `Failed to delete rows from ${listed(results.map((result) => result.tableName))}`;
-    return failed(errors.length ? failureFromErrors(errors, action, { rows: { table: results[0].tableName } }) : noRowsChanged(action, DESCRIBE_SCHEMA));
+    const tables = listed(results.map((result) => result.tableName));
+    const action = `Failed to delete rows from ${tables}`;
+    const [first] = results;
+    const meaning = { rows: { table: first.tableName, keys: first.failed.map((row) => row.key) }, change: `the delete from ${tables}` };
+    return failed(errors.length ? failureFromErrors(errors, action, meaning) : noRowsChanged(action, DESCRIBE_SCHEMA));
   }
   if (failedCount > 0) {
     return failed({
       code: 'partial',
       message,
-      hint: 'Fix what the backend said about the rows in details.tables, then call again with only those rows: the deleted rows are gone.',
+      hint: 'Fix what the backend said about the rows in details.tables, then try again with only those rows: the deleted rows are gone.',
     });
   }
-  return { content: [{ type: 'text', text: message }], details: { success: true, message, ...details } };
+  return {
+    content: [{ type: 'text', text: message }],
+    details: { success: true, message, ...details },
+    calls: done.map(({ tableName }) => suggest('list_records', { table_name: tableName }, `See the rows of ${tableName} that are left`)),
+  };
 }
 
 /** Why the approved rows cannot go while the person keeps the table that `effect` reaches, and what to do instead. */

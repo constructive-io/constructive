@@ -31,6 +31,7 @@ import { createConstructiveGatePolicy } from '@agentic-kit/harness';
 import { constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../src/db-probe';
+import { type GraphQLError, NoAnswerError, unansweredError } from '../src/graphql-http';
 import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { provisionDatabase, provisionDatabaseReady, type ProvisionInput } from '../src/provision-database/provision';
@@ -148,6 +149,15 @@ describe('an account the host gives later', () => {
     useHost({ account: () => Promise.reject(new Error('refresh failed')), signInHint: 'Run the sign-in again.' });
     const refused = await provision('myapp');
     expect(refused.failure).toMatchObject({ code: 'signed-out', message: expect.stringContaining('refresh failed'), hint: 'Run the sign-in again.' });
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+  });
+
+  it('says no one is signed in, and leaves the sign-in to the hint', async () => {
+    useHost({ account: () => null, signInHint: 'Run the sign-in again.' });
+
+    const refused = await provision('myapp');
+
+    expect(refused.failure).toEqual({ code: 'signed-out', message: 'No one is signed in.', hint: 'Run the sign-in again.' });
     expect(mockRequestDatabase).not.toHaveBeenCalled();
   });
 });
@@ -451,6 +461,83 @@ describe('saving the binding', () => {
   });
 });
 
+describe('a request for a database whose answer was lost', () => {
+  const sdkError = (...errors: GraphQLError[]) => Object.assign(new Error('GraphQL Error'), { errors });
+
+  it.each<[string, unknown, string]>([
+    ['no answer', sdkError(unansweredError(new NoAnswerError('cut', 'socket hang up (ECONNRESET)', true, true))), 'backend-unreachable'],
+    ['a stop after it was sent', new NoAnswerError('stopped', 'the request was stopped', true, true), 'backend-unreachable'],
+    ['a 503', sdkError({ message: 'HTTP 503', extensions: { httpStatus: 503, mayHaveApplied: true } }), 'backend-error'],
+    ['an answer without its data', sdkError({ message: 'without requestDatabase, which the query asked for', extensions: { code: 'INCOMPLETE_ANSWER', httpStatus: 200, mayHaveApplied: true } }), 'backend-error'],
+  ])('%s: says the database may have been requested, with the same call as the one next step', async (_case, thrown, code) => {
+    mockRequestDatabase.mockRejectedValue(thrown);
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code });
+    expect(result.failure).toMatchObject({ retryable: true, message: expect.stringMatching(/"myapp".*may have been requested all the same/) });
+    expect(result.failure.message).not.toMatch(/failed/);
+    expect(result.failure.calls).toEqual([suggests('provision_database', { database_name: 'myapp' })]);
+    expectTextNamesNoTool(result.failure);
+  });
+
+  it.each<[string, GraphQLError, string]>([
+    ['a refused connection', { message: 'connect ECONNREFUSED 127.0.0.1:3000 (ECONNREFUSED)', extensions: { code: 'NETWORK' } }, 'backend-unreachable'],
+    ['a 429', { message: 'HTTP 429', extensions: { httpStatus: 429, retryAfterSeconds: 3 } }, 'rate-limited'],
+  ])('%s requested nothing: the transport code, and the same call to retry', async (_case, error, code) => {
+    mockRequestDatabase.mockRejectedValue(sdkError(error));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code });
+    expect(result.failure).toMatchObject({ retryable: true });
+    expect(result.failure.message).not.toMatch(/may have been requested/);
+    expect(result.failure.calls).toEqual([suggests('provision_database', { database_name: 'myapp' })]);
+  });
+
+  it('keeps the recorded request when the run is stopped while it waits, and names the same-name call', async () => {
+    writeProject({ pending: record() });
+    mockFindTicket.mockRejectedValue(new NoAnswerError('stopped', 'the request was stopped', true, false));
+
+    const result = await provision('myapp');
+
+    expect(binding().pending).toMatchObject({ ticketId: record().ticketId, databaseName: 'myapp' });
+    expect(result.failure).toMatchObject({ message: expect.stringMatching(/"myapp"/) });
+    expect(result.failure.calls).toEqual([suggests('provision_database', { database_name: 'myapp' })]);
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+  });
+});
+
+describe('a check for a provision in progress that the backend answered with an error', () => {
+  it.each([
+    [503, 'backend-error'],
+    [429, 'rate-limited'],
+  ])('HTTP %i is %s, and nothing is requested', async (status, code) => {
+    mockListOwn.mockRejectedValue(Object.assign(new Error('GraphQL Error'), { errors: [{ message: `HTTP ${status}`, extensions: { httpStatus: status } }] }));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code });
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+  });
+});
+
+describe('a probe of the bound database that the backend answered with an error', () => {
+  it.each([
+    ['error', 'backend-error'],
+    ['server', 'backend-error'],
+    ['rate-limited', 'rate-limited'],
+  ] as const)('cause %s is %s, since the backend answered', async (cause, code) => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+    mockProbe.mockResolvedValue({ status: 'unreachable', databaseId: 'd0000000-0000-4000-8000-000000000001', cause, detail: 'the backend answered with an error without a public code' });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code });
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+  });
+});
+
 describe('a taken name', () => {
   it("reports this account's database holding it, and never binds it", async () => {
     // What the server sends for a unique violation (graphql/server format-error.ts).
@@ -469,7 +556,8 @@ describe('a taken name', () => {
       code: 'name-taken',
       heldBy: { databaseId: 'd0000000-0000-4000-8000-000000000009', yours: true, createdAt: '2026-10-20T08:00:00Z' },
     });
-    // Another name is the caller's to choose.
+    // A host that can bind it reads which database holds the name; another name is the caller's to choose.
+    expect(result.failure.context).toEqual({ heldBy: { databaseId: 'd0000000-0000-4000-8000-000000000009', databaseName: 'myapp' } });
     expect(result.failure.calls).toEqual([suggests('provision_database', {}, ['database_name'])]);
     expectTextNamesNoTool(result.failure);
   });
@@ -506,7 +594,7 @@ describe('a refused request', () => {
 
     const result = await run();
 
-    expect(result.failure).toMatchObject({ code: failureCode, hint: expect.stringContaining('then call again') });
+    expect(result.failure).toMatchObject({ code: failureCode, hint: expect.stringContaining('then try again') });
     expect(result.failure.message).toMatch(words);
     // Desktop finds the limit by the backend's code in the message.
     expect(result.details).toMatchObject({ success: false, code: failureCode, message: expect.stringContaining(code) });

@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Corpora ---------------------------------------------------------------------
 SOURCE_GLOBS = [
     f'{BASE}/packages/*/deploy/**/*.sql',
+    f'{BASE}/pgpm-modules/*/deploy/**/*.sql',
     f'{BASE}/packages/*/src/**/*.ts',
     f'{BASE}/application/app/deploy/**/*.sql',
     f'{BASE}/services/**/deploy/**/*.sql',

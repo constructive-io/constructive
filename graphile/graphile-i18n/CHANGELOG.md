@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.9](https://github.com/constructive-io/constructive/compare/graphile-i18n@2.21.8...graphile-i18n@2.21.9) (2026-12-05)
+
+**Note:** Version bump only for package graphile-i18n
+
+## [2.21.8](https://github.com/constructive-io/constructive/compare/graphile-i18n@2.21.7...graphile-i18n@2.21.8) (2026-12-04)
+
+**Note:** Version bump only for package graphile-i18n
+
+## [2.21.7](https://github.com/constructive-io/constructive/compare/graphile-i18n@2.21.6...graphile-i18n@2.21.7) (2026-12-04)
+
+**Note:** Version bump only for package graphile-i18n
+
+## [2.21.6](https://github.com/constructive-io/constructive/compare/graphile-i18n@2.21.5...graphile-i18n@2.21.6) (2026-12-04)
+
+**Note:** Version bump only for package graphile-i18n
+
 ## [2.21.5](https://github.com/constructive-io/constructive/compare/graphile-i18n@2.21.4...graphile-i18n@2.21.5) (2026-12-04)
 
 **Note:** Version bump only for package graphile-i18n
