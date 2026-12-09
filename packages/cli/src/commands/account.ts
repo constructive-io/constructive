@@ -41,6 +41,7 @@ import {
   CODE_STDIN,
   configureTools,
   controlPlane,
+  type Credential,
   databaseNext,
   type DatabaseState,
   databaseState,
@@ -153,13 +154,16 @@ async function accountSecurity(session: Session, email: string | undefined): Pro
 
 const FACTOR_WORDS: Record<SecondFactor, string> = { email: 'email codes', app: 'authenticator app', sms: 'text codes' };
 
-/** The rows of whoami and status that say what the account's security is. */
-function securityRows(security: AccountSecurity): string[][] {
-  if (security.status === 'unknown') return [['second factor', `unknown (${security.reason})`]];
+/** The rows of whoami and status that say what the account's security is, and what a stored key passes. */
+function securityRows(security: AccountSecurity, credential: Credential): string[][] {
+  // login makes every key with no second-factor level (API_KEY_MFA_LEVEL), and no backend read gives a key's level.
+  const stepUp = credential.kind === 'api-key' && credential.source === 'session' ? [['step-up', 'asks for the password or a code: the key carries no second factor']] : [];
+  if (security.status === 'unknown') return [['second factor', `unknown (${security.reason})`], ...stepUp];
   const factors = security.secondFactors.map((factor) => FACTOR_WORDS[factor]).join(', ') || 'none';
   return [
     ['email', security.emailConfirmed ? 'confirmed' : 'not confirmed'],
-    ['second factor', `${factors}${security.backupCodes ? `; ${security.backupCodes} backup codes` : ''}`]
+    ['second factor', `${factors}${security.backupCodes ? `; ${security.backupCodes} backup codes` : ''}`],
+    ...stepUp
   ];
 }
 
@@ -322,8 +326,7 @@ const backendWords = (apiEndpoint: string | null, context: string | null): strin
 function credentialWords(credential: WhoamiData['credential']): string {
   const kind = credential.kind === 'api-key' ? 'API key' : 'access token';
   const source = credential.source === 'environment' ? ' from the environment' : '';
-  const level = credential.verified === undefined ? '' : credential.verified ? ', verified' : ', not verified';
-  return `${kind}${source}${level}${credential.expiresAt ? `, ends ${dayOf(credential.expiresAt)}` : ''}`;
+  return `${kind}${source}${credential.expiresAt ? `, ends ${dayOf(credential.expiresAt)}` : ''}`;
 }
 
 function whoamiText(data: WhoamiData): string {
@@ -334,7 +337,7 @@ function whoamiText(data: WhoamiData): string {
       ['account', data.account.email ?? `user ${data.account.userId}`],
       backend,
       ['key', `${credentialWords(data.credential)}${checkWords(data.check)}`],
-      ...(data.security ? securityRows(data.security) : [])
+      ...(data.security ? securityRows(data.security, data.credential) : [])
     ];
   return pairs(data.projectAgent ? [...rows, ['agent', projectAgentLine(data.projectAgent)]] : rows);
 }
@@ -560,7 +563,7 @@ const whoami: ReadCommand<InputSchema, WhoamiData> = {
   summary: 'Show who is signed in',
   description:
     'Asks the backend whether it accepts the credential, and, for the person, whether the email is confirmed and which second factors are on. ' +
-    'A key that is not verified passes no step-up check by itself, so db delete, password change and the mfa commands ask for the password or a code. ' +
+    'The key login makes carries no second factor, so db delete, password change and the mfa commands ask for the password or a code. ' +
     'Fails with signed-out (exit 4) when there is no usable credential, or the backend rejects it. Never prints a token.',
   effect: 'read',
   async run(_input, ctx) {
@@ -652,7 +655,7 @@ function accountRows(data: StatusData): string[][] {
   const source = data.credential.source === 'environment' ? ' (from the environment)' : '';
   return [
     ['account', `${data.account.email ?? data.account.userId}${source}${check}`],
-    ...(data.security ? [['key', credentialWords(data.credential)], ...securityRows(data.security)] : [])
+    ...(data.security ? securityRows(data.security, data.credential) : [])
   ];
 }
 

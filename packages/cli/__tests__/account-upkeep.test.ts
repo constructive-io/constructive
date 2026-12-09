@@ -211,23 +211,26 @@ async function signIn() {
 const argvOf = (json: { meta?: { next?: Array<{ argv: string[] }> } }): string[][] => (json.meta?.next ?? []).map((step) => step.argv.slice(1));
 
 describe('whoami and status', () => {
-  it('show whether the email is confirmed, the second factors that are on, and that the stored key is not verified', async () => {
+  it('show whether the email is confirmed, the second factors that are on, and that the stored key carries no second factor', async () => {
     await signIn();
     account.emailCodes = true;
     account.backupCodes = 9;
 
     const whoami = await run(['whoami']);
     expect(whoami.json.data.security).toEqual({ status: 'known', emailConfirmed: true, secondFactors: ['email'], backupCodes: 9 });
-    expect(whoami.json.data.credential).toMatchObject({ kind: 'api-key', verified: false });
+    expect(whoami.json.data.credential).toEqual({ kind: 'api-key', source: 'session', expiresAt: '2099-01-01T00:00:00Z' });
 
     const status = await run(['status']);
     expect(status.json.data.security).toEqual(whoami.json.data.security);
-    expect(status.json.data.credential).toMatchObject({ verified: false });
+    expect(status.json.data.credential).toEqual(whoami.json.data.credential);
 
+    const STEP_UP = /^step-up +asks for the password or a code: the key carries no second factor$/m;
     const text = await run(['whoami', '--format', 'text']);
     expect(text.out).toMatch(/^email +confirmed$/m);
     expect(text.out).toMatch(/^second factor +email codes; 9 backup codes$/m);
-    expect(text.out).toMatch(/^key +API key, not verified, ends 2099-01-01, accepted$/m);
+    expect(text.out).toMatch(/^key +API key, ends 2099-01-01, accepted$/m);
+    expect(text.out).toMatch(STEP_UP);
+    expect((await run(['status', '--format', 'text'])).out).toMatch(STEP_UP);
   });
 });
 

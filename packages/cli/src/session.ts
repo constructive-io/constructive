@@ -19,7 +19,6 @@ import {
   AGENT_NAME_RULE,
   agentSession,
   type AgentUnusableReason,
-  API_KEY_MFA_LEVEL,
   type BackendConfig,
   backendFromEndpoints,
   checkAgentName,
@@ -464,11 +463,6 @@ export interface Credential {
   kind: 'api-key' | 'access-token';
   source: 'session' | 'environment' | 'agent';
   expiresAt?: string;
-  /**
-   * Whether the key passes every step-up check by itself: the level `login` and `agent add` make their keys with. A
-   * key from the environment, or an access token, has no known level.
-   */
-  verified?: boolean;
 }
 
 export interface ActiveAccount {
@@ -485,15 +479,13 @@ export function activeAccount(session: Session): ActiveAccount | null {
   const { account } = state;
   const kind = account.key.kind === 'active' ? 'api-key' : 'access-token';
   const expiresAt = account.key.kind === 'active' ? account.key.expiresAt : account.accessTokenExpiresAt;
-  const minted = kind === 'api-key' && state.source !== 'env';
   return {
     userId: account.userId,
     ...(account.email ? { email: account.email } : {}),
     credential: {
       kind,
       source: state.source === 'env' ? 'environment' : state.source === 'agent' ? 'agent' : 'session',
-      ...(expiresAt ? { expiresAt } : {}),
-      ...(minted ? { verified: API_KEY_MFA_LEVEL === 'verified' } : {})
+      ...(expiresAt ? { expiresAt } : {})
     }
   };
 }
