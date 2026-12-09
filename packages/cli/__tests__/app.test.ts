@@ -264,6 +264,8 @@ describe('the app of this directory', () => {
     const refused = await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'wrong');
     expect(refused.code).toBe(4);
     expect(refused.json.error.code).toBe('invalid-credentials');
+    expect(refused.json.error.hint).toMatch(/forgotPassword on the app-auth plane .*resetPassword/);
+    expect(refused.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive api describe forgotPassword --plane app-auth', 'constructive app members']);
     expect(fs.existsSync(path.join(stash, '.constructive', 'cache', 'apps'))).toBe(false);
 
     fs.rmSync(path.join(project, '.constructive'), { recursive: true });

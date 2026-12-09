@@ -970,6 +970,8 @@ describe('login', () => {
       const wrong = await run(['login', '--context', 'dev', '--email', 'dev@example.com', '--password-stdin'], 'nope');
       expect(wrong.code).toBe(4);
       expect(wrong.json.error.code).toBe('invalid-credentials');
+      expect(wrong.json.error.hint).toContain('password reset --email <email>');
+      expect(wrong.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive --context dev password reset --email dev@example.com']);
     } finally {
       await auth.close();
     }

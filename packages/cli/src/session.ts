@@ -1129,20 +1129,30 @@ export const resendStep = (next: NextBuilder, command: SignUpCommand, email: str
   next([...command.split(' '), ...(apiEndpoint ? ['--api-endpoint', apiEndpoint] : []), '--email', email, '--resend'], 'Send the confirmation email again', AS_PERSON);
 
 /**
- * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. A
- * sign-in the backend refused because the address is not confirmed says where the link is, and `confirm` adds the step
- * that sends it again.
+ * What helps the account a sign-in was for: the command that signs it up and the step that sends its confirmation
+ * email again, and for a password the backend refused, what resets a forgotten one.
  */
-export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { command: SignUpCommand; step: NextStep }): CliError {
+export type AccountSteps = { command: SignUpCommand; resend: NextStep; forgotten: { hint: string; next: NextStep[] } };
+
+/**
+ * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. With
+ * `account`, a sign-in the backend refused because the address is not confirmed says where the link is and steps to
+ * send it again, and a refused password steps to the reset; neither says whether the address has an account.
+ */
+export function signInFailed(error: SignInError, next?: NextStep[], account?: AccountSteps): CliError {
   const failure = SIGN_IN_FAILURE[error.kind];
   const unconfirmed = error.code === 'EMAIL_NOT_VERIFIED';
-  const steps = unconfirmed && confirm ? [confirm.step, ...(next ?? [])] : next;
+  const forgotten = account && error.kind === 'invalid-credentials' ? account.forgotten : undefined;
+  const own = unconfirmed && account ? [account.resend] : (forgotten?.next ?? []);
+  const steps = own.length ? [...own, ...(next ?? [])] : next;
   return new CliError<CliCode>({
     code: failure.code,
     message: error.message,
     hint: unconfirmed
-      ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
-      : failure.hint,
+      ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
+      : forgotten
+        ? `${failure.hint} ${forgotten.hint}`
+        : failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
     ...(unconfirmed ? { userActionRequired: true } : {}),

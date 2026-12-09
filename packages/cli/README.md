@@ -168,6 +168,7 @@ A failed database command has the code of the tool behind it. `meta.next` starts
 | `binding-write-failed` | `db use <name-or-id>` |
 | `app-missing` | `codegen --endpoint <app-endpoint> --orm --output <project>/codegen`: the project has no app, so `db codegen` cannot write its SDK, and this generates an ORM client from the database's API instead |
 | `query-too-large` | `api describe <field>` from `api query`; none from other commands |
+| `invalid-credentials` | from `login`, `password reset --email <email>`; from `app login`, `api describe forgotPassword --plane app-auth` (the app's own reset, which emails a link) and `app members`; neither says whether the address has an account |
 | `app-signed-out` | `app login --email <email> --password-stdin`, with an account of the app (your own email and password, for a database you created), then `app signup --email <email> --password-stdin`, which adds one |
 | `not-found`, `name-taken`, `no-rows-changed`, `pending-other`, `provision-pending`, `ticket-lost`, `plan-required`, `conflict`, `unsupported`, `unverified`, `rate-limited`, `backend-error`, `failed` | none of its own: the tool's calls, the message and the hint say what to do |
 

@@ -31,6 +31,7 @@ import {
   activeAccount,
   type ActiveBackend,
   activeBackend,
+  AS_PERSON,
   boundAgent,
   boundDatabaseId,
   checkedCredential,
@@ -389,7 +390,17 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
       );
     } catch (error) {
       if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'signup', step: resendStep(ctx.next, 'signup', input.email, target.named ? target.backend.apiEndpoint : undefined) });
+      if (error instanceof SignInError) {
+        const endpoint = target.named ? ['--api-endpoint', target.backend.apiEndpoint] : [];
+        throw signInFailed(error, undefined, {
+          command: 'signup',
+          resend: resendStep(ctx.next, 'signup', input.email, target.named ? target.backend.apiEndpoint : undefined),
+          forgotten: {
+            hint: `If the password is forgotten, \`${CLI_NAME} password reset --email <email>\` has a reset link emailed.`,
+            next: [ctx.next(['password', 'reset', ...endpoint, '--email', input.email], 'Have a reset link emailed, if the password is forgotten', AS_PERSON)]
+          }
+        });
+      }
       if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
       throw error;
     }
