@@ -10,7 +10,7 @@ import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result } from '../failure';
 import { ownedProjectReady } from '../ready';
-import { readSchemas, relationTablesMissing, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken } from '../schema-resolve';
+import { readSchemas, relationTablesMissing, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas } from '../schema-resolve';
 import { addedFindings, columnChange, columnPlan, planTableAccess, type TableFinding } from '../table-access';
 import { addedByBackend, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
 
@@ -141,7 +141,14 @@ export async function provisionBlueprintReady(params: Blueprint, cwd: string): P
   const related = existing.value ? { ...existing.value, ...newTableColumns(expanded) } : undefined;
   const checked = blueprintChecks(expanded, { roles: roles.value, related });
   if (checked.kind === 'failed') return checked;
-  const definition = checked.value;
+  const placed = checked.value.tables.flatMap((table) => rulesOf(table).map((rule, index) => ({ table, rule, index })));
+  const label = (at: number) => `Table "${placed[at].table.table_name ?? 'of the module'}", rule ${placed[at].index + 1} (${placed[at].rule.$type})`;
+  const physical = await withPhysicalSchemas(ready.value, placed.map(({ rule }) => rule), label);
+  if (physical.kind === 'failed') return physical;
+  const definition = {
+    ...checked.value,
+    tables: checked.value.tables.map((table) => (rulesOf(table).length ? { ...table, policies: physical.value.filter((_rule, at) => placed[at].table === table) } : table)),
+  };
   const named = schemasNamed(definition);
   const schemas = named.length ? await readSchemas(ready.value) : { kind: 'ok' as const, value: new Map<string, string>() };
   if (schemas.kind === 'failed') return schemas;

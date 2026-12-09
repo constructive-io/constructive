@@ -7,7 +7,7 @@ import { allNodeTypes, type FieldDefault, policyNodeTypes } from 'node-type-regi
 
 import { accessFindings, constructiveDbTools, constructiveGateDeps, explainPolicy, fieldsAddedByNodes, TABLE_NEEDS, type TableAccessInput } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
+import { APP_PUBLIC_PHYSICAL, DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 type SentPolicy = { $type: string; privileges?: string[]; permissive?: boolean; policy_role?: string; policy_name?: string; data?: Record<string, unknown> };
@@ -699,6 +699,38 @@ describe('rules as the backend will store them', () => {
 
     expect(refused).toMatchObject({ kind: 'blocked', failure: { code: 'invalid-input', context: { problems: [expect.objectContaining({ code: 'unknown-role' })] } } });
     expect(taken).toMatchObject({ kind: 'ready' });
+  });
+
+  // A rule that reads another table names its schema, at the top and in a further table it joins.
+  const valueRule = (schema: string) => {
+    const join = [{ local_column: 'title', ref_column: 'title' }];
+    return { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: schema, ref_table: 'posts', join, exists: { ref_schema: schema, ref_table: 'posts', join } } };
+  };
+
+  it('sends the schema a rule names as the physical name the backend checks the rule against', async () => {
+    const result = await run('add_policies', { table_name: 'posts', policies: [valueRule('app_public')] });
+
+    expect(result.failure).toBeUndefined();
+    expect(sentRules()[0].data).toMatchObject({ ref_schema: APP_PUBLIC_PHYSICAL, exists: { ref_schema: APP_PUBLIC_PHYSICAL } });
+  });
+
+  it('provision_blueprint: sends the schema a rule names as its physical name too', async () => {
+    const definition = { tables: [{ table_name: 'notes', fields: [{ name: 'title', type: 'text' }], policies: [valueRule('app_public')] }] };
+
+    await run('provision_blueprint', { name: 'notes', description: 'Notes', definition });
+
+    const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+    const sent = (created.variables.input as { blueprint: { definition: { tables: Array<{ policies: SentPolicy[] }> } } }).blueprint.definition;
+    expect(sent.tables[0].policies[0].data).toMatchObject({ ref_schema: APP_PUBLIC_PHYSICAL, exists: { ref_schema: APP_PUBLIC_PHYSICAL } });
+  });
+
+  it('refuses a schema the database does not have, with the ones it has', async () => {
+    const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [valueRule('public')] }, cwd);
+
+    expect(ready).toMatchObject({
+      kind: 'blocked',
+      failure: { code: 'invalid-input', message: expect.stringContaining('ref_schema is "public", which is not a schema of this database.'), hint: expect.stringContaining('"app_public"'), context: { problems: [expect.objectContaining({ rule: 1, path: 'ref_schema' }), expect.objectContaining({ rule: 1, path: 'exists.ref_schema' })] } },
+    });
   });
 
   it.each([

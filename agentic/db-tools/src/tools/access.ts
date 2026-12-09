@@ -34,7 +34,7 @@ import { failedResult, failureFromError, type FailureMeaning, failureText, noRow
 import { statusAdapter } from '../graphql-http';
 import { appSessionReady, projectReady } from '../ready';
 import { findMetaTable, META_QUERY, type MetaResponse, type RawMetaTable } from '../records/meta';
-import { storedName } from '../schema-resolve';
+import { storedName, withPhysicalSchemas } from '../schema-resolve';
 import {
   accessInputOf,
   asWritten,
@@ -674,7 +674,9 @@ export async function storedRules(
   if (related.kind === 'failed') return related;
   const problems = ruleProblems(given as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
   if (problems) return { kind: 'failed', failure: problems };
-  const policies = given as unknown as BlueprintPolicy[];
+  const physical = await withPhysicalSchemas(context, given as unknown as BlueprintPolicy[], label);
+  if (physical.kind === 'failed') return physical;
+  const policies = physical.value;
   const scopes = await scopesFor(context, policies);
   if (scopes.kind === 'failed') return scopes;
   const resolved = resolveEntityTypes(policies.map(tablePolicyFromBlueprint), scopes.value);
