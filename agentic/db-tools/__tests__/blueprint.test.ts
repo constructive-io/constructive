@@ -375,6 +375,42 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     expect(sent()).toBeUndefined();
   });
 
+  it('refuses rules of new tables that read each other when the select rule read back compares columns with the signed-in person, as an owner rule does', async () => {
+    const signedIn = { schema: 'jwt_public', function: 'current_user_id' };
+    const tasks = {
+      table_name: 'tasks',
+      nodes: ['DataDirectOwner'],
+      fields: [{ name: 'title', type: 'text' }, { name: 'assignee_id', type: 'uuid' }],
+      policies: [
+        { $type: 'AuthzDirectOwnerAny', privileges: ['select'], data: { entity_fields: ['owner_id', 'assignee_id'] } },
+        { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: 'task_reviewers', join: [{ local_column: 'id', ref_column: 'task_id' }], conditions: [{ field: 'reviewer_id', op: '=', value: signedIn }] } },
+        { $type: 'AuthzDirectOwner', privileges: ['insert', 'update', 'delete'], data: { entity_field: 'owner_id' } },
+      ],
+    };
+    const reviewers = {
+      table_name: 'task_reviewers',
+      nodes: ['DataDirectOwner'],
+      fields: [{ name: 'task_id', type: 'uuid' }, { name: 'reviewer_id', type: 'uuid' }],
+      policies: [
+        { $type: 'AuthzDirectOwnerAny', privileges: ['select'], data: { entity_fields: ['owner_id', 'reviewer_id'] } },
+        {
+          $type: 'AuthzComposite',
+          privileges: ['insert', 'update'],
+          data: { AND: [{ AuthzDirectOwner: { entity_field: 'owner_id' } }, { AuthzValueExists: { ref_table: 'tasks', join: [{ local_column: 'task_id', ref_column: 'id' }], conditions: [{ field: 'owner_id', op: '=', value: signedIn }] } }] },
+        },
+        { $type: 'AuthzDirectOwner', privileges: ['delete'], data: { entity_field: 'owner_id' } },
+      ],
+    };
+
+    const result = await tool.execute(tool.parameters.parse({ name: 'team_board', description: 'Tasks', definition: { tables: [tasks, reviewers] } }), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message: expect.stringContaining('The rules of task_reviewers read tasks, and the rules of tasks read task_reviewers, so for "authenticated" the database refuses insert and update on task_reviewers'),
+    });
+    expect(sent()).toBeUndefined();
+  });
+
   it('keeps a field that a rule\'s node adds with the same type, as the backend does', async () => {
     const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', fields: [{ name: 'owner_id', type: 'uuid' }], policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }] }] } };
 

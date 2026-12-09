@@ -1,4 +1,7 @@
+import { policyNodeTypes } from 'node-type-registry';
+
 import { checkRule, POLICY_ROLES } from '../src/access';
+import { NO_SUBQUERY_TYPES } from '../src/access/rule-check';
 
 const TEAM = { entity_field: 'entity_id', membership_type: 2 };
 const UUID = '00000000-0000-0000-0000-000000000001';
@@ -166,4 +169,10 @@ describe('the role a rule names', () => {
     expect(checkRule('AuthzAllowAll', {}, { role: 'app_user', roles: ['app_user'] })).toEqual([]);
     expect(checkRule('AuthzAllowAll', {}, { role: 'app_user' }).map((problem) => problem.code)).toEqual(['unknown-role']);
   });
+});
+
+test('each rule type that the check of loops counts as holding no subquery is a policy type of the registry', () => {
+  const policyTypes = policyNodeTypes.map((node) => node.name);
+
+  expect([...NO_SUBQUERY_TYPES].filter((type) => !policyTypes.includes(type))).toEqual([]);
 });
