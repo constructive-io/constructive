@@ -4988,6 +4988,13 @@
     "n_generated": 3,
     "class": "public"
   },
+  "MFA_SAME_CHANNEL": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "MFA_SAME_CHANNEL",
+    "n_source": 1,
+    "n_generated": 1
+  },
   "MISSING_FIXTURE_TYPE": {
     "count": 2,
     "dynamic": false,
