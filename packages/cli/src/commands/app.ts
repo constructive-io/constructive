@@ -25,8 +25,8 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
       exitCode: ExitCode.usage
     });
   }
-  const database = await readBoundDatabase(ctx);
-  return { database, context: session.context, backend, signIn: loadAppSession(session.store, session.context, database.id) };
+  const { id, name } = await readBoundDatabase(ctx);
+  return { database: { id, name }, context: session.context, backend, signIn: loadAppSession(session.store, session.context, id) };
 }
 
 /** The app user signed in to the app of the database bound to a directory, as status shows it; `user` is null when there is none. */

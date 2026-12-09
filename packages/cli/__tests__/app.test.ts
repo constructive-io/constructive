@@ -168,6 +168,13 @@ describe('the app of this directory', () => {
     expect(JSON.stringify(refused.json)).not.toMatch(/the user signed in to the app/);
   });
 
+  it('gives the database of app login and app logout by its id and name only', async () => {
+    await addContext();
+    const database = { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' };
+    expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).json.data.database).toEqual(database);
+    expect((await run(['app', 'logout'])).json.data.database).toEqual(database);
+  });
+
   it('names in status the app user signed in to the app of this directory, with the app logout step, until app logout', async () => {
     await addContext();
     await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
