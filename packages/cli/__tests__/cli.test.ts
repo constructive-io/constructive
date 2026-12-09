@@ -114,6 +114,15 @@ describe('the registry', () => {
     }
   });
 
+  it('starts the root help, before the commands, with status, then --llms, then how an agent applies a change and what --yes skips', async () => {
+    const { out } = await run(['--help']);
+    const top = out.slice(0, out.indexOf('Commands:')).split('\n');
+    const at = (pattern: RegExp) => top.findIndex((line) => pattern.test(line));
+    expect(at(/"constructive status" first/)).toBeGreaterThan(0);
+    expect(at(/"constructive --llms"/)).toBe(at(/"constructive status" first/) + 1);
+    expect(top[at(/"constructive --llms"/) + 1]).toMatch(/plan.*--approve <id>.*--yes/);
+  });
+
   it('names in the root notes every change with no plan that refuses --dry-run, as the manifest marks it, and the agent setup', () => {
     const manifest = createConstructiveCli().manifest();
     const none = manifest.commands.filter((command) => command.effect !== 'read' && !command.passthrough && (command.immediate || command.stdout === 'reserved')).map((command) => command.name);

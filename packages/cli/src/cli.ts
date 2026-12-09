@@ -175,6 +175,11 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
     globals: GLOBALS,
     flagSuggestFor: GLOBAL_SYNONYMS,
     actsForAgent: (globals) => globals.as !== undefined,
+    start: [
+      `Run "${CLI_NAME} status" first: it says what is set up and what is missing, and its next steps name the commands for it.`,
+      `Agents: run "${CLI_NAME} --llms" for the command index and the notes for agents.`,
+      'An agent shows the plan of a change to the person and applies it with --approve <id> once they agree; --yes applies any plan without showing it to anyone.'
+    ],
     notes: [
       `Sign in first with "${CLI_NAME} login", after "${CLI_NAME} signup" when you have no account yet; "${CLI_NAME} status" names whatever is still missing.`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,

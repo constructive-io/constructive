@@ -62,7 +62,7 @@ Each command has one effect: `read` changes nothing, `write` changes something, 
 | Agent host | | `mcp` | `setup agent [name]` |
 | Self-host | `server`, `explorer` | `codegen` | |
 
-`constructive --help` lists them, `constructive <command> --help` (or `constructive help <command>`) shows the flags of one, `constructive <command> --schema` prints its input as JSON Schema, and `constructive --llms` (or `--llms --json` for the full manifest) is the index for agents.
+`constructive --help` lists them, after the three lines it starts with: `status` first, `--llms` for an agent, and that an agent shows the plan of a change to the person and applies it with `--approve <id>`, while `--yes` applies any plan unseen. `constructive <command> --help` (or `constructive help <command>`) shows the flags of one, `constructive <command> --schema` prints its input as JSON Schema, and `constructive --llms` (or `--llms --json` for the full manifest) is the index for agents.
 
 ## Help topics and the man page
 
