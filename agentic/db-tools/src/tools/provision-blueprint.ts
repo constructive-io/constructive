@@ -153,7 +153,8 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
     const clash = fieldNodeClash(table) ?? renamedFieldNamed(table, checked);
     if (clash) return { kind: 'failed', failure: clash };
     const rules = (table.policies ?? []).map(tablePolicyFromBlueprint);
-    const needed = dataNodesForPolicies(rules.flatMap((rule) => rule.with_check ? [rule, { type: rule.with_check.type, data: rule.with_check.data ?? {} }] : [rule]), new Set((table.fields ?? []).map(({ name }) => name)));
+    const columns = [...(table.fields ?? []).map(({ name }) => name), ...fieldsAddedByNodes(table.nodes ?? []).fields.map(({ name }) => name)];
+    const needed = dataNodesForPolicies(rules.flatMap((rule) => rule.with_check ? [rule, { type: rule.with_check.type, data: rule.with_check.data ?? {} }] : [rule]), new Set(columns));
     if (needed.problems.length) return { kind: 'failed', failure: { code: 'invalid-input', message: `Table "${table.table_name}": ${needed.problems.join(' ')}` } };
     const change = columnChange(table.table_name, (table.fields ?? []).map(({ name }) => ({ name })), table.nodes ?? [], rules);
     if (change.kind === 'failed') return { kind: 'failed', failure: { ...change.failure, message: `Table "${table.table_name}": ${change.failure.message}` } };

@@ -219,6 +219,15 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     expect(sent()).toBeUndefined();
   });
 
+  it('takes an org hierarchy rule whose person column a node of the table adds', async () => {
+    const chart = { $type: 'AuthzOrgHierarchy', privileges: ['select'], data: { direction: 'down', entity_field: 'org_id', anchor_field: 'owner_id' } };
+    const params = { name: 'reports', description: 'Reports', definition: { tables: [{ table_name: 'reports', fields: [{ name: 'org_id', type: 'uuid' }], nodes: ['DataDirectOwner'], policies: [chart] }] } };
+
+    await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect((sent()?.input.blueprint.definition.tables as Array<{ policies: unknown[] }>)[0].policies).toEqual([expect.objectContaining({ $type: 'AuthzOrgHierarchy' })]);
+  });
+
   it('refuses a table that names a field by a name the backend stores differently, and sends nothing', async () => {
     const pair = [{ name: 'a_id', type: 'uuid' }, { name: 'b_id', type: 'uuid' }];
     const differ = { $type: 'CheckNotEqual', name: 'pair_differ', data: { columns: ['a_id', 'b_id'] } };
