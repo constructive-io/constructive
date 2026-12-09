@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
  *
- * Source of truth: the constructive-db error audit (1016 distinct codes
+ * Source of truth: the constructive-db error audit (1018 distinct codes
  * raised via EXCEPTION/THROW across deploy sources + generated output).
  * Regenerate with `python3 scripts/generate-registry.py` (see README.md).
  *
@@ -10,7 +10,7 @@
  * codes carry their raw message (with %-args rendered as {{argN}}). Curated
  * entries in `registry.ts` override anything here (typed context + refined copy).
  *
- * Counts: 1016 total, 697 public, 319 internal.
+ * Counts: 1018 total, 699 public, 319 internal.
  */
 import { defineError, type DefinedError } from '../define';
 import type { ErrorContext } from '../types';
@@ -697,6 +697,7 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'PARENT_EXECUTION_NOT_FOUND': defineError({ code: 'PARENT_EXECUTION_NOT_FOUND', class: 'internal', http: 500, message: 'Parent execution not found.' }),
   'PASSWORD_INSECURE': defineError({ code: 'PASSWORD_INSECURE', class: 'public', http: 400, message: 'Password insecure.' }),
   'PASSWORD_LEN': defineError({ code: 'PASSWORD_LEN', class: 'public', http: 400, message: 'Password len.' }),
+  'PASSWORD_REQUIRED': defineError({ code: 'PASSWORD_REQUIRED', class: 'public', http: 400, message: 'Password required.' }),
   'PASSWORD_RESET_LOCKED_EXCEED_ATTEMPTS': defineError({ code: 'PASSWORD_RESET_LOCKED_EXCEED_ATTEMPTS', class: 'public', http: 423, message: 'Password reset locked exceed attempts.' }),
   'PASSWORD_SIGN_IN_DISABLED': defineError({ code: 'PASSWORD_SIGN_IN_DISABLED', class: 'public', http: 403, message: 'Password sign in disabled.' }),
   'PASSWORD_SIGN_UP_DISABLED': defineError({ code: 'PASSWORD_SIGN_UP_DISABLED', class: 'public', http: 403, message: 'Password sign up disabled.' }),
@@ -1035,6 +1036,7 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED': defineError({ code: 'WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED', class: 'public', http: 400, message: 'Webauthn sign in challenge not found or expired.' }),
   'WEBAUTHN_SIGN_IN_DISABLED': defineError({ code: 'WEBAUTHN_SIGN_IN_DISABLED', class: 'public', http: 403, message: 'Webauthn sign in disabled.' }),
   'WEBAUTHN_SIGN_UP_DISABLED': defineError({ code: 'WEBAUTHN_SIGN_UP_DISABLED', class: 'public', http: 403, message: 'Webauthn sign up disabled.' }),
+  'WEBAUTHN_USER_VERIFICATION_REQUIRED': defineError({ code: 'WEBAUTHN_USER_VERIFICATION_REQUIRED', class: 'public', http: 400, message: 'Webauthn user verification required.' }),
   'WEBHOOK_ENDPOINT_NOT_FOUND': defineError({ code: 'WEBHOOK_ENDPOINT_NOT_FOUND', class: 'internal', http: 500, message: 'Webhook endpoint not found.' }),
   'WEBHOOK_EVENT_NOT_FOUND': defineError({ code: 'WEBHOOK_EVENT_NOT_FOUND', class: 'internal', http: 500, message: 'Webhook event not found.' }),
   'WEBHOOK_EVENT_NOT_LINKED': defineError({ code: 'WEBHOOK_EVENT_NOT_LINKED', class: 'internal', http: 500, message: 'Webhook event not linked.' }),
@@ -1717,6 +1719,7 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'PARENT_EXECUTION_NOT_FOUND': { class: 'internal', dynamic: false, generatedOnly: false },
   'PASSWORD_INSECURE': { class: 'public', dynamic: false, generatedOnly: false },
   'PASSWORD_LEN': { class: 'public', dynamic: false, generatedOnly: false },
+  'PASSWORD_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
   'PASSWORD_RESET_LOCKED_EXCEED_ATTEMPTS': { class: 'public', dynamic: false, generatedOnly: true },
   'PASSWORD_SIGN_IN_DISABLED': { class: 'public', dynamic: false, generatedOnly: true },
   'PASSWORD_SIGN_UP_DISABLED': { class: 'public', dynamic: false, generatedOnly: true },
@@ -2055,6 +2058,7 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED': { class: 'public', dynamic: false, generatedOnly: false },
   'WEBAUTHN_SIGN_IN_DISABLED': { class: 'public', dynamic: false, generatedOnly: true },
   'WEBAUTHN_SIGN_UP_DISABLED': { class: 'public', dynamic: false, generatedOnly: true },
+  'WEBAUTHN_USER_VERIFICATION_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
   'WEBHOOK_ENDPOINT_NOT_FOUND': { class: 'internal', dynamic: false, generatedOnly: false },
   'WEBHOOK_EVENT_NOT_FOUND': { class: 'internal', dynamic: false, generatedOnly: false },
   'WEBHOOK_EVENT_NOT_LINKED': { class: 'internal', dynamic: false, generatedOnly: false },
@@ -2063,4 +2067,4 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
 };
 
 /** Total number of codes collected from constructive-db. */
-export const GENERATED_CODE_COUNT = 1016;
+export const GENERATED_CODE_COUNT = 1018;

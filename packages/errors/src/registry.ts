@@ -241,6 +241,12 @@ export const registry = {
     http: 400,
     message: 'Password must be between 8 and 63 characters long.'
   }),
+  PASSWORD_REQUIRED: defineError({
+    code: 'PASSWORD_REQUIRED',
+    class: 'public',
+    http: 400,
+    message: 'Enter the password you chose when you signed up to confirm this email address.'
+  }),
   EMAIL_NOT_VERIFIED: defineError({
     code: 'EMAIL_NOT_VERIFIED',
     class: 'public',
