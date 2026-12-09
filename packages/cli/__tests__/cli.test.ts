@@ -130,6 +130,18 @@ describe('the registry', () => {
     expect(json.error.code).toBe('unknown-command');
   });
 
+  it.each([
+    [['database', 'create', 'shop'], 'db create'],
+    [['database', 'new', 'shop'], 'db create'],
+    [['database', 'delete', 'shop'], 'db delete'],
+    [['database', 'ls'], 'db list'],
+    [['databases'], 'db list']
+  ])('answers %j, a word for a database, with the db command it means', async (argv, command) => {
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', details: { suggestions: [command] } });
+  });
+
   it('marks server, explorer and codegen as passthrough', async () => {
     const manifest = JSON.parse((await run(['--llms', '--json'])).out);
     const passthrough = manifest.commands.filter((command: { passthrough?: boolean }) => command.passthrough);

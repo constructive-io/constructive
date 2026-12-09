@@ -70,6 +70,11 @@ const VERB_SYNONYMS: Record<string, string[]> = {
   remove: ['rm', 'delete']
 };
 
+/** The words people and agents type for the first word of a command, which "did you mean" answers with that command. */
+const GROUP_SYNONYMS: Record<string, string[]> = {
+  db: ['database']
+};
+
 /** Other words that mean a command, for "did you mean" only. */
 const COMMAND_SYNONYMS: Record<string, string[]> = {
   login: ['signin', 'sign-in', 'log-in', 'auth', 'auth login'],
@@ -84,7 +89,8 @@ const COMMAND_SYNONYMS: Record<string, string[]> = {
   'records list': ['records get', 'records show', 'records read', 'rows'],
   'api mutate': ['mutate', 'mutation', 'api mutation'],
   'blueprint apply': ['blueprint create'],
-  'setup agent': ['init']
+  'setup agent': ['init'],
+  'db list': ['databases']
 };
 
 /** The flag names people and agents type for a flag of a command, by command and property, for "did you mean" only. */
@@ -110,10 +116,13 @@ const GLOBAL_SYNONYMS = { context: ['profile', 'env', 'ctx'], as: ['agent'] };
 
 /** A command with the words that mean it, and the names that mean its flags, which only "did you mean" reads. */
 function withSynonyms(command: CommandDefinition, names: ReadonlySet<string>): CommandDefinition {
-  const words = command.name.split(' ');
-  const verb = words.length > 1 ? VERB_SYNONYMS[words[words.length - 1]] ?? [] : [];
+  const [first, ...rest] = command.name.split(' ');
+  const verb = rest.at(-1);
+  const verbs = verb ? [verb, ...(VERB_SYNONYMS[verb] ?? [])] : [];
+  const spellings = [first, ...(GROUP_SYNONYMS[first] ?? [])].flatMap((group) =>
+    verb ? verbs.map((word) => [group, ...rest.slice(0, -1), word].join(' ')) : [group]);
   // A synonym that is a command of its own is that command.
-  const suggestFor = [...verb.map((synonym) => [...words.slice(0, -1), synonym].join(' ')), ...(COMMAND_SYNONYMS[command.name] ?? [])].filter((name) => !names.has(name));
+  const suggestFor = [...spellings, ...(COMMAND_SYNONYMS[command.name] ?? [])].filter((name) => name !== command.name && !names.has(name));
   const flags = FLAG_SYNONYMS[command.name];
   if ('passthrough' in command) return suggestFor.length ? { ...command, suggestFor } : command;
   return { ...command, ...(suggestFor.length ? { suggestFor } : {}), ...(flags ? { flagSuggestFor: flags } : {}) };
