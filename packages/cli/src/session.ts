@@ -5,6 +5,7 @@ import {
   configureHost,
   type DatabaseProbe,
   type HttpGraphQLResponse,
+  postGraphQL,
   probeBoundDatabase,
   probeDatabaseSchemas,
   projectBindingFromFile,
@@ -18,6 +19,7 @@ import {
   AGENT_NAME_RULE,
   agentSession,
   type AgentUnusableReason,
+  API_KEY_MFA_LEVEL,
   type BackendConfig,
   backendFromEndpoints,
   checkAgentName,
@@ -441,6 +443,11 @@ export interface Credential {
   kind: 'api-key' | 'access-token';
   source: 'session' | 'environment' | 'agent';
   expiresAt?: string;
+  /**
+   * Whether the key passes every step-up check by itself: the level `login` and `agent add` make their keys with. A
+   * key from the environment, or an access token, has no known level.
+   */
+  verified?: boolean;
 }
 
 export interface ActiveAccount {
@@ -457,10 +464,16 @@ export function activeAccount(session: Session): ActiveAccount | null {
   const { account } = state;
   const kind = account.key.kind === 'active' ? 'api-key' : 'access-token';
   const expiresAt = account.key.kind === 'active' ? account.key.expiresAt : account.accessTokenExpiresAt;
+  const minted = kind === 'api-key' && state.source !== 'env';
   return {
     userId: account.userId,
     ...(account.email ? { email: account.email } : {}),
-    credential: { kind, source: state.source === 'env' ? 'environment' : state.source === 'agent' ? 'agent' : 'session', ...(expiresAt ? { expiresAt } : {}) }
+    credential: {
+      kind,
+      source: state.source === 'env' ? 'environment' : state.source === 'agent' ? 'agent' : 'session',
+      ...(expiresAt ? { expiresAt } : {}),
+      ...(minted ? { verified: API_KEY_MFA_LEVEL === 'verified' } : {})
+    }
   };
 }
 
@@ -785,6 +798,32 @@ export function backendError(response: HttpGraphQLResponse<unknown>, action: str
   }
 }
 
+
+/**
+ * One request to the auth plane with the person's credential: the backend's public code when it refused, or the
+ * `result` of its one root field. A check of the password (`VERIFY_PASSWORD`) or of a mailed code (`VERIFY_CODE`)
+ * makes the credential's own session fresh for the backend's step-up window, so a change sent after it passes.
+ */
+export async function authStep(session: Session, query: string, variables?: Record<string, unknown>): Promise<{ code: string } | { result: unknown }> {
+  const backend = activeBackend(session)!;
+  const response = await postGraphQL<Record<string, { result?: unknown } | null>>({
+    endpoint: backend.authEndpoint,
+    headers: { Authorization: `Bearer ${controlPlane(session).bearer}` },
+    query,
+    ...(variables ? { variables } : {})
+  });
+  const code = response.errors[0]?.extensions?.code;
+  if (typeof code === 'string') return { code };
+  if (response.errors.length > 0) throw backendError(response, 'Checking that it is you', session);
+  return { result: Object.values(response.data ?? {})[0]?.result };
+}
+
+/** The step that turns email codes on, for a change that asks for a mailed code: the person's own, in their own terminal. */
+export const emailCodesStep = (ctx: CommandContext): NextStep => ctx.next(['mfa', 'add', 'email'], 'The person turns email codes on, in their own terminal', AS_PERSON);
+
+export const VERIFY_PASSWORD = 'mutation StepUpPassword($input: VerifyPasswordInput!) { verifyPassword(input: $input) { result } }';
+export const SEND_CODE = 'mutation StepUpSend { sendStepUpCode(input: { method: "email" }) { result } }';
+export const VERIFY_CODE = 'mutation StepUpCode($input: VerifyStepUpCodeInput!) { verifyStepUpCode(input: $input) { result } }';
 
 /**
  * A value of the project binding: absent, one that passes its check, or one that does not. The binding of a cloned

@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type NextWord, type ReadCommand } from '@agentic-kit/command';
-import { backendFetch, PROJECT_FILE } from '@agentic-kit/db-tools';
+import { answerText, backendFetch, postGraphQL, PROJECT_FILE, transportFailure } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   type AgentIdentity,
@@ -38,6 +38,7 @@ import {
   clockOf,
   CODE_STDIN,
   configureTools,
+  controlPlane,
   databaseNext,
   type DatabaseState,
   databaseState,
@@ -74,7 +75,7 @@ import { contextInUse, ENDPOINT, refuseEndpoints } from './context';
 /** Key-value lines, the keys padded to the widest: the layout of whoami and status. */
 const pairs = (rows: string[][]): string => alignColumns(rows).join('\n');
 
-const LoginInput = z
+export const LoginInput = z
   .object({
     email: z.string().describe('Email of the account'),
     api_endpoint: z
@@ -108,6 +109,56 @@ export interface WhoamiData {
   agent?: AgentView;
   /** Without --as: the agent the project binding names, whose run this is not. */
   projectAgent?: ProjectAgent;
+  /** Without --as: whether the email is confirmed, and the second factors that are on. */
+  security?: AccountSecurity;
+}
+
+/** A second factor of the account: email codes, an authenticator app, or text codes. */
+export type SecondFactor = 'email' | 'app' | 'sms';
+
+/** What the backend says of the person's own account, or why that is not known. */
+export type AccountSecurity =
+  | { status: 'known'; emailConfirmed: boolean; secondFactors: SecondFactor[]; backupCodes: number }
+  | { status: 'unknown'; reason: string };
+
+const ACCOUNT_SECURITY =
+  'query AccountSecurity { getMfaStatus { totpEnabled emailMfaEnabled smsMfaEnabled backupCodesCount } currentUser { emails { nodes { email isVerified isPrimary } } } }';
+
+type SecurityAnswer = {
+  getMfaStatus: { totpEnabled: boolean | null; emailMfaEnabled: boolean | null; smsMfaEnabled: boolean | null; backupCodesCount: number | null } | null;
+  currentUser: { emails: { nodes: Array<{ email: string; isVerified: boolean; isPrimary: boolean }> } | null } | null;
+};
+
+/** One read of the person's own account at the auth plane, with the person's credential; a failed read is `unknown`. */
+async function accountSecurity(session: Session, email: string | undefined): Promise<AccountSecurity> {
+  const backend = activeBackend(session);
+  if (!backend) return { status: 'unknown', reason: 'no backend is chosen' };
+  const response = await postGraphQL<SecurityAnswer>({ endpoint: backend.authEndpoint, headers: { Authorization: `Bearer ${controlPlane(session).bearer}` }, query: ACCOUNT_SECURITY });
+  const { getMfaStatus: mfa, currentUser: user } = response.data ?? ({} as Partial<SecurityAnswer>);
+  if (response.errors.length > 0 || !mfa || !user) {
+    return { status: 'unknown', reason: response.errors.length ? transportFailure(response.errors)?.detail ?? answerText(response.errors) : 'the backend gave no answer' };
+  }
+  const emails = user.emails?.nodes ?? [];
+  const own = emails.find((row) => email && row.email.toLowerCase() === email.toLowerCase()) ?? emails.find((row) => row.isPrimary);
+  const factors: Array<[SecondFactor, boolean | null]> = [['email', mfa.emailMfaEnabled], ['app', mfa.totpEnabled], ['sms', mfa.smsMfaEnabled]];
+  return {
+    status: 'known',
+    emailConfirmed: own?.isVerified === true,
+    secondFactors: factors.filter(([, on]) => on === true).map(([factor]) => factor),
+    backupCodes: mfa.backupCodesCount ?? 0
+  };
+}
+
+const FACTOR_WORDS: Record<SecondFactor, string> = { email: 'email codes', app: 'authenticator app', sms: 'text codes' };
+
+/** The rows of whoami and status that say what the account's security is. */
+function securityRows(security: AccountSecurity): string[][] {
+  if (security.status === 'unknown') return [['second factor', `unknown (${security.reason})`]];
+  const factors = security.secondFactors.map((factor) => FACTOR_WORDS[factor]).join(', ') || 'none';
+  return [
+    ['email', security.emailConfirmed ? 'confirmed' : 'not confirmed'],
+    ['second factor', `${factors}${security.backupCodes ? `; ${security.backupCodes} backup codes` : ''}`]
+  ];
 }
 
 /** The agent `setup agent` recorded in the project binding, or an entry there that is not an agent name, which is never shown. */
@@ -168,7 +219,7 @@ function usageError(code: CliCode, message: string, extra: { cause?: string; hin
 const placeholder = (name: string): NextWord => ({ placeholder: name });
 
 /** The backend to sign in to, the context to file the session under (null: the default name), and where the backend came from. */
-interface LoginTarget {
+export interface LoginTarget {
   backend: BackendConfig;
   context: string | null;
   from: string;
@@ -210,7 +261,7 @@ function contextToFile(ctx: CommandContext): string | null {
  * (CONSTRUCTIVE_API_ENDPOINT, else the context), also when --api-endpoint names its api endpoint; another
  * --api-endpoint is a new backend filed under --context when given; with neither, a prompt.
  */
-async function loginTarget(input: { api_endpoint?: string }, ctx: CommandContext, command: 'login' | 'signup' = 'login'): Promise<LoginTarget> {
+export async function loginTarget(input: { api_endpoint?: string }, ctx: CommandContext, command: 'login' | 'signup' | 'password reset' = 'login'): Promise<LoginTarget> {
   const store = openCliStore(ctx);
   const context = contextToFile(ctx) ?? undefined;
   const asTarget = (target: Extract<SignInTarget, { kind: 'target' }>, typed: string): LoginTarget => ({
@@ -269,14 +320,20 @@ const backendWords = (apiEndpoint: string | null, context: string | null): strin
 function credentialWords(credential: WhoamiData['credential']): string {
   const kind = credential.kind === 'api-key' ? 'API key' : 'access token';
   const source = credential.source === 'environment' ? ' from the environment' : '';
-  return `${kind}${source}${credential.expiresAt ? `, ends ${dayOf(credential.expiresAt)}` : ''}`;
+  const level = credential.verified === undefined ? '' : credential.verified ? ', verified' : ', not verified';
+  return `${kind}${source}${level}${credential.expiresAt ? `, ends ${dayOf(credential.expiresAt)}` : ''}`;
 }
 
 function whoamiText(data: WhoamiData): string {
   const backend: string[] = ['backend', backendWords(data.apiEndpoint, data.context)];
   const rows = data.agent
     ? [...agentRows(data.agent, data.account, checkWords(data.check)), backend]
-    : [['account', data.account.email ?? `user ${data.account.userId}`], backend, ['key', `${credentialWords(data.credential)}${checkWords(data.check)}`]];
+    : [
+      ['account', data.account.email ?? `user ${data.account.userId}`],
+      backend,
+      ['key', `${credentialWords(data.credential)}${checkWords(data.check)}`],
+      ...(data.security ? securityRows(data.security) : [])
+    ];
   return pairs(data.projectAgent ? [...rows, ['agent', projectAgentLine(data.projectAgent)]] : rows);
 }
 
@@ -489,7 +546,10 @@ const logout: ImmediateCommand<InputSchema, LogoutData> = {
 const whoami: ReadCommand<InputSchema, WhoamiData> = {
   name: 'whoami',
   summary: 'Show who is signed in',
-  description: 'Asks the backend once whether it accepts the credential. Fails with signed-out (exit 4) when there is no usable credential, or the backend rejects it. Never prints a token.',
+  description:
+    'Asks the backend whether it accepts the credential, and, for the person, whether the email is confirmed and which second factors are on. ' +
+    'A key that is not verified passes no step-up check by itself, so db delete, password change and the mfa commands ask for the password or a code. ' +
+    'Fails with signed-out (exit 4) when there is no usable credential, or the backend rejects it. Never prints a token.',
   effect: 'read',
   async run(_input, ctx) {
     const { session, check } = await checkedCredential(ctx, await openSession(ctx));
@@ -497,7 +557,8 @@ const whoami: ReadCommand<InputSchema, WhoamiData> = {
     if (!account || !check) throw signedOutError(session);
     if (check.kind === 'rejected') throw rejectedError(session, check);
     const projectAgent = await projectAgentOf(session, ctx.cwd);
-    const data: WhoamiData = { ...whoamiData(session, account, activeBackend(session), check), ...(projectAgent ? { projectAgent } : {}) };
+    const security = session.agent ? undefined : await accountSecurity(session, account.email);
+    const data: WhoamiData = { ...whoamiData(session, account, activeBackend(session), check), ...(projectAgent ? { projectAgent } : {}), ...(security ? { security } : {}) };
     const warning = keyEndWarning(session, account);
     return { data, text: whoamiText(data), ...(warning ? { warnings: [warning] } : {}), ...(projectAgent ? { next: [projectAgentStep(ctx, 'whoami', projectAgent)] } : {}) };
   }
@@ -561,6 +622,8 @@ export interface StatusData {
   projectAgent?: ProjectAgent;
   /** The app user signed in to the app of the bound database; absent with no bound database. */
   app?: AppUser;
+  /** For the person signed in: whether the email is confirmed, and the second factors that are on. */
+  security?: AccountSecurity;
 }
 
 function statusNext(session: Session, data: StatusData): NextStep[] {
@@ -575,7 +638,10 @@ function accountRows(data: StatusData): string[][] {
   if (data.agent && data.account) return agentRows(data.agent, data.account, check);
   if (!data.account) return [['account', 'signed out']];
   const source = data.credential.source === 'environment' ? ' (from the environment)' : '';
-  return [['account', `${data.account.email ?? data.account.userId}${source}${check}`]];
+  return [
+    ['account', `${data.account.email ?? data.account.userId}${source}${check}`],
+    ...(data.security ? [['key', credentialWords(data.credential)], ...securityRows(data.security)] : [])
+  ];
 }
 
 function backendRow(data: StatusData): string[] {
@@ -605,7 +671,8 @@ const status: ReadCommand<InputSchema, StatusData> = {
   name: 'status',
   summary: 'Show the backend, account and database',
   description:
-    'Asks the backend once whether it accepts the credential, once about the bound database, and its server which version it runs (GET /version). ' +
+    'Asks the backend once whether it accepts the credential, once about the bound database, and its server which version it runs (GET /version); ' +
+    'for the person signed in, also whether the email is confirmed and which second factors are on. ' +
     'Never fails for a missing piece: the data says what is missing, and next names the command for it. Never prints a token.',
   effect: 'read',
   async run(_input, ctx) {
@@ -620,6 +687,7 @@ const status: ReadCommand<InputSchema, StatusData> = {
       : check?.kind === 'rejected' && !session.agent ? rejectedWords(session) : null;
     const projectAgent = await projectAgentOf(session, ctx.cwd);
     const app = await appUserOf(session, ctx.cwd);
+    const security = account && check?.kind === 'accepted' && !session.agent ? await accountSecurity(session, account.email) : undefined;
     const data: StatusData = {
       context: sessionContext(session),
       backend,
@@ -633,7 +701,8 @@ const status: ReadCommand<InputSchema, StatusData> = {
       server: await version,
       ...(agentOf(session) ? { agent: agentOf(session) } : {}),
       ...(projectAgent ? { projectAgent } : {}),
-      ...(app ? { app } : {})
+      ...(app ? { app } : {}),
+      ...(security ? { security } : {})
     };
     const warning = account && check?.kind !== 'rejected' ? keyEndWarning(session, account) : undefined;
     return {

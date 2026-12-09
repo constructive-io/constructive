@@ -153,11 +153,16 @@ describe('db delete', () => {
     expect(ops.filter((op) => op !== 'ListDatabases' && op !== 'currentUser')).toEqual(['StepUpPassword', 'DeleteDatabase', 'StepUpSend', 'StepUpCode', 'DeleteDatabase']);
   });
 
-  it('deletes nothing, and says to turn email codes on, for an account without them', async () => {
+  it('deletes nothing for an account without email codes, and gives the person the step that turns them on', async () => {
     await signIn();
     codesOn = false;
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
-    expect(result.json.error).toMatchObject({ code: 'step-up-required', hint: expect.stringMatching(/Turn on email codes/) });
+    expect(result.code).toBe(4);
+    expect(result.json.error).toMatchObject({ code: 'step-up-required', userActionRequired: true });
+    expect(result.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1))).toEqual([
+      ['mfa', 'add', 'email'],
+      ['db', 'delete', '--yes', '--password-stdin', '--json']
+    ]);
     expect(deleted).toBe(false);
   });
 

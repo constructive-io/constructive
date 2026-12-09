@@ -36,6 +36,16 @@ export const CLI_ERROR_CODES = {
   'invalid-credentials': { exit: '4', meaning: 'The email or the password is wrong: check both, then sign in again.' },
   'invalid-override': { exit: '2', meaning: 'A CONSTRUCTIVE_* variable is set wrong, or without the one it needs (error.details.variable names it), so nothing ran: fix or unset it.' },
   'not-a-person': { exit: '2', meaning: 'The stored sign-in is a principal\'s, and only a person adds or changes agents: sign in as the person.' },
+  'person-required': {
+    exit: '4',
+    meaning:
+      'The command sets up or removes a second factor, which only the person does, in their own terminal: it asks for their password or a code, and can show a secret that must not reach an agent or a log. ' +
+      'Nothing changed. Hand the step in meta.next to the person.'
+  },
+  'reset-refused': {
+    exit: '1',
+    meaning: 'password reset --confirm reached the backend, and the password is not reset: the link was used, replaced by a later one, or has expired. Run the step in meta.next for a new link.'
+  },
   'second-factor-required': { exit: '4', meaning: 'The password was accepted, and the sign-in waits for the code of the account\'s second factor: run the step in meta.next with the code on stdin.' },
   'second-factor-unsupported': { exit: '4', meaning: 'The account\'s only second factor gives no code to type, such as a security key: sign in through the app.' },
   'sign-in-refused': { exit: '1', meaning: 'The backend refused the sign-in, for the reason its message gives (an address not confirmed yet, a locked account): follow the hint, wait, or ask an administrator.' },

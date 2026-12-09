@@ -92,6 +92,16 @@ const PLANE_OF: Record<string, ServedPlane> = {
   StepUpSend: 'auth',
   StepUpCode: 'auth',
   DeleteDatabase: 'api',
+  AccountSecurity: 'auth',
+  EnableEmailCodes: 'auth',
+  DisableEmailCodes: 'auth',
+  EnableApp: 'auth',
+  ConfirmApp: 'auth',
+  DisableApp: 'auth',
+  BackupCodes: 'auth',
+  ChangePassword: 'auth',
+  SendDeletionToken: 'auth',
+  DeleteAccount: 'auth',
   createI18NModule: 'modules'
 };
 
