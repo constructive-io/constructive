@@ -167,7 +167,7 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
   const USERS_ID = 'b0000000-0000-4000-8000-0000000000a1';
   function answer({ query }: SeenRequest): GraphQLAnswer {
     if (/ProbeDatabase/.test(query)) return projectAnswer(query, 'ME');
-    if (/\bschemas\b/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }, { id: 'schema-2', name: 'sales' }] } } };
+    if (/\bschemas\b/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public', schemaName: 'db-app-public' }, { id: 'schema-2', name: 'sales', schemaName: 'db-sales' }] } } };
     if (/createBlueprint/.test(query)) return { data: null, errors: [{ message: 'the test backend refuses every change' }] };
     if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: USERS_ID, name: 'users', schemaId: 'schema-1', category: 'APP' }] } } };
     if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'id', type: { name: 'uuid' }, isRequired: true, defaultValue: null, tableId: USERS_ID }] } } };
@@ -433,7 +433,7 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
 
     const result = await tool.execute(tool.parameters.parse({ name: 'board', description: 'Tasks', definition: { tables: [tasks, other] } }), { cwd });
 
-    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining(`Table "tasks", rule 2 (${rule.$type}): "${schemaKey}" and "${tableKey}" name ${sibling}, a table of this blueprint.`) });
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining(`Table "tasks", rule 2 (${rule.$type}): "${schemaKey}" and "${tableKey}" name ${sibling}, a later table of this blueprint.`) });
     expect(result.failure.calls[0]).toMatchObject({ tool: 'describe_policy_type', input: { type: rule.$type }, why: `Name ${sibling}, a table of this blueprint, by "${tableKey}" alone, with no "${schemaKey}"` });
     expect(sent()).toBeUndefined();
   });
@@ -483,6 +483,41 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
       expect(sentRules()).toContainEqual(expect.objectContaining({ data: expect.objectContaining({ ref_table: named }) }));
     });
 
+    it.each([
+      ['an earlier table of the blueprint', { tables: [projects, tasks([reads('projects', 'project_ref', 'id', { ref_schema: 'app_public' })], [{ name: 'project_ref', type: 'uuid' }])] }, 'projects'],
+      [
+        'its own table',
+        {
+          tables: [projects, {
+            table_name: 'tasks',
+            nodes: ['DataDirectOwner'],
+            fields: [{ name: 'title', type: 'text' }],
+            policies: [{ ...OWNER, privileges: ['insert', 'update', 'delete'] }, { $type: 'AuthzAllowAll', privileges: ['select'] }, { ...reads('tasks', 'id', 'id', { ref_schema: 'app_public' }), privileges: ['insert'] }],
+          }],
+        },
+        'tasks',
+      ],
+    ])('takes a rule that names %s with its schema, which the backend builds once that table is there', async (_case, definition, named) => {
+      const result = await tool.execute(tool.parameters.parse(board(definition)), { cwd });
+
+      expect(result.failure?.message).toMatch(/^Failed to provision "board"/);
+      expect(sentRules()).toContainEqual(expect.objectContaining({ data: expect.objectContaining({ ref_table: named }) }));
+    });
+
+    it('refuses a rule that names the junction table of a relation of the blueprint with its schema, which the backend makes after the tables', async () => {
+      const definition = { tables: [projects, tasks([reads('links', 'id', 'task_id', { ref_schema: 'app_public' })])], relations: [many()] };
+
+      const result = await tool.execute(tool.parameters.parse(board(definition)), { cwd });
+
+      expect(result.failure).toMatchObject({
+        code: 'invalid-input',
+        message:
+          'Table "tasks", rule 2 (AuthzValueExists): "ref_schema" and "ref_table" name links, the junction table of a relation of this blueprint. ' +
+          'The backend builds a rule that gives a schema with its table, before the relations make their junction tables, and a rule that names a table of the blueprint by "ref_table" alone after them.',
+      });
+      expect(sent()).toBeUndefined();
+    });
+
     it('takes a relation whose node is a name and whose rule names a sibling by "ref_table" alone, and sends them as the registry has them', async () => {
       const definition = { tables: [projects, tasks()], relations: [many({ nodes: ['DataDirectOwner'], policies: [OWNER, reads('tasks', 'owner_id', 'owner_id')] })] };
 
@@ -499,21 +534,29 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     it.each([
       [
         'a rule that names no table',
-        tasks([ownerOf('project_id')]),
+        [projects, tasks([ownerOf('project_id')])],
         'Table "tasks", rule 2 (AuthzDirectOwner) reads the column "project_id", which relation 1 (RelationBelongsTo) adds to tasks. ' +
-          'The backend builds this rule with the table, before the relations, so the column does not exist yet.',
+          'The backend builds this rule with its table, before the relations, so the column does not exist yet.',
         'List project_id in the fields of tasks too, with "is_required": true as the relation has it: the relation then links the column that is there.',
       ],
       [
         'a rule that names a table with its schema',
-        tasks([{ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: 'app_public', ref_table: 'users', join: [{ local_column: 'project_id', ref_column: 'id' }] } }]),
+        [projects, tasks([{ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: 'app_public', ref_table: 'users', join: [{ local_column: 'project_id', ref_column: 'id' }] } }])],
         'Table "tasks", rule 2 (AuthzValueExists) reads the column "project_id", which relation 1 (RelationBelongsTo) adds to tasks. ' +
-          'The backend builds this rule with the table, before the relations, so the column does not exist yet.',
+          'The backend builds this rule with its table, before the relations, so the column does not exist yet.',
         'List project_id in the fields of tasks too, with "is_required": true as the relation has it: the relation then links the column that is there. ' +
           'Or name users by "ref_table" alone, with no "ref_schema": the backend builds such a rule after the relations.',
       ],
-    ])('refuses %s that reads the column a relation adds, which the backend builds before the relations, and gives the ways that work', async (_case, table, message, hint) => {
-      const result = await tool.execute(tool.parameters.parse(board({ tables: [projects, table], relations: [belongs] })), { cwd });
+      [
+        'a rule that names an earlier table with its schema',
+        [tasks(), { ...projects, policies: [OWNER, reads('tasks', 'id', 'project_id', { ref_schema: 'app_public' })] }],
+        'Table "projects", rule 2 (AuthzValueExists) reads the column "project_id" of tasks, which relation 1 (RelationBelongsTo) adds to tasks. ' +
+          'The backend builds this rule with its table, before the relations, so the column does not exist yet.',
+        'List project_id in the fields of tasks too, with "is_required": true as the relation has it: the relation then links the column that is there. ' +
+          'Or name tasks by "ref_table" alone, with no "ref_schema": the backend builds such a rule after the relations.',
+      ],
+    ])('refuses %s that reads the column a relation adds, which the backend builds before the relations, and gives the ways that work', async (_case, tables, message, hint) => {
+      const result = await tool.execute(tool.parameters.parse(board({ tables, relations: [belongs] })), { cwd });
 
       expect(result.failure).toEqual({ code: 'invalid-input', message, hint });
       expect(sent()).toBeUndefined();
