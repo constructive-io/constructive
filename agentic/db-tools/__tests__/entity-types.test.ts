@@ -53,6 +53,7 @@ function makeApi(tables: string[] = []) {
     field: none('fields'),
     policy: none('policies'),
     tableGrant: none('tableGrants'),
+    derive: none('derives'),
   };
 }
 
