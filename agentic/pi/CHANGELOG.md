@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.34.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.34.0...@agentic-kit/pi@0.34.1) (2026-12-09)
+
+### Bug Fixes
+
+- **db-tools,cli:** repair shared endpoint bindings ([91b43aa](https://github.com/constructive-io/constructive/commit/91b43aa854fbc5e166332ad6e79eebc5489d8afd))
+
 # [0.34.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.33.7...@agentic-kit/pi@0.34.0) (2026-12-09)
 
 ### Features

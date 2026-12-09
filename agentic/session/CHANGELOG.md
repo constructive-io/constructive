@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.3.0...@agentic-kit/session@0.4.0) (2026-12-09)
+
+### Bug Fixes
+
+- **cli,codegen:** route endpoint file export through a planned change ([91f2137](https://github.com/constructive-io/constructive/commit/91f21377ebb826149028a0f482567634a6c1a553))
+- **db-tools,cli:** repair shared endpoint bindings ([91b43aa](https://github.com/constructive-io/constructive/commit/91b43aa854fbc5e166332ad6e79eebc5489d8afd))
+- **db-tools:** harden app context reads, writes, and export ([075f716](https://github.com/constructive-io/constructive/commit/075f716e92f596fe2842ff5d1f3ead9498030775))
+- **session:** keep legacy app_ backends revocable ([77c29fa](https://github.com/constructive-io/constructive/commit/77c29fa75e4b5042530b23d67319a8b51b51f567))
+
+### Features
+
+- **agentic:** keep every app's endpoints in its network context ([d17d713](https://github.com/constructive-io/constructive/commit/d17d713ef9bd94777cdb4a13c2ef17a34c9099ca))
+- **cli:** signup and app signup, a way on from an unconfirmed address, and field defaults in table add ([#2149](https://github.com/constructive-io/constructive/issues/2149)) ([79b439b](https://github.com/constructive-io/constructive/commit/79b439b4782953d434ecacc8f4426211b8d74c6c))
+- **db-tools:** resolve project bindings through the shared store ([465ce6a](https://github.com/constructive-io/constructive/commit/465ce6ae725566e5f29eb107f319ca688c69b20c))
+- **db-tools:** store app endpoint contexts in the shared stash ([11d4673](https://github.com/constructive-io/constructive/commit/11d4673b368dba8042427dfae08caf19a40b014c))
+
 # [0.3.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.2.9...@agentic-kit/session@0.3.0) (2026-12-09)
 
 ### Features

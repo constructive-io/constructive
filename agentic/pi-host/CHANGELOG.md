@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.9.11](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.10...@agentic-kit/pi-host@0.9.11) (2026-12-09)
+
+### Bug Fixes
+
+- **db-tools,cli:** repair shared endpoint bindings ([91b43aa](https://github.com/constructive-io/constructive/commit/91b43aa854fbc5e166332ad6e79eebc5489d8afd))
+- **pi-host:** materialize project links outside the folder ([6543270](https://github.com/constructive-io/constructive/commit/654327080de32bfb14b8951caa981c790cb48054))
+
 ## [0.9.10](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.9...@agentic-kit/pi-host@0.9.10) (2026-12-09)
 
 **Note:** Version bump only for package @agentic-kit/pi-host

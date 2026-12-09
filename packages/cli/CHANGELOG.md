@@ -3,6 +3,29 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.2.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.1.0...@constructive-io/cli@10.2.0) (2026-12-09)
+
+### Bug Fixes
+
+- **cli,codegen:** route endpoint file export through a planned change ([91f2137](https://github.com/constructive-io/constructive/commit/91f21377ebb826149028a0f482567634a6c1a553))
+- **cli:** export the build cache under node_modules ([adf942d](https://github.com/constructive-io/constructive/commit/adf942d94a4173e940ed7a3967412cafb2b4e035))
+- **cli:** match an upper-case --env to the stored environment name ([d65ca77](https://github.com/constructive-io/constructive/commit/d65ca77b7d9836abdb383d7f52dd765f9c73743c))
+- **cli:** read endpoints by network and export the build cache shape ([060a9dc](https://github.com/constructive-io/constructive/commit/060a9dc07b12c781ed8106b5db66a1f63d4e0832))
+- **db-tools,cli:** name a phantom from its app endpoint ([f656890](https://github.com/constructive-io/constructive/commit/f65689094ec49865c23b744f84d12f6e3b96a728))
+- **db-tools,cli:** repair shared endpoint bindings ([91b43aa](https://github.com/constructive-io/constructive/commit/91b43aa854fbc5e166332ad6e79eebc5489d8afd))
+- **db-tools:** harden app context reads, writes, and export ([075f716](https://github.com/constructive-io/constructive/commit/075f716e92f596fe2842ff5d1f3ead9498030775))
+- **session:** keep legacy app_ backends revocable ([77c29fa](https://github.com/constructive-io/constructive/commit/77c29fa75e4b5042530b23d67319a8b51b51f567))
+
+### Features
+
+- **agentic:** keep every app's endpoints in its network context ([d17d713](https://github.com/constructive-io/constructive/commit/d17d713ef9bd94777cdb4a13c2ef17a34c9099ca))
+- **cli:** filter endpoints by app name or database id ([eddcf88](https://github.com/constructive-io/constructive/commit/eddcf882fd398fa57d4df78315393ae30f64b663))
+- **cli:** signup and app signup, a way on from an unconfirmed address, and field defaults in table add ([#2149](https://github.com/constructive-io/constructive/issues/2149)) ([79b439b](https://github.com/constructive-io/constructive/commit/79b439b4782953d434ecacc8f4426211b8d74c6c))
+- **db-tools:** resolve project bindings through the shared store ([465ce6a](https://github.com/constructive-io/constructive/commit/465ce6ae725566e5f29eb107f319ca688c69b20c))
+- **db-tools:** serve endpoints from route rows instead of env files ([41a210e](https://github.com/constructive-io/constructive/commit/41a210e154fbb6eaacf2a1748c6cf3a5f9569c3d))
+- **db-tools:** store app endpoint contexts in the shared stash ([11d4673](https://github.com/constructive-io/constructive/commit/11d4673b368dba8042427dfae08caf19a40b014c))
+- store app endpoints in the network context, not the project ([3106f42](https://github.com/constructive-io/constructive/commit/3106f424ee353bcda4c0ac38d8ab8bd561abf130))
+
 # [10.1.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.0.10...@constructive-io/cli@10.1.0) (2026-12-09)
 
 ### Features

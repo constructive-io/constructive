@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.29.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.28.0...@constructive-io/graphql-codegen@5.29.0) (2026-12-09)
+
+### Bug Fixes
+
+- **cli,codegen:** route endpoint file export through a planned change ([91f2137](https://github.com/constructive-io/constructive/commit/91f21377ebb826149028a0f482567634a6c1a553))
+- **codegen:** drop the default endpoint from generated CLI docs ([adb82ca](https://github.com/constructive-io/constructive/commit/adb82cad6b8e2d5aa274253c6c2caa370c40f97c))
+- **codegen:** keep concrete endpoints out of generated docs ([539cb61](https://github.com/constructive-io/constructive/commit/539cb61a2e3dcea36c0b56e685e74e13ee8f3384))
+- **codegen:** keep endpoint URLs out of generated docs ([a2bb47e](https://github.com/constructive-io/constructive/commit/a2bb47e9c6446be2b80c2d5de5e5df7c976cf3a1))
+- **db-tools:** host-named environments, safe derivation, stale-file refusal ([13c0dba](https://github.com/constructive-io/constructive/commit/13c0dba9a22c575083cdc21d9c48cd48436dc818))
+- **graphql-codegen:** keep the registry from shadowing a target SDK ([6b8ee26](https://github.com/constructive-io/constructive/commit/6b8ee262e0517989bd8bcd9ff47e8dd35f35c47d))
+- **graphql-codegen:** validate every target endpoint in the registry reader ([7d646f8](https://github.com/constructive-io/constructive/commit/7d646f85158dfd0cf73211cd89f4e67209f14eb4))
+
+### Features
+
+- **db-tools:** serve endpoints from route rows instead of env files ([41a210e](https://github.com/constructive-io/constructive/commit/41a210e154fbb6eaacf2a1748c6cf3a5f9569c3d))
+- prototype endpoints as per-environment JSON with a typed reader ([2dcfbe9](https://github.com/constructive-io/constructive/commit/2dcfbe9e40d1de5cb74d407a8a0cab8b40938f1b)), closes [constructive-planning#2631](https://github.com/constructive-planning/issues/2631)
+- store app endpoints in the network context, not the project ([3106f42](https://github.com/constructive-io/constructive/commit/3106f424ee353bcda4c0ac38d8ab8bd561abf130))
+
 # [5.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.27.4...@constructive-io/graphql-codegen@5.28.0) (2026-12-09)
 
 ### Features

@@ -3,6 +3,35 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.18.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.17.0...@agentic-kit/db-tools@0.18.0) (2026-12-09)
+
+### Bug Fixes
+
+- **cli:** read endpoints by network and export the build cache shape ([060a9dc](https://github.com/constructive-io/constructive/commit/060a9dc07b12c781ed8106b5db66a1f63d4e0832))
+- **db-tools,cli:** name a phantom from its app endpoint ([f656890](https://github.com/constructive-io/constructive/commit/f65689094ec49865c23b744f84d12f6e3b96a728))
+- **db-tools,cli:** repair shared endpoint bindings ([91b43aa](https://github.com/constructive-io/constructive/commit/91b43aa854fbc5e166332ad6e79eebc5489d8afd))
+- **db-tools:** address endpoint registry review defects ([05c62cf](https://github.com/constructive-io/constructive/commit/05c62cff8ab9b5f90e214f691831f1924fab2d45))
+- **db-tools:** clarify a name-less binding and cover shape failures ([67b5217](https://github.com/constructive-io/constructive/commit/67b52176207d2bafdbe3f4d92390fc7fa5f07aa2))
+- **db-tools:** fail a stale binding refresh and keep restart fixtures current ([367928e](https://github.com/constructive-io/constructive/commit/367928e40fceb91e0f6ac853c597a4e44bac050b))
+- **db-tools:** fail closed on endpoints-file hosts foreign to the backend ([b6c599a](https://github.com/constructive-io/constructive/commit/b6c599a5028405db038886da7acdc31dc8b71b12))
+- **db-tools:** harden app context reads, writes, and export ([075f716](https://github.com/constructive-io/constructive/commit/075f716e92f596fe2842ff5d1f3ead9498030775))
+- **db-tools:** heal malformed app contexts without squatting backends ([f71f114](https://github.com/constructive-io/constructive/commit/f71f1146a869be54e5d641a9654ba5aedf5b680d))
+- **db-tools:** host-named environments, safe derivation, stale-file refusal ([13c0dba](https://github.com/constructive-io/constructive/commit/13c0dba9a22c575083cdc21d9c48cd48436dc818))
+- **db-tools:** map the production backend to the prod environment name ([e3161d0](https://github.com/constructive-io/constructive/commit/e3161d02782b4051d16811f8d94428e820156fd9))
+- **db-tools:** preserve foreign app_ records and hint invalid contexts ([31e2ec5](https://github.com/constructive-io/constructive/commit/31e2ec5a1fa1f25fd08a29a706c79dd298759cae))
+- **db-tools:** restore desktop endpoint store contract ([01bf890](https://github.com/constructive-io/constructive/commit/01bf8906a43bdc429cceb235f6dd6d058349b916))
+- **db-tools:** validate the app context before codegen and guard endpoint writes ([47e9a33](https://github.com/constructive-io/constructive/commit/47e9a330840db5bf701ef14409bb78d2ef5115b0))
+- **db-tools:** write the project folder as a core entry field ([147dfb7](https://github.com/constructive-io/constructive/commit/147dfb72c054bee11e8665a2566022526929613e))
+
+### Features
+
+- **agentic:** keep every app's endpoints in its network context ([d17d713](https://github.com/constructive-io/constructive/commit/d17d713ef9bd94777cdb4a13c2ef17a34c9099ca))
+- **db-tools:** resolve project bindings through the shared store ([465ce6a](https://github.com/constructive-io/constructive/commit/465ce6ae725566e5f29eb107f319ca688c69b20c))
+- **db-tools:** serve endpoints from route rows instead of env files ([41a210e](https://github.com/constructive-io/constructive/commit/41a210e154fbb6eaacf2a1748c6cf3a5f9569c3d))
+- **db-tools:** store app endpoint contexts in the shared stash ([11d4673](https://github.com/constructive-io/constructive/commit/11d4673b368dba8042427dfae08caf19a40b014c))
+- prototype endpoints as per-environment JSON with a typed reader ([2dcfbe9](https://github.com/constructive-io/constructive/commit/2dcfbe9e40d1de5cb74d407a8a0cab8b40938f1b)), closes [constructive-planning#2631](https://github.com/constructive-planning/issues/2631)
+- store app endpoints in the network context, not the project ([3106f42](https://github.com/constructive-io/constructive/commit/3106f424ee353bcda4c0ac38d8ab8bd561abf130))
+
 # [0.17.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.9...@agentic-kit/db-tools@0.17.0) (2026-12-09)
 
 ### Features

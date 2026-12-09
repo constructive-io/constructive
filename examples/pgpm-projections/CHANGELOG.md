@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.12.13](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pgpm-projections@0.12.12...@constructive-io/examples-pgpm-projections@0.12.13) (2026-12-09)
+
+**Note:** Version bump only for package @constructive-io/examples-pgpm-projections
+
 ## [0.12.12](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pgpm-projections@0.12.11...@constructive-io/examples-pgpm-projections@0.12.12) (2026-12-09)
 
 **Note:** Version bump only for package @constructive-io/examples-pgpm-projections
