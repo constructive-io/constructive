@@ -373,6 +373,29 @@ export interface RuleProblem {
 export const quoted = (keys: string[]): string[] => keys.map((key) => `"${key}"`);
 export const join = (path: string, key: string | number): string => (path ? `${path}.${key}` : String(key));
 
+/** A table that a rule's data names by its name alone: where the name is, the name, and the key that takes its id. */
+export type TableNamedAlone = { path: string; name: string; idKey: string; schemaKey: string };
+
+const TABLE_KEYS = NAMED_BY_ID.filter(([id]) => id.endsWith('_table_id')).map(([id, [schema, table]]) => ({ id, schema, table }));
+
+/**
+ * A rule's data with the keys `add` gives beside each table it names by its name alone, with no id, schema or module
+ * beside the name, at any depth, as the backend finds such a name in a blueprint.
+ */
+export function withTableKeys(value: unknown, add: (named: TableNamedAlone) => Record<string, unknown> | undefined, path = ''): unknown {
+  if (Array.isArray(value)) return value.map((item, index) => withTableKeys(item, add, join(path, index)));
+  if (!isObject(value)) return value;
+  const inner = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withTableKeys(item, add, join(path, key))]));
+  for (const keys of TABLE_KEYS) {
+    const name = value[keys.table];
+    const beside = [keys.id, keys.schema, keys.table.replace(/_table$/, '_module')];
+    if (typeof name === 'string' && beside.every((key) => value[key] === undefined)) {
+      Object.assign(inner, add({ path: join(path, keys.table), name, idKey: keys.id, schemaKey: keys.schema }));
+    }
+  }
+  return inner;
+}
+
 type Say = (problem: RuleProblem) => void;
 
 // A node's data with its entity_type turned into the membership_type the backend stores (it sets membership_type from

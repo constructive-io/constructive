@@ -845,6 +845,85 @@ describe('rules as the backend will store them', () => {
     });
   });
 
+  describe('a rule that names the table it reads by its name alone', () => {
+    const REVIEWERS = 'b0000000-0000-4000-8000-0000000000b2';
+    const join = [{ local_column: 'title', ref_column: 'title' }];
+    const readsByName = (name: string, nested = name) => ({ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: name, join, exists: { ref_table: nested, join } } });
+    beforeEach(() => {
+      otherTables = [{ id: REVIEWERS, name: 'reviewers', category: 'APP', schemaId: 'schema-1' }];
+    });
+
+    it('add_policies: sends the id of the one table of that name, at the top and in a further table', async () => {
+      const result = await run('add_policies', { table_name: 'posts', policies: [readsByName('reviewers')] });
+
+      expect(result.failure).toBeUndefined();
+      expect(sentRules()[0].data).toMatchObject({ ref_table: 'reviewers', ref_table_id: REVIEWERS, exists: { ref_table: 'reviewers', ref_table_id: REVIEWERS } });
+      expect(sentRules()[0].data).not.toHaveProperty('ref_schema');
+    });
+
+    it('add_policies: refuses a name no table has, with the tables there are and their schemas', async () => {
+      const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [readsByName('reviewer', 'reviewers')] }, cwd);
+
+      expect(ready).toMatchObject({
+        kind: 'blocked',
+        failure: {
+          code: 'invalid-input',
+          message: 'Rule 1 (AuthzValueExists): ref_table is "reviewer", and no table has that name; did you mean "reviewers", in app_public?',
+          hint: 'Name a table there is: "posts" and "reviewers" in app_public.',
+          calls: [suggests('describe_schema', {})],
+          context: { problems: [{ rule: 1, path: 'ref_table', code: 'unknown-table', message: expect.any(String) }] },
+        },
+      });
+    });
+
+    it('add_policies: refuses a name two tables have, with the schema of each', async () => {
+      otherTables.push({ id: 'u2', name: 'reviewers', category: 'APP', schemaId: 'schema-users' });
+
+      const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [readsByName('reviewers', 'posts')] }, cwd);
+
+      expect(ready).toMatchObject({
+        kind: 'blocked',
+        failure: {
+          code: 'invalid-input',
+          message: 'Rule 1 (AuthzValueExists): ref_table is "reviewers", and 2 tables have that name: one in app_public and one in users_public. Add "ref_schema" with the schema of the one the rule reads.',
+          context: { problems: [{ rule: 1, path: 'ref_table', code: 'ambiguous-table', message: expect.any(String) }] },
+        },
+      });
+    });
+
+    const blueprintSent = () => {
+      const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+      return (created.variables.input as { blueprint: { definition: { tables: Array<{ table_name: string; policies: SentPolicy[] }> } } }).blueprint.definition;
+    };
+
+    it('provision_blueprint: sends a new table of the blueprint by its name, which the backend resolves once it has made the tables, and an existing one by its id', async () => {
+      const definition = {
+        tables: [
+          { table_name: 'notes', fields: [{ name: 'title', type: 'text' }], policies: [readsByName('note_shares', 'reviewers')] },
+          { table_name: 'note_shares', fields: [{ name: 'title', type: 'text' }], policies: [] },
+        ],
+      };
+
+      const result = await run('provision_blueprint', { name: 'notes', description: 'Notes', definition });
+
+      expect(result.failure).toBeUndefined();
+      expect(blueprintSent().tables[0].policies[0].data).toEqual({ ref_table: 'note_shares', join, exists: { ref_table: 'reviewers', ref_table_id: REVIEWERS, join } });
+    });
+
+    it('provision_blueprint: refuses two new tables whose rules read each other by name', async () => {
+      const definition = {
+        tables: [
+          { table_name: 'notes', nodes: ['DataDirectOwner'], fields: [{ name: 'title', type: 'text' }], policies: [{ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: 'note_shares', join } }] },
+          { table_name: 'note_shares', nodes: ['DataDirectOwner'], fields: [{ name: 'title', type: 'text' }], policies: [{ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: 'notes', join } }] },
+        ],
+      };
+
+      const ready = await constructiveGateDeps().precondition('provision_blueprint', { name: 'notes', description: 'Notes', definition }, cwd);
+
+      expect(ready).toMatchObject({ kind: 'blocked', failure: { code: 'invalid-input', message: expect.stringContaining('The rules of notes read note_shares, and the rules of note_shares read notes') } });
+    });
+  });
+
   it.each([
     ['the same rule twice', [team({ membership_type: 2 }), team({ membership_type: 2 })], ['select']],
     ['one rule in two pieces that overlap', [team({ membership_type: 2 }, ['select', 'update']), team({ membership_type: 2 }, ['update', 'delete'])], ['select', 'update', 'delete']],

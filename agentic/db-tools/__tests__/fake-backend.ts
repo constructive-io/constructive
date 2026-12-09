@@ -215,6 +215,17 @@ export function projectAnswer(query: string, ownerId: string): GraphQLAnswer | u
   if (/ProbeDatabase/.test(query)) {
     return { data: { databases: { nodes: [{ id: DATABASE_ID, name: 'mydb', ownerId, hash: 'h', suspendedAt: null, suspendedReason: null }] } } };
   }
-  if (/schemas/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public', schemaName: APP_PUBLIC_PHYSICAL }] } } };
+  if (/schemas/.test(query)) {
+    return {
+      data: {
+        schemas: {
+          nodes: [
+            { id: 'schema-1', name: 'app_public', schemaName: APP_PUBLIC_PHYSICAL },
+            { id: 'schema-users', name: 'users_public', schemaName: 'pool-1a2b3c4d-users-public' },
+          ],
+        },
+      },
+    };
+  }
   return undefined;
 }

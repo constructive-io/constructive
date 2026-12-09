@@ -39,7 +39,7 @@ import { statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
 import { findMetaTable, META_QUERY, type MetaResponse, type RawMetaTable } from '../records/meta';
-import { storedName, withPhysicalSchemas } from '../schema-resolve';
+import { namesTableAlone, storedName, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import {
   accessInputOf,
   asWritten,
@@ -725,13 +725,15 @@ export async function storedRules(
   // A new rule that reads another table may close a loop through the rules of the others, so they are read then.
   const changed = table ?? live;
   const readsOther = given.some((rule) => tablesRead(rule.$type, (rule.data ?? {}) as Record<string, unknown>).some((ref) => (ref.id ? ref.id !== changed?.id : ref.name !== changed?.name)));
-  const tables = readsOther ? await readTables(context) : undefined;
+  const tables = readsOther || namesTableAlone(given) ? await readTables(context) : undefined;
   if (tables?.kind === 'failed') return tables;
-  const related = await relatedColumns(context, [...given, ...(live?.policyRules ?? [])], tables?.value);
+  const named = await withTableIds(context, given, tables?.value ?? [], label);
+  if (named.kind === 'failed') return named;
+  const related = await relatedColumns(context, [...named.value, ...(live?.policyRules ?? [])], tables?.value);
   if (related.kind === 'failed') return related;
-  const problems = ruleProblems(given as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
+  const problems = ruleProblems(named.value as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
   if (problems) return { kind: 'failed', failure: problems };
-  const physical = await withPhysicalSchemas(context, given as unknown as BlueprintPolicy[], label);
+  const physical = await withPhysicalSchemas(context, named.value as unknown as BlueprintPolicy[], label);
   if (physical.kind === 'failed') return physical;
   const policies = physical.value;
   const scopes = await scopesFor(context, policies);

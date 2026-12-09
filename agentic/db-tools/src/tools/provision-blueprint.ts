@@ -1,7 +1,7 @@
 import { type HarnessTool, listed, type PlanTableAccess, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
-import { dataNodesForPolicies, fieldsAddedByNodes, readLoopFailure, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint } from '../access';
+import { dataNodesForPolicies, fieldsAddedByNodes, type ReadingTable, readLoopFailure, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint, withTableKeys } from '../access';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
 import { type Blueprint, blueprintProblems, BlueprintZod } from '../blueprint/blueprint-schema';
@@ -10,18 +10,41 @@ import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result } from '../failure';
 import { ownedProjectReady } from '../ready';
-import { readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas } from '../schema-resolve';
-import { addedFindings, columnChange, columnPlan, planTableAccess, type TableFinding } from '../table-access';
+import { namesTableAlone, readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas, withTableIds } from '../schema-resolve';
+import { addedFindings, columnChange, columnPlan, planTableAccess, readTables, type TableFinding } from '../table-access';
 import { addedByBackend, readingRule, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
 import { tableNodeProblems } from './node-types';
 
 export type ProvisionBlueprintReady = ProjectContext & { ownerId: string; definition: BlueprintDefinition; related?: RelatedColumns };
 
+const isRule = (policy: unknown): policy is BlueprintPolicy => typeof policy === 'object' && policy !== null && typeof (policy as { $type?: unknown }).$type === 'string';
+
 // The rules of a table entry that are rule objects; anything else in the list is the schema's to refuse.
-const rulesOf = (table: BlueprintTable): BlueprintPolicy[] =>
-  (Array.isArray(table.policies) ? table.policies : []).filter(
-    (policy): policy is BlueprintPolicy => typeof policy === 'object' && policy !== null && typeof (policy as { $type?: unknown }).$type === 'string',
-  );
+const rulesOf = (table: BlueprintTable): BlueprintPolicy[] => (Array.isArray(table.policies) ? table.policies : []).filter(isRule);
+
+/** The definition with the rules of all its tables changed at once by `change`, which labels each by its table and place. */
+async function withRulesChanged(
+  definition: BlueprintDefinition,
+  change: (rules: BlueprintPolicy[], label: (at: number) => string) => Promise<Result<BlueprintPolicy[]>>,
+): Promise<Result<BlueprintDefinition>> {
+  const placed = definition.tables.flatMap((table) => rulesOf(table).map((rule, index) => ({ table, rule, index })));
+  const label = (at: number) => `Table "${placed[at].table.table_name ?? 'of the module'}", rule ${placed[at].index + 1} (${placed[at].rule.$type})`;
+  const changed = await change(placed.map(({ rule }) => rule), label);
+  if (changed.kind === 'failed') return changed;
+  const tables = definition.tables.map((table) => {
+    const own = changed.value.filter((_rule, at) => placed[at].table === table);
+    return own.length ? { ...table, policies: (table.policies as unknown[]).map((policy) => (isRule(policy) ? own.shift() : policy)) } : table;
+  });
+  return { kind: 'ok', value: { ...definition, tables: tables as BlueprintTable[] } };
+}
+
+// The backend gives a ref_table alone that names a table of the blueprint that table's id, once it has made them all,
+// and then builds the rule; the checks read such a rule with an id there.
+const MADE_HERE = '00000000-0000-0000-0000-000000000000';
+const asBuilt = (rule: BlueprintPolicy, made: ReadonlySet<string>): BlueprintPolicy => ({
+  ...rule,
+  data: withTableKeys(rule.data, (named) => (named.idKey === 'ref_table_id' && made.has(named.name) ? { ref_table_id: MADE_HERE } : undefined)) as BlueprintPolicy['data'],
+});
 
 // The new tables of a blueprint: the entries that name a table (an entry may attach to a module's table instead).
 const newTables = (definition: BlueprintDefinition): Array<BlueprintTable & { table_name: string }> =>
@@ -191,6 +214,7 @@ function checkConstraintProblem(table: BlueprintTable & { table_name: string }, 
 function blueprintChecks(definition: BlueprintDefinition, context: { roles: readonly string[] | undefined; related: RelatedColumns }): Result<BlueprintDefinition> {
   const nodes = tableNodeProblems(definition.tables);
   if (nodes) return { kind: 'failed', failure: nodes };
+  const made = new Set(newTables(definition).map((table) => table.table_name));
   const tables: BlueprintTable[] = [];
   for (const table of definition.tables) {
     const name = table.table_name ?? 'of the module';
@@ -201,14 +225,14 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
       continue;
     }
     const label = (index: number) => `Table "${name}", rule ${index + 1} (${policies[index].$type})`;
-    const rules = ruleProblems(policies, { roles: context.roles, inBlueprint: true, withCheck: true, columnsOf: columnsOf(context.related) }, label);
+    const rules = ruleProblems(policies.map((rule) => asBuilt(rule, made)), { roles: context.roles, inBlueprint: true, withCheck: true, columnsOf: columnsOf(context.related) }, label);
     if (rules) return { kind: 'failed', failure: rules };
     const sent = rulesToSend(policies, { defaultRole: 'authenticated', label });
     if (sent.kind === 'failed') return sent;
     tables.push(Array.isArray(table.policies) ? { ...table, policies: sent.value } : table);
   }
   const checked = { ...definition, tables };
-  const problems = blueprintProblems(checked);
+  const problems = blueprintProblems({ ...checked, tables: tables.map((table) => (Array.isArray(table.policies) ? { ...table, policies: table.policies.map((rule) => (isRule(rule) ? asBuilt(rule, made) : rule)) } : table)) });
   if (problems.length) {
     return {
       kind: 'failed',
@@ -219,6 +243,7 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
       },
     };
   }
+  const readings: ReadingTable[] = [];
   for (const table of newTables(checked)) {
     const clash = fieldNodeClash(table) ?? renamedFieldNamed(table, checked) ?? checkConstraintProblem(table, checked);
     if (clash) return { kind: 'failed', failure: clash };
@@ -228,11 +253,12 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
     if (needed.problems.length) return { kind: 'failed', failure: { code: 'invalid-input', message: `Table "${table.table_name}": ${needed.problems.join(' ')}` } };
     const change = columnChange(table.table_name, (table.fields ?? []).map(({ name }) => ({ name })), table.nodes ?? [], rules);
     if (change.kind === 'failed') return { kind: 'failed', failure: { ...change.failure, message: `Table "${table.table_name}": ${change.failure.message}` } };
-    // A rule of a new table can read only tables that exist before it, so its rules can loop only through the table itself.
-    const reading = { name: table.table_name, rules: ((table.policies ?? []) as BlueprintPolicy[]).map(readingRule) };
-    const loop = readLoopFailure([reading], [reading]);
-    if (loop) return { kind: 'failed', failure: loop };
+    readings.push({ name: table.table_name, rules: ((table.policies ?? []) as BlueprintPolicy[]).map(readingRule) });
   }
+  // A rule of a new table reads the blueprint's tables by name, or tables that exist before it, whose rules cannot read
+  // a new one, so a loop runs only through new tables.
+  const loop = readLoopFailure(readings, readings);
+  if (loop) return { kind: 'failed', failure: loop };
   return { kind: 'ok', value: checked };
 }
 
@@ -260,19 +286,19 @@ export async function provisionBlueprintReady(params: Blueprint, cwd: string): P
   const rules = expanded.tables.flatMap(rulesOf);
   const roles = await rolesFor(ready.value, rules);
   if (roles.kind === 'failed') return roles;
-  const existing = await relatedColumns(ready.value, rules);
+  const newNames = new Set(newTables(expanded).map((table) => table.table_name));
+  const existingTables = namesTableAlone(rules, newNames) ? await readTables(ready.value) : undefined;
+  if (existingTables?.kind === 'failed') return existingTables;
+  const withIds = await withRulesChanged(expanded, (all, label) => withTableIds(ready.value, all, existingTables?.value ?? [], label, newNames));
+  if (withIds.kind === 'failed') return withIds;
+  const existing = await relatedColumns(ready.value, withIds.value.tables.flatMap(rulesOf), existingTables?.value);
   if (existing.kind === 'failed') return existing;
   const related = existing.value ? { ...existing.value, ...newTableColumns(expanded) } : undefined;
-  const checked = blueprintChecks(expanded, { roles: roles.value, related });
+  const checked = blueprintChecks(withIds.value, { roles: roles.value, related });
   if (checked.kind === 'failed') return checked;
-  const placed = checked.value.tables.flatMap((table) => rulesOf(table).map((rule, index) => ({ table, rule, index })));
-  const label = (at: number) => `Table "${placed[at].table.table_name ?? 'of the module'}", rule ${placed[at].index + 1} (${placed[at].rule.$type})`;
-  const physical = await withPhysicalSchemas(ready.value, placed.map(({ rule }) => rule), label);
+  const physical = await withRulesChanged(checked.value, (all, label) => withPhysicalSchemas(ready.value, all, label));
   if (physical.kind === 'failed') return physical;
-  const definition = {
-    ...checked.value,
-    tables: checked.value.tables.map((table) => (rulesOf(table).length ? { ...table, policies: physical.value.filter((_rule, at) => placed[at].table === table) } : table)),
-  };
+  const definition = physical.value;
   const named = schemasNamed(definition);
   const schemas = named.length ? await readSchemas(ready.value) : { kind: 'ok' as const, value: new Map<string, string>() };
   if (schemas.kind === 'failed') return schemas;
