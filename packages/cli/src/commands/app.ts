@@ -122,7 +122,7 @@ const appSignup: ImmediateCommand<typeof AppSignUpInput, AppSignUpData> = {
   summary: 'Add a user to the app of this directory',
   description:
     "Asks the app of the database bound to this directory for a new account, one of the app's own users, as its sign-up page would: a second user to test the row rules with, for example. " +
-    'It stores nothing and leaves the app sign-in as it is: sign in as the new user with app login. An app that confirms addresses emails a link to open first; --resend sends it again. ' +
+    'It stores nothing and leaves the app sign-in as it is: sign in as the new user with app login. An app that confirms addresses emails a link to open first; --resend sends it again, and --confirm <link> confirms the address with that link and the same password, with no browser. ' +
     'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag.',
   effect: 'write',
   immediate: true,
@@ -146,7 +146,7 @@ const appSignup: ImmediateCommand<typeof AppSignUpInput, AppSignUpData> = {
       text: signUpText(signedUp, input.resend, `The app ${app.database.name}`),
       next: [
         ctx.next(['app', 'login', '--email', signedUp.email, ...passwordWords(ctx.interactive)], 'Sign in to the app as this user', AS_PERSON),
-        ...(input.resend ? [] : [ctx.next(['app', 'signup', '--email', signedUp.email, '--resend'], 'Send the confirmation email again, if the app sends one and none came', AS_PERSON)])
+        ...(input.resend || signedUp.confirmation === 'confirmed' ? [] : [ctx.next(['app', 'signup', '--email', signedUp.email, '--resend'], 'Send the confirmation email again, if the app sends one and none came', AS_PERSON)])
       ]
     };
   }

@@ -8,7 +8,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { loadSession, openStore, saveSession, storeDirs } from '../src/account-store';
-import { loadSignInChallenge, resendConfirmation, saveSignInChallenge, signIn, type SignInChallenge, signOut, signUp, verifySession } from '../src/auth';
+import { confirmEmail, loadSignInChallenge, parseConfirmationLink, resendConfirmation, saveSignInChallenge, signIn, type SignInChallenge, signOut, signUp, verifySession } from '../src/auth';
 import { BackendUnreachableError, SignInError, signInFailure } from '../src/auth-error';
 import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, type Endpoint, removeBackend, selectBackend } from '../src/backend-store';
 import { OperationStoppedError } from '../src/operation';
@@ -17,7 +17,7 @@ import { resolveSession } from '../src/session';
 type Reply = { data?: unknown; errors?: unknown[] } | { status: number; retryAfter?: string } | { redirect: string } | 'hang' | 'reset';
 
 interface Call {
-  op: 'signIn' | 'signUp' | 'sendVerificationEmail' | 'signOut' | 'createApiKey' | 'revokeApiKey' | 'currentUser' | 'sendMfaChallengeCode' | 'completeMfaChallenge';
+  op: 'signIn' | 'signUp' | 'verifyEmail' | 'sendVerificationEmail' | 'signOut' | 'createApiKey' | 'revokeApiKey' | 'currentUser' | 'sendMfaChallengeCode' | 'completeMfaChallenge';
   bearer?: string;
   variables: any;
 }
@@ -33,7 +33,7 @@ class FakeAuth {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', async () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = (['signIn', 'signUp', 'sendVerificationEmail', 'signOut', 'createApiKey', 'revokeApiKey', 'currentUser', 'sendMfaChallengeCode', 'completeMfaChallenge'] as const).find((name) => query.includes(name));
+      const op = (['signIn', 'signUp', 'verifyEmail', 'sendVerificationEmail', 'signOut', 'createApiKey', 'revokeApiKey', 'currentUser', 'sendMfaChallengeCode', 'completeMfaChallenge'] as const).find((name) => query.includes(name));
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
       const call: Call = { op, bearer, variables };
       this.calls.push(call);
@@ -343,6 +343,32 @@ describe('signUp and resendConfirmation', () => {
     auth.replies.sendVerificationEmail = (call) => ({ data: { sendVerificationEmail: { result: call.variables.input.email === 'new@example.com' } } });
     await expect(resendConfirmation(at(), 'new@example.com')).resolves.toBe(true);
     await expect(resendConfirmation(at(), 'done@example.com')).resolves.toBe(false);
+  });
+
+  const EMAIL_ID = '0f0e0d0c-0000-4000-8000-000000000001';
+
+  it('reads the address id and the token of a confirmation link, and nothing from a value that is not one', () => {
+    expect(parseConfirmationLink(` https://app.example.com/verify-email?email_id=${EMAIL_ID}&verification_token=t%2B1&type=sign_up `)).toEqual({ emailId: EMAIL_ID, token: 't+1' });
+    expect(parseConfirmationLink(`https://app.example.com/verify-email?email_id=${EMAIL_ID}`)).toBeNull();
+    expect(parseConfirmationLink('https://app.example.com/verify-email?email_id=me&verification_token=t')).toBeNull();
+    expect(parseConfirmationLink('t+1')).toBeNull();
+  });
+
+  it('confirms the address of a link with the password of the sign-up, with no credential, and says when the backend confirmed nothing', async () => {
+    auth.replies.verifyEmail = (call) => ({ data: { verifyEmail: { result: call.variables.input.password === 'pw' } } });
+    await expect(confirmEmail(at(), { emailId: EMAIL_ID, token: 't' }, 'pw')).resolves.toBe(true);
+    expect(auth.calls).toEqual([{ op: 'verifyEmail', bearer: undefined, variables: { input: { emailId: EMAIL_ID, token: 't', password: 'pw' } } }]);
+    await expect(confirmEmail(at(), { emailId: EMAIL_ID, token: 't' }, 'other')).resolves.toBe(false);
+    expect(loadSession(store, auth.context())).toBeNull();
+  });
+
+  it('gives a refused confirmation as a sign-in error that names it, and asks nothing without a password', async () => {
+    auth.replies.verifyEmail = () => failure('PASSWORD_REQUIRED');
+    const error = await signInError(confirmEmail(at(), { emailId: EMAIL_ID, token: 't' }, 'pw'));
+    expect(error).toMatchObject({ code: 'PASSWORD_REQUIRED', message: expect.stringContaining('confirmation of the email') });
+    auth.calls = [];
+    expect((await signInError(confirmEmail(at(), { emailId: EMAIL_ID, token: 't' }, ''))).kind).toBe('invalid-input');
+    expect(auth.calls).toEqual([]);
   });
 });
 

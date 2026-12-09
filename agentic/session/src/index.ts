@@ -41,8 +41,11 @@ export { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession
 export {
   clearSignInChallenge,
   type CodeMethod,
+  confirmEmail,
   type CredentialCheck,
+  type EmailConfirmation,
   loadSignInChallenge,
+  parseConfirmationLink,
   resendConfirmation,
   saveSignInChallenge,
   SecondFactorRequired,
@@ -53,8 +56,8 @@ export {
   type SignInTarget,
   signInTarget,
   signOut,
-  signUp,
   type SignOutResult,
+  signUp,
   verifySession
 } from './auth';
 export { SignInError, type SignInErrorKind } from './auth-error';

@@ -25,6 +25,7 @@ import {
   clearSignInChallenge,
   type CodeMethod,
   type ConfigStore,
+  confirmEmail,
   CONTEXT_NAME_MAX,
   CONTEXT_NAME_PATTERN,
   CONTEXT_NAME_RULE,
@@ -36,6 +37,7 @@ import {
   listBackends,
   loadSignInChallenge,
   openStore,
+  parseConfirmationLink,
   type PersonSession,
   type Plane,
   PLANES,
@@ -1076,7 +1078,7 @@ export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { 
     code: failure.code,
     message: error.message,
     hint: unconfirmed
-      ? `Open the link in the confirmation email the backend sent to that address, then sign in again. To have it sent again, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`.`
+      ? `Open the link in the confirmation email the backend sent to that address, or pass it to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm <link>\`, then sign in again. To have it sent again, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`.`
       : failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
@@ -1088,11 +1090,15 @@ export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { 
 
 /** The flags of a command that signs up: the email, how its password arrives, and the one that only sends the confirmation email again. */
 export const SIGN_UP_FLAGS = {
-  resend: z.boolean().optional().describe('Only send the confirmation email of the account again; no password is read')
+  resend: z.boolean().optional().describe('Only send the confirmation email of the account again; no password is read'),
+  confirm: z
+    .string()
+    .optional()
+    .describe('Only confirm the address: the link of the confirmation email, as it was mailed. The password of the sign-up is read, and no browser is needed')
 };
 
-/** What a sign-up answered: `sent` is false when --resend sent no email. */
-export type SignUpData = { email: string; authEndpoint: string; confirmation: 'sent' | 'not-sent' };
+/** What a sign-up answered: `not-sent` when --resend sent no email, `confirmed` when --confirm confirmed the address. */
+export type SignUpData = { email: string; authEndpoint: string; confirmation: 'sent' | 'not-sent' | 'confirmed' };
 
 /**
  * One sign-up at `authEndpoint`, or with `resend` only the confirmation email again. The password comes as every
@@ -1101,11 +1107,35 @@ export type SignUpData = { email: string; authEndpoint: string; confirmation: 's
  */
 export async function runSignUp(
   ctx: CommandContext,
-  input: { email: string; resend?: boolean; password_stdin?: boolean },
-  step: { authEndpoint: string; command: SignUpCommand; prompt: string; cause: string }
+  input: { email: string; resend?: boolean; confirm?: string; password_stdin?: boolean },
+  step: { authEndpoint: string; command: SignUpCommand; prompt: string; cause: string; apiEndpoint?: string }
 ): Promise<SignUpData> {
   const authEndpoint = step.authEndpoint as Endpoint;
+  if (input.resend && input.confirm !== undefined) {
+    throw new CliError<CliCode>({ code: 'invalid-input', message: '--resend and --confirm were both given, and a run does one of them.', hint: 'Pass one of the two.', exitCode: ExitCode.usage });
+  }
   try {
+    if (input.confirm !== undefined) {
+      const link = parseConfirmationLink(input.confirm);
+      if (!link) {
+        throw new CliError<CliCode>({
+          code: 'invalid-input',
+          message: '--confirm takes the link of the confirmation email, and the value given is not one: a link carries email_id and verification_token.',
+          hint: 'Copy the whole link from the email, in quotes.',
+          exitCode: ExitCode.usage,
+          details: { flag: '--confirm' }
+        });
+      }
+      const password = await readPassword(ctx, { stdin: input.password_stdin, command: step.command, prompt: 'Password the account signed up with', cause: step.cause });
+      if (await confirmEmail(authEndpoint, link, password)) return { email: input.email.trim(), authEndpoint, confirmation: 'confirmed' };
+      throw new CliError<CliCode>({
+        code: 'confirmation-refused',
+        message: `The server at ${authEndpoint} did not confirm the address, and does not say why.`,
+        cause: 'The password is not the one the account signed up with, or the link was used already, was replaced by a later one, or has expired.',
+        hint: `Check the password. Else have a new link sent with \`${CLI_NAME} ${step.command} --email <email> --resend\`, and confirm with that one.`,
+        next: [resendStep(ctx.next, step.command, input.email.trim(), step.apiEndpoint)]
+      });
+    }
     if (input.resend) {
       const sent = await resendConfirmation(authEndpoint, input.email);
       return { email: input.email.trim(), authEndpoint, confirmation: sent ? 'sent' : 'not-sent' };
@@ -1121,12 +1151,13 @@ export async function runSignUp(
 
 /** What a sign-up prints: where the link is, and for a resend that sent nothing, why it may not have. */
 export function signUpText(data: SignUpData, resend: boolean | undefined, where: string): string {
+  if (data.confirmation === 'confirmed') return `${where} confirmed the address of ${data.email}. The account can sign in now.`;
   if (resend) {
     return data.confirmation === 'sent'
-      ? `Sent the confirmation email of ${data.email} again. Open its link, then sign in.`
+      ? `Sent the confirmation email of ${data.email} again. Open its link, or pass the link to --confirm, then sign in.`
       : `${where} sent no confirmation email to ${data.email}: it sends none to an address with no account, to one already confirmed, or shortly after the last one. Try to sign in, or wait a little and send it again.`;
   }
-  return `Asked ${where} for an account of ${data.email}. An address that had no account gets a confirmation email: open its link, then sign in. An address that has one already gets nothing new, and signs in with the password it had.`;
+  return `Asked ${where} for an account of ${data.email}. An address that had no account gets a confirmation email: open its link, or pass the link to --confirm, then sign in. An address that has one already gets nothing new, and signs in with the password it had.`;
 }
 
 async function readStdin(stdin: CommandContext['stdin']): Promise<string> {

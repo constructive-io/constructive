@@ -13,6 +13,10 @@ export const CLI_ERROR_CODES = {
       'The agent cannot act now: its key ended or was refused, its context names another backend, or no token could be minted (retryable; the key is unchanged). ' +
       'meta.next holds the steps you take without --as: agent renew, or agent delete and agent add.'
   },
+  'confirmation-refused': {
+    exit: '1',
+    meaning: 'signup --confirm reached the backend, and the address is still not confirmed: the password is not the one of the sign-up, or the link is used, replaced or expired. Check the password, or run the step in meta.next for a new link.'
+  },
   'context-conflict': { exit: '2', meaning: '--context names a context while a CONSTRUCTIVE_* variable chooses another backend, so nothing ran: unset the variable, or leave out --context.' },
   'context-in-use': {
     exit: '1',
