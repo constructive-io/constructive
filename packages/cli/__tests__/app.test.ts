@@ -230,6 +230,18 @@ describe('the other planes of the app of this directory', () => {
     }
   );
 
+  it('names the database of a change on a plane of the app in its plan by its id and name only', async () => {
+    await addContext();
+    await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+    const { json } = await run(['api', 'mutate', 'mutation { updateAppMembership(input: {}) { clientMutationId } }', '--plane', 'app-admin', '--dry-run']);
+    expect(json.data.plan.target).toEqual({
+      kind: 'database',
+      database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' },
+      apiEndpoint: at('admin-shop'),
+      account: { userId: 'buyer-1', email: 'buyer@example.com' }
+    });
+  });
+
   it("sends to the app's auth plane with no credential when no one is signed in to the app, as an app user signs up", async () => {
     await addContext();
     const read = await run(['api', 'query', '{ currentUser { id } }', '--plane', 'app-auth']);

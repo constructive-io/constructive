@@ -91,7 +91,7 @@ function appTarget(plane: AppPlane, app: BoundApp): Target {
   const credential: TargetCredential = app.signIn
     ? { kind: 'app', bearer: app.signIn.accessToken, account: { userId: app.signIn.userId, email: app.signIn.email } }
     : { kind: 'none', why: `No one is signed in to the app ${app.database.name}, so no credential was sent ("${CLI_NAME} app login" signs in).` };
-  return { plane, endpoint: endpoint as string as PlaneEndpoint, credential, database: app.database };
+  return { plane, endpoint: endpoint as string as PlaneEndpoint, credential, database: { id: app.database.id, name: app.database.name } };
 }
 
 const notDerivedText = (planes: string[], backend: ActiveBackend): string =>
