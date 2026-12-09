@@ -1,13 +1,17 @@
 import { CliError, type CommandContext, type NextStep, type ReadCommand } from '@agentic-kit/command';
 import { alignColumns, listed } from '@agentic-kit/harness';
 import {
+  type FieldNode,
   getIntrospectionQuery,
   type IntrospectionField,
   type IntrospectionInputValue,
   type IntrospectionQuery,
   type IntrospectionSchema,
   type IntrospectionType,
-  type IntrospectionTypeRef
+  type IntrospectionTypeRef,
+  type OperationDefinitionNode,
+  parse,
+  print
 } from 'graphql';
 import { allNodeTypes, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
@@ -275,18 +279,42 @@ function descriptionText(description: Description): string {
 /** The words people use for an organization. No name of this API holds them: it names an organization Org, and makes one as a user. */
 const ORGANIZATION_WORDS = new Set(['org', 'orgs', 'organization', 'organizations', 'organisation', 'organisations', 'team', 'teams']);
 
-/** What an organization is in this API. */
+/** What an organization is in this API, said before the steps of `organizationSteps`. */
 export const ORGANIZATION_TEXT =
-  'An organization is a user of type 2 (a person is type 1): createUser on the auth plane makes one with "type": 2, and its invites and members are OrgInvite and OrgMembership on the admin plane.';
+  'An organization is a user of type 2 (a person is type 1), and the account that makes one becomes its owner. ' +
+  'These operations, in order, make one, find its id, invite a member and see the members, once each <...> in them is filled in.';
 
-/** The searches that find the operations of an organization, each on the plane that has them. */
-export const organizationSteps = (step: (words: string[], why: string) => NextStep): NextStep[] => [
-  step(['api', 'search', 'createUser', '--plane', 'auth'], 'Find the mutation that makes an organization: a user of type 2'),
-  step(['api', 'search', 'OrgInvite', '--plane', 'admin'], 'Find the operations that invite a member to an organization'),
-  step(['api', 'search', 'OrgMembership', '--plane', 'admin'], 'Find the operations that list and change the members of an organization')
+export const ORGANIZATIONS_OF_ACCOUNT = 'query OrganizationsOfAccount { users(where: { type: { equalTo: 2 } }) { nodes { id displayName } } }';
+
+/** The operations of an organization in the order that works. The drift guard checks each document against the schema of its plane. */
+const ORGANIZATION_PATH: Array<{ plane: Plane; document: string; why: (calls: string) => string }> = [
+  {
+    plane: 'auth',
+    document: 'mutation MakeOrganization { createUser(input: { user: { displayName: "<name>", type: 2 } }) { user { id } } }',
+    why: (calls) => `Make the organization with ${calls}: the user.id it answers is the <organization id>`
+  },
+  { plane: 'auth', document: ORGANIZATIONS_OF_ACCOUNT, why: (calls) => `Or find the <organization id> later with ${calls}, the organizations this account sees` },
+  {
+    plane: 'admin',
+    document: 'mutation InviteOrgMember { createOrgInvite(input: { orgInvite: { entityId: "<organization id>", email: "<email>" } }) { orgInvite { id } } }',
+    why: (calls) => `Invite a member by email with ${calls}`
+  },
+  {
+    plane: 'admin',
+    document: 'query OrgMembers { orgMemberships(where: { entityId: { equalTo: "<organization id>" } }) { nodes { actorId isOwner } } orgInvites(where: { entityId: { equalTo: "<organization id>" } }) { nodes { email } } }',
+    why: (calls) => `See the members and the open invites with ${calls}`
+  }
 ];
 
-/** For a term that names an organization, which no name of this API holds: what one is, and the searches that find its operations. */
+/** The `api describe` of each operation of an organization, in order, with the calls of its document. */
+export const organizationSteps = (step: (words: string[], why: string) => NextStep): NextStep[] =>
+  ORGANIZATION_PATH.map(({ plane, document, why }) => {
+    const fields = (parse(document).definitions[0] as OperationDefinitionNode).selectionSet.selections as FieldNode[];
+    const calls = fields.map((field) => `${field.name.value}(${field.arguments.map((argument) => `${argument.name.value}: ${print(argument.value)}`).join(', ')})`).join(' and ');
+    return step(['api', 'describe', fields[0].name.value, '--plane', plane], why(calls));
+  });
+
+/** For a term that names an organization, which no name of this API holds: what one is, and its operations in order. */
 const aboutTerm = (term: string, ctx: CommandContext): { warnings: string[]; next: NextStep[] } =>
   ORGANIZATION_WORDS.has(term.toLowerCase()) ? { warnings: [ORGANIZATION_TEXT], next: organizationSteps((words, why) => ctx.next(words, why)) } : { warnings: [], next: [] };
 

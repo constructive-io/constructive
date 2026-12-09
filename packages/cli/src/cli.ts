@@ -114,7 +114,7 @@ const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
 
 const GLOBAL_SYNONYMS = { context: ['profile', 'env', 'ctx'], as: ['agent'] };
 
-/** No command manages an organization: the api commands reach its operations, which the steps find. */
+/** No command manages an organization: the api commands run its operations, which the steps give in order. */
 const ORGANIZATION_WORD: UnknownWord = { hint: `${ORGANIZATION_TEXT} The api commands run them.`, next: organizationSteps };
 
 /** Words agents type for a command the CLI has none of, with what reaches the thing they name. */
@@ -191,7 +191,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
       `Sign in first with "${CLI_NAME} login", after "${CLI_NAME} signup" when you have no account yet; "${CLI_NAME} status" names whatever is still missing.`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
       `"${CLI_NAME} help blueprint-shape" gives the whole shape of a blueprint, a valid example first and then every key of a table, a field, a relation, an index, a constraint and a rule: write a blueprint from it. "${CLI_NAME} blueprint apply --schema" gives the same keys as a JSON Schema.`,
-      `${ORGANIZATION_TEXT} No command manages one: "${CLI_NAME} org" gives the searches that find its operations, and the api commands run them.`,
+      `An organization is a user of type 2, and no command manages one: "${CLI_NAME} org" gives the operations that make one, find its id, invite a member and see the members, in that order, and the api commands run them.`,
       'Every change has a plan: on exit 3 the plan, with what it acts on, where and as whom, is in error.details.plan. Show it to the person, and once they approve, run the --approve <id> step in meta.next: it applies that plan and no other.',
       `These have no plan, so they change at once and refuse --dry-run: ${noPlan.join(', ')}. ` +
         "They change only the person's sign-in or stored contexts, ask a backend or an app for a new account, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",

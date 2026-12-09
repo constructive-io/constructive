@@ -522,6 +522,23 @@ describe('api errors', () => {
       const { json } = await run(['api', 'query', '{ a: tables(filter: {}) { totalCount } b: tables(condition: {}) { totalCount } }']);
       expect(steps(json)).toEqual(['constructive api describe Query.tables']);
     });
+
+    it.each([
+      [['api', 'query', '{ orgLimits { nodes { name } } }'], ['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'modules']],
+      [['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'auth'], ['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'modules']],
+      [['api', 'mutate', 'mutation { createOrgLimit(input: {}) { clientMutationId } }', '--yes'], ['api', 'mutate', 'mutation { createOrgLimit(input: {}) { clientMutationId } }', '--plane', 'modules']]
+    ])('%j names the plane that has the root field the plane it went to lacks, and the step sends it there', async (argv, step) => {
+      const roots = { queryType: { fields: [{ name: 'orgLimits' }] }, mutationType: { fields: [{ name: 'createOrgLimit' }] } };
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: at === '/modules/graphql' ? roots : { queryType: { fields: [{ name: 'databases' }] }, mutationType: { fields: [] } } } } };
+        const field = /\{ (\w+)/.exec(body.query)[1];
+        return { body: { errors: [{ message: `Cannot query field "${field}" on type "${body.query.startsWith('mutation') ? 'Mutation' : 'Query'}".`, locations: [{ line: 1, column: 3 }] }] } };
+      };
+      const { code, json } = await run(argv);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', hint: expect.stringMatching(/^(orgLimits|createOrgLimit) is not on the (api|auth) plane: the modules plane has it\./) });
+      expect(json.meta.next.map((next: { argv: string[] }) => next.argv.slice(1).filter((word) => word !== '--json'))).toEqual([step]);
+    });
   });
 
   it.each([
@@ -551,6 +568,17 @@ describe('api errors', () => {
     expect(code).toBe(1);
     expect(json.error).toMatchObject({ code: 'query-too-large', hint: expect.stringContaining('first:'), details: { context: { cost: 20, limit: 10 } } });
     expect(json.meta.next).toEqual([expect.objectContaining({ command: 'constructive api describe databases --plane modules' })]);
+  });
+
+  it('says what getOrganizationId takes when the backend answers ENTITY_TYPE_NOT_FOUND, and lists the organizations of the account', async () => {
+    reply = () => ({
+      body: { data: { getOrganizationId: null }, errors: [{ message: 'ENTITY_TYPE_NOT_FOUND', path: ['getOrganizationId'], extensions: { code: 'ENTITY_TYPE_NOT_FOUND', class: 'public' } }] }
+    });
+    const { code, json } = await run(['api', 'query', '{ getOrganizationId }']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'failed', hint: expect.stringMatching(/^getOrganizationId gives the organization that owns an entity, .* does not find the organization of the account\./) });
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3).concat(step.argv.slice(4)))).toEqual([['api', 'query', '--plane', 'auth']]);
+    expect(json.meta.next[0].argv[3]).toMatch(/^query OrganizationsOfAccount \{ users\(where: \{ type: \{ equalTo: 2 \} \}\)/);
   });
 
   it('points a signed-out answer to the sign-in', async () => {
@@ -657,10 +685,11 @@ describe('api search and api describe', () => {
   it.each(['organization', 'Organizations', 'team'])('says what an organization is in this API for %s, whose name no operation holds, and first finds its operations', async (term) => {
     const { code, json } = await run(['api', 'search', term, '--plane', 'modules']);
     expect(code).toBe(0);
-    expect(json.meta.next.slice(0, 3).map((step: { command: string }) => step.command)).toEqual([
-      'constructive api search createUser --plane auth',
-      'constructive api search OrgInvite --plane admin',
-      'constructive api search OrgMembership --plane admin'
+    expect(json.meta.next.slice(0, 4).map((step: { command: string }) => step.command)).toEqual([
+      'constructive api describe createUser --plane auth',
+      'constructive api describe users --plane auth',
+      'constructive api describe createOrgInvite --plane admin',
+      'constructive api describe orgMemberships --plane admin'
     ]);
     expect(json.meta.warnings).toContainEqual(expect.stringMatching(/^An organization is a user of type 2 /));
   });
