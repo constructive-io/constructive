@@ -200,8 +200,8 @@ const FINDINGS: Record<string, FindingWords> = {
   'granted-role-without-policy': {
     level: 'low',
     summary:
-      'The table grants this operation to a role that no rule names, so the database refuses it for that role unless the role is a member of a role a rule names; these words cannot tell which roles are members of which.',
-    risk: 'People of that role who expect to do it may not be able to.',
+      'The table grants this operation to a role that no rule names, so the database refuses it for that role unless the role is a member of a role a rule names; the signed-in ("authenticated") and the signed-out ("anonymous") are not members of each other.',
+    risk: 'People of that role who expect to do it cannot, unless their role is a member of a role a rule names.',
     fix: 'Add a rule for this operation for that role, or for public, or remove the grant.'
   },
   'policies-without-row-security': {
