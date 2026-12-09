@@ -51,7 +51,7 @@ jest.mock('../src/cli', () => {
         for (const step of printedSteps(out).filter((next) => next.argv?.[0] === 'constructive')) {
           let help = '';
           const stderr = new PassThrough().on('data', (chunk) => (help += chunk));
-          const exit = await actual.createConstructiveCli(...args).run([...step.argv.slice(1).filter((word) => word !== '--help'), '--help'], { stdin: new PassThrough(), stdout: new PassThrough(), stderr, env: io.env, cwd: io.cwd });
+          const exit = await cli.run([...step.argv.slice(1).filter((word) => word !== '--help'), '--help'], { stdin: new PassThrough(), stdout: new PassThrough(), stderr, env: io.env, cwd: io.cwd });
           if (exit !== 0) throw new Error(`The next step "${step.command}" of "${argv.join(' ')}" is not a command this CLI runs: with --help it exits ${exit}. ${help.trim()}`);
         }
         return code;
