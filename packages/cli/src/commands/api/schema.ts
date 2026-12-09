@@ -330,12 +330,12 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
     const { schema, target } = await introspect(input, ctx, 'api describe');
     const description = describe(schema, input.name, limit);
     if (!description) {
-      const planes = input.plane === undefined ? await planesWith(input.name, target, ctx) : [];
+      const { planes, leftOut } = input.plane === undefined ? await planesWith(input.name, target, ctx) : { planes: [], leftOut: [] };
       const where = planes.length ? ` The ${listed(planes)} ${planes.length === 1 ? 'plane has' : 'planes have'} it.` : '';
       throw new CliError<CliCode>({
         code: 'not-found',
         message: `The schema of ${target.endpoint} has no type or field named "${input.name}".${where}`,
-        hint: planes.length ? 'Describe it on that plane with --plane.' : 'Names are case-sensitive. Search for a part of the name.',
+        hint: [planes.length ? 'Describe it on that plane with --plane.' : 'Names are case-sensitive. Search for a part of the name.', ...leftOut].join(' '),
         next: planes.length
           ? planes.map((plane) => ctx.nextFor('api describe', { name: input.name, plane }, `Describe it on the ${plane} plane`))
           : [ctx.nextFor('api search', { term: input.name, plane: input.plane }, 'Find similar names')]
@@ -350,11 +350,14 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
   }
 };
 
-/** The other planes this run can reach whose schema has a type or field named `name`; a plane that cannot be read is left out. */
-async function planesWith(name: string, read: Target, ctx: CommandContext): Promise<Plane[]> {
-  const { targets } = await reachableTargets(await openSession(ctx), ctx);
+/**
+ * The other planes this run can reach whose schema has a type or field named `name`, and why planes were left out; a
+ * plane that cannot be read is left out too.
+ */
+async function planesWith(name: string, read: Target, ctx: CommandContext): Promise<{ planes: Plane[]; leftOut: string[] }> {
+  const { targets, warnings } = await reachableTargets(await openSession(ctx), ctx);
   const reads = await introspectAll(targets.filter((target) => target.plane !== read.plane), ctx, 'api describe');
-  return reads.flatMap((entry) => ('schema' in entry && describe(entry.schema, name, 1) ? [entry.target.plane] : []));
+  return { planes: reads.flatMap((entry) => ('schema' in entry && describe(entry.schema, name, 1) ? [entry.target.plane] : [])), leftOut: warnings };
 }
 
 export const schemaCommands = [apiSearch, apiDescribe];

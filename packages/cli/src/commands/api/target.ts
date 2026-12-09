@@ -15,6 +15,9 @@ import { type BoundApp, boundApp } from '../app';
 const APP_PLANES = ['app', 'app-auth', 'app-admin', 'app-usage', 'app-storage'] as const;
 type AppPlane = (typeof APP_PLANES)[number];
 
+/** The planes of the app where the person's app sign-in acts as the owner of the app, so it is never sent for an agent. */
+const OWNER_APP_PLANES: readonly AppPlane[] = ['app-auth', 'app-admin', 'app-usage', 'app-storage'];
+
 export const PLANES = [...STORED_PLANES, ...DERIVED_PLANES, ...APP_PLANES] as const;
 export type Plane = (typeof PLANES)[number];
 
@@ -46,7 +49,8 @@ export const TARGET_PROPERTIES = {
       'Where to send it. A plane of the session backend, with the session credential (default: api): api, auth, modules, agent, compute, ' +
         'admin (organizations, members, invites), usage (plans, billing, limits), storage (buckets, files), objects, config (secrets) or remote (machines). ' +
         'Or a plane of the app of the database bound to this directory, with the app sign-in (app login): app (its data API), app-auth (its users sign up and sign in there), ' +
-        'app-admin (its members, invites), app-usage or app-storage. The operator planes cluster and migrate are not available'
+        'app-admin (its members, invites), app-usage or app-storage; an agent (--as) may use only app, as the person\'s app sign-in acts as the owner on the others. ' +
+        'The operator planes cluster and migrate are not available'
     )
 };
 
@@ -91,6 +95,10 @@ function appTarget(plane: AppPlane, app: BoundApp): Target {
   return { plane, endpoint: endpoint as string as PlaneEndpoint, credential, database: app.database };
 }
 
+const notLentText =
+  `an agent has no sign-in of its own to the app, and the CLI does not lend it the person's app sign-in on the ${listed([...OWNER_APP_PLANES])} planes, ` +
+  'where it would act as the owner of the app';
+
 const notDerivedText = (planes: string[], backend: ActiveBackend): string =>
   `The CLI finds the ${listed(planes)} ${planes.length === 1 ? 'plane' : 'planes'} only from an api endpoint whose host starts with "api." ` +
   `(api.example.com gives ${planes[0]}.example.com), and the api endpoint of this backend is ${backend.apiEndpoint}.`;
@@ -103,6 +111,16 @@ export async function resolveTarget(input: TargetInput, session: Session, ctx: C
   const backend = activeBackend(session);
   if (!backend) throw signedOutError(session);
   const plane = input.plane ?? 'api';
+  if (session.agent && OWNER_APP_PLANES.includes(plane as AppPlane)) {
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: `The agent ${session.agent} may not use --plane ${plane}: ${notLentText}.`,
+      hint: 'Run it as the person, without --as.',
+      exitCode: ExitCode.usage,
+      details: { flag: '--as' },
+      next: [ctx.followUp([], { why: 'Run it as the person, with the app sign-in', drop: ['--as'] })]
+    });
+  }
   if (isAppPlane(plane)) return appTarget(plane, await boundApp(session, ctx));
   const target = backendTarget(plane, backend, session);
   if (!target) throw usageError(notDerivedText([plane], backend), 'Use a context whose api endpoint starts with "api.". The planes api, auth, modules, agent and compute of this backend stay available.', '--plane');
@@ -117,17 +135,21 @@ export async function reachableTargets(session: Session, ctx: CommandContext): P
   const backend = activeBackend(session);
   if (!backend) throw signedOutError(session);
   const targets: Target[] = [];
+  const warnings: string[] = [];
   const notDerived: string[] = [];
   for (const plane of [...STORED_PLANES, ...DERIVED_PLANES]) {
     const target = backendTarget(plane, backend, session);
     if (target) targets.push(target);
     else notDerived.push(plane);
   }
+  if (notDerived.length) warnings.push(notDerivedText(notDerived, backend));
   if ((await boundDatabaseId(ctx.cwd, session)).status === 'valid') {
     const app = await boundApp(session, ctx);
-    targets.push(...APP_PLANES.map((plane) => appTarget(plane, app)));
+    const planes = session.agent ? APP_PLANES.filter((plane) => !OWNER_APP_PLANES.includes(plane)) : APP_PLANES;
+    targets.push(...planes.map((plane) => appTarget(plane, app)));
+    if (session.agent) warnings.push(`The ${listed([...OWNER_APP_PLANES])} planes were left out: ${notLentText}.`);
   }
-  return { targets, warnings: notDerived.length ? [notDerivedText(notDerived, backend)] : [] };
+  return { targets, warnings };
 }
 
 /** The warnings a request's target carries: that it went with no credential. */

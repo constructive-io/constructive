@@ -1,4 +1,4 @@
-import { openStore, OVERRIDE_ENV_VARS, stashDirectories } from '@agentic-kit/session';
+import { openStore, OVERRIDE_ENV_VARS, readBackend, stashDirectories } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
@@ -6,6 +6,9 @@ import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
+// The agent store is not exported; these write an agent's record and token as agent add would.
+import { openStore as openSourceStore } from '../../../agentic/session/src/account-store';
+import { writeAgent, writeCachedToken } from '../../../agentic/session/src/agent-store';
 import { createConstructiveCli } from '../src/cli';
 import { versionRequest } from '../src/commands/account';
 import { jsonArgv } from '../test-utils/argv';
@@ -719,4 +722,60 @@ describe('api search and api describe with no --plane', () => {
     expect(json.error).toMatchObject({ code: 'not-found', message: expect.stringContaining('admin') });
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['api', 'describe', 'createOrgInvite', '--plane', 'admin']]);
   });
+
+  describe('as an agent, in a bound directory', () => {
+    const LENT = ['app-auth', 'app-admin', 'app-usage', 'app-storage'];
+    const appHosts = () => seen.map((request) => request.host).filter((host) => host.endsWith('-shop.localhost'));
+
+    beforeEach(() => {
+      storeAgent('localhost', 'helper');
+      writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'localhost');
+    });
+
+    it.each(LENT)('refuses --plane %s before anything is sent, with the same command as the person as its step', async (plane) => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'query', '{ a }', '--plane', plane]);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--as' } });
+      expect(seen).toEqual([]);
+      const [step] = json.meta.next;
+      expect(step.argv).toEqual(expect.arrayContaining(['api', 'query', '{ a }', '--plane', plane]));
+      expect(step.argv).not.toContain('--as');
+    });
+
+    it('searches every plane but those four, and says that it left them out', async () => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'search', 'createNote']);
+      expect(code).toBe(0);
+      expect(json.data.matches).toEqual([{ planes: ['app'], kind: 'mutation', name: 'createNote', type: 'CreateNotePayload' }]);
+      expect(appHosts()).toEqual(['api-shop.localhost']);
+      expect(json.meta.warnings.filter((warning: string) => warning.includes('app-auth, app-admin, app-usage and app-storage'))).toHaveLength(1);
+    });
+
+    it('says in the hint of a describe that finds nothing that it left those four out', async () => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'describe', 'noSuchName']);
+      expect(code).toBe(1);
+      expect(json.error.hint).toContain('app-auth, app-admin, app-usage and app-storage');
+      expect(appHosts()).toEqual(['api-shop.localhost']);
+    });
+  });
 });
+
+/** The agent `name` of the person under `context`, issued for its endpoints, with a token that lasts an hour, so --as mints none. */
+function storeAgent(context: string, name: string): void {
+  const store = openSourceStore(stash);
+  const backend = readBackend(openStore(stash), context);
+  if (backend?.status !== 'complete') throw new Error(`The test context "${context}" is not a complete backend, so no agent can be stored for it.`);
+  const keyId = 'agent-key-1';
+  writeAgent(store, {
+    name,
+    context,
+    principalId: 'agent-principal-1',
+    ownerId: 'user-1',
+    schemaChanges: false,
+    createdAt: new Date().toISOString(),
+    issuedFor: backend.backend,
+    apiKey: 'agent-api-key',
+    keyId,
+    keyExpiresAt: new Date(Date.now() + 86_400_000).toISOString()
+  });
+  writeCachedToken(store, context, name, { keyId, accessToken: 'agent-token', accessExpiresAt: new Date(Date.now() + 3_600_000).toISOString() });
+}
