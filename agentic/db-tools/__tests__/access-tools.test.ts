@@ -87,6 +87,8 @@ let policyFailure: GraphQLAnswer;
 let grantRows: typeof GRANT_ROWS;
 // The tables the backend has beside "posts": the users table lives in a schema of its module, not in the app's own (schema-1).
 let otherTables: Array<{ id: string; name: string; category: string; schemaId: string }>;
+// The foreign keys of other tables, each with the table it points at.
+let foreignKeys: Array<{ tableId: string; refTableId: string; fieldIds: string[]; table: { name: string } }>;
 // The tables a node of another table made (a history table, for example), as the backend records each.
 let derives: Array<{ tableId: string; kind: string; sourceTable: { name: string } }>;
 let backend: FakeBackend;
@@ -163,6 +165,10 @@ function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
   }
   if (/\bentityTypeProvisions\b/.test(query)) return { data: { entityTypeProvisions: { nodes: [{ id: 'et-1', prefix: 'channel', outMembershipType: 3 }] } } };
   if (/\bapis\b/.test(query)) return { data: { apis: { nodes: [{ roleName: 'authenticated', anonRole: 'anonymous' }, { roleName: 'app_member', anonRole: null }] } } };
+  if (/\bforeignKeyConstraints\b/.test(query)) {
+    const where = variables.where as { refTableId: { equalTo: string } };
+    return { data: { foreignKeyConstraints: { nodes: foreignKeys.filter((key) => key.refTableId === where.refTableId.equalTo) } } };
+  }
   if (/\bderives\b/.test(query)) return { data: { derives: { nodes: derives } } };
   if (/\btableGrants\b/.test(query)) return { data: { tableGrants: { nodes: grantRows } } };
   if (/\bpolicies\b/.test(query)) {
@@ -204,6 +210,7 @@ beforeEach(async () => {
   grantRows = GRANT_ROWS;
   otherTables = [];
   derives = [];
+  foreignKeys = [];
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost({
@@ -782,6 +789,38 @@ describe('what an access change does to the table', () => {
       message: expect.stringContaining('membership_type names a kind of membership this database does not have'),
       calls: [suggests('describe_policy_type', { type: 'AuthzEntityMembership' })],
     });
+  });
+});
+
+describe('delete_table of a table that another table needs', () => {
+  const READERS = 'b0000000-0000-4000-8000-0000000000c3';
+  const COMMENTS = 'b0000000-0000-4000-8000-0000000000c4';
+  const readsPosts = { $type: 'AuthzValueExists', data: { ref_table_id: 't1', ref_schema: APP_PUBLIC_PHYSICAL, ref_table: 'posts', join: [{ local_column: 'post_id', ref_column: 'id' }] } };
+
+  it('refuses before any change while an active rule of another table reads it or a column of another table links to it, with the step for each', async () => {
+    otherTables = [
+      { id: READERS, name: 'readers', category: 'APP', schemaId: 'schema-1' },
+      { id: COMMENTS, name: 'comments', category: 'APP', schemaId: 'schema-1' },
+    ];
+    // A disabled rule of another table and a rule of the table itself do not keep it.
+    const drafts = { ...policyRow(readsPosts, 'select'), tableId: 'b0000000-0000-4000-8000-0000000000c5', disabled: true };
+    otherTables.push({ id: drafts.tableId, name: 'drafts', category: 'APP', schemaId: 'schema-1' });
+    livePolicies = [...storedPolicies(stored.rules), { ...policyRow(readsPosts, 'select'), name: 'self' }, { ...policyRow(readsPosts, 'select'), tableId: READERS }, drafts];
+    // The row of a key whose column a field delete dropped stays behind, and does not keep the table.
+    foreignKeys = [{ tableId: COMMENTS, refTableId: 't1', fieldIds: ['f-post'], table: { name: 'comments' } }, { tableId: COMMENTS, refTableId: 't1', fieldIds: ['f-gone'], table: { name: 'comments' } }];
+    stored.fields = [TITLE, { ...TITLE, id: 'f-post', name: 'post_id', tableId: COMMENTS }];
+
+    const result = await run('delete_table', { table_name: 'posts' });
+
+    expect(result.failure).toMatchObject({
+      code: 'conflict',
+      message:
+        'Table "posts" cannot be deleted while other tables need it, as the database refuses to drop a table that a rule or a link of another table depends on: ' +
+        'the AuthzValueExists rule (select) of "readers" reads it and the column post_id of "comments" links to it.',
+      calls: [suggests('explain_access', { table_name: 'readers' }), suggests('delete_field', { table_name: 'comments', field_name: 'post_id' })],
+    });
+    expectTextNamesNoTool(result.failure);
+    expect(backend.requests.some(({ query }) => /^\s*mutation/.test(query))).toBe(false);
   });
 });
 

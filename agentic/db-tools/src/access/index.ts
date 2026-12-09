@@ -12,6 +12,7 @@ export {
   type TablePolicy,
   tablePolicyFromBlueprint,
   type TablePrivilege,
+  tablesNamed,
   withTableKeys
 } from './policies';
 export {

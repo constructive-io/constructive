@@ -378,6 +378,18 @@ export type TableNamedAlone = { path: string; name: string; idKey: string; schem
 
 const TABLE_KEYS = NAMED_BY_ID.filter(([id]) => id.endsWith('_table_id')).map(([id, [schema, table]]) => ({ id, schema, table }));
 
+/** Each table a rule's data names, at any depth: by its id, or by its schema and name. */
+export function tablesNamed(value: unknown): Array<{ id?: string; schema?: string; name?: string }> {
+  if (Array.isArray(value)) return value.flatMap(tablesNamed);
+  if (!isObject(value)) return [];
+  const own = TABLE_KEYS.flatMap((keys) => {
+    const [id, schema, name] = [value[keys.id], value[keys.schema], value[keys.table]];
+    if (typeof id !== 'string' && typeof name !== 'string') return [];
+    return [{ ...(typeof id === 'string' ? { id } : {}), ...(typeof schema === 'string' ? { schema } : {}), ...(typeof name === 'string' ? { name } : {}) }];
+  });
+  return [...own, ...Object.values(value).flatMap(tablesNamed)];
+}
+
 /**
  * A rule's data with the keys `add` gives beside each table it names by its name alone, with no id, schema or module
  * beside the name, at any depth, as the backend finds such a name in a blueprint.
