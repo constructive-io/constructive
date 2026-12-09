@@ -197,7 +197,7 @@ describe('a mutation that changed nothing', () => {
   });
 });
 
-describe('the api commands reach only the planes of the session backend', () => {
+describe('the api commands reach only the planes --plane names', () => {
   const credentials = () => path.join(stash, '.constructive', 'config', 'credentials.json');
 
   it('refuses the reproduction of review finding H1 with a usage error, and sends nothing', async () => {

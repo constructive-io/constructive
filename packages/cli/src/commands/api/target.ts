@@ -52,7 +52,7 @@ export const TARGET_PROPERTIES = {
 
 declare const planeEndpoint: unique symbol;
 
-/** The endpoint of a plane of the session backend; only `resolveTarget` makes one, so a request can go nowhere else. */
+/** The endpoint of a plane; only `resolveTarget` makes one, so a request can go nowhere else. */
 export type PlaneEndpoint = string & { readonly [planeEndpoint]: true };
 
 /** The credential a request carries: the session's, the app sign-in's on a plane of the app, or none when no one is signed in (`why` says so). */
