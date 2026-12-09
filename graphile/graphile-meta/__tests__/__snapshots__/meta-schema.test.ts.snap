@@ -371,6 +371,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     "constraints": {
       "foreignKey": [
         {
+          "deleteRule": null,
           "fields": [
             {
               "allowedValues": null,
@@ -445,6 +446,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
           "referencedTable": "user",
         },
         {
+          "deleteRule": null,
           "fields": [
             {
               "allowedValues": null,
@@ -680,6 +682,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     ],
     "foreignKeyConstraints": [
       {
+        "deleteRule": null,
         "fields": [
           {
             "allowedValues": null,
@@ -754,6 +757,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
         "referencedTable": "user",
       },
       {
+        "deleteRule": null,
         "fields": [
           {
             "allowedValues": null,
@@ -1097,6 +1101,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     "constraints": {
       "foreignKey": [
         {
+          "deleteRule": null,
           "fields": [
             {
               "allowedValues": null,
@@ -1330,6 +1335,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     ],
     "foreignKeyConstraints": [
       {
+        "deleteRule": null,
         "fields": [
           {
             "allowedValues": null,
@@ -1586,6 +1592,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       ],
       "has": [
         {
+          "deleteRule": null,
           "fieldName": "post_comments",
           "isUnique": false,
           "keys": [
@@ -1658,6 +1665,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
           "type": "comment",
         },
         {
+          "deleteRule": null,
           "fieldName": "post_post_tags",
           "isUnique": false,
           "keys": [
@@ -1732,6 +1740,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       ],
       "hasMany": [
         {
+          "deleteRule": null,
           "fieldName": "post_comments",
           "isUnique": false,
           "keys": [
@@ -1804,6 +1813,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
           "type": "comment",
         },
         {
+          "deleteRule": null,
           "fieldName": "post_post_tags",
           "isUnique": false,
           "keys": [
@@ -1881,6 +1891,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
         {
           "fieldName": "tags",
           "junctionLeftConstraint": {
+            "deleteRule": null,
             "fields": [
               {
                 "allowedValues": null,
@@ -1987,6 +1998,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
             },
           ],
           "junctionRightConstraint": {
+            "deleteRule": null,
             "fields": [
               {
                 "allowedValues": null,
@@ -2178,6 +2190,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     "constraints": {
       "foreignKey": [
         {
+          "deleteRule": null,
           "fields": [
             {
               "allowedValues": null,
@@ -2252,6 +2265,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
           "referencedTable": "post",
         },
         {
+          "deleteRule": null,
           "fields": [
             {
               "allowedValues": null,
@@ -2459,6 +2473,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
     ],
     "foreignKeyConstraints": [
       {
+        "deleteRule": null,
         "fields": [
           {
             "allowedValues": null,
@@ -2533,6 +2548,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
         "referencedTable": "post",
       },
       {
+        "deleteRule": null,
         "fields": [
           {
             "allowedValues": null,
@@ -3217,6 +3233,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       "belongsTo": [],
       "has": [
         {
+          "deleteRule": null,
           "fieldName": "tag_post_tags",
           "isUnique": false,
           "keys": [
@@ -3291,6 +3308,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       ],
       "hasMany": [
         {
+          "deleteRule": null,
           "fieldName": "tag_post_tags",
           "isUnique": false,
           "keys": [
@@ -3368,6 +3386,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
         {
           "fieldName": "posts",
           "junctionLeftConstraint": {
+            "deleteRule": null,
             "fields": [
               {
                 "allowedValues": null,
@@ -3474,6 +3493,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
             },
           ],
           "junctionRightConstraint": {
+            "deleteRule": null,
             "fields": [
               {
                 "allowedValues": null,
@@ -4007,6 +4027,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       "belongsTo": [],
       "has": [
         {
+          "deleteRule": null,
           "fieldName": "user_comments",
           "isUnique": false,
           "keys": [
@@ -4079,6 +4100,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
           "type": "comment",
         },
         {
+          "deleteRule": null,
           "fieldName": "user_posts",
           "isUnique": false,
           "keys": [
@@ -4153,6 +4175,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
       ],
       "hasMany": [
         {
+          "deleteRule": null,
           "fieldName": "user_comments",
           "isUnique": false,
           "keys": [
@@ -4225,6 +4248,7 @@ exports[`MetaSchemaPlugin snapshot scenarios produces stable metadata for a mult
           "type": "comment",
         },
         {
+          "deleteRule": null,
           "fieldName": "user_posts",
           "isUnique": false,
           "keys": [

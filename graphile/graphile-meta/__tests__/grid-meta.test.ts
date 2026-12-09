@@ -84,6 +84,25 @@ function foreignKey(from: any, columns: string[], to: any, referenced: string[],
   return to.relations[`${name}_back`];
 }
 
+// A foreign key whose two relations pass through the gather hook with their
+// constraint, as PostGraphile adds them. A catalog constraint's _id is its oid.
+function constrainedKey(
+  from: any,
+  columns: string[],
+  to: any,
+  referenced: string[],
+  name: string,
+  confdeltype: string,
+  _id = '16384'
+) {
+  const back = foreignKey(from, columns, to, referenced, name);
+  const hook = MetaSchemaPlugin.gather!.hooks!.pgRelations_relation as any;
+  for (const relation of [from.relations[name], back]) {
+    hook({}, { pgConstraint: { _id, contype: 'f', confdeltype }, relation });
+  }
+  return back;
+}
+
 const pk = (...attributes: string[]) => ({ attributes, isPrimary: true });
 const names = (fields: { name: string }[]) => fields.map((field) => field.name);
 
@@ -316,6 +335,78 @@ describe('columns on both ends of a relation', () => {
   });
 });
 
+describe('foreign key delete rules', () => {
+  const byName = (tables: any[]) => Object.fromEntries(tables.map((t) => [t.tableName, t]));
+  const child = (name: string) =>
+    resource(codec(name, { id: attr(scalar('int8')), project_id: attr(scalar('int4')) }), [pk('id')]);
+
+  it('says what deleting a row does to the rows that point at it, on both ends', () => {
+    const projects = resource(codec('projects', { id: attr(scalar('int4')) }), [pk('id')]);
+    const children = {
+      tasks: child('tasks'),
+      memberships: child('memberships'),
+      notes: child('notes'),
+      invoices: child('invoices'),
+      events: child('events')
+    };
+    const rules = { tasks: 'c', memberships: 'r', notes: 'n', invoices: 'a', events: 'd' };
+    for (const [name, table] of Object.entries(children)) {
+      constrainedKey(table, ['project_id'], projects, ['id'], `${name}_project_fkey`, rules[name as keyof typeof rules]);
+    }
+
+    const tables = byName(collectTablesMeta(build({ projects, ...children }) as any));
+    const expected = {
+      tasks: 'CASCADE',
+      memberships: 'RESTRICT',
+      notes: 'SET NULL',
+      invoices: 'NO ACTION',
+      events: 'SET DEFAULT'
+    };
+
+    expect(
+      Object.fromEntries(tables.projects.relations.hasMany.map((r: any) => [r.referencedBy.name, r.deleteRule]))
+    ).toEqual(expected);
+    for (const name of Object.keys(children)) {
+      expect(tables[name].foreignKeyConstraints.map((c: any) => c.deleteRule)).toEqual([expected[name as keyof typeof expected]]);
+      expect(tables[name].constraints.foreignKey.map((c: any) => c.deleteRule)).toEqual([expected[name as keyof typeof expected]]);
+    }
+  });
+
+  it('reports no rule for a smart-tag foreign key, which the database does not enforce', () => {
+    const projects = resource(codec('projects', { id: attr(scalar('int4')) }), [pk('id')]);
+    const links = child('links');
+    // PostGraphile fakes the constraint of a @foreignKey tag with NO ACTION.
+    constrainedKey(links, ['project_id'], projects, ['id'], 'links_project_fkey', 'a', 'FAKE_app_public_links_foreignKey_0');
+
+    const tables = byName(collectTablesMeta(build({ projects, links }) as any));
+
+    expect(tables.projects.relations.hasMany.map((r: any) => r.deleteRule)).toEqual([null]);
+    expect(tables.links.foreignKeyConstraints.map((c: any) => c.deleteRule)).toEqual([null]);
+  });
+
+  it('gives each junction key its own rule on both many-to-many entries', () => {
+    const tasks = resource(codec('tasks', { id: attr(scalar('int8')) }), [pk('id')]);
+    const labels = resource(codec('labels', { id: attr(scalar('int8')) }), [pk('id')]);
+    const taskLabels = resource(
+      codec('task_labels', { task_id: attr(scalar('int8')), label_id: attr(scalar('int8')) }),
+      [pk('task_id', 'label_id')]
+    );
+    constrainedKey(taskLabels, ['task_id'], tasks, ['id'], 'task_labels_task_fkey', 'c');
+    constrainedKey(taskLabels, ['label_id'], labels, ['id'], 'task_labels_label_fkey', 'r');
+
+    const tables = byName(collectTablesMeta(build({ tasks, labels, task_labels: taskLabels }) as any));
+    const rules = (tableName: string) =>
+      tables[tableName].relations.manyToMany.map((r: any) => [
+        r.junctionLeftConstraint.deleteRule,
+        r.junctionRightConstraint.deleteRule
+      ]);
+
+    // Deleting a task removes its label links; deleting a label is refused while tasks use it.
+    expect(rules('tasks')).toEqual([['CASCADE', 'RESTRICT']]);
+    expect(rules('labels')).toEqual([['RESTRICT', 'CASCADE']]);
+  });
+});
+
 describe('file columns', () => {
   const image = domain('image', 'jsonb');
   const upload = domain('upload', 'jsonb');
@@ -404,7 +495,7 @@ describe('file columns', () => {
 });
 
 describe('the new fields through the _meta query', () => {
-  it('serves kind, description, file, declared limits and both ends of a relation', async () => {
+  it('serves kind, description, file, declared limits, both ends of a relation and its delete rule', async () => {
     const people = resource(codec('people', { id: attr(scalar('uuid')) }), [pk('id')]);
     const documents = resource(
       codec('documents', {
@@ -416,7 +507,7 @@ describe('the new fields through the _meta query', () => {
       [pk('id')],
       { description: 'Shared files' }
     );
-    foreignKey(documents, ['owner_id'], people, ['id'], 'documents_owner_fkey');
+    constrainedKey(documents, ['owner_id'], people, ['id'], 'documents_owner_fkey', 'n');
     const metaBuild = build(
       { people, documents },
       {
@@ -461,9 +552,10 @@ describe('the new fields through the _meta query', () => {
         _meta { tables {
           tableName kind description
           fields { name isComputed type { maxLength precision scale } file { kind isMultiple filesType bucketKey isPublic } }
+          foreignKeyConstraints { name deleteRule }
           relations {
             belongsTo { fieldName keys { name } refKeys { name } }
-            hasMany { fieldName keys { name } remoteKeys { name } }
+            hasMany { fieldName keys { name } remoteKeys { name } deleteRule }
           }
         } }
       }`
@@ -487,7 +579,8 @@ describe('the new fields through the _meta query', () => {
       { fieldName: 'owner', keys: [{ name: 'ownerId' }], refKeys: [{ name: 'id' }] }
     ]);
     expect(person.relations.hasMany).toEqual([
-      { fieldName: 'documents', keys: [{ name: 'id' }], remoteKeys: [{ name: 'ownerId' }] }
+      { fieldName: 'documents', keys: [{ name: 'id' }], remoteKeys: [{ name: 'ownerId' }], deleteRule: 'SET NULL' }
     ]);
+    expect(doc.foreignKeyConstraints).toEqual([{ name: 'documents_owner_fkey', deleteRule: 'SET NULL' }]);
   });
 });

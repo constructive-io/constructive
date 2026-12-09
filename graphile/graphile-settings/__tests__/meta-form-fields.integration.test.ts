@@ -55,11 +55,19 @@ const formSchema = `
     label text NOT NULL
   );
   CREATE TABLE form_meta.volunteer_skills (
-    volunteer_id uuid NOT NULL REFERENCES form_meta.volunteers (id),
+    volunteer_id uuid NOT NULL REFERENCES form_meta.volunteers (id) ON DELETE CASCADE,
     skill_id uuid NOT NULL REFERENCES form_meta.skills (id),
     PRIMARY KEY (volunteer_id, skill_id)
   );
   COMMENT ON TABLE form_meta.volunteer_skills IS E'@behavior +manyToMany';
+
+  -- A link only a smart tag declares, which the database does not enforce.
+  CREATE TABLE form_meta.shift_notes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    shift_id uuid NOT NULL,
+    body text NOT NULL
+  );
+  COMMENT ON TABLE form_meta.shift_notes IS E'@foreignKey (shift_id) references form_meta.shifts (id)';
 
   -- A link table whose other side is hidden from the API.
   CREATE TABLE form_meta.badges (
@@ -151,17 +159,17 @@ const metaQuery = `
           unique { name }
           foreignKey { name referencedTable fields { name allowedValues } }
         }
-        foreignKeyConstraints { name }
+        foreignKeyConstraints { name deleteRule }
         relations {
           belongsTo { fieldName type references { name } }
-          hasMany { fieldName type referencedBy { name } }
+          hasMany { fieldName type referencedBy { name } deleteRule }
           manyToMany {
             fieldName
             type
             junctionTable { name }
             rightTable { name }
-            junctionLeftConstraint { name }
-            junctionRightConstraint { name }
+            junctionLeftConstraint { name deleteRule }
+            junctionRightConstraint { name deleteRule }
             junctionLeftKeyAttributes { name }
             junctionRightKeyAttributes { name }
           }
@@ -183,13 +191,14 @@ type Field = {
   isWritableOnCreate: boolean | null;
   isWritableOnUpdate: boolean | null;
 };
+type Constraint = { name: string; deleteRule: string | null };
 type ManyToMany = {
   fieldName: string | null;
   type: string | null;
   junctionTable: { name: string };
   rightTable: { name: string };
-  junctionLeftConstraint: { name: string };
-  junctionRightConstraint: { name: string };
+  junctionLeftConstraint: Constraint;
+  junctionRightConstraint: Constraint;
   junctionLeftKeyAttributes: { name: string }[];
   junctionRightKeyAttributes: { name: string }[];
 };
@@ -198,8 +207,11 @@ type Table = {
   tableName: string;
   isJunction: boolean;
   fields: Field[];
-  foreignKeyConstraints: { name: string }[];
-  relations: { manyToMany: ManyToMany[] };
+  foreignKeyConstraints: Constraint[];
+  relations: {
+    hasMany: { referencedBy: { name: string }; deleteRule: string | null }[];
+    manyToMany: ManyToMany[];
+  };
 };
 
 function stringsIn(value: unknown, found: string[] = []): string[] {
@@ -323,6 +335,23 @@ describe('_meta form metadata on a real schema', () => {
     expect(skills?.isJunction).toBe(true);
     expect(links).toHaveLength(1);
     expect(links?.[0].fieldName).toEqual(expect.any(String));
+  });
+
+  it('reads each foreign key delete rule from the database, and none for a smart-tag key', () => {
+    const skills = table('volunteer_skills');
+    const link = table('volunteers')?.relations.manyToMany.find((m) => m.junctionTable.name === skills?.name);
+    const notes = table('shift_notes');
+
+    // skill_id declares no rule, so PostgreSQL applies NO ACTION.
+    expect(skills?.foreignKeyConstraints.map((c) => c.deleteRule).sort()).toEqual(['CASCADE', 'NO ACTION']);
+    expect(link).toMatchObject({
+      junctionLeftConstraint: { deleteRule: 'CASCADE' },
+      junctionRightConstraint: { deleteRule: 'NO ACTION' }
+    });
+    expect(notes?.foreignKeyConstraints.map((c) => c.deleteRule)).toEqual([null]);
+    expect(
+      table('shifts')?.relations.hasMany.filter((r) => r.referencedBy.name === notes?.name).map((r) => r.deleteRule)
+    ).toEqual([null]);
   });
 
   it('reports no link, and no junction, when the other side is hidden from the API', () => {

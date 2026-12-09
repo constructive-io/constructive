@@ -784,6 +784,10 @@ type MetaFileField {
 
 """Information about a foreign key constraint"""
 type MetaForeignKeyConstraint {
+  """
+  What happens to this table's rows when the row they point at is deleted: CASCADE deletes them, SET NULL or SET DEFAULT replaces their key, RESTRICT or NO ACTION refuses the delete while any exist. Null when the database enforces no rule for this link.
+  """
+  deleteRule: String
   fields: [MetaField!]!
   name: String!
   refFields: [MetaField!]
@@ -794,6 +798,10 @@ type MetaForeignKeyConstraint {
 
 """A has-one or has-many (reverse FK) relation"""
 type MetaHasRelation {
+  """
+  What happens to the related rows when this row is deleted: CASCADE deletes them, SET NULL or SET DEFAULT replaces their key, RESTRICT or NO ACTION refuses the delete while any exist. Null when the database enforces no rule for this link.
+  """
+  deleteRule: String
   fieldName: String
   isUnique: Boolean!
   keys: [MetaField!]!
