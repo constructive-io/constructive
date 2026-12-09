@@ -424,6 +424,17 @@ describe('api errors', () => {
     expect(json.error.hint).not.toContain('Fix the document');
   });
 
+  it.each(['Variable "$first" got invalid value; Int cannot represent non-integer value.', 'Variable "$first" of required type "Int!" was not provided.'])(
+    'reports %s, which the backend sends as BAD_USER_INPUT, as bad --variables',
+    async (message) => {
+      reply = () => ({ body: { errors: [{ message, locations: [{ line: 1, column: 9 }], extensions: { code: 'BAD_USER_INPUT' } }] } });
+      const { code, json } = await run(['api', 'query', 'query Q($first: Int!) { a(first: $first) }', '--variables', '{"first":"many"}']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--variables' } });
+      expect(json.error.hint).toContain('--variables');
+    }
+  );
+
   it.each([['api', 'query', '{ reproBogusField }'], ['api', 'mutate', 'mutation { reproBogusField }', '--yes']])(
     '%j reports a document the backend refuses as GraphQL as bad input, as a document it cannot parse',
     async (...argv) => {
@@ -448,7 +459,29 @@ describe('api errors', () => {
       ['Unknown type "TableFiltr". Did you mean "TableFilter", "PageFilter", or "ApiFilter"?', ['api', 'query', 'query Q($w: TableFiltr) { tables(where: $w) { nodes { id } } }'], ['constructive api describe TableFilter']],
       ['Unknown type "Nothing".', ['api', 'query', 'query Q($w: Nothing) { tables(where: $w) { nodes { id } } }'], ['constructive api search Nothing']],
       ['Cannot query field "appLimits" on type "Query".', ['api', 'query', '{ appLimits { nodes { id } } }'], ['constructive api search appLimits']],
-      ['Cannot query field "createWidget" on type "Mutation".', ['api', 'mutate', 'mutation { createWidget { clientMutationId } }', '--yes'], ['constructive api search createWidget']]
+      ['Cannot query field "createWidget" on type "Mutation".', ['api', 'mutate', 'mutation { createWidget { clientMutationId } }', '--yes'], ['constructive api search createWidget']],
+      [
+        'Field "windowDuration" of type "Interval" must have a selection of subfields. Did you mean "windowDuration { ... }"?',
+        ['api', 'query', '{ appLimits { nodes { windowDuration } } }', '--plane', 'modules'],
+        ['constructive api describe Interval --plane modules']
+      ],
+      ['Field "tables" of type "TableConnection!" must have a selection of subfields. Did you mean "tables { ... }"?', ['api', 'query', '{ tables }'], ['constructive api describe TableConnection']],
+      [
+        'Field "createTable" argument "input" of type "CreateTableInput!" is required, but it was not provided.',
+        ['api', 'mutate', 'mutation { createTable { clientMutationId } }', '--yes'],
+        ['constructive api describe CreateTableInput']
+      ],
+      [
+        'Field "TableInput.schemaId" of required type "UUID!" was not provided.',
+        ['api', 'mutate', 'mutation { createTable(input: { table: {} }) { clientMutationId } }', '--yes'],
+        ['constructive api describe TableInput']
+      ],
+      ['Expected value of type "TableFilter", found "x".', ['api', 'query', '{ tables(where: "x") { nodes { id } } }'], ['constructive api describe TableFilter']],
+      [
+        'Value "NAMEASC" does not exist in "TableOrderBy" enum. Did you mean the enum value "NAME_ASC" or "NAME_DESC"?',
+        ['api', 'query', '{ tables(orderBy: NAMEASC) { nodes { id } } }'],
+        ['constructive api describe TableOrderBy']
+      ]
     ])('%s', async (message, argv, expected) => {
       refuse(message);
       const { code, json } = await run(argv);
@@ -470,6 +503,18 @@ describe('api errors', () => {
       refuse('Cannot query field "fields" on type "ForeignKeyConstraint".', 'Cannot query field "appLimits" on type "Query".');
       const { json } = await run(['api', 'query', '{ appLimits { nodes { id } } foreignKeyConstraints { nodes { fields } } }', '--plane', 'modules']);
       expect(steps(json)).toEqual(['constructive api describe ForeignKeyConstraint --plane modules', 'constructive api search appLimits']);
+    });
+
+    it.each([
+      ['Variable "$w" is not defined by operation "Q".', 'query Q { tables(where: $w) { nodes { id } } }', /^Declare \$w /],
+      ['Variable "$n" of type "String" used in position expecting type "Int".', 'query Q($n: String) { tables(first: $n) { nodes { id } } }', /^Declare \$n as Int\b/],
+      ['Variable "$w" is never used in operation "Q".', 'query Q($w: TableFilter) { tables { nodes { id } } }', /^Remove \$w /]
+    ])('%s is a fault of the document, not of --variables, with the hint that fixes it', async (message, document, hint) => {
+      refuse(message);
+      const { code, json } = await run(['api', 'query', document, '--variables', '{"w":{},"n":"x"}']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--query' } });
+      expect(json.error.hint).toMatch(hint);
     });
 
     it('gives each step once when the backend refuses the same name twice', async () => {
