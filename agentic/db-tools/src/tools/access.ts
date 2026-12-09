@@ -16,6 +16,8 @@ import {
   ONTO_EXISTING_TABLE,
   POLICY_ROLES,
   policyDifference,
+  type ReadingRule,
+  readLoopFailure,
   type ResolvedPolicy,
   resolveEntityTypes,
   type RuleProblem,
@@ -25,6 +27,7 @@ import {
   type TableKind,
   type TablePolicy,
   tablePolicyFromBlueprint,
+  tablesRead,
 } from '../access';
 import { AUTHZ_NODES as AUTHZ, ruleRisks } from '../access/policies';
 import type { RuleContext } from '../access/rule-check';
@@ -553,6 +556,14 @@ const COMPOSITE_CALL = describeType('AuthzComposite');
 // whatever its privileges, role and kind.
 const sameTypeAndData = (rule: { $type: string; data?: unknown; with_check?: unknown }) => canonical([rule.$type, rule.data ?? {}, rule.with_check ?? null]);
 
+/** A rule as it is sent, as the check of loops reads it. */
+export const readingRule = (rule: BlueprintPolicy): ReadingRule => ({
+  type: rule.$type,
+  role: rule.policy_role ?? 'authenticated',
+  privileges: rule.privileges ?? [],
+  data: (rule.data ?? {}) as Record<string, unknown>,
+});
+
 const NOT_MEMBERS = 'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both.';
 
 // The same check as `rule`, for `role`, inside an AuthzComposite: a rule of another type, which the backend keeps beside it.
@@ -695,7 +706,12 @@ export async function storedRules(
   const label = (index: number) => `Rule ${index + 1} (${given[index].$type})`;
   const roles = await rolesFor(context, given);
   if (roles.kind === 'failed') return roles;
-  const related = await relatedColumns(context, [...given, ...(live?.policyRules ?? [])]);
+  // A new rule that reads another table may close a loop through the rules of the others, so they are read then.
+  const changed = table ?? live;
+  const readsOther = given.some((rule) => tablesRead(rule.$type, (rule.data ?? {}) as Record<string, unknown>).some((ref) => (ref.id ? ref.id !== changed?.id : ref.name !== changed?.name)));
+  const tables = readsOther ? await readTables(context) : undefined;
+  if (tables?.kind === 'failed') return tables;
+  const related = await relatedColumns(context, [...given, ...(live?.policyRules ?? [])], tables?.value);
   if (related.kind === 'failed') return related;
   const problems = ruleProblems(given as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
   if (problems) return { kind: 'failed', failure: problems };
@@ -715,6 +731,12 @@ export async function storedRules(
   if (sent.kind === 'failed') return sent;
   const taken = table && readOnlyNameTaken(sent.value, grants, table);
   if (taken) return { kind: 'failed', failure: taken };
+  if (changed) {
+    const after = { name: changed.name, id: changed.id, rules: [...(table?.policyRules ?? []).filter((rule) => !rule.disabled), ...sent.value.map(readingRule)] };
+    const others = (tables?.value ?? []).filter((other) => other.id !== changed.id).map((other) => ({ name: other.name, id: other.id, rules: other.policyRules.filter((rule) => !rule.disabled) }));
+    const loop = readLoopFailure([after, ...others], [after]);
+    if (loop) return { kind: 'failed', failure: loop };
+  }
   return { kind: 'ok', value: { policies: sent.value, scopes: scopes.value, ...(related.value ? { related: related.value } : {}) } };
 }
 

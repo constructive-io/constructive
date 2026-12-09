@@ -1,7 +1,7 @@
 import { type HarnessTool, listed, type PlanTableAccess, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
-import { dataNodesForPolicies, fieldsAddedByNodes, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint } from '../access';
+import { dataNodesForPolicies, fieldsAddedByNodes, readLoopFailure, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint } from '../access';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
 import { type Blueprint, blueprintProblems, BlueprintZod } from '../blueprint/blueprint-schema';
@@ -12,7 +12,7 @@ import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Res
 import { ownedProjectReady } from '../ready';
 import { readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas } from '../schema-resolve';
 import { addedFindings, columnChange, columnPlan, planTableAccess, type TableFinding } from '../table-access';
-import { addedByBackend, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
+import { addedByBackend, readingRule, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
 import { tableNodeProblems } from './node-types';
 
 export type ProvisionBlueprintReady = ProjectContext & { ownerId: string; definition: BlueprintDefinition; related?: RelatedColumns };
@@ -185,7 +185,8 @@ function checkConstraintProblem(table: BlueprintTable & { table_name: string }, 
  * its node (the columns of the other tables it reads included), the rules each table sends (`rulesToSend`), the
  * registry's blueprint JSON Schema over what the backend would receive, and for each new table its fields beside its
  * nodes, the fields named by a name the backend does not store, the checks it cannot build, the columns its rules read
- * and the Data nodes that add them. It answers the definition with each table's rules as the backend creates them.
+ * and the Data nodes that add them, and a rule that reads its own table into a loop PostgreSQL refuses. It answers the
+ * definition with each table's rules as the backend creates them.
  */
 function blueprintChecks(definition: BlueprintDefinition, context: { roles: readonly string[] | undefined; related: RelatedColumns }): Result<BlueprintDefinition> {
   const nodes = tableNodeProblems(definition.tables);
@@ -227,6 +228,10 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
     if (needed.problems.length) return { kind: 'failed', failure: { code: 'invalid-input', message: `Table "${table.table_name}": ${needed.problems.join(' ')}` } };
     const change = columnChange(table.table_name, (table.fields ?? []).map(({ name }) => ({ name })), table.nodes ?? [], rules);
     if (change.kind === 'failed') return { kind: 'failed', failure: { ...change.failure, message: `Table "${table.table_name}": ${change.failure.message}` } };
+    // A rule of a new table can read only tables that exist before it, so its rules can loop only through the table itself.
+    const reading = { name: table.table_name, rules: ((table.policies ?? []) as BlueprintPolicy[]).map(readingRule) };
+    const loop = readLoopFailure([reading], [reading]);
+    if (loop) return { kind: 'failed', failure: loop };
   }
   return { kind: 'ok', value: checked };
 }

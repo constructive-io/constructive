@@ -330,6 +330,22 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     expect(sent()).toBeDefined();
   });
 
+  it('refuses a select rule of a new table that reads the table itself, which PostgreSQL refuses as recursion, and sends nothing', async () => {
+    const sameOwner = { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: 'app_public', ref_table: 'notes', join: [{ local_column: 'owner_id', ref_column: 'owner_id' }] } };
+    const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', nodes: ['DataDirectOwner'], policies: [sameOwner] }] } };
+
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message:
+        'A rule of notes reads notes itself, so for "authenticated" the database refuses select on notes with "infinite recursion detected in policy": ' +
+        'it checks the rules of each table a rule reads, and that leads back to a table whose rules it is checking.',
+      hint: 'Let the rule read only the row\'s own columns, or another table whose rules do not lead back to this one.',
+    });
+    expect(sent()).toBeUndefined();
+  });
+
   it('keeps a field that a rule\'s node adds with the same type, as the backend does', async () => {
     const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', fields: [{ name: 'owner_id', type: 'uuid' }], policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }] }] } };
 
