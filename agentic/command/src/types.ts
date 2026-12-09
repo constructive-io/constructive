@@ -345,7 +345,12 @@ export interface CliConfig {
    * person's approval: a terminal asks even for an ordinary write, which the person's own run applies at once.
    */
   actsForAgent?(globals: Record<string, unknown>): boolean;
-  /** The agent guidance block of the root help. */
+  /**
+   * Where a person or an agent starts, one line each: the root help shows them first, before the commands, in place of
+   * its line that points agents to --llms, so name --llms in one of them.
+   */
+  start?: string[];
+  /** The agent guidance block of --llms. */
   notes?: string[];
   topics?: HelpTopic[];
   /**

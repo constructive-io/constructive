@@ -694,6 +694,15 @@ describe('help, --schema and --llms', () => {
     expect(result.stdout).not.toContain('boom');
   });
 
+  it('puts where to start before the commands, so a reader who stops early has it: the --llms line, or the start lines of the CLI', async () => {
+    const before = (help: string, line: string) => help.indexOf(line) >= 0 && help.indexOf(line) < help.indexOf('Commands:');
+    expect(before((await exec(cli, ['--help'])).stdout, 'Start here:\n  Agents: run "demo --llms" for the command index and the notes for agents.')).toBe(true);
+    const started = createCli({ name: 'demo', version: '1.2.3', commands: [tableAdd], start: ['Run "demo status" first.', 'Run "demo --llms" for the index.'] });
+    const help = (await exec(started, ['--help'])).stdout;
+    expect(before(help, 'Start here:\n  Run "demo status" first.\n  Run "demo --llms" for the index.\n')).toBe(true);
+    expect(help).not.toContain('Agents: run');
+  });
+
   it('prints the command help with usage, flags, examples and notes', async () => {
     const result = await exec(cli, ['table', 'add', '--help']);
     expect(result.code).toBe(0);
