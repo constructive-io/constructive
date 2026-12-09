@@ -264,6 +264,8 @@ describe('the app of this directory', () => {
     const refused = await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'wrong');
     expect(refused.code).toBe(4);
     expect(refused.json.error.code).toBe('invalid-credentials');
+    expect(refused.json.error.hint).toMatch(/forgotPassword on the app-auth plane .*resetPassword/);
+    expect(refused.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive api describe forgotPassword --plane app-auth', 'constructive app members']);
     expect(fs.existsSync(path.join(stash, '.constructive', 'cache', 'apps'))).toBe(false);
 
     fs.rmSync(path.join(project, '.constructive'), { recursive: true });
@@ -549,6 +551,21 @@ describe('records list', () => {
     const noPassword = await run(['app', 'signup', '--email', 'second@example.com']);
     expect(noPassword.code).toBe(2);
     expect(noPassword.json.error).toMatchObject({ code: 'missing-input', details: { flag: '--password-stdin' } });
+  });
+
+  it('refuses stdin with more lines than the values it reads, and sends none of them as a password', async () => {
+    await addContext();
+    const link = 'http://app.localhost/verify-email?email_id=0f0e0d0c-0000-4000-8000-000000000001&verification_token=tok-1&type=sign_up';
+    const before = seen.length;
+    const confirm = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], `${link}\n${link}\nsecond-pw\n`);
+    expect(confirm.code).toBe(2);
+    expect(confirm.json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('stdin held 3 lines'), details: { flag: '--password-stdin' } });
+    expect(confirm.json.error.message).toContain('the link of the confirmation email once');
+    const login = await run(['app', 'login', '--email', 'second@example.com', '--password-stdin'], 'second-pw\nextra-x9');
+    expect(login.code).toBe(2);
+    expect(login.json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('stdin held 2 lines'), details: { flag: '--password-stdin' } });
+    expect(seen.filter((call, i) => i >= before && /verifyEmail|signIn/.test(call.query))).toEqual([]);
+    expect(confirm.out + confirm.err + login.out + login.err).not.toMatch(/second-pw|tok-1|extra-x9/);
   });
 
   it('confirms the address with the link of the email and the password from stdin, with no browser; a wrong password or a value that is no link changes nothing and says so', async () => {

@@ -53,6 +53,17 @@ export async function appUserOf(session: Session, cwd: string): Promise<AppUser 
   return { database: { id: database.id, name: database.name }, user };
 }
 
+/** A password the app refused: the app's own reset, and the owner's view of its users. */
+const forgottenAppPassword = (ctx: CommandContext) => ({
+  hint:
+    'The app keeps its own passwords: its forgotPassword on the app-auth plane emails a link to the address, and resetPassword there sets a new password with the token of that link. ' +
+    `As the owner, "${CLI_NAME} app members" lists the users of the app.`,
+  next: [
+    ctx.nextFor('api describe', { name: 'forgotPassword', plane: 'app-auth' }, "Read the app's own password reset"),
+    ctx.next(['app', 'members'], 'See the users of the app, as its owner')
+  ]
+});
+
 const AppLoginInput = z.object({
   email: z.string().describe('Email of an account of the app. For a database you created, your own Constructive email is one, with the same password'),
   ...PASSWORD_STDIN,
@@ -90,7 +101,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
     try {
       signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email: input.email, ...proof }));
     } catch (error) {
-      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'app signup', step: resendStep(ctx.next, 'app signup', input.email) });
+      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'app signup', resend: resendStep(ctx.next, 'app signup', input.email), forgotten: forgottenAppPassword(ctx) });
       throw error;
     }
     const data: AppLoginData = {

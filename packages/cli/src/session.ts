@@ -1129,20 +1129,30 @@ export const resendStep = (next: NextBuilder, command: SignUpCommand, email: str
   next([...command.split(' '), ...(apiEndpoint ? ['--api-endpoint', apiEndpoint] : []), '--email', email, '--resend'], 'Send the confirmation email again', AS_PERSON);
 
 /**
- * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. A
- * sign-in the backend refused because the address is not confirmed says where the link is, and `confirm` adds the step
- * that sends it again.
+ * What helps the account a sign-in was for: the command that signs it up and the step that sends its confirmation
+ * email again, and for a password the backend refused, what resets a forgotten one.
  */
-export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { command: SignUpCommand; step: NextStep }): CliError {
+export type AccountSteps = { command: SignUpCommand; resend: NextStep; forgotten: { hint: string; next: NextStep[] } };
+
+/**
+ * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. With
+ * `account`, a sign-in the backend refused because the address is not confirmed says where the link is and steps to
+ * send it again, and a refused password steps to the reset; neither says whether the address has an account.
+ */
+export function signInFailed(error: SignInError, next?: NextStep[], account?: AccountSteps): CliError {
   const failure = SIGN_IN_FAILURE[error.kind];
   const unconfirmed = error.code === 'EMAIL_NOT_VERIFIED';
-  const steps = unconfirmed && confirm ? [confirm.step, ...(next ?? [])] : next;
+  const forgotten = account && error.kind === 'invalid-credentials' ? account.forgotten : undefined;
+  const own = unconfirmed && account ? [account.resend] : (forgotten?.next ?? []);
+  const steps = own.length ? [...own, ...(next ?? [])] : next;
   return new CliError<CliCode>({
     code: failure.code,
     message: error.message,
     hint: unconfirmed
-      ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
-      : failure.hint,
+      ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
+      : forgotten
+        ? `${failure.hint} ${forgotten.hint}`
+        : failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
     ...(unconfirmed ? { userActionRequired: true } : {}),
@@ -1236,11 +1246,17 @@ type Secret = { flag: 'password-stdin' | 'code-stdin' | 'confirm'; what: string;
 const PASSWORD: Secret = { flag: 'password-stdin', what: "the person's password", pipe: '"$PASSWORD"' };
 const CODE: Secret = { flag: 'code-stdin', what: 'the code', pipe: '"$CODE"' };
 
+/** A read of two values from stdin, one line each: what the two lines hold, and the shell words of an example pipe. */
+export type TwoLines = { holds: string; pipe: string };
+
+type SecretOptions = { stdin: boolean | undefined; command: string; prompt: string; cause: string; two?: TwoLines };
+
 /**
  * A secret, from stdin with its flag or from a prompt on a terminal; never a flag value. `command` names the command in
- * the error, `prompt` is what the prompt asks, and `cause` says what the secret is for.
+ * the error, `prompt` is what the prompt asks, and `cause` says what the secret is for. Piped, a value is one line, and
+ * `two` reads two; a line more is refused, so it never becomes part of a secret.
  */
-async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause }: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> {
+async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause, two }: SecretOptions): Promise<string> {
   const flag = `--${secret.flag}`;
   if (stdin) {
     // A terminal would show the secret as it is typed, and only Ctrl-D would end the read.
@@ -1255,6 +1271,16 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
       });
     }
     const value = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
+    const lines = value.split(/\r?\n/).length;
+    if (value && lines > (two ? 2 : 1)) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `${flag} reads ${two ? `two lines from stdin, ${two.holds}` : `${secret.what} from stdin as one line`}, and stdin held ${lines} lines, so nothing was sent.`,
+        hint: `Pipe ${two ? `those two lines` : secret.what} and nothing else, for example: printf ${two ? `'%s\\n%s' ${two.pipe}` : `%s ${secret.pipe}`} | ${CLI_NAME} ${command} ${flag}.`,
+        exitCode: ExitCode.usage,
+        details: { flag }
+      });
+    }
     if (value) return value;
     throw new CliError<CliCode>({
       code: 'invalid-input',
@@ -1291,7 +1317,7 @@ const LINK: Secret = { flag: 'confirm', what: 'the link of the confirmation emai
 export async function readConfirmation(ctx: CommandContext, { stdin, command, cause }: { stdin: boolean | undefined; command: string; cause: string }): Promise<{ link: string; password: string }> {
   const prompt = 'Password the account signed up with';
   if (stdin || !ctx.interactive) {
-    const piped = await readPassword(ctx, { stdin, command, prompt, cause });
+    const piped = await readPassword(ctx, { stdin, command, prompt, cause, two: { holds: 'the link of the confirmation email once (the email may show it twice), then the password', pipe: '"$LINK" "$PASSWORD"' } });
     const end = piped.indexOf('\n');
     if (end < 0) {
       throw new CliError<CliCode>({
@@ -1309,11 +1335,11 @@ export async function readConfirmation(ctx: CommandContext, { stdin, command, ca
 }
 
 /** The person's password, from stdin with --password-stdin or from a prompt on a terminal; never a flag value. */
-export const readPassword = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+export const readPassword = (ctx: CommandContext, options: SecretOptions): Promise<string> =>
   readSecret(ctx, PASSWORD, options);
 
 /** A code the person was sent or shown, from stdin with --code-stdin or from a prompt on a terminal. */
-export const readCode = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+export const readCode = (ctx: CommandContext, options: SecretOptions): Promise<string> =>
   readSecret(ctx, CODE, options);
 
 /** The flag that gives the code of a second factor, on the run after the one that stopped for it. */

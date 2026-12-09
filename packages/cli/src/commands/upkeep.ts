@@ -95,7 +95,7 @@ async function readTwo(
   { stdin, command, prompts, pipe, cause }: { stdin: boolean | undefined; command: string; prompts: [string, string]; pipe: string; cause: string }
 ): Promise<[string, string]> {
   if (stdin || !ctx.interactive) {
-    const piped = await readPassword(ctx, { stdin, command, prompt: prompts[1], cause });
+    const piped = await readPassword(ctx, { stdin, command, prompt: prompts[1], cause, two: { holds: `${prompts[0].toLowerCase()}, then ${prompts[1].toLowerCase()}`, pipe } });
     const end = piped.indexOf('\n');
     if (end < 0) {
       throw new CliError<CliCode>({
