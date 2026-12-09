@@ -383,14 +383,15 @@ const signup: ImmediateCommand<typeof SignUpInput, SignUpResult> = {
   description:
     'Asks the backend for a new account, and stores nothing: the backend emails a confirmation link to the address, and the account signs in with login once the link is opened. ' +
     'The backend is the one login would sign in to: --api-endpoint, else CONSTRUCTIVE_API_ENDPOINT, else the context. ' +
-    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag. --resend only sends the confirmation email again.',
+    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag. --resend only sends the confirmation email again, and --confirm confirms the address with no browser: it reads the link of that email and then the same password, from prompts or as two lines of stdin with --password-stdin.',
   effect: 'write',
   immediate: true,
   input: SignUpInput,
   examples: [
     { command: `${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com`, description: 'On a terminal: the password is prompted' },
     { command: `printf %s "$PASSWORD" | ${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com --password-stdin`, description: 'From a script or an agent' },
-    { command: `${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com --resend`, description: 'Send the confirmation email again' }
+    { command: `${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com --resend`, description: 'Send the confirmation email again' },
+    { command: `printf '%s\\n%s' "$LINK" "$PASSWORD" | ${CLI_NAME} signup --api-endpoint https://api.example.com/graphql --email you@example.com --confirm --password-stdin`, description: 'Confirm the address with the link of the email, without a browser' }
   ],
   async run(input, ctx) {
     personOnly(ctx, 'signup', 'creates the account of a person, and an agent has no part in it');
@@ -400,7 +401,8 @@ const signup: ImmediateCommand<typeof SignUpInput, SignUpResult> = {
       authEndpoint: backend.authEndpoint,
       command: 'signup',
       prompt: 'Password for the new account',
-      cause: `Signing up at ${backend.apiEndpoint} (from ${target.from}).`
+      cause: `Signing up at ${backend.apiEndpoint} (from ${target.from}).`,
+      ...(target.named ? { apiEndpoint: backend.apiEndpoint } : {})
     });
     // login repeats the backend this run named, by flag or at the prompt, so the step works before any context is stored.
     const endpoint = target.named ? ['--api-endpoint', backend.apiEndpoint] : [];
@@ -408,8 +410,8 @@ const signup: ImmediateCommand<typeof SignUpInput, SignUpResult> = {
       data: { ...signedUp, apiEndpoint: backend.apiEndpoint },
       text: signUpText(signedUp, input.resend, `The backend at ${backend.apiEndpoint}`),
       next: [
-        ctx.next(['login', ...endpoint, '--email', signedUp.email, ...passwordWords(ctx.interactive)], 'Sign in, once the link in the confirmation email is opened'),
-        ...(input.resend ? [] : [ctx.next(['signup', ...endpoint, '--email', signedUp.email, '--resend'], 'Send the confirmation email again, if none came')])
+        ctx.next(['login', ...endpoint, '--email', signedUp.email, ...passwordWords(ctx.interactive)], signedUp.confirmation === 'confirmed' ? 'Sign in' : 'Sign in, once the link in the confirmation email is opened or given to signup --confirm'),
+        ...(input.resend || signedUp.confirmation === 'confirmed' ? [] : [ctx.next(['signup', ...endpoint, '--email', signedUp.email, '--resend'], 'Send the confirmation email again, if none came')])
       ]
     };
   }

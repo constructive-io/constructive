@@ -303,6 +303,49 @@ export async function resendConfirmation(authEndpoint: Endpoint, email: string):
   }
 }
 
+/** What a confirmation link carries: the address it confirms, by id, and the token mailed for it. */
+export interface EmailConfirmation {
+  emailId: string;
+  token: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The address id and the token of a confirmation link, read from its `email_id` and `verification_token` parameters;
+ * null when `link` is no URL or lacks either. Only the two parameters are read: the page the link opens is not asked.
+ */
+export function parseConfirmationLink(link: string): EmailConfirmation | null {
+  let url: URL;
+  try {
+    url = new URL(link.trim());
+  } catch {
+    return null;
+  }
+  const emailId = url.searchParams.get('email_id') ?? '';
+  const token = url.searchParams.get('verification_token') ?? '';
+  return UUID.test(emailId) && token ? { emailId, token } : null;
+}
+
+/**
+ * Confirm the address of a confirmation link at `authEndpoint`, as the page the link opens would, with the `password`
+ * the account signed up with: the backend switches a sign-up's password on only for a caller who also knows it. False
+ * when the backend confirmed nothing, and it does not say which: the link is used, replaced or expired, or the
+ * password is not the one of the sign-up. Throws a `SignInError`.
+ */
+export async function confirmEmail(authEndpoint: Endpoint, confirmation: EmailConfirmation, password: string): Promise<boolean> {
+  if (!confirmation.emailId || !confirmation.token || !password) throw new SignInError('invalid-input', 'The confirmation link and the password are required.');
+  const http = trackedFetch(authEndpoint);
+  const request = auth.createClient({ endpoint: authEndpoint, fetch: http.fetch }).mutation
+    .verifyEmail({ input: { emailId: confirmation.emailId, token: confirmation.token, password } }, { select: { result: true } })
+    .unwrap();
+  try {
+    return ((await request) as { verifyEmail?: { result?: boolean | null } } | undefined)?.verifyEmail?.result === true;
+  } catch (err) {
+    throw signInFailure(err, authEndpoint, http.status(), 'confirmation of the email');
+  }
+}
+
 /**
  * End a password sign-in's session on the server, so no bearer session is left behind. Throws, in our own words, when
  * the server does not end it: the session then ends at its own expiry. A caller to whom that does not matter ignores it.
