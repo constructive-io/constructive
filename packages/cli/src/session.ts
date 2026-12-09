@@ -1236,11 +1236,17 @@ type Secret = { flag: 'password-stdin' | 'code-stdin' | 'confirm'; what: string;
 const PASSWORD: Secret = { flag: 'password-stdin', what: "the person's password", pipe: '"$PASSWORD"' };
 const CODE: Secret = { flag: 'code-stdin', what: 'the code', pipe: '"$CODE"' };
 
+/** A read of two values from stdin, one line each: what the two lines hold, and the shell words of an example pipe. */
+export type TwoLines = { holds: string; pipe: string };
+
+type SecretOptions = { stdin: boolean | undefined; command: string; prompt: string; cause: string; two?: TwoLines };
+
 /**
  * A secret, from stdin with its flag or from a prompt on a terminal; never a flag value. `command` names the command in
- * the error, `prompt` is what the prompt asks, and `cause` says what the secret is for.
+ * the error, `prompt` is what the prompt asks, and `cause` says what the secret is for. Piped, a value is one line, and
+ * `two` reads two; a line more is refused, so it never becomes part of a secret.
  */
-async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause }: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> {
+async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause, two }: SecretOptions): Promise<string> {
   const flag = `--${secret.flag}`;
   if (stdin) {
     // A terminal would show the secret as it is typed, and only Ctrl-D would end the read.
@@ -1255,6 +1261,16 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
       });
     }
     const value = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
+    const lines = value.split(/\r?\n/).length;
+    if (value && lines > (two ? 2 : 1)) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `${flag} reads ${two ? `two lines from stdin, ${two.holds}` : `${secret.what} from stdin as one line`}, and stdin held ${lines} lines, so nothing was sent.`,
+        hint: `Pipe ${two ? `those two lines` : secret.what} and nothing else, for example: printf ${two ? `'%s\\n%s' ${two.pipe}` : `%s ${secret.pipe}`} | ${CLI_NAME} ${command} ${flag}.`,
+        exitCode: ExitCode.usage,
+        details: { flag }
+      });
+    }
     if (value) return value;
     throw new CliError<CliCode>({
       code: 'invalid-input',
@@ -1291,7 +1307,7 @@ const LINK: Secret = { flag: 'confirm', what: 'the link of the confirmation emai
 export async function readConfirmation(ctx: CommandContext, { stdin, command, cause }: { stdin: boolean | undefined; command: string; cause: string }): Promise<{ link: string; password: string }> {
   const prompt = 'Password the account signed up with';
   if (stdin || !ctx.interactive) {
-    const piped = await readPassword(ctx, { stdin, command, prompt, cause });
+    const piped = await readPassword(ctx, { stdin, command, prompt, cause, two: { holds: 'the link of the confirmation email once (the email may show it twice), then the password', pipe: '"$LINK" "$PASSWORD"' } });
     const end = piped.indexOf('\n');
     if (end < 0) {
       throw new CliError<CliCode>({
@@ -1309,11 +1325,11 @@ export async function readConfirmation(ctx: CommandContext, { stdin, command, ca
 }
 
 /** The person's password, from stdin with --password-stdin or from a prompt on a terminal; never a flag value. */
-export const readPassword = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+export const readPassword = (ctx: CommandContext, options: SecretOptions): Promise<string> =>
   readSecret(ctx, PASSWORD, options);
 
 /** A code the person was sent or shown, from stdin with --code-stdin or from a prompt on a terminal. */
-export const readCode = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+export const readCode = (ctx: CommandContext, options: SecretOptions): Promise<string> =>
   readSecret(ctx, CODE, options);
 
 /** The flag that gives the code of a second factor, on the run after the one that stopped for it. */
