@@ -439,6 +439,16 @@ export function failureFromError(err: unknown, action: string, meaning: FailureM
   const errors = (err as { errors?: unknown } | null)?.errors;
   if (Array.isArray(errors) && errors.length > 0) return failureFromErrors(errors as GraphQLError[], action, meaning);
   const detail = thrownText(err);
+  if (err instanceof BlueprintBuildError && err.failed) {
+    return {
+      code: 'failed',
+      message: `${action}: ${detail}`,
+      hint: err.failed.stored
+        ? 'The backend undid the whole build, so it made nothing: fix the part of the input that the message names, then send it again.'
+        : 'The backend undid the whole build, so it made nothing. Give the construction id to the backend operator: it names the logged build.',
+      calls: [DESCRIBE_SCHEMA],
+    };
+  }
   if (err instanceof BlueprintBuildError) {
     return {
       code: 'failed',

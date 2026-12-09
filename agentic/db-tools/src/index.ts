@@ -69,7 +69,7 @@ export {
   buildBlueprint,
   CONSTRUCTION_DEADLINE_MS,
   type ConstructionTableMap,
-  readConstructionFailure,
+  type StoredBuildError,
   waitForConstruction,
   type WaitForConstructionOptions,
 } from './blueprint-construction';

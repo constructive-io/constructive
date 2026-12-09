@@ -95,18 +95,29 @@ describe('waiting for a blueprint build', () => {
     expect(documents.filter((doc) => /\berror\b/.test(doc))).toEqual([]);
   });
 
-  const INTERNAL = 'The blueprint build failed with an error the backend does not show. Construction id: con-1.';
-
   it.each([
     [
       'a public coded error, by its code and context',
       { code: 'BLUEPRINT_MODULE_NOT_INSTALLED', context: { module: 'agent' }, class: 'public' },
       'The blueprint build failed with the code BLUEPRINT_MODULE_NOT_INSTALLED {"module":"agent"}. Construction id: con-1.',
     ],
-    ['an internal coded error, by the construction id only', { code: 'SOME_INTERNAL_CODE', context: { table: 'field' }, class: 'internal' }, INTERNAL],
-    ['a database error, by the construction id only', { code: '57014', message: 'canceling statement due to statement timeout' }, INTERNAL],
-    // What a live backend stored for a build an agent asked for.
-    ['a refused null, by the construction id only', { code: '23502', message: 'null value in column "name" of relation "field" violates not-null constraint' }, INTERNAL],
+    [
+      'an internal coded error, by its code and context',
+      { code: 'SOME_INTERNAL_CODE', context: { table: 'field' }, class: 'internal' },
+      'The blueprint build failed with the code SOME_INTERNAL_CODE {"table":"field"}. Construction id: con-1.',
+    ],
+    // What a live backend stored for a check that names a column the table does not have.
+    [
+      'a coded error with a reason, by its reason with the values filled in',
+      { code: 'PROVISION_CHECK_CONSTRAINT', class: 'internal', context: { arg1: 'quantity', arg2: 'stock', reason: 'field "%" not found on table "%"' } },
+      'The blueprint build failed with the code PROVISION_CHECK_CONSTRAINT: field "quantity" not found on table "stock". Construction id: con-1.',
+    ],
+    [
+      'a database error, by its text and code',
+      { code: '57014', message: 'canceling statement due to statement timeout' },
+      'The blueprint build failed: the database answered "canceling statement due to statement timeout" (code 57014). Construction id: con-1.',
+    ],
+    ['no error, by the construction id', null, 'The blueprint build failed, and the backend gave no reason. Construction id: con-1.'],
   ])('says %s of a failed build', async (_kind, error, message) => {
     const { client } = backend({ statuses: [{ status: 'pending' }, { status: 'failed' }], error });
 
@@ -177,7 +188,7 @@ describe('provision_blueprint', () => {
     });
   });
 
-  it('shows none of the text of a build the backend failed, in the failure or the details', async () => {
+  it("says the backend's own reason of a failed build, and that the build made nothing", async () => {
     const { client } = backend({
       statuses: [{ status: 'failed' }],
       error: { code: '23502', message: 'null value in column "name" of relation "field" violates not-null constraint' },
@@ -185,10 +196,13 @@ describe('provision_blueprint', () => {
 
     const result = await provision(client);
 
-    expect(result.failure).toMatchObject({ code: 'failed', message: 'Failed to provision "library": The blueprint build failed with an error the backend does not show. Construction id: con-1.' });
-    expect(result.failure.hint).toMatch(/give the construction id to the backend operator/);
-    const shown = JSON.stringify(result);
-    for (const text of ['23502', 'null value', 'relation "field"']) expect(shown).not.toContain(text);
+    expect(result.failure).toMatchObject({
+      code: 'failed',
+      message:
+        'Failed to provision "library": The blueprint build failed: the database answered "null value in column "name" of relation "field" violates not-null constraint" (code 23502). ' +
+        'Construction id: con-1.',
+      hint: 'The backend undid the whole build, so it made nothing: fix the part of the input that the message names, then send it again.',
+    });
   });
 
   // A queued build carries on without the call, so the host must not call
