@@ -652,8 +652,9 @@ async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unkno
       res.end(JSON.stringify({ data }));
     });
   });
-  // Every interface, IPv4 and IPv6: a *.localhost name may resolve to either.
-  await new Promise<void>((resolve) => server.listen(0, resolve));
+  // The client reaches a *.localhost host on 127.0.0.1 too. Bound to every interface, the port may be one another
+  // process holds on 127.0.0.1, and that process then gets the requests.
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   const endpoint = `http://127.0.0.1:${port}/graphql`;
   return {
