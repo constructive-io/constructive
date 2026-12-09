@@ -74,7 +74,7 @@ The facts that belong to no one command are help topics, which the CLI prints an
 | `constructive help approval` | plans and their ids, `--dry-run`, `--approve`, `--yes`, exit 3, and the commands that change at once |
 | `constructive help exit-codes` | the exit codes, and what the code of each failure means |
 | `constructive help agents` | an agent's own key, `--as`, `setup agent` and the MCP server |
-| `constructive help rules` | the one shape of an access rule, and `access types` |
+| `constructive help rules` | the one shape of an access rule, `access types`, and the nodes that do what a rule cannot, such as a limit on single columns |
 | `constructive help blueprint-shape` | a valid blueprint, then every key of a table, a field, a node, a rule, a relation, an index and a constraint |
 | `constructive help environment` | the `CONSTRUCTIVE_*` variables, `CI` and `DEBUG` |
 | `constructive help files` | the store, the project binding in `.constructive/project.json`, and the MCP files of each host |

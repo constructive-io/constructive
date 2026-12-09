@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { AnyHarnessTool } from '@agentic-kit/harness';
 import { allNodeTypes, type FieldDefault, policyNodeTypes } from 'node-type-registry';
 
-import { accessFindings, constructiveDbTools, constructiveGateDeps, explainPolicy, fieldsAddedByNodes, TABLE_NEEDS, type TableAccessInput } from '../src';
+import { accessFindings, COLUMN_LIMIT_NODE, constructiveDbTools, constructiveGateDeps, explainPolicy, fieldsAddedByNodes, TABLE_NEEDS, type TableAccessInput } from '../src';
 import { configureHost, getHost } from '../src/host';
 import { APP_PUBLIC_PHYSICAL, DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
@@ -1547,6 +1547,30 @@ describe('a key a rule object does not have is refused, not dropped', () => {
     const failure = await blocked('update_template', { templateName: 'Todo', patch: { visiblity: 'public' } });
 
     expect(failure.message).toContain('"visiblity" is not a key of a patch: use "visibility".');
+  });
+});
+
+describe('a privilege written with a column', () => {
+  it('says a rule decides for whole rows, names the node that limits single columns, and gives its description first; a value with no column keeps the plain refusal', async () => {
+    for (const privilege of ['update(body)', 'update:body', 'UPDATE body']) {
+      const result = await run('set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select', privilege] }] });
+
+      expect(result.failure.message).toBe(
+        `Rule 1 (AuthzAllowAll): "privileges" must list one or more of select, insert, update and delete: a rule decides for whole rows, so ${JSON.stringify(privilege)} names no column; a limit on who may change single columns is the node ${COLUMN_LIMIT_NODE} of the table.`,
+      );
+      expect(result.failure.calls[0]).toEqual(suggests('describe_node_type', { type: COLUMN_LIMIT_NODE }));
+    }
+    const plain = await run('set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select', 'edit'] }] });
+    expect(plain.failure.message).toBe('Rule 1 (AuthzAllowAll): "privileges" must list one or more of select, insert, update and delete.');
+    expect(plain.failure.calls.map((call) => call.tool)).not.toContain('describe_node_type');
+    expect(provisions()).toEqual([]);
+  });
+
+  it('names a node a table takes, whose parameters list the columns only the person a column names may change', async () => {
+    const result = await run('describe_node_type', { type: COLUMN_LIMIT_NODE });
+
+    expect(result.failure).toBeUndefined();
+    expect(Object.keys(result.details.type.parameterSchema.properties)).toEqual(expect.arrayContaining(['role_key_field_name', 'protected_field_names']));
   });
 });
 

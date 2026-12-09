@@ -60,6 +60,7 @@ export {
   blueprintDefinitionShape,
   blueprintProblems,
   BlueprintZod,
+  COLUMN_LIMIT_NODE,
   type FieldBlueprint,
   type TableBlueprint,
 } from './blueprint/blueprint-schema';

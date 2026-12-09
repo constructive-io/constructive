@@ -47,6 +47,15 @@ const reported = (error: { schemaPath: string; keyword: string }): boolean => !/
 const RULE_KEYS = ['$type', 'privileges', 'permissive', 'policy_role', 'policy_name', 'data'];
 
 /**
+ * The node a table takes for a limit on single columns: only the person one column names may change the columns it
+ * lists. A rule decides for whole rows.
+ */
+export const COLUMN_LIMIT_NODE = 'DataOwnedFields';
+
+// A privilege written with a column: update(body), update:body, update body.
+const COLUMN_PRIVILEGE = /^(select|insert|update|delete)[\s(:.[_-]+\w/i;
+
+/**
  * What is wrong with one rule's shape, by the registry's `BlueprintPolicy`: its keys, its policy type and its
  * privileges, which a rule here always gives (its data is its policy type's to check). `with_check` is refused unless
  * `withCheck` allows it.
@@ -84,7 +93,17 @@ export function ruleShapeProblems(rule: unknown, { withCheck = false }: { withCh
           ...(meant ? { meant } : {}),
         });
       } else if (path.startsWith('privileges')) {
-        problems.push({ path, code: 'privileges', message: `"privileges" must list one or more of select, insert, update and delete.` });
+        const value = Array.isArray(envelope.privileges) ? envelope.privileges[Number(path.split('.')[1])] : undefined;
+        const column = typeof value === 'string' && COLUMN_PRIVILEGE.test(value) ? value : undefined;
+        problems.push(
+          column
+            ? {
+              path,
+              code: 'column-privilege',
+              message: `"privileges" must list one or more of select, insert, update and delete: a rule decides for whole rows, so ${JSON.stringify(column)} names no column; a limit on who may change single columns is the node ${COLUMN_LIMIT_NODE} of the table.`,
+            }
+            : { path, code: 'privileges', message: `"privileges" must list one or more of select, insert, update and delete.` },
+        );
       } else {
         problems.push({ path, code: error.keyword, message: `"${path}" ${error.message}.` });
       }
