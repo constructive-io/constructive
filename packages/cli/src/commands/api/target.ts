@@ -1,7 +1,7 @@
 import { CliError, type CommandContext, ExitCode, failureError, type NextStep } from '@agentic-kit/command';
-import { answerText, classifyBackendErrors, deriveSubdomainEndpoint, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
+import { answerText, classifyBackendErrors, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
 import { listed, type PlanAccount, type ToolFailure } from '@agentic-kit/harness';
-import { appAuthEndpoint, DERIVED_PLANES, type DerivedPlane, derivedPlaneEndpoint, PLANES as STORED_PLANES, stashDirectories } from '@agentic-kit/session';
+import { appAuthEndpoint, appEndpoint, type AppEndpointPlane, DERIVED_PLANES, type DerivedPlane, derivedPlaneEndpoint, PLANES as STORED_PLANES, stashDirectories } from '@agentic-kit/session';
 import type { Dirent, Stats } from 'fs';
 import { readdir, readFile, realpath, stat } from 'fs/promises';
 import path from 'path';
@@ -27,7 +27,7 @@ const PLANE_ENDPOINT: Record<(typeof STORED_PLANES)[number], keyof ActiveBackend
 };
 
 /** The first host label of each plane of an app beside its auth plane, before "-<database name>": the data API of shop is api-shop. */
-const APP_HOST: Record<Exclude<AppPlane, 'app-auth'>, string> = { app: 'api', 'app-admin': 'admin', 'app-usage': 'usage', 'app-storage': 'storage' };
+const APP_ENDPOINT: Record<Exclude<AppPlane, 'app-auth'>, AppEndpointPlane> = { app: 'api', 'app-admin': 'admin', 'app-usage': 'usage', 'app-storage': 'storage' };
 
 const isAppPlane = (plane: Plane): plane is AppPlane => (APP_PLANES as readonly string[]).includes(plane);
 
@@ -82,12 +82,9 @@ function backendTarget(plane: Exclude<Plane, AppPlane>, backend: ActiveBackend, 
   return endpoint ? { plane, endpoint: endpoint as string as PlaneEndpoint, credential: credentialOf(session) } : null;
 }
 
-/**
- * A plane of the app, with the app sign-in. Its auth plane is the one app login signs in at; each other plane is the
- * api host with its own first label and the database name (api-shop, admin-shop).
- */
+/** A plane of the app, with the app sign-in. Its auth plane is the one app login signs in at, checked as app login checks it. */
 function appTarget(plane: AppPlane, app: BoundApp): Target {
-  const endpoint = plane === 'app-auth' ? appAuthEndpoint(app.backend, app.database.name) : deriveSubdomainEndpoint(app.backend.apiEndpoint, `${APP_HOST[plane]}-${app.database.name}`);
+  const endpoint = plane === 'app-auth' ? appAuthEndpoint(app.backend, app.database.name) : appEndpoint(app.backend, app.database.name, APP_ENDPOINT[plane]);
   const credential: TargetCredential = app.signIn
     ? { kind: 'app', bearer: app.signIn.accessToken, account: { userId: app.signIn.userId, email: app.signIn.email } }
     : { kind: 'none', why: `No one is signed in to the app ${app.database.name}, so no credential was sent ("${CLI_NAME} app login" signs in).` };
