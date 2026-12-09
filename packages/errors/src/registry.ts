@@ -729,8 +729,8 @@ export const registry = {
   }),
 
   // ===========================================================================
-  // Native PostgreSQL constraint violations (public) — synthetic codes mapped
-  // from SQLSTATE by parse().
+  // Native PostgreSQL constraint and data errors (public) — synthetic codes
+  // mapped from SQLSTATE by parse().
   // ===========================================================================
   UNIQUE_VIOLATION: defineError<{ constraint?: string; table?: string }>({
     code: 'UNIQUE_VIOLATION',
@@ -761,6 +761,24 @@ export const registry = {
     class: 'public',
     http: 409,
     message: 'A value conflicts with an existing record.'
+  }),
+  STRING_DATA_RIGHT_TRUNCATION: defineError({
+    code: 'STRING_DATA_RIGHT_TRUNCATION',
+    class: 'public',
+    http: 400,
+    message: 'A value is too long.'
+  }),
+  NUMERIC_VALUE_OUT_OF_RANGE: defineError({
+    code: 'NUMERIC_VALUE_OUT_OF_RANGE',
+    class: 'public',
+    http: 400,
+    message: 'A number is out of range.'
+  }),
+  STRING_DATA_LENGTH_MISMATCH: defineError({
+    code: 'STRING_DATA_LENGTH_MISMATCH',
+    class: 'public',
+    http: 400,
+    message: 'A value does not have the required length.'
   }),
 
   // ===========================================================================

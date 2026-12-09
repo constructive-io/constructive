@@ -209,7 +209,11 @@ describe('formatError', () => {
     ['23502', 'NOT_NULL_VIOLATION', 'A required value is missing.'],
     ['23514', 'CHECK_VIOLATION', 'A value did not satisfy a constraint.'],
     ['23P01', 'EXCLUSION_VIOLATION', 'A value conflicts with an existing record.'],
-  ])('normalizes native constraint SQLSTATE %s without exposing error details', (sqlState, code, message) => {
+    ['23001', 'FOREIGN_KEY_VIOLATION', 'A related record is required or still referenced.'],
+    ['22001', 'STRING_DATA_RIGHT_TRUNCATION', 'A value is too long.'],
+    ['22003', 'NUMERIC_VALUE_OUT_OF_RANGE', 'A number is out of range.'],
+    ['22026', 'STRING_DATA_LENGTH_MISMATCH', 'A value does not have the required length.'],
+  ])('normalizes native SQLSTATE %s without exposing error details', (sqlState, code, message) => {
     const pgError = Object.assign(new Error('constraint private_constraint on app_private.internal_table failed'), {
       code: sqlState,
       schema: 'app_private',
