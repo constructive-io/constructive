@@ -284,7 +284,7 @@ export const ORGANIZATION_TEXT =
   'An organization is a user of type 2 (a person is type 1), and the account that makes one becomes its owner. ' +
   'These operations, in order, make one, find its id, invite a member and see the members, once each <...> in them is filled in.';
 
-const ORGANIZATIONS_OF_ACCOUNT = 'query OrganizationsOfAccount { users(where: { type: { equalTo: 2 } }) { nodes { id displayName } } }';
+export const ORGANIZATIONS_OF_ACCOUNT = 'query OrganizationsOfAccount { users(where: { type: { equalTo: 2 } }) { nodes { id displayName } } }';
 
 /** The operations of an organization in the order that works. The drift guard checks each document against the schema of its plane. */
 const ORGANIZATION_PATH: Array<{ plane: Plane; document: string; why: (calls: string) => string }> = [

@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
 import { changeExamples, CLI_NAME, failureNext, openSession, type StoredCredentialUse } from '../../session';
+import { ORGANIZATIONS_OF_ACCOUNT } from './schema';
 import {
   documentError,
   FIX_DOCUMENT,
@@ -333,15 +334,35 @@ function documentRefusal(details: unknown, input: DocumentInput, ctx: CommandCon
 }
 
 /**
+ * The hint and step for an answer whose public code is all the backend says. getOrganizationId answers
+ * ENTITY_TYPE_NOT_FOUND to a call without the entity it is about, which agents make for the organization of the account.
+ */
+function codeRefusal(details: unknown, ctx: CommandContext): { next: NextStep[]; hint: string } | undefined {
+  const errors = (details as { errors?: Array<Pick<GraphQLError, 'extensions' | 'path'>> } | undefined)?.errors ?? [];
+  const field = errors.find((error) => error.extensions?.code === 'ENTITY_TYPE_NOT_FOUND')?.path?.[0];
+  if (typeof field !== 'string') return undefined;
+  return {
+    hint:
+      `${field} gives the organization that owns an entity, from the id of that entity and the scope of its kind of membership, so it does not find the organization of the account. ` +
+      'An organization is a user of type 2, and its id is the one answered when it was made; the step lists the organizations this account sees, with their ids.',
+    next: [ctx.next(['api', 'query', ORGANIZATIONS_OF_ACCOUNT, '--plane', 'auth'], 'List the organizations this account sees, with their ids')]
+  };
+}
+
+/**
  * Sends the document. When the default plane refuses a root field of it that its root type does not have and the app
  * of this directory has, the error says so, and its step sends the document there; for a change, as a new plan, since
- * it goes to another API. Any other document the backend refuses gets the steps of `documentRefusal`.
+ * it goes to another API. Any other document the backend refuses as GraphQL gets the steps of `documentRefusal`, and
+ * one it refuses by a code that says too little those of `codeRefusal`.
  */
 async function sendDocument(input: DocumentInput, { target, operation, read, failureNext }: Requested, action: string, ctx: CommandContext): Promise<unknown> {
   try {
     return await send(target, { ...read.body, verbatim: true }, action, failureNext);
   } catch (error) {
-    if (!isCliError(error) || error.code !== 'invalid-input') throw error;
+    if (!isCliError(error)) throw error;
+    const coded = error.code === 'failed' ? codeRefusal(error.details, ctx) : undefined;
+    if (coded) throw new CliError<CliCode>({ code: 'failed', message: error.message, hint: coded.hint, exitCode: error.exitCode, details: error.details, next: coded.next });
+    if (error.code !== 'invalid-input') throw error;
     const refused = input.plane === undefined ? refusedRootFields(error.details, operation) : [];
     const fields = refused.length ? (await appRootFields(operation, ctx)).filter((name) => refused.includes(name)) : [];
     if (fields.length) {

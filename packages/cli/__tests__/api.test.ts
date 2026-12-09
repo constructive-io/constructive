@@ -553,6 +553,17 @@ describe('api errors', () => {
     expect(json.meta.next).toEqual([expect.objectContaining({ command: 'constructive api describe databases --plane modules' })]);
   });
 
+  it('says what getOrganizationId takes when the backend answers ENTITY_TYPE_NOT_FOUND, and lists the organizations of the account', async () => {
+    reply = () => ({
+      body: { data: { getOrganizationId: null }, errors: [{ message: 'ENTITY_TYPE_NOT_FOUND', path: ['getOrganizationId'], extensions: { code: 'ENTITY_TYPE_NOT_FOUND', class: 'public' } }] }
+    });
+    const { code, json } = await run(['api', 'query', '{ getOrganizationId }']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'failed', hint: expect.stringMatching(/^getOrganizationId gives the organization that owns an entity, .* does not find the organization of the account\./) });
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3).concat(step.argv.slice(4)))).toEqual([['api', 'query', '--plane', 'auth']]);
+    expect(json.meta.next[0].argv[3]).toMatch(/^query OrganizationsOfAccount \{ users\(where: \{ type: \{ equalTo: 2 \} \}\)/);
+  });
+
   it('points a signed-out answer to the sign-in', async () => {
     reply = () => ({ body: { errors: [{ message: 'Not signed in.', extensions: { code: 'UNAUTHENTICATED', class: 'public' } }] } });
     const { code, json } = await run(['api', 'search', 'database']);
