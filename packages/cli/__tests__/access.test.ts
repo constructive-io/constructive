@@ -177,6 +177,15 @@ describe('the next steps of access explain', () => {
     });
   });
 
+  it('gives a table that a node of another table made only the explain of that table, whose rules it copies, and no change of its own rules', async () => {
+    const { ctx: real } = await commandContext([], { env, cwd: stash });
+    const history = { ...table([finding('anyone-can-change')]), name: 'notes_history', derivedFrom: { table: 'notes', kind: 'history', node: 'DataHistory' } };
+    const steps = explainNext({ tables: [history] }, real);
+
+    expect(steps.map((step) => step.argv.slice(1))).toEqual([['access', 'explain', 'notes']]);
+    expect((await run(['access', 'explain', '--help'])).code).toBe(0);
+  });
+
   it('gives no step for a table with no finding, nor for a finding no command fixes', () => {
     expect(explainNext({ tables: [table([]), table([finding('policies-without-row-security')])] }, ctx)).toEqual([]);
   });

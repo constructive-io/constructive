@@ -114,9 +114,15 @@ const FINDING_FIXES: Record<string, FindingFix> = {
 export const findingWarnings = (findings: readonly TableFinding[]): string[] =>
   findings.map((finding) => `${finding.table}: ${findingLine(finding)}`);
 
-/** The commands that fix the findings of the tables, each command once. */
+/**
+ * The commands that fix the findings of the tables, each command once. A table a node of another table made gets the
+ * explain of that table, whose rules it copies, since its own rules do not change.
+ */
 export function explainNext(details: { tables: ExplainedTable[] }, ctx: CommandContext): NextStep[] {
-  const steps = details.tables.flatMap((table) => table.findings.flatMap((finding) => FINDING_FIXES[finding.id]?.(table, ctx, finding) ?? []));
+  const steps = details.tables.flatMap((table) =>
+    table.derivedFrom
+      ? [ctx.nextFor('access explain', { table_name: table.derivedFrom.table }, `See the rules of ${table.derivedFrom.table}, which ${table.name} copies; change them there`)]
+      : table.findings.flatMap((finding) => FINDING_FIXES[finding.id]?.(table, ctx, finding) ?? []));
   return steps.filter((step, index) => steps.findIndex((other) => other.command === step.command) === index);
 }
 
