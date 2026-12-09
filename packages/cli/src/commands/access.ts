@@ -199,13 +199,18 @@ const CONDITION_FORMS = [
   'A list of conditions must all hold; {"AND": [...]}, {"OR": [...]} and {"NOT": {...}} combine them.'
 ];
 
-/** With no type, a table of every rule type with its risks under its row; with one, its words, its parameters, and the columns it needs. */
+// The backend keeps one rule of a type with the same data whatever its role, so the rule for the signed-in must differ.
+const SIGNED_IN_OR_NOT =
+  'Signed in or not: give one rule with "policy_role": "anonymous", and for the signed-in the same check inside an AuthzComposite, ' +
+  'such as {"$type": "AuthzComposite", "privileges": ["select"], "data": {"AuthzAllowAll": {}}}; a table keeps only one rule of a type with the same data.';
+
+/** With no type, a table of every rule type with its risks under its row, then how to let people in signed in or not; with one, its words, its parameters, and the columns it needs. */
 export function typesText(details: PolicyTypeDetails): string {
   if (!details.type) {
     const types = details.types ?? [];
     const rows = types.map((type) => [type.name, type.ontoExistingTable ?? 'not known', type.summary ?? '']);
     const [header, ...lines] = columns([['TYPE', 'ONTO AN EXISTING TABLE', 'WHO IT LETS IN'], ...rows]);
-    return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)])].join('\n');
+    return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)]), SIGNED_IN_OR_NOT].join('\n');
   }
   const { type } = details;
   const properties = ((type.parameterSchema ?? {}) as NodeSchema).properties ?? {};

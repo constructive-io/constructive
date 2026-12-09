@@ -52,6 +52,14 @@ describe('access types', () => {
     expect(lines).toContainEqual(expect.stringMatching(/^AuthzDatabaseClaim +no, add the columns it reads first +\S/));
   });
 
+  it('ends the list with how to let people in whether they are signed in or not', async () => {
+    const lines = (await run(['access', 'types', '--format', 'text'])).out.trimEnd().split('\n');
+    expect(lines.at(-1)).toBe(
+      'Signed in or not: give one rule with "policy_role": "anonymous", and for the signed-in the same check inside an AuthzComposite, ' +
+        'such as {"$type": "AuthzComposite", "privileges": ["select"], "data": {"AuthzAllowAll": {}}}; a table keeps only one rule of a type with the same data.'
+    );
+  });
+
   it('gives the risks of each rule type in the list, in its JSON and under its row of the text', async () => {
     const node = authz.find((entry) => entry.name === 'AuthzAppMemberOwner');
     const { json } = await run(['access', 'types']);

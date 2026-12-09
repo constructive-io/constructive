@@ -19,6 +19,7 @@ import {
   type ResolvedPolicy,
   resolveEntityTypes,
   type RuleProblem,
+  ruleRoleGrants,
   TABLE_NEEDS,
   type TableAccessInput,
   type TableKind,
@@ -145,7 +146,7 @@ function explained(table: TableRecord, related?: RelatedColumns): ExplainedTable
   const input = { ...accessInputOf(table), ...(related ? { related } : {}) };
   return {
     name: table.name,
-    rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related).words, risks: ruleRisks(policy) })),
+    rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related, input.grants).words, risks: ruleRisks(policy) })),
     grants: grantWords(input.grants),
     rowSecurity: input.rls_enabled !== false,
     findings: accessFindings(input),
@@ -570,7 +571,7 @@ export function rulesToSend(
     if (same && same.rule.privileges && privileges) {
       same.rule = { ...same.rule, privileges: PRIVILEGE_ORDER.filter((privilege) => same.rule.privileges.includes(privilege) || privileges.includes(privilege)) };
     } else {
-      merged.push({ rule: { ...rule, ...(privileges ? { privileges } : {}) }, index });
+      merged.push({ rule: { ...rule, policy_role: role, ...(privileges ? { privileges } : {}) }, index });
     }
   }
   const kept = table?.policyRules ?? [];
@@ -747,13 +748,14 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const { policies, scopes, related } = prepared.value;
   const nodes = neededNodes(policies, table);
   if (nodes.kind === 'failed') return nodes;
-  const provision: Provision = { nodes: nodes.value, policies, owns: ['policies'] };
+  const grants = ruleRoleGrants(params.policies);
+  const provision: Provision = { nodes: nodes.value, policies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
   const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data as Record<string, unknown> }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
   if (columns.kind === 'failed') return columns;
   const after: PlannedAccess = {
-    policies: plannedPolicies([], policies, undefined, scopes),
-    grants: table.grants,
+    policies: plannedPolicies([], policies, provision.grants as TableAccessInput['grants'], scopes),
+    grants: [...table.grants, ...grants],
     rls_enabled: true,
     fields: [...table.fields.map(tableField), ...columns.value.fields],
     ...(related ? { related } : {}),
@@ -765,7 +767,7 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
       table,
       provision,
       after,
-      notes: [...readOnlyNotes(policies, undefined), ...columns.value.notes],
+      notes: [...readOnlyNotes(policies, provision.grants as TableAccessInput['grants']), ...columns.value.notes],
       columns: columns.value,
       meaning: changeMeaning(table.name, columns.value, rules),
     },

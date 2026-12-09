@@ -158,7 +158,8 @@ export function columnGaps(given: TableField[], policies: Array<Pick<TablePolicy
 
 // ─── Grants ──────────────────────────────────────────────────────
 
-function granted(input: TableAccessInput, role: string, privilege: TablePrivilege): boolean {
+/** Whether the grants give `role` the privilege; with no grants known, they may. A grant to public is a grant to every role. */
+export function granted(input: Pick<TableAccessInput, 'grants'>, role: string, privilege: TablePrivilege): boolean {
   if (!input.grants) return true;
   return input.grants
     .filter((grant) => grant.roles.includes(role) || grant.roles.includes(PUBLIC))

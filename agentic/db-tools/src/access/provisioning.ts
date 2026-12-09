@@ -3,6 +3,7 @@
 
 import { allNodeTypes, type FieldDefault, type NodeTypeDefinition } from 'node-type-registry';
 
+import type { TableAccessInput } from './findings';
 import { CHART_COLUMN_NAMES, effectivePolicy, isObject, type TablePolicy } from './policies';
 
 /**
@@ -461,4 +462,25 @@ export function dataNodesForPolicies(
     return !names.some((other, j) => j !== i && mine.every((name) => other.includes(name)) && (other.length > mine.length || j < i));
   });
   return { nodes: kept, problems };
+}
+
+const RULE_PRIVILEGES = ['select', 'insert', 'update', 'delete'];
+
+/**
+ * The grants the roles of `rules` need beside the grants to the signed-in that a change sends: each other role a rule
+ * names gets the privileges of its rules, on every column, and no more. A rule lets a role in only where the table
+ * grants that role the operation.
+ */
+export function ruleRoleGrants(rules: ReadonlyArray<{ policy_role?: string; privileges?: readonly string[] }>): NonNullable<TableAccessInput['grants']> {
+  const byRole = new Map<string, Set<string>>();
+  for (const rule of rules) {
+    const role = rule.policy_role ?? 'authenticated';
+    if (role === 'authenticated') continue;
+    const privileges = byRole.get(role) ?? new Set<string>();
+    for (const privilege of rule.privileges ?? []) privileges.add(privilege.toLowerCase());
+    byRole.set(role, privileges);
+  }
+  return [...byRole].flatMap(([role, privileges]) =>
+    privileges.size ? [{ roles: [role], privileges: RULE_PRIVILEGES.filter((privilege) => privileges.has(privilege)).map((privilege) => [privilege, '*']) }] : []
+  );
 }

@@ -15,6 +15,7 @@ import {
   defaultFills,
   explainPolicy,
   fieldsAddedByNodes,
+  granted,
   type TableAccessInput,
   type TableField,
   type TablePolicy,
@@ -388,15 +389,28 @@ export function asWritten(policy: TablePolicy): WrittenRule {
   };
 }
 
-/** One rule as a plan names it, under the keys a caller writes: its own sentence, and for an update rule with its own check of the changed row, that one too. */
-export function planRule(policy: TablePolicy, related?: TableAccessInput['related']): PlanRule {
+// What a rule that reaches people who are not signed in (for anonymous, or for public, which holds anonymous) lets them
+// do: the privileges of the rule the grants give them.
+function notSignedInWords(policy: TablePolicy, grants: TableAccessInput['grants']): string {
+  if ((policy.role !== 'anonymous' && policy.role !== 'public') || policy.permissive === false) return '';
+  const given = policy.privileges.map((privilege) => privilege.toLowerCase() as TablePrivilege).filter((privilege) => granted({ grants }, 'anonymous', privilege));
+  return given.length
+    ? ` People who are not signed in get ${listed(given)} on the rows this rule lets in.`
+    : ' People who are not signed in pass this rule, but the table grants them none of its operations, so it lets them do nothing.';
+}
+
+/**
+ * One rule as a plan names it, under the keys a caller writes: its own sentence, for an update rule with its own check
+ * of the changed row that one too, and for a rule for people who are not signed in, what the grants let them do.
+ */
+export function planRule(policy: TablePolicy, related?: TableAccessInput['related'], grants?: TableAccessInput['grants']): PlanRule {
   const check = policy.with_check ? ` A changed row must pass instead: ${ruleWords(policy.with_check.type, policy.with_check.data ?? {}, related)}` : '';
   const rule: PlanRule = {
     $type: policy.type,
     privileges: policy.privileges,
     permissive: policy.permissive !== false,
     policy_role: policy.role || 'authenticated',
-    words: `${ruleWords(policy.type, policy.data, related)}${check}`,
+    words: `${ruleWords(policy.type, policy.data, related)}${check}${notSignedInWords(policy, grants)}`,
   };
   return Object.defineProperty(rule, 'comparisonKey', { value: part(policy).key });
 }
@@ -422,7 +436,7 @@ export function grantWords(grants: TableAccessInput['grants']): string[] {
 
 /** A table's access at one moment, as a plan names it. */
 export const accessState = (input: TableAccessInput): PlanAccessState => ({
-  rules: input.policies.map((policy) => planRule(policy, input.related)),
+  rules: input.policies.map((policy) => planRule(policy, input.related, input.grants)),
   grants: grantWords(input.grants),
   rowSecurity: input.rls_enabled !== false,
 });

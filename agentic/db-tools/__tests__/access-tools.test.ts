@@ -427,7 +427,7 @@ describe('set_access', () => {
         tableId: 't1',
         owns: ['policies'],
         nodes: [{ $type: 'DataEntityMembership', data: { entity_field_name: 'entity_id' } }],
-        policies: TEAM,
+        policies: TEAM.map((rule) => ({ ...rule, policy_role: 'authenticated' })),
       }),
     ]);
   });
@@ -1004,6 +1004,49 @@ describe('the findings a change adds, in its result', () => {
     expect(result.failure).toBeUndefined();
     expect(access[0].findingsAdded.map((finding) => finding.id)).toContain('new-app-members-refused');
     expect(result.details.findings).toEqual(access[0].findingsAdded.map((finding) => ({ table: 'notes', ...finding })));
+  });
+});
+
+describe('a rule for people who are not signed in', () => {
+  const READ_ANON = { $type: 'AuthzAllowAll', privileges: ['select'], policy_role: 'anonymous' };
+  const ANON_READS = { roles: ['anonymous'], privileges: [['select', '*']] };
+  const grantsSent = () => (provisions()[0].variables.input as { secureTableProvision: { grants?: unknown[] } }).secureTableProvision.grants;
+
+  it('add_policies grants anonymous the privileges of the rule, and no more', async () => {
+    const result = await run('add_policies', { table_name: 'posts', policies: [READ_ANON] });
+
+    expect(result.failure).toBeUndefined();
+    expect(grantsSent()).toEqual([expect.objectContaining({ roles: ['authenticated'] }), ANON_READS]);
+  });
+
+  it('set_access grants anonymous the privileges of the rule, and keeps the other grants', async () => {
+    const result = await run('set_access', { table_name: 'posts', policies: [READ_ANON, ...PRIVATE] });
+
+    expect(result.failure).toBeUndefined();
+    expect(grantsSent()).toEqual([ANON_READS]);
+  });
+
+  it('provision_blueprint grants anonymous the privileges of the rule beside the grants to the signed-in', async () => {
+    const result = await run('provision_blueprint', { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', policies: [READ_ANON, ...PRIVATE] }] } });
+
+    expect(result.failure).toBeUndefined();
+    const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+    expect((created.variables.input as { blueprint: { definition: { tables: Array<{ grants: unknown[] }> } } }).blueprint.definition.tables[0].grants).toEqual([
+      expect.objectContaining({ roles: ['authenticated'] }),
+      ANON_READS,
+    ]);
+  });
+
+  it('says in the words of the rule that people who are not signed in get its privileges', async () => {
+    const planned = await planOf('add_policies', { table_name: 'posts', policies: [READ_ANON] });
+
+    expect(planned.after.rules.find((rule) => rule.$type === 'AuthzAllowAll').words).toMatch(/ People who are not signed in get select on the rows this rule lets in\.$/);
+  });
+
+  it('says the same of a rule for public, whose grant reaches people who are not signed in too', async () => {
+    const planned = await planOf('add_policies', { table_name: 'posts', policies: [{ ...READ_ANON, policy_role: 'public' }] });
+
+    expect(planned.after.rules.find((rule) => rule.$type === 'AuthzAllowAll').words).toMatch(/ People who are not signed in get select on the rows this rule lets in\.$/);
   });
 });
 
