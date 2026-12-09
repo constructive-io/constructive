@@ -89,6 +89,39 @@ function isNonEmptyVector(value: unknown): boolean {
   return Array.isArray(value) && value.length > 0;
 }
 
+/** What one embed gave: a vector, no vector, or the error the call threw. */
+interface EmbedAttempt {
+  embedded: Embedded | null;
+  error?: unknown;
+}
+
+/** Hands a thrown embed back to the rule, which alone knows whether it has a fallback. */
+async function attemptEmbed(
+  embed: VectorEmbedder,
+  text: string,
+  model?: string,
+  intent?: EmbeddingIntent
+): Promise<EmbedAttempt> {
+  try {
+    return { embedded: await embedWith(embed, text, model, intent) };
+  } catch (error) {
+    return { embedded: null, error };
+  }
+}
+
+/** `fetch` gives only "fetch failed"; the network reason is on `cause`. */
+function describeFailure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause as { message?: string; code?: string } | undefined;
+  const detail = cause?.message || cause?.code;
+  return detail ? `${error.message} (${detail})` : error.message;
+}
+
+/** One bounded line: a gateway's error body can be long and span lines. */
+function warnEmbedFailed(model: string | undefined, reason: string): void {
+  console.warn(`[graphile-llm] embed failed: model=${model ?? 'default'}: ${reason.replace(/\s+/g, ' ').slice(0, 300)}`);
+}
+
 /**
  * Binds the embedder to one request: the identity its claims carry and the
  * per-database model overrides, resolved on first use.
@@ -106,7 +139,14 @@ function forRequest(embedder: VectorEmbedder | null, graphqlContext: unknown): V
         scope ??= resolveRequestScope(graphqlContext);
         const resolved = await scope;
         const startTime = Date.now();
-        const embedded = await llmConfigStore.run(resolved, () => embedWith(embedder, text, model, intent));
+        // Logged here, once per provider call (rules may share one through the
+        // memo), because the server's error log drops an error's `cause`.
+        const embedded = await llmConfigStore
+          .run(resolved, () => embedWith(embedder, text, model, intent))
+          .catch((error: unknown) => {
+            warnEmbedFailed(model, describeFailure(error));
+            throw error;
+          });
         if (embedded) {
           console.log(
             `[graphile-llm] embed: model=${embedded.model ?? 'default'}, dims=${embedded.vector.length}, latency=${Date.now() - startTime}ms`
@@ -214,7 +254,16 @@ export function createEmbedIndex(graphql: any) {
         );
       }
       // The filter field this input sits under searches one column.
-      const embedded = await embedWith(embed, text, columns?.[0]?.model, 'query');
+      const { embedded, error } = await attemptEmbed(embed, text, columns?.[0]?.model, 'query');
+      if (error !== undefined) {
+        // Nothing stands in for this filter, so dropping it would return rows it
+        // does not match: a provider error fails the search under either policy.
+        throw new Error(
+          `${typeName}: could not embed \`${fieldName}\`, because the call to the embedding provider failed. ` +
+          `Send \`${rule.into}\` instead, or retry once the embedding provider answers; the server log has the reason it failed.`,
+          { cause: error }
+        );
+      }
       if (embedded) {
         next[rule.into] = embedded.vector;
         // The label is the model that made this vector, whatever the client sent.
@@ -230,23 +279,32 @@ export function createEmbedIndex(graphql: any) {
     }
 
     case 'unified': {
-      if (typeof text !== 'string' || text.trim().length === 0 || !embed) return;
+      // An empty list is graphile-search saying the table has no vector column.
+      if (typeof text !== 'string' || text.trim().length === 0 || !embed || columns?.length === 0) return;
       // One vector per model the table's vector columns use; `__vector` stays
       // the request model's, for a column nothing is known about.
       const models = [...new Set<string | undefined>(columns?.length ? columns.map((c) => c.model) : [undefined])];
-      const byModel = new Map<string | undefined, Embedded | null>(
-        await Promise.all(models.map(async (m) => [m, await embedWith(embed, text, m, 'query')] as const))
+      const byModel = new Map<string | undefined, EmbedAttempt>(
+        await Promise.all(models.map(async (m) => [m, await attemptEmbed(embed, text, m, 'query')] as const))
       );
-      if (rule.onQuotaExceeded === 'throw' && models.some((m) => !byModel.get(m))) {
+      const failed = models.filter((m) => !byModel.get(m).embedded);
+      if (rule.onQuotaExceeded === 'throw' && failed.length > 0) {
+        const error = failed.map((m) => byModel.get(m).error).find((e) => e !== undefined);
         throw new Error(
           `${fieldName}: embedding failed (provider unavailable). ` +
-          'onQuotaExceeded is set to \'throw\'; set it to \'degrade\' for text-only fallback.'
+          'onQuotaExceeded is set to \'throw\'; set it to \'degrade\' for text-only fallback.',
+          error === undefined ? undefined : { cause: error }
         );
       }
-      const base = byModel.get(undefined);
+      // The text adapters still search, so a failed embed only leaves out its
+      // vector. A thrown one is already logged where the call was made.
+      for (const m of failed) {
+        if (byModel.get(m).error === undefined) warnEmbedFailed(m, 'the provider returned no vector');
+      }
+      const base = byModel.get(undefined)?.embedded;
       const perColumn: Record<string, Embedded> = {};
       for (const column of columns ?? []) {
-        const embedded = byModel.get(column.model);
+        const embedded = byModel.get(column.model)?.embedded;
         if (embedded) perColumn[column.attributeName] = embedded;
       }
       if (base || Object.keys(perColumn).length > 0) {
@@ -291,7 +349,14 @@ export function createEmbedIndex(graphql: any) {
           'Set defaultEmbedder in GraphileLlmPreset options or EMBEDDER_PROVIDER env var.'
         );
       }
-      const embedded = await embedWith(embed, text, rule.model, 'document');
+      const { embedded, error } = await attemptEmbed(embed, text, rule.model, 'document');
+      if (error !== undefined) {
+        throw new Error(
+          `EMBED_FAILED: Cannot embed ${fieldName}, because the call to the embedding provider failed, so nothing was written. ` +
+          `Send \`${rule.into}\` instead, or retry once the embedding provider answers; the server log has the reason it failed.`,
+          { cause: error }
+        );
+      }
       if (!embedded) {
         throw new Error(
           `EMBED_FAILED: Cannot embed ${fieldName} — the embedding provider returned no vector.`
