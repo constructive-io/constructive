@@ -57,6 +57,7 @@ export {
   AccessPolicyZod,
   AuthzTypeZod,
   type Blueprint,
+  blueprintDefinitionShape,
   blueprintProblems,
   BlueprintZod,
   type FieldBlueprint,

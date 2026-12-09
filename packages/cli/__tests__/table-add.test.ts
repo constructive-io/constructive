@@ -151,6 +151,21 @@ describe('table add on the command line', () => {
     expect(lines).toContainEqual(expect.stringMatching(/^ {4}column +column +Single column to compare against value/));
   });
 
+  it('gives every key of a blueprint in blueprint apply --schema, a field\'s min, max, regexp and index among them, with an example the blueprint checks take', async () => {
+    const definition = (await run(['blueprint', 'apply', '--schema'])).json.input.properties.definition;
+
+    expect(Object.keys(definition.properties)).toEqual(expect.arrayContaining(['tables', 'relations', 'indexes', 'unique_constraints', 'check_constraints', 'full_text_searches']));
+    const table = definition.properties.tables.items;
+    expect(Object.keys(table.properties)).toEqual(expect.arrayContaining(['table_name', 'fields', 'nodes', 'policies', 'check_constraints']));
+    expect(Object.keys(table.properties.fields.items.properties)).toEqual(expect.arrayContaining(['name', 'type', 'is_required', 'default', 'min', 'max', 'regexp', 'index']));
+    expect(JSON.stringify(table.properties.nodes)).toContain('constructive table nodes <type>');
+    expect(JSON.stringify(table.properties.policies)).toContain('constructive access types <type>');
+    expect(JSON.stringify(definition)).not.toContain('$ref');
+    const [example] = definition.examples;
+    expect(example.tables.flatMap((each: { fields: object[] }) => each.fields)).toContainEqual(expect.objectContaining({ min: expect.any(Number), max: expect.any(Number) }));
+    expect(blueprintProblems(expandBlueprintDefaults(example))).toEqual([]);
+  });
+
   it('takes the table of schema show as its argument', async () => {
     expect((await run(['schema', 'show', 'tasks'])).code).not.toBe(2);
   });

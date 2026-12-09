@@ -32,6 +32,9 @@ export type SchemaField = {
   type: string;
   isRequired: boolean;
   defaultValue: string | null;
+  min?: number;
+  max?: number;
+  regexp?: string;
 };
 
 /** One access rule of a table: the policy rows that differ only by privilege, as one. */
@@ -164,7 +167,7 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     const where = { tableId: { in: tableIds } };
     const [fieldsResult, policiesResult, grantsResult] = await Promise.all([
       api.field
-        .findMany({ select: { id: true, name: true, type: true, isRequired: true, defaultValue: true, tableId: true }, where })
+        .findMany({ select: { id: true, name: true, type: true, isRequired: true, defaultValue: true, min: true, max: true, regexp: true, tableId: true }, where })
         .execute(),
       api.policy
         .findMany({
@@ -194,6 +197,9 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
           type: fieldTypeToTypeName(field.type),
           isRequired: Boolean(field.isRequired),
           defaultValue: toDefaultValueString(field.defaultValue),
+          ...(field.min == null ? {} : { min: field.min }),
+          ...(field.max == null ? {} : { max: field.max }),
+          ...(field.regexp == null ? {} : { regexp: field.regexp }),
         })),
         policyRules: policyRules(policies.get(table.id) ?? []),
         policyNames: (policies.get(table.id) ?? []).flatMap((row) => (row.name ? [row.name] : [])),

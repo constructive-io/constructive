@@ -14,7 +14,7 @@ const POLICY_TYPES = policyNodeTypes.map((node) => node.name);
 /** The policy types a rule takes: the registry's Authz nodes that are policies. */
 export const AuthzTypeZod = z
   .enum(POLICY_TYPES as [string, ...string[]])
-  .describe('A policy type: an Authz node of the registry (node-type-registry); its data takes the parameters of that node');
+  .describe('A policy type: an Authz node; its data takes the parameters of that node');
 
 /** What a rule object says about a key of another rule shape, or one the tools do not support. */
 export const RULE_KEY_HINTS: Record<string, string> = {
@@ -100,7 +100,7 @@ const DefinitionZod = z
       .array(z.looseObject({ table_name: identifierParam().optional(), fields: z.array(z.looseObject({ name: identifierParam() })).optional() }))
       .describe(
         'The tables to create. A table takes table_name, and optionally schema_name, fields, nodes, policies, grants, use_rls, indexes, ' +
-          'unique_constraints, check_constraints and full_text_searches. A field is {name, type, is_required, default}: its type a name ' +
+          'unique_constraints, check_constraints and full_text_searches. A field is {name, type, is_required, default, min, max, regexp}: its type a name ' +
           '("text", "text[]") or a type object, its default SQL text ("now()"), a number, true or false, or a default object. A rule is ' +
           '{$type, privileges, permissive, policy_role, data}. Every table gets id, created_at and updated_at, and the columns its rules need.',
       ),
@@ -109,8 +109,7 @@ const DefinitionZod = z
     'The blueprint: tables, and optionally relations ({$type: "RelationBelongsTo", source_table, target_table, field_name, ' +
       'delete_action ("c" deletes the rows that point at a deleted row, "r" refuses the delete, "n" empties the field; required), is_required; ' +
       'source_schema and target_schema name the schema of each end}), indexes, unique_constraints, check_constraints, full_text_searches, ' +
-      'entity_types and the other keys of a blueprint. The whole blueprint is checked against the blueprint JSON Schema of node-type-registry ' +
-      'before anything changes.',
+      'entity_types and the other keys of a blueprint. The whole blueprint is checked before anything changes.',
   );
 
 export const BlueprintZod = strictObject('the input', {
@@ -139,9 +138,15 @@ export type Blueprint = {
 
 const at = (instancePath: string): string => ['definition', ...instancePath.split('/').slice(1)].join('.');
 
+type JsonSchema = { [key: string]: unknown };
+
+const DEFS = (blueprintDefinitionJsonSchema as { $defs: Record<string, JsonSchema> }).$defs;
+
+const propertiesOf = (schema: JsonSchema): Record<string, JsonSchema> => schema.properties as Record<string, JsonSchema>;
+
 // The top-level keys of a blueprint, which are the ones the blueprint build reads. The schema takes any other key,
 // and the build makes nothing for it.
-const DEFINITION_KEYS = Object.keys((blueprintDefinitionJsonSchema as { $defs: Record<string, { properties: object }> }).$defs.BlueprintDefinition.properties);
+const DEFINITION_KEYS = Object.keys(propertiesOf(DEFS.BlueprintDefinition));
 
 // A sentence for each top-level key of the blueprint that the blueprint build does not read.
 const unreadKeys = (definition: unknown): string[] =>
@@ -180,4 +185,59 @@ export function blueprintProblems(definition: unknown): string[] {
     }
   });
   return [...unread, ...new Set(sentences)];
+}
+
+// The keys of a definition that make tables and what links them; the others configure modules of the backend.
+const TABLE_KEYS = new Set(['tables', 'relations', 'indexes', 'full_text_searches', 'unique_constraints', 'check_constraints']);
+
+/** A schema of the registry with each $ref written out in its place, from `shapes` when it has the name. */
+function inlined(schema: unknown, shapes: Record<string, JsonSchema>, open: readonly string[] = []): unknown {
+  if (Array.isArray(schema)) return schema.map((item) => inlined(item, shapes, open));
+  if (typeof schema !== 'object' || schema === null) return schema;
+  const { $ref, ...rest } = schema as JsonSchema;
+  if (typeof $ref !== 'string') return Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, inlined(value, shapes, open)]));
+  const name = $ref.replace('#/$defs/', '');
+  if (open.includes(name)) throw new Error(`The blueprint JSON Schema holds ${name} inside itself, so it cannot be written out in place: give ${name} a shape of its own in blueprintDefinitionShape.`);
+  return inlined({ ...(shapes[name] ?? DEFS[name]), ...rest }, shapes, [...open, name]);
+}
+
+const limitWords = (value: string, length: string) =>
+  `The ${value} value of an integer, smallint, bigint, float or real field, or the ${length} length of a text or citext field, included. Other types get no check.`;
+
+/**
+ * The JSON Schema of a blueprint definition as a caller writes one, by the registry's blueprint JSON Schema, with each
+ * $ref written out: every key of its tables, fields, relations, indexes and constraints. The data of a node or a rule
+ * depends on its type, so `words` say where a caller finds it; the keys that configure modules keep only their
+ * description.
+ */
+export function blueprintDefinitionShape(words: { node: string; rule: string }): JsonSchema {
+  const field = propertiesOf(DEFS.BlueprintField);
+  // The tools refuse a rule's own check of the changed row (RULE_KEY_HINTS.with_check).
+  const rule = Object.fromEntries(Object.entries(propertiesOf(DEFS.BlueprintPolicy)).filter(([key]) => key !== 'with_check'));
+  const shapes: Record<string, JsonSchema> = {
+    BlueprintNode: {
+      anyOf: [{ type: 'string' }, { type: 'object', properties: { $type: { type: 'string' }, data: { type: 'object' } }, required: ['$type'], additionalProperties: false }],
+      description: words.node,
+    },
+    BlueprintPolicy: { type: 'object', properties: rule, required: DEFS.BlueprintPolicy.required, additionalProperties: false, description: words.rule },
+    BlueprintField: {
+      ...DEFS.BlueprintField,
+      properties: {
+        ...field,
+        type: { anyOf: [{ type: 'string' }, { $ref: '#/$defs/FieldType' }], description: 'A type name, such as "text", "integer", "timestamptz" or "text[]", or a type object.' },
+        default: { anyOf: [{ type: ['string', 'number', 'boolean'] }, { type: 'object', description: DEFS.FieldDefault.description }], description: 'SQL text, such as "now()", a number, true or false, or a default object.' },
+        min: { ...field.min, description: limitWords('lowest', 'shortest') },
+        max: { ...field.max, description: limitWords('highest', 'longest') },
+        regexp: { ...field.regexp, description: 'A regular expression each value of a text or citext field matches. Other types get no check.' },
+        processing: { description: field.processing.description },
+      },
+    },
+  };
+  return {
+    type: 'object',
+    properties: Object.fromEntries(
+      Object.entries(propertiesOf(DEFS.BlueprintDefinition)).map(([key, value]) => [key, TABLE_KEYS.has(key) ? inlined(value, shapes) : { type: value.type, description: value.description }]),
+    ),
+    required: DEFS.BlueprintDefinition.required,
+  };
 }

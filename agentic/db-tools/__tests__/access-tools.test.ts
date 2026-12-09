@@ -250,6 +250,21 @@ describe('describe_schema', () => {
     expect((one.content[0] as { text: string }).text).toBe((all.content[0] as { text: string }).text.split('\n\n')[0]);
   });
 
+  it('shows the min, max and regexp of a field after its type and default', async () => {
+    stored.fields = [TITLE, { ...TITLE, id: 'f2', name: 'rating', type: { name: 'integer' }, min: 1, max: 5 } as Field, { ...TITLE, id: 'f3', name: 'code', regexp: '^[A-Z]{3}$' } as Field];
+
+    const result = await run('describe_schema', { table_name: 'posts' });
+
+    const text = (result.content[0] as { text: string }).text;
+    expect(text).toMatch(/\n +rating +integer +min 1, max 5\n/);
+    expect(text).toMatch(/\n +code +text +regexp \^\[A-Z\]\{3\}\$\n/);
+    expect(result.details.tables[0].fields).toEqual([
+      { name: 'title', type: 'text', isRequired: false, defaultValue: null },
+      { name: 'rating', type: 'integer', isRequired: false, defaultValue: null, min: 1, max: 5 },
+      { name: 'code', type: 'text', isRequired: false, defaultValue: null, regexp: '^[A-Z]{3}$' },
+    ]);
+  });
+
   it('refuses a table that is not there, with the call that shows every table', async () => {
     const result = await run('describe_schema', { table_name: 'post' });
 

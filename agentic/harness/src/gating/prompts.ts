@@ -33,6 +33,9 @@ function previewField(raw: Record<string, unknown>): ConfirmPreviewField {
     type: typeof raw.type === 'string' ? raw.type : '?',
     isRequired: raw.is_required === true,
     defaultValue: typeof raw.default === 'string' || typeof raw.default === 'number' || typeof raw.default === 'boolean' ? String(raw.default) : null,
+    ...(typeof raw.min === 'number' ? { min: raw.min } : {}),
+    ...(typeof raw.max === 'number' ? { max: raw.max } : {}),
+    ...(typeof raw.regexp === 'string' ? { regexp: raw.regexp } : {}),
   };
 }
 

@@ -215,7 +215,7 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
       failure: {
         code: 'invalid-input',
         message: `The blueprint is not valid: ${problems.join(' ')}`,
-        hint: 'Fix each place the message names; the blueprint JSON Schema of node-type-registry describes every key.',
+        hint: 'Fix each place the message names.',
       },
     };
   }

@@ -218,6 +218,15 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     expect(sent()).toBeUndefined();
   });
 
+  it('refuses a blueprint the registry schema does not take, with a hint that names no package', async () => {
+    const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', fields: [{ name: 'rating', type: 'integer', min: 'one' }], policies: [{ $type: 'AuthzAllowAll' }] }] } };
+
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toEqual({ code: 'invalid-input', message: expect.stringMatching(/^The blueprint is not valid: .*min/), hint: 'Fix each place the message names.' });
+    expect(sent()).toBeUndefined();
+  });
+
   it('refuses a check given as a node, says where it goes, and gives the call that shows its parameters', async () => {
     const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', nodes: ['CheckGreaterThan'], policies: [{ $type: 'AuthzAllowAll' }] }] } };
 
