@@ -76,6 +76,12 @@ const membersStep = (ctx: CommandContext): NextStep => ctx.next(['app', 'members
 const addStep = (ctx: CommandContext): NextStep =>
   ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', { placeholder: 'file' }], 'Make a test user of the app, who signs in at once', AS_PERSON);
 
+/** The steps that test the rules of a table for real: make a user of the app, then sign in to the app as it. */
+export const testUserSteps = (ctx: CommandContext): NextStep[] => [
+  addStep(ctx),
+  ctx.next(['app', 'login', '--email', { placeholder: 'email' }, '--password-stdin'], 'Sign in to the app as that user, with its password file on stdin, and try the table as it', AS_PERSON)
+];
+
 function membersText(database: string, signedIn: PlanAccount, members: AppMember[], defaults: Defaults | null): string {
   const rows = [
     ['user id', 'role', 'verified', 'approved', 'active', ''],

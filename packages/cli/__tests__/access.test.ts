@@ -182,13 +182,23 @@ describe('the next steps of access explain', () => {
   });
 });
 
-describe('how a person tests the rules for real', () => {
+describe('how the rules are tested for real', () => {
   type NextOf = (details: unknown, params: Record<string, unknown>, ctx: CommandContext) => NextStep[];
+  const nextOf = (name: string): NextOf => accessEntries.find((candidate) => candidate.options.name === name).options.next as NextOf;
+  const notes: ExplainedTable = { name: 'notes', rules: [], grants: [], rowSecurity: true, findings: [] };
 
-  it.each(['access explain', 'access set', 'access add'])('%s gives no step to sign in as an app user, which only the person has', async (name) => {
+  it.each(['access explain', 'access set', 'access add'])('%s ends with the steps that make a user of the app and sign in to the app as it, and both run', async (name) => {
     const { ctx: real } = await commandContext([], { env, cwd: stash });
-    const entry = accessEntries.find((candidate) => candidate.options.name === name);
-    const steps = (entry.options.next as NextOf)({ tables: [] }, { table_name: 'notes' }, real);
-    expect(steps.map((step) => step.argv.slice(1, 3))).not.toContainEqual(['app', 'login']);
+    const steps = nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, real).slice(-2);
+    expect(steps.map((step) => step.argv.slice(1))).toEqual([
+      ['app', 'members', 'add', '<email>', '--save-password', '<file>'],
+      ['app', 'login', '--email', '<email>', '--password-stdin']
+    ]);
+    for (const step of steps) expect((await run([...step.argv.slice(1).filter((word) => !/^(<|--)/.test(word)), '--help'])).code).toBe(0);
+  });
+
+  it('access explain gives no such step when the app has no table', async () => {
+    const { ctx: real } = await commandContext([], { env, cwd: stash });
+    expect(nextOf('access explain')({ tables: [] }, {}, real)).toEqual([]);
   });
 });
