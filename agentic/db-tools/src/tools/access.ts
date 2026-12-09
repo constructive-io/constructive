@@ -2,8 +2,8 @@
 // and a replace of a table's rules. Each sentence comes from the words of a rule's Authz node; no part of a result
 // says who can or cannot reach a row.
 
-import { type HarnessTool, identifierParam, type PlanRule, strictObject, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
-import { type BlueprintNode, type BlueprintPolicy, policyNodeTypes } from 'node-type-registry';
+import { type HarnessTool, identifierParam, nearestName, type PlanRule, strictObject, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
+import { allNodeTypes, type BlueprintNode, type BlueprintPolicy, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
 
 import {
@@ -32,7 +32,7 @@ import {
 import { AUTHZ_NODES as AUTHZ, ruleRisks } from '../access/policies';
 import type { RuleContext } from '../access/rule-check';
 import { columnsOf, type RelatedColumns } from '../access/words';
-import { type AccessPolicy, AccessPolicyZod, AuthzTypeZod, COLUMN_LIMIT_NODE, ruleShapeProblems } from '../blueprint/blueprint-schema';
+import { type AccessPolicy, AccessPolicyZod, COLUMN_LIMIT_NODE, ruleShapeProblems } from '../blueprint/blueprint-schema';
 import type { ProjectContext } from '../context';
 import { failedResult, failureFromError, type FailureMeaning, failureText, noRowCreated, type Result, suggest } from '../failure';
 import { statusAdapter } from '../graphql-http';
@@ -80,8 +80,19 @@ const explainTable = (table: string, why = 'See the rules the table has'): ToolC
 // ── describe_policy_type ─────────────────────────────────────────────────
 
 const DescribePolicyTypeZod = strictObject('the input', {
-  type: AuthzTypeZod.optional().describe('One Authz node to describe in full; every node in short when left out'),
+  type: z.string().optional().describe('One Authz node to describe in full; every node in short when left out'),
 });
+
+const POLICY_TYPE_NAMES = policyNodeTypes.map((node) => node.name);
+
+/** Why `type` is not a policy type, with the call that shows what it is: a node type, or the policy type it is near. */
+function notPolicyType(type: string): ToolFailure {
+  if (allNodeTypes.some((node) => node.name === type)) {
+    return { code: 'invalid-input', message: `${type} is a node type, not a rule type.`, calls: [suggest('describe_node_type', { type }, `See the node type ${type}`)] };
+  }
+  const meant = nearestName(type, POLICY_TYPE_NAMES);
+  return { code: 'invalid-input', message: `${type} is not a rule type${meant ? `; did you mean "${meant}"?` : '.'}`, calls: [describeType(meant)] };
+}
 
 /** `ontoExistingTable` says in words what `tableKind` means for a table that exists. */
 type PolicyTypeSummary = { name: string; summary?: string; tableKind?: TableKind; ontoExistingTable?: string; risks: string[] };
@@ -114,6 +125,7 @@ export const describePolicyTypeTool: HarnessTool<typeof DescribePolicyTypeZod, {
       return { content: [{ type: 'text', text }], details: { types } };
     }
     const node = policyNodeTypes.find((entry) => entry.name === params.type);
+    if (!node) return failedResult(notPolicyType(params.type), {});
     const needs = TABLE_NEEDS[node.name];
     const type: PolicyTypeDetail = {
       name: node.name,

@@ -100,6 +100,18 @@ describe('access types', () => {
     expect((await run(['access', 'types', 'AuthzMemberOwner', '--format', 'text'])).out).not.toContain('a condition');
   });
 
+  it('sends a node type to table nodes, which shows it, and a mistyped rule type to the one meant', async () => {
+    const node = await run(['access', 'types', 'DataPublishable']);
+    const typo = await run(['access', 'types', 'AuthzPublishabl']);
+
+    expect(node.code).toBe(2);
+    expect(node.json.error.message).toBe('DataPublishable is a node type, not a rule type.');
+    expect(node.json.meta.next[0]).toMatchObject({ command: 'constructive table nodes DataPublishable', why: 'See the node type DataPublishable' });
+    expect(typo.code).toBe(2);
+    expect(typo.json.error.message).toBe('AuthzPublishabl is not a rule type; did you mean "AuthzPublishable"?');
+    expect(typo.json.meta.next[0]).toMatchObject({ command: 'constructive access types AuthzPublishable' });
+  });
+
   it.each([['access', 'add'], ['access', 'set'], ['table', 'add']])('says in the help of %s %s that access types lists the rule types', async (...argv) => {
     const { code, out } = await run([...argv, '--help']);
     expect(code).toBe(0);
