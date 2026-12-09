@@ -1,3 +1,4 @@
+import { deriveSubdomainEndpoint } from '@agentic-kit/db-tools';
 import type { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -31,16 +32,21 @@ function checkDatabaseId(id: string): string {
 const appFile = (store: ConfigStore, context: string, databaseId: string): string =>
   path.join(storeDirs(store).cache, 'apps', checkContextName(context), `${checkDatabaseId(databaseId)}.json`);
 
+/** The planes the backend serves for each database, each on a host of its own. */
+export type AppEndpointPlane = 'api' | 'auth' | 'admin' | 'usage' | 'storage';
+
 /**
- * The auth plane of the database `databaseName` on `backend`: the backend's own auth host with its first label made
- * `auth-<name>`, as the backend serves each database's planes. It passes the same endpoint check as a context's.
+ * The `plane` endpoint of the database `databaseName` on `backend`: the backend's own host with its first label made
+ * `<plane>-<name>` (api-shop, auth-shop), as the backend serves each database's planes. The auth plane comes from the
+ * backend's auth host, every other plane from its api host.
  */
+export function appEndpoint(backend: BackendConfig, databaseName: string, plane: AppEndpointPlane): string {
+  return deriveSubdomainEndpoint(plane === 'auth' ? backend.authEndpoint : backend.apiEndpoint, `${plane}-${databaseName}`);
+}
+
+/** The auth plane of the database `databaseName` on `backend`. It passes the same endpoint check as a context's. */
 export function appAuthEndpoint(backend: BackendConfig, databaseName: string): Endpoint {
-  const url = new URL(backend.authEndpoint);
-  const labels = url.hostname.split('.');
-  labels[0] = `auth-${databaseName}`;
-  url.hostname = labels.join('.');
-  return checkedEndpoint('auth', url.toString());
+  return checkedEndpoint('auth', appEndpoint(backend, databaseName, 'auth'));
 }
 
 /** The app sign-in of `databaseId` stored under `context`, or null when there is none that can be read. */

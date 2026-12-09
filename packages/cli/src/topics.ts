@@ -1,6 +1,6 @@
 import { AGENT_VARIABLES, COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic, toolFailureExit } from '@agentic-kit/command';
 import { alignColumns, TOOL_FAILURE_CODES, TOOL_FAILURE_MEANINGS } from '@agentic-kit/harness';
-import { STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
+import { DERIVED_PLANES, STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
 
 import { OWNER_NODE, OWNER_ONLY_RULE, RULE_SHAPE } from './commands/access';
 import { SHELL_LIMIT, SKILLS, WRITES_BY_HAND } from './commands/setup';
@@ -44,7 +44,7 @@ ${table([
 
 \`server\` reads the Postgres variables (\`PGHOST\`, \`PGPORT\`, \`PGUSER\`, \`PGPASSWORD\`, \`PGDATABASE\`) for the database it serves.
 
-A backend whose api host does not start with \`api.\` needs all four endpoint variables. The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
+A backend whose api host does not start with \`api.\` needs all four endpoint variables. The planes ${and(DERIVED_PLANES.map(code))} have no variable, and \`--plane\` finds them only when the api host starts with \`api.\` (api.example.com gives admin.example.com). The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
 
 A variable set wrong, or without the one it needs, stops every command with \`invalid-override\` (exit 2). \`--context\` with a variable that chooses another backend is \`context-conflict\`, and \`--as\` with any \`CONSTRUCTIVE_*\` credential or endpoint variable is \`agent-conflict\` (both exit 2): the run cannot tell whose credential to use.`;
 
@@ -150,7 +150,8 @@ ${list([
     'An agent the backend no longer has, deleted from another computer or in the app, is `agent-unusable` (exit 4) too, and `agent list` shows it as `gone`: the steps are `agent delete <name>`, which removes its entry, then `agent add <name>`.',
     'An agent of yours that the backend has and this context does not record is `not-recorded-here` in `agent list`. Another context, computer or app may use it, and agent names are unique across the backend, so add yours under another name. `agent delete <name>` deletes it on the backend, which stops it wherever it is used; an `agent add` whose answer was lost also leaves such an agent. `agent add` and `agent delete` refuse a name that another context of this computer records, and name that context.',
     'A change the backend refuses because the agent may not change the schema is `permission-denied`, and the step is `agent grant <name> --schema-changes`, as yourself.',
-    'Without `--as`, in a project whose binding names an agent (`agent` in `.constructive/project.json`), `whoami` and `status` name it and give the `--as <name>` step. An entry that is not a valid agent name is never shown.'
+    'Without `--as`, in a project whose binding names an agent (`agent` in `.constructive/project.json`), `whoami` and `status` name it and give the `--as <name>` step. An entry that is not a valid agent name is never shown.',
+    'The `api` commands refuse the planes `app-auth`, `app-admin`, `app-usage` and `app-storage` under `--as`, because your app sign-in acts as the owner of the app there.'
   ])}
 
 \`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.constructive/project.json\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It finds a host by a file only that host writes (${hosts.map((host) => `${host.label}: ${host.found.map(code).join(' or ')}`).join('; ')}); with none, name the host with \`--host\`. It installs no skill; its next step is \`${SKILLS.command}\`. \`agent grant\` and \`agent revoke\` change only the agent's right and write no file; \`setup agent\` is the command that writes the host files and the binding.
