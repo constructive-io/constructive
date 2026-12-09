@@ -1,5 +1,5 @@
 import { ExitCode, renderReference } from '@agentic-kit/command';
-import { blueprintProblems, BlueprintZod, expandBlueprintDefaults } from '@agentic-kit/db-tools';
+import { blueprintDefinitionShape, blueprintProblems, BlueprintZod, expandBlueprintDefaults } from '@agentic-kit/db-tools';
 import { OVERRIDE_ENV_VARS, STASH_DIR_ENV } from '@agentic-kit/session';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
@@ -10,7 +10,7 @@ import { PassThrough, Writable } from 'stream';
 import { commands, createConstructiveCli } from '../src/cli';
 import { shellWords } from '../test-utils/shell-words';
 
-const TOPICS = ['environment', 'exit-codes', 'output', 'approval', 'agents', 'rules', 'files'];
+const TOPICS = ['environment', 'exit-codes', 'output', 'approval', 'agents', 'rules', 'blueprint-shape', 'files'];
 
 let stash: string;
 let project: string;
@@ -51,6 +51,59 @@ describe('constructive help', () => {
     // A terminal shows the Markdown without the fences of its blocks or the backticks of inline code.
     expect(data.text.startsWith(`${topic.summary}\n\n`)).toBe(true);
     expect(data.text).not.toMatch(/`/);
+  });
+
+  describe('blueprint-shape', () => {
+    const shape = blueprintDefinitionShape({ node: '', rule: '' }) as any;
+    const keysOf = (properties: Record<string, { format?: string }>) => Object.keys(properties).filter((key) => properties[key].format !== 'uuid');
+    const text = async () => JSON.parse((await run(['help', 'blueprint-shape', '--json'])).out).data.text as string;
+
+    it('starts with a blueprint the blueprint JSON Schema takes, before any key', async () => {
+      const lines = (await text()).split('\n');
+      const start = lines.indexOf('{');
+      const example = JSON.parse(lines.slice(start, lines.indexOf('}', start) + 1).join('\n'));
+      expect(blueprintProblems(expandBlueprintDefaults(example))).toEqual([]);
+      expect(lines.slice(0, start).some((line) => /^ {2}\w+: /.test(line))).toBe(false);
+      expect(Buffer.byteLength(lines.slice(0, lines.indexOf('}', start) + 1).join('\n'))).toBeLessThan(2000);
+    });
+
+    it('gives each key of a table, a field, a relation (of each type), an index, a constraint and a rule on a line of its own, in under 7.2 KB', async () => {
+      const shown = await text();
+      const { tables, relations, indexes, unique_constraints: unique } = shape.properties;
+      const keys = [
+        ...keysOf(tables.items.properties),
+        ...keysOf(tables.items.properties.fields.items.properties),
+        ...keysOf(tables.items.properties.policies.items.properties),
+        ...keysOf(relations.items.properties),
+        ...relations.items.allOf.filter((part: any) => part.then?.properties).flatMap((part: any) => keysOf(part.then.properties)),
+        ...keysOf(indexes.items.properties),
+        ...keysOf(unique.items.properties)
+      ];
+      for (const key of new Set(keys)) expect(shown).toMatch(new RegExp(`\\n {2}${key.replace('$', '\\$')}: `));
+      expect(Buffer.byteLength(shown)).toBeLessThan(7200);
+    });
+
+    it('names where the data of a node and of a rule are, and --schema for the exact JSON Schema', async () => {
+      const shown = await text();
+      for (const words of ['constructive table nodes <type>', 'constructive access types <type>', 'constructive blueprint apply --schema']) expect(shown).toContain(words);
+    });
+  });
+
+  it('of blueprint apply, in --help and in the root notes, name the blueprint-shape topic before --schema', async () => {
+    const { out } = await run(['blueprint', 'apply', '--help']);
+    const notes = createConstructiveCli().manifest().notes.filter((note) => note.includes('blueprint-shape'));
+    for (const words of [out, ...notes]) {
+      expect(words).toContain('constructive help blueprint-shape');
+      expect(words.indexOf('blueprint-shape')).toBeLessThan(words.indexOf('--schema'));
+    }
+    expect(notes).toHaveLength(1);
+  });
+
+  it('of blueprint apply --schema give the example of a definition before its keys', async () => {
+    const { out } = await run(['blueprint', 'apply', '--schema', '--json']);
+    const keys = Object.keys(JSON.parse(out).input.properties.definition);
+    expect(keys.indexOf('examples')).toBeGreaterThanOrEqual(0);
+    expect(keys.indexOf('examples')).toBeLessThan(keys.indexOf('properties'));
   });
 
   it.each([[['db', 'create']], [['access', 'types']], [['agent']]])('prints for %j the page that --help prints', async (words) => {
@@ -129,7 +182,7 @@ describe('the man page', () => {
       const { version } = JSON.parse(fs.readFileSync(path.join(PACKAGE, 'package.json'), 'utf8'));
       expect(page).toMatch(new RegExp(`^\\.TH "CONSTRUCTIVE" "1" "\\d{4}-\\d{2}-\\d{2}" "constructive ${version.replace(/\./g, '\\.')}" "Constructive CLI"\n`));
       expect(page.match(/^\.SH .+$/gm)).toEqual(
-        ['NAME', 'SYNOPSIS', 'DESCRIPTION', 'GLOBAL FLAGS', 'COMMANDS', 'OUTPUT', 'APPROVAL', 'AGENTS', 'RULES', 'EXIT STATUS', 'ENVIRONMENT', 'FILES', 'SEE ALSO'].map((name) => `.SH "${name}"`)
+        ['NAME', 'SYNOPSIS', 'DESCRIPTION', 'GLOBAL FLAGS', 'COMMANDS', 'OUTPUT', 'APPROVAL', 'AGENTS', 'RULES', 'BLUEPRINT SHAPE', 'EXIT STATUS', 'ENVIRONMENT', 'FILES', 'SEE ALSO'].map((name) => `.SH "${name}"`)
       );
       expect(page).toContain('\n.SS "db create"\n');
       // remark-man opens a nested list with ".RS 4" and ends it with ".RE 0", which closes every inset, so lists stay flat.

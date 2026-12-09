@@ -202,7 +202,7 @@ function inlined(schema: unknown, shapes: Record<string, JsonSchema>, open: read
 }
 
 const limitWords = (value: string, length: string) =>
-  `The ${value} value of an integer, smallint, bigint, float or real field, or the ${length} length of a text or citext field, included. Other types get no check.`;
+  `The ${value} value, or the ${length} length, a value may have, included. It checks integer, smallint, bigint, float and real values, and the length of text and citext values; other types get no check.`;
 
 /**
  * The JSON Schema of a blueprint definition as a caller writes one, by the registry's blueprint JSON Schema, with each

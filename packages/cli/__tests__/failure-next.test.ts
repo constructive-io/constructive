@@ -123,6 +123,15 @@ describe('the next steps of a failure', () => {
     expect(FAILURE_NEXT['invalid-input'](fakeContext(), failureOf('invalid-input'), 'table add').map((step) => step.argv[1])).not.toContain('help');
   });
 
+  it('points a refused blueprint first at the help topic of its shape, then at --schema', async () => {
+    const steps = FAILURE_NEXT['invalid-input'](fakeContext(), failureOf('invalid-input'), 'blueprint apply');
+    expect(steps.map((step) => step.argv)).toEqual([
+      ['constructive', 'help', 'blueprint-shape'],
+      ['constructive', 'blueprint', 'apply', '--schema']
+    ]);
+    await expectRunnable(steps);
+  });
+
   it('gives the command alone with --schema after invalid-input, without the input or --yes of the run, and that step runs', async () => {
     const { ctx } = await commandContext(['--yes'], { env, cwd: project });
     const [step] = FAILURE_NEXT['invalid-input'](ctx, failureOf('invalid-input'), 'records add');

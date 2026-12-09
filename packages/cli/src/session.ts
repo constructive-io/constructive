@@ -992,6 +992,7 @@ function moduleProvision(ctx: CommandContext, failure: ToolFailure): NextStep[] 
 export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure: ToolFailure, command: string) => NextStep[]> = {
   'invalid-input': (ctx, failure, command) => [
     ...(refusesRules(failure) ? [ctx.next(['help', 'rules'], 'Read the shape of a rule: its type, privileges, role and data')] : []),
+    ...(command === 'blueprint apply' ? [ctx.next(['help', 'blueprint-shape'], 'Read every key of a blueprint, after a valid example')] : []),
     ctx.next([...command.split(' '), '--schema'], 'See every input property')
   ],
   'query-too-large': steps(),
