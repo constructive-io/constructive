@@ -1,16 +1,17 @@
 import { type HarnessTool, listed, type PlanTableAccess, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
-import { dataNodesForPolicies, fieldsAddedByNodes, type ReadingTable, readLoopFailure, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint, withTableKeys } from '../access';
+import { columnsReadByPolicies, dataNodesForPolicies, fieldsAddedByNodes, type ReadingTable, readLoopFailure, ROW_ID, type TableAccessInput, type TableNamedAlone, tablePolicyFromBlueprint, tablesNamedWithSchema, withTableKeys } from '../access';
+import { isObject } from '../access/policies';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
 import { type Blueprint, blueprintProblems, BlueprintZod } from '../blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault } from '../blueprint/field-type';
 import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
-import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result } from '../failure';
+import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result, suggest } from '../failure';
 import { ownedProjectReady } from '../ready';
-import { namesTableAlone, readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas, withTableIds } from '../schema-resolve';
+import { namedOnce, namesTableAlone, readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import { addedFindings, columnChange, columnPlan, planTableAccess, readTables, type TableFinding } from '../table-access';
 import { addedByBackend, readingRule, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
 import { tableNodeProblems } from './node-types';
@@ -19,36 +20,128 @@ export type ProvisionBlueprintReady = ProjectContext & { ownerId: string; defini
 
 const isRule = (policy: unknown): policy is BlueprintPolicy => typeof policy === 'object' && policy !== null && typeof (policy as { $type?: unknown }).$type === 'string';
 
-// The rules of a table entry that are rule objects; anything else in the list is the schema's to refuse.
-const rulesOf = (table: BlueprintTable): BlueprintPolicy[] => (Array.isArray(table.policies) ? table.policies : []).filter(isRule);
+// An entry of a blueprint that takes rules: a table entry, or a many-to-many relation, whose rules go to its junction table.
+type RuleEntry = { policies?: unknown };
 
-/** The definition with the rules of all its tables changed at once by `change`, which labels each by its table and place. */
+// The rules of an entry that are rule objects; anything else in the list is the schema's to refuse.
+const rulesOf = (entry: RuleEntry): BlueprintPolicy[] => (Array.isArray(entry.policies) ? entry.policies : []).filter(isRule);
+
+// A relation of a blueprint, with the keys the build reads.
+type RelationEntry = RuleEntry & {
+  $type?: string;
+  source_table?: string;
+  target_table?: string;
+  field_name?: string;
+  is_required?: boolean;
+  junction_table_name?: string;
+  junction_table_id?: string;
+  source_field_name?: string;
+  target_field_name?: string;
+  nodes?: BlueprintTable['nodes'];
+  grants?: TableAccessInput['grants'];
+};
+
+const relationsOf = (definition: BlueprintDefinition): RelationEntry[] => (definition.relations ?? []) as unknown as RelationEntry[];
+
+const manyToMany = (relation: RelationEntry): boolean => relation.$type === 'RelationManyToMany';
+
+const relationLabel = (index: number): string => `Relation ${index + 1} (RelationManyToMany)`;
+
+/** Each entry of a blueprint that takes rules, with the words that name it in a message. */
+const ruleEntries = (definition: BlueprintDefinition): Array<{ entry: RuleEntry; label: string }> => [
+  ...definition.tables.map((table) => ({ entry: table as RuleEntry, label: `Table "${table.table_name ?? 'of the module'}"` })),
+  ...relationsOf(definition).flatMap((relation, index) => (manyToMany(relation) ? [{ entry: relation, label: relationLabel(index) }] : [])),
+];
+
+/** The definition with the rule list of each entry that has one replaced by `change` of that list. */
+function withRuleLists(definition: BlueprintDefinition, change: (policies: unknown[], entry: RuleEntry) => unknown[]): BlueprintDefinition {
+  const changed = <T extends RuleEntry>(entry: T): T => (Array.isArray(entry.policies) ? { ...entry, policies: change(entry.policies, entry) } : entry);
+  return {
+    ...definition,
+    tables: definition.tables.map(changed),
+    ...(definition.relations ? { relations: relationsOf(definition).map((relation) => (manyToMany(relation) ? changed(relation) : relation)) as unknown as BlueprintRelation[] } : {}),
+  };
+}
+
+/** The definition with the rules of all its entries changed at once by `change`, which labels each by its entry and place. */
 async function withRulesChanged(
   definition: BlueprintDefinition,
   change: (rules: BlueprintPolicy[], label: (at: number) => string) => Promise<Result<BlueprintPolicy[]>>,
 ): Promise<Result<BlueprintDefinition>> {
-  const placed = definition.tables.flatMap((table) => rulesOf(table).map((rule, index) => ({ table, rule, index })));
-  const label = (at: number) => `Table "${placed[at].table.table_name ?? 'of the module'}", rule ${placed[at].index + 1} (${placed[at].rule.$type})`;
-  const changed = await change(placed.map(({ rule }) => rule), label);
+  const placed = ruleEntries(definition).flatMap(({ entry, label }) => rulesOf(entry).map((rule, index) => ({ entry, rule, where: `${label}, rule ${index + 1} (${rule.$type})` })));
+  const changed = await change(placed.map(({ rule }) => rule), (at) => placed[at].where);
   if (changed.kind === 'failed') return changed;
-  const tables = definition.tables.map((table) => {
-    const own = changed.value.filter((_rule, at) => placed[at].table === table);
-    return own.length ? { ...table, policies: (table.policies as unknown[]).map((policy) => (isRule(policy) ? own.shift() : policy)) } : table;
-  });
-  return { kind: 'ok', value: { ...definition, tables: tables as BlueprintTable[] } };
+  return {
+    kind: 'ok',
+    value: withRuleLists(definition, (policies, entry) => {
+      const own = changed.value.filter((_rule, at) => placed[at].entry === entry);
+      return policies.map((policy) => (isRule(policy) ? own.shift() : policy));
+    }),
+  };
 }
 
-// The backend gives a ref_table alone that names a table of the blueprint that table's id, once it has made them all,
-// and then builds the rule; the checks read such a rule with an id there.
+// The backend gives a ref_table alone the id of the table it names, a table of the blueprint before one that exists,
+// and then builds the rule; the checks read such a rule with that id, MADE_HERE for a table the blueprint makes.
 const MADE_HERE = '00000000-0000-0000-0000-000000000000';
-const asBuilt = (rule: BlueprintPolicy, made: ReadonlySet<string>): BlueprintPolicy => ({
+const asBuilt = (rule: BlueprintPolicy, ids: ReadonlyMap<string, string>): BlueprintPolicy => ({
   ...rule,
-  data: withTableKeys(rule.data, (named) => (named.idKey === 'ref_table_id' && made.has(named.name) ? { ref_table_id: MADE_HERE } : undefined)) as BlueprintPolicy['data'],
+  data: withTableKeys(rule.data, (named) => (named.idKey === 'ref_table_id' && ids.has(named.name) ? { ref_table_id: ids.get(named.name) } : undefined)) as BlueprintPolicy['data'],
 });
+
+// Whether the backend builds a rule of a table after the relations: it names a table by "ref_table" alone, which the
+// backend resolves once every table of the blueprint is made. It builds every other rule with its table.
+function builtAfterRelations(rule: BlueprintPolicy): boolean {
+  let found = false;
+  withTableKeys(rule.data, (named) => {
+    found ||= named.idKey === 'ref_table_id';
+    return undefined;
+  });
+  return found;
+}
 
 // The new tables of a blueprint: the entries that name a table (an entry may attach to a module's table instead).
 const newTables = (definition: BlueprintDefinition): Array<BlueprintTable & { table_name: string }> =>
   definition.tables.filter((table): table is BlueprintTable & { table_name: string } => typeof table.table_name === 'string');
+
+// The many-to-many relations that make a junction table, with the name they give it.
+const newJunctions = (definition: BlueprintDefinition): Array<{ relation: RelationEntry & { junction_table_name: string }; index: number }> =>
+  relationsOf(definition).flatMap((relation, index) =>
+    manyToMany(relation) && typeof relation.junction_table_name === 'string' && relation.junction_table_id == null ? [{ relation: relation as RelationEntry & { junction_table_name: string }, index }] : [],
+  );
+
+// The names of the tables a blueprint makes: its new tables, and the junction tables of its relations.
+const madeNames = (definition: BlueprintDefinition): Set<string> =>
+  new Set([...newTables(definition).map((table) => table.table_name), ...newJunctions(definition).map(({ relation }) => relation.junction_table_name)]);
+
+/** A column a relation of a blueprint adds to a table: the relation's place and type, the table it links to, and whether it is required. */
+type RelationColumn = { relation: number; type: string; links: string | undefined; required: boolean };
+
+/**
+ * The columns the relations of a blueprint add, by table name and column: a RelationBelongsTo or RelationHasOne adds its
+ * field to its source table, a RelationHasMany to its target table, and a RelationManyToMany its two link columns to its
+ * junction table. A table in `derived` gets a column whose name the backend derives, so its list is not whole.
+ */
+function relationColumns(definition: BlueprintDefinition): { columns: Map<string, Map<string, RelationColumn>>; derived: Set<string> } {
+  const columns = new Map<string, Map<string, RelationColumn>>();
+  const derived = new Set<string>();
+  const add = (table: string | undefined, column: string | undefined, entry: RelationColumn) => {
+    if (table === undefined) return;
+    if (typeof column !== 'string') derived.add(table);
+    else columns.set(table, (columns.get(table) ?? new Map()).set(column, entry));
+  };
+  relationsOf(definition).forEach((relation, index) => {
+    const at = { relation: index + 1, type: String(relation.$type) };
+    if (relation.$type === 'RelationBelongsTo' || relation.$type === 'RelationHasOne') {
+      add(relation.source_table, relation.field_name, { ...at, links: relation.target_table, required: relation.is_required ?? true });
+    } else if (relation.$type === 'RelationHasMany') {
+      add(relation.target_table, relation.field_name, { ...at, links: relation.source_table, required: relation.is_required ?? true });
+    } else if (manyToMany(relation) && relation.junction_table_id == null) {
+      add(relation.junction_table_name, relation.source_field_name, { ...at, links: relation.source_table, required: true });
+      add(relation.junction_table_name, relation.target_field_name, { ...at, links: relation.target_table, required: true });
+    }
+  });
+  return { columns, derived };
+}
 
 // The columns of each new table, by its name: its own fields, the row id, and the columns its nodes add.
 function newTableColumns(definition: BlueprintDefinition): RelatedColumns {
@@ -203,36 +296,146 @@ function checkConstraintProblem(table: BlueprintTable & { table_name: string }, 
   return null;
 }
 
+/** The columns of a new table, or of a junction table, at each step of the build. */
+type ColumnsAtBuild = {
+  /** The columns it has when the backend builds its nodes and rules: its fields and the columns its nodes add. */
+  own: ReadonlySet<string>;
+  /** Whether `own` holds every such column: the columns of each node are known. */
+  whole: boolean;
+  /** The columns the relations of the blueprint add to it after that. */
+  later: ReadonlyMap<string, RelationColumn>;
+  /** Whether `later` holds every such column: no relation leaves the backend to derive the name of one. */
+  laterWhole: boolean;
+  /** For a junction table: its two link columns and the tables they link to. */
+  junction?: { links: Array<string | undefined>; ends: Array<string | undefined> };
+};
+
+// The way to give a junction table its link columns before its nodes and rules: as a table of the blueprint, whose
+// fields the backend makes first, with a relation to each end, which links the column that is there.
+function junctionAsTable(table: string, { links, ends }: NonNullable<ColumnsAtBuild['junction']>): string {
+  const [source, target] = links.map((link, index) => link ?? `a link column to ${ends[index]}`);
+  return (
+    `Write ${table} as a table of the blueprint, with ${source} and ${target} in its fields ("is_required": true) and the relation's nodes and rules, ` +
+    `and a RelationBelongsTo from it to ${ends[0]} on ${source} and one to ${ends[1]} on ${target}, in place of the RelationManyToMany.`
+  );
+}
+
 /**
- * The checks of a blueprint that need no backend: the node types of each table, each rule's shape and data against
- * its node (the columns of the other tables it reads included), the rules each table sends (`rulesToSend`), the
- * registry's blueprint JSON Schema over what the backend would receive, and for each new table its fields beside its
- * nodes, the fields named by a name the backend does not store, the checks it cannot build, the columns its rules read
- * and the Data nodes that add them, and a rule that reads its own table into a loop PostgreSQL refuses. It answers the
- * definition with each table's rules as the backend creates them.
+ * The first rule of a new table, or of a junction table, that reads a column the table does not have when the backend
+ * builds the rule, as a failure, or null. The backend builds a rule of a table with the table, unless the rule names a
+ * table by "ref_table" alone: then after the relations, which add their columns. It builds the rules of a junction table
+ * before its link columns. A column it cannot tell the table lacks is no refusal.
  */
-function blueprintChecks(definition: BlueprintDefinition, context: { roles: readonly string[] | undefined; related: RelatedColumns }): Result<BlueprintDefinition> {
-  const nodes = tableNodeProblems(definition.tables);
-  if (nodes) return { kind: 'failed', failure: nodes };
-  const made = new Set(newTables(definition).map((table) => table.table_name));
-  const tables: BlueprintTable[] = [];
-  for (const table of definition.tables) {
-    const name = table.table_name ?? 'of the module';
-    const policies = rulesOf(table);
-    // A rule list that is not a list of rules is the schema's to say.
-    if (policies.length !== (Array.isArray(table.policies) ? table.policies.length : 0)) {
-      tables.push(table);
+function ruleColumnProblem(where: string, table: string, rules: readonly BlueprintPolicy[], at: ColumnsAtBuild): ToolFailure | null {
+  for (const [index, rule] of rules.entries()) {
+    const afterRelations = !at.junction && builtAfterRelations(rule);
+    for (const { column } of columnsReadByPolicies([tablePolicyFromBlueprint(rule)]).columns) {
+      if (at.own.has(column) || (afterRelations && at.later.has(column))) continue;
+      const by = at.later.get(column);
+      const reads = `${where}, rule ${index + 1} (${rule.$type}) reads the column "${column}"`;
+      if (by && at.junction) {
+        return {
+          code: 'invalid-input',
+          message: `${reads}, a link column of the junction table ${table}. The backend makes the junction table with the relation's nodes and rules, and adds its link columns after them, so the column does not exist yet.`,
+          hint: junctionAsTable(table, at.junction),
+        };
+      }
+      if (by) {
+        const named = tablesNamedWithSchema(rule.data).find(({ tableKey }) => tableKey === 'ref_table');
+        return {
+          code: 'invalid-input',
+          message: `${reads}, which relation ${by.relation} (${by.type}) adds to ${table}. The backend builds this rule with the table, before the relations, so the column does not exist yet.`,
+          hint:
+            `List ${column} in the fields of ${table} too, with "is_required": ${by.required} as the relation has it: the relation then links the column that is there.` +
+            (named ? ` Or name ${named.name} by "ref_table" alone, with no "ref_schema": the backend builds such a rule after the relations.` : ''),
+        };
+      }
+      if (!at.whole || (afterRelations && !at.laterWhole)) continue;
+      return {
+        code: 'invalid-input',
+        message: `${reads}, which no field or node of ${table} adds${afterRelations ? ', and no relation of the blueprint' : ''}, so the backend cannot build the rule.`,
+        hint: at.junction ? junctionAsTable(table, at.junction) : `Add ${column} to the fields of ${table}, or name a column it has.`,
+      };
+    }
+  }
+  return null;
+}
+
+const INHERIT = 'DataInheritFromParent';
+
+/**
+ * A DataInheritFromParent node of a new table, or of a junction table, whose build fails, as a failure, or null. The
+ * backend builds the node with the table, before the relations: the node needs its link column ("parent_fk_field") among
+ * the columns the table has then, and it finds the parent table from the link of that column, which only a relation
+ * adds, after it, so on a new table it needs "parent_table".
+ */
+function inheritProblem(where: string, table: string, nodes: unknown, at: ColumnsAtBuild): ToolFailure | null {
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (!isObject(node) || node.$type !== INHERIT || !isObject(node.data) || typeof node.data.parent_fk_field !== 'string') continue;
+    const link = node.data.parent_fk_field;
+    const by = at.later.get(link);
+    const parent = typeof node.data.parent_table === 'string' ? undefined : `"parent_table": "${by?.links ?? `<the table ${link} links to>`}"`;
+    const missing = !at.own.has(link) && (by !== undefined || at.whole);
+    let message: string;
+    let fix: string;
+    if (missing && at.junction) {
+      message = by
+        ? `${where}: ${INHERIT} reads its link column "${link}" when the backend makes the junction table ${table}, and the backend adds the link columns after the relation's nodes, so the build fails.`
+        : `${where}: ${INHERIT} links by "parent_fk_field" "${link}", which no node of the relation adds to ${table}, so the build fails.`;
+      fix = `${junctionAsTable(table, at.junction)}${parent ? ` Give ${INHERIT} ${parent}.` : ''}`;
+    } else if (missing) {
+      message = by
+        ? `${where}: ${INHERIT} reads its link column "${link}" when the backend builds the table, and relation ${by.relation} (${by.type}) adds ${link} later, with the relations, so the build fails.`
+        : `${where}: ${INHERIT} links by "parent_fk_field" "${link}", which no field or node of ${table} adds, so the build fails.`;
+      fix = `List ${link} in the fields of ${table}${by ? ` too, with "is_required": ${by.required} as the relation has it` : ' and link it with a RelationBelongsTo'}${parent ? `, and give ${INHERIT} ${parent}` : ''}.`;
+    } else if (parent) {
+      message = `${where}: ${INHERIT} finds its parent table by the link of ${link}, and the backend adds that link with the relations, after the node, so the build fails without "parent_table".`;
+      fix = `Give ${INHERIT} ${parent}.`;
+    } else {
       continue;
     }
-    const label = (index: number) => `Table "${name}", rule ${index + 1} (${policies[index].$type})`;
-    const rules = ruleProblems(policies.map((rule) => asBuilt(rule, made)), { roles: context.roles, inBlueprint: true, withCheck: true, columnsOf: columnsOf(context.related) }, label);
-    if (rules) return { kind: 'failed', failure: rules };
-    const sent = rulesToSend(policies, { defaultRole: 'authenticated', label });
-    if (sent.kind === 'failed') return sent;
-    tables.push(Array.isArray(table.policies) ? { ...table, policies: sent.value } : table);
+    return { code: 'invalid-input', message, hint: fix, calls: [suggest('describe_node_type', { type: INHERIT }, `See the parameters of ${INHERIT}`)] };
   }
-  const checked = { ...definition, tables };
-  const problems = blueprintProblems({ ...checked, tables: tables.map((table) => (Array.isArray(table.policies) ? { ...table, policies: table.policies.map((rule) => (isRule(rule) ? asBuilt(rule, made) : rule)) } : table)) });
+  return null;
+}
+
+// The id the backend gives each name a rule may give by "ref_table" alone: MADE_HERE for a table the blueprint makes,
+// else the id of the one table of that name.
+function tableIds(definition: BlueprintDefinition, existing: ReadonlyArray<{ id: string; name: string }>): Map<string, string> {
+  const once = existing.filter((table) => existing.filter((other) => other.name === table.name).length === 1);
+  return new Map([...once.map((table) => [table.name, table.id] as const), ...[...madeNames(definition)].map((name) => [name, MADE_HERE] as const)]);
+}
+
+/**
+ * The checks of a blueprint that need no backend: the node types of each table and junction table, each rule's shape
+ * and data against its node (the columns of the other tables it reads included), the rules each entry sends
+ * (`rulesToSend`), the registry's blueprint JSON Schema over what the backend would receive, and for each new table its
+ * fields beside its nodes, the fields named by a name the backend does not store and the checks it cannot build; for
+ * each new table and junction table, the Data nodes its rules need, a DataInheritFromParent node the build fails on and
+ * the columns its rules read when the backend builds them; and rules that read each other into a loop PostgreSQL
+ * refuses. It answers the definition with the rules of each entry as the backend creates them.
+ */
+function blueprintChecks(
+  definition: BlueprintDefinition,
+  context: { roles: readonly string[] | undefined; related: RelatedColumns; existing: ReadonlyArray<{ id: string; name: string }> },
+): Result<BlueprintDefinition> {
+  const nodes = tableNodeProblems([...definition.tables, ...newJunctions(definition).map(({ relation }) => ({ table_name: relation.junction_table_name, nodes: relation.nodes }))]);
+  if (nodes) return { kind: 'failed', failure: nodes };
+  const ids = tableIds(definition, context.existing);
+  const sent = new Map<RuleEntry, BlueprintPolicy[]>();
+  for (const { entry, label: where } of ruleEntries(definition)) {
+    const policies = rulesOf(entry);
+    // A rule list that is not a list of rules is the schema's to say.
+    if (policies.length !== (Array.isArray(entry.policies) ? entry.policies.length : 0)) continue;
+    const label = (index: number) => `${where}, rule ${index + 1} (${policies[index].$type})`;
+    const rules = ruleProblems(policies.map((rule) => asBuilt(rule, ids)), { roles: context.roles, inBlueprint: true, withCheck: true, columnsOf: columnsOf(context.related) }, label);
+    if (rules) return { kind: 'failed', failure: rules };
+    const toSend = rulesToSend(policies, { defaultRole: 'authenticated', label });
+    if (toSend.kind === 'failed') return toSend;
+    sent.set(entry, toSend.value);
+  }
+  const checked = withRuleLists(definition, (policies, entry) => sent.get(entry) ?? policies);
+  const problems = blueprintProblems(withRuleLists(checked, (policies) => policies.map((rule) => (isRule(rule) ? asBuilt(rule, ids) : rule))));
   if (problems.length) {
     return {
       kind: 'failed',
@@ -243,20 +446,43 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
       },
     };
   }
+  const { columns: byRelations, derived } = relationColumns(checked);
+  const builtLater = (table: string) => ({ later: byRelations.get(table) ?? new Map<string, RelationColumn>(), laterWhole: !derived.has(table) });
+  const neededProblem = (where: string, rules: readonly BlueprintPolicy[], columns: readonly string[]): ToolFailure | null => {
+    const read = rules.map(tablePolicyFromBlueprint).flatMap((rule) => (rule.with_check ? [rule, { type: rule.with_check.type, data: rule.with_check.data ?? {} }] : [rule]));
+    const needed = dataNodesForPolicies(read, new Set(columns));
+    return needed.problems.length ? { code: 'invalid-input', message: `${where}: ${needed.problems.join(' ')}` } : null;
+  };
   const readings: ReadingTable[] = [];
   for (const table of newTables(checked)) {
     const clash = fieldNodeClash(table) ?? renamedFieldNamed(table, checked) ?? checkConstraintProblem(table, checked);
     if (clash) return { kind: 'failed', failure: clash };
-    const rules = (table.policies ?? []).map(tablePolicyFromBlueprint);
-    const columns = [...(table.fields ?? []).map(({ name }) => name), ...fieldsAddedByNodes(table.nodes ?? []).fields.map(({ name }) => name)];
-    const needed = dataNodesForPolicies(rules.flatMap((rule) => rule.with_check ? [rule, { type: rule.with_check.type, data: rule.with_check.data ?? {} }] : [rule]), new Set(columns));
-    if (needed.problems.length) return { kind: 'failed', failure: { code: 'invalid-input', message: `Table "${table.table_name}": ${needed.problems.join(' ')}` } };
-    const change = columnChange(table.table_name, (table.fields ?? []).map(({ name }) => ({ name })), table.nodes ?? [], rules);
-    if (change.kind === 'failed') return { kind: 'failed', failure: { ...change.failure, message: `Table "${table.table_name}": ${change.failure.message}` } };
-    readings.push({ name: table.table_name, rules: ((table.policies ?? []) as BlueprintPolicy[]).map(readingRule) });
+    const where = `Table "${table.table_name}"`;
+    const added = fieldsAddedByNodes(table.nodes ?? []);
+    const columns = [...(table.fields ?? []).map(({ name }) => name), ...added.fields.map(({ name }) => name)];
+    const at: ColumnsAtBuild = { own: new Set(columns), whole: added.unknown.length === 0, ...builtLater(table.table_name) };
+    const problem = neededProblem(where, rulesOf(table), columns) ?? inheritProblem(where, table.table_name, table.nodes, at) ?? ruleColumnProblem(where, table.table_name, rulesOf(table), at);
+    if (problem) return { kind: 'failed', failure: problem };
+    readings.push({ name: table.table_name, rules: rulesOf(table).map(readingRule) });
   }
-  // A rule of a new table reads the blueprint's tables by name, or tables that exist before it, whose rules cannot read
-  // a new one, so a loop runs only through new tables.
+  for (const { relation, index } of newJunctions(checked)) {
+    const where = relationLabel(index);
+    const added = fieldsAddedByNodes(relation.nodes ?? []);
+    const links = [relation.source_field_name, relation.target_field_name];
+    const at: ColumnsAtBuild = {
+      own: new Set(added.fields.map(({ name }) => name)),
+      whole: added.unknown.length === 0,
+      ...builtLater(relation.junction_table_name),
+      junction: { links, ends: [relation.source_table, relation.target_table] },
+    };
+    const columns = [...at.own, ...links.filter((link): link is string => typeof link === 'string')];
+    const name = relation.junction_table_name;
+    const problem = neededProblem(where, rulesOf(relation), columns) ?? inheritProblem(where, name, relation.nodes, at) ?? ruleColumnProblem(where, name, rulesOf(relation), at);
+    if (problem) return { kind: 'failed', failure: problem };
+    readings.push({ name, rules: rulesOf(relation).map(readingRule) });
+  }
+  // A rule of a new table or junction table reads the tables the blueprint makes, or tables that exist before it, whose
+  // rules cannot read a new one, so a loop runs only through the tables it makes.
   const loop = readLoopFailure(readings, readings);
   if (loop) return { kind: 'failed', failure: loop };
   return { kind: 'ok', value: checked };
@@ -272,29 +498,65 @@ function schemasNamed(definition: BlueprintDefinition): string[] {
   ].filter((name): name is string => typeof name === 'string');
 }
 
+/** The first rule that names a table of the blueprint with a schema, as a failure, or null. */
+function blueprintTableWithSchema(definition: BlueprintDefinition): ToolFailure | null {
+  const made = madeNames(definition);
+  for (const table of definition.tables) {
+    for (const [index, rule] of rulesOf(table).entries()) {
+      const [named] = tablesNamedWithSchema(rule.data).filter(({ name }) => made.has(name));
+      if (!named) continue;
+      const { name, idKey, schemaKey, tableKey } = named;
+      return {
+        code: 'invalid-input',
+        message:
+          `Table "${table.table_name ?? 'of the module'}", rule ${index + 1} (${rule.$type}): "${schemaKey}" and "${tableKey}" name ${name}, a table of this blueprint. ` +
+          `The backend builds a rule that gives a schema at once, before the later tables of the blueprint exist, and a rule that names a table of the blueprint by "${tableKey}" alone once all of them do.`,
+        hint: `For another table named ${name}, give its "${idKey}".`,
+        calls: [suggest('describe_policy_type', { type: rule.$type }, `Name ${name}, a table of this blueprint, by "${tableKey}" alone, with no "${schemaKey}"`)],
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * What provision_blueprint checks before it changes anything: an owned
  * project, a blueprint the registry's JSON Schema takes once its defaults are
- * filled in, rules that fit their nodes and the roles of the database, the
- * schemas it names, none of its new tables yet, and the tables its relations
- * name.
+ * filled in, rules that fit their nodes and the roles of the database and
+ * that name its own tables without a schema, the schemas it names, none of its
+ * new tables yet, and the tables its relations name.
  */
 export async function provisionBlueprintReady(params: Blueprint, cwd: string): Promise<Result<ProvisionBlueprintReady>> {
   const ready = await ownedProjectReady(cwd);
   if (ready.kind === 'failed') return ready;
   const expanded = expandBlueprintDefaults(params.definition as unknown as Record<string, unknown>) as unknown as BlueprintDefinition;
-  const rules = expanded.tables.flatMap(rulesOf);
+  const withSchema = blueprintTableWithSchema(expanded);
+  if (withSchema) return { kind: 'failed', failure: withSchema };
+  const allRules = (definition: BlueprintDefinition) => ruleEntries(definition).flatMap(({ entry }) => rulesOf(entry));
+  const rules = allRules(expanded);
   const roles = await rolesFor(ready.value, rules);
   if (roles.kind === 'failed') return roles;
-  const newNames = new Set(newTables(expanded).map((table) => table.table_name));
-  const existingTables = namesTableAlone(rules, newNames) ? await readTables(ready.value) : undefined;
+  const madeHere = madeNames(expanded);
+  const existingTables = namesTableAlone(rules, madeHere) ? await readTables(ready.value) : undefined;
   if (existingTables?.kind === 'failed') return existingTables;
-  const withIds = await withRulesChanged(expanded, (all, label) => withTableIds(ready.value, all, existingTables?.value ?? [], label, newNames));
+  // The backend resolves a ref_table alone itself, by its name in the whole database, and builds such a rule after the
+  // relations; so a name one table of the database has stays, and the backend cannot resolve the others.
+  const alone = new Set<string>();
+  for (const rule of rules) {
+    withTableKeys(rule.data, (named) => {
+      if (named.idKey === 'ref_table_id' && !madeHere.has(named.name)) alone.add(named.name);
+      return undefined;
+    });
+  }
+  const once = await namedOnce(ready.value, alone);
+  if (once.kind === 'failed') return once;
+  const keepsName = (named: TableNamedAlone) => named.idKey === 'ref_table_id' && once.value.has(named.name);
+  const withIds = await withRulesChanged(expanded, (all, label) => withTableIds(ready.value, all, existingTables?.value ?? [], label, { made: madeHere, keepsName }));
   if (withIds.kind === 'failed') return withIds;
-  const existing = await relatedColumns(ready.value, withIds.value.tables.flatMap(rulesOf), existingTables?.value);
+  const existing = await relatedColumns(ready.value, allRules(withIds.value), existingTables?.value);
   if (existing.kind === 'failed') return existing;
   const related = existing.value ? { ...existing.value, ...newTableColumns(expanded) } : undefined;
-  const checked = blueprintChecks(withIds.value, { roles: roles.value, related });
+  const checked = blueprintChecks(withIds.value, { roles: roles.value, related, existing: existingTables?.value ?? [] });
   if (checked.kind === 'failed') return checked;
   const physical = await withRulesChanged(checked.value, (all, label) => withPhysicalSchemas(ready.value, all, label));
   if (physical.kind === 'failed') return physical;
@@ -314,17 +576,10 @@ export async function provisionBlueprintReady(params: Blueprint, cwd: string): P
 
 // The access of each table a blueprint creates, then of the junction table of each many-to-many relation: its rules
 // and grants as the backend receives them, with the read-only limit the backend adds beside a team rule, its own fields
-// and the columns its nodes add (a new table has no rows), and the names the backend stores differently.
-type Junction = { $type: 'RelationManyToMany'; junction_table_name: string; junction_table_id?: string; policies?: BlueprintPolicy[]; grants?: TableAccessInput['grants'] };
-
-// The junction tables the relations make, with the name they give: the build makes each with row security on.
-const newJunctions = (definition: BlueprintDefinition): Junction[] =>
-  ((definition.relations ?? []) as unknown as Junction[]).filter(
-    (relation) => relation.$type === 'RelationManyToMany' && typeof relation.junction_table_name === 'string' && relation.junction_table_id == null,
-  );
-
-function junctionPlan({ junction_table_name: name, policies = [], grants }: Junction): PlanTableAccess {
-  const rules = policies.filter(isRule);
+// and the columns its nodes add (a new table has no rows), and the names the backend stores differently. The build
+// makes each junction table with row security on.
+function junctionPlan({ relation: { junction_table_name: name, grants, ...relation } }: ReturnType<typeof newJunctions>[number]): PlanTableAccess {
+  const rules = rulesOf(relation);
   const access = planTableAccess(name, undefined, { policies: [...rules.map(tablePolicyFromBlueprint), ...addedByBackend(rules, grants)], grants, rls_enabled: true });
   const notes = [renameNote('table', name), ...readOnlyNotes(rules, grants)].filter((note): note is string => note !== undefined);
   return { ...access, ...(notes.length ? { notes } : {}) };
@@ -336,8 +591,9 @@ export const provisionBlueprintPlan = ({ definition, related }: Pick<ProvisionBl
     const policies = (table.policies ?? []) as BlueprintPolicy[];
     const grants = table.grants as TableAccessInput['grants'];
     const rules = policies.map(tablePolicyFromBlueprint);
+    const linked = [...(relationColumns(definition).columns.get(table.table_name)?.keys() ?? [])];
     // The blueprint was refused before this when a rule reads a column the table will not have.
-    const change = columnChange(table.table_name, (table.fields ?? []).map(({ name }) => ({ name })), table.nodes ?? [], rules);
+    const change = columnChange(table.table_name, [...(table.fields ?? []).map(({ name }) => name), ...linked].map((name) => ({ name })), table.nodes ?? [], rules);
     const columns = change.kind === 'ok' ? change.value : { added: [], reused: [], failsIfRows: [], fields: [], notes: [] };
     const own = (table.fields ?? []).map((field) => ({
       name: field.name,

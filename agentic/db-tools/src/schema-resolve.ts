@@ -309,6 +309,19 @@ export async function withPhysicalSchemas<T extends { $type: string; data?: unkn
   };
 }
 
+/** The names among `names` that one table of the project database has, in any schema: the ones the backend resolves by the name alone. */
+export async function namedOnce(context: ProjectContext, names: ReadonlySet<string>): Promise<Result<Set<string>>> {
+  if (names.size === 0) return { kind: 'ok', value: new Set() };
+  try {
+    const result = await context.api.table.findMany({ select: { name: true }, where: { databaseId: { equalTo: context.databaseId }, name: { in: [...names] } } }).execute();
+    if (!result.ok) return { kind: 'failed', failure: failureFromErrors(result.errors, 'Failed to read the tables of the project database') };
+    const found = (result.data.tables?.nodes ?? []).map((table) => table.name);
+    return { kind: 'ok', value: new Set(found.filter((name) => found.indexOf(name) === found.lastIndexOf(name))) };
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the tables of the project database') };
+  }
+}
+
 /** Whether a rule names a table by its name alone (see `withTableKeys`), other than one in `made`. */
 export function namesTableAlone(rules: ReadonlyArray<{ data?: unknown }>, made: ReadonlySet<string> = new Set()): boolean {
   let found = false;
@@ -324,15 +337,16 @@ export function namesTableAlone(rules: ReadonlyArray<{ data?: unknown }>, made: 
 /**
  * The rules with the id of each table they name by its name alone (see `withTableKeys`): the one table of that name
  * among `tables`. The backend then writes the table's schema and name beside the id. A name in `made`, a table the
- * blueprint makes, stays as it is: the backend resolves it once it has made the blueprint's tables. A name no table
- * has, or that several have, is refused, with the tables there are or the schema of each.
+ * blueprint makes, stays as it is: the backend resolves it once it has made the blueprint's tables; so does a name
+ * `keepsName` takes once it names one table. A name no table has, or that several have, is refused, with the tables
+ * there are or the schema of each.
  */
 export async function withTableIds<T extends { $type: string; data?: unknown }>(
   context: ProjectContext,
   rules: readonly T[],
   tables: ReadonlyArray<{ id: string; name: string; schemaId: string }>,
   label: (index: number) => string,
-  made: ReadonlySet<string> = new Set(),
+  { made = new Set(), keepsName = () => false }: { made?: ReadonlySet<string>; keepsName?: (named: TableNamedAlone) => boolean } = {},
 ): Promise<Result<T[]>> {
   const unresolved: Array<{ index: number; named: TableNamedAlone; matches: typeof tables }> = [];
   const value = rules.map((rule, index) => rule.data === undefined ? rule : {
@@ -340,7 +354,7 @@ export async function withTableIds<T extends { $type: string; data?: unknown }>(
     data: withTableKeys(rule.data, (named) => {
       if (made.has(named.name)) return undefined;
       const matches = tables.filter((table) => table.name === named.name);
-      if (matches.length === 1) return { [named.idKey]: matches[0].id };
+      if (matches.length === 1) return keepsName(named) ? undefined : { [named.idKey]: matches[0].id };
       unresolved.push({ index, named, matches });
       return undefined;
     }),

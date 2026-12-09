@@ -342,9 +342,10 @@ export function tablesRead(type: string, data: Record<string, unknown>): TableRe
 export type ReadingRule = { type: string; role: string; privileges: readonly string[]; data: Record<string, unknown> };
 export type ReadingTable = { name: string; id?: string; rules: readonly ReadingRule[] };
 
-// The rule types whose policy the database has shown to hold a subquery: an owner rule compares a column with
-// (SELECT jwt_public.current_principal_id()), and AuthzValueExists reads its table.
-const SUBQUERY_TYPES = new Set(['AuthzDirectOwner', 'AuthzValueExists']);
+// The rule types whose policy holds no subquery: a constant, or columns compared with constants or now(). The backend
+// writes each function of the signed-in person as a subquery, (SELECT jwt_public.current_principal_id()), so every
+// other type holds one: those that test the person, and those that read a table.
+export const NO_SUBQUERY_TYPES = new Set(['AuthzAllowAll', 'AuthzDenyAll', 'AuthzPublishable', 'AuthzTemporal', 'AuthzValueAllowed']);
 // The privileges the database has shown to fail on a loop.
 const LOOP_PRIVILEGES = ['select', 'insert', 'update', 'delete'];
 
@@ -352,7 +353,7 @@ const privilegesOf = (rule: ReadingRule) => (rule.privileges.includes('all') ? L
 
 function holdsSubquery(rule: ReadingRule): boolean {
   let found = false;
-  eachLeaf(rule.type, rule.data, '', (node) => (found ||= SUBQUERY_TYPES.has(node)));
+  eachLeaf(rule.type, rule.data, '', (node) => (found ||= !NO_SUBQUERY_TYPES.has(node)));
   return found;
 }
 
@@ -362,9 +363,9 @@ function holdsSubquery(rule: ReadingRule): boolean {
  * turn, and refuses when that leads back to a table whose rules it is checking and whose select rules hold a
  * subquery. So for one role, a rule of table A that reads B loops when select rules lead from B back to A, each
  * reading the next table, and a select rule of A holds a subquery. It loops for the privileges of the rule of A.
- * `path` runs from A back to A. Only what the database has shown counts (`tablesRead`, SUBQUERY_TYPES,
- * LOOP_PRIVILEGES, and a rule for the role itself, not for "public"), so a loop it finds is one the database refuses,
- * and some loops are not found. A table named by its name alone counts only when no other table has the name.
+ * `path` runs from A back to A. Only the tables `tablesRead` names count, with LOOP_PRIVILEGES and a rule for the role
+ * itself, not for "public", so a loop it finds is one the database refuses, and some loops are not found. A table
+ * named by its name alone counts only when no other table has the name.
  */
 export function readLoop(tables: readonly ReadingTable[], changed: readonly ReadingTable[]): { path: string[]; role: string; privileges: string[] } | null {
   const find = (ref: TableRef): ReadingTable | undefined => {
@@ -425,7 +426,8 @@ export function readLoopFailure(tables: readonly ReadingTable[], changed: readon
       ? "Let the rule read only the row's own columns, or another table whose rules do not lead back to this one."
       : 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there. ' +
         `When that table links to the other, the node ${INHERIT} copies the column on each write: "parent_fk_field" is the column that links, and "fields" lists the columns to copy. ` +
-        'The node needs the column that links as a field of the table: in a blueprint, list it in the table\'s "fields" too, not only in the relation.',
+        'In a blueprint, the backend builds the node before the relations, so list the column that links in the table\'s "fields" too, not only in the relation, ' +
+        'and give the node "parent_table", the table it links to.',
     ...(self ? {} : { calls: [{ tool: 'describe_node_type', input: { type: INHERIT }, why: `See the parameters of ${INHERIT}` }] })
   };
 }
