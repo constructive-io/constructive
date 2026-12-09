@@ -69,6 +69,8 @@ export type TableRecord = {
   schemaId: string;
   /** Set when a node of another table made this table. */
   derivedFrom?: TableSource;
+  /** Set when this is the entity table of an entity type: the name of that type. */
+  entityType?: string;
   fields: SchemaField[];
   policyRules: SchemaPolicy[];
   /** The names of its policy rows: PostgreSQL keeps a policy name unique per table. */
@@ -158,11 +160,12 @@ const groupBy = <T extends { tableId: string }>(rows: T[]): Map<string, T[]> => 
 };
 
 /**
- * The application tables of the bound database (every one, or those named), with all their access parts: every table
- * of the app's own schema, which holds the tables nodes make for other tables, and the app tables of other schemas.
+ * The application tables of the bound database (every one, or those named), with all their access parts: the app
+ * tables, and in the app's own schema also the tables a node made for another table and the entity tables of entity
+ * types. The backend's own tables in that schema stay out.
  */
 export async function readTables(context: ProjectContext, names?: string[]): Promise<Result<TableRecord[]>> {
-  const { api, databaseId, schemaId } = context;
+  const { api, modules, databaseId, schemaId } = context;
   try {
     const tablesResult = await api.table
       .findMany({
@@ -203,6 +206,15 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
         row.sourceTable ? [[row.tableId, { table: row.sourceTable.name, kind: row.kind, ...(NODE_OF_KIND[row.kind] ? { node: NODE_OF_KIND[row.kind] } : {}) }]] : [],
       ),
     );
+    const unexplained = tableNodes.filter((table) => table.schemaId === schemaId && table.category !== 'APP' && !sources.has(table.id));
+    const entityTypes = new Map<string, string>();
+    if (unexplained.length) {
+      const entityResult = await modules.entityTypeProvision
+        .findMany({ select: { name: true, outEntityTableId: true }, where: { databaseId: { equalTo: databaseId } } })
+        .execute();
+      if (!entityResult.ok) return { kind: 'failed', failure: failureFromErrors(entityResult.errors, 'Failed to read the entity types') };
+      for (const row of entityResult.data.entityTypeProvisions.nodes) if (row.outEntityTableId) entityTypes.set(row.outEntityTableId, row.name);
+    }
 
     const fieldRows = fieldsResult.data.fields.nodes;
     const fieldNames = new Map(fieldRows.map((field) => [field.id, field.name]));
@@ -211,11 +223,12 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     const grants = groupBy(grantsResult.data.tableGrants.nodes as GrantRow[]);
     return {
       kind: 'ok',
-      value: tableNodes.map((table) => ({
+      value: tableNodes.filter((table) => !unexplained.includes(table) || entityTypes.has(table.id)).map((table) => ({
         id: table.id,
         name: table.name,
         schemaId: table.schemaId,
         ...(sources.has(table.id) ? { derivedFrom: sources.get(table.id) } : {}),
+        ...(entityTypes.has(table.id) ? { entityType: entityTypes.get(table.id) } : {}),
         fields: (fields.get(table.id) ?? []).map((field) => ({
           name: field.name,
           type: fieldTypeToTypeName(field.type),

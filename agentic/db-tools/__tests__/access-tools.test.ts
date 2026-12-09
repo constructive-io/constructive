@@ -158,6 +158,9 @@ function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
   if (/createBlueprint\b/.test(query)) return { data: { createBlueprint: { blueprint: { id: 'bp-1', name: 'notes_1' } } } };
   if (/constructBlueprint/.test(query)) return { data: { constructBlueprint: { result: 'bc-1' } } };
   if (/blueprintConstructions\b/.test(query)) return { data: { blueprintConstructions: { nodes: [{ status: 'constructed', tableMap: { notes: 't9' } }] } } };
+  if (/\bentityTypeProvisions\b/.test(query) && /\boutEntityTableId\b/.test(query)) {
+    return { data: { entityTypeProvisions: { nodes: [{ name: 'channel', outEntityTableId: 't-channels' }] } } };
+  }
   if (/\bentityTypeProvisions\b/.test(query)) return { data: { entityTypeProvisions: { nodes: [{ id: 'et-1', prefix: 'channel', outMembershipType: 3 }] } } };
   if (/\bapis\b/.test(query)) return { data: { apis: { nodes: [{ roleName: 'authenticated', anonRole: 'anonymous' }, { roleName: 'app_member', anonRole: null }] } } };
   if (/\bderives\b/.test(query)) return { data: { derives: { nodes: derives } } };
@@ -306,6 +309,21 @@ describe('a table that a node of another table made', () => {
     expect((result.content[0] as { text: string }).text).toContain(
       'posts_history\n  made by the DataHistory node of posts: the backend copies the rules of posts to it and keeps the copies in step, so change the rules of posts.',
     );
+  });
+
+  it('describe_schema and explain_access: mark the entity table of an entity type with it, and leave out a table of the backend\'s own in the app schema', async () => {
+    otherTables = [
+      { id: 't-channels', name: 'channels', category: 'CORE', schemaId: 'schema-1' },
+      { id: 't6', name: 'backend_own', category: 'CORE', schemaId: 'schema-1' },
+    ];
+
+    const schema = await run('describe_schema', {});
+    expect(schema.details.tables.map((table: { name: string }) => table.name)).toEqual(['posts', 'channels']);
+    expect(schema.details.tables[1].entityType).toBe('channel');
+    expect((schema.content[0] as { text: string }).text).toMatch(/^channels {2}\(made by the entity type channel\)$/m);
+
+    const explained = await run('explain_access', { table_name: 'channels' });
+    expect((explained.content[0] as { text: string }).text).toContain('channels\n  made by the entity type channel, as its entity table.');
   });
 
   it('set_access: refuses it with the call that shows the rules of the table it was made for, and sends nothing', async () => {

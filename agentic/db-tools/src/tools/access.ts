@@ -147,13 +147,22 @@ const ExplainAccessZod = strictObject('the input', {
 export type ExplainedRule = WrittenRule & Pick<PlanRule, 'words'> & { risks: string[] };
 
 /** The access of one live table: each rule in words, the grants, row security, and what may be wrong. */
-export type ExplainedTable = { name: string; derivedFrom?: TableSource; rules: ExplainedRule[]; grants: string[]; rowSecurity: boolean; findings: AccessFinding[] };
+export type ExplainedTable = {
+  name: string;
+  derivedFrom?: TableSource;
+  entityType?: string;
+  rules: ExplainedRule[];
+  grants: string[];
+  rowSecurity: boolean;
+  findings: AccessFinding[];
+};
 
 function explained(table: TableRecord, related?: RelatedColumns): ExplainedTable {
   const input = { ...accessInputOf(table), ...(related ? { related } : {}) };
   return {
     name: table.name,
     ...(table.derivedFrom ? { derivedFrom: table.derivedFrom } : {}),
+    ...(table.entityType ? { entityType: table.entityType } : {}),
     rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related, input.grants).words, risks: ruleRisks(policy) })),
     grants: grantWords(input.grants),
     rowSecurity: input.rls_enabled !== false,
@@ -175,6 +184,7 @@ function accessText(table: ExplainedTable): string[] {
   return [
     table.name,
     ...(source ? [`  made by ${madeBy(source)}: ${copiedRules(source.table)}, so change the rules of ${source.table}.`] : []),
+    ...(table.entityType ? [`  made by the entity type ${table.entityType}, as its entity table.`] : []),
     ...(table.rules.length ? rulesText(table.rules) : ['  rules: none']),
     `  grants: ${table.grants.join('; ') || 'none'}`,
     ...(table.rowSecurity ? [] : ['  row security: off, so the rules do not apply']),

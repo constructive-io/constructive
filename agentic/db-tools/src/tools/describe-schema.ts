@@ -15,6 +15,8 @@ type SchemaTable = {
   name: string;
   /** Set when a node of another table made this table. */
   derivedFrom?: TableSource;
+  /** Set when this is the entity table of an entity type: the name of that type. */
+  entityType?: string;
   fields: SchemaField[];
   /** Every policy type of the table, each once. */
   policies: string[];
@@ -38,7 +40,11 @@ function formatText(details: DescribeSchemaDetails): string {
   const indent = (lines: string[]) => lines.map((line) => `  ${line}`);
   return details.tables
     .map((table) => [
-      table.derivedFrom ? `${table.name}  (made by ${madeBy(table.derivedFrom)})` : table.name,
+      table.derivedFrom
+        ? `${table.name}  (made by ${madeBy(table.derivedFrom)})`
+        : table.entityType
+          ? `${table.name}  (made by the entity type ${table.entityType})`
+          : table.name,
       ...indent(alignColumns(table.fields.map((field) => [field.name, field.type, field.isRequired ? 'required' : '', defaultText(field.defaultValue), fieldLimits(field)]))),
       ...indent(alignColumns(table.policyRules.map(ruleCells)))
     ].join('\n'))
@@ -74,6 +80,7 @@ async function describeTables(context: ProjectContext, tableName: string | undef
     return {
       name: table.name,
       ...(table.derivedFrom ? { derivedFrom: table.derivedFrom } : {}),
+      ...(table.entityType ? { entityType: table.entityType } : {}),
       fields: table.fields,
       policies: [...new Set(policyRules.map((rule) => rule.$type))],
       policyRules,
