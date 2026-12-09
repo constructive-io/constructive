@@ -90,9 +90,19 @@ function scored(schema: IntrospectionSchema, term: string): Scored[] {
   return entries.filter((entry) => entry.quality >= 0);
 }
 
-/** Types and root fields come before the fields of other types (which repeat a type name in every payload), and in each group exact names come first, then prefixes, then the rest. */
+/**
+ * The group of a match: a type or root field of exactly that name, then the operations an agent runs, then the types,
+ * then the fields of other types, which repeat a type name in every payload.
+ */
+function group({ match, quality }: Scored): number {
+  if (match.kind === 'field') return 3;
+  if (quality === 0) return 0;
+  return match.kind === 'type' ? 2 : 1;
+}
+
+/** By group, and in each group exact names first, then prefixes, then the rest. */
 const byRank = (a: Scored, b: Scored): number =>
-  Number(a.match.kind === 'field') - Number(b.match.kind === 'field') ||
+  group(a) - group(b) ||
   a.quality - b.quality ||
   KIND_ORDER[a.match.kind] - KIND_ORDER[b.match.kind] ||
   a.match.name.localeCompare(b.match.name);

@@ -531,19 +531,37 @@ describe('api search and api describe', () => {
     reply = ({ body }) => (body.query.includes('__schema') ? { body: { data: SCHEMA } } : { body: { data: {} } });
   });
 
-  it('finds types and root fields before the fields of other types, exact names first, with the first line of each description', async () => {
+  it('finds an exact name first, then the operations, then the types, then the fields of other types, with the first line of each description', async () => {
     const { code, json } = await run(['api', 'search', 'database', '--plane', 'api']);
     expect(code).toBe(0);
     expect(json.data.total).toBe(6);
     expect(json.data.matches).toEqual([
       { kind: 'type', name: 'Database', typeKind: 'OBJECT', description: 'A database of an app.' },
       { kind: 'query', name: 'databases', type: 'DatabaseConnection', description: 'Reads the databases.' },
-      { kind: 'type', name: 'DatabaseConnection', typeKind: 'OBJECT' },
       { kind: 'mutation', name: 'createDatabase', type: 'CreateDatabasePayload', description: 'Creates a database.' },
+      { kind: 'type', name: 'DatabaseConnection', typeKind: 'OBJECT' },
       { kind: 'type', name: 'CreateDatabasePayload', typeKind: 'OBJECT' },
       { kind: 'field', name: 'CreateDatabasePayload.database', type: 'Database' }
     ]);
     expect(seen[0]).toMatchObject({ path: '/api/graphql', authorization: `Bearer ${API_KEY}` });
+  });
+
+  it('lists the operations that hold the term inside their name before the types whose name starts with it', async () => {
+    const invites = {
+      __schema: {
+        ...SCHEMA.__schema,
+        types: [
+          object('Query', null, [field('invitesModules', named('InvitesModuleConnection')), field('orgInvites', named('OrgInviteConnection'))]),
+          object('Mutation', null, [field('createOrgInvite', named('CreateOrgInvitePayload'))]),
+          object('InvitesModule', null, []),
+          object('InvitesModuleConnection', null, []),
+          object('OrgInvite', null, [])
+        ]
+      }
+    };
+    reply = ({ body }) => (body.query.includes('__schema') ? { body: { data: invites } } : { body: { data: {} } });
+    const { json } = await run(['api', 'search', 'invite', '--plane', 'modules']);
+    expect(json.data.matches.map((match: { name: string }) => match.name)).toEqual(['invitesModules', 'orgInvites', 'createOrgInvite', 'InvitesModule', 'InvitesModuleConnection', 'OrgInvite']);
   });
 
   it.each([[['api', 'search', 'database']], [['api', 'search', 'database', '--plane', 'modules']]])('does not point %j to the app plane when that is not the case', async (argv) => {
