@@ -105,7 +105,17 @@ const PLANE_OF: Record<string, ServedPlane | CheckedAppPlane> = {
   AppInviteToken: 'app-admin',
   ClaimAppInvite: 'app-auth',
   ApproveAppMember: 'app-admin',
-  SetAppMembershipDefaults: 'app-admin'
+  SetAppMembershipDefaults: 'app-admin',
+  AccountSecurity: 'auth',
+  EnableEmailCodes: 'auth',
+  DisableEmailCodes: 'auth',
+  EnableApp: 'auth',
+  ConfirmApp: 'auth',
+  DisableApp: 'auth',
+  BackupCodes: 'auth',
+  ChangePassword: 'auth',
+  SendDeletionToken: 'auth',
+  DeleteAccount: 'auth'
 };
 
 const schemaOf = (plane: ServedPlane | CheckedAppPlane): GraphQLSchema => schemas[plane in SCHEMA_OF ? SCHEMA_OF[plane as CheckedAppPlane] : (plane as ServedPlane)];

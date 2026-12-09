@@ -14,6 +14,7 @@ import { mcpCommand } from './commands/mcp';
 import { passthroughCommands } from './commands/passthrough';
 import { setupCommands } from './commands/setup';
 import { toolCommands } from './commands/tools';
+import { upkeepCommands } from './commands/upkeep';
 import { CLI_NAME, refuseRejectedCredential, retryRejectedAgent, type StoredCredentialUse } from './session';
 import { helpTopics } from './topics';
 
@@ -122,6 +123,7 @@ function withSynonyms(command: CommandDefinition, names: ReadonlySet<string>): C
 function commandsWith(tools: CommandDefinition[]): CommandDefinition[] {
   const all = [
     ...accountCommands,
+    ...upkeepCommands,
     ...agentCommands,
     ...contextCommands,
     ...dbCommands,
