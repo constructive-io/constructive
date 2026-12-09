@@ -11,6 +11,7 @@ import {
   documentError,
   FIX_DOCUMENT,
   type Plane,
+  reachableTargets,
   type ReadRequest,
   readRequest,
   type RequestNext,
@@ -252,16 +253,32 @@ async function request(input: DocumentInput, ctx: CommandContext, command: strin
 
 type Requested = Awaited<ReturnType<typeof request>>;
 
-/** The root fields of the operation that the API of the database bound to this directory has; none when it is not bound. */
-async function appRootFields(operation: Operation, ctx: CommandContext): Promise<string[]> {
-  const root = operation.type === 'mutation' ? 'mutationType' : 'queryType';
+const ROOT_KEYS: Record<Operation['type'], string> = { query: 'queryType', mutation: 'mutationType', subscription: 'subscriptionType' };
+
+/**
+ * The planes this run can reach, other than the one `sent` went to, whose root type for the operation has every one of
+ * `fields`: the planes of the backend and those of the app of this directory. A plane that cannot be read has none.
+ */
+async function planesWithRootFields(fields: string[], operation: Operation, sent: Target, ctx: CommandContext): Promise<Plane[]> {
+  const root = ROOT_KEYS[operation.type];
   try {
-    const target = await resolveTarget({ plane: 'app' }, await openSession(ctx), ctx);
-    const data = (await send(target, { query: `{ __schema { ${root} { fields { name } } } }` }, `Reading the root fields of ${target.endpoint}`, () => [])) as {
-      __schema: Record<string, { fields: Array<{ name: string }> } | null>;
-    };
-    const names = new Set((data.__schema[root]?.fields ?? []).map((field) => field.name));
-    return [...new Set(operation.fields.map((field) => field.name))].filter((name) => names.has(name));
+    const { targets } = await reachableTargets(await openSession(ctx), ctx);
+    const found = await Promise.all(
+      targets
+        .filter((target) => target.plane !== sent.plane)
+        .map(async (target): Promise<Plane[]> => {
+          try {
+            const data = (await send(target, { query: `{ __schema { ${root} { fields { name } } } }` }, `Reading the root fields of ${target.endpoint}`, () => [])) as {
+              __schema: Record<string, { fields: Array<{ name: string }> } | null>;
+            };
+            const names = new Set((data.__schema[root]?.fields ?? []).map((field) => field.name));
+            return fields.every((name) => names.has(name)) ? [target.plane] : [];
+          } catch {
+            return [];
+          }
+        })
+    );
+    return found.flat();
   } catch {
     return [];
   }
@@ -350,10 +367,10 @@ function codeRefusal(details: unknown, ctx: CommandContext): { next: NextStep[];
 }
 
 /**
- * Sends the document. When the default plane refuses a root field of it that its root type does not have and the app
- * of this directory has, the error says so, and its step sends the document there; for a change, as a new plan, since
- * it goes to another API. Any other document the backend refuses as GraphQL gets the steps of `documentRefusal`, and
- * one it refuses by a code that says too little those of `codeRefusal`.
+ * Sends the document. When the plane refuses root fields of it that its root type does not have and another plane this
+ * run can reach has them all, the error names that plane, and its step sends the document there; for a change, as a new
+ * plan, since it goes to another API. Any other document the backend refuses as GraphQL gets the steps of
+ * `documentRefusal`, and one it refuses by a code that says too little those of `codeRefusal`.
  */
 async function sendDocument(input: DocumentInput, { target, operation, read, failureNext }: Requested, action: string, ctx: CommandContext): Promise<unknown> {
   try {
@@ -363,17 +380,20 @@ async function sendDocument(input: DocumentInput, { target, operation, read, fai
     const coded = error.code === 'failed' ? codeRefusal(error.details, ctx) : undefined;
     if (coded) throw new CliError<CliCode>({ code: 'failed', message: error.message, hint: coded.hint, exitCode: error.exitCode, details: error.details, next: coded.next });
     if (error.code !== 'invalid-input') throw error;
-    const refused = input.plane === undefined ? refusedRootFields(error.details, operation) : [];
-    const fields = refused.length ? (await appRootFields(operation, ctx)).filter((name) => refused.includes(name)) : [];
-    if (fields.length) {
-      const where = `${listed(fields)} ${fields.length === 1 ? 'is' : 'are'} on the API of the app of this directory, not on the api plane`;
+    const fields = [...new Set(refusedRootFields(error.details, operation))];
+    const planes = fields.length ? await planesWithRootFields(fields, operation, target, ctx) : [];
+    if (planes.length) {
+      const one = fields.length === 1;
+      const where = `${listed(fields)} ${one ? 'is' : 'are'} not on the ${target.plane} plane: the ${listed(planes)} ${planes.length === 1 ? 'plane has' : 'planes have'} ${one ? 'it' : 'them'}`;
       throw new CliError<CliCode>({
         code: 'invalid-input',
         message: error.message,
-        hint: `${where}. Run the document again with --plane app.`,
+        hint: `${where}. Run the document again with --plane ${planes.length === 1 ? planes[0] : 'and one of them'}.`,
         exitCode: ExitCode.usage,
         details: error.details,
-        next: [ctx.followUp(['--plane', 'app'], { why: `Send the document to the app: ${where}`, drop: isChange(operation) ? ['yes', 'approve'] : [] })]
+        next: planes.map((plane) =>
+          ctx.followUp(['--plane', plane], { why: `Send the document to the ${plane} plane, which has ${listed(fields)}`, drop: ['plane', ...(isChange(operation) ? ['yes', 'approve'] : [])] })
+        )
       });
     }
     const refusal = documentRefusal(error.details, input, ctx);

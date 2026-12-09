@@ -522,6 +522,23 @@ describe('api errors', () => {
       const { json } = await run(['api', 'query', '{ a: tables(filter: {}) { totalCount } b: tables(condition: {}) { totalCount } }']);
       expect(steps(json)).toEqual(['constructive api describe Query.tables']);
     });
+
+    it.each([
+      [['api', 'query', '{ orgLimits { nodes { name } } }'], ['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'modules']],
+      [['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'auth'], ['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'modules']],
+      [['api', 'mutate', 'mutation { createOrgLimit(input: {}) { clientMutationId } }', '--yes'], ['api', 'mutate', 'mutation { createOrgLimit(input: {}) { clientMutationId } }', '--plane', 'modules']]
+    ])('%j names the plane that has the root field the plane it went to lacks, and the step sends it there', async (argv, step) => {
+      const roots = { queryType: { fields: [{ name: 'orgLimits' }] }, mutationType: { fields: [{ name: 'createOrgLimit' }] } };
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: at === '/modules/graphql' ? roots : { queryType: { fields: [{ name: 'databases' }] }, mutationType: { fields: [] } } } } };
+        const field = /\{ (\w+)/.exec(body.query)[1];
+        return { body: { errors: [{ message: `Cannot query field "${field}" on type "${body.query.startsWith('mutation') ? 'Mutation' : 'Query'}".`, locations: [{ line: 1, column: 3 }] }] } };
+      };
+      const { code, json } = await run(argv);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', hint: expect.stringMatching(/^(orgLimits|createOrgLimit) is not on the (api|auth) plane: the modules plane has it\./) });
+      expect(json.meta.next.map((next: { argv: string[] }) => next.argv.slice(1).filter((word) => word !== '--json'))).toEqual([step]);
+    });
   });
 
   it.each([

@@ -474,8 +474,9 @@ describe('a document for the app of this directory, sent to the api plane', () =
     const words = json.meta.next[0].argv.slice(1).filter((word: string) => word !== '--json');
     expect(words).toEqual([...argv.filter((word) => word !== '--yes'), '--plane', 'app']);
 
-    await run(words);
-    expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost' });
+    const before = seen.length;
+    await run(argv.includes('--yes') ? [...words, '--yes'] : words);
+    expect(seen.slice(before).filter((call) => call.query === argv[2]).map((call) => call.host)).toEqual(['api-shop.localhost']);
   });
 
   it.each([
