@@ -1,26 +1,37 @@
 import { CliError, type CommandContext, ExitCode, failureError, type NextStep } from '@agentic-kit/command';
 import { answerText, classifyBackendErrors, deriveSubdomainEndpoint, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
-import type { PlanAccount, ToolFailure } from '@agentic-kit/harness';
-import { stashDirectories } from '@agentic-kit/session';
+import { listed, type PlanAccount, type ToolFailure } from '@agentic-kit/harness';
+import { appAuthEndpoint, DERIVED_PLANES, type DerivedPlane, derivedPlaneEndpoint, PLANES as STORED_PLANES, stashDirectories } from '@agentic-kit/session';
 import type { Dirent, Stats } from 'fs';
 import { readdir, readFile, realpath, stat } from 'fs/promises';
 import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
-import { activeAccount, type ActiveBackend, activeBackend, APP_SIGN_IN_HINT, CLI_NAME, controlPlane, planAccount, type Session, signedOutError } from '../../session';
-import { boundApp } from '../app';
+import { activeAccount, type ActiveBackend, activeBackend, APP_SIGN_IN_HINT, boundDatabaseId, CLI_NAME, controlPlane, planAccount, type Session, signedOutError } from '../../session';
+import { type BoundApp, boundApp } from '../app';
 
-export const PLANES = ['api', 'auth', 'modules', 'agent', 'compute', 'app'] as const;
+/** The planes of the app of the database bound to a directory: app is its data API. */
+const APP_PLANES = ['app', 'app-auth', 'app-admin', 'app-usage', 'app-storage'] as const;
+type AppPlane = (typeof APP_PLANES)[number];
+
+export const PLANES = [...STORED_PLANES, ...DERIVED_PLANES, ...APP_PLANES] as const;
 export type Plane = (typeof PLANES)[number];
 
-const PLANE_ENDPOINT: Record<Exclude<Plane, 'app'>, keyof ActiveBackend> = {
+const PLANE_ENDPOINT: Record<(typeof STORED_PLANES)[number], keyof ActiveBackend> = {
   api: 'apiEndpoint',
   auth: 'authEndpoint',
   modules: 'modulesEndpoint',
   agent: 'agentEndpoint',
   compute: 'computeEndpoint'
 };
+
+/** The first host label of each plane of an app beside its auth plane, before "-<database name>": the data API of shop is api-shop. */
+const APP_HOST: Record<Exclude<AppPlane, 'app-auth'>, string> = { app: 'api', 'app-admin': 'admin', 'app-usage': 'usage', 'app-storage': 'storage' };
+
+const isAppPlane = (plane: Plane): plane is AppPlane => (APP_PLANES as readonly string[]).includes(plane);
+
+const isDerivedPlane = (plane: Plane): plane is DerivedPlane => (DERIVED_PLANES as readonly string[]).includes(plane);
 
 export interface TargetInput {
   plane?: Plane;
@@ -31,7 +42,12 @@ export const TARGET_PROPERTIES = {
   plane: z
     .enum(PLANES)
     .optional()
-    .describe('Where to send it: a plane of the session backend (default: api), or app, the API of the database bound to this directory, as the user signed in to its app (app login)')
+    .describe(
+      'Where to send it. A plane of the session backend, with the session credential (default: api): api, auth, modules, agent, compute, ' +
+        'admin (organizations, members, invites), usage (plans, billing, limits), storage (buckets, files), objects, config (secrets) or remote (machines). ' +
+        'Or a plane of the app of the database bound to this directory, with the app sign-in (app login): app (its data API), app-auth (its users sign up and sign in there), ' +
+        'app-admin (its members, invites), app-usage or app-storage. The operator planes cluster and migrate are not available'
+    )
 };
 
 declare const planeEndpoint: unique symbol;
@@ -39,10 +55,10 @@ declare const planeEndpoint: unique symbol;
 /** The endpoint of a plane of the session backend; only `resolveTarget` makes one, so a request can go nowhere else. */
 export type PlaneEndpoint = string & { readonly [planeEndpoint]: true };
 
-/** The credential a request carries: the session's, the app sign-in's on the app plane, or none when no one is signed in (`why` says so). */
+/** The credential a request carries: the session's, the app sign-in's on a plane of the app, or none when no one is signed in (`why` says so). */
 export type TargetCredential = { kind: 'session' | 'app'; bearer: string; account: PlanAccount } | { kind: 'none'; why: string };
 
-/** Where a request goes: a plane of the session backend, or the API of the bound database there (`database`). */
+/** Where a request goes: a plane of the session backend, or a plane of the bound database there (`database`). */
 export interface Target {
   plane: Plane;
   endpoint: PlaneEndpoint;
@@ -60,20 +76,61 @@ function credentialOf(session: Session): TargetCredential {
   return { kind: 'session', bearer: controlPlane(session).bearer, account: planAccount(session) };
 }
 
+/** A plane of the backend, with the session credential; a derived plane only when the api host lets it be derived, else null. */
+function backendTarget(plane: Exclude<Plane, AppPlane>, backend: ActiveBackend, session: Session): Target | null {
+  const endpoint = isDerivedPlane(plane) ? derivedPlaneEndpoint(backend, plane) : backend[PLANE_ENDPOINT[plane]];
+  return endpoint ? { plane, endpoint: endpoint as string as PlaneEndpoint, credential: credentialOf(session) } : null;
+}
+
 /**
- * The plane `--plane` names (default api) of the session backend, with the session credential; or, for app, the API of
- * the database bound to `ctx.cwd`, which the backend serves beside its api plane, with the app sign-in.
+ * A plane of the app, with the app sign-in. Its auth plane is the one app login signs in at; each other plane is the
+ * api host with its own first label and the database name (api-shop, admin-shop).
+ */
+function appTarget(plane: AppPlane, app: BoundApp): Target {
+  const endpoint = plane === 'app-auth' ? appAuthEndpoint(app.backend, app.database.name) : deriveSubdomainEndpoint(app.backend.apiEndpoint, `${APP_HOST[plane]}-${app.database.name}`);
+  const credential: TargetCredential = app.signIn
+    ? { kind: 'app', bearer: app.signIn.accessToken, account: { userId: app.signIn.userId, email: app.signIn.email } }
+    : { kind: 'none', why: `No one is signed in to the app ${app.database.name}, so no credential was sent ("${CLI_NAME} app login" signs in).` };
+  return { plane, endpoint: endpoint as string as PlaneEndpoint, credential, database: app.database };
+}
+
+const notDerivedText = (planes: string[], backend: ActiveBackend): string =>
+  `The CLI finds the ${listed(planes)} ${planes.length === 1 ? 'plane' : 'planes'} only from an api endpoint whose host starts with "api." ` +
+  `(api.example.com gives ${planes[0]}.example.com), and the api endpoint of this backend is ${backend.apiEndpoint}.`;
+
+/**
+ * The plane `--plane` names (default api) of the session backend, with the session credential; or a plane of the app
+ * of the database bound to `ctx.cwd`, which the backend serves beside its own planes, with the app sign-in.
  */
 export async function resolveTarget(input: TargetInput, session: Session, ctx: CommandContext): Promise<Target> {
   const backend = activeBackend(session);
   if (!backend) throw signedOutError(session);
   const plane = input.plane ?? 'api';
-  if (plane !== 'app') return { plane, endpoint: backend[PLANE_ENDPOINT[plane]] as PlaneEndpoint, credential: credentialOf(session) };
-  const app = await boundApp(session, ctx);
-  const credential: TargetCredential = app.signIn
-    ? { kind: 'app', bearer: app.signIn.accessToken, account: { userId: app.signIn.userId, email: app.signIn.email } }
-    : { kind: 'none', why: `No one is signed in to the app ${app.database.name}, so no credential was sent ("${CLI_NAME} app login" signs in).` };
-  return { plane, endpoint: deriveSubdomainEndpoint(app.backend.apiEndpoint, `api-${app.database.name}`) as PlaneEndpoint, credential, database: app.database };
+  if (isAppPlane(plane)) return appTarget(plane, await boundApp(session, ctx));
+  const target = backendTarget(plane, backend, session);
+  if (!target) throw usageError(notDerivedText([plane], backend), 'Use a context whose api endpoint starts with "api.". The planes api, auth, modules, agent and compute of this backend stay available.', '--plane');
+  return target;
+}
+
+/**
+ * Every plane this run can reach, with its credential: the planes of the session backend, and the planes of the app
+ * when this directory is bound to a database. `warnings` names the planes left out and why.
+ */
+export async function reachableTargets(session: Session, ctx: CommandContext): Promise<{ targets: Target[]; warnings: string[] }> {
+  const backend = activeBackend(session);
+  if (!backend) throw signedOutError(session);
+  const targets: Target[] = [];
+  const notDerived: string[] = [];
+  for (const plane of [...STORED_PLANES, ...DERIVED_PLANES]) {
+    const target = backendTarget(plane, backend, session);
+    if (target) targets.push(target);
+    else notDerived.push(plane);
+  }
+  if ((await boundDatabaseId(ctx.cwd, session)).status === 'valid') {
+    const app = await boundApp(session, ctx);
+    targets.push(...APP_PLANES.map((plane) => appTarget(plane, app)));
+  }
+  return { targets, warnings: notDerived.length ? [notDerivedText(notDerived, backend)] : [] };
 }
 
 /** The warnings a request's target carries: that it went with no credential. */
@@ -126,7 +183,7 @@ export async function send(target: Target, body: Request, action: string, next: 
 
 /** A refusal by the app of a request that carried no app sign-in: the fix is to sign in to the app, not its rules. */
 function signInToApp(failure: ToolFailure, target: Target, action: string): ToolFailure {
-  if (failure.code !== 'permission-denied' || target.plane !== 'app' || target.credential.kind !== 'none') return failure;
+  if (failure.code !== 'permission-denied' || !isAppPlane(target.plane) || target.credential.kind !== 'none') return failure;
   return { code: 'app-signed-out', message: `${action}: the app refused it, and no one is signed in to the app of this directory.`, hint: APP_SIGN_IN_HINT };
 }
 

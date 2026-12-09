@@ -217,6 +217,33 @@ describe('the app of this directory', () => {
   });
 });
 
+describe('the other planes of the app of this directory', () => {
+  it.each([['app-auth', 'auth-shop'], ['app-admin', 'admin-shop'], ['app-usage', 'usage-shop'], ['app-storage', 'storage-shop']])(
+    'sends --plane %s to the %s host of the app, with the app sign-in and never the platform credential',
+    async (plane, host) => {
+      await addContext();
+      storeSignedIn(openStore(stash), 'dev');
+      await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+      const { code } = await run(['api', 'query', '{ currentUser { id } }', '--plane', plane]);
+      expect(code).toBe(0);
+      expect(seen.at(-1)).toMatchObject({ host: `${host}.localhost`, bearer: 'app-token' });
+    }
+  );
+
+  it("sends to the app's auth plane with no credential when no one is signed in to the app, as an app user signs up", async () => {
+    await addContext();
+    const read = await run(['api', 'query', '{ currentUser { id } }', '--plane', 'app-auth']);
+    expect(read.code).toBe(0);
+    expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', bearer: undefined });
+    expect(read.json.meta.warnings).toEqual([expect.stringMatching(/No one is signed in to the app shop/)]);
+
+    const document = 'mutation ($input: SignUpInput!) { signUp(input: $input) { clientMutationId } }';
+    const planned = await run(['api', 'mutate', document, '--variables', '-', '--plane', 'app-auth', '--dry-run'], '{"input":{"email":"new@example.com","password":"not-shown"}}');
+    expect(planned.json.data.plan.target).toEqual({ kind: 'no-credential', endpoint: at('auth-shop') });
+    expect(planned.out).not.toContain('not-shown');
+  });
+});
+
 describe('a document for the app of this directory, sent to the api plane', () => {
   it.each([
     [['api', 'query', '{ notes { nodes { id } } }']],

@@ -1,4 +1,5 @@
-import { CliError, type CommandContext, type ReadCommand } from '@agentic-kit/command';
+import { CliError, type CommandContext, type NextStep, type ReadCommand } from '@agentic-kit/command';
+import { listed } from '@agentic-kit/harness';
 import {
   getIntrospectionQuery,
   type IntrospectionField,
@@ -11,8 +12,8 @@ import {
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
-import { boundDatabaseId, CLI_NAME, failureNext, openSession } from '../../session';
-import { resolveTarget, send, type Target, TARGET_PROPERTIES, type TargetInput,targetWarnings } from './target';
+import { CLI_NAME, failureNext, openSession } from '../../session';
+import { type Plane, PLANES, reachableTargets, resolveTarget, send, type Target, TARGET_PROPERTIES, type TargetInput, targetWarnings } from './target';
 
 type RootKind = 'query' | 'mutation' | 'subscription';
 type MatchKind = RootKind | 'type' | 'field';
@@ -63,12 +64,10 @@ function rootKinds(schema: IntrospectionSchema): Map<string, RootKind> {
 
 const publicTypes = (schema: IntrospectionSchema): IntrospectionType[] => schema.types.filter((type) => !type.name.startsWith('__'));
 
-/**
- * Every type and field whose name holds `term`. Types and root fields come
- * before the fields of other types (which repeat a type name in every payload),
- * and in each group exact names come first, then prefixes, then the rest.
- */
-export function search(schema: IntrospectionSchema, term: string): Match[] {
+type Scored = { match: Match; quality: number };
+
+/** Every type and field whose name holds `term`, with how well it matches: an exact name, then a prefix, then the rest. */
+function scored(schema: IntrospectionSchema, term: string): Scored[] {
   const wanted = term.toLowerCase();
   const quality = (name: string): number => {
     const lower = name.toLowerCase();
@@ -77,25 +76,47 @@ export function search(schema: IntrospectionSchema, term: string): Match[] {
     return lower.includes(wanted) ? 2 : -1;
   };
   const roots = rootKinds(schema);
-  const scored: Array<{ match: Match; quality: number }> = [];
+  const entries: Scored[] = [];
   for (const type of publicTypes(schema)) {
-    scored.push({ match: { kind: 'type', name: type.name, typeKind: type.kind, ...shortDescription(type.description) }, quality: quality(type.name) });
+    entries.push({ match: { kind: 'type', name: type.name, typeKind: type.kind, ...shortDescription(type.description) }, quality: quality(type.name) });
     const root = roots.get(type.name);
     for (const field of fieldsOf(type)) {
-      scored.push({
+      entries.push({
         match: { kind: root ?? 'field', name: root ? field.name : `${type.name}.${field.name}`, type: typeName(field.type), ...shortDescription(field.description) },
         quality: quality(field.name)
       });
     }
   }
-  return scored
-    .filter((entry) => entry.quality >= 0)
-    .sort((a, b) =>
-      Number(a.match.kind === 'field') - Number(b.match.kind === 'field') ||
-      a.quality - b.quality ||
-      KIND_ORDER[a.match.kind] - KIND_ORDER[b.match.kind] ||
-      a.match.name.localeCompare(b.match.name))
-    .map((entry) => entry.match);
+  return entries.filter((entry) => entry.quality >= 0);
+}
+
+/** Types and root fields come before the fields of other types (which repeat a type name in every payload), and in each group exact names come first, then prefixes, then the rest. */
+const byRank = (a: Scored, b: Scored): number =>
+  Number(a.match.kind === 'field') - Number(b.match.kind === 'field') ||
+  a.quality - b.quality ||
+  KIND_ORDER[a.match.kind] - KIND_ORDER[b.match.kind] ||
+  a.match.name.localeCompare(b.match.name);
+
+/** Every type and field whose name holds `term`, in the order of `byRank`. */
+export function search(schema: IntrospectionSchema, term: string): Match[] {
+  return scored(schema, term).sort(byRank).map((entry) => entry.match);
+}
+
+/** A match on every plane that has a type or field of that kind, name and type. */
+export type PlaneMatch = Match & { planes: Plane[] };
+
+/** The matches of several planes, in the order of `byRank`: a match that several planes have is one, with each plane in the order of `PLANES`. */
+export function searchPlanes(schemas: Array<{ plane: Plane; schema: IntrospectionSchema }>, term: string): PlaneMatch[] {
+  const merged = new Map<string, { match: PlaneMatch; quality: number }>();
+  for (const { plane, schema } of [...schemas].sort((a, b) => PLANES.indexOf(a.plane) - PLANES.indexOf(b.plane))) {
+    for (const { match, quality } of scored(schema, term)) {
+      const key = JSON.stringify([match.kind, match.name, match.type ?? match.typeKind]);
+      const known = merged.get(key);
+      if (known) known.match.planes.push(plane);
+      else merged.set(key, { match: { planes: [plane], ...match }, quality });
+    }
+  }
+  return [...merged.values()].sort(byRank).map((entry) => entry.match);
 }
 
 function shortDescription(text: string | null | undefined): { description?: string } {
@@ -172,17 +193,50 @@ export function describe(schema: IntrospectionSchema, name: string, limit: numbe
   return undefined;
 }
 
+async function introspectTarget(target: Target, ctx: CommandContext, command: string): Promise<IntrospectionSchema> {
+  const data = (await send(target, { query: getIntrospectionQuery() }, `Reading the schema of ${target.endpoint}`, (failure) => failureNext(failure, ctx, [], command))) as IntrospectionQuery;
+  return data.__schema;
+}
+
 async function introspect(input: TargetInput, ctx: CommandContext, command: string): Promise<{ schema: IntrospectionSchema; target: Target }> {
   const session = await openSession(ctx);
   const target = await resolveTarget(input, session, ctx);
-  const data = (await send(target, { query: getIntrospectionQuery() }, `Reading the schema of ${target.endpoint}`, (failure) => failureNext(failure, ctx, [], command))) as IntrospectionQuery;
-  return { schema: data.__schema, target };
+  return { schema: await introspectTarget(target, ctx, command), target };
+}
+
+type PlaneRead = { target: Target; schema: IntrospectionSchema } | { target: Target; error: unknown };
+
+/** The schema of each of `targets`, read together; a plane that fails is kept with its error. */
+async function introspectAll(targets: Target[], ctx: CommandContext, command: string): Promise<PlaneRead[]> {
+  return Promise.all(
+    targets.map(async (target): Promise<PlaneRead> => {
+      try {
+        const schema = await introspectTarget(target, ctx, command);
+        if (!Array.isArray(schema?.types)) throw new Error(`the answer of ${target.endpoint} holds no schema`);
+        return { target, schema };
+      } catch (error) {
+        return { target, error };
+      }
+    })
+  );
+}
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** The warnings of planes read together: each credential warning once, then each plane that could not be read. */
+function readWarnings(reads: PlaneRead[]): string[] {
+  return [
+    ...new Set(reads.flatMap((read) => targetWarnings(read.target))),
+    ...reads.flatMap((read) => ('error' in read ? [`The ${read.target.plane} plane was not searched: ${errorText(read.error)}`] : []))
+  ];
 }
 
 function matchLine(match: Match): string {
   const what = match.type ? `${match.name}: ${match.type}` : `${match.name} (${match.typeKind})`;
   return `${match.kind.padEnd(12)} ${what}${match.description ? `  ${match.description}` : ''}`;
 }
+
+const planeMatchLine = (match: PlaneMatch): string => `${match.planes.join(',').padEnd(12)} ${matchLine(match)}`;
 
 function descriptionText(description: Description): string {
   if (description.kind === 'type') {
@@ -212,31 +266,49 @@ const SearchInput = z.object({
   ...TARGET_PROPERTIES
 });
 
-const apiSearch: ReadCommand<typeof SearchInput, { matches: Match[]; total: number }> = {
+const apiSearch: ReadCommand<typeof SearchInput, { matches: Array<Match | PlaneMatch>; total: number }> = {
   name: 'api search',
   summary: 'Search the GraphQL schema',
-  description: 'Reads the schema of a plane by introspection, and lists the types and fields whose names hold the term, with the first line of each description.',
+  description:
+    'Reads the schema of a plane by introspection, and lists the types and fields whose names hold the term, with the first line of each description. ' +
+    'With no --plane it reads every plane it can reach together (the planes of the backend, and of the app when this directory is bound to a database), and names the planes of each match.',
   effect: 'read',
   input: SearchInput,
   positionals: ['term'],
-  examples: [{ command: `${CLI_NAME} api search database` }, { command: `${CLI_NAME} api search blueprint --plane modules` }],
+  examples: [{ command: `${CLI_NAME} api search invite` }, { command: `${CLI_NAME} api search blueprint --plane modules` }],
   async run(input, ctx) {
     const { limit } = input;
-    const { schema, target } = await introspect(input, ctx, 'api search');
-    const all = search(schema, input.term);
+    if (input.plane !== undefined) {
+      const { schema, target } = await introspect(input, ctx, 'api search');
+      const all = search(schema, input.term);
+      const matches = all.slice(0, limit);
+      const text = matches.length ? matches.map(matchLine).join('\n') : `No type or field name holds "${input.term}".`;
+      return { data: { matches, total: all.length }, text, empty: matches.length === 0, next: searchNext(all, matches, () => input.plane, ctx), warnings: targetWarnings(target) };
+    }
+    const session = await openSession(ctx);
+    const reachable = await reachableTargets(session, ctx);
+    const reads = await introspectAll(reachable.targets, ctx, 'api search');
+    const read = reads.filter((entry): entry is { target: Target; schema: IntrospectionSchema } => 'schema' in entry);
+    // With no plane read, the failure is the one a search of the api plane gives, with its steps.
+    if (read.length === 0) throw (reads[0] as { error: unknown }).error;
+    const all = searchPlanes(read.map((entry) => ({ plane: entry.target.plane, schema: entry.schema })), input.term);
     const matches = all.slice(0, limit);
-    const next = all.length > matches.length
-      ? [ctx.followUp(['--limit', String(all.length)], { drop: ['--limit'], why: 'Show every match' })]
-      : matches.length
-        ? [ctx.nextFor('api describe', { name: matches[0].name, plane: input.plane }, 'See its fields or arguments')]
-        : [];
-    const appSearch = input.plane === undefined && (await boundDatabaseId(ctx.cwd, await openSession(ctx))).status === 'valid'
-      ? [ctx.nextFor('api search', { term: input.term, plane: 'app' }, 'Search the API of the database bound to this directory, where its tables are')]
-      : [];
-    const text = matches.length ? matches.map(matchLine).join('\n') : `No type or field name holds "${input.term}".`;
-    return { data: { matches, total: all.length }, text, empty: matches.length === 0, next: [...appSearch, ...next], warnings: targetWarnings(target) };
+    const text = matches.length ? matches.map(planeMatchLine).join('\n') : `No type or field name holds "${input.term}" on any plane.`;
+    return {
+      data: { matches, total: all.length },
+      text,
+      empty: matches.length === 0,
+      next: searchNext(all, matches, () => matches[0].planes[0], ctx),
+      warnings: [...reachable.warnings, ...readWarnings(reads)]
+    };
   }
 };
+
+/** The next step of a search: the command that shows every match when some are left out, or the description of the first match. */
+function searchNext(all: Match[], matches: Match[], plane: () => Plane | undefined, ctx: CommandContext): NextStep[] {
+  if (all.length > matches.length) return [ctx.followUp(['--limit', String(all.length)], { drop: ['--limit'], why: 'Show every match' })];
+  return matches.length ? [ctx.nextFor('api describe', { name: matches[0].name, plane: plane() }, 'See its fields or arguments')] : [];
+}
 
 const DescribeInput = z.object({
   name: z.string().describe('A type, Type.field, or a root field name'),
@@ -257,11 +329,15 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
     const { schema, target } = await introspect(input, ctx, 'api describe');
     const description = describe(schema, input.name, limit);
     if (!description) {
+      const planes = input.plane === undefined ? await planesWith(input.name, target, ctx) : [];
+      const where = planes.length ? ` The ${listed(planes)} ${planes.length === 1 ? 'plane has' : 'planes have'} it.` : '';
       throw new CliError<CliCode>({
         code: 'not-found',
-        message: `The schema of ${target.endpoint} has no type or field named "${input.name}".`,
-        hint: 'Names are case-sensitive. Search for a part of the name.',
-        next: [ctx.nextFor('api search', { term: input.name, plane: input.plane }, 'Find similar names')]
+        message: `The schema of ${target.endpoint} has no type or field named "${input.name}".${where}`,
+        hint: planes.length ? 'Describe it on that plane with --plane.' : 'Names are case-sensitive. Search for a part of the name.',
+        next: planes.length
+          ? planes.map((plane) => ctx.nextFor('api describe', { name: input.name, plane }, `Describe it on the ${plane} plane`))
+          : [ctx.nextFor('api search', { term: input.name, plane: input.plane }, 'Find similar names')]
       });
     }
     const truncated = description.kind === 'type' && description.total !== undefined && description.total > (description.fields?.length ?? 0);
@@ -272,5 +348,12 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
     return { data: description, text: descriptionText(description), next: next.length ? next : undefined, warnings: targetWarnings(target) };
   }
 };
+
+/** The other planes this run can reach whose schema has a type or field named `name`; a plane that cannot be read is left out. */
+async function planesWith(name: string, read: Target, ctx: CommandContext): Promise<Plane[]> {
+  const { targets } = await reachableTargets(await openSession(ctx), ctx);
+  const reads = await introspectAll(targets.filter((target) => target.plane !== read.plane), ctx, 'api describe');
+  return reads.flatMap((entry) => ('schema' in entry && describe(entry.schema, name, 1) ? [entry.target.plane] : []));
+}
 
 export const schemaCommands = [apiSearch, apiDescribe];
