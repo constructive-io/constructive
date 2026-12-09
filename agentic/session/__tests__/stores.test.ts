@@ -251,29 +251,3 @@ describe('backend-store', () => {
 });
 
 
-describe('context names that used to be reserved', () => {
-  it('treats an app_ name as an ordinary context, so its session and key can still be revoked', () => {
-    const s = bareStore();
-    s.createContext('app_team', {
-      endpoint: LOCAL.apiEndpoint,
-      targets: {
-        api: { endpoint: LOCAL.apiEndpoint },
-        auth: { endpoint: LOCAL.authEndpoint },
-        modules: { endpoint: LOCAL.modulesEndpoint },
-        agent: { endpoint: LOCAL.agentEndpoint },
-        compute: { endpoint: LOCAL.computeEndpoint }
-      }
-    });
-    s.setCurrentContext('app_team');
-    saveSession(s, session, 'app_team');
-
-    expect(currentContextName(s)).toBe('app_team');
-    expect(readBackend(s, 'app_team')).toMatchObject({ name: 'app_team', status: 'complete' });
-    expect(listBackends(s)).toContainEqual(expect.objectContaining({ name: 'app_team', status: 'complete' }));
-    expect(loadSession(s, 'app_team')).toEqual(session);
-
-    expect(() => removeBackend(s, 'app_team')).toThrow(ContextInUseError);
-    clearSession(s, 'app_team');
-    expect(removeBackend(s, 'app_team')).toBe(true);
-  });
-});

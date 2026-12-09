@@ -56,7 +56,6 @@ import type { Writable } from 'stream';
 import { z } from 'zod';
 
 import type { CliCode } from './errors';
-import { migrateProjects } from './project-migration';
 
 export const CLI_NAME = 'constructive';
 
@@ -168,11 +167,7 @@ function invalidOverride(variable: string, problem: string, fix: string): CliErr
 export function openCliStore(ctx: CommandContext): ConfigStore {
   const { env } = ctx;
   try {
-    const store = openStore(stashBaseDir(env));
-    // The first run folds the old keyed store into the array store with embedded endpoints, then strips the
-    // contexts' apps arrays. It is a no-op once the store is migrated.
-    migrateProjects(store);
-    return store;
+    return openStore(stashBaseDir(env));
   } catch (error) {
     if (error instanceof StoreUnusableError) {
       if (error.kind === 'directory' && env.CONSTRUCTIVE_STASH_DIR !== undefined) throw invalidOverride('CONSTRUCTIVE_STASH_DIR', error.problem, error.fix);

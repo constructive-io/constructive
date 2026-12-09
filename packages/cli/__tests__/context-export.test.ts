@@ -82,11 +82,11 @@ function writeNetwork(name = 'localnet', endpoint = API) {
   store.createContext(name, {
     endpoint,
     targets: {
-      api: { endpoint, kind: 'graphql', tags: ['role:control'] },
-      auth: { endpoint: endpoint.replace('api.', 'auth.'), kind: 'graphql', tags: ['role:auth'] },
-      modules: { endpoint: endpoint.replace('api.', 'modules.'), kind: 'graphql', tags: ['role:modules'] },
-      agent: { endpoint: endpoint.replace('api.', 'agent.'), kind: 'graphql', tags: ['role:agent'] },
-      compute: { endpoint: endpoint.replace('api.', 'compute.'), kind: 'graphql', tags: ['role:compute'] }
+      api: { endpoint },
+      auth: { endpoint: endpoint.replace('api.', 'auth.') },
+      modules: { endpoint: endpoint.replace('api.', 'modules.') },
+      agent: { endpoint: endpoint.replace('api.', 'agent.') },
+      compute: { endpoint: endpoint.replace('api.', 'compute.') }
     }
   });
   store.setCurrentContext(name);
@@ -106,7 +106,7 @@ function writeApp(store: ReturnType<typeof openStore>, network = 'localnet', dat
   return api;
 }
 
-/** Empty the project entry's apis, as a migration leaves an entry whose app was not found. */
+/** Empty the project entry's apis. */
 function clearApis(store: ReturnType<typeof openStore>) {
   const projectId = readBinding(project)?.id as string;
   store.upsertProject(projectId, { apis: [] });
@@ -125,20 +125,6 @@ describe('context export', () => {
     expect(result.json.data.context.targets.app.endpoint).toBe('http://api-shop.localhost:3000/graphql');
     expect(result.json.data.context).not.toHaveProperty('createdAt');
     expect(result.json.data.context).not.toHaveProperty('updatedAt');
-  });
-
-  it('ignores a legacy backend field and uses the chosen network', async () => {
-    const store = writeNetwork('localnet', API);
-    writeNetwork('devnet', 'https://api.launchql.dev/graphql');
-    writeApp(store, 'localnet');
-    writeApp(store, 'devnet');
-    writeBinding(project, { backend: API, database: { id: DATABASE_ID, name: 'shop' } }, 'localnet');
-    writeBinding(project, { backend: API, database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
-
-    const result = await run(['context', 'export']);
-
-    expect(result.code).toBe(0);
-    expect(result.json.data).toMatchObject({ network: 'devnet', database: 'shop' });
   });
 
   it('reads --network instead of the chosen context', async () => {
@@ -246,7 +232,7 @@ describe('context export', () => {
     ]);
   });
 
-  it('refuses an invalid network name for endpoints, and no longer advertises --env', async () => {
+  it('refuses an invalid network name for endpoints, and does not advertise --env', async () => {
     writeApp(writeNetwork());
 
     const invalid = await run(['endpoints', '--network', '../other']);
