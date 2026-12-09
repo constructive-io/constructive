@@ -25,6 +25,7 @@ export type {
   FileFieldMeta,
   FileKind,
   ForeignKeyConstraintMeta,
+  ForeignKeyDeleteRule,
   HasRelation,
   IndexMeta,
   InflectionMeta,

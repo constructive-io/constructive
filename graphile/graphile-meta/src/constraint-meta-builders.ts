@@ -2,6 +2,7 @@ import { type BuildContext,buildFieldList } from './table-meta-context';
 import { buildFieldMeta } from './type-mappings';
 import type {
   ForeignKeyConstraintMeta,
+  ForeignKeyDeleteRule,
   PgAttribute,
   PgCodec,
   PgRelation,
@@ -18,6 +19,7 @@ export function buildForeignKeyConstraint(
   remoteCodec: PgCodec | undefined,
   remoteAttributes: Record<string, PgAttribute>,
   remoteAttributeNames: string[],
+  deleteRule: ForeignKeyDeleteRule | null,
   context: BuildContext,
 ): ForeignKeyConstraintMeta {
   const referencedTable = remoteCodec?.name || 'unknown';
@@ -39,6 +41,7 @@ export function buildForeignKeyConstraint(
       ),
     ),
     refTable: { name: referencedTable },
+    deleteRule,
   };
 }
 
@@ -108,6 +111,7 @@ export function buildForeignKeyConstraints(
         remoteCodec,
         remoteAttributes,
         relation.remoteAttributes || [],
+        relation.extensions?.deleteRule ?? null,
         context,
       ),
     );
