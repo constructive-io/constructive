@@ -266,7 +266,9 @@ interface Literal {
 type Clause = Literal[];
 const MAX_CLAUSES = 64;
 
-const checkOf = (literal: Literal): AccessCheck | undefined => (literal.leaf ? ACCESS_CHECKS[literal.leaf.type] : undefined);
+const NAMED_BY_CONDITION: AccessCheck = { person: 'named' };
+
+const checkOf = (literal: Literal): AccessCheck | undefined => (literal.leaf ? (literal.leaf.caller ? NAMED_BY_CONDITION : ACCESS_CHECKS[literal.leaf.type]) : undefined);
 
 function clausesOf(expr: Expr, positive = true): Clause[] | undefined {
   if (expr.kind === 'leaf') return [[{ leaf: expr, positive }]];

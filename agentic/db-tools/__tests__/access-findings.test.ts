@@ -342,6 +342,43 @@ describe('a stored part no Authz node describes is not neutral', () => {
   });
 });
 
+describe('a value rule whose own conditions compare a column of the table it reads with the signed-in person', () => {
+  const ME = { schema: 'jwt_public', function: 'current_user_id' };
+  const mine = { field: 'owner_id', op: '=', value: ME };
+  const open = { field: 'status', op: '=', value: 'open' };
+  const word = (sval: string) => ({ String: { sval } });
+  const compare = (op: string, rexpr: unknown) => ({ A_Expr: { kind: 'AEXPR_OP', name: [word(op)], lexpr: { ColumnRef: { fields: [word('d'), word('owner_id')] } }, rexpr } });
+  const meCall = { FuncCall: { funcname: [word('jwt_public'), word('current_user_id')] } };
+  const storedMine = compare('=', meCall);
+  const storedOpen = { A_Expr: { kind: 'AEXPR_OP', name: [word('=')], lexpr: { ColumnRef: { fields: [word('d'), word('status')] } }, rexpr: { A_Const: { sval: word('open') } } } };
+  const READS = { ref_table: 'collections', join: [{ local_column: 'collection_id', ref_column: 'id' }] };
+
+  it.each([
+    ['names the person', 'AuthzValueExists', { conditions: [mine] }],
+    ['names the person', 'AuthzValueExists', { conditions: mine }],
+    ['names the person', 'AuthzValueExists', { conditions: [open, mine] }],
+    ['names the person', 'AuthzValueExists', { conditions: { AND: [open, mine] } }],
+    ['names the person', 'AuthzValueExists', { conditions_ast: storedMine }],
+    ['names the person', 'AuthzValueExists', { conditions_ast: { BoolExpr: { boolop: 'AND_EXPR', args: [storedOpen, storedMine] } } }],
+    ['names the person', 'AuthzValueMatch', { conditions: [mine], match: { ref_column: 'role', allowed: ['editor'], operator: 'in' } }],
+    ['anyone', 'AuthzValueExists', {}],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, op: '!=' }] }],
+    ['anyone', 'AuthzValueExists', { conditions: { OR: [open, mine] } }],
+    ['anyone', 'AuthzValueExists', { conditions: { NOT: mine } }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ field: 'owner_id', op: '=', ref: { field: 'editor_id' } }] }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, value: '00000000-0000-0000-0000-000000000001' }] }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, value: { schema: 'jwt_public', function: 'current_principal_id' } }] }],
+    ['anyone', 'AuthzValueExists', { conditions: [{ ...mine, field: 'meta', path: ['owner'] }] }],
+    ['anyone', 'AuthzValueExists', { exists: { ref_table: 'grants', join: [{ local_column: 'id', ref_column: 'collection_id' }], conditions: [mine] } }],
+    ['anyone', 'AuthzValueExists', { conditions_ast: compare('<>', meCall) }],
+    ['anyone', 'AuthzValueExists', { conditions_ast: { BoolExpr: { boolop: 'OR_EXPR', args: [storedOpen, storedMine] } } }]
+  ])('%s: %s with %j', (verdict, type, conditions) => {
+    const ids = fired(on([policy(type, ['select', 'update'], { ...READS, ...conditions })])).map(([id]) => id);
+
+    expect(ids.includes('anyone-can-change') ? 'anyone' : 'names the person').toBe(verdict);
+  });
+});
+
 describe('a reused column that is not as the rule\'s Data node makes it', () => {
   test('owner rules on an owner column with no default, and a finding says why', () => {
     const finding = accessFindings({ ...on(PRIVATE), fields: [{ name: 'owner_id', type: 'uuid', required: false, default: null }] }).find((entry) => entry.id === 'reused-column-differs');
