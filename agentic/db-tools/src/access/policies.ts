@@ -439,6 +439,21 @@ export function withTableKeys(value: unknown, add: (named: TableNamedAlone) => R
   return inner;
 }
 
+export type TableNamedWithSchema = { name: string; idKey: string; schemaKey: string; tableKey: string };
+
+/** Each table a rule's data names by its schema and its name, with no id, at any depth. */
+export function tablesNamedWithSchema(value: unknown): TableNamedWithSchema[] {
+  if (Array.isArray(value)) return value.flatMap(tablesNamedWithSchema);
+  if (!isObject(value)) return [];
+  const own = TABLE_KEYS.filter((keys) => typeof value[keys.table] === 'string' && typeof value[keys.schema] === 'string' && value[keys.id] === undefined).map((keys) => ({
+    name: value[keys.table] as string,
+    idKey: keys.id,
+    schemaKey: keys.schema,
+    tableKey: keys.table,
+  }));
+  return [...own, ...Object.values(value).flatMap(tablesNamedWithSchema)];
+}
+
 type Say = (problem: RuleProblem) => void;
 
 // A node's data with its entity_type turned into the membership_type the backend stores (it sets membership_type from

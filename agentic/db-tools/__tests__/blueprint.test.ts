@@ -360,7 +360,7 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
   });
 
   it('refuses a select rule of a new table that reads the table itself, which PostgreSQL refuses as recursion, and sends nothing', async () => {
-    const sameOwner = { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: 'app_public', ref_table: 'notes', join: [{ local_column: 'owner_id', ref_column: 'owner_id' }] } };
+    const sameOwner = { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: 'notes', join: [{ local_column: 'owner_id', ref_column: 'owner_id' }] } };
     const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', nodes: ['DataDirectOwner'], policies: [sameOwner] }] } };
 
     const result = await tool.execute(tool.parameters.parse(params), { cwd });
@@ -408,6 +408,30 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
       code: 'invalid-input',
       message: expect.stringContaining('The rules of task_reviewers read tasks, and the rules of tasks read task_reviewers, so for "authenticated" the database refuses insert and update on task_reviewers'),
     });
+    expect(sent()).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'ref_schema',
+      'ref_table',
+      'reviewers',
+      { $type: 'AuthzComposite', privileges: ['select'], data: { AND: [{ AuthzDirectOwner: { entity_field: 'owner_id' } }, { AuthzValueExists: { ref_schema: 'app_public', ref_table: 'reviewers', join: [{ local_column: 'id', ref_column: 'task_id' }] } }] } },
+    ],
+    [
+      'owned_schema',
+      'owned_table',
+      'task_shares',
+      { $type: 'AuthzRelatedMemberList', privileges: ['select'], data: { owned_schema: 'public', owned_table: 'task_shares', owned_table_key: 'member_ids', owned_table_ref_key: 'task_key', this_object_key: 'share_key' } },
+    ],
+  ])('refuses a rule that names a table of the blueprint with "%s", and says to name it by "%s" alone', async (schemaKey, tableKey, sibling, rule) => {
+    const tasks = { table_name: 'tasks', nodes: ['DataDirectOwner'], fields: [{ name: 'share_key', type: 'uuid' }], policies: [{ $type: 'AuthzDirectOwner', privileges: ['insert', 'update', 'delete'], data: { entity_field: 'owner_id' } }, rule] };
+    const other = { table_name: sibling, nodes: ['DataDirectOwner'], fields: [{ name: 'task_id', type: 'uuid' }, { name: 'task_key', type: 'uuid' }, { name: 'member_ids', type: 'uuid[]' }], policies: [{ $type: 'AuthzDirectOwner', privileges: ['select', 'insert', 'update', 'delete'], data: { entity_field: 'owner_id' } }] };
+
+    const result = await tool.execute(tool.parameters.parse({ name: 'board', description: 'Tasks', definition: { tables: [tasks, other] } }), { cwd });
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining(`Table "tasks", rule 2 (${rule.$type}): "${schemaKey}" and "${tableKey}" name ${sibling}, a table of this blueprint.`) });
+    expect(result.failure.calls[0]).toMatchObject({ tool: 'describe_policy_type', input: { type: rule.$type }, why: `Name ${sibling}, a table of this blueprint, by "${tableKey}" alone, with no "${schemaKey}"` });
     expect(sent()).toBeUndefined();
   });
 

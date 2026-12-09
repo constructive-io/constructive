@@ -1,14 +1,14 @@
 import { type HarnessTool, listed, type PlanTableAccess, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
-import { dataNodesForPolicies, fieldsAddedByNodes, type ReadingTable, readLoopFailure, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint, withTableKeys } from '../access';
+import { dataNodesForPolicies, fieldsAddedByNodes, type ReadingTable, readLoopFailure, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint, tablesNamedWithSchema, withTableKeys } from '../access';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
 import { type Blueprint, blueprintProblems, BlueprintZod } from '../blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault } from '../blueprint/field-type';
 import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
-import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result } from '../failure';
+import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result, suggest } from '../failure';
 import { ownedProjectReady } from '../ready';
 import { namesTableAlone, readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import { addedFindings, columnChange, columnPlan, planTableAccess, readTables, type TableFinding } from '../table-access';
@@ -272,17 +272,40 @@ function schemasNamed(definition: BlueprintDefinition): string[] {
   ].filter((name): name is string => typeof name === 'string');
 }
 
+/** The first rule that names a table of the blueprint with a schema, as a failure, or null. */
+function blueprintTableWithSchema(definition: BlueprintDefinition): ToolFailure | null {
+  const made = new Set(newTables(definition).map((table) => table.table_name));
+  for (const table of definition.tables) {
+    for (const [index, rule] of rulesOf(table).entries()) {
+      const [named] = tablesNamedWithSchema(rule.data).filter(({ name }) => made.has(name));
+      if (!named) continue;
+      const { name, idKey, schemaKey, tableKey } = named;
+      return {
+        code: 'invalid-input',
+        message:
+          `Table "${table.table_name ?? 'of the module'}", rule ${index + 1} (${rule.$type}): "${schemaKey}" and "${tableKey}" name ${name}, a table of this blueprint. ` +
+          `The backend builds a rule that gives a schema at once, before the later tables of the blueprint exist, and a rule that names a table of the blueprint by "${tableKey}" alone once all of them do.`,
+        hint: `For another table named ${name}, give its "${idKey}".`,
+        calls: [suggest('describe_policy_type', { type: rule.$type }, `Name ${name}, a table of this blueprint, by "${tableKey}" alone, with no "${schemaKey}"`)],
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * What provision_blueprint checks before it changes anything: an owned
  * project, a blueprint the registry's JSON Schema takes once its defaults are
- * filled in, rules that fit their nodes and the roles of the database, the
- * schemas it names, none of its new tables yet, and the tables its relations
- * name.
+ * filled in, rules that fit their nodes and the roles of the database and
+ * that name its own tables without a schema, the schemas it names, none of its
+ * new tables yet, and the tables its relations name.
  */
 export async function provisionBlueprintReady(params: Blueprint, cwd: string): Promise<Result<ProvisionBlueprintReady>> {
   const ready = await ownedProjectReady(cwd);
   if (ready.kind === 'failed') return ready;
   const expanded = expandBlueprintDefaults(params.definition as unknown as Record<string, unknown>) as unknown as BlueprintDefinition;
+  const withSchema = blueprintTableWithSchema(expanded);
+  if (withSchema) return { kind: 'failed', failure: withSchema };
   const rules = expanded.tables.flatMap(rulesOf);
   const roles = await rolesFor(ready.value, rules);
   if (roles.kind === 'failed') return roles;
