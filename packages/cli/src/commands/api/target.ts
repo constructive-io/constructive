@@ -12,7 +12,7 @@ import { activeAccount, type ActiveBackend, activeBackend, APP_SIGN_IN_HINT, bou
 import { type BoundApp, boundApp } from '../app';
 
 /** The planes of the app of the database bound to a directory: app is its data API. */
-const APP_PLANES = ['app', 'app-auth', 'app-admin', 'app-usage', 'app-storage'] as const;
+export const APP_PLANES = ['app', 'app-auth', 'app-admin', 'app-usage', 'app-storage'] as const;
 type AppPlane = (typeof APP_PLANES)[number];
 
 /** The planes of the app where the person's app sign-in acts as the owner of the app, so it is never sent for an agent. */

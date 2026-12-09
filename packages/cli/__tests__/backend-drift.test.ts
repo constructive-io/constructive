@@ -4,9 +4,9 @@ import path from 'path';
 import * as ts from 'typescript';
 
 import { createConstructiveCli } from '../src/cli';
-import { type Plane, PLANES } from '../src/commands/api/target';
+import { APP_PLANES, type Plane, PLANES } from '../src/commands/api/target';
 
-type ServedPlane = Exclude<Plane, 'app'>;
+type ServedPlane = Exclude<Plane, (typeof APP_PLANES)[number]>;
 
 /**
  * How the CLI serves each mutation of a plane: `typed` names the commands (or global flags) that do what it does,
@@ -19,8 +19,8 @@ interface PlaneMap {
   'not-for-agents': Record<string, string>;
 }
 
-// The app plane is the API of the person's own database, so no copy of its schema is checked in.
-const SERVED = PLANES.filter((plane): plane is ServedPlane => plane !== 'app');
+// The planes of an app are the APIs of the person's own database, so no copy of their schema is checked in.
+const SERVED = PLANES.filter((plane): plane is ServedPlane => !(APP_PLANES as readonly Plane[]).includes(plane));
 const SCHEMAS = path.resolve(__dirname, '..', '..', '..', 'sdk', 'constructive-sdk', 'schemas');
 const schemas = Object.fromEntries(
   SERVED.map((plane) => [plane, buildSchema(readFileSync(path.join(SCHEMAS, `${plane}.graphql`), 'utf8'))])

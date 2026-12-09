@@ -224,5 +224,102 @@
       "ResourceUsageSummary": "the runtime writes it",
       "WebhookEvent": "the runtime writes it"
     }
+  },
+  "admin": {
+    "typed": {},
+    "generic": [
+      "acceptAppInvite",
+      "acceptOrgInvite",
+      "provisionAppUser",
+      "provisionAppUsersBulk",
+      "provisionBucket",
+      "provisionOrgUser",
+      "provisionOrgUsersBulk",
+      "submitAppInviteCode",
+      "submitOrgInviteCode"
+    ],
+    "not-for-agents": {}
+  },
+  "usage": {
+    "typed": {},
+    "generic": [
+      "provisionBucket"
+    ],
+    "not-for-agents": {
+      "AppLimitEvent": "the limits write it",
+      "BillingUsageSummary": "the metering writes it",
+      "ComputeUsageLog": "the metering writes it",
+      "ComputeUsageSummary": "the metering writes it",
+      "grantBillingCredits": "an operator grant: it needs the manage_billing and add_credits capabilities",
+      "InferencePrice": "a metering catalog: the platform keeps it",
+      "InferenceUsageLog": "the metering writes it",
+      "InferenceUsageSummary": "the metering writes it",
+      "Ledger": "the metering writes it",
+      "MeterCredit": "the metering and operator grants write it",
+      "MeterDefault": "a metering catalog: the platform keeps it",
+      "MeterSource": "a metering catalog: the platform keeps it",
+      "OrgLimitAggregate": "the metering writes it",
+      "OrgLimitEvent": "the limits write it",
+      "seedAppLimitCapsDefaults": "seeds default catalog rows: provisioning runs it",
+      "seedAppLimitDefaults": "seeds default catalog rows: provisioning runs it",
+      "seedMeterDefaults": "seeds default catalog rows: provisioning runs it",
+      "seedOrgLimitCapsDefaults": "seeds default catalog rows: provisioning runs it",
+      "seedOrgLimitDefaults": "seeds default catalog rows: provisioning runs it",
+      "seedPlan": "seeds default catalog rows: provisioning runs it",
+      "StorageUsageLog": "the metering writes it",
+      "StorageUsageSummary": "the metering writes it",
+      "TransferUsageLog": "the metering writes it",
+      "TransferUsageSummary": "the metering writes it"
+    }
+  },
+  "storage": {
+    "typed": {},
+    "generic": [
+      "filesRename",
+      "provisionBucket",
+      "uploadFile",
+      "uploadFiles"
+    ],
+    "not-for-agents": {}
+  },
+  "objects": {
+    "typed": {},
+    "generic": [
+      "initEmptyRepo",
+      "insertNodeAtPath",
+      "insertNodesAtPaths",
+      "provisionBucket",
+      "setAndCommit",
+      "setDataAtPath",
+      "setManyAndCommit"
+    ],
+    "not-for-agents": {}
+  },
+  "config": {
+    "typed": {},
+    "generic": [
+      "_internalSecretsDel",
+      "_internalSecretsRemoveArray",
+      "_internalSecretsRotate",
+      "_internalSecretsSet",
+      "_secretsDel",
+      "_secretsRemoveArray",
+      "_secretsRotate",
+      "_secretsSet",
+      "appInternalSecretsDel",
+      "appInternalSecretsRemoveArray",
+      "appInternalSecretsRotate",
+      "appInternalSecretsSet",
+      "provisionBucket"
+    ],
+    "not-for-agents": {}
+  },
+  "remote": {
+    "typed": {},
+    "generic": [
+      "machinesEnroll",
+      "provisionBucket"
+    ],
+    "not-for-agents": {}
   }
 }
