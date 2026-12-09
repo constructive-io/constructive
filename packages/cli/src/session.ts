@@ -103,8 +103,8 @@ export function appSignInStep(ctx: CommandContext, email: string | undefined, wh
 
 /** How a person tests the rules of a table for real, in the words explain_access ends with. */
 const TEST_RULES_HINT =
-  `Test these rules for real as two users of the app, trying the table as each in turn: \`${CLI_NAME} app members add <email> --save-password <file>\` makes one, ` +
-  `and \`cat <file> | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
+  'Test these rules for real as two users of the app, trying the table as each in turn: with the person\'s own app sign-in as the owner (app login), ' +
+  `\`${CLI_NAME} app members add <email> --save-password <file>\` makes one, and \`cat <file> | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;

@@ -398,10 +398,10 @@ function unreachableFailure(endpoint: string, cause: UnreachableCause, detail: s
   }
 }
 
-function appSignedOut(why = 'Not signed in to the app database yet.'): DataTokenResult {
+function appSignedOut(context: ProjectContext, why?: string): DataTokenResult {
   const failure: ToolFailure = {
     code: 'app-signed-out',
-    message: why,
+    message: why ?? `There is no usable sign-in to ${context.databaseName ? `the app ${context.databaseName}` : 'the app of this database'}, and the record tools act as a user signed in to it.`,
     hint: getHost().appSignInHint ?? 'Sign in from the Sheets tab, or open the Preview and sign in to your app, then try again.',
   };
   return { reason: failureText(failure), failure };
@@ -426,15 +426,15 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
   try {
     preview = host.previewToken ? await host.previewToken({ databaseId: context.databaseId, databaseName: context.databaseName }) : null;
   } catch (err) {
-    return appSignedOut(`Could not read the app sign-in: ${err instanceof Error ? err.message : String(err)}`);
+    return appSignedOut(context, `Could not read the app sign-in: ${err instanceof Error ? err.message : String(err)}`);
   }
-  if (!preview) return appSignedOut();
-  if (broker?.isInvalidToken(context.databaseId, preview.accessToken)) return appSignedOut();
+  if (!preview) return appSignedOut(context);
+  if (broker?.isInvalidToken(context.databaseId, preview.accessToken)) return appSignedOut(context);
 
   const parsed = preview.accessTokenExpiresAt ? Date.parse(preview.accessTokenExpiresAt) : NaN;
   const expiresAt = Number.isNaN(parsed) ? Date.now() + 60 * 60 * 1000 : parsed;
   const skewMs = host.dataTokenSkewMs ?? DEFAULT_DATA_TOKEN_SKEW_MS;
-  if (expiresAt <= Date.now() + skewMs) return appSignedOut();
+  if (expiresAt <= Date.now() + skewMs) return appSignedOut(context);
 
   broker?.adoptToken(context.databaseId, {
     userId: preview.userId,

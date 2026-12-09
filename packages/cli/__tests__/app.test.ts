@@ -1,5 +1,5 @@
 import type { NextStep } from '@agentic-kit/command';
-import type { ExplainedTable } from '@agentic-kit/db-tools';
+import { type ExplainedTable, getHost } from '@agentic-kit/db-tools';
 import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -11,6 +11,7 @@ import { PassThrough, Writable } from 'stream';
 import { createConstructiveCli } from '../src/cli';
 import { accessEntries } from '../src/commands/access';
 import { tableAddNext } from '../src/commands/tools';
+import { configureTools } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
@@ -683,6 +684,14 @@ describe('the steps that act as the app sign-in', () => {
     expect(steps.filter((step) => step.when)).toEqual([]);
     expect(words(await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx)).at(-1)).toEqual(['records', 'add', 'notes', '--records', '<json>']);
     expect(words((await run(['status'])).json.meta.next)).not.toContainEqual(signIn);
+  });
+
+  it('end the access explain prose with the test users, which it says the owner makes with the person\'s app sign-in', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    const { session } = await commandContext([], { env: process.env, cwd: project });
+    configureTools(session);
+    expect(getHost().testRulesHint).toMatch(/^Test these rules for real as two users of the app, .*: with the person's own app sign-in as the owner \(app login\), `constructive app members add/);
   });
 });
 
