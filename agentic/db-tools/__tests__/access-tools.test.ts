@@ -326,6 +326,19 @@ describe('a table that a node of another table made', () => {
     expect((explained.content[0] as { text: string }).text).toContain('channels\n  made by the entity type channel, as its entity table.');
   });
 
+  it.each(['set_access', 'add_policies'])('%s: refuses the entity table of an entity type, whose rules the type made, with the explain of the table and the list of the types, and sends nothing', async (tool) => {
+    otherTables = [{ id: 't-channels', name: 'channels', category: 'CORE', schemaId: 'schema-1' }];
+
+    const result = await run(tool, { table_name: 'channels', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] });
+
+    expect(result.failure).toMatchObject({
+      code: 'unsupported',
+      message: expect.stringMatching(/entity type channel made .*channels.* and its rules/),
+      calls: [suggests('explain_access', { table_name: 'channels' }), suggests('list_entity_types', {})],
+    });
+    expect(provisions()).toEqual([]);
+  });
+
   it('set_access: refuses it with the call that shows the rules of the table it was made for, and sends nothing', async () => {
     const result = await run('set_access', { table_name: 'posts_history', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] });
 

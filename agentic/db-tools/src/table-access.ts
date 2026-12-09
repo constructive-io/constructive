@@ -278,10 +278,26 @@ export async function readTable(context: ProjectContext, name: string): Promise<
 /**
  * A table whose rules a change may replace or add to: one of the app's own schema, which is where a change sends its
  * rules. A listed table outside it, such as the users table of its module, is `unsupported`, and so is a table a node
- * of another table made, whose rules the backend copies from that table.
+ * of another table made, whose rules the backend copies from that table, and the entity table of an entity type,
+ * whose rules the type made.
  */
 export async function readOwnTable(context: ProjectContext, name: string): Promise<Result<TableRecord>> {
   const read = await readTable(context, name);
+  if (read.kind === 'ok' && read.value.entityType) {
+    const { entityType } = read.value;
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'unsupported',
+        message: `The entity type ${entityType} made "${name}" (its entity table) and its rules, and this tool does not change them.`,
+        hint: 'Read its rules, and the entity type that made them.',
+        calls: [
+          suggest('explain_access', { table_name: name }, `See the rules of ${name}`),
+          suggest('list_entity_types', {}, `See the entity type ${entityType}`),
+        ],
+      },
+    };
+  }
   if (read.kind === 'ok' && read.value.derivedFrom) {
     const { table } = read.value.derivedFrom;
     return {
