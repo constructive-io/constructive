@@ -17,7 +17,17 @@ describe('tableBlueprint', () => {
   it.each([
     [[], []],
     [['title:text:required', 'done:boolean'], [{ name: 'title', type: 'text', is_required: true }, { name: 'done', type: 'boolean' }]],
-    [['tags:text[]', 'due_at:timestamptz'], [{ name: 'tags', type: 'text[]' }, { name: 'due_at', type: 'timestamptz' }]]
+    [['tags:text[]', 'due_at:timestamptz'], [{ name: 'tags', type: 'text[]' }, { name: 'due_at', type: 'timestamptz' }]],
+    // A default is the constant it names, or the text field add takes; it may hold a colon.
+    [
+      ['done:boolean:default=false', 'rank:integer:required:default=3', 'due_at:timestamptz:default=now()', "label:text:default='a:b'"],
+      [
+        { name: 'done', type: 'boolean', default: false },
+        { name: 'rank', type: 'integer', is_required: true, default: 3 },
+        { name: 'due_at', type: 'timestamptz', default: 'now()' },
+        { name: 'label', type: 'text', default: "'a:b'" }
+      ]
+    ]
   ])('maps --field %j, --node and --rule to one table with those fields, nodes and rules', (specs, fields) => {
     expect(tableBlueprint({ name: 'tasks', field: specs, node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] })).toEqual({
       name: 'tasks',
@@ -30,6 +40,12 @@ describe('tableBlueprint', () => {
     const node = { $type: 'DataDirectOwner', data: { owner_field_name: 'author_id' } };
     const rule = { ...OWNER_ONLY_RULE, data: { entity_field: 'author_id' } };
     expect(tableBlueprint({ name: 'notes', node: [node], rule: [rule] }).definition.tables[0]).toMatchObject({ nodes: [node], policies: [rule] });
+  });
+
+  it('sends a default the registry blueprint schema takes, so a row that leaves the field out gets it, not null', () => {
+    const blueprint = tableBlueprint({ name: 'tasks', field: ['title:text:required', 'done:boolean:default=false'], node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] });
+    expect(blueprintProblems(expandBlueprintDefaults(blueprint.definition as unknown as Record<string, unknown>))).toEqual([]);
+    expect(provisionBlueprintTool.parameters.parse(blueprint).definition.tables[0].fields).toEqual([{ name: 'title', type: 'text', is_required: true }, { name: 'done', type: 'boolean', default: false }]);
   });
 
   it('gives an owner-only example that the registry blueprint schema takes as it is, and the tool input check keeps', () => {
@@ -130,13 +146,14 @@ describe('table add on the command line', () => {
   });
 
   it.each([
-    ['title', 'must be name:type or name:type:required'],
-    ['title:text:required:unique', 'must be name:type or name:type:required'],
+    ['title', 'must be name:type, name:type:required or name:type:default=<value>'],
+    ['title:text:required:unique', 'must be name:type, name:type:required or name:type:default=<value>'],
+    ['done:boolean:default=', 'its default is empty'],
     [':text', 'its name must start with a letter or _'],
     ['my-title:text', 'its name must start with a letter or _'],
     ['title:', 'its type must be a type name'],
     ['title:te-xt', 'its type must be a type name'],
-    ['title:text:optional', 'its third part can only be required']
+    ['title:text:optional', 'its third part can only be required or default=<value>']
   ])('refuses --field %j before the command runs, and names the part that is wrong', async (field, words) => {
     const { code, json } = await run(['table', 'add', 'tasks', '--rule', RULE, '--field', field]);
     expect(code).toBe(2);

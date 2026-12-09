@@ -76,17 +76,38 @@ const LINKED_TABLES = {
 const FIRST_TABLE = (ctx: CommandContext): NextStep =>
   ctx.nextFor('table add', { name: 'tasks', field: ['title:text:required'], node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] }, 'Add a first table, whose rows only their owner reads and changes');
 
-/** A `--field`: name:type or name:type:required, its name a plain identifier and its type a type name, such as text[]. */
-const FIELD_SPEC = /^[A-Za-z_][A-Za-z0-9_]*:[A-Za-z][A-Za-z0-9_]*(\[\])*(:required)?$/;
+/**
+ * A `--field`: name:type, then :required, then :default=<value>, each optional. Its name is a plain identifier and its
+ * type a type name, such as text[]. The default is the rest of the text, so it may hold a colon.
+ */
+const FIELD_SPEC = /^[A-Za-z_][A-Za-z0-9_]*:[A-Za-z][A-Za-z0-9_]*(\[\])*(:required)?(:default=[\s\S]+)?$/;
+
+const FIELD_FORMS = 'name:type, name:type:required or name:type:default=<value>';
+
+const DEFAULT_PART = ':default=';
+
+/** A `--field` as its parts before the default, and the text of its default when it has one. */
+function splitFieldSpec(spec: string): { parts: string[]; fallback?: string } {
+  const at = spec.indexOf(DEFAULT_PART);
+  return at < 0 ? { parts: spec.split(':') } : { parts: spec.slice(0, at).split(':'), fallback: spec.slice(at + DEFAULT_PART.length) };
+}
 
 /** The part of a `--field` that FIELD_SPEC refuses, in words. */
 function fieldSpecProblem(spec: string): string {
-  const parts = spec.split(':');
-  if (parts.length < 2 || parts.length > 3) return 'must be name:type or name:type:required, such as title:text:required';
+  const { parts, fallback } = splitFieldSpec(spec);
+  if (parts.length < 2 || parts.length > 3) return `must be ${FIELD_FORMS}, such as title:text:required or done:boolean:default=false`;
   const [name, type] = parts;
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return 'its name must start with a letter or _, and hold only letters, digits and _';
   if (!/^[A-Za-z][A-Za-z0-9_]*(\[\])*$/.test(type)) return 'its type must be a type name, such as text, integer or text[]';
-  return 'its third part can only be required';
+  if (parts.length === 3 && parts[2] !== 'required') return 'its third part can only be required or default=<value>';
+  if (fallback === '') return 'its default is empty: give a value after default=, such as default=false';
+  return `must be ${FIELD_FORMS}`;
+}
+
+/** The default of a `--field`: true, false or a number is that constant, and other text is what field add takes as --default-value. */
+function fieldDefault(text: string): string | number | boolean {
+  if (text === 'true' || text === 'false') return text === 'true';
+  return /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : text;
 }
 
 /** The `--field` at `index` names a field the table has already; the error names it by its index, never by its text. */
@@ -119,16 +140,17 @@ function nodeColumns(nodes: readonly Node[], rules: readonly AccessPolicy[]): st
 
 /** The `--field` at `index`, which FIELD_SPEC let through, as the field it adds. */
 function parseField(spec: string, index: number, taken: readonly string[]): FieldBlueprint {
-  const [name, type, required] = spec.split(':');
+  const { parts, fallback } = splitFieldSpec(spec);
+  const [name, type, required] = parts;
   if (taken.includes(name)) throw badField(index, `the table already gets a column of that name (it gets ${taken.join(', ')})`);
-  return required ? { name, type, is_required: true } : { name, type };
+  return { name, type, ...(required ? { is_required: true } : {}), ...(fallback === undefined ? {} : { default: fieldDefault(fallback) }) };
 }
 
 const TableAddInput = z.object({
   name: identifierParam().describe('Table name, snake_case and plural, for example tasks'),
   field: z.array(z.string().regex(FIELD_SPEC, { error: (issue) => fieldSpecProblem(String(issue.input)) }))
     .optional()
-    .describe('name:type or name:type:required'),
+    .describe('name:type, then :required and :default=<value>, each optional'),
   node: z.array(NodeFlag).optional().describe('A Data node: its type (DataDirectOwner), or JSON'),
   rule: RULE_FLAG.meta({ examples: [[OWNER_ONLY_RULE]], 'x-needed': 'Without a rule, no one can read or change the rows.' })
 });
@@ -136,7 +158,7 @@ const TableAddInput = z.object({
 /** The input of `table add`. */
 export type TableAddInput = z.output<typeof TableAddInput>;
 
-/** The blueprint of one new table, from `table add <name> --field name:type[:required] --node <node> --rule <rule>`. */
+/** The blueprint of one new table, from `table add <name> --field name:type[:required][:default=<value>] --node <node> --rule <rule>`. */
 export function tableBlueprint(input: TableAddInput): Blueprint {
   const rules = input.rule;
   const nodes = input.node ?? [];
@@ -244,7 +266,7 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'table add',
     summary: 'Add a table with its rules',
     description:
-      'Adds one table to the bound database. Each --field is name:type or name:type:required. Each --node is a Data node: its type (DataDirectOwner), or JSON with its data. ' +
+      'Adds one table to the bound database. Each --field is name:type, then :required for a field that must have a value, then :default=<value> for the value a row gets when it gives none (done:boolean:default=false); without a default, a field a row leaves out is null. Each --node is a Data node: its type (DataDirectOwner), or JSON with its data. ' +
       `At least one --rule is needed (see "${CLI_NAME} help rules"). Every table also gets id, created_at and updated_at, and the columns its rules need. ` +
       'For several related tables at once, use blueprint apply.',
     input: TableAddInput,
@@ -252,7 +274,7 @@ export const toolEntries: ToolCommandEntry[] = [
     mapInput: tableBlueprint,
     // A suggested blueprint goes to blueprint apply: these flags cannot say one.
     toInput: () => undefined,
-    examples: changeExamples(`table add tasks --field title:text:required --field done:boolean --node ${OWNER_NODE} --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, {
+    examples: changeExamples(`table add tasks --field title:text:required --field done:boolean:default=false --node ${OWNER_NODE} --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, {
       plan: 'See the plan of a table whose rows only their owner reads and changes'
     }),
     notes: [RULE_TYPES_NOTE],

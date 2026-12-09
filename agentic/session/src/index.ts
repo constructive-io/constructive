@@ -43,6 +43,7 @@ export {
   type CodeMethod,
   type CredentialCheck,
   loadSignInChallenge,
+  resendConfirmation,
   saveSignInChallenge,
   SecondFactorRequired,
   signIn,
@@ -52,6 +53,7 @@ export {
   type SignInTarget,
   signInTarget,
   signOut,
+  signUp,
   type SignOutResult,
   verifySession
 } from './auth';
