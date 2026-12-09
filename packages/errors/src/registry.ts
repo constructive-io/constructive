@@ -186,6 +186,13 @@ export const registry = {
     http: 403,
     message: 'Verify this email or phone number before using it for multi-factor authentication.'
   }),
+  MFA_SAME_CHANNEL: defineError({
+    code: 'MFA_SAME_CHANNEL',
+    class: 'public',
+    http: 403,
+    message:
+      'You signed in with this email or phone number, so a code sent to it cannot be your second step. Use another verification method, or sign in with your password.'
+  }),
   SMS_VERIFICATION_DISABLED: defineError({
     code: 'SMS_VERIFICATION_DISABLED',
     class: 'public',

@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
  *
- * Source of truth: the constructive-db error audit (1018 distinct codes
+ * Source of truth: the constructive-db error audit (1019 distinct codes
  * raised via EXCEPTION/THROW across deploy sources + generated output).
  * Regenerate with `python3 scripts/generate-registry.py` (see README.md).
  *
@@ -10,7 +10,7 @@
  * codes carry their raw message (with %-args rendered as {{argN}}). Curated
  * entries in `registry.ts` override anything here (typed context + refined copy).
  *
- * Counts: 1018 total, 699 public, 319 internal.
+ * Counts: 1019 total, 700 public, 319 internal.
  */
 import { defineError, type DefinedError } from '../define';
 import type { ErrorContext } from '../types';
@@ -659,6 +659,7 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'MFA_METHOD_NOT_ALLOWED': defineError({ code: 'MFA_METHOD_NOT_ALLOWED', class: 'public', http: 403, message: 'Mfa method not allowed.' }),
   'MFA_METHOD_NOT_ENABLED': defineError({ code: 'MFA_METHOD_NOT_ENABLED', class: 'public', http: 403, message: 'Mfa method not enabled.' }),
   'MFA_REQUIRED': defineError({ code: 'MFA_REQUIRED', class: 'public', http: 403, message: 'Mfa required.' }),
+  'MFA_SAME_CHANNEL': defineError({ code: 'MFA_SAME_CHANNEL', class: 'public', http: 403, message: 'Mfa same channel.' }),
   'MISSING_FIXTURE_TYPE': defineError({ code: 'MISSING_FIXTURE_TYPE', class: 'internal', http: 500, message: 'Missing fixture type.' }),
   'MISSING_REQUIRED_FIELD': defineError({ code: 'MISSING_REQUIRED_FIELD', class: 'public', http: 400, message: 'Missing required field.' }),
   'MISSING_RLS': defineError({ code: 'MISSING_RLS', class: 'public', http: 400, message: 'Missing rls.' }),
@@ -1681,6 +1682,7 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'MFA_METHOD_NOT_ALLOWED': { class: 'public', dynamic: false, generatedOnly: false },
   'MFA_METHOD_NOT_ENABLED': { class: 'public', dynamic: false, generatedOnly: false },
   'MFA_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
+  'MFA_SAME_CHANNEL': { class: 'public', dynamic: false, generatedOnly: false },
   'MISSING_FIXTURE_TYPE': { class: 'internal', dynamic: false, generatedOnly: false },
   'MISSING_REQUIRED_FIELD': { class: 'public', dynamic: false, generatedOnly: false },
   'MISSING_RLS': { class: 'public', dynamic: false, generatedOnly: false },
@@ -2067,4 +2069,4 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
 };
 
 /** Total number of codes collected from constructive-db. */
-export const GENERATED_CODE_COUNT = 1018;
+export const GENERATED_CODE_COUNT = 1019;
