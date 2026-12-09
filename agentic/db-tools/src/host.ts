@@ -138,6 +138,11 @@ export interface ToolsHost {
   appSignInHint?: string;
   /** Host-specific instruction for restoring a missing app endpoint binding, in the host's own commands or tools. */
   endpointMissingHint?: string;
+  /**
+   * Host-specific instruction for testing the access rules as users of the app, in the host's own commands, for a
+   * host that can make such a user. Absent hosts end explain_access with the sentence that these tools cannot.
+   */
+  testRulesHint?: string;
   /** Treat tokens expiring within this window as already expired. Default 30s. */
   dataTokenSkewMs?: number;
   /**

@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 import { allNodeTypes, type FieldDefault, policyNodeTypes } from 'node-type-registry';
 
 import { accessFindings, constructiveDbTools, constructiveGateDeps, explainPolicy, fieldsAddedByNodes, TABLE_NEEDS, type TableAccessInput } from '../src';
-import { configureHost } from '../src/host';
+import { configureHost, getHost } from '../src/host';
 import { APP_PUBLIC_PHYSICAL, DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
@@ -282,6 +282,17 @@ describe('explain_access', () => {
     const result = await run('explain_access', { table_name: 'posts' });
 
     expect((result.content[0] as { text: string }).text.split('\n').at(-1)).toMatch(/person .* two app users.*these tools cannot create an app user/);
+  });
+
+  it('ends its text with the host\'s own way to test the rules as app users, when the host has one', async () => {
+    const hint = 'Make two users of the app with the host, then try the table as each.';
+    configureHost({ ...getHost(), testRulesHint: hint });
+
+    const result = await run('explain_access', { table_name: 'posts' });
+
+    const lines = (result.content[0] as { text: string }).text.split('\n');
+    expect(lines.at(-1)).toBe(hint);
+    expect(lines.join('\n')).not.toContain('these tools cannot create an app user');
   });
 
   it('gives beside each rule the risks of its types, a composite\'s own and its parts\', and says each risk once in the text', async () => {

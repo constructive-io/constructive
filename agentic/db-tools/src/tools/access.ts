@@ -33,6 +33,7 @@ import { type AccessPolicy, AccessPolicyZod, AuthzTypeZod, ruleShapeProblems } f
 import type { ProjectContext } from '../context';
 import { failedResult, failureFromError, type FailureMeaning, failureText, noRowCreated, type Result, suggest } from '../failure';
 import { statusAdapter } from '../graphql-http';
+import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
 import { findMetaTable, META_QUERY, type MetaResponse, type RawMetaTable } from '../records/meta';
 import { storedName, withPhysicalSchemas } from '../schema-resolve';
@@ -191,7 +192,7 @@ export const explainAccessTool: HarnessTool<typeof ExplainAccessZod, { tables: E
     const related = await relatedColumns(ready.value, records.flatMap((table) => table.policyRules), Array.isArray(read.value) ? read.value : undefined);
     if (related.kind === 'failed') return failedResult(related.failure, { tables: [] });
     const tables = records.map((table) => explained(table, related.value));
-    const text = tables.length ? [...tables.flatMap(accessText), TEST_THE_RULES].join('\n') : 'No application tables yet.';
+    const text = tables.length ? [...tables.flatMap(accessText), getHost().testRulesHint ?? TEST_THE_RULES].join('\n') : 'No application tables yet.';
     return { content: [{ type: 'text', text }], details: { tables } };
   },
 };
