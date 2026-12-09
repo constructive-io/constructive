@@ -151,6 +151,14 @@ describe('the registry', () => {
     expect(json.error).toMatchObject({ code: 'unknown-command', details: { suggestions: [command] } });
   });
 
+  it('says an entity type is a kind of group inside the app, and that the organization of the account is something else', async () => {
+    const group = await run(['entity-type', '--help']);
+    expect(group.out).toMatch(/entity-type create +Create a kind of group inside the app/);
+    expect(group.out).not.toMatch(/\borg\b/);
+    const create = await run(['entity-type', 'create', '--help']);
+    expect(create.out).toContain('the organization of your Constructive account is something else: "constructive org" gives the steps that reach it.');
+  });
+
   it.each([[['org', '--help', '--json']], [['orgs']], [['organization', 'create', 'my-team']], [['team']], [['invite', 'sam@example.com']]])('answers %j with what an organization is, and the searches that find its operations', async (argv) => {
     const { code, json } = await run(argv);
     expect(code).toBe(2);

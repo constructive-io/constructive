@@ -466,7 +466,10 @@ export const toolEntries: ToolCommandEntry[] = [
   }),
   toolCommand(createEntityTypeTool, {
     name: 'entity-type create',
-    summary: 'Create an entity type (org, team, project)',
+    summary: 'Create a kind of group inside the app, such as its teams',
+    description:
+      `${createEntityTypeTool.description} An entity type is a kind of group inside the app, for its own users; ` +
+      `the organization of your Constructive account is something else: "${CLI_NAME} org" gives the steps that reach it.`,
     positionals: ['name'],
     examples: changeExamples('entity-type create team --has-invites'),
     next: (_details, _params, ctx) => [ENTITY_TYPE_LIST(ctx)]
