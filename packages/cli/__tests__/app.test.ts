@@ -574,6 +574,20 @@ describe('records list', () => {
     expect(confirm.out + confirm.err + login.out + login.err).not.toMatch(/second-pw|tok-1|extra-x9/);
   });
 
+  it('refuses an empty stdin, says that what was piped in was empty and what stdin must hold, and steps to the same run', async () => {
+    await addContext();
+    const before = seen.length;
+    const login = await run(['app', 'login', '--email', 'second@example.com', '--password-stdin'], '');
+    expect(login.code).toBe(2);
+    expect(login.json.error).toMatchObject({ code: 'invalid-input', message: "--password-stdin reads the person's password from stdin as one line, and stdin was empty, so nothing was sent.", details: { flag: '--password-stdin' } });
+    expect(login.json.error.cause).toMatch(/unset or empty/);
+    expect(login.json.error.hint).toContain('printf %s "$PASSWORD" | constructive app login --email second@example.com --password-stdin');
+    expect(login.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['app', 'login', '--email', 'second@example.com', '--password-stdin']]);
+    const confirm = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], '\n');
+    expect(confirm.json.error.message).toMatch(/^--password-stdin reads two lines from stdin, the link of the confirmation email once .*, and stdin was empty/);
+    expect(seen.filter((call, i) => i >= before && /verifyEmail|signIn/.test(call.query))).toEqual([]);
+  });
+
   it('confirms the address with the link of the email and the password from stdin, with no browser; a wrong password or a value that is no link changes nothing and says so', async () => {
     await addContext();
     const emailId = '0f0e0d0c-0000-4000-8000-000000000001';

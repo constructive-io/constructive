@@ -1284,22 +1284,18 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
     }
     const value = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
     const lines = value.split(/\r?\n/).length;
-    if (value && lines > (two ? 2 : 1)) {
-      throw new CliError<CliCode>({
-        code: 'invalid-input',
-        message: `${flag} reads ${two ? `two lines from stdin, ${two.holds}` : `${secret.what} from stdin as one line`}, and stdin held ${lines} lines, so nothing was sent.`,
-        hint: `Pipe ${two ? `those two lines` : secret.what} and nothing else, for example: printf ${two ? `'%s\\n%s' ${two.pipe}` : `%s ${secret.pipe}`} | ${CLI_NAME} ${command} ${flag}.`,
-        exitCode: ExitCode.usage,
-        details: { flag }
-      });
-    }
-    if (value) return value;
+    if (value && lines <= (two ? 2 : 1)) return value;
+    const again = ctx.followUp([], { why: `Run it again with ${two ? `the two lines` : secret.what} piped to stdin` });
+    const reads = `${flag} reads ${two ? `two lines from stdin, ${two.holds}` : `${secret.what} from stdin as one line`}`;
+    const example = `printf ${two ? `'%s\\n%s' ${two.pipe}` : `%s ${secret.pipe}`} | ${again.command}`;
     throw new CliError<CliCode>({
       code: 'invalid-input',
-      message: `${flag} read nothing from stdin.`,
-      hint: `Pipe ${secret.what} into the command, for example: printf %s ${secret.pipe} | ${CLI_NAME} ${command} ${flag}.`,
+      message: `${reads}, and stdin ${value ? `held ${lines} lines` : 'was empty'}, so nothing was sent.`,
+      ...(value ? {} : { cause: 'A variable that is unset or empty, or an empty file, pipes nothing.' }),
+      hint: `Pipe ${two ? 'those two lines' : secret.what} and nothing else, for example: ${example}.`,
       exitCode: ExitCode.usage,
-      details: { flag }
+      details: { flag },
+      next: [again]
     });
   }
   if (!ctx.interactive) {
