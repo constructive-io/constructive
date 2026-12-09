@@ -65,7 +65,7 @@ const TEMPLATE_LIST = step(['template', 'list'], 'See the templates');
 const ENTITY_TYPE_LIST = step(['entity-type', 'list'], 'See the entity types');
 
 /** The input of a whole blueprint of two new tables that link, as the last example of blueprint apply shows it. */
-const LINKED_TABLES = {
+export const LINKED_TABLES = {
   name: 'music',
   description: 'Artists and their albums',
   definition: {
@@ -82,16 +82,16 @@ const LINKED_TABLES = {
   }
 };
 
+/** The JSON Schema of a blueprint definition, every key written out: `blueprint apply --schema`, and `help blueprint-shape` in words. */
+export const BLUEPRINT_SHAPE = blueprintDefinitionShape({
+  node: `A node type: its name, or {"$type", "data"} with the data its type takes. \`${CLI_NAME} table nodes\` lists the types a table takes, and \`${CLI_NAME} table nodes <type>\` shows the data of one.`,
+  rule: `One access rule. \`${CLI_NAME} access types <type>\` shows the data of a policy type, and \`${CLI_NAME} help rules\` the shape of a rule.`
+});
+
 // The whole shape of a definition is the command's own: the tool's params stay small, because an MCP host sends them
-// with every turn.
+// with every turn. The example comes first, so a reader that sees only the start of the output has it.
 const BLUEPRINT_INPUT = BlueprintZod.extend({
-  definition: BlueprintZod.shape.definition.meta({
-    ...blueprintDefinitionShape({
-      node: `A node type: its name, or {"$type", "data"} with the data its type takes. \`${CLI_NAME} table nodes\` lists the types a table takes, and \`${CLI_NAME} table nodes <type>\` shows the data of one.`,
-      rule: `One access rule. \`${CLI_NAME} access types <type>\` shows the data of a policy type, and \`${CLI_NAME} help rules\` the shape of a rule.`
-    }),
-    examples: [LINKED_TABLES.definition]
-  })
+  definition: BlueprintZod.shape.definition.meta({ examples: [LINKED_TABLES.definition], ...BLUEPRINT_SHAPE })
 });
 
 const FIRST_TABLE = (ctx: CommandContext): NextStep =>
@@ -478,7 +478,8 @@ export const toolEntries: ToolCommandEntry[] = [
     description:
       'Creates new tables, with their fields, access rules, and the relations, indexes and constraints between them, in one plan. ' +
       'Put tables that link to each other in one blueprint, so their relations are made with them. The last example is a whole blueprint of two such tables. ' +
-      'A file for --input holds the whole input as one JSON object: {"name", "description", "definition"}. --schema gives every key of a blueprint.',
+      'A file for --input holds the whole input as one JSON object: {"name", "description", "definition"}. ' +
+      `"${CLI_NAME} help blueprint-shape" gives every key of a blueprint in words, after a valid example; --schema gives them as a JSON Schema.`,
     examples: [
       ...changeExamples('blueprint apply --input @blueprint.json', { plan: 'See the tables the blueprint makes; nothing changes' }),
       {

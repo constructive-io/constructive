@@ -8,9 +8,12 @@ export {
   type ResolvedPolicy,
   resolveEntityTypes,
   type RuleProblem,
+  type TableNamedAlone,
   type TablePolicy,
   tablePolicyFromBlueprint,
-  type TablePrivilege
+  type TablePrivilege,
+  tablesNamed,
+  withTableKeys
 } from './policies';
 export {
   ADDED_FIELDS,

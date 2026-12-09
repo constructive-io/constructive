@@ -231,7 +231,9 @@ describe('the plan names what the call acts on', () => {
     let lookups = 0;
     backend = await restartFakeBackend(backend, ({ query }) => {
       if (/\btables\b/.test(query)) {
-        return { data: { tables: { nodes: [{ name: 'posts', id: ++lookups <= 2 ? 'original' : 'replacement' }] } } };
+        // Each check reads the table by its name, and then all tables for the rules that read it.
+        if (!/\buseRls\b/.test(query)) lookups += 1;
+        return { data: { tables: { nodes: [{ name: 'posts', id: lookups <= 2 ? 'original' : 'replacement' }] } } };
       }
       return projectAnswer(query, 'ME') ?? emptyAnswer(query);
     }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));

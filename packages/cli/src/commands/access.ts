@@ -87,11 +87,21 @@ const ownOwnerColumn: FindingFix = (table, ctx, finding) => {
   ];
 };
 
+// A table that lets anyone who can use it make a change may be what it is for (a wiki, a shared list), so the step shows a
+// plan and changes nothing.
+const closeToAnyone: FindingFix = (table, ctx) => [
+  ctx.next(
+    ['access', 'set', table.name, '--rule', { placeholder: 'rule' }, '--dry-run'],
+    'Only if not everyone who can use the table should make this change: see the plan of rules that check who the person is; nothing changes'
+  ),
+  accessTypesStep(ctx)
+];
+
 /** The commands that carry out the fix of a finding, by its id; a finding whose fix no command makes has none. */
 const FINDING_FIXES: Record<string, FindingFix> = {
   'owner-outlives-membership': replaceRules,
   'app-membership-on-team-rows': replaceRules,
-  'anyone-can-change': replaceRules,
+  'anyone-can-change': closeToAnyone,
   'limit-blocks-outside-grant': replaceRules,
   'write-without-read': replaceRules,
   'raw-part-may-widen': replaceRules,

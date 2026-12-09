@@ -190,7 +190,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
     notes: [
       `Sign in first with "${CLI_NAME} login", after "${CLI_NAME} signup" when you have no account yet; "${CLI_NAME} status" names whatever is still missing.`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
-      `"${CLI_NAME} blueprint apply --schema" gives the whole shape of a blueprint, every key of a table and a field, with an example: write a blueprint from it.`,
+      `"${CLI_NAME} help blueprint-shape" gives the whole shape of a blueprint, a valid example first and then every key of a table, a field, a relation, an index, a constraint and a rule: write a blueprint from it. "${CLI_NAME} blueprint apply --schema" gives the same keys as a JSON Schema.`,
       `${ORGANIZATION_TEXT} No command manages one: "${CLI_NAME} org" gives the searches that find its operations, and the api commands run them.`,
       'Every change has a plan: on exit 3 the plan, with what it acts on, where and as whom, is in error.details.plan. Show it to the person, and once they approve, run the --approve <id> step in meta.next: it applies that plan and no other.',
       `These have no plan, so they change at once and refuse --dry-run: ${noPlan.join(', ')}. ` +

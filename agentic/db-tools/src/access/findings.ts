@@ -557,7 +557,14 @@ export function accessFindings(input: TableAccessInput): AccessFinding[] {
   const fields = readableFields(input.fields);
   const stranded = strandedColumns({ ...input, fields });
   if (stranded.length) findings.push({ id: 'required-column-not-set', ...FINDINGS['required-column-not-set'], operations: ['create'], columns: stranded });
-  const gaps = fields ? columnGaps(fields, input.policies).filter(({ gaps: kinds }) => kinds.includes('type') || kinds.includes('default')) : [];
+  // Only a create fills a default, so the default a Data node gives counts only for the rules that let people create.
+  const creates = input.policies.filter((rule) => rule.privileges.includes('insert'));
+  const gaps = fields
+    ? [
+      ...columnGaps(fields, input.policies).filter(({ gaps: kinds }) => kinds.includes('type')),
+      ...columnGaps(fields, creates).filter(({ gaps: kinds }) => kinds.includes('default') && !kinds.includes('type'))
+    ]
+    : [];
   if (gaps.length) {
     findings.push({
       id: 'reused-column-differs',

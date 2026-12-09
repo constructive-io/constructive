@@ -1,9 +1,10 @@
-import { type HarnessTool, identifierParam, strictObject, textParam, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
+import { type HarnessTool, identifierParam, listed, strictObject, textParam, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
 import { z } from 'zod';
 
+import { tablesNamed } from '../access';
 import { toFieldDefault, toFieldType } from '../blueprint/field-type';
 import type { ProjectContext } from '../context';
-import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
+import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
 import { projectReady } from '../ready';
 import {
   findUniqueConstraintId,
@@ -14,7 +15,7 @@ import {
   resolveTable,
   storedName,
 } from '../schema-resolve';
-import { notOwnTables } from '../table-access';
+import { notOwnTables, readTables } from '../table-access';
 
 export type MutationDetails = {
   success: boolean;
@@ -78,8 +79,66 @@ const DeleteTableZod = strictObject('the input', {
   table_name: identifierParam().describe('Name of the table to delete (snake_case)'),
 });
 
-/** What delete_table checks before it changes anything: the project, and the table. */
-export const deleteTableReady = (params: z.infer<typeof DeleteTableZod>, cwd: string) => namedReady(cwd, params.table_name);
+/**
+ * What delete_table checks before it changes anything: the project, the table, and that no rule or link of another
+ * table needs it, as the database refuses to drop a table that a policy or a foreign key of another table depends on.
+ */
+export async function deleteTableReady(params: z.infer<typeof DeleteTableZod>, cwd: string): Promise<Result<Named>> {
+  const named = await namedReady(cwd, params.table_name);
+  if (named.kind === 'failed') return named;
+  const needed = await tableNeeded(named.value.context, named.value.table);
+  if (needed.kind === 'failed') return needed;
+  return needed.value ? { kind: 'failed', failure: needed.value } : named;
+}
+
+// The columns of other tables with a foreign key to the table.
+async function linksTo(context: ProjectContext, tableId: string): Promise<Result<Array<{ table: string; column: string }>>> {
+  try {
+    const keys = await context.api.foreignKeyConstraint
+      .findMany({ select: { tableId: true, fieldIds: true, table: { select: { name: true } } }, where: { refTableId: { equalTo: tableId } } })
+      .execute();
+    if (!keys.ok) return { kind: 'failed', failure: failureFromErrors(keys.errors, 'Failed to read the links to the table') };
+    const from = keys.data.foreignKeyConstraints.nodes.filter((key) => key.tableId !== tableId);
+    const ids = from.flatMap((key) => key.fieldIds ?? []);
+    if (ids.length === 0) return { kind: 'ok', value: [] };
+    const fields = await context.api.field.findMany({ select: { id: true, name: true }, where: { id: { in: ids } } }).execute();
+    if (!fields.ok) return { kind: 'failed', failure: failureFromErrors(fields.errors, 'Failed to read the columns that link to the table') };
+    // A field delete leaves the key's row behind with the field gone, while the database drops the key with the column.
+    const names = new Map(fields.data.fields.nodes.map((field) => [field.id, field.name]));
+    return { kind: 'ok', value: from.flatMap((key) => (key.fieldIds ?? []).filter((id) => names.has(id)).map((id) => ({ table: key.table?.name ?? '', column: names.get(id) }))) };
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the links to the table') };
+  }
+}
+
+// The rules of other tables that read the table and the columns that link to it, as a failure with the step for each.
+async function tableNeeded(context: ProjectContext, table: ResolvedTable): Promise<Result<ToolFailure | null>> {
+  const [tables, links] = await Promise.all([readTables(context), linksTo(context, table.id)]);
+  if (tables.kind === 'failed') return tables;
+  if (links.kind === 'failed') return links;
+  const readsIt = (data: unknown) => tablesNamed(data).some((ref) => (ref.id ? ref.id === table.id : ref.name === table.name));
+  // A disabled rule denies all and names no table.
+  const readers = tables.value
+    .filter((other) => other.id !== table.id)
+    .flatMap((other) => other.policyRules.filter((rule) => !rule.disabled && (readsIt(rule.data) || readsIt(rule.withCheck?.data))).map((rule) => ({ table: other.name, rule })));
+  if (readers.length === 0 && links.value.length === 0) return { kind: 'ok', value: null };
+  const parts = [
+    ...readers.map(({ table: other, rule }) => `the ${rule.type} rule (${rule.privileges.join(', ')}) of "${other}" reads it`),
+    ...links.value.map((link) => `the column ${link.column} of "${link.table}" links to it`),
+  ];
+  return {
+    kind: 'ok',
+    value: {
+      code: 'conflict',
+      message: `Table "${table.name}" cannot be deleted while other tables need it, as the database refuses to drop a table that a rule or a link of another table depends on: ${listed(parts)}.`,
+      hint: `First ${listed([...(readers.length ? ['change the rules that read it'] : []), ...(links.value.length ? ['delete the columns that link to it'] : [])])}, then delete the table.`,
+      calls: [
+        ...[...new Set(readers.map((reader) => reader.table))].map((name) => suggest('explain_access', { table_name: name }, `See the rules of ${name}, and which one reads ${table.name}`)),
+        ...links.value.map((link) => suggest('delete_field', { table_name: link.table, field_name: link.column }, `Drop ${link.column} and its link to ${table.name}`)),
+      ],
+    },
+  };
+}
 
 export const deleteTableTool: HarnessTool<typeof DeleteTableZod, MutationDetails> = {
   name: 'delete_table',

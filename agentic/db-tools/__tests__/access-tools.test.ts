@@ -87,6 +87,8 @@ let policyFailure: GraphQLAnswer;
 let grantRows: typeof GRANT_ROWS;
 // The tables the backend has beside "posts": the users table lives in a schema of its module, not in the app's own (schema-1).
 let otherTables: Array<{ id: string; name: string; category: string; schemaId: string }>;
+// The foreign keys of other tables, each with the table it points at.
+let foreignKeys: Array<{ tableId: string; refTableId: string; fieldIds: string[]; table: { name: string } }>;
 // The tables a node of another table made (a history table, for example), as the backend records each.
 let derives: Array<{ tableId: string; kind: string; sourceTable: { name: string } }>;
 let backend: FakeBackend;
@@ -163,6 +165,10 @@ function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
   }
   if (/\bentityTypeProvisions\b/.test(query)) return { data: { entityTypeProvisions: { nodes: [{ id: 'et-1', prefix: 'channel', outMembershipType: 3 }] } } };
   if (/\bapis\b/.test(query)) return { data: { apis: { nodes: [{ roleName: 'authenticated', anonRole: 'anonymous' }, { roleName: 'app_member', anonRole: null }] } } };
+  if (/\bforeignKeyConstraints\b/.test(query)) {
+    const where = variables.where as { refTableId: { equalTo: string } };
+    return { data: { foreignKeyConstraints: { nodes: foreignKeys.filter((key) => key.refTableId === where.refTableId.equalTo) } } };
+  }
   if (/\bderives\b/.test(query)) return { data: { derives: { nodes: derives } } };
   if (/\btableGrants\b/.test(query)) return { data: { tableGrants: { nodes: grantRows } } };
   if (/\bpolicies\b/.test(query)) {
@@ -204,6 +210,7 @@ beforeEach(async () => {
   grantRows = GRANT_ROWS;
   otherTables = [];
   derives = [];
+  foreignKeys = [];
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost({
@@ -785,6 +792,38 @@ describe('what an access change does to the table', () => {
   });
 });
 
+describe('delete_table of a table that another table needs', () => {
+  const READERS = 'b0000000-0000-4000-8000-0000000000c3';
+  const COMMENTS = 'b0000000-0000-4000-8000-0000000000c4';
+  const readsPosts = { $type: 'AuthzValueExists', data: { ref_table_id: 't1', ref_schema: APP_PUBLIC_PHYSICAL, ref_table: 'posts', join: [{ local_column: 'post_id', ref_column: 'id' }] } };
+
+  it('refuses before any change while an active rule of another table reads it or a column of another table links to it, with the step for each', async () => {
+    otherTables = [
+      { id: READERS, name: 'readers', category: 'APP', schemaId: 'schema-1' },
+      { id: COMMENTS, name: 'comments', category: 'APP', schemaId: 'schema-1' },
+    ];
+    // A disabled rule of another table and a rule of the table itself do not keep it.
+    const drafts = { ...policyRow(readsPosts, 'select'), tableId: 'b0000000-0000-4000-8000-0000000000c5', disabled: true };
+    otherTables.push({ id: drafts.tableId, name: 'drafts', category: 'APP', schemaId: 'schema-1' });
+    livePolicies = [...storedPolicies(stored.rules), { ...policyRow(readsPosts, 'select'), name: 'self' }, { ...policyRow(readsPosts, 'select'), tableId: READERS }, drafts];
+    // The row of a key whose column a field delete dropped stays behind, and does not keep the table.
+    foreignKeys = [{ tableId: COMMENTS, refTableId: 't1', fieldIds: ['f-post'], table: { name: 'comments' } }, { tableId: COMMENTS, refTableId: 't1', fieldIds: ['f-gone'], table: { name: 'comments' } }];
+    stored.fields = [TITLE, { ...TITLE, id: 'f-post', name: 'post_id', tableId: COMMENTS }];
+
+    const result = await run('delete_table', { table_name: 'posts' });
+
+    expect(result.failure).toMatchObject({
+      code: 'conflict',
+      message:
+        'Table "posts" cannot be deleted while other tables need it, as the database refuses to drop a table that a rule or a link of another table depends on: ' +
+        'the AuthzValueExists rule (select) of "readers" reads it and the column post_id of "comments" links to it.',
+      calls: [suggests('explain_access', { table_name: 'readers' }), suggests('delete_field', { table_name: 'comments', field_name: 'post_id' })],
+    });
+    expectTextNamesNoTool(result.failure);
+    expect(backend.requests.some(({ query }) => /^\s*mutation/.test(query))).toBe(false);
+  });
+});
+
 describe('rules as the backend will store them', () => {
   const team = (data: Record<string, unknown>, privileges = ['select']) => ({ $type: 'AuthzEntityMembership', privileges, data: { entity_field: 'entity_id', ...data } });
   const sentRules = (index = 0) => (provisions()[index].variables.input as { secureTableProvision: { policies: Array<Record<string, unknown>> } }).secureTableProvision.policies;
@@ -842,6 +881,85 @@ describe('rules as the backend will store them', () => {
     expect(ready).toMatchObject({
       kind: 'blocked',
       failure: { code: 'invalid-input', message: expect.stringContaining('ref_schema is "public", which is not a schema of this database.'), hint: expect.stringContaining('"app_public"'), context: { problems: [expect.objectContaining({ rule: 1, path: 'ref_schema' }), expect.objectContaining({ rule: 1, path: 'exists.ref_schema' })] } },
+    });
+  });
+
+  describe('a rule that names the table it reads by its name alone', () => {
+    const REVIEWERS = 'b0000000-0000-4000-8000-0000000000b2';
+    const join = [{ local_column: 'title', ref_column: 'title' }];
+    const readsByName = (name: string, nested = name) => ({ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: name, join, exists: { ref_table: nested, join } } });
+    beforeEach(() => {
+      otherTables = [{ id: REVIEWERS, name: 'reviewers', category: 'APP', schemaId: 'schema-1' }];
+    });
+
+    it('add_policies: sends the id of the one table of that name, at the top and in a further table', async () => {
+      const result = await run('add_policies', { table_name: 'posts', policies: [readsByName('reviewers')] });
+
+      expect(result.failure).toBeUndefined();
+      expect(sentRules()[0].data).toMatchObject({ ref_table: 'reviewers', ref_table_id: REVIEWERS, exists: { ref_table: 'reviewers', ref_table_id: REVIEWERS } });
+      expect(sentRules()[0].data).not.toHaveProperty('ref_schema');
+    });
+
+    it('add_policies: refuses a name no table has, with the tables there are and their schemas', async () => {
+      const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [readsByName('reviewer', 'reviewers')] }, cwd);
+
+      expect(ready).toMatchObject({
+        kind: 'blocked',
+        failure: {
+          code: 'invalid-input',
+          message: 'Rule 1 (AuthzValueExists): ref_table is "reviewer", and no table has that name; did you mean "reviewers", in app_public?',
+          hint: 'Name a table there is: "posts" and "reviewers" in app_public.',
+          calls: [suggests('describe_schema', {})],
+          context: { problems: [{ rule: 1, path: 'ref_table', code: 'unknown-table', message: expect.any(String) }] },
+        },
+      });
+    });
+
+    it('add_policies: refuses a name two tables have, with the schema of each', async () => {
+      otherTables.push({ id: 'u2', name: 'reviewers', category: 'APP', schemaId: 'schema-users' });
+
+      const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [readsByName('reviewers', 'posts')] }, cwd);
+
+      expect(ready).toMatchObject({
+        kind: 'blocked',
+        failure: {
+          code: 'invalid-input',
+          message: 'Rule 1 (AuthzValueExists): ref_table is "reviewers", and 2 tables have that name: one in app_public and one in users_public. Add "ref_schema" with the schema of the one the rule reads.',
+          context: { problems: [{ rule: 1, path: 'ref_table', code: 'ambiguous-table', message: expect.any(String) }] },
+        },
+      });
+    });
+
+    const blueprintSent = () => {
+      const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+      return (created.variables.input as { blueprint: { definition: { tables: Array<{ table_name: string; policies: SentPolicy[] }> } } }).blueprint.definition;
+    };
+
+    it('provision_blueprint: sends a new table of the blueprint by its name, which the backend resolves once it has made the tables, and an existing one by its id', async () => {
+      const definition = {
+        tables: [
+          { table_name: 'notes', fields: [{ name: 'title', type: 'text' }], policies: [readsByName('note_shares', 'reviewers')] },
+          { table_name: 'note_shares', fields: [{ name: 'title', type: 'text' }], policies: [] },
+        ],
+      };
+
+      const result = await run('provision_blueprint', { name: 'notes', description: 'Notes', definition });
+
+      expect(result.failure).toBeUndefined();
+      expect(blueprintSent().tables[0].policies[0].data).toEqual({ ref_table: 'note_shares', join, exists: { ref_table: 'reviewers', ref_table_id: REVIEWERS, join } });
+    });
+
+    it('provision_blueprint: refuses two new tables whose rules read each other by name', async () => {
+      const definition = {
+        tables: [
+          { table_name: 'notes', nodes: ['DataDirectOwner'], fields: [{ name: 'title', type: 'text' }], policies: [{ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: 'note_shares', join } }] },
+          { table_name: 'note_shares', nodes: ['DataDirectOwner'], fields: [{ name: 'title', type: 'text' }], policies: [{ $type: 'AuthzValueExists', privileges: ['select'], data: { ref_table: 'notes', join } }] },
+        ],
+      };
+
+      const ready = await constructiveGateDeps().precondition('provision_blueprint', { name: 'notes', description: 'Notes', definition }, cwd);
+
+      expect(ready).toMatchObject({ kind: 'blocked', failure: { code: 'invalid-input', message: expect.stringContaining('The rules of notes read note_shares, and the rules of note_shares read notes') } });
     });
   });
 
@@ -967,7 +1085,11 @@ describe('rules as the backend will store them', () => {
           message:
             'The rules of posts read reviewers, and the rules of reviewers read posts, so for "authenticated" the database refuses insert on posts with "infinite recursion detected in policy": ' +
             'it checks the rules of each table a rule reads, and that leads back to a table whose rules it is checking.',
-          hint: 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there.',
+          hint:
+            'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there. ' +
+            'When that table links to the other, the node DataInheritFromParent copies the column on each write: "parent_fk_field" is the column that links, and "fields" lists the columns to copy. ' +
+            'The node needs the column that links as a field of the table: in a blueprint, list it in the table\'s "fields" too, not only in the relation.',
+          calls: [suggests('describe_node_type', { type: 'DataInheritFromParent' })],
         },
       });
       expect(provisions()).toEqual([]);
