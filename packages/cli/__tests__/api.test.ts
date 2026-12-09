@@ -434,6 +434,51 @@ describe('api errors', () => {
     }
   );
 
+  describe('a document the backend refuses: the step reads the schema where the document went wrong', () => {
+    // The messages as the backend sends them, from the runs of agents and from the local stack.
+    const refuse = (...messages: string[]) => {
+      reply = () => ({ body: { errors: messages.map((message) => ({ message, locations: [{ line: 1, column: 3 }] })) } });
+    };
+    const steps = (json: { meta: { next?: Array<{ command: string }> } }) => (json.meta.next ?? []).map((step) => step.command);
+
+    it.each([
+      ['Unknown argument "first" on field "Query.tables".', ['api', 'query', '{ tables(first: 1) { nodes { id } } }'], ['constructive api describe Query.tables']],
+      ['Cannot query field "fields" on type "ForeignKeyConstraint". Did you mean "fieldIds"?', ['api', 'query', '{ foreignKeyConstraints { nodes { fields } } }'], ['constructive api describe ForeignKeyConstraint']],
+      ['Field "nme" is not defined by type "TableFilter". Did you mean "name" or "not"?', ['api', 'query', '{ tables(where: { nme: {} }) { nodes { id } } }'], ['constructive api describe TableFilter']],
+      ['Unknown type "TableFiltr". Did you mean "TableFilter", "PageFilter", or "ApiFilter"?', ['api', 'query', 'query Q($w: TableFiltr) { tables(where: $w) { nodes { id } } }'], ['constructive api describe TableFilter']],
+      ['Unknown type "Nothing".', ['api', 'query', 'query Q($w: Nothing) { tables(where: $w) { nodes { id } } }'], ['constructive api search Nothing']],
+      ['Cannot query field "appLimits" on type "Query".', ['api', 'query', '{ appLimits { nodes { id } } }'], ['constructive api search appLimits']],
+      ['Cannot query field "createWidget" on type "Mutation".', ['api', 'mutate', 'mutation { createWidget { clientMutationId } }', '--yes'], ['constructive api search createWidget']]
+    ])('%s', async (message, argv, expected) => {
+      refuse(message);
+      const { code, json } = await run(argv);
+      expect(code).toBe(2);
+      expect(json.error.code).toBe('invalid-input');
+      expect(json.error.message).toContain(message.replace(/\.$/, ''));
+      expect(steps(json)).toEqual(expected);
+    });
+
+    it.each(['filter', 'condition'])('names where: for a list given %s, which this API does not take', async (argument) => {
+      refuse(`Unknown argument "${argument}" on field "Query.tables". Did you mean "after"?`);
+      const { json } = await run(['api', 'query', `{ tables(${argument}: { name: "notes" }) { nodes { id } } }`]);
+      expect(json.error.message).toContain('Did you mean "after"?');
+      expect(json.error.hint).toMatch(/where:.*tables\(where: \{/);
+      expect(steps(json)).toEqual(['constructive api describe Query.tables']);
+    });
+
+    it('keeps --plane in a step that reads a type there, and searches every plane for a root field the plane does not have', async () => {
+      refuse('Cannot query field "fields" on type "ForeignKeyConstraint".', 'Cannot query field "appLimits" on type "Query".');
+      const { json } = await run(['api', 'query', '{ appLimits { nodes { id } } foreignKeyConstraints { nodes { fields } } }', '--plane', 'modules']);
+      expect(steps(json)).toEqual(['constructive api describe ForeignKeyConstraint --plane modules', 'constructive api search appLimits']);
+    });
+
+    it('gives each step once when the backend refuses the same name twice', async () => {
+      refuse('Unknown argument "filter" on field "Query.tables".', 'Unknown argument "condition" on field "Query.tables".');
+      const { json } = await run(['api', 'query', '{ a: tables(filter: {}) { totalCount } b: tables(condition: {}) { totalCount } }']);
+      expect(steps(json)).toEqual(['constructive api describe Query.tables']);
+    });
+  });
+
   it.each([
     [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }, 'permission-denied'],
     [{ message: 'A value must be unique.', extensions: { code: 'UNIQUE_VIOLATION' } }, 'conflict'],

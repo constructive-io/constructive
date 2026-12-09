@@ -1,4 +1,4 @@
-import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, isCliError, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, isCliError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import { type ConfirmPrompt, listed } from '@agentic-kit/harness';
 import { createHash } from 'crypto';
 import { type FragmentDefinitionNode, type GraphQLError, Kind, type OperationDefinitionNode, parse, print, type SelectionNode } from 'graphql';
@@ -278,29 +278,63 @@ function refusedRootFields(details: unknown, operation: Operation): string[] {
   });
 }
 
+/** The steps that read the schema where the document went wrong, from the validation messages of the answer, and a hint for a list filtered the way this API does not. */
+function documentRefusal(details: unknown, input: DocumentInput, ctx: CommandContext): { next: NextStep[]; hint?: string } {
+  const errors = (details as { errors?: Array<Pick<GraphQLError, 'message'>> } | undefined)?.errors ?? [];
+  const roots = new Set(Object.values(ROOT_TYPES));
+  const describe = (name: string, why: string): NextStep => ctx.nextFor('api describe', { name, plane: input.plane }, why);
+  let hint: string | undefined;
+  const next = errors.flatMap(({ message = '' }): NextStep[] => {
+    const argument = /^Unknown argument "(\w+)" on field "(\w+)\.(\w+)"/.exec(message);
+    if (argument) {
+      const [, name, type, field] = argument;
+      if (name === 'filter' || name === 'condition') hint = `This API filters a list with where:, not ${name}:, as in ${field}(where: { name: { equalTo: "notes" } }).`;
+      return [describe(`${type}.${field}`, `See the arguments of ${type}.${field}`)];
+    }
+    const field = /^Cannot query field "(\w+)" on type "(\w+)"/.exec(message);
+    if (field) {
+      const [, name, type] = field;
+      // A root field this plane lacks may be on another plane, which only a search of every plane finds.
+      return roots.has(type) ? [ctx.nextFor('api search', { term: name }, `Find ${name} on every plane`)] : [describe(type, `See the fields of ${type}`)];
+    }
+    const inputField = /^Field "\w+" is not defined by type "(\w+)"/.exec(message);
+    if (inputField) return [describe(inputField[1], `See the fields of ${inputField[1]}`)];
+    const type = /^Unknown type "(\w+)"\.(?: Did you mean "(\w+)")?/.exec(message);
+    if (type) {
+      const [, name, suggested] = type;
+      return [suggested ? describe(suggested, `See ${suggested}, the type the backend suggests for ${name}`) : ctx.nextFor('api search', { term: name, plane: input.plane }, `Find types named like ${name}`)];
+    }
+    return [];
+  });
+  return { next: next.filter((step, index) => next.findIndex((other) => other.command === step.command) === index), ...(hint ? { hint } : {}) };
+}
+
 /**
  * Sends the document. When the default plane refuses a root field of it that its root type does not have and the app
  * of this directory has, the error says so, and its step sends the document there; for a change, as a new plan, since
- * it goes to another API.
+ * it goes to another API. Any other document the backend refuses gets the steps of `documentRefusal`.
  */
 async function sendDocument(input: DocumentInput, { target, operation, read, failureNext }: Requested, action: string, ctx: CommandContext): Promise<unknown> {
   try {
     return await send(target, { ...read.body, verbatim: true }, action, failureNext);
   } catch (error) {
-    if (input.plane !== undefined || !isCliError(error) || error.code !== 'invalid-input') throw error;
-    const refused = refusedRootFields(error.details, operation);
-    if (refused.length === 0) throw error;
-    const fields = (await appRootFields(operation, ctx)).filter((name) => refused.includes(name));
-    if (fields.length === 0) throw error;
-    const where = `${listed(fields)} ${fields.length === 1 ? 'is' : 'are'} on the API of the app of this directory, not on the api plane`;
-    throw new CliError<CliCode>({
-      code: 'invalid-input',
-      message: error.message,
-      hint: `${where}. Run the document again with --plane app.`,
-      exitCode: ExitCode.usage,
-      details: error.details,
-      next: [ctx.followUp(['--plane', 'app'], { why: `Send the document to the app: ${where}`, drop: isChange(operation) ? ['yes', 'approve'] : [] })]
-    });
+    if (!isCliError(error) || error.code !== 'invalid-input') throw error;
+    const refused = input.plane === undefined ? refusedRootFields(error.details, operation) : [];
+    const fields = refused.length ? (await appRootFields(operation, ctx)).filter((name) => refused.includes(name)) : [];
+    if (fields.length) {
+      const where = `${listed(fields)} ${fields.length === 1 ? 'is' : 'are'} on the API of the app of this directory, not on the api plane`;
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: error.message,
+        hint: `${where}. Run the document again with --plane app.`,
+        exitCode: ExitCode.usage,
+        details: error.details,
+        next: [ctx.followUp(['--plane', 'app'], { why: `Send the document to the app: ${where}`, drop: isChange(operation) ? ['yes', 'approve'] : [] })]
+      });
+    }
+    const refusal = documentRefusal(error.details, input, ctx);
+    if (!refusal.next.length) throw error;
+    throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, hint: refusal.hint ?? error.hint, exitCode: ExitCode.usage, details: error.details, next: refusal.next });
   }
 }
 
