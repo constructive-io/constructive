@@ -7,7 +7,7 @@ import { allNodeTypes, type FieldDefault, policyNodeTypes } from 'node-type-regi
 
 import { accessFindings, constructiveDbTools, constructiveGateDeps, explainPolicy, fieldsAddedByNodes, TABLE_NEEDS, type TableAccessInput } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
+import { APP_PUBLIC_PHYSICAL, DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 type SentPolicy = { $type: string; privileges?: string[]; permissive?: boolean; policy_role?: string; policy_name?: string; data?: Record<string, unknown> };
@@ -350,7 +350,6 @@ describe('explain_access', () => {
       ['retype_field', { table_name: 'users', field_name: 'email', type: 'citext' }],
       ['delete_field', { table_name: 'users', field_name: 'email' }],
       ['add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' }],
-      ['add_relation', { source_table: 'posts', target_table: 'users', field_name: 'author_id' }],
     ])('%s %j says the table is not one of the app\'s own, changes nothing, and points to the owner column instead of the schema read', async (name, params) => {
       const result = await run(name, params);
 
@@ -363,12 +362,20 @@ describe('explain_access', () => {
       expect(backend.requests.some(({ query }) => /^\s*mutation/.test(query))).toBe(false);
     });
 
-    it('add_relation to users says, after the owner column, that a link to another user is a relation these tools do not make', async () => {
-      const toUsers = await run('add_relation', { source_table: 'tasks', target_table: 'users', field_name: 'assignee_id' });
-      const fromUsers = await run('add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' });
+    it('add_relation links a table of the app\'s own to users, with no action on delete', async () => {
+      const result = await run('add_relation', { source_table: 'posts', target_table: 'users', field_name: 'assignee_id' });
 
-      expect(toUsers.failure?.hint).toMatch(/owner_id column that points at the user\. A link to another user, such as an assignee, is a relation these tools do not make\.$/);
-      expect(fromUsers.failure?.hint).not.toMatch(/assignee/);
+      expect(result.failure).toBeUndefined();
+      const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+      expect((created.variables.input as { blueprint: { definition: { relations: unknown[] } } }).blueprint.definition.relations).toEqual([
+        expect.objectContaining({ $type: 'RelationBelongsTo', source_table: 'posts', target_table: 'users', field_name: 'assignee_id', delete_action: 'a' }),
+      ]);
+    });
+
+    it('add_relation from users says the relation can end at users', async () => {
+      const result = await run('add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' });
+
+      expect(result.failure?.message).toMatch(/It can end at this table: give it as the target\.$/);
     });
   });
 
@@ -420,7 +427,7 @@ describe('set_access', () => {
         tableId: 't1',
         owns: ['policies'],
         nodes: [{ $type: 'DataEntityMembership', data: { entity_field_name: 'entity_id' } }],
-        policies: TEAM,
+        policies: TEAM.map((rule) => ({ ...rule, policy_role: 'authenticated' })),
       }),
     ]);
   });
@@ -701,6 +708,38 @@ describe('rules as the backend will store them', () => {
     expect(taken).toMatchObject({ kind: 'ready' });
   });
 
+  // A rule that reads another table names its schema, at the top and in a further table it joins.
+  const valueRule = (schema: string) => {
+    const join = [{ local_column: 'title', ref_column: 'title' }];
+    return { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: schema, ref_table: 'posts', join, exists: { ref_schema: schema, ref_table: 'posts', join } } };
+  };
+
+  it('sends the schema a rule names as the physical name the backend checks the rule against', async () => {
+    const result = await run('add_policies', { table_name: 'posts', policies: [valueRule('app_public')] });
+
+    expect(result.failure).toBeUndefined();
+    expect(sentRules()[0].data).toMatchObject({ ref_schema: APP_PUBLIC_PHYSICAL, exists: { ref_schema: APP_PUBLIC_PHYSICAL } });
+  });
+
+  it('provision_blueprint: sends the schema a rule names as its physical name too', async () => {
+    const definition = { tables: [{ table_name: 'notes', fields: [{ name: 'title', type: 'text' }], policies: [valueRule('app_public')] }] };
+
+    await run('provision_blueprint', { name: 'notes', description: 'Notes', definition });
+
+    const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+    const sent = (created.variables.input as { blueprint: { definition: { tables: Array<{ policies: SentPolicy[] }> } } }).blueprint.definition;
+    expect(sent.tables[0].policies[0].data).toMatchObject({ ref_schema: APP_PUBLIC_PHYSICAL, exists: { ref_schema: APP_PUBLIC_PHYSICAL } });
+  });
+
+  it('refuses a schema the database does not have, with the ones it has', async () => {
+    const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [valueRule('public')] }, cwd);
+
+    expect(ready).toMatchObject({
+      kind: 'blocked',
+      failure: { code: 'invalid-input', message: expect.stringContaining('ref_schema is "public", which is not a schema of this database.'), hint: expect.stringContaining('"app_public"'), context: { problems: [expect.objectContaining({ rule: 1, path: 'ref_schema' }), expect.objectContaining({ rule: 1, path: 'exists.ref_schema' })] } },
+    });
+  });
+
   it.each([
     ['the same rule twice', [team({ membership_type: 2 }), team({ membership_type: 2 })], ['select']],
     ['one rule in two pieces that overlap', [team({ membership_type: 2 }, ['select', 'update']), team({ membership_type: 2 }, ['update', 'delete'])], ['select', 'update', 'delete']],
@@ -968,6 +1007,62 @@ describe('the findings a change adds, in its result', () => {
   });
 });
 
+describe('a rule for people who are not signed in', () => {
+  const READ_ANON = { $type: 'AuthzAllowAll', privileges: ['select'], policy_role: 'anonymous' };
+  const ANON_READS = { roles: ['anonymous'], privileges: [['select', '*']] };
+  const grantsSent = () => (provisions()[0].variables.input as { secureTableProvision: { grants?: unknown[] } }).secureTableProvision.grants;
+
+  it('add_policies grants anonymous the privileges of the rule, and no more', async () => {
+    const result = await run('add_policies', { table_name: 'posts', policies: [READ_ANON] });
+
+    expect(result.failure).toBeUndefined();
+    expect(grantsSent()).toEqual([expect.objectContaining({ roles: ['authenticated'] }), ANON_READS]);
+  });
+
+  it('set_access grants anonymous the privileges of the rule, and keeps the other grants', async () => {
+    const result = await run('set_access', { table_name: 'posts', policies: [READ_ANON, ...PRIVATE] });
+
+    expect(result.failure).toBeUndefined();
+    expect(grantsSent()).toEqual([ANON_READS]);
+  });
+
+  it('provision_blueprint grants anonymous the privileges of the rule beside the grants to the signed-in', async () => {
+    const result = await run('provision_blueprint', { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', policies: [READ_ANON, ...PRIVATE] }] } });
+
+    expect(result.failure).toBeUndefined();
+    const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+    expect((created.variables.input as { blueprint: { definition: { tables: Array<{ grants: unknown[] }> } } }).blueprint.definition.tables[0].grants).toEqual([
+      expect.objectContaining({ roles: ['authenticated'] }),
+      ANON_READS,
+    ]);
+  });
+
+  it('says in the words of the rule that people who are not signed in get its privileges', async () => {
+    const planned = await planOf('add_policies', { table_name: 'posts', policies: [READ_ANON] });
+
+    expect(planned.after.rules.find((rule) => rule.$type === 'AuthzAllowAll').words).toMatch(/ People who are not signed in get select on the rows this rule lets in\.$/);
+  });
+
+  it('says the same of a rule for public, whose grant reaches people who are not signed in too', async () => {
+    const planned = await planOf('add_policies', { table_name: 'posts', policies: [{ ...READ_ANON, policy_role: 'public' }] });
+
+    expect(planned.after.rules.find((rule) => rule.$type === 'AuthzAllowAll').words).toMatch(/ People who are not signed in get select on the rows this rule lets in\.$/);
+  });
+});
+
+describe('what provision_blueprint says it made', () => {
+  it('counts and names the junction table of a many-to-many relation, in a blueprint of no other table', async () => {
+    otherTables = [{ id: 't2', name: 'tags', category: 'APP', schemaId: 'schema-1' }];
+    const relation = { $type: 'RelationManyToMany', source_table: 'posts', target_table: 'tags', junction_table_name: 'post_tags', delete_action: 'c' };
+
+    const result = await run('provision_blueprint', { name: 'links', description: 'Links', definition: { tables: [], relations: [relation] } });
+
+    expect(result.failure).toBeUndefined();
+    expect(result.details.created).toBe(1);
+    expect((result.content[0] as { text: string }).text).toBe('Created 1 table from "links":\n  - post_tags (the junction table of posts and tags)');
+  });
+});
+
 describe('add_policies follows the registry for a rule list', () => {
   it('adds the Data node of AuthzMemberOwner', async () => {
     const result = await run('add_policies', { table_name: 'posts', policies: [{ $type: 'AuthzMemberOwner', privileges: ['update'], data: { membership_type: 2 } }] });
@@ -1114,6 +1209,32 @@ describe('a key a rule object does not have is refused, not dropped', () => {
     const failure = await blocked('update_template', { templateName: 'Todo', patch: { visiblity: 'public' } });
 
     expect(failure.message).toContain('"visiblity" is not a key of a patch: use "visibility".');
+  });
+});
+
+describe('describe_node_type', () => {
+  it('lists the node types a table takes, and none that the backend builds no table with', async () => {
+    const result = await run('describe_node_type', {});
+
+    const names = result.details.types.map((type: { name: string }) => type.name);
+    expect(names).toEqual(expect.arrayContaining(['DataDirectOwner', 'DataOwnedFields', 'AuthzColumnSecurity', 'CheckOwnedRelation']));
+    for (const refused of ['CheckGreaterThan', 'CheckLessThan', 'CheckNotEqual', 'CheckOneOf', 'DataBulk', 'DataDenormalized', 'TableOrganizationSettings', 'TableUserProfiles', 'TableUserSettings', 'AuthzAllowAll']) {
+      expect(names).not.toContain(refused);
+    }
+  });
+
+  it('describes one node type: its parameters and the columns it adds', async () => {
+    const node = allNodeTypes.find((entry) => entry.name === 'DataDirectOwner');
+
+    const result = await run('describe_node_type', { type: 'DataDirectOwner' });
+
+    expect(result.details.type).toMatchObject({ name: 'DataDirectOwner', parameterSchema: node.parameter_schema, columns: [{ name: 'owner_id', type: 'uuid', required: true }] });
+  });
+
+  it('says where a check goes instead, with the call that lists the node types', async () => {
+    const result = await run('describe_node_type', { type: 'CheckOneOf' });
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('check_constraints'), calls: [suggests('describe_node_type', {})] });
   });
 });
 

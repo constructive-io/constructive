@@ -204,11 +204,14 @@ export function testEndpointHost(): Pick<ToolsHost, 'endpointNetwork' | 'project
   };
 }
 
+/** The physical name of the app_public schema of the bound database, which the backend gives it. */
+export const APP_PUBLIC_PHYSICAL = 'pool-1a2b3c4d-app-public';
+
 /** The answers every bound project needs: the binding probe and the app_public schema. */
 export function projectAnswer(query: string, ownerId: string): GraphQLAnswer | undefined {
   if (/ProbeDatabase/.test(query)) {
     return { data: { databases: { nodes: [{ id: DATABASE_ID, name: 'mydb', ownerId, hash: 'h', suspendedAt: null, suspendedReason: null }] } } };
   }
-  if (/schemas/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }] } } };
+  if (/schemas/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public', schemaName: APP_PUBLIC_PHYSICAL }] } } };
   return undefined;
 }

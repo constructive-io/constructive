@@ -1,7 +1,7 @@
 import type { ToolFailure } from '@agentic-kit/harness';
 
 import type { ProjectContext } from './context';
-import { DESCRIBE_SCHEMA, failureFromError, failureFromErrors, ToolFailureError } from './failure';
+import { DESCRIBE_SCHEMA, failureFromError, failureFromErrors, type Result, ToolFailureError } from './failure';
 
 export type ResolvedField = {
   id: string;
@@ -249,6 +249,63 @@ export async function readSchemas(context: ProjectContext): Promise<{ kind: 'ok'
   } catch (err) {
     return { kind: 'failed', failure: failureFromError(err, 'Failed to read the schemas of the project database') };
   }
+}
+
+// The keys of a rule's data that name the schema of another table the rule reads.
+const RULE_SCHEMA_KEYS = new Set(['ref_schema', 'obj_schema', 'owned_schema', 'sprt_schema', 'shares_schema', 'files_schema']);
+
+// Each schema name in a rule's data, at any depth, changed by `change`.
+function mapRuleSchemas(value: unknown, change: (name: string, path: string) => string, path = ''): unknown {
+  const at = (key: string | number) => (path ? `${path}.${key}` : String(key));
+  if (Array.isArray(value)) return value.map((item, index) => mapRuleSchemas(item, change, at(index)));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [key, RULE_SCHEMA_KEYS.has(key) && typeof inner === 'string' ? change(inner, at(key)) : mapRuleSchemas(inner, change, at(key))]),
+  );
+}
+
+/**
+ * The rules with each schema they name as the backend checks it. A rule that reads another table names its schema,
+ * and the backend takes only the physical name of a schema of the project database (pool-...-app-public), so a
+ * logical name (app_public) becomes its physical one. A name that is neither is refused, with the logical names.
+ * The schemas are read only when a rule names one.
+ */
+export async function withPhysicalSchemas<T extends { $type: string; data?: unknown }>(
+  context: ProjectContext,
+  rules: readonly T[],
+  label: (index: number) => string,
+): Promise<Result<T[]>> {
+  const named: string[] = [];
+  for (const rule of rules) mapRuleSchemas(rule.data, (name) => (named.push(name), name));
+  if (named.length === 0) return { kind: 'ok', value: [...rules] };
+  let schemas: Array<{ name: string; schemaName: string }>;
+  try {
+    const result = await context.api.schema.findMany({ select: { name: true, schemaName: true }, where: { databaseId: { equalTo: context.databaseId } } }).execute();
+    if (!result.ok) return { kind: 'failed', failure: failureFromErrors(result.errors, 'Failed to read the schemas of the project database') };
+    schemas = result.data.schemas?.nodes ?? [];
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the schemas of the project database') };
+  }
+  const physical = new Map(schemas.flatMap((schema) => [[schema.name, schema.schemaName], [schema.schemaName, schema.schemaName]]));
+  const problems: Array<{ index: number; path: string; message: string }> = [];
+  const value = rules.map((rule, index) => rule.data === undefined ? rule : {
+    ...rule,
+    data: mapRuleSchemas(rule.data, (name, path) => {
+      const found = physical.get(name);
+      if (found === undefined) problems.push({ index, path, message: `${path} is "${name}", which is not a schema of this database.` });
+      return found ?? name;
+    }),
+  });
+  if (problems.length === 0) return { kind: 'ok', value };
+  return {
+    kind: 'failed',
+    failure: {
+      code: 'invalid-input',
+      message: problems.map((problem) => `${label(problem.index)}: ${problem.message}`).join(' '),
+      hint: `Name the schema of the table the rule reads. The schemas of this database are ${schemas.map((schema) => `"${schema.name}"`).join(', ')}; the app's own tables are in "app_public".`,
+      context: { problems: problems.map(({ index, path, message }) => ({ rule: index + 1, path, code: 'unknown-schema', message })) },
+    },
+  };
 }
 
 /** A not-found failure for each schema a blueprint names that the project database does not have, or null. */

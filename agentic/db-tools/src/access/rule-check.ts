@@ -6,7 +6,7 @@ import { listed, nearestName } from '@agentic-kit/harness';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import { blueprintDefinitionJsonSchema, type JSONSchema, policyNodeTypes } from 'node-type-registry';
 
-import { AUTHZ_NODES, defaultsOf, isObject, join, quoted, type RuleProblem } from './policies';
+import { AUTHZ_NODES, CHART_COLUMN_NAMES, defaultsOf, isObject, join, quoted, type RuleProblem } from './policies';
 
 /**
  * The roles a rule can name: the request roles of the GraphQL API (`authenticated`, `anonymous`), the function lane's
@@ -220,9 +220,6 @@ export type RuleContext = {
   inBlueprint?: boolean;
   columnsOf?: (table: TableRef) => readonly string[] | undefined;
 };
-
-/** The column names AuthzOrgHierarchy does not support for the columns of its own table. */
-const CHART_COLUMN_NAMES = ['entity_id', 'ancestor_id', 'descendant_id', 'depth'];
 
 type Visit = (type: string, data: Record<string, unknown>, path: string) => void;
 

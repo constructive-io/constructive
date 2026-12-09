@@ -3,7 +3,8 @@
 
 import { allNodeTypes, type FieldDefault, type NodeTypeDefinition } from 'node-type-registry';
 
-import { effectivePolicy, isObject, type TablePolicy } from './policies';
+import type { TableAccessInput } from './findings';
+import { CHART_COLUMN_NAMES, effectivePolicy, isObject, type TablePolicy } from './policies';
 
 /**
  * What an Authz node needs on the table: `has-module` (a Data node adds the columns it reads, `data_node`),
@@ -388,8 +389,9 @@ export interface NeededDataNode {
  * The Data nodes a table needs for its rules to have their columns: each rule's Data node with its column names, nested
  * nodes of a combination included. A node is left out when another one adds all its columns, and when the rule reads the
  * row's own id (`ROW_ID`), which no Data node makes. A rule that names a column its Data node adds under another name
- * (the node's columns have fixed names) needs no node when the table has every column the rule reads (`columns`); else
- * it is a problem, not a guess, since the node would add columns the rule does not read.
+ * (the node's columns have fixed names) needs no node when the table has every column the rule reads (`columns`, and
+ * the columns the nodes of the other rules add); else it is a problem, not a guess, since the node would add columns the
+ * rule does not read.
  */
 export function dataNodesForPolicies(
   policies: Array<Pick<TablePolicy, 'type' | 'data'>>,
@@ -397,6 +399,8 @@ export function dataNodesForPolicies(
 ): { nodes: NeededDataNode[]; problems: string[] } {
   const wanted: NeededDataNode[] = [];
   const problems: string[] = [];
+  // Checked once every node is known, since the node of another rule can add a column such a rule reads.
+  const renamedRules: Array<{ type: string; node: string; param: string; column: string; fixed: string; reads: string[] }> = [];
 
   const nested = (value: unknown): void => {
     if (Array.isArray(value)) return value.forEach(nested);
@@ -425,18 +429,31 @@ export function dataNodesForPolicies(
     }
     const renamed = named.find(({ how, column }) => 'name' in how && column !== how.name);
     if (renamed && 'name' in renamed.how) {
-      const missing = [...new Set(named.map(({ column }) => column as string).filter((column) => !columns.has(column)))];
-      if (missing.length === 0) return;
-      problems.push(
-        `${effective.type} names the column "${renamed.column}" in ${renamed.param}, but ${need.type} always adds "${renamed.how.name}"; ` +
-          `add ${missing.map((column) => `"${column}"`).join(' and ')} to the table first, or use "${renamed.how.name}".`
-      );
+      renamedRules.push({
+        type: effective.type,
+        node: need.type,
+        param: renamed.param,
+        column: renamed.column as string,
+        fixed: renamed.how.name,
+        reads: [...new Set(named.map(({ column }) => column as string))]
+      });
       return;
     }
     wanted.push({ $type: need.type, data: Object.fromEntries(named.flatMap(({ how, column }) => ('param' in how ? [[how.param, column]] : []))) });
   };
 
   for (const entry of policies) visit(entry.type, entry.data);
+
+  const added = new Set(fieldsAddedByNodes(wanted).fields.map((column) => column.name));
+  for (const rule of renamedRules) {
+    const missing = rule.reads.filter((column) => !columns.has(column) && !added.has(column));
+    if (missing.length === 0) continue;
+    const readable = !(rule.type === 'AuthzOrgHierarchy' && CHART_COLUMN_NAMES.includes(rule.fixed));
+    problems.push(
+      `${rule.type} names the column "${rule.column}" in ${rule.param}, but ${rule.node} always adds "${rule.fixed}"; ` +
+        `add ${missing.map((column) => `"${column}"`).join(' and ')} to the table first${readable ? `, or use "${rule.fixed}"` : ''}.`
+    );
+  }
 
   const distinct = wanted.filter((entry, i) => wanted.findIndex((other) => JSON.stringify(other) === JSON.stringify(entry)) === i);
   const names = distinct.map((entry) => fieldsAddedByNodes([entry]).fields.map((column) => column.name));
@@ -445,4 +462,25 @@ export function dataNodesForPolicies(
     return !names.some((other, j) => j !== i && mine.every((name) => other.includes(name)) && (other.length > mine.length || j < i));
   });
   return { nodes: kept, problems };
+}
+
+const RULE_PRIVILEGES = ['select', 'insert', 'update', 'delete'];
+
+/**
+ * The grants the roles of `rules` need beside the grants to the signed-in that a change sends: each other role a rule
+ * names gets the privileges of its rules, on every column, and no more. A rule lets a role in only where the table
+ * grants that role the operation.
+ */
+export function ruleRoleGrants(rules: ReadonlyArray<{ policy_role?: string; privileges?: readonly string[] }>): NonNullable<TableAccessInput['grants']> {
+  const byRole = new Map<string, Set<string>>();
+  for (const rule of rules) {
+    const role = rule.policy_role ?? 'authenticated';
+    if (role === 'authenticated') continue;
+    const privileges = byRole.get(role) ?? new Set<string>();
+    for (const privilege of rule.privileges ?? []) privileges.add(privilege.toLowerCase());
+    byRole.set(role, privileges);
+  }
+  return [...byRole].flatMap(([role, privileges]) =>
+    privileges.size ? [{ roles: [role], privileges: RULE_PRIVILEGES.filter((privilege) => privileges.has(privilege)).map((privilege) => [privilege, '*']) }] : []
+  );
 }

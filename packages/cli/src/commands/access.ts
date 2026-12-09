@@ -129,8 +129,17 @@ const NEEDS: Record<TableKind, string> = {
 };
 
 
-type ParameterSchema = { type?: string | string[]; format?: string; enum?: unknown[]; items?: ParameterSchema; default?: unknown; description?: string };
-type NodeSchema = { properties?: Record<string, ParameterSchema>; required?: string[] };
+type ParameterSchema = {
+  type?: string | string[];
+  format?: string;
+  enum?: unknown[];
+  items?: ParameterSchema;
+  default?: unknown;
+  description?: string;
+  properties?: Record<string, ParameterSchema>;
+  required?: string[];
+};
+type NodeSchema = Pick<ParameterSchema, 'properties' | 'required'>;
 
 function typeWords(schema: ParameterSchema): string {
   if (schema.format === 'column-ref') return 'column';
@@ -156,26 +165,56 @@ function neededColumns(type: NonNullable<PolicyTypeDetails['type']>, properties:
   return named.length ? named : [type.tableKind ? NEEDS[type.tableKind] : 'not known'];
 }
 
-/** With no type, a table of every rule type with its risks under its row; with one, its words, its parameters, and the columns it needs. */
+// Each parameter of `schema` as a row, with the parts of an object, or of the items of a list, as rows under it named by their path.
+function parameterRows(schema: NodeSchema, path: string): string[][] {
+  const required = new Set(schema.required ?? []);
+  return Object.entries(schema.properties ?? {}).flatMap(([name, parameter]) => [
+    [
+      `    ${path}${name}`,
+      typeWords(parameter),
+      parameter.default === undefined ? '' : `default ${valueWords(parameter.default)}`,
+      required.has(name) ? 'required' : '',
+      parameter.description ?? ''
+    ],
+    ...(parameter.properties ? parameterRows(parameter, `${path}${name}.`) : []),
+    ...(parameter.items?.properties ? parameterRows(parameter.items, `${path}${name}[].`) : [])
+  ]);
+}
+
+/** Each parameter of a node's JSON Schema as an aligned row: its name, type, default, whether it is required, and its description. */
+export function parameterLines(parameterSchema: unknown): string[] {
+  const parameters = parameterRows((parameterSchema ?? {}) as NodeSchema, '');
+  return parameters.length ? columns(parameters) : ['    none'];
+}
+
+const takesConditions = (schema: NodeSchema): boolean =>
+  Object.entries(schema.properties ?? {}).some(([name, parameter]) => name === 'conditions' || takesConditions(parameter));
+
+// The registry leaves the shape of a condition open: these are the forms the backend's condition builder takes.
+const CONDITION_FORMS = [
+  '{"field": <column>, "op": <op>, "value": <value>}, on a column of the table the conditions apply to.',
+  'op is one of =, !=, >, <, >=, <=, LIKE, NOT LIKE, IS NULL and IS NOT NULL; the last two take no value.',
+  'value is a constant, or a function call: {"schema": "jwt_public", "function": "current_user_id"} is the signed-in person.',
+  '"ref": {"field": <column>} in place of "value" compares with another column of that table.',
+  'A list of conditions must all hold; {"AND": [...]}, {"OR": [...]} and {"NOT": {...}} combine them.'
+];
+
+// The backend keeps one rule of a type with the same data whatever its role, so the rule for the signed-in must differ.
+const SIGNED_IN_OR_NOT =
+  'Signed in or not: give one rule with "policy_role": "anonymous", and for the signed-in the same check inside an AuthzComposite, ' +
+  'such as {"$type": "AuthzComposite", "privileges": ["select"], "data": {"AuthzAllowAll": {}}}; a table keeps only one rule of a type with the same data.';
+
+/** With no type, a table of every rule type with its risks under its row, then how to let people in signed in or not; with one, its words, its parameters, and the columns it needs. */
 export function typesText(details: PolicyTypeDetails): string {
   if (!details.type) {
     const types = details.types ?? [];
     const rows = types.map((type) => [type.name, type.ontoExistingTable ?? 'not known', type.summary ?? '']);
     const [header, ...lines] = columns([['TYPE', 'ONTO AN EXISTING TABLE', 'WHO IT LETS IN'], ...rows]);
-    return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)])].join('\n');
+    return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)]), SIGNED_IN_OR_NOT].join('\n');
   }
   const { type } = details;
-  const schema = (type.parameterSchema ?? {}) as NodeSchema;
-  const properties = schema.properties ?? {};
-  const required = new Set(schema.required ?? []);
+  const properties = ((type.parameterSchema ?? {}) as NodeSchema).properties ?? {};
   const label = (name: string, lines: string[]) => lines.map((line) => `  ${name.padEnd(11)} ${line}`);
-  const parameters = Object.entries(properties).map(([name, parameter]) => [
-    `    ${name}`,
-    typeWords(parameter),
-    parameter.default === undefined ? '' : `default ${valueWords(parameter.default)}`,
-    required.has(name) ? 'required' : '',
-    parameter.description ?? ''
-  ]);
   return [
     type.name,
     ...(type.summary ? [`  ${type.summary}`] : []),
@@ -184,7 +223,8 @@ export function typesText(details: PolicyTypeDetails): string {
     ...label('avoid when', type.avoidWhen),
     ...label('risk', type.risks),
     '  parameters',
-    ...(parameters.length ? columns(parameters) : ['    none']),
+    ...parameterLines(type.parameterSchema),
+    ...(takesConditions((type.parameterSchema ?? {}) as NodeSchema) ? ['  a condition', ...CONDITION_FORMS.map((form) => `    ${form}`)] : []),
     '  needs on the table',
     ...neededColumns(type, properties).map((line) => `    ${line}`)
   ].join('\n');

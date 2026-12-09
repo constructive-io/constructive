@@ -926,6 +926,24 @@ const refusesRules = (failure: ToolFailure): boolean =>
  * decision that the CLI adds none. A new code does not compile until it has an
  * entry.
  */
+/**
+ * The step that provisions the module a failed build needs, by the code of the backend's error. No command makes a
+ * module: the modules plane takes the mutation, with the database id the error gives.
+ */
+function moduleProvision(ctx: CommandContext, failure: ToolFailure): NextStep[] {
+  const { code, database_id: databaseId } = failure.context ?? {};
+  if (code !== 'DATA_I18N_MODULE_NOT_PROVISIONED' || typeof databaseId !== 'string') return [];
+  return [
+    ctx.next(
+      [
+        'api', 'mutate', 'mutation($i: CreateI18NModuleInput!) { createI18NModule(input: $i) { i18NModule { id } } }',
+        '--variables', JSON.stringify({ i: { i18NModule: { databaseId } } }), '--plane', 'modules'
+      ],
+      'Provision the i18n module of the database, which DataI18n needs; then run the same command again'
+    )
+  ];
+}
+
 export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure: ToolFailure, command: string) => NextStep[]> = {
   'invalid-input': (ctx, failure, command) => [
     ...(refusesRules(failure) ? [ctx.next(['help', 'rules'], 'Read the shape of a rule: its type, privileges, role and data')] : []),
@@ -976,7 +994,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   // The tool made its plan again at apply and it is not the approved one: the dry run shows the new plan and its step.
   'not-approved': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the plan again', drop: ['yes', 'approve'] })],
   'plan-changed': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the new plan to the person', drop: ['yes', 'approve'] })],
-  failed: steps()
+  failed: moduleProvision
 };
 
 /**

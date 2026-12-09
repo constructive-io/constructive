@@ -7,7 +7,7 @@ import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
 import { accessEntries, OWNER_NODE, OWNER_ONLY_RULE } from '../src/commands/access';
-import { tableAddNext, tableAddText, tableBlueprint, toolEntries } from '../src/commands/tools';
+import { nodeTypesText, tableAddNext, tableAddText, tableBlueprint, toolEntries } from '../src/commands/tools';
 import { jsonArgv } from '../test-utils/argv';
 import { commandContext } from '../test-utils/command-context';
 
@@ -59,6 +59,7 @@ describe('the result of table add', () => {
   const details = {
     created: 1,
     total: 1,
+    junctionTables: [] as Array<{ name: string; links: [string, string] }>,
     error: null as string | null,
     constructionId: 'c-1',
     findings: [] as Array<{ table: string; id: string; level: 'high' | 'medium' | 'low'; summary: string; columns?: string[] }>,
@@ -123,6 +124,18 @@ describe('table add on the command line', () => {
     const code = await createConstructiveCli().run(jsonArgv(argv), { stdin: new PassThrough(), stdout, stderr: new PassThrough(), env, cwd: project });
     return { code, json: JSON.parse(out) };
   }
+
+  it('lists the node types a table takes, and shows one with the columns it adds and its parameters, in the form of access types', async () => {
+    const list = await run(['table', 'nodes']);
+    const one = await run(['table', 'nodes', 'DataDirectOwner']);
+
+    expect(list.code).toBe(0);
+    expect(list.json.data.types.map((type: { name: string }) => type.name)).toEqual(expect.arrayContaining(['DataOwnedFields']));
+    expect(list.json.data.types.map((type: { name: string }) => type.name)).not.toContain('CheckGreaterThan');
+    const lines = nodeTypesText(one.json.data).split('\n');
+    expect(lines.slice(0, 3)).toEqual(['DataDirectOwner', expect.stringMatching(/^ {2}\S/), '  adds columns: owner_id uuid']);
+    expect(lines).toContainEqual(expect.stringMatching(/^ {4}owner_field_name +column +default owner_id +Column name for owner ID$/));
+  });
 
   it('takes the table of schema show as its argument', async () => {
     expect((await run(['schema', 'show', 'tasks'])).code).not.toBe(2);

@@ -44,6 +44,13 @@ describe('blueprintProblems', () => {
     };
     expect(blueprintProblems(definition)).toEqual([]);
   });
+
+  it('names a top-level key the blueprint build does not read, and the key meant when it is a typo', () => {
+    expect(blueprintProblems({ tables: [], views: [{ name: 'titles' }] })).toEqual([
+      'definition has the key "views", which the blueprint build does not read, so it would make nothing for it: take it out.',
+    ]);
+    expect(blueprintProblems({ tables: [], relation: [] })).toEqual([expect.stringContaining('definition has the key "relation"; did you mean "relations"?')]);
+  });
 });
 
 describe('expandBlueprintDefaults', () => {
@@ -191,6 +198,57 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     const result = await tool.execute(tool.parameters.parse(params), { cwd });
 
     expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining(message) });
+    expect(sent()).toBeUndefined();
+  });
+
+  it.each([
+    ['a check, which goes in check_constraints', 'CheckGreaterThan', 'CheckGreaterThan is a check constraint, not a node: give it in the check_constraints of the table'],
+    ['a type the backend builds no table with', 'DataBulk', 'The backend builds no table with DataBulk'],
+    ['a rule type', 'AuthzAllowAll', 'AuthzAllowAll is a rule type, not a node'],
+    ['a name that is no node type', 'DataFoo', 'DataFoo is not a node type'],
+  ])('refuses a node that is %s, with the call that lists the node types a table takes, and sends nothing', async (_case, node, message) => {
+    const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', nodes: [node], policies: [{ $type: 'AuthzAllowAll' }] }] } };
+
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message: expect.stringContaining(`Table "notes": ${message}`),
+      calls: [expect.objectContaining({ tool: 'describe_node_type', input: {} })],
+    });
+    expect(sent()).toBeUndefined();
+  });
+
+  it('takes an org hierarchy rule whose person column a node of the table adds', async () => {
+    const chart = { $type: 'AuthzOrgHierarchy', privileges: ['select'], data: { direction: 'down', entity_field: 'org_id', anchor_field: 'owner_id' } };
+    const params = { name: 'reports', description: 'Reports', definition: { tables: [{ table_name: 'reports', fields: [{ name: 'org_id', type: 'uuid' }], nodes: ['DataDirectOwner'], policies: [chart] }] } };
+
+    await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect((sent()?.input.blueprint.definition.tables as Array<{ policies: unknown[] }>)[0].policies).toEqual([expect.objectContaining({ $type: 'AuthzOrgHierarchy' })]);
+  });
+
+  it('refuses a table that names a field by a name the backend stores differently, and sends nothing', async () => {
+    const pair = [{ name: 'a_id', type: 'uuid' }, { name: 'b_id', type: 'uuid' }];
+    const differ = { $type: 'CheckNotEqual', name: 'pair_differ', data: { columns: ['a_id', 'b_id'] } };
+    const params = {
+      name: 'pairs',
+      description: 'Pairs',
+      definition: {
+        tables: [{ table_name: 'pairs', fields: pair, policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }], check_constraints: [differ] }],
+        indexes: [{ table_name: 'pairs', column: 'a_id', access_method: 'btree' }],
+      },
+    };
+
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message:
+        'Table "pairs": the backend stores the field "a_id" as "aid", but check_constraints.0.data.columns.0 and definition.indexes.0.column name it "a_id", so the build would not find it. ' +
+        'The backend stores the field "b_id" as "bid", but check_constraints.0.data.columns.1 names it "b_id", so the build would not find it.',
+      hint: 'Give each such field the name the backend stores, there and everywhere the blueprint names it, or a name the backend stores as it is.',
+    });
     expect(sent()).toBeUndefined();
   });
 

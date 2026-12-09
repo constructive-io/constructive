@@ -29,6 +29,7 @@ import {
   updateFieldReady,
   updateFieldTool,
 } from './mutations';
+import { describeNodeTypeTool } from './node-types';
 import { provisionBlueprintPlan, provisionBlueprintReady, provisionBlueprintTool } from './provision-blueprint';
 import { provisionDatabaseTool, replaceDatabaseTool } from './provision-database';
 import { runCodegenReady, runCodegenTool } from './run-codegen';
@@ -82,6 +83,7 @@ export const servedTools = gated({
   explainAccessTool,
   setAccessTool,
   describePolicyTypeTool,
+  describeNodeTypeTool,
 });
 
 export const constructiveDbTools: readonly AnyHarnessTool[] = Object.values(servedTools);

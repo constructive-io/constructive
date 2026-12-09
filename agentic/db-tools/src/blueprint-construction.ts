@@ -67,47 +67,96 @@ function tableMapOf(raw: unknown): ConstructionTableMap {
 }
 
 /**
- * A failed construction's error in words. The backend stores the `{ code, context, class }` an errors.raise_error
- * carried, or a database error's own code and text. Only a code it marked public is for the person, with its context;
- * anything else is named by the construction id alone, which the backend operator can look up.
+ * The error a failed construction stored: the `{ code, context, class }` an errors.raise_error carried, or a database
+ * error's own code and text (`{ code, message }`).
  */
-function constructionFailureWords(error: unknown, constructionId: string): string {
+export type StoredBuildError = { code?: unknown; context?: unknown; class?: unknown; message?: unknown };
+
+/** constructBlueprint answered without an error but without the construction it queued. */
+export class BuildNotQueuedError extends Error {
+  constructor() {
+    super('constructBlueprint answered with no construction id');
+    this.name = 'BuildNotQueuedError';
+  }
+}
+
+/**
+ * A build that failed after the backend queued it, or that the wait gave up on. `failed` is set when the backend ran
+ * the build and it failed: the backend undid the build, so nothing of it exists, and `stored` is the error the
+ * construction stored (null when none could be read). Without it the construction may carry on without the caller, so
+ * constructing again would queue the same tables a second time.
+ */
+export class BlueprintBuildError extends Error {
+  readonly constructionId: string;
+  readonly failed?: { stored: StoredBuildError | null };
+
+  constructor(message: string, constructionId: string, failed?: { stored: StoredBuildError | null }) {
+    super(message);
+    this.name = 'BlueprintBuildError';
+    this.constructionId = constructionId;
+    if (failed) this.failed = failed;
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// A raise_error context in the form `{ reason, arg1, arg2, ... }`, where each % of the reason takes the next arg.
+function reasonText(context: Record<string, unknown>): string | undefined {
+  if (typeof context.reason !== 'string') return undefined;
+  let next = 0;
+  return context.reason.replace(/%/g, (mark) => {
+    const value = context[`arg${++next}`];
+    return value === undefined ? mark : typeof value === 'string' ? value : JSON.stringify(value);
+  });
+}
+
+/**
+ * A failed construction's error in words, with its id. The signed-in owner reads the construction row, so its error is
+ * shown whatever class the backend gave it: the class decides what the server shows in a response, and this text is
+ * the owner's own record of their build.
+ */
+function constructionFailureWords(error: StoredBuildError | null, constructionId: string): string {
   const id = `Construction id: ${constructionId}.`;
-  if (!error || typeof error !== 'object') return `The blueprint build failed, and the backend gave no reason. ${id}`;
-  const { code, context, class: kind } = error as { code?: unknown; context?: unknown; class?: unknown };
-  if (kind !== 'public' || typeof code !== 'string' || !code) return `The blueprint build failed with an error the backend does not show. ${id}`;
-  const hasContext = Boolean(context && typeof context === 'object' && Object.keys(context).length);
-  return `The blueprint build failed with the code ${code}${hasContext ? ` ${JSON.stringify(context)}` : ''}. ${id}`;
+  const code = typeof error?.code === 'string' && error.code ? error.code : undefined;
+  if (typeof error?.message === 'string' && error.message) {
+    return `The blueprint build failed: the database answered "${error.message}"${code ? ` (code ${code})` : ''}. ${id}`;
+  }
+  if (!code) return `The blueprint build failed, and the backend gave no reason. ${id}`;
+  const context = isRecord(error.context) ? error.context : {};
+  const reason = reasonText(context);
+  if (reason) return `The blueprint build failed with the code ${code}: ${reason.replace(/\.?$/, '.')} ${id}`;
+  return `The blueprint build failed with the code ${code}${Object.keys(context).length ? ` ${JSON.stringify(context)}` : ''}. ${id}`;
 }
 
 type ConstructionSelect = Parameters<ModulesClient['blueprintConstruction']['findOne']>[0]['select'];
 
 /**
- * Why a construction failed, in one sentence with its id, from its `error`
- * column. That column came with the queued build, and the modules SDK predates
- * it, so it is read on its own after a failure: the status reads stay valid on
- * a backend without it. The SDK's select type doesn't list `error`, but the
- * ORM writes each select key as the field name.
+ * The failure of a construction the backend failed, from its `error` column. That column came with the queued build,
+ * and the modules SDK predates it, so it is read on its own after a failure: the status reads stay valid on a backend
+ * without it. The SDK's select type doesn't list `error`, but the ORM writes each select key as the field name.
  */
-export async function readConstructionFailure(
-  modules: ModulesClient,
-  constructionId: string,
-): Promise<string> {
+async function constructionFailure(modules: ModulesClient, constructionId: string): Promise<BlueprintBuildError> {
   try {
     const result = await modules.blueprintConstruction
       .findOne({ id: constructionId, select: { error: true } as ConstructionSelect })
       .unwrap();
-    const row = result.blueprintConstruction as { error?: unknown } | null;
-    return constructionFailureWords(row?.error, constructionId);
+    const error = (result.blueprintConstruction as { error?: unknown } | null)?.error;
+    const stored = isRecord(error) ? (error as StoredBuildError) : null;
+    return new BlueprintBuildError(constructionFailureWords(stored, constructionId), constructionId, { stored });
   } catch (err) {
-    return `The blueprint build failed, and its reason could not be read (${thrownText(err)}). Construction id: ${constructionId}.`;
+    return new BlueprintBuildError(
+      `The blueprint build failed, and its reason could not be read (${thrownText(err)}). Construction id: ${constructionId}.`,
+      constructionId,
+      { stored: null },
+    );
   }
 }
 
 /**
  * Wait for a construction to finish. Resolves with its table map once it is
- * constructed, and throws with the words of its error once it failed, or
- * when the deadline passes, the signal aborts, or its status can't be read.
+ * constructed, and throws once it failed (a BlueprintBuildError with the error
+ * it stored), or when the deadline passes, the signal aborts, or its status
+ * can't be read.
  */
 export async function waitForConstruction(
   modules: ModulesClient,
@@ -144,7 +193,7 @@ export async function waitForConstruction(
     }
     if (row === null) throw new Error(`The backend has no blueprint construction ${constructionId}.`);
     if (row?.status === 'constructed') return tableMapOf(row.tableMap);
-    if (row?.status === 'failed') throw new Error(await readConstructionFailure(modules, constructionId));
+    if (row?.status === 'failed') throw await constructionFailure(modules, constructionId);
     status = row?.status ?? status;
     if (now() >= deadline) {
       const where = status === 'pending' ? "waiting in the backend's build queue" : 'building';
@@ -153,29 +202,6 @@ export async function waitForConstruction(
       );
     }
     await sleep(pollMs, signal);
-  }
-}
-
-/**
- * A build that failed after the backend queued it, or that the wait gave up
- * on. The construction carries on without the caller, so constructing again
- * would queue the same tables a second time.
- */
-/** constructBlueprint answered without an error but without the construction it queued. */
-export class BuildNotQueuedError extends Error {
-  constructor() {
-    super('constructBlueprint answered with no construction id');
-    this.name = 'BuildNotQueuedError';
-  }
-}
-
-export class BlueprintBuildError extends Error {
-  readonly constructionId: string;
-
-  constructor(message: string, constructionId: string) {
-    super(message);
-    this.name = 'BlueprintBuildError';
-    this.constructionId = constructionId;
   }
 }
 
@@ -197,6 +223,6 @@ export async function buildBlueprint(
   try {
     return { constructionId, tables: await waitForConstruction(modules, constructionId, options) };
   } catch (err) {
-    throw new BlueprintBuildError(thrownText(err), constructionId);
+    throw err instanceof BlueprintBuildError ? err : new BlueprintBuildError(thrownText(err), constructionId);
   }
 }

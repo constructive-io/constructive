@@ -1,4 +1,4 @@
-import { dataNodesForPolicies } from '../access';
+import { dataNodesForPolicies, ruleRoleGrants } from '../access';
 import { toFieldDefault, toFieldType } from './field-type';
 
 const DEFAULT_GRANTS = [
@@ -60,7 +60,7 @@ function expandTable(table: unknown): unknown {
   return {
     ...table,
     use_rls: table.use_rls ?? true,
-    grants: table.grants ?? DEFAULT_GRANTS,
+    grants: table.grants ?? [...DEFAULT_GRANTS, ...ruleRoleGrants(policies.filter(isRecord))],
     nodes,
     ...(Array.isArray(table.policies) ? { policies } : {}),
     ...(fields === undefined ? {} : { fields }),

@@ -3,7 +3,7 @@
 // inside the tool, the way the backend reads them.
 
 import { identifierParam, listed, looseObject, nearestName, strictObject, textParam } from '@agentic-kit/harness';
-import { type BlueprintDefinition, type BlueprintField, type BlueprintTable, type FieldDefault, type FieldType, policyNodeTypes } from 'node-type-registry';
+import { type BlueprintDefinition, blueprintDefinitionJsonSchema, type BlueprintField, type BlueprintTable, type FieldDefault, type FieldType, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
 
 import { quoted, type RuleProblem } from '../access/policies';
@@ -139,13 +139,30 @@ export type Blueprint = {
 
 const at = (instancePath: string): string => ['definition', ...instancePath.split('/').slice(1)].join('.');
 
+// The top-level keys of a blueprint, which are the ones the blueprint build reads. The schema takes any other key,
+// and the build makes nothing for it.
+const DEFINITION_KEYS = Object.keys((blueprintDefinitionJsonSchema as { $defs: Record<string, { properties: object }> }).$defs.BlueprintDefinition.properties);
+
+// A sentence for each top-level key of the blueprint that the blueprint build does not read.
+const unreadKeys = (definition: unknown): string[] =>
+  Object.keys(typeof definition === 'object' && definition !== null ? definition : {})
+    .filter((key) => !DEFINITION_KEYS.includes(key))
+    .map((key) => {
+      const meant = nearestName(key, DEFINITION_KEYS);
+      return meant
+        ? `definition has the key "${key}"; did you mean "${meant}"?`
+        : `definition has the key "${key}", which the blueprint build does not read, so it would make nothing for it: take it out.`;
+    });
+
 /**
- * What is wrong with a blueprint the backend would receive, by the registry's blueprint JSON Schema: one sentence per
- * place, none when it fits. The backend checks it again with its own rules.
+ * What is wrong with a blueprint the backend would receive, by the registry's blueprint JSON Schema and the top-level
+ * keys the blueprint build reads: one sentence per place, none when it fits. The backend checks it again with its own
+ * rules.
  */
 export function blueprintProblems(definition: unknown): string[] {
+  const unread = unreadKeys(definition);
   const validate = blueprintValidator('BlueprintDefinition');
-  if (validate(jsonCopy(definition))) return [];
+  if (validate(jsonCopy(definition))) return unread;
   const sentences = validate.errors.filter(reported).map((error) => {
     const place = at(error.instancePath);
     switch (error.keyword) {
@@ -162,5 +179,5 @@ export function blueprintProblems(definition: unknown): string[] {
       return `${place} ${error.message}.`;
     }
   });
-  return [...new Set(sentences)];
+  return [...unread, ...new Set(sentences)];
 }
