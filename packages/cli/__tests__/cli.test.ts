@@ -142,6 +142,17 @@ describe('the registry', () => {
     expect(json.error).toMatchObject({ code: 'unknown-command', details: { suggestions: [command] } });
   });
 
+  it.each([[['org', '--help', '--json']], [['orgs']], [['organization', 'create', 'my-team']], [['team']], [['invite', 'sam@example.com']]])('answers %j with what an organization is, and the searches that find its operations', async (argv) => {
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', hint: expect.stringMatching(/^An organization is a user of type 2 /) });
+    expect(json.meta.next.map((step: { command: string }) => step.command)).toEqual([
+      'constructive api search createUser --plane auth',
+      'constructive api search OrgInvite --plane admin',
+      'constructive api search OrgMembership --plane admin'
+    ]);
+  });
+
   it('marks server, explorer and codegen as passthrough', async () => {
     const manifest = JSON.parse((await run(['--llms', '--json'])).out);
     const passthrough = manifest.commands.filter((command: { passthrough?: boolean }) => command.passthrough);

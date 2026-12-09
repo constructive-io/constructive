@@ -1,11 +1,11 @@
-import { type Cli, type CommandDefinition, createCli } from '@agentic-kit/command';
+import { type Cli, type CommandDefinition, createCli, type UnknownWord } from '@agentic-kit/command';
 import { withRequestSignal } from '@agentic-kit/db-tools';
 import { getPackageJson } from 'inquirerer';
 import { z } from 'zod';
 
 import { accountCommands } from './commands/account';
 import { agentCommands } from './commands/agents';
-import { apiCommands } from './commands/api';
+import { apiCommands, ORGANIZATION_TEXT, organizationSteps } from './commands/api';
 import { appCommands } from './commands/app';
 import { appMemberCommands } from './commands/app-members';
 import { contextCommands } from './commands/context';
@@ -114,6 +114,12 @@ const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
 
 const GLOBAL_SYNONYMS = { context: ['profile', 'env', 'ctx'], as: ['agent'] };
 
+/** No command manages an organization: the api commands reach its operations, which the steps find. */
+const ORGANIZATION_WORD: UnknownWord = { hint: `${ORGANIZATION_TEXT} The api commands run them.`, next: organizationSteps };
+
+/** Words agents type for a command the CLI has none of, with what reaches the thing they name. */
+const UNKNOWN_WORDS: Record<string, UnknownWord> = Object.fromEntries(['org', 'orgs', 'organization', 'team', 'invite'].map((word) => [word, ORGANIZATION_WORD]));
+
 /** A command with the words that mean it, and the names that mean its flags, which only "did you mean" reads. */
 function withSynonyms(command: CommandDefinition, names: ReadonlySet<string>): CommandDefinition {
   const [first, ...rest] = command.name.split(' ');
@@ -184,6 +190,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
       `"${CLI_NAME} mcp" serves only the tools that read unless --write (as the person) or an agent that may change the schema (--as) says otherwise; each tool that writes asks the host to get the person's approval of every call. Use --read-only for a host that cannot ask.`
     ],
     commands: all,
-    topics: helpTopics(all)
+    topics: helpTopics(all),
+    unknownWords: UNKNOWN_WORDS
   });
 }

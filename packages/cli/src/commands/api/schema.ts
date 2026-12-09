@@ -279,15 +279,15 @@ export const ORGANIZATION_TEXT =
   'An organization is a user of type 2 (a person is type 1): createUser on the auth plane makes one with "type": 2, and its invites and members are OrgInvite and OrgMembership on the admin plane.';
 
 /** The searches that find the operations of an organization, each on the plane that has them. */
-export const organizationSteps = (ctx: CommandContext): NextStep[] => [
-  ctx.nextFor('api search', { term: 'createUser', plane: 'auth' }, 'Find the mutation that makes an organization: a user of type 2'),
-  ctx.nextFor('api search', { term: 'OrgInvite', plane: 'admin' }, 'Find the operations that invite a member to an organization'),
-  ctx.nextFor('api search', { term: 'OrgMembership', plane: 'admin' }, 'Find the operations that list and change the members of an organization')
+export const organizationSteps = (step: (words: string[], why: string) => NextStep): NextStep[] => [
+  step(['api', 'search', 'createUser', '--plane', 'auth'], 'Find the mutation that makes an organization: a user of type 2'),
+  step(['api', 'search', 'OrgInvite', '--plane', 'admin'], 'Find the operations that invite a member to an organization'),
+  step(['api', 'search', 'OrgMembership', '--plane', 'admin'], 'Find the operations that list and change the members of an organization')
 ];
 
 /** For a term that names an organization, which no name of this API holds: what one is, and the searches that find its operations. */
 const aboutTerm = (term: string, ctx: CommandContext): { warnings: string[]; next: NextStep[] } =>
-  ORGANIZATION_WORDS.has(term.toLowerCase()) ? { warnings: [ORGANIZATION_TEXT], next: organizationSteps(ctx) } : { warnings: [], next: [] };
+  ORGANIZATION_WORDS.has(term.toLowerCase()) ? { warnings: [ORGANIZATION_TEXT], next: organizationSteps((words, why) => ctx.next(words, why)) } : { warnings: [], next: [] };
 
 const SearchInput = z.object({
   term: z.string().describe('A part of a type or field name, in any case'),
