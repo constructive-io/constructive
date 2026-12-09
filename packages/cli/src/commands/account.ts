@@ -172,6 +172,8 @@ interface LoginTarget {
   backend: BackendConfig;
   context: string | null;
   from: string;
+  /** This run named the backend itself, by flag or at the prompt, so a next step must name it again. */
+  named: boolean;
 }
 
 /** An api endpoint that names no backend, as the usage error that says what to pass, or how to add the backend first. */
@@ -214,6 +216,7 @@ async function loginTarget(input: { api_endpoint?: string }, ctx: CommandContext
   const asTarget = (target: Extract<SignInTarget, { kind: 'target' }>, typed: string): LoginTarget => ({
     backend: target.backend,
     context: target.context,
+    named: target.from === 'api-endpoint',
     from: target.from === 'api-endpoint' ? typed : target.from === 'environment' ? 'CONSTRUCTIVE_API_ENDPOINT' : `the context "${target.context}"`
   });
   const typedTarget = (api: string, typed: string): LoginTarget => {
@@ -329,7 +332,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
       );
     } catch (error) {
       if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'signup', step: resendStep(ctx.next, 'signup', input.email) });
+      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'signup', step: resendStep(ctx.next, 'signup', input.email, target.named ? target.backend.apiEndpoint : undefined) });
       if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
       throw error;
     }
@@ -399,8 +402,8 @@ const signup: ImmediateCommand<typeof SignUpInput, SignUpResult> = {
       prompt: 'Password for the new account',
       cause: `Signing up at ${backend.apiEndpoint} (from ${target.from}).`
     });
-    // login repeats the backend this run named, so the step works before any context is stored.
-    const endpoint = input.api_endpoint !== undefined ? ['--api-endpoint', input.api_endpoint] : [];
+    // login repeats the backend this run named, by flag or at the prompt, so the step works before any context is stored.
+    const endpoint = target.named ? ['--api-endpoint', backend.apiEndpoint] : [];
     return {
       data: { ...signedUp, apiEndpoint: backend.apiEndpoint },
       text: signUpText(signedUp, input.resend, `The backend at ${backend.apiEndpoint}`),

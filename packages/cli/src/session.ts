@@ -1019,9 +1019,9 @@ const SIGN_IN_FAILURE: Record<SignInErrorKind, { code: CliCode; hint: string; ex
 /** The command that signs up at the auth endpoint a refused sign-in went to: `signup` for the backend, `app signup` for the app of a directory. */
 export type SignUpCommand = 'signup' | 'app signup';
 
-/** The step that sends the confirmation email of `email` again, with `command`. */
-export const resendStep = (next: NextBuilder, command: SignUpCommand, email: string): NextStep =>
-  next([...command.split(' '), '--email', email, '--resend'], 'Send the confirmation email again', AS_PERSON);
+/** The step that sends the confirmation email of `email` again, with `command`, at the backend `apiEndpoint` names when the run named one. */
+export const resendStep = (next: NextBuilder, command: SignUpCommand, email: string, apiEndpoint?: string): NextStep =>
+  next([...command.split(' '), ...(apiEndpoint ? ['--api-endpoint', apiEndpoint] : []), '--email', email, '--resend'], 'Send the confirmation email again', AS_PERSON);
 
 /**
  * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. A

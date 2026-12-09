@@ -355,7 +355,7 @@ describe('signup', () => {
     expect(refused.code).toBe(1);
     expect(refused.json.error).toMatchObject({ code: 'sign-in-refused', details: { serverCode: 'EMAIL_NOT_VERIFIED' } });
     expect(refused.json.error.hint).toMatch(/constructive signup --email <email> --resend/);
-    expect(refused.json.meta.next[0].argv.slice(1, 5)).toEqual(['signup', '--email', 'new@example.com', '--resend']);
+    expect(refused.json.meta.next[0].argv.slice(1, 7)).toEqual(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--resend']);
   });
 
   it('needs --api-endpoint when no backend is chosen, and never takes the password as a flag', async () => {
