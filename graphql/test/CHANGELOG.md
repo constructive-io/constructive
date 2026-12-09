@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.26.10](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.26.9...@constructive-io/graphql-test@5.26.10) (2026-12-09)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
 ## [5.26.9](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.26.8...@constructive-io/graphql-test@5.26.9) (2026-12-05)
 
 **Note:** Version bump only for package @constructive-io/graphql-test

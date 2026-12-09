@@ -1,6 +1,6 @@
 {
   "name": "node-type-registry",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Node type definitions for the Constructive blueprint system: every Authz*, Data*, Relation* and View* node type, with the module presets and content presets.",
   "author": "Constructive <developers@constructive.io>",
   "main": "index.js",

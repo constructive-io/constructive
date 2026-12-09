@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.27.4...@constructive-io/graphql-codegen@5.28.0) (2026-12-09)
+
+### Features
+
+- **cli:** close the agent-experience gaps that a stress test and four eval rounds found ([#2148](https://github.com/constructive-io/constructive/issues/2148)) ([0f558a3](https://github.com/constructive-io/constructive/commit/0f558a36e3fdab75c7e062b02c45d3f84c95b46c))
+
 ## [5.27.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.27.3...@constructive-io/graphql-codegen@5.27.4) (2026-12-05)
 
 **Note:** Version bump only for package @constructive-io/graphql-codegen

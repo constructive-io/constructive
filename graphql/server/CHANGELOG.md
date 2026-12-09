@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.40.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.39.0...@constructive-io/graphql-server@5.40.0) (2026-12-09)
+
+### Bug Fixes
+
+- **server:** bring back the route of the bot check style sheet ([0d1977d](https://github.com/constructive-io/constructive/commit/0d1977daa93e14939273e4d48be430beb62202f1))
+- **server:** bring the checking line back after a timed-out bot check, and keep the page reachable when zoomed ([85af719](https://github.com/constructive-io/constructive/commit/85af719a69c0437acec26d0d5b4d82061eb67e05))
+- **server:** give the bot check page's checking line a time limit, and drop a trailing comma ([0935464](https://github.com/constructive-io/constructive/commit/0935464ea9e55113b6fba4794e16ef01ed1c974e))
+- **server:** hide Retry when the bot check starts over after a failed reset ([ade3814](https://github.com/constructive-io/constructive/commit/ade38145d47769bd3f3fdd4dc9aaeeda0755103e))
+- **server:** keep the instruction's space when it is hidden on the bot check page ([dd86c2f](https://github.com/constructive-io/constructive/commit/dd86c2f7e31d50030261b7b928350d077f282b2d)), closes [#2144](https://github.com/constructive-io/constructive/issues/2144)
+- **server:** style the bot check page and hide the widget until a click is needed ([3dd2dac](https://github.com/constructive-io/constructive/commit/3dd2dac44501237730f7f858593a405db5a89994))
+
+### Features
+
+- **server:** offer a Cancel on the bot check page ([6301883](https://github.com/constructive-io/constructive/commit/63018837f3771867829cb2b9259af5fb15ed370e)), closes [constructive-desktop#376](https://github.com/constructive-desktop/issues/376)
+
 # [5.39.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.38.2...@constructive-io/graphql-server@5.39.0) (2026-12-05)
 
 ### Features
