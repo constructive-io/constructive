@@ -135,14 +135,23 @@ describe('the next steps of access explain', () => {
     expect(steps.map((step) => step.argv.slice(1))).toEqual([
       ['access', 'set', 'notes', '--rule', '<rule>'],
       ['access', 'types'],
+      ['access', 'set', 'notes', '--rule', '<rule>', '--dry-run'],
       ['access', 'add', 'notes', '--rule', '<rule>'],
       ['field', 'update', 'notes', 'entity_id', '--no-is-required'],
       ['field', 'delete', 'notes', 'entity_id']
     ]);
     for (const step of steps) {
-      const words = step.argv.slice(1).filter((word) => !word.startsWith('<') && word !== '--rule');
+      const words = step.argv.slice(1).filter((word) => !word.startsWith('<') && word !== '--rule' && word !== '--dry-run');
       expect((await run([...words, '--help'])).code).toBe(0);
     }
+  });
+
+  it('gives a table that lets anyone make a change a plan of other rules that changes nothing, since a table open to all may be what it is for', async () => {
+    const { ctx: real } = await commandContext([], { env, cwd: stash });
+    const [step, ...rest] = explainNext({ tables: [table([finding('anyone-can-change')])] }, real);
+
+    expect([step.argv.slice(1), ...rest.map((each) => each.argv.slice(1))]).toEqual([['access', 'set', 'notes', '--rule', '<rule>', '--dry-run'], ['access', 'types']]);
+    expect(step.why).toMatch(/^Only if not everyone who can use the table should make this change/);
   });
 
   describe('new-app-members-refused', () => {
