@@ -30,7 +30,8 @@ let defaults: { id: string; isVerified: boolean; isApproved: boolean };
 
 /** The admin plane of the app shop, as the backend answers its owner: it makes a user with an invite, and approves a member. */
 function adminAnswer(query: string, variables: Record<string, any>): unknown {
-  if (variables.email === 'refused@example.com') return { data: { provisionAppUser: null }, errors: [{ message: 'You do not have permission to do that.', path: ['provisionAppUser'], extensions: { code: 'FORBIDDEN', class: 'public' } }] };
+  // A user of the app who is not its admin, as the backend refuses them.
+  if (variables.email === 'refused@example.com') return { data: { provisionAppUser: null }, errors: [{ message: 'PERMISSION_DENIED', path: ['provisionAppUser'], extensions: { code: 'PERMISSION_DENIED', class: 'public' } }] };
   if (query.includes('provisionAppUser')) {
     if (variables.email === 'taken@example.com') return { data: { provisionAppUser: { result: { userId: APPROVED, inviteId: null, created: false } } } };
     if (!members.some((member) => member.actorId === TESTER)) members.push(membership(TESTER));
