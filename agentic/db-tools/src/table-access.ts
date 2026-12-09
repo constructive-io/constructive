@@ -52,10 +52,25 @@ export type SchemaPolicy = {
 
 export type TableGrants = NonNullable<TableAccessInput['grants']>;
 
+/** The table a node of which made another table (a history table, for example), the backend's kind of it, and that node. */
+export type TableSource = { table: string; kind: string; node?: string };
+
+const NODE_OF_KIND: Record<string, string> = { history: 'DataHistory', i18n: 'DataI18n', realtime: 'DataRealtime', embedding_chunks: 'ProcessChunks' };
+
+/** Who made a table for another table: "the DataHistory node of posts". */
+export const madeBy = (source: TableSource): string => (source.node ? `the ${source.node} node of ${source.table}` : `a node of ${source.table}`);
+
+/** Where the rules of a table a node made come from. */
+export const copiedRules = (table: string): string => `the backend copies the rules of ${table} to it and keeps the copies in step`;
+
 export type TableRecord = {
   id: string;
   name: string;
   schemaId: string;
+  /** Set when a node of another table made this table. */
+  derivedFrom?: TableSource;
+  /** Set when this is the entity table of an entity type: the name of that type. */
+  entityType?: string;
   fields: SchemaField[];
   policyRules: SchemaPolicy[];
   /** The names of its policy rows: PostgreSQL keeps a policy name unique per table. */
@@ -144,16 +159,20 @@ const groupBy = <T extends { tableId: string }>(rows: T[]): Map<string, T[]> => 
   return groups;
 };
 
-/** The application tables of the bound database (every one, or those named), with all their access parts. */
+/**
+ * The application tables of the bound database (every one, or those named), with all their access parts: the app
+ * tables, and in the app's own schema also the tables a node made for another table and the entity tables of entity
+ * types. The backend's own tables in that schema stay out.
+ */
 export async function readTables(context: ProjectContext, names?: string[]): Promise<Result<TableRecord[]>> {
-  const { api, databaseId } = context;
+  const { api, modules, databaseId, schemaId } = context;
   try {
     const tablesResult = await api.table
       .findMany({
         select: { id: true, name: true, schemaId: true, category: true, useRls: true },
         where: {
           databaseId: { equalTo: databaseId },
-          or: [{ category: { equalTo: 'APP' } }, { name: { equalTo: 'users' } }],
+          or: [{ category: { equalTo: 'APP' } }, { name: { equalTo: 'users' } }, { schemaId: { equalTo: schemaId } }],
           ...(names ? { name: { in: names } } : {}),
         },
         orderBy: ['NAME_ASC'],
@@ -165,7 +184,7 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     if (tableIds.length === 0) return { kind: 'ok', value: [] };
 
     const where = { tableId: { in: tableIds } };
-    const [fieldsResult, policiesResult, grantsResult] = await Promise.all([
+    const [fieldsResult, policiesResult, grantsResult, derivesResult] = await Promise.all([
       api.field
         .findMany({ select: { id: true, name: true, type: true, isRequired: true, defaultValue: true, min: true, max: true, regexp: true, tableId: true }, where })
         .execute(),
@@ -176,10 +195,26 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
         })
         .execute(),
       api.tableGrant.findMany({ select: { tableId: true, privilege: true, granteeName: true, fieldIds: true, isGrant: true }, where }).execute(),
+      api.derive.findMany({ select: { tableId: true, kind: true, sourceTable: { select: { name: true } } }, where }).execute(),
     ]);
     if (!fieldsResult.ok) return { kind: 'failed', failure: failureFromErrors(fieldsResult.errors, 'Failed to read fields') };
     if (!policiesResult.ok) return { kind: 'failed', failure: failureFromErrors(policiesResult.errors, 'Failed to read policies') };
     if (!grantsResult.ok) return { kind: 'failed', failure: failureFromErrors(grantsResult.errors, 'Failed to read grants') };
+    if (!derivesResult.ok) return { kind: 'failed', failure: failureFromErrors(derivesResult.errors, 'Failed to read the tables nodes made') };
+    const sources = new Map(
+      derivesResult.data.derives.nodes.flatMap((row): Array<[string, TableSource]> =>
+        row.sourceTable ? [[row.tableId, { table: row.sourceTable.name, kind: row.kind, ...(NODE_OF_KIND[row.kind] ? { node: NODE_OF_KIND[row.kind] } : {}) }]] : [],
+      ),
+    );
+    const unexplained = tableNodes.filter((table) => table.schemaId === schemaId && table.category !== 'APP' && !sources.has(table.id));
+    const entityTypes = new Map<string, string>();
+    if (unexplained.length) {
+      const entityResult = await modules.entityTypeProvision
+        .findMany({ select: { name: true, outEntityTableId: true }, where: { databaseId: { equalTo: databaseId } } })
+        .execute();
+      if (!entityResult.ok) return { kind: 'failed', failure: failureFromErrors(entityResult.errors, 'Failed to read the entity types') };
+      for (const row of entityResult.data.entityTypeProvisions.nodes) if (row.outEntityTableId) entityTypes.set(row.outEntityTableId, row.name);
+    }
 
     const fieldRows = fieldsResult.data.fields.nodes;
     const fieldNames = new Map(fieldRows.map((field) => [field.id, field.name]));
@@ -188,10 +223,12 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     const grants = groupBy(grantsResult.data.tableGrants.nodes as GrantRow[]);
     return {
       kind: 'ok',
-      value: tableNodes.map((table) => ({
+      value: tableNodes.filter((table) => !unexplained.includes(table) || entityTypes.has(table.id)).map((table) => ({
         id: table.id,
         name: table.name,
         schemaId: table.schemaId,
+        ...(sources.has(table.id) ? { derivedFrom: sources.get(table.id) } : {}),
+        ...(entityTypes.has(table.id) ? { entityType: entityTypes.get(table.id) } : {}),
         fields: (fields.get(table.id) ?? []).map((field) => ({
           name: field.name,
           type: fieldTypeToTypeName(field.type),
@@ -240,10 +277,39 @@ export async function readTable(context: ProjectContext, name: string): Promise<
 
 /**
  * A table whose rules a change may replace or add to: one of the app's own schema, which is where a change sends its
- * rules. A listed table outside it, such as the users table of its module, is `unsupported`.
+ * rules. A listed table outside it, such as the users table of its module, is `unsupported`, and so is a table a node
+ * of another table made, whose rules the backend copies from that table, and the entity table of an entity type,
+ * whose rules the type made.
  */
 export async function readOwnTable(context: ProjectContext, name: string): Promise<Result<TableRecord>> {
   const read = await readTable(context, name);
+  if (read.kind === 'ok' && read.value.entityType) {
+    const { entityType } = read.value;
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'unsupported',
+        message: `The entity type ${entityType} made "${name}" (its entity table) and its rules, and this tool does not change them.`,
+        hint: 'Read its rules, and the entity type that made them.',
+        calls: [
+          suggest('explain_access', { table_name: name }, `See the rules of ${name}`),
+          suggest('list_entity_types', {}, `See the entity type ${entityType}`),
+        ],
+      },
+    };
+  }
+  if (read.kind === 'ok' && read.value.derivedFrom) {
+    const { table } = read.value.derivedFrom;
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'unsupported',
+        message: `"${name}" is made by ${madeBy(read.value.derivedFrom)}, and ${copiedRules(table)}.`,
+        hint: `Change the rules of ${table}.`,
+        calls: [suggest('explain_access', { table_name: table }, `See the rules of ${table}, which ${name} copies`)],
+      },
+    };
+  }
   if (read.kind === 'failed' || read.value.schemaId === context.schemaId) return read;
   return {
     kind: 'failed',

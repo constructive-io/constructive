@@ -87,6 +87,8 @@ let policyFailure: GraphQLAnswer;
 let grantRows: typeof GRANT_ROWS;
 // The tables the backend has beside "posts": the users table lives in a schema of its module, not in the app's own (schema-1).
 let otherTables: Array<{ id: string; name: string; category: string; schemaId: string }>;
+// The tables a node of another table made (a history table, for example), as the backend records each.
+let derives: Array<{ tableId: string; kind: string; sourceTable: { name: string } }>;
 let backend: FakeBackend;
 let cwd: string;
 
@@ -156,8 +158,12 @@ function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
   if (/createBlueprint\b/.test(query)) return { data: { createBlueprint: { blueprint: { id: 'bp-1', name: 'notes_1' } } } };
   if (/constructBlueprint/.test(query)) return { data: { constructBlueprint: { result: 'bc-1' } } };
   if (/blueprintConstructions\b/.test(query)) return { data: { blueprintConstructions: { nodes: [{ status: 'constructed', tableMap: { notes: 't9' } }] } } };
+  if (/\bentityTypeProvisions\b/.test(query) && /\boutEntityTableId\b/.test(query)) {
+    return { data: { entityTypeProvisions: { nodes: [{ name: 'channel', outEntityTableId: 't-channels' }] } } };
+  }
   if (/\bentityTypeProvisions\b/.test(query)) return { data: { entityTypeProvisions: { nodes: [{ id: 'et-1', prefix: 'channel', outMembershipType: 3 }] } } };
   if (/\bapis\b/.test(query)) return { data: { apis: { nodes: [{ roleName: 'authenticated', anonRole: 'anonymous' }, { roleName: 'app_member', anonRole: null }] } } };
+  if (/\bderives\b/.test(query)) return { data: { derives: { nodes: derives } } };
   if (/\btableGrants\b/.test(query)) return { data: { tableGrants: { nodes: grantRows } } };
   if (/\bpolicies\b/.test(query)) {
     if (policiesFail || policyFailures-- > 0) return policyFailure;
@@ -168,9 +174,15 @@ function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
     return { data: { fields: { nodes: stored.fields } } };
   }
   if (/\btables\b/.test(query)) {
-    const where = variables.where as { schemaId?: { equalTo: string }; name?: { in: string[] } };
+    type Match = { schemaId?: { equalTo: string }; name?: { in?: string[]; equalTo?: string }; category?: { equalTo: string } };
+    const where = variables.where as Match & { or?: Match[] };
+    const matches = (table: (typeof otherTables)[number], part: Match) =>
+      (!part.schemaId || table.schemaId === part.schemaId.equalTo) &&
+      (!part.category || table.category === part.category.equalTo) &&
+      (!part.name?.in || part.name.in.includes(table.name)) &&
+      (!part.name?.equalTo || table.name === part.name.equalTo);
     const tables = [{ id: 't1', name: 'posts', category: 'APP', schemaId: 'schema-1' }, ...otherTables]
-      .filter((table) => (!where.schemaId || table.schemaId === where.schemaId.equalTo) && (!where.name || where.name.in.includes(table.name)));
+      .filter((table) => matches(table, where) && (!where.or || where.or.some((part) => matches(table, part))));
     return { data: { tables: { nodes: tables.map((table) => ({ ...table, useRls: stored.useRls })) } } };
   }
   return { data: {} };
@@ -191,6 +203,7 @@ beforeEach(async () => {
   policyFailure = { data: null, errors: [{ message: 'connect ECONNREFUSED', extensions: { code: 'NETWORK' } }] };
   grantRows = GRANT_ROWS;
   otherTables = [];
+  derives = [];
   backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost({
@@ -269,6 +282,72 @@ describe('describe_schema', () => {
     const result = await run('describe_schema', { table_name: 'post' });
 
     expect(result.failure).toMatchObject({ code: 'not-found', message: expect.stringContaining('"post"'), calls: [suggests('describe_schema', {})] });
+  });
+});
+
+describe('a table that a node of another table made', () => {
+  beforeEach(() => {
+    otherTables = [
+      { id: 't3', name: 'posts_history', category: 'MODULE', schemaId: 'schema-1' },
+      { id: 't4', name: 'emails', category: 'MODULE', schemaId: 'schema-emails' },
+    ];
+    derives = [{ tableId: 't3', kind: 'history', sourceTable: { name: 'posts' } }];
+  });
+
+  it('describe_schema: lists it beside the app tables with the node and the table that made it, and leaves out the tables of modules', async () => {
+    const result = await run('describe_schema', {});
+
+    expect(result.details.tables.map((table: { name: string }) => table.name)).toEqual(['posts', 'posts_history']);
+    expect(result.details.tables[1].derivedFrom).toEqual({ table: 'posts', kind: 'history', node: 'DataHistory' });
+    expect((result.content[0] as { text: string }).text).toMatch(/^posts_history {2}\(made by the DataHistory node of posts\)$/m);
+  });
+
+  it('explain_access: explains its rules, and says they are copies of the rules of the table it was made for, which change there', async () => {
+    const result = await run('explain_access', { table_name: 'posts_history' });
+
+    expect(result.failure).toBeUndefined();
+    expect((result.content[0] as { text: string }).text).toContain(
+      'posts_history\n  made by the DataHistory node of posts: the backend copies the rules of posts to it and keeps the copies in step, so change the rules of posts.',
+    );
+  });
+
+  it('describe_schema and explain_access: mark the entity table of an entity type with it, and leave out a table of the backend\'s own in the app schema', async () => {
+    otherTables = [
+      { id: 't-channels', name: 'channels', category: 'CORE', schemaId: 'schema-1' },
+      { id: 't6', name: 'backend_own', category: 'CORE', schemaId: 'schema-1' },
+    ];
+
+    const schema = await run('describe_schema', {});
+    expect(schema.details.tables.map((table: { name: string }) => table.name)).toEqual(['posts', 'channels']);
+    expect(schema.details.tables[1].entityType).toBe('channel');
+    expect((schema.content[0] as { text: string }).text).toMatch(/^channels {2}\(made by the entity type channel\)$/m);
+
+    const explained = await run('explain_access', { table_name: 'channels' });
+    expect((explained.content[0] as { text: string }).text).toContain('channels\n  made by the entity type channel, as its entity table.');
+  });
+
+  it.each(['set_access', 'add_policies'])('%s: refuses the entity table of an entity type, whose rules the type made, with the explain of the table and the list of the types, and sends nothing', async (tool) => {
+    otherTables = [{ id: 't-channels', name: 'channels', category: 'CORE', schemaId: 'schema-1' }];
+
+    const result = await run(tool, { table_name: 'channels', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] });
+
+    expect(result.failure).toMatchObject({
+      code: 'unsupported',
+      message: expect.stringMatching(/entity type channel made .*channels.* and its rules/),
+      calls: [suggests('explain_access', { table_name: 'channels' }), suggests('list_entity_types', {})],
+    });
+    expect(provisions()).toEqual([]);
+  });
+
+  it('set_access: refuses it with the call that shows the rules of the table it was made for, and sends nothing', async () => {
+    const result = await run('set_access', { table_name: 'posts_history', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] });
+
+    expect(result.failure).toMatchObject({
+      code: 'unsupported',
+      message: expect.stringContaining('made by the DataHistory node of posts'),
+      calls: [suggests('explain_access', { table_name: 'posts' })],
+    });
+    expect(provisions()).toEqual([]);
   });
 });
 

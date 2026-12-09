@@ -85,6 +85,15 @@ describe('findings', () => {
     ]);
   });
 
+  test('granted-role-without-policy: says the signed-in are not members of anonymous, for a rule of anonymous only and a grant to both', () => {
+    const grants = [{ roles: ['anonymous', 'authenticated'], privileges: [['select', '*']] }];
+    const finding = accessFindings({ policies: [policy('AuthzAllowAll', ['select'], {}, { role: 'anonymous' })], grants, rls_enabled: true }).find(({ id }) => id === 'granted-role-without-policy');
+
+    expect(finding.operations).toEqual(['read']);
+    expect(finding.summary).toMatch(/the signed-in \("authenticated"\) and the signed-out \("anonymous"\) are not members of each other/);
+    expect(`${finding.summary} ${finding.risk}`).not.toMatch(/cannot tell/);
+  });
+
   test('a stored setting the words do not describe reads as a part they cannot state, so a rule that may widen is found', () => {
     expect(fired(on([policy('AuthzEntityMembership', ALL, { ...TEAM, entity_capability_check: true })]))).toEqual([['raw-part-may-widen', ['read', 'create', 'update', 'delete']]]);
     expect(fired(on([policy('AuthzEntityMembership', ALL, TEAM)]))).toEqual([]);
