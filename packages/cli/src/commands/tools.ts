@@ -322,6 +322,7 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'Link two tables',
     description:
       'Links two tables that exist already: belongs_to adds a foreign-key column to the source table, and many_to_many creates a junction table. ' +
+      'The source table must be a table of the app. The target can also be the users table: then each row links to a user, for example an assignee. ' +
       `To create two new tables that link, use one "${CLI_NAME} blueprint apply" in place of table add and relation add: the last example of "${CLI_NAME} blueprint apply --help" is a whole blueprint of two such tables.`,
     positionals: ['source_table', 'target_table'],
     examples: changeExamples('relation add tasks projects --field-name project_id', { plan: 'See the plan of tasks.project_id, which references projects' }),

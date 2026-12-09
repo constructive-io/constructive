@@ -256,7 +256,7 @@ const notOwn = (name: string) => `"${name}" is not one of the app's own tables: 
  * another schema (the users table of its module), or null when every name is the app's own or no listed table. `change`
  * says what the change reaches. For users, the call describes the owner column that links a table of the app's own to it.
  */
-export async function notOwnTables(context: ProjectContext, schema: ResolvedSchema, names: readonly string[], change: string, toUsers = ''): Promise<ToolFailure | null> {
+export async function notOwnTables(context: ProjectContext, schema: ResolvedSchema, names: readonly string[], change: string): Promise<ToolFailure | null> {
   const missing = names.filter((name) => !schema.tables.some((table) => table.name === name));
   if (missing.length === 0) return null;
   const read = await readTables(context, missing);
@@ -268,7 +268,7 @@ export async function notOwnTables(context: ProjectContext, schema: ResolvedSche
     code: 'unsupported',
     message: `${notOwn(other.name)} ${change}`,
     hint: users
-      ? `Keep data about each user in a table of the app's own: the DataDirectOwner node gives it an owner_id column that points at the user.${toUsers && ` ${toUsers}`}`
+      ? 'Keep data about each user in a table of the app\'s own: the DataDirectOwner node gives it an owner_id column that points at the user.'
       : 'Only the app\'s own tables change here.',
     ...(users ? { calls: [suggest('describe_policy_type', { type: 'AuthzDirectOwner' }, 'See the rule that gives each user only their own rows, and the owner column it needs')] } : {}),
   };

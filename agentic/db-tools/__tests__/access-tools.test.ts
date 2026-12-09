@@ -350,7 +350,6 @@ describe('explain_access', () => {
       ['retype_field', { table_name: 'users', field_name: 'email', type: 'citext' }],
       ['delete_field', { table_name: 'users', field_name: 'email' }],
       ['add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' }],
-      ['add_relation', { source_table: 'posts', target_table: 'users', field_name: 'author_id' }],
     ])('%s %j says the table is not one of the app\'s own, changes nothing, and points to the owner column instead of the schema read', async (name, params) => {
       const result = await run(name, params);
 
@@ -363,12 +362,20 @@ describe('explain_access', () => {
       expect(backend.requests.some(({ query }) => /^\s*mutation/.test(query))).toBe(false);
     });
 
-    it('add_relation to users says, after the owner column, that a link to another user is a relation these tools do not make', async () => {
-      const toUsers = await run('add_relation', { source_table: 'tasks', target_table: 'users', field_name: 'assignee_id' });
-      const fromUsers = await run('add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' });
+    it('add_relation links a table of the app\'s own to users, with no action on delete', async () => {
+      const result = await run('add_relation', { source_table: 'posts', target_table: 'users', field_name: 'assignee_id' });
 
-      expect(toUsers.failure?.hint).toMatch(/owner_id column that points at the user\. A link to another user, such as an assignee, is a relation these tools do not make\.$/);
-      expect(fromUsers.failure?.hint).not.toMatch(/assignee/);
+      expect(result.failure).toBeUndefined();
+      const created = backend.requests.find(({ query }) => /createBlueprint\b/.test(query));
+      expect((created.variables.input as { blueprint: { definition: { relations: unknown[] } } }).blueprint.definition.relations).toEqual([
+        expect.objectContaining({ $type: 'RelationBelongsTo', source_table: 'posts', target_table: 'users', field_name: 'assignee_id', delete_action: 'a' }),
+      ]);
+    });
+
+    it('add_relation from users says the relation can end at users', async () => {
+      const result = await run('add_relation', { source_table: 'users', target_table: 'posts', field_name: 'post_id' });
+
+      expect(result.failure?.message).toMatch(/It can end at this table: give it as the target\.$/);
     });
   });
 
