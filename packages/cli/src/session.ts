@@ -45,7 +45,6 @@ import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from './errors';
-import { migrateProjects } from './project-migration';
 
 export const CLI_NAME = 'constructive';
 
@@ -137,11 +136,7 @@ function invalidOverride(variable: string, problem: string, fix: string): CliErr
 /** The shared store under `CONSTRUCTIVE_STASH_DIR`, or the `invalid-override` error for an empty one. */
 export function openCliStore(env: NodeJS.ProcessEnv): ConfigStore {
   try {
-    const store = openStore(stashBaseDir(env));
-    // The first run folds the old keyed store into the array store with embedded endpoints, then strips the
-    // contexts' apps arrays. It is a no-op once the store is migrated.
-    migrateProjects(store);
-    return store;
+    return openStore(stashBaseDir(env));
   } catch (error) {
     if (env.CONSTRUCTIVE_STASH_DIR !== '') throw error;
     throw invalidOverride('CONSTRUCTIVE_STASH_DIR', (error as Error).message, 'Set CONSTRUCTIVE_STASH_DIR to a directory, or unset it.');

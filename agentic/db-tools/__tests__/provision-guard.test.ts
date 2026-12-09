@@ -170,7 +170,7 @@ describe('a binding is DATABASE_ID alone', () => {
   it('fails and skips storing the app when the stale binding cannot be refreshed', async () => {
     const outside = mkdtempSync(path.join(os.tmpdir(), 'db-tools-guard-outside-'));
     try {
-      writeBinding(outside, { backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'oldname' } } as ProjectFile);
+      writeBinding(outside, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'oldname' } } as ProjectFile);
       symlinkSync(path.join(outside, '.constructive'), path.join(cwd, '.constructive'));
 
       const result = await provision('myapp');
@@ -319,7 +319,7 @@ describe('replace mode', () => {
   });
 
   it('archives a missing binding and binds a new database in its place', async () => {
-    writeProject({ backend: API, database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
     mockProbe.mockImplementation(async ({ databaseId }) =>
       databaseId === 'd0000000-0000-4000-8000-0000000000a0' ? { status: 'missing', databaseId } : found(databaseId),
     );
@@ -336,7 +336,7 @@ describe('replace mode', () => {
 
 
   it('leaves another project that links to the replaced database untouched', async () => {
-    writeProject({ backend: API, database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
     memoryProjectStore().upsertProject('11111111-1111-4111-8111-111111111111', {
       name: 'other-project',
       apis: [{ network: 'localnet', app: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp', endpoints: [] }],

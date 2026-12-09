@@ -126,21 +126,20 @@ function projectIdOf(cwd: string): string | undefined {
 }
 
 /**
- * Write the project file of `cwd`. Test fixtures may still pass the pre-store shape: the helper translates it into
- * the folder id plus the shared-store entry provisioning now writes, so each test keeps its arrange step small.
+ * Write the project file of `cwd`. A `database` in the input is a shorthand for the store link: the helper writes
+ * the folder id plus the shared-store entry provisioning writes, so each test keeps its arrange step small.
  */
 export function writeBinding(cwd: string, file: ProjectFile | Record<string, unknown>): void {
   const raw = file as Record<string, unknown>;
   const database = raw.database as { id?: string; name?: string } | undefined;
   const clean = { ...raw };
   delete clean.database;
-  delete clean.backend;
   const projectId = typeof clean.id === 'string' ? clean.id : randomUUID();
   if (database?.id) {
     const name = database.name ?? 'project';
     const store = memoryProjectStore();
     const existing = store.getProject(projectId);
-    // A link without endpoints, as a migration leaves an entry whose app was not found. A test that needs a data
+    // A link without endpoints. A test that needs a data
     // plane calls writeEndpointsFile once its backend is up.
     const api: ProjectApi = { network: NETWORK, app: database.id, name, endpoints: [] };
     store.upsertProject(projectId, {

@@ -65,7 +65,7 @@ beforeEach(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
-  writeBinding(project, { backend: endpoint, database: DATABASE, agent: 'helper' });
+  writeBinding(project, { database: DATABASE, agent: 'helper' });
 });
 
 afterEach(async () => {

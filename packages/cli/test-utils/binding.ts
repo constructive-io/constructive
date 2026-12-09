@@ -9,8 +9,7 @@ const TEST_USER = 'u1';
 
 /**
  * The database entry a test binding stores. The endpoints are derived from the chosen context's api endpoint; a
- * backend on an IP host cannot carry per-database vhosts, so that link keeps an empty endpoint list, as a migration
- * leaves an entry whose app was not found.
+ * backend on an IP host cannot carry per-database vhosts, so that link keeps an empty endpoint list.
  */
 function apiFor(store: ReturnType<typeof openStore>, network: string, id: string, name: string): ProjectApi {
   const context = store.loadContext(network);
@@ -28,7 +27,6 @@ export function writeBinding(project: string, file: Record<string, unknown>, net
   const database = raw.database && typeof raw.database === 'object' ? raw.database : undefined;
   const clean: Record<string, unknown> = { ...raw };
   delete clean.database;
-  delete clean.backend;
   delete clean.ownerId;
 
   if (database?.id && typeof database.id === 'string') {

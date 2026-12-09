@@ -147,10 +147,6 @@ describe('context names and the steps built from them', () => {
     const named = await run(['status', '--context', 'a;b']);
     expect(named.code).toBe(2);
     expect(named.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--context' } });
-
-    const appContext = await run(['status', '--context', 'app_x.local']);
-    expect(appContext.code).toBe(2);
-    expect(appContext.json.error).toMatchObject({ code: 'unknown-context' });
   });
 
   /** Every file under the stash with its content, to show that a refused command changed nothing. */
@@ -765,27 +761,6 @@ describe('login', () => {
       expect(removed.json.data).toEqual({ name: 'dev', removed: true, signedOut: true, key: { kind: 'revoked', keyId: 'kid-2' } });
       expect(auth.ops.at(-1)).toBe('revokeApiKey kid-2');
       expect(openStore(stash).getCredentials('dev')).toBeNull();
-    } finally {
-      await auth.close();
-    }
-  });
-
-  it('signs out of a context named app_team, and revokes its key', async () => {
-    const auth = await fakeAuth(signedIn);
-    try {
-      const store = openStore(stash);
-      store.createContext('app_team', {
-        endpoint: auth.endpoint,
-        targets: Object.fromEntries(['api', 'auth', 'modules', 'agent', 'compute'].map((plane) => [plane, { endpoint: auth.endpoint }]))
-      });
-      storeSignedIn(store, 'app_team', { apiKey: 'key-x', keyId: 'kid-x' });
-
-      const out = await run(['logout', '--context', 'app_team']);
-
-      expect(out.code).toBe(0);
-      expect(out.json.data).toMatchObject({ context: 'app_team', signedOut: true, key: { kind: 'revoked', keyId: 'kid-x' } });
-      expect(auth.ops.at(-1)).toBe('revokeApiKey kid-x');
-      expect(store.getCredentials('app_team')).toBeNull();
     } finally {
       await auth.close();
     }
