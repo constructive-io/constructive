@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, type NextStep, type ReadCommand } from '@agentic-kit/command';
-import { listed } from '@agentic-kit/harness';
+import { alignColumns, listed } from '@agentic-kit/harness';
 import {
   getIntrospectionQuery,
   type IntrospectionField,
@@ -236,7 +236,8 @@ function matchLine(match: Match): string {
   return `${match.kind.padEnd(12)} ${what}${match.description ? `  ${match.description}` : ''}`;
 }
 
-const planeMatchLine = (match: PlaneMatch): string => `${match.planes.join(',').padEnd(12)} ${matchLine(match)}`;
+/** The matches of several planes, one a line, the planes of each in a column of their own. */
+const planeMatchLines = (matches: PlaneMatch[]): string => alignColumns(matches.map((match) => [match.planes.join(','), matchLine(match)])).join('\n');
 
 function descriptionText(description: Description): string {
   if (description.kind === 'type') {
@@ -293,7 +294,7 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Array<Match | PlaneM
     if (read.length === 0) throw (reads[0] as { error: unknown }).error;
     const all = searchPlanes(read.map((entry) => ({ plane: entry.target.plane, schema: entry.schema })), input.term);
     const matches = all.slice(0, limit);
-    const text = matches.length ? matches.map(planeMatchLine).join('\n') : `No type or field name holds "${input.term}" on any plane.`;
+    const text = matches.length ? planeMatchLines(matches) : `No type or field name holds "${input.term}" on any plane.`;
     return {
       data: { matches, total: all.length },
       text,
