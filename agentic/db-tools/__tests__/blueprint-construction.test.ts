@@ -205,6 +205,21 @@ describe('provision_blueprint', () => {
     });
   });
 
+  it('gives the code and context of a build that failed for a module the database lacks, and says to provision it', async () => {
+    const { client } = backend({
+      statuses: [{ status: 'failed' }],
+      error: { code: 'DATA_I18N_MODULE_NOT_PROVISIONED', context: { database_id: 'db-1' }, class: 'public' },
+    });
+
+    const result = await provision(client);
+
+    expect(result.failure).toMatchObject({
+      code: 'failed',
+      hint: 'The backend undid the whole build, so it made nothing. The database lacks a module that the input needs: provision the module, then send the input again.',
+      context: { code: 'DATA_I18N_MODULE_NOT_PROVISIONED', database_id: 'db-1' },
+    });
+  });
+
   // A queued build carries on without the call, so the host must not call
   // again; a construct that never answered queued nothing.
   it.each([

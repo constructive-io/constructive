@@ -91,6 +91,16 @@ describe('the next steps of a failure', () => {
     expect(step.why).toMatch(/no app/);
   });
 
+  it('provisions the i18n module of the database on the modules plane after a build failed for lack of it', async () => {
+    const context = { code: 'DATA_I18N_MODULE_NOT_PROVISIONED', database_id: 'db-1' };
+    const steps = FAILURE_NEXT.failed(fakeContext(), { code: 'failed', message: 'The build failed.', context }, 'table add');
+    expect(steps.map((step) => step.argv)).toEqual([[
+      'constructive', 'api', 'mutate', 'mutation($i: CreateI18NModuleInput!) { createI18NModule(input: $i) { i18NModule { id } } }',
+      '--variables', '{"i":{"i18NModule":{"databaseId":"db-1"}}}', '--plane', 'modules'
+    ]]);
+    await expectRunnable(steps);
+  });
+
   it('lists the databases and deletes one after limit-reached, which frees a database of the plan', () => {
     const steps = FAILURE_NEXT['limit-reached'](fakeContext(), failureOf('limit-reached'), 'table add');
     expect(steps.map((step) => step.argv)).toEqual([
