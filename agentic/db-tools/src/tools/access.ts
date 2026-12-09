@@ -32,7 +32,7 @@ import {
 import { AUTHZ_NODES as AUTHZ, ruleRisks } from '../access/policies';
 import type { RuleContext } from '../access/rule-check';
 import { columnsOf, type RelatedColumns } from '../access/words';
-import { type AccessPolicy, AccessPolicyZod, AuthzTypeZod, ruleShapeProblems } from '../blueprint/blueprint-schema';
+import { type AccessPolicy, AccessPolicyZod, AuthzTypeZod, COLUMN_LIMIT_NODE, ruleShapeProblems } from '../blueprint/blueprint-schema';
 import type { ProjectContext } from '../context';
 import { failedResult, failureFromError, type FailureMeaning, failureText, noRowCreated, type Result, suggest } from '../failure';
 import { statusAdapter } from '../graphql-http';
@@ -518,11 +518,17 @@ export function ruleProblems(
     if (code === 'unknown-role' || !AUTHZ.has(type)) return [];
     return [type, ...path.split('.').filter((part) => AUTHZ.has(part))].map((name) => describeType(name));
   });
+  const all = [
+    ...(found.some(({ code }) => code === 'column-privilege')
+      ? [suggest('describe_node_type', { type: COLUMN_LIMIT_NODE }, 'See the node that lets only the person one column names change the columns it lists')]
+      : []),
+    ...calls,
+  ];
   return {
     code: 'invalid-input',
     message: found.map((problem) => `${label(problem.index)}: ${problem.message}`).join(' '),
     hint: 'Fix each rule the message names; the parameters of each policy type say what its data takes.',
-    calls: calls.filter((call, index) => calls.findIndex((other) => canonical(other.input) === canonical(call.input)) === index),
+    calls: all.filter((call, index) => all.findIndex((other) => canonical(other.input) === canonical(call.input)) === index),
     context: { problems: found.map(({ index, path, code, message }) => ({ rule: index + 1, path, code, message })) },
   };
 }

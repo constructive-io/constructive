@@ -1,5 +1,5 @@
 import { ExitCode, renderReference } from '@agentic-kit/command';
-import { blueprintDefinitionShape, blueprintProblems, BlueprintZod, expandBlueprintDefaults } from '@agentic-kit/db-tools';
+import { blueprintDefinitionShape, blueprintProblems, BlueprintZod, COLUMN_LIMIT_NODE, expandBlueprintDefaults } from '@agentic-kit/db-tools';
 import { OVERRIDE_ENV_VARS, STASH_DIR_ENV } from '@agentic-kit/session';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
@@ -51,6 +51,14 @@ describe('constructive help', () => {
     // A terminal shows the Markdown without the fences of its blocks or the backticks of inline code.
     expect(data.text.startsWith(`${topic.summary}\n\n`)).toBe(true);
     expect(data.text).not.toMatch(/`/);
+  });
+
+  it('rules says a rule decides for whole rows, and sends a limit on single columns and other table needs to the node list, which it names', async () => {
+    const text = JSON.parse((await run(['help', 'rules', '--json'])).out).data.text as string;
+
+    expect(text).toContain(`constructive table nodes ${COLUMN_LIMIT_NODE} shows`);
+    expect(text).toMatch(/whole rows/);
+    expect(text).toMatch(/constructive table nodes lists/);
   });
 
   describe('blueprint-shape', () => {

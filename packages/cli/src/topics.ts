@@ -1,4 +1,5 @@
 import { AGENT_VARIABLES, COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic, toolFailureExit } from '@agentic-kit/command';
+import { COLUMN_LIMIT_NODE } from '@agentic-kit/db-tools';
 import { alignColumns, TOOL_FAILURE_CODES, TOOL_FAILURE_MEANINGS } from '@agentic-kit/harness';
 import { DERIVED_PLANES, STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
 
@@ -174,6 +175,8 @@ ${list([
     '`policy_name`: a name of its own. A second rule of the same type, role and privilege needs one; or combine such rules in one `AuthzComposite`.',
     '`data`: the parameters of its type. A rule whose data does not fit is refused before any change.'
   ])}
+
+A rule decides for whole rows: it cannot let a person change some columns of a row and not others. A limit on single columns is a node of the table, which \`table add --node\` and the \`nodes\` of a blueprint table take: \`${CLI_NAME} table nodes ${COLUMN_LIMIT_NODE}\` shows the one that lets only the person one column names change the columns it lists. What else a table does besides deciding who reaches a row, such as soft delete, publishing, a lock or a history of changes, is a node too: \`${CLI_NAME} table nodes\` lists them, one line each.
 
 With row security on and no rule, no one gets in, so \`table add\` with no \`--rule\` stops with exit 2 and gives this example, where only the person in \`owner_id\` reads and changes a row:
 
