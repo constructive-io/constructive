@@ -206,17 +206,18 @@ function signInKind(refusal: PublicRefusal): SignInErrorKind {
 /**
  * The sign-in request failed before the server said who the user is. Classified
  * by facts only: no answer, the HTTP status (`status`), then `extensions.code`
- * by the backend's error registry; never by message text.
+ * by the backend's error registry; never by message text. `what` names the request in the message: a sign-in, unless
+ * the caller sent another request of the auth endpoint.
  */
-export function signInFailure(err: unknown, endpoint: string, status: number | undefined): SignInError {
+export function signInFailure(err: unknown, endpoint: string, status: number | undefined, what = 'sign-in'): SignInError {
   if (isNetworkError(err)) return new SignInError('backend-unreachable', describeAuthError(err));
   if (err instanceof RedirectRefusedError) return new SignInError('server-error', err.message, `HTTP_${err.status}`);
-  if (err instanceof BackendStatusError) return new SignInError(transportKind(err), `The sign-in at ${endpoint} failed: ${describeAuthError(err)}.`, `HTTP_${err.status}`);
+  if (err instanceof BackendStatusError) return new SignInError(transportKind(err), `The ${what} at ${endpoint} failed: ${describeAuthError(err)}.`, `HTTP_${err.status}`);
   if (status !== undefined && (status < 200 || status >= 300)) {
-    return new SignInError('server-error', `The server at ${endpoint} answered the sign-in with HTTP ${status}. Retry later, or check the backend logs.`, `HTTP_${status}`);
+    return new SignInError('server-error', `The server at ${endpoint} answered the ${what} with HTTP ${status}. Retry later, or check the backend logs.`, `HTTP_${status}`);
   }
   const refusal = publicRefusal(err);
-  if (refusal) return new SignInError(signInKind(refusal), `The server at ${endpoint} refused the sign-in. ${refusal.words}`, refusal.code);
+  if (refusal) return new SignInError(signInKind(refusal), `The server at ${endpoint} refused the ${what}. ${refusal.words}`, refusal.code);
   const code = errorCodes(err)[0];
-  return new SignInError('server-error', `The server at ${endpoint} failed to answer the sign-in (${describeAuthError(err)}). Retry later, or check the backend logs.`, code);
+  return new SignInError('server-error', `The server at ${endpoint} failed to answer the ${what} (${describeAuthError(err)}). Retry later, or check the backend logs.`, code);
 }

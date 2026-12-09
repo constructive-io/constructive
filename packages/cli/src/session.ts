@@ -29,12 +29,14 @@ import {
   CONTEXT_NAME_RULE,
   ContextNameError,
   type CredentialCheck,
+  type Endpoint,
   type KeyRevocation,
   loadSignInChallenge,
   openStore,
   type PersonSession,
   type Plane,
   PLANES,
+  resendConfirmation,
   type ResolvedAgentSession,
   resolveSession,
   saveSignInChallenge,
@@ -44,6 +46,7 @@ import {
   SignInError,
   type SignInErrorKind,
   type SignInProof,
+  signUp,
   stashBaseDir,
   StoreUnusableError,
   verifySession
@@ -74,7 +77,7 @@ export function changeExamples(words: string, options: { plan?: string; secret?:
 const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
 /** The step that signs in to the app of the bound database, which the record commands act as. */
-export const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app.`;
+export const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app: your own email and password, for a database you created.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;
@@ -906,7 +909,10 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'limit-reached': steps(DB_LIST, DB_DELETE),
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
-  'app-signed-out': (ctx) => [ctx.next(['app', 'login', '--email', placeholder('email'), '--password-stdin'], 'Sign in to the app with one of its accounts', AS_PERSON)],
+  'app-signed-out': (ctx) => [
+    ctx.next(['app', 'login', '--email', placeholder('email'), '--password-stdin'], 'Sign in to the app with one of its accounts: your own email and password, for a database you created', AS_PERSON),
+    ctx.next(['app', 'signup', '--email', placeholder('email'), '--password-stdin'], 'Or add a user to the app first', AS_PERSON)
+  ],
   'not-bound': steps(DB_USE, DB_LIST),
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),
@@ -1010,18 +1016,77 @@ const SIGN_IN_FAILURE: Record<SignInErrorKind, { code: CliCode; hint: string; ex
   'server-error': { code: 'backend-error', hint: 'The backend failed; retry later.', retryable: true }
 };
 
-/** A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. */
-export function signInFailed(error: SignInError, next?: NextStep[]): CliError {
+/** The command that signs up at the auth endpoint a refused sign-in went to: `signup` for the backend, `app signup` for the app of a directory. */
+export type SignUpCommand = 'signup' | 'app signup';
+
+/** The step that sends the confirmation email of `email` again, with `command`, at the backend `apiEndpoint` names when the run named one. */
+export const resendStep = (next: NextBuilder, command: SignUpCommand, email: string, apiEndpoint?: string): NextStep =>
+  next([...command.split(' '), ...(apiEndpoint ? ['--api-endpoint', apiEndpoint] : []), '--email', email, '--resend'], 'Send the confirmation email again', AS_PERSON);
+
+/**
+ * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. A
+ * sign-in the backend refused because the address is not confirmed says where the link is, and `confirm` adds the step
+ * that sends it again.
+ */
+export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { command: SignUpCommand; step: NextStep }): CliError {
   const failure = SIGN_IN_FAILURE[error.kind];
+  const unconfirmed = error.code === 'EMAIL_NOT_VERIFIED';
+  const steps = unconfirmed && confirm ? [confirm.step, ...(next ?? [])] : next;
   return new CliError<CliCode>({
     code: failure.code,
     message: error.message,
-    hint: failure.hint,
+    hint: unconfirmed
+      ? `Open the link in the confirmation email the backend sent to that address, then sign in again. To have it sent again, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`.`
+      : failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
+    ...(unconfirmed ? { userActionRequired: true } : {}),
     ...(error.code ? { details: { serverCode: error.code } } : {}),
-    ...(next ? { next } : {})
+    ...(steps ? { next: steps } : {})
   });
+}
+
+/** The flags of a command that signs up: the email, how its password arrives, and the one that only sends the confirmation email again. */
+export const SIGN_UP_FLAGS = {
+  resend: z.boolean().optional().describe('Only send the confirmation email of the account again; no password is read')
+};
+
+/** What a sign-up answered: `sent` is false when --resend sent no email. */
+export type SignUpData = { email: string; authEndpoint: string; confirmation: 'sent' | 'not-sent' };
+
+/**
+ * One sign-up at `authEndpoint`, or with `resend` only the confirmation email again. The password comes as every
+ * password does: from a prompt, or from stdin with --password-stdin. Nothing is stored: the account signs in after
+ * its address is confirmed.
+ */
+export async function runSignUp(
+  ctx: CommandContext,
+  input: { email: string; resend?: boolean; password_stdin?: boolean },
+  step: { authEndpoint: string; command: SignUpCommand; prompt: string; cause: string }
+): Promise<SignUpData> {
+  const authEndpoint = step.authEndpoint as Endpoint;
+  try {
+    if (input.resend) {
+      const sent = await resendConfirmation(authEndpoint, input.email);
+      return { email: input.email.trim(), authEndpoint, confirmation: sent ? 'sent' : 'not-sent' };
+    }
+    const password = await readPassword(ctx, { stdin: input.password_stdin, command: step.command, prompt: step.prompt, cause: step.cause });
+    const { email } = await signUp(authEndpoint, input.email, password);
+    return { email, authEndpoint, confirmation: 'sent' };
+  } catch (error) {
+    if (error instanceof SignInError) throw signInFailed(error);
+    throw error;
+  }
+}
+
+/** What a sign-up prints: where the link is, and for a resend that sent nothing, why it may not have. */
+export function signUpText(data: SignUpData, resend: boolean | undefined, where: string): string {
+  if (resend) {
+    return data.confirmation === 'sent'
+      ? `Sent the confirmation email of ${data.email} again. Open its link, then sign in.`
+      : `${where} sent no confirmation email to ${data.email}: it sends none to an address with no account, to one already confirmed, or shortly after the last one. Try to sign in, or wait a little and send it again.`;
+  }
+  return `Asked ${where} for an account of ${data.email}. An address that had no account gets a confirmation email: open its link, then sign in. An address that has one already gets nothing new, and signs in with the password it had.`;
 }
 
 async function readStdin(stdin: CommandContext['stdin']): Promise<string> {

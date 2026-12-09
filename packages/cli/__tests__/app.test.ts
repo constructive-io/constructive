@@ -46,6 +46,14 @@ beforeEach(async () => {
       // The platform rejects the stored key of the person.
       if (query.includes('currentUser')) return res.end(JSON.stringify({ data: { currentUser: null } }));
       if (host === 'auth-shop.localhost' && query.includes('signOut')) return res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
+      // Both auth planes take a sign-up and resend a confirmation email, and refuse the sign-in of an address not confirmed yet.
+      if (host.startsWith('auth') && query.includes('signUp')) return res.end(JSON.stringify({ data: { signUp: { clientMutationId: null } } }));
+      if (host.startsWith('auth') && query.includes('sendVerificationEmail')) {
+        return res.end(JSON.stringify({ data: { sendVerificationEmail: { result: variables?.input?.email !== 'confirmed@example.com' } } }));
+      }
+      if (host.startsWith('auth') && variables?.input?.email === 'new@example.com') {
+        return res.end(JSON.stringify({ data: { signIn: null }, errors: [{ message: 'EMAIL_NOT_VERIFIED', path: ['signIn'], extensions: { code: 'EMAIL_NOT_VERIFIED', class: 'public' } }] }));
+      }
       if (host === 'auth-shop.localhost') {
         const ok = variables?.input?.password === 'app-pw';
         return res.end(JSON.stringify({ data: { signIn: { result: ok ? { userId: 'buyer-1', accessToken: 'app-token', accessTokenExpiresAt: '2030-01-01T00:00:00Z', mfaRequired: false } : null } } }));
@@ -282,5 +290,78 @@ describe('records list', () => {
     expect(code).toBe(0);
     expect(out).toBe('');
     expect(err).toMatch(/No row of notes that the user signed in to the app can see matches\./);
+  });
+
+  it('adds a user to the app with app signup, at the auth plane of the app, with the password from stdin and nothing stored; its next step signs in as that user', async () => {
+    await addContext();
+    const signup = await run(['app', 'signup', '--email', 'second@example.com', '--password-stdin'], 'second-pw');
+    expect(signup.code).toBe(0);
+    expect(signup.json.data).toMatchObject({ email: 'second@example.com', confirmation: 'sent', database: { name: 'shop' } });
+    expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', bearer: undefined, query: expect.stringContaining('signUp') });
+    expect(signup.out).not.toContain('second-pw');
+    expect(signup.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).join(' '))).toEqual([
+      expect.stringMatching(/^app login --email second@example\.com --password-stdin/),
+      expect.stringMatching(/^app signup --email second@example\.com --resend/)
+    ]);
+    expect((await run(['status'])).json.data.app).toMatchObject({ user: null });
+
+    const noPassword = await run(['app', 'signup', '--email', 'second@example.com']);
+    expect(noPassword.code).toBe(2);
+    expect(noPassword.json.error).toMatchObject({ code: 'missing-input', details: { flag: '--password-stdin' } });
+  });
+
+  it('says of a sign-in refused for an address not confirmed yet where the link is, and gives the step that sends it again; --resend reads no password', async () => {
+    await addContext();
+    const refused = await run(['app', 'login', '--email', 'new@example.com', '--password-stdin'], 'pw');
+    expect(refused.code).toBe(1);
+    expect(refused.json.error).toMatchObject({ code: 'sign-in-refused', userActionRequired: true, details: { serverCode: 'EMAIL_NOT_VERIFIED' } });
+    expect(refused.json.error.hint).toMatch(/confirmation email.*constructive app signup --email <email> --resend/);
+    expect(refused.json.error.hint).not.toMatch(/ask an administrator/);
+    expect(refused.json.meta.next[0].argv.slice(1, 6)).toEqual(['app', 'signup', '--email', 'new@example.com', '--resend']);
+
+    const resent = await run(['app', 'signup', '--email', 'new@example.com', '--resend']);
+    expect(resent.code).toBe(0);
+    expect(resent.json.data).toMatchObject({ confirmation: 'sent' });
+    expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', query: expect.stringContaining('sendVerificationEmail') });
+    const none = await run(['app', 'signup', '--email', 'confirmed@example.com', '--resend', '--format', 'text']);
+    expect(none.code).toBe(0);
+    expect(none.out + none.err).toMatch(/sent no confirmation email to confirmed@example\.com/);
+  });
+
+  it('tells a run with no app sign-in that the account that created the database is an app user, and how to add another', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    const { json } = await run(['records', 'list', 'notes']);
+    expect(json.error).toMatchObject({ code: 'app-signed-out', hint: expect.stringMatching(/your own email and password, for a database you created/) });
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3))).toEqual([['app', 'login'], ['app', 'signup']]);
+  });
+});
+
+describe('signup', () => {
+  it('asks the auth plane of the backend --api-endpoint names for an account, stores nothing, and gives the login step to that backend', async () => {
+    const before = await run(['status']);
+    expect(before.json.data.backend).toBeNull();
+    expect(before.json.meta.next[0].argv.slice(1, 4)).toEqual(['login', '--api-endpoint', '<url>']);
+
+    const signup = await run(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--password-stdin'], 'new-pw');
+    expect(signup.code).toBe(0);
+    expect(signup.json.data).toMatchObject({ email: 'new@example.com', confirmation: 'sent', apiEndpoint: at('api'), authEndpoint: at('auth') });
+    expect(seen.at(-1)).toMatchObject({ host: 'auth.localhost', bearer: undefined, query: expect.stringContaining('signUp') });
+    expect(signup.out).not.toContain('new-pw');
+    expect(signup.json.meta.next[0].argv.slice(1)).toEqual(expect.arrayContaining(['login', '--api-endpoint', at('api'), '--email', 'new@example.com', '--password-stdin']));
+    expect((await run(['status'])).json.data.account).toBeNull();
+
+    const refused = await run(['login', '--api-endpoint', at('api'), '--email', 'new@example.com', '--password-stdin'], 'new-pw');
+    expect(refused.code).toBe(1);
+    expect(refused.json.error).toMatchObject({ code: 'sign-in-refused', details: { serverCode: 'EMAIL_NOT_VERIFIED' } });
+    expect(refused.json.error.hint).toMatch(/constructive signup --email <email> --resend/);
+    expect(refused.json.meta.next[0].argv.slice(1, 7)).toEqual(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--resend']);
+  });
+
+  it('needs --api-endpoint when no backend is chosen, and never takes the password as a flag', async () => {
+    const none = await run(['signup', '--email', 'new@example.com', '--password-stdin'], 'new-pw');
+    expect(none.code).toBe(2);
+    expect(none.json.error).toMatchObject({ code: 'missing-input', message: expect.stringContaining('"constructive signup" needs --api-endpoint'), details: { flag: '--api-endpoint' } });
+    expect(seen).toEqual([]);
   });
 });
