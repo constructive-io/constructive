@@ -1,4 +1,4 @@
-import type { HarnessTool, PlanTableAccess, ToolFailure } from '@agentic-kit/harness';
+import { type HarnessTool, listed, type PlanTableAccess, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
 import { dataNodesForPolicies, fieldsAddedByNodes, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint } from '../access';
@@ -10,7 +10,7 @@ import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result } from '../failure';
 import { ownedProjectReady } from '../ready';
-import { readSchemas, relationTablesMissing, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas } from '../schema-resolve';
+import { readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas } from '../schema-resolve';
 import { addedFindings, columnChange, columnPlan, planTableAccess, type TableFinding } from '../table-access';
 import { addedByBackend, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
 import { tableNodeProblems } from './node-types';
@@ -66,11 +66,57 @@ function fieldNodeClash(table: BlueprintTable & { table_name: string }): ToolFai
   return null;
 }
 
+// The keys of a part of a table that hold a name of the part itself, not a column the part reads.
+const OWN_NAME_KEYS = new Set(['$type', 'name', 'table_name', 'schema_name']);
+
+// Each place in `value` whose text is a key of `names`, as a dotted path from `path`.
+function placesNaming(value: unknown, names: ReadonlyMap<string, string>, path: string): Array<{ path: string; name: string }> {
+  if (typeof value === 'string') return names.has(value) ? [{ path, name: value }] : [];
+  if (Array.isArray(value)) return value.flatMap((item, index) => placesNaming(item, names, `${path}.${index}`));
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) => (OWN_NAME_KEYS.has(key) ? [] : placesNaming(inner, names, `${path}.${key}`)));
+}
+
+const TOP_LEVEL_PARTS = ['indexes', 'unique_constraints', 'check_constraints', 'full_text_searches'] as const;
+
+/**
+ * A new table whose fields the backend stores under other names (a part of one letter joins its neighbour), when the
+ * table, or a top-level part of the blueprint for it, names such a field as the blueprint gives it: the build looks a
+ * field up by its stored name, so it would not find it.
+ */
+function renamedFieldNamed(table: BlueprintTable & { table_name: string }, definition: BlueprintDefinition): ToolFailure | null {
+  const renames = new Map((table.fields ?? []).flatMap((field) => {
+    const stored = renamed(field.name);
+    return stored ? [[field.name, stored] as const] : [];
+  }));
+  if (renames.size === 0) return null;
+  const places = [
+    ...Object.entries(table).flatMap(([key, value]) => (key === 'fields' || OWN_NAME_KEYS.has(key) ? [] : placesNaming(value, renames, key))),
+    ...TOP_LEVEL_PARTS.flatMap((part) =>
+      ((definition[part] ?? []) as Array<{ table_name?: string }>).flatMap((item, index) =>
+        item.table_name === table.table_name ? placesNaming(item, renames, `definition.${part}.${index}`) : [],
+      ),
+    ),
+  ];
+  if (places.length === 0) return null;
+  const sentences = [...renames].flatMap(([name, stored]) => {
+    const at = places.filter((place) => place.name === name).map((place) => place.path);
+    if (at.length === 0) return [];
+    return [`the backend stores the field "${name}" as "${stored}", but ${listed(at)} name${at.length === 1 ? 's' : ''} it "${name}", so the build would not find it.`];
+  });
+  return {
+    code: 'invalid-input',
+    message: `Table "${table.table_name}": ${sentences.map((sentence, index) => (index === 0 ? sentence : sentence[0].toUpperCase() + sentence.slice(1))).join(' ')}`,
+    hint: 'Give each such field the name the backend stores, there and everywhere the blueprint names it, or a name the backend stores as it is.',
+  };
+}
+
 /**
  * The checks of a blueprint that need no backend: the node types of each table, each rule's shape and data against
  * its node (the columns of the other tables it reads included), the rules each table sends (`rulesToSend`), the
  * registry's blueprint JSON Schema over what the backend would receive, and for each new table its fields beside its
- * nodes, the columns its rules read and the Data nodes that add them. It answers the definition with each table's rules as the backend creates them.
+ * nodes, the fields named by a name the backend does not store, the columns its rules read and the Data nodes that add
+ * them. It answers the definition with each table's rules as the backend creates them.
  */
 function blueprintChecks(definition: BlueprintDefinition, context: { roles: readonly string[] | undefined; related: RelatedColumns }): Result<BlueprintDefinition> {
   const nodes = tableNodeProblems(definition.tables);
@@ -104,7 +150,7 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
     };
   }
   for (const table of newTables(checked)) {
-    const clash = fieldNodeClash(table);
+    const clash = fieldNodeClash(table) ?? renamedFieldNamed(table, checked);
     if (clash) return { kind: 'failed', failure: clash };
     const rules = (table.policies ?? []).map(tablePolicyFromBlueprint);
     const needed = dataNodesForPolicies(rules.flatMap((rule) => rule.with_check ? [rule, { type: rule.with_check.type, data: rule.with_check.data ?? {} }] : [rule]), new Set((table.fields ?? []).map(({ name }) => name)));

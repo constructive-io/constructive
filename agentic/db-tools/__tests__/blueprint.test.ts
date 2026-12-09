@@ -219,6 +219,30 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     expect(sent()).toBeUndefined();
   });
 
+  it('refuses a table that names a field by a name the backend stores differently, and sends nothing', async () => {
+    const pair = [{ name: 'a_id', type: 'uuid' }, { name: 'b_id', type: 'uuid' }];
+    const differ = { $type: 'CheckNotEqual', name: 'pair_differ', data: { columns: ['a_id', 'b_id'] } };
+    const params = {
+      name: 'pairs',
+      description: 'Pairs',
+      definition: {
+        tables: [{ table_name: 'pairs', fields: pair, policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }], check_constraints: [differ] }],
+        indexes: [{ table_name: 'pairs', column: 'a_id', access_method: 'btree' }],
+      },
+    };
+
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message:
+        'Table "pairs": the backend stores the field "a_id" as "aid", but check_constraints.0.data.columns.0 and definition.indexes.0.column name it "a_id", so the build would not find it. ' +
+        'The backend stores the field "b_id" as "bid", but check_constraints.0.data.columns.1 names it "b_id", so the build would not find it.',
+      hint: 'Give each such field the name the backend stores, there and everywhere the blueprint names it, or a name the backend stores as it is.',
+    });
+    expect(sent()).toBeUndefined();
+  });
+
   it('keeps a field that a rule\'s node adds with the same type, as the backend does', async () => {
     const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', fields: [{ name: 'owner_id', type: 'uuid' }], policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }] }] } };
 
