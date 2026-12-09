@@ -111,12 +111,81 @@ function renamedFieldNamed(table: BlueprintTable & { table_name: string }, defin
   };
 }
 
+// The field types the backend builds a check of a field's min and max for (of the number; of the length of text), and
+// of its regexp; it reads the name of the type whatever its array dimensions.
+const NUMBER_TYPES = new Set(['integer', 'int', 'smallint', 'bigint', 'float', 'real']);
+const TEXT_TYPES = new Set(['text', 'citext']);
+
+// Types that PostgreSQL has no = with text for, so CheckOneOf, which compares its column with text values, fails on them.
+const NOT_TEXT_TYPES = new Set([
+  ...NUMBER_TYPES, 'int2', 'int4', 'int8', 'numeric', 'decimal', 'float4', 'float8', 'double precision', 'boolean', 'bool', 'uuid',
+  'date', 'time', 'timetz', 'timestamp', 'timestamptz', 'interval', 'json', 'jsonb', 'image', 'upload', 'inet',
+]);
+
+const typeName = (type: unknown): string => fieldTypeToTypeName(type).replace(/(\[\])+$/, '');
+
+const minMaxField = (name: string, type: string): string => `{"name": "${name}", "type": "${type}", "min": <lowest>, "max": <highest>}`;
+
+type CheckOn = { what: string; columns: string[] };
+
+/**
+ * A new table whose checks the backend cannot build. It names a check after its table and its columns, whatever name
+ * the blueprint gives, so two checks on one list of columns get one name: a field's own check of its min, max or
+ * regexp first, then the top-level checks, then the table's own. And CheckOneOf compares its column with text values.
+ */
+function checkConstraintProblem(table: BlueprintTable & { table_name: string }, definition: BlueprintDefinition): ToolFailure | null {
+  const types = new Map([
+    ...fieldsAddedByNodes(table.nodes ?? []).fields.map((column) => [column.name, column.type] as const),
+    ...(table.fields ?? []).map((field) => [field.name, fieldTypeToTypeName(field.type)] as const),
+  ]);
+  const fieldChecks: CheckOn[] = (table.fields ?? []).flatMap((field) => {
+    const type = typeName(field.type);
+    const bounded = (field.min != null || field.max != null) && (NUMBER_TYPES.has(type) || TEXT_TYPES.has(type));
+    const matched = field.regexp != null && TEXT_TYPES.has(type);
+    return bounded || matched ? [{ what: `the field ${field.name}'s own check (of its min, max or regexp)`, columns: [field.name] }] : [];
+  });
+  const checks = [
+    ...(definition.check_constraints ?? []).filter((check) => check.table_name === table.table_name),
+    ...(table.check_constraints ?? []),
+  ] as Array<{ $type: string; data?: { column?: string; columns?: string[]; values?: unknown } }>;
+  const placed = [...fieldChecks, ...checks.map((check) => ({ what: check.$type, columns: check.data?.column ? [check.data.column] : check.data?.columns ?? [] }))]
+    .filter((check) => check.columns.length > 0);
+  for (const [index, check] of placed.entries()) {
+    const twin = placed.slice(0, index).find((other) => other.columns.join('_') === check.columns.join('_'));
+    if (!twin) continue;
+    const [column] = check.columns;
+    const type = check.columns.length === 1 ? typeName(types.get(column)) : '';
+    return {
+      code: 'invalid-input',
+      message:
+        `Table "${table.table_name}": ${twin.what} and ${check.what} on ${check.columns.join(', ')} get the same constraint name, ` +
+        'because the backend names a check after its table and its columns, so the build would fail.',
+      hint:
+        (NUMBER_TYPES.has(type) ? `For a range on one column, give the field "min" and "max", which are both included, in place of the checks: ${minMaxField(column, type)}. ` : '') +
+        'A table takes one check for each list of columns.',
+    };
+  }
+  for (const check of checks) {
+    const column = check.data?.column;
+    const type = column === undefined ? undefined : types.get(column);
+    if (check.$type !== 'CheckOneOf' || type === undefined || !(type.endsWith('[]') || NOT_TEXT_TYPES.has(type))) continue;
+    return {
+      code: 'invalid-input',
+      message: `Table "${table.table_name}": CheckOneOf compares ${column} with its values as text, and ${column} is ${type}, so the build would fail.`,
+      hint:
+        (NUMBER_TYPES.has(type) ? `For a range of numbers, give the field "min" and "max", which are both included: ${minMaxField(column, type)}. ` : '') +
+        'CheckOneOf fits a column of text.',
+    };
+  }
+  return null;
+}
+
 /**
  * The checks of a blueprint that need no backend: the node types of each table, each rule's shape and data against
  * its node (the columns of the other tables it reads included), the rules each table sends (`rulesToSend`), the
  * registry's blueprint JSON Schema over what the backend would receive, and for each new table its fields beside its
- * nodes, the fields named by a name the backend does not store, the columns its rules read and the Data nodes that add
- * them. It answers the definition with each table's rules as the backend creates them.
+ * nodes, the fields named by a name the backend does not store, the checks it cannot build, the columns its rules read
+ * and the Data nodes that add them. It answers the definition with each table's rules as the backend creates them.
  */
 function blueprintChecks(definition: BlueprintDefinition, context: { roles: readonly string[] | undefined; related: RelatedColumns }): Result<BlueprintDefinition> {
   const nodes = tableNodeProblems(definition.tables);
@@ -150,7 +219,7 @@ function blueprintChecks(definition: BlueprintDefinition, context: { roles: read
     };
   }
   for (const table of newTables(checked)) {
-    const clash = fieldNodeClash(table) ?? renamedFieldNamed(table, checked);
+    const clash = fieldNodeClash(table) ?? renamedFieldNamed(table, checked) ?? checkConstraintProblem(table, checked);
     if (clash) return { kind: 'failed', failure: clash };
     const rules = (table.policies ?? []).map(tablePolicyFromBlueprint);
     const columns = [...(table.fields ?? []).map(({ name }) => name), ...fieldsAddedByNodes(table.nodes ?? []).fields.map(({ name }) => name)];

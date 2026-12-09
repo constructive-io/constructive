@@ -1242,10 +1242,18 @@ describe('describe_node_type', () => {
     expect(result.details.type).toMatchObject({ name: 'DataDirectOwner', parameterSchema: node.parameter_schema, columns: [{ name: 'owner_id', type: 'uuid', required: true }] });
   });
 
-  it('says where a check goes instead, with the call that lists the node types', async () => {
-    const result = await run('describe_node_type', { type: 'CheckOneOf' });
+  it('describes a check with its parameters, and says where it goes, since a table adds it in check_constraints and not as a node', async () => {
+    const node = allNodeTypes.find((entry) => entry.name === 'CheckGreaterThan');
 
-    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('check_constraints'), calls: [suggests('describe_node_type', {})] });
+    const result = await run('describe_node_type', { type: 'CheckGreaterThan' });
+
+    expect(result.details.type).toEqual({
+      name: 'CheckGreaterThan',
+      description: node.description,
+      columns: [],
+      parameterSchema: node.parameter_schema,
+      placement: 'Not a node: give it in the check_constraints of a table in a blueprint, as {"$type": "CheckGreaterThan", "name": "<constraint name>", "data": {<its parameters>}}.',
+    });
   });
 });
 

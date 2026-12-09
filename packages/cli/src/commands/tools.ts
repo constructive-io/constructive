@@ -135,7 +135,14 @@ export function nodeTypesText(details: NodeTypeDetails): string {
     return alignColumns([['TYPE', 'ADDS COLUMNS', 'WHAT IT DOES'], ...rows]).join('\n');
   }
   const { type } = details;
-  return [type.name, `  ${type.description}`, `  adds columns: ${columnWords(type.columns, true)}`, '  parameters', ...parameterLines(type.parameterSchema)].join('\n');
+  return [
+    type.name,
+    `  ${type.description}`,
+    ...(type.placement ? [`  ${type.placement}`] : []),
+    `  adds columns: ${columnWords(type.columns, true)}`,
+    '  parameters',
+    ...parameterLines(type.parameterSchema)
+  ].join('\n');
 }
 
 /** The line of help that sends a person writing --node to the node types. */

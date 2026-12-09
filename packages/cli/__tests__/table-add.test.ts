@@ -137,6 +137,20 @@ describe('table add on the command line', () => {
     expect(lines).toContainEqual(expect.stringMatching(/^ {4}owner_field_name +column +default owner_id +Column name for owner ID$/));
   });
 
+  it('shows a check with its parameters and where it goes', async () => {
+    const check = await run(['table', 'nodes', 'CheckGreaterThan']);
+
+    expect(check.code).toBe(0);
+    const lines = nodeTypesText(check.json.data).split('\n');
+    expect(lines.slice(0, 4)).toEqual([
+      'CheckGreaterThan',
+      expect.stringMatching(/^ {2}Adds a CHECK constraint/),
+      '  Not a node: give it in the check_constraints of a table in a blueprint, as {"$type": "CheckGreaterThan", "name": "<constraint name>", "data": {<its parameters>}}.',
+      '  adds columns: none'
+    ]);
+    expect(lines).toContainEqual(expect.stringMatching(/^ {4}column +column +Single column to compare against value/));
+  });
+
   it('takes the table of schema show as its argument', async () => {
     expect((await run(['schema', 'show', 'tasks'])).code).not.toBe(2);
   });

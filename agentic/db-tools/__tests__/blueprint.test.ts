@@ -202,7 +202,6 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
   });
 
   it.each([
-    ['a check, which goes in check_constraints', 'CheckGreaterThan', 'CheckGreaterThan is a check constraint, not a node: give it in the check_constraints of the table'],
     ['a type the backend builds no table with', 'DataBulk', 'The backend builds no table with DataBulk'],
     ['a rule type', 'AuthzAllowAll', 'AuthzAllowAll is a rule type, not a node'],
     ['a name that is no node type', 'DataFoo', 'DataFoo is not a node type'],
@@ -215,6 +214,21 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
       code: 'invalid-input',
       message: expect.stringContaining(`Table "notes": ${message}`),
       calls: [expect.objectContaining({ tool: 'describe_node_type', input: {} })],
+    });
+    expect(sent()).toBeUndefined();
+  });
+
+  it('refuses a check given as a node, says where it goes, and gives the call that shows its parameters', async () => {
+    const params = { name: 'notes', description: 'Notes', definition: { tables: [{ table_name: 'notes', nodes: ['CheckGreaterThan'], policies: [{ $type: 'AuthzAllowAll' }] }] } };
+
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message:
+        'Table "notes": CheckGreaterThan is a check constraint, not a node: give it in the check_constraints of the table in a blueprint, ' +
+        'as {"$type": "CheckGreaterThan", "name": "<constraint name>", "data": {<its parameters>}}.',
+      calls: [expect.objectContaining({ tool: 'describe_node_type', input: { type: 'CheckGreaterThan' } }), expect.objectContaining({ tool: 'describe_node_type', input: {} })],
     });
     expect(sent()).toBeUndefined();
   });
@@ -250,6 +264,70 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
       hint: 'Give each such field the name the backend stores, there and everywhere the blueprint names it, or a name the backend stores as it is.',
     });
     expect(sent()).toBeUndefined();
+  });
+
+  const reviews = (table: Record<string, unknown>, top: Record<string, unknown> = {}) => ({
+    name: 'reviews',
+    description: 'Reviews',
+    definition: { tables: [{ table_name: 'reviews', fields: [{ name: 'rating', type: 'integer' }], policies: [{ $type: 'AuthzAllowAll' }], ...table }], ...top },
+  });
+  const above = { $type: 'CheckGreaterThan', name: 'rating_low', data: { column: 'rating', value: 0 } };
+  const below = { $type: 'CheckLessThan', name: 'rating_high', data: { column: 'rating', value: 6 } };
+
+  it.each([
+    ['two checks of the table on one column', reviews({ check_constraints: [above, below] }), 'CheckGreaterThan and CheckLessThan on rating'],
+    ['a check of the table and a top-level one on one column', reviews({ check_constraints: [above] }, { check_constraints: [{ ...below, table_name: 'reviews' }] }), 'CheckLessThan and CheckGreaterThan on rating'],
+    ['the field\'s own check of its min and a check on the field', reviews({ fields: [{ name: 'rating', type: 'integer', min: 1 }], check_constraints: [below] }), 'the field rating\'s own check (of its min, max or regexp) and CheckLessThan on rating'],
+  ])('refuses %s, which get one constraint name, with the field\'s min and max as the way, and sends nothing', async (_case, params, clash) => {
+    const result = await tool.execute(tool.parameters.parse(params), { cwd });
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message: `Table "reviews": ${clash} get the same constraint name, because the backend names a check after its table and its columns, so the build would fail.`,
+      hint: 'For a range on one column, give the field "min" and "max", which are both included, in place of the checks: {"name": "rating", "type": "integer", "min": <lowest>, "max": <highest>}. A table takes one check for each list of columns.',
+    });
+    expect(sent()).toBeUndefined();
+  });
+
+  it('refuses two checks on the same columns in the same order, and takes them in another order', async () => {
+    const pairs = (second: string[]) => ({
+      name: 'pairs',
+      description: 'Pairs',
+      definition: {
+        tables: [{
+          table_name: 'pairs',
+          fields: [{ name: 'low', type: 'numeric' }, { name: 'high', type: 'numeric' }],
+          policies: [{ $type: 'AuthzAllowAll' }],
+          check_constraints: [{ $type: 'CheckGreaterThan', name: 'ordered', data: { columns: ['high', 'low'] } }, { $type: 'CheckNotEqual', name: 'differ', data: { columns: second } }],
+        }],
+      },
+    });
+
+    const same = await tool.execute(tool.parameters.parse(pairs(['high', 'low'])), { cwd });
+    expect(same.failure).toMatchObject({ message: expect.stringContaining('CheckGreaterThan and CheckNotEqual on high, low get the same constraint name'), hint: 'A table takes one check for each list of columns.' });
+    expect(sent()).toBeUndefined();
+
+    await tool.execute(tool.parameters.parse(pairs(['low', 'high'])), { cwd });
+    expect(sent()).toBeDefined();
+  });
+
+  it('refuses CheckOneOf on a column that does not hold text, with min and max for a number, and takes it on text', async () => {
+    const oneOf = (column: string) => ({ $type: 'CheckOneOf', name: 'allowed', data: { column, values: ['1', '2'] } });
+    const fields = [{ name: 'rating', type: 'integer' }, { name: 'shipped', type: 'date' }, { name: 'tier', type: 'citext' }];
+
+    const number = await tool.execute(tool.parameters.parse(reviews({ fields, check_constraints: [oneOf('rating')] })), { cwd });
+    const date = await tool.execute(tool.parameters.parse(reviews({ fields, check_constraints: [oneOf('shipped')] })), { cwd });
+
+    expect(number.failure).toMatchObject({
+      code: 'invalid-input',
+      message: 'Table "reviews": CheckOneOf compares rating with its values as text, and rating is integer, so the build would fail.',
+      hint: 'For a range of numbers, give the field "min" and "max", which are both included: {"name": "rating", "type": "integer", "min": <lowest>, "max": <highest>}. CheckOneOf fits a column of text.',
+    });
+    expect(date.failure).toMatchObject({ message: expect.stringContaining('and shipped is date'), hint: 'CheckOneOf fits a column of text.' });
+    expect(sent()).toBeUndefined();
+
+    await tool.execute(tool.parameters.parse(reviews({ fields, check_constraints: [oneOf('tier')] })), { cwd });
+    expect(sent()).toBeDefined();
   });
 
   it('keeps a field that a rule\'s node adds with the same type, as the backend does', async () => {
