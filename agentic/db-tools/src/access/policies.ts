@@ -69,6 +69,12 @@ export const DERIVED_KEYS: Record<string, string[]> = {
   AuthzValueMatch: ['protected_table_name']
 };
 
+/**
+ * The column names AuthzOrgHierarchy does not support for the columns of its own table: the backend reads those columns
+ * unqualified inside a query of its chart, whose columns have these names, so they would read the chart's own.
+ */
+export const CHART_COLUMN_NAMES = ['entity_id', 'ancestor_id', 'descendant_id', 'depth'];
+
 // A table or column a rule names by id: the backend writes its schema and name beside the id when it stores the rule.
 const NAMED_BY_ID: Array<[string, string[]]> = [
   ['obj_table_id', ['obj_schema', 'obj_table']],
