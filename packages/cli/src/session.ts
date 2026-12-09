@@ -1078,7 +1078,7 @@ export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { 
     code: failure.code,
     message: error.message,
     hint: unconfirmed
-      ? `Open the link in the confirmation email the backend sent to that address, or pass it to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm <link>\`, then sign in again. To have it sent again, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`.`
+      ? `Open the link in the confirmation email the backend sent to that address, or give it to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have it sent again, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`.`
       : failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
@@ -1092,9 +1092,9 @@ export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { 
 export const SIGN_UP_FLAGS = {
   resend: z.boolean().optional().describe('Only send the confirmation email of the account again; no password is read'),
   confirm: z
-    .string()
+    .boolean()
     .optional()
-    .describe('Only confirm the address: the link of the confirmation email, as it was mailed. The password of the sign-up is read, and no browser is needed')
+    .describe('Only confirm the address, with no browser: the link of the confirmation email and the password of the sign-up are read, from prompts, or with --password-stdin as two lines of stdin, the link first. The link is never a flag value')
 };
 
 /** What a sign-up answered: `not-sent` when --resend sent no email, `confirmed` when --confirm confirmed the address. */
@@ -1107,26 +1107,26 @@ export type SignUpData = { email: string; authEndpoint: string; confirmation: 's
  */
 export async function runSignUp(
   ctx: CommandContext,
-  input: { email: string; resend?: boolean; confirm?: string; password_stdin?: boolean },
+  input: { email: string; resend?: boolean; confirm?: boolean; password_stdin?: boolean },
   step: { authEndpoint: string; command: SignUpCommand; prompt: string; cause: string; apiEndpoint?: string }
 ): Promise<SignUpData> {
   const authEndpoint = step.authEndpoint as Endpoint;
-  if (input.resend && input.confirm !== undefined) {
+  if (input.resend && input.confirm) {
     throw new CliError<CliCode>({ code: 'invalid-input', message: '--resend and --confirm were both given, and a run does one of them.', hint: 'Pass one of the two.', exitCode: ExitCode.usage });
   }
   try {
-    if (input.confirm !== undefined) {
-      const link = parseConfirmationLink(input.confirm);
+    if (input.confirm) {
+      const { link: mailed, password } = await readConfirmation(ctx, { stdin: input.password_stdin, command: `${step.command} --confirm`, cause: step.cause });
+      const link = parseConfirmationLink(mailed);
       if (!link) {
         throw new CliError<CliCode>({
           code: 'invalid-input',
-          message: '--confirm takes the link of the confirmation email, and the value given is not one: a link carries email_id and verification_token.',
-          hint: 'Copy the whole link from the email, in quotes.',
+          message: '--confirm reads the link of the confirmation email, and what it read is not one: a link carries email_id and verification_token.',
+          hint: 'Copy the whole link from the email.',
           exitCode: ExitCode.usage,
           details: { flag: '--confirm' }
         });
       }
-      const password = await readPassword(ctx, { stdin: input.password_stdin, command: step.command, prompt: 'Password the account signed up with', cause: step.cause });
       if (await confirmEmail(authEndpoint, link, password)) return { email: input.email.trim(), authEndpoint, confirmation: 'confirmed' };
       throw new CliError<CliCode>({
         code: 'confirmation-refused',
@@ -1154,10 +1154,10 @@ export function signUpText(data: SignUpData, resend: boolean | undefined, where:
   if (data.confirmation === 'confirmed') return `${where} confirmed the address of ${data.email}. The account can sign in now.`;
   if (resend) {
     return data.confirmation === 'sent'
-      ? `Sent the confirmation email of ${data.email} again. Open its link, or pass the link to --confirm, then sign in.`
+      ? `Sent the confirmation email of ${data.email} again. Open its link, or give the link to --confirm, then sign in.`
       : `${where} sent no confirmation email to ${data.email}: it sends none to an address with no account, to one already confirmed, or shortly after the last one. Try to sign in, or wait a little and send it again.`;
   }
-  return `Asked ${where} for an account of ${data.email}. An address that had no account gets a confirmation email: open its link, or pass the link to --confirm, then sign in. An address that has one already gets nothing new, and signs in with the password it had.`;
+  return `Asked ${where} for an account of ${data.email}. An address that had no account gets a confirmation email: open its link, or give the link to --confirm, then sign in. An address that has one already gets nothing new, and signs in with the password it had.`;
 }
 
 async function readStdin(stdin: CommandContext['stdin']): Promise<string> {
@@ -1168,7 +1168,7 @@ async function readStdin(stdin: CommandContext['stdin']): Promise<string> {
 
 export const NO_PROMPT_CAUSE = 'prompts are off, because there is no terminal or --no-input was given';
 
-type Secret = { flag: 'password-stdin' | 'code-stdin'; what: string; pipe: string };
+type Secret = { flag: 'password-stdin' | 'code-stdin' | 'confirm'; what: string; pipe: string };
 
 const PASSWORD: Secret = { flag: 'password-stdin', what: "the person's password", pipe: '"$PASSWORD"' };
 const CODE: Secret = { flag: 'code-stdin', what: 'the code', pipe: '"$CODE"' };
@@ -1216,6 +1216,33 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
   // The prompt line shows the question's name as a flag, so it is named after the one flag that gives the secret.
   const answers = await ctx.prompter.prompt<Record<string, string | undefined>>({}, [{ type: 'password', name: secret.flag, message: prompt, required: true }]);
   return String(answers[secret.flag] ?? '');
+}
+
+const LINK: Secret = { flag: 'confirm', what: 'the link of the confirmation email', pipe: '"$LINK"' };
+
+/**
+ * The link of a confirmation email and the password of its sign-up. The link confirms an address, so it arrives as a
+ * secret does: from a prompt before the password's, or with --password-stdin as the first line of stdin, the password
+ * being the rest.
+ */
+export async function readConfirmation(ctx: CommandContext, { stdin, command, cause }: { stdin: boolean | undefined; command: string; cause: string }): Promise<{ link: string; password: string }> {
+  const prompt = 'Password the account signed up with';
+  if (stdin || !ctx.interactive) {
+    const piped = await readPassword(ctx, { stdin, command, prompt, cause });
+    const end = piped.indexOf('\n');
+    if (end < 0) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: '--confirm with --password-stdin reads two lines from stdin, the link of the confirmation email and then the password, and stdin held one.',
+        hint: `Pipe both, for example: printf '%s\\n%s' "$LINK" "$PASSWORD" | ${CLI_NAME} ${command} --password-stdin.`,
+        exitCode: ExitCode.usage,
+        details: { flag: '--confirm' }
+      });
+    }
+    return { link: piped.slice(0, end).replace(/\r$/, ''), password: piped.slice(end + 1) };
+  }
+  const link = await readSecret(ctx, LINK, { stdin: false, command, prompt: 'Link of the confirmation email', cause });
+  return { link, password: await readPassword(ctx, { stdin: false, command, prompt, cause }) };
 }
 
 /** The person's password, from stdin with --password-stdin or from a prompt on a terminal; never a flag value. */

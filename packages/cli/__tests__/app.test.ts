@@ -323,23 +323,30 @@ describe('records list', () => {
     await addContext();
     const emailId = '0f0e0d0c-0000-4000-8000-000000000001';
     const link = `http://app.localhost/verify-email?email_id=${emailId}&verification_token=tok-1&type=sign_up`;
-    const confirmed = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', link, '--password-stdin'], 'second-pw');
+    const confirmed = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], `${link}\nsecond-pw`);
     expect(confirmed.code).toBe(0);
     expect(confirmed.json.data).toMatchObject({ email: 'second@example.com', confirmation: 'confirmed' });
     expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', bearer: undefined, input: { emailId, token: 'tok-1', password: 'second-pw' } });
     expect(confirmed.out).not.toContain('second-pw');
     expect(confirmed.json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).join(' '))).toEqual([expect.stringMatching(/^app login --email second@example\.com --password-stdin/)]);
 
-    const wrong = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', link, '--password-stdin'], 'other-pw');
+    const wrong = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], `${link}\nother-pw`);
     expect(wrong.code).toBe(1);
     expect(wrong.json.error).toMatchObject({ code: 'confirmation-refused' });
     expect(wrong.json.meta.next[0].argv.slice(1, 6)).toEqual(['app', 'signup', '--email', 'second@example.com', '--resend']);
 
     const before = seen.length;
-    const noLink = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', 'tok-1', '--password-stdin'], 'second-pw');
+    const noLink = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], 'tok-1\nsecond-pw');
     expect(noLink.code).toBe(2);
     expect(noLink.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--confirm' } });
-    const both = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', link, '--resend']);
+    const oneLine = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], link);
+    expect(oneLine.code).toBe(2);
+    expect(oneLine.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--confirm' } });
+    expect(oneLine.out + oneLine.err).not.toContain('tok-1');
+    const unpiped = await run(['app', 'signup', '--email', 'second@example.com', '--confirm']);
+    expect(unpiped.code).toBe(2);
+    expect(unpiped.json.error).toMatchObject({ code: 'missing-input' });
+    const both = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--resend']);
     expect(both.code).toBe(2);
     expect(seen.filter((call, i) => i >= before && /verifyEmail|sendVerificationEmail/.test(call.query))).toEqual([]);
   });
