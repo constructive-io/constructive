@@ -347,6 +347,64 @@ export async function confirmEmail(authEndpoint: Endpoint, confirmation: EmailCo
 }
 
 /**
+ * Ask `authEndpoint` to email a password reset link to `email`, which needs no sign-in. The backend answers the same
+ * whether or not the address has an account, so nothing here says which. Throws a `SignInError`.
+ */
+export async function requestPasswordReset(authEndpoint: Endpoint, email: string): Promise<void> {
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail) throw new SignInError('invalid-input', 'The email is required.');
+  const http = trackedFetch(authEndpoint);
+  const request = auth.createClient({ endpoint: authEndpoint, fetch: http.fetch }).mutation
+    .forgotPassword({ input: { email: trimmedEmail } }, { select: { clientMutationId: true } })
+    .unwrap();
+  try {
+    await request;
+  } catch (err) {
+    throw signInFailure(err, authEndpoint, http.status(), 'request for a password reset');
+  }
+}
+
+/** What a password reset link carries: the account, by id, and the token mailed for it. */
+export interface PasswordReset {
+  userId: string;
+  token: string;
+}
+
+/**
+ * The account id and the token of a reset link, read from its `role_id` and `reset_token` parameters; null when `link`
+ * is no URL or lacks either. A link copied from the HTML part of the mail writes `&amp;` between them.
+ */
+export function parseResetLink(link: string): PasswordReset | null {
+  let url: URL;
+  try {
+    url = new URL(link.trim().replaceAll('&amp;', '&'));
+  } catch {
+    return null;
+  }
+  const userId = url.searchParams.get('role_id') ?? '';
+  const token = url.searchParams.get('reset_token') ?? '';
+  return UUID.test(userId) && token ? { userId, token } : null;
+}
+
+/**
+ * Set a new password with a reset link at `authEndpoint`, which needs no sign-in, and ends every session and key of the
+ * account. False when the backend reset nothing, and it does not say why: the link was used, replaced by a later one,
+ * or has expired. Throws a `SignInError`.
+ */
+export async function resetPassword(authEndpoint: Endpoint, reset: PasswordReset, newPassword: string): Promise<boolean> {
+  if (!newPassword) throw new SignInError('invalid-input', 'The new password is required.');
+  const http = trackedFetch(authEndpoint);
+  const request = auth.createClient({ endpoint: authEndpoint, fetch: http.fetch }).mutation
+    .resetPassword({ input: { roleId: reset.userId, resetToken: reset.token, newPassword } }, { select: { result: true } })
+    .unwrap();
+  try {
+    return ((await request) as { resetPassword?: { result?: boolean | null } } | undefined)?.resetPassword?.result === true;
+  } catch (err) {
+    throw signInFailure(err, authEndpoint, http.status(), 'password reset');
+  }
+}
+
+/**
  * End a password sign-in's session on the server, so no bearer session is left behind. Throws, in our own words, when
  * the server does not end it: the session then ends at its own expiry. A caller to whom that does not matter ignores it.
  */

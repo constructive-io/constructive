@@ -1,6 +1,7 @@
 export const API_KEY_NAME = 'agentic-cli';
 export const API_KEY_ACCESS_LEVEL = 'full_access';
-export const API_KEY_MFA_LEVEL = 'none';
+/** The second-factor level of every key this package makes: a `verified` key would pass every step-up check by itself. */
+export const API_KEY_MFA_LEVEL: 'none' | 'verified' = 'none';
 export const API_KEY_DAYS = 30;
 
 /**
