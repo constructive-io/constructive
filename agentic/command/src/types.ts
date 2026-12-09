@@ -348,6 +348,17 @@ export interface CliConfig {
   /** The agent guidance block of the root help. */
   notes?: string[];
   topics?: HelpTopic[];
+  /**
+   * Words that are no command but name something the CLI reaches another way, by the first word of what was typed. An
+   * unknown command that starts with one answers with its hint and steps in place of "did you mean".
+   */
+  unknownWords?: Record<string, UnknownWord>;
+}
+
+/** What an unknown command that starts with a word of `unknownWords` answers. */
+export interface UnknownWord {
+  hint: string;
+  next(step: (words: readonly NextWord[], why: string, options?: StepOptions) => NextStep): NextStep[];
 }
 
 export interface CliIO {

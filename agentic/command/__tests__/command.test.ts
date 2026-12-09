@@ -388,6 +388,37 @@ describe('command resolution', () => {
     expect(meta.next).toEqual([{ command: help, argv: help.split(' '), why: 'List the commands' }]);
   });
 
+  describe('a word the CLI names in unknownWords', () => {
+    const worded = createCli({
+      name: 'demo',
+      version: '1.2.3',
+      globals: z.object({ context: z.string().optional().meta({ 'x-carry': true }) }),
+      commands: [tableAdd, deploy],
+      unknownWords: {
+        tabl: { hint: 'A tabl is what this CLI calls a table.', next: (step) => [step(['table', 'add', { placeholder: 'name' }], 'Add one')] }
+      }
+    });
+
+    it.each([[['tabl']], [['tabl', 'add', 'x', '--help']], [['--context', 'staging', 'tabl']]])('%j is unknown-command, exit 2, with its hint and steps in place of "did you mean"', async (argv) => {
+      const result = await exec(worded, argv);
+      expect(result.code).toBe(ExitCode.usage);
+      const { error, meta } = result.json();
+      expect(error).toMatchObject({ code: 'unknown-command', message: '"tabl" is not a demo command.', hint: 'A tabl is what this CLI calls a table.', details: { suggestions: [] } });
+      const context = argv.includes('--context') ? ['--context', 'staging'] : [];
+      expect(meta.next.map((step: { argv: string[] }) => step.argv)).toEqual([['demo', ...context, 'table', 'add', '<name>']]);
+    });
+
+    it('leaves "did you mean" as it was for every other word, and in a group', async () => {
+      expect((await exec(worded, ['tabel', 'add', 'x'])).json().error).toMatchObject({ hint: 'Did you mean "table add"?' });
+      expect((await exec(worded, ['constructor'])).json().error).toMatchObject({ code: 'unknown-command', hint: 'Run "demo --help" to list the commands.' });
+      expect((await exec(worded, ['table', 'tabl'])).json().error).toMatchObject({ hint: 'Run "demo table --help" to list the commands.' });
+    });
+
+    it.each(['table', 'deploy'])('refuses %s, a command or a group, as a word', (word) => {
+      expect(() => createCli({ name: 'bad', version: '0.0.0', commands: [tableAdd, deploy], unknownWords: { [word]: { hint: 'h', next: () => [] } } })).toThrow('a command or a group');
+    });
+  });
+
   it.each([['version', 'Print the version'], ['llms', 'Print the command index']])('"%s" alone is unknown-command, exit 2, naming the root flag it means', async (word, why) => {
     const result = await exec(cli, [word]);
     expect(result.code).toBe(ExitCode.usage);
