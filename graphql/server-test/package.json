@@ -41,7 +41,7 @@
     "@types/supertest": "^7.2.1",
     "@types/ws": "^8.18.1",
     "agentic-server": "workspace:^",
-    "appstash": "^0.8.0",
+    "appstash": "^0.11.0",
     "gql-ast": "workspace:^",
     "grafast": "1.1.2",
     "graphile-cache": "workspace:^",
