@@ -151,7 +151,9 @@ beforeEach(async () => {
       res.end(JSON.stringify({ data: { tasks: { nodes: [] } } }));
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '::', resolve));
+  // The client reaches a *.localhost host on 127.0.0.1. Bound to '::', the port may be one another process holds on
+  // 127.0.0.1, and that process then gets the requests.
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   at = (plane) => `http://${plane}.localhost:${port}/graphql`;
   writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });

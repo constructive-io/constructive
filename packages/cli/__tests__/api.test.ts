@@ -46,8 +46,9 @@ beforeAll(async () => {
       res.end(JSON.stringify(body));
     });
   });
-  // Both stacks: a context on 127.0.0.1, and one whose planes are hosts of their own, as the backend serves them.
-  await new Promise<void>((resolve) => server.listen(0, '::', resolve));
+  // The client reaches a *.localhost host on 127.0.0.1 too. Bound to '::', the port may be one another process holds on
+  // 127.0.0.1, and that process then gets the requests.
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
