@@ -1,4 +1,4 @@
-import { type Cli, type CommandDefinition, createCli, type UnknownWord } from '@agentic-kit/command';
+import { type Cli, type CommandDefinition, createCli, type HelpTopic, type UnknownWord } from '@agentic-kit/command';
 import { withRequestSignal } from '@agentic-kit/db-tools';
 import { getPackageJson } from 'inquirerer';
 import { z } from 'zod';
@@ -120,6 +120,12 @@ const ORGANIZATION_WORD: UnknownWord = { hint: `${ORGANIZATION_TEXT} The api com
 /** Words agents type for a command the CLI has none of, with what reaches the thing they name. */
 const UNKNOWN_WORDS: Record<string, UnknownWord> = Object.fromEntries(['org', 'orgs', 'organization', 'team', 'invite'].map((word) => [word, ORGANIZATION_WORD]));
 
+/** A help topic typed as a command, which `help <topic>` reads. */
+const topicWords = (topics: HelpTopic[]): Record<string, UnknownWord> =>
+  Object.fromEntries(
+    topics.map(({ name }): [string, UnknownWord] => [name, { hint: `Did you mean "${CLI_NAME} help ${name}"?`, next: (step) => [step(['help', name], `Read the help topic ${name}`)] }])
+  );
+
 /** A command with the words that mean it, and the names that mean its flags, which only "did you mean" reads. */
 function withSynonyms(command: CommandDefinition, names: ReadonlySet<string>): CommandDefinition {
   const [first, ...rest] = command.name.split(' ');
@@ -168,6 +174,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
   // A passthrough command takes its own flags, its own --dry-run among them, so it is named with the passthrough commands below.
   const noPlan = all.filter((command) => command.effect !== 'read' && !('plan' in command) && !('passthrough' in command)).map((command) => command.name);
   const passthrough = all.filter((command) => 'passthrough' in command).map((command) => command.name);
+  const topics = helpTopics(all);
   return createCli({
     name: CLI_NAME,
     version: getPackageJson(__dirname).version,
@@ -195,7 +202,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
       `"${CLI_NAME} mcp" serves only the tools that read unless --write (as the person) or an agent that may change the schema (--as) says otherwise; each tool that writes asks the host to get the person's approval of every call. Use --read-only for a host that cannot ask.`
     ],
     commands: all,
-    topics: helpTopics(all),
-    unknownWords: UNKNOWN_WORDS
+    topics,
+    unknownWords: { ...topicWords(topics), ...UNKNOWN_WORDS }
   });
 }

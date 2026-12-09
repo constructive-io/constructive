@@ -151,6 +151,13 @@ describe('the registry', () => {
     expect(json.error).toMatchObject({ code: 'unknown-command', details: { suggestions: [command] } });
   });
 
+  it.each(createConstructiveCli().manifest().topics.map((topic) => topic.name))('answers the help topic %s typed as a command with its help step', async (name) => {
+    const { code, json } = await run([name, '--json']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', hint: `Did you mean "constructive help ${name}"?` });
+    expect(json.meta.next.map((step: { command: string }) => step.command)).toEqual([`constructive help ${name}`]);
+  });
+
   it('says an entity type is a kind of group inside the app, and that the organization of the account is something else', async () => {
     const group = await run(['entity-type', '--help']);
     expect(group.out).toMatch(/entity-type create +Create a kind of group inside the app/);

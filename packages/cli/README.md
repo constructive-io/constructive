@@ -78,6 +78,8 @@ The facts that belong to no one command are help topics, which the CLI prints an
 | `constructive help environment` | the `CONSTRUCTIVE_*` variables, `CI` and `DEBUG` |
 | `constructive help files` | the store, the project binding in `.constructive/project.json`, and the MCP files of each host |
 
+A topic name typed as a command (`constructive rules`) is `unknown-command`, and its next step is `help <topic>`.
+
 `man constructive` (or `man cnc`) is the whole reference in one page: every command with its flags, examples and notes, then every topic. The page is made from the same registry and topics at build time, and `npm install -g @constructive-io/cli` installs it.
 
 The database commands act on the database bound to the working directory: `db create` and `db use` write the binding (the database, its owner and the backend) to the directory's `.constructive/project.json`, which git leaves out, and nothing else; no app is cloned or installed. The binding names no endpoint and holds no secret: every request goes to the backend of the session. A binding with a value that is not of its form is neither sent to the backend nor shown: `status` and `db status` report the database as `invalid`. `db codegen` generates the typed SDK of the app in `packages/app` when you ask for it. Use `blueprint apply` for several related tables. `db delete [name-or-id]` deletes a database of the account (the bound one by default) with everything in it, and the directory's binding when it named it; it checks your password, then asks for the code the backend emails you, on a terminal or in a second run with `--code-stdin`, so the account needs email codes on.
