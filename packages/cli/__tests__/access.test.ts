@@ -74,6 +74,24 @@ describe('access types', () => {
     expect(lines).toContain('    owner_field: the column owner_id, which DataOwnershipInEntity always adds');
   });
 
+  it('shows the parts of a list parameter as rows of their own, and the forms a condition takes', async () => {
+    const { out } = await run(['access', 'types', 'AuthzValueExists', '--format', 'text']);
+    const lines = out.split('\n');
+    expect(lines).toContainEqual(expect.stringMatching(/^ {4}join\[\]\.local_column +column +required +Column on the protected table$/));
+    expect(lines).toContainEqual(expect.stringMatching(/^ {4}exists\.join\[\]\.ref_column +column +required +Column on the third table$/));
+    expect(lines.slice(lines.indexOf('  a condition'), -1)).toEqual([
+      '  a condition',
+      '    {"field": <column>, "op": <op>, "value": <value>}, on a column of the table the conditions apply to.',
+      '    op is one of =, !=, >, <, >=, <=, LIKE, NOT LIKE, IS NULL and IS NOT NULL; the last two take no value.',
+      '    value is a constant, or a function call: {"schema": "jwt_public", "function": "current_user_id"} is the signed-in person.',
+      '    "ref": {"field": <column>} in place of "value" compares with another column of that table.',
+      '    A list of conditions must all hold; {"AND": [...]}, {"OR": [...]} and {"NOT": {...}} combine them.',
+      '  needs on the table',
+      '    another table, which its parameters name'
+    ]);
+    expect((await run(['access', 'types', 'AuthzMemberOwner', '--format', 'text'])).out).not.toContain('a condition');
+  });
+
   it.each([['access', 'add'], ['access', 'set'], ['table', 'add']])('says in the help of %s %s that access types lists the rule types', async (...argv) => {
     const { code, out } = await run([...argv, '--help']);
     expect(code).toBe(0);
