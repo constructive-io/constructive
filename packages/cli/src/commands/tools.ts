@@ -14,6 +14,8 @@ import {
   addRelationTool,
   applyTemplateTool,
   type Blueprint,
+  blueprintDefinitionShape,
+  BlueprintZod,
   checkRowsOrWhere,
   checkSelector,
   constructiveGateDeps,
@@ -68,11 +70,28 @@ const LINKED_TABLES = {
   definition: {
     tables: [
       { table_name: 'artists', nodes: [OWNER_NODE], fields: [{ name: 'name', type: 'text', is_required: true }], policies: [OWNER_ONLY_RULE] },
-      { table_name: 'albums', nodes: [OWNER_NODE], fields: [{ name: 'title', type: 'text', is_required: true }], policies: [OWNER_ONLY_RULE] }
+      {
+        table_name: 'albums',
+        nodes: [OWNER_NODE],
+        fields: [{ name: 'title', type: 'text', is_required: true }, { name: 'rating', type: 'integer', min: 1, max: 5 }],
+        policies: [OWNER_ONLY_RULE]
+      }
     ],
     relations: [{ $type: 'RelationBelongsTo', source_table: 'albums', target_table: 'artists', field_name: 'artist_id', delete_action: 'c', is_required: true }]
   }
 };
+
+// The whole shape of a definition is the command's own: the tool's params stay small, because an MCP host sends them
+// with every turn.
+const BLUEPRINT_INPUT = BlueprintZod.extend({
+  definition: BlueprintZod.shape.definition.meta({
+    ...blueprintDefinitionShape({
+      node: `A node type: its name, or {"$type", "data"} with the data its type takes. \`${CLI_NAME} table nodes\` lists the types a table takes, and \`${CLI_NAME} table nodes <type>\` shows the data of one.`,
+      rule: `One access rule. \`${CLI_NAME} access types <type>\` shows the data of a policy type, and \`${CLI_NAME} help rules\` the shape of a rule.`
+    }),
+    examples: [LINKED_TABLES.definition]
+  })
+});
 
 const FIRST_TABLE = (ctx: CommandContext): NextStep =>
   ctx.nextFor('table add', { name: 'tasks', field: ['title:text:required'], node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] }, 'Add a first table, whose rows only their owner reads and changes');
@@ -135,7 +154,14 @@ export function nodeTypesText(details: NodeTypeDetails): string {
     return alignColumns([['TYPE', 'ADDS COLUMNS', 'WHAT IT DOES'], ...rows]).join('\n');
   }
   const { type } = details;
-  return [type.name, `  ${type.description}`, `  adds columns: ${columnWords(type.columns, true)}`, '  parameters', ...parameterLines(type.parameterSchema)].join('\n');
+  return [
+    type.name,
+    `  ${type.description}`,
+    ...(type.placement ? [`  ${type.placement}`] : []),
+    `  adds columns: ${columnWords(type.columns, true)}`,
+    '  parameters',
+    ...parameterLines(type.parameterSchema)
+  ].join('\n');
 }
 
 /** The line of help that sends a person writing --node to the node types. */
@@ -445,15 +471,17 @@ export const toolEntries: ToolCommandEntry[] = [
   toolCommand(provisionBlueprintTool, {
     name: 'blueprint apply',
     summary: 'Create tables from a blueprint',
+    input: BLUEPRINT_INPUT,
+    mapInput: (input) => input,
     description:
       'Creates new tables, with their fields, access rules, and the relations, indexes and constraints between them, in one plan. ' +
       'Put tables that link to each other in one blueprint, so their relations are made with them. The last example is a whole blueprint of two such tables. ' +
-      'A file for --input holds the whole input as one JSON object: {"name", "description", "definition"}.',
+      'A file for --input holds the whole input as one JSON object: {"name", "description", "definition"}. --schema gives every key of a blueprint.',
     examples: [
       ...changeExamples('blueprint apply --input @blueprint.json', { plan: 'See the tables the blueprint makes; nothing changes' }),
       {
         command: `${CLI_NAME} blueprint apply --name ${LINKED_TABLES.name} --description '${LINKED_TABLES.description}' --definition '${JSON.stringify(LINKED_TABLES.definition)}' --dry-run`,
-        description: 'See the plan of two new tables whose rows only their owner reads and changes; each album needs an artist, and deleting an artist deletes the albums; nothing changes'
+        description: 'See the plan of two new tables whose rows only their owner reads and changes; each album needs an artist, deleting an artist deletes the albums, and a rating is 1 to 5; nothing changes'
       }
     ],
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]

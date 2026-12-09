@@ -73,12 +73,17 @@ const POLICY_TYPES = new Set(policyNodeTypes.map((node) => node.name));
 /** The call that lists the node types a table takes. */
 export const DESCRIBE_NODE_TYPES = suggest('describe_node_type', {}, 'See the node types a table takes, with their parameters');
 
+// A check of the registry that a table takes in its check_constraints, not in its nodes.
+const isCheckConstraint = (type: string): boolean => !TABLE_NODE_TYPES.has(type) && REGISTRY.get(type)?.category === 'check';
+
+const checkEntry = (type: string): string => `{"$type": "${type}", "name": "<constraint name>", "data": {<its parameters>}}`;
+
 /** Why a table cannot take a node of `type`, in words, or null when the backend builds a table with it. */
 export function nodeTypeProblem(type: string): string | null {
   if (TABLE_NODE_TYPES.has(type)) return null;
   const node = REGISTRY.get(type);
-  if (node?.category === 'check') {
-    return `${type} is a check constraint, not a node: give it in the check_constraints of the table in a blueprint, as {"$type": "${type}", "name": "<constraint name>", "data": {...}}.`;
+  if (isCheckConstraint(type)) {
+    return `${type} is a check constraint, not a node: give it in the check_constraints of the table in a blueprint, as ${checkEntry(type)}.`;
   }
   if (POLICY_TYPES.has(type)) return `${type} is a rule type, not a node: give it as a rule of the table.`;
   if (node) return `The backend builds no table with ${type}, so no table can take it.`;
@@ -87,19 +92,20 @@ export function nodeTypeProblem(type: string): string | null {
 
 /** A failure that names each node of the tables that no table can take, or null. */
 export function tableNodeProblems(tables: ReadonlyArray<{ table_name?: string; nodes?: unknown }>): ToolFailure | null {
-  const problems = tables.flatMap((table) =>
+  const refused = tables.flatMap((table) =>
     (Array.isArray(table.nodes) ? table.nodes : []).flatMap((node) => {
       const type = typeof node === 'string' ? node : (node as { $type?: unknown } | null)?.$type;
       const problem = typeof type === 'string' ? nodeTypeProblem(type) : null;
-      return problem ? [`Table "${table.table_name ?? 'of the module'}": ${problem}`] : [];
+      return problem ? [{ type: type as string, problem: `Table "${table.table_name ?? 'of the module'}": ${problem}` }] : [];
     }),
   );
-  if (problems.length === 0) return null;
+  if (refused.length === 0) return null;
+  const checks = [...new Set(refused.map(({ type }) => type).filter(isCheckConstraint))];
   return {
     code: 'invalid-input',
-    message: problems.join(' '),
+    message: refused.map(({ problem }) => problem).join(' '),
     hint: 'Give a table only the node types the backend builds a table with.',
-    calls: [DESCRIBE_NODE_TYPES],
+    calls: [...checks.map((type) => suggest('describe_node_type', { type }, `See the parameters of ${type}`)), DESCRIBE_NODE_TYPES],
   };
 }
 
@@ -110,7 +116,8 @@ const DescribeNodeTypeZod = strictObject('the input', {
 /** A column a node adds with its defaults; `columns` is null when these tools do not know them. */
 type NodeColumn = { name: string; type: string; required: boolean };
 type NodeTypeSummary = { name: string; description: string; columns: NodeColumn[] | null };
-type NodeTypeDetail = NodeTypeSummary & { parameterSchema: unknown };
+/** `placement` says where a type goes that a table takes elsewhere than in its nodes. */
+type NodeTypeDetail = NodeTypeSummary & { parameterSchema: unknown; placement?: string };
 
 function columnsOf(type: string): NodeColumn[] | null {
   const { fields, unknown } = fieldsAddedByNodes([type]);
@@ -134,12 +141,20 @@ export const describeNodeTypeTool: HarnessTool<typeof DescribeNodeTypeZod, { typ
       const text = types.map((type) => `${type.name} (adds columns: ${columnsText(type.columns)}): ${type.description}`).join('\n');
       return { content: [{ type: 'text', text }], details: { types } };
     }
-    const problem = nodeTypeProblem(params.type);
+    const check = isCheckConstraint(params.type);
+    const problem = check ? null : nodeTypeProblem(params.type);
     if (problem) return failedResult({ code: 'invalid-input', message: problem, calls: [DESCRIBE_NODE_TYPES] }, {});
     const node = REGISTRY.get(params.type);
-    const type: NodeTypeDetail = { name: node.name, description: node.description, columns: columnsOf(node.name), parameterSchema: node.parameter_schema };
+    const type: NodeTypeDetail = {
+      name: node.name,
+      description: node.description,
+      columns: check ? [] : columnsOf(node.name),
+      parameterSchema: node.parameter_schema,
+      ...(check ? { placement: `Not a node: give it in the check_constraints of a table in a blueprint, as ${checkEntry(node.name)}.` } : {}),
+    };
     const text = [
       `${node.name}: ${node.description}`,
+      ...(type.placement ? [type.placement] : []),
       `adds columns: ${columnsText(type.columns)}`,
       `parameters: ${JSON.stringify(node.parameter_schema.properties ?? {})}`,
     ].join('\n');

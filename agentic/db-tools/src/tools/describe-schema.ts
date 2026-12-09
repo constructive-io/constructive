@@ -1,4 +1,4 @@
-import { alignColumns, type HarnessTool, type HarnessToolResult, identifierParam, strictObject } from '@agentic-kit/harness';
+import { alignColumns, fieldLimits, type HarnessTool, type HarnessToolResult, identifierParam, strictObject } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { ProjectContext } from '../context';
@@ -37,7 +37,7 @@ function formatText(details: DescribeSchemaDetails): string {
   return details.tables
     .map((table) => [
       table.name,
-      ...indent(alignColumns(table.fields.map((field) => [field.name, field.type, field.isRequired ? 'required' : '', defaultText(field.defaultValue)]))),
+      ...indent(alignColumns(table.fields.map((field) => [field.name, field.type, field.isRequired ? 'required' : '', defaultText(field.defaultValue), fieldLimits(field)]))),
       ...indent(alignColumns(table.policyRules.map(ruleCells)))
     ].join('\n'))
     .join('\n\n');
@@ -47,7 +47,7 @@ export const describeSchemaTool: HarnessTool<typeof ParamZod, DescribeSchemaDeta
   name: 'describe_schema',
   label: 'Describe schema',
   description:
-    'Inspect the current Constructive database schema for this project: application tables with their fields (name, type, required, default) and every access rule that applies to each table, in the shape a rule is written, without the parts the backend sets. Give table_name for one table. Read-only.',
+    'Inspect the current Constructive database schema for this project: application tables with their fields (name, type, required, default, and min, max and regexp when set) and every access rule that applies to each table, in the shape a rule is written, without the parts the backend sets. Give table_name for one table. Read-only.',
   promptSnippet:
     'describe_schema: list the project database tables and their fields. Read-only — call before modifying schema.',
   parameters: ParamZod,

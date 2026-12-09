@@ -820,6 +820,16 @@ describe('a plan shows every input that changes what the call does', () => {
     expect(saved).toContain('categories: content, cms');
   });
 
+  it('provision_blueprint: the min, max and regexp of a field after its type and default', () => {
+    const shown = message('provision_blueprint', {
+      definition: { tables: [{ table_name: 'recipes', fields: [{ name: 'servings', type: 'integer', default: 4, min: 1, max: 50 }, { name: 'code', type: 'text', regexp: '^[A-Z]{3}$' }, { name: 'stars', type: 'integer', min: 0 }] }] }
+    });
+
+    expect(shown).toMatch(/\n +servings +integer +4 +min 1, max 50\n/);
+    expect(shown).toMatch(/\n +code +text +regexp \^\[A-Z\]\{3\}\$\n/);
+    expect(shown).toMatch(/\n +stars +integer +min 0(\n|$)/);
+  });
+
   it('provision_blueprint: the nodes of each table, and the column, kind and delete action of each relation', () => {
     const shown = message('provision_blueprint', {
       definition: {

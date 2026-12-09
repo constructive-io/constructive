@@ -10,7 +10,16 @@ export type ConfirmPreviewField = {
   type: string;
   isRequired: boolean;
   defaultValue: string | null;
+  min?: number;
+  max?: number;
+  regexp?: string;
 };
+
+/** The limits a field puts on its values, under the keys a caller writes them with: "min 1, max 5", "regexp ^[a-z]+$". */
+export const fieldLimits = (field: { min?: number; max?: number; regexp?: string }): string =>
+  [field.min === undefined ? '' : `min ${field.min}`, field.max === undefined ? '' : `max ${field.max}`, field.regexp === undefined ? '' : `regexp ${field.regexp}`]
+    .filter(Boolean)
+    .join(', ');
 
 export type ConfirmPreviewTable = {
   name: string;
@@ -213,7 +222,7 @@ function columnCells(column: PlanColumn, isNew: boolean): string[] {
 export function newTableFieldLines(fields: ConfirmPreviewField[], access: PlanTableAccess | undefined): string[] {
   const named = new Set(fields.map((field) => field.name));
   const rows = [
-    ...fields.map((field) => [field.name, field.type, field.isRequired ? 'required' : '', field.defaultValue ?? '']),
+    ...fields.map((field) => [field.name, field.type, field.isRequired ? 'required' : '', field.defaultValue ?? '', fieldLimits(field)]),
     ...(access?.columnsAdded ?? []).filter((column) => !named.has(column.name)).map((column) => columnCells(column, true)),
   ];
   return rows.length ? columns(rows) : ['(no fields)'];

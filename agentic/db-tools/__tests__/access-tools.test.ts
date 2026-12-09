@@ -250,6 +250,21 @@ describe('describe_schema', () => {
     expect((one.content[0] as { text: string }).text).toBe((all.content[0] as { text: string }).text.split('\n\n')[0]);
   });
 
+  it('shows the min, max and regexp of a field after its type and default', async () => {
+    stored.fields = [TITLE, { ...TITLE, id: 'f2', name: 'rating', type: { name: 'integer' }, min: 1, max: 5 } as Field, { ...TITLE, id: 'f3', name: 'code', regexp: '^[A-Z]{3}$' } as Field];
+
+    const result = await run('describe_schema', { table_name: 'posts' });
+
+    const text = (result.content[0] as { text: string }).text;
+    expect(text).toMatch(/\n +rating +integer +min 1, max 5\n/);
+    expect(text).toMatch(/\n +code +text +regexp \^\[A-Z\]\{3\}\$\n/);
+    expect(result.details.tables[0].fields).toEqual([
+      { name: 'title', type: 'text', isRequired: false, defaultValue: null },
+      { name: 'rating', type: 'integer', isRequired: false, defaultValue: null, min: 1, max: 5 },
+      { name: 'code', type: 'text', isRequired: false, defaultValue: null, regexp: '^[A-Z]{3}$' },
+    ]);
+  });
+
   it('refuses a table that is not there, with the call that shows every table', async () => {
     const result = await run('describe_schema', { table_name: 'post' });
 
@@ -722,7 +737,7 @@ describe('rules as the backend will store them', () => {
   // A rule that reads another table names its schema, at the top and in a further table it joins.
   const valueRule = (schema: string) => {
     const join = [{ local_column: 'title', ref_column: 'title' }];
-    return { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: schema, ref_table: 'posts', join, exists: { ref_schema: schema, ref_table: 'posts', join } } };
+    return { $type: 'AuthzValueExists', privileges: ['select'], data: { ref_schema: schema, ref_table: 'comments', join, exists: { ref_schema: schema, ref_table: 'comments', join } } };
   };
 
   it('sends the schema a rule names as the physical name the backend checks the rule against', async () => {
@@ -808,6 +823,85 @@ describe('rules as the backend will store them', () => {
     // The tools do not read which roles are members of which, so the hint names no role to use instead.
     expect(ready.kind === 'blocked' && ready.failure.hint).not.toMatch(/"(public|authenticated|anonymous)"/);
     expect(provisions()).toEqual([]);
+  });
+
+  const READ_ALL = { $type: 'AuthzAllowAll', privileges: ['select'] };
+  const SIGNED_IN_IN_COMPOSITE = '{"$type":"AuthzComposite","policy_role":"authenticated","privileges":["select"],"data":{"AuthzAllowAll":{}}}';
+
+  it('refuses a rule for anonymous beside the same one for the signed-in, and gives the signed-in one inside an AuthzComposite as the way', async () => {
+    const ready = await constructiveGateDeps().precondition('set_access', { table_name: 'posts', policies: [{ ...READ_ALL, policy_role: 'anonymous' }, { ...READ_ALL, policy_role: 'authenticated' }] }, cwd);
+
+    expect(ready).toMatchObject({
+      kind: 'blocked',
+      failure: {
+        code: 'invalid-input',
+        message: expect.stringContaining('has the same policy type and data as rule 1'),
+        hint:
+          'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both. ' +
+          `Keep the rule for "anonymous", and give "authenticated" the same check inside an AuthzComposite rule: ${SIGNED_IN_IN_COMPOSITE}.`,
+      },
+    });
+    expect(provisions()).toEqual([]);
+  });
+
+  it('add_policies: refuses a rule for anonymous beside the same one the table has for the signed-in, with the set that keeps both as the way', async () => {
+    stored.rules = [READ_ALL];
+
+    const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [{ ...READ_ALL, policy_role: 'anonymous' }] }, cwd);
+
+    expect(ready).toMatchObject({
+      kind: 'blocked',
+      failure: {
+        code: 'conflict',
+        message: expect.stringContaining('so the backend would skip this one'),
+        hint:
+          'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both. ' +
+          `Replace the table's rules with a set that keeps this rule for "anonymous" and gives "authenticated" the same check inside an AuthzComposite rule: ${SIGNED_IN_IN_COMPOSITE}.`,
+      },
+    });
+  });
+
+  describe('rules of two tables that read each other', () => {
+    const REVIEWERS = 'b0000000-0000-4000-8000-0000000000b2';
+    // The table reviewers, whose select rule reads posts.
+    const reviewersReadPosts = (postsSelect: SentPolicy[]) => {
+      stored.fields = [{ ...TITLE, id: 'f0', name: 'id', type: { name: 'uuid' } }, TITLE];
+      otherTables = [{ id: REVIEWERS, name: 'reviewers', category: 'APP', schemaId: 'schema-1' }];
+      livePolicies = [
+        ...storedPolicies(postsSelect),
+        { ...policyRow({ $type: 'AuthzValueExists', data: { ref_table_id: 't1', join: [{ local_column: 'post_id', ref_column: 'id' }] } }, 'select'), tableId: REVIEWERS },
+      ];
+    };
+    const readsReviewers = { $type: 'AuthzValueExists', privileges: ['insert'], data: { ref_table_id: REVIEWERS, join: [{ local_column: 'id', ref_column: 'post_id' }] } };
+
+    it('add_policies: refuses a rule that reads a table whose select rule reads this one back when its select rules hold a subquery, and takes it when they hold none', async () => {
+      reviewersReadPosts([{ $type: 'AuthzAllowAll', privileges: ['select'] }]);
+      const taken = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [readsReviewers] }, cwd);
+      reviewersReadPosts(OWN_READS);
+      const refused = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [readsReviewers] }, cwd);
+
+      expect(taken.kind === 'blocked' ? taken.failure.message : taken.kind).toBe('ready');
+      expect(refused).toMatchObject({
+        kind: 'blocked',
+        failure: {
+          code: 'invalid-input',
+          message:
+            'The rules of posts read reviewers, and the rules of reviewers read posts, so for "authenticated" the database refuses insert on posts with "infinite recursion detected in policy": ' +
+            'it checks the rules of each table a rule reads, and that leads back to a table whose rules it is checking.',
+          hint: 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there.',
+        },
+      });
+      expect(provisions()).toEqual([]);
+    });
+
+    it('add_policies: takes a loop through a rule type the database has not shown to read a table in a subquery', async () => {
+      reviewersReadPosts(OWN_READS);
+      const matchesReviewers = { $type: 'AuthzValueMatch', privileges: ['insert'], data: { ref_table_id: REVIEWERS, join: [{ local_column: 'id', ref_column: 'post_id' }], match: { ref_column: 'post_id', operator: 'in', allowed: ['x'] } } };
+
+      const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [matchesReviewers] }, cwd);
+
+      expect(ready.kind === 'blocked' ? ready.failure.message : ready.kind).toBe('ready');
+    });
   });
 
   it('add_policies: refuses a rule the backend would skip, one of a type the table has with the same data', async () => {
@@ -1242,10 +1336,18 @@ describe('describe_node_type', () => {
     expect(result.details.type).toMatchObject({ name: 'DataDirectOwner', parameterSchema: node.parameter_schema, columns: [{ name: 'owner_id', type: 'uuid', required: true }] });
   });
 
-  it('says where a check goes instead, with the call that lists the node types', async () => {
-    const result = await run('describe_node_type', { type: 'CheckOneOf' });
+  it('describes a check with its parameters, and says where it goes, since a table adds it in check_constraints and not as a node', async () => {
+    const node = allNodeTypes.find((entry) => entry.name === 'CheckGreaterThan');
 
-    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('check_constraints'), calls: [suggests('describe_node_type', {})] });
+    const result = await run('describe_node_type', { type: 'CheckGreaterThan' });
+
+    expect(result.details.type).toEqual({
+      name: 'CheckGreaterThan',
+      description: node.description,
+      columns: [],
+      parameterSchema: node.parameter_schema,
+      placement: 'Not a node: give it in the check_constraints of a table in a blueprint, as {"$type": "CheckGreaterThan", "name": "<constraint name>", "data": {<its parameters>}}.',
+    });
   });
 });
 

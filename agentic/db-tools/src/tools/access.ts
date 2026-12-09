@@ -16,6 +16,8 @@ import {
   ONTO_EXISTING_TABLE,
   POLICY_ROLES,
   policyDifference,
+  type ReadingRule,
+  readLoopFailure,
   type ResolvedPolicy,
   resolveEntityTypes,
   type RuleProblem,
@@ -25,6 +27,7 @@ import {
   type TableKind,
   type TablePolicy,
   tablePolicyFromBlueprint,
+  tablesRead,
 } from '../access';
 import { AUTHZ_NODES as AUTHZ, ruleRisks } from '../access/policies';
 import type { RuleContext } from '../access/rule-check';
@@ -553,6 +556,26 @@ const COMPOSITE_CALL = describeType('AuthzComposite');
 // whatever its privileges, role and kind.
 const sameTypeAndData = (rule: { $type: string; data?: unknown; with_check?: unknown }) => canonical([rule.$type, rule.data ?? {}, rule.with_check ?? null]);
 
+/** A rule as it is sent, as the check of loops reads it. */
+export const readingRule = (rule: BlueprintPolicy): ReadingRule => ({
+  type: rule.$type,
+  role: rule.policy_role ?? 'authenticated',
+  privileges: rule.privileges ?? [],
+  data: (rule.data ?? {}) as Record<string, unknown>,
+});
+
+const NOT_MEMBERS = 'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both.';
+
+// The same check as `rule`, for `role`, inside an AuthzComposite: a rule of another type, which the backend keeps beside it.
+const inComposite = (rule: { $type: string; data?: unknown; privileges?: readonly string[]; with_check?: unknown }, role: string): string =>
+  JSON.stringify({
+    $type: 'AuthzComposite',
+    policy_role: role,
+    ...(rule.privileges ? { privileges: rule.privileges } : {}),
+    data: { [rule.$type]: rule.data ?? {} },
+    ...(rule.with_check ? { with_check: rule.with_check } : {}),
+  });
+
 /**
  * The rules a change sends, as the backend creates them, or the failure that names the first rule the backend would
  * skip or refuse. Rules of one policy type, role, kind and data become one rule with all their privileges (in lower
@@ -581,6 +604,8 @@ export function rulesToSend(
     const role = rule.policy_role ?? defaultRole;
     const twin = merged.slice(0, position).find(({ rule: other }) => sameTypeAndData(other) === sameTypeAndData(rule));
     if (twin) {
+      const twinRole = twin.rule.policy_role ?? defaultRole;
+      const signedIn = role === 'anonymous' ? { rule: twin.rule, role: twinRole } : { rule, role };
       return {
         kind: 'failed',
         failure: {
@@ -589,20 +614,29 @@ export function rulesToSend(
             `${label(index)} has the same policy type and data as rule ${twin.index + 1}, and a table keeps one rule of a type with the same data, ` +
             'so the backend would skip it.',
           hint:
-            'Give them as one rule for one role, which also lets in the roles that are members of it, or make the data differ, ' +
-            'for example by putting one in an AuthzComposite rule.',
+            (role === 'anonymous') !== (twinRole === 'anonymous')
+              ? `${NOT_MEMBERS} Keep the rule for "anonymous", and give "${signedIn.role}" the same check inside an AuthzComposite rule: ${inComposite(signedIn.rule, signedIn.role)}.`
+              : 'Give them as one rule for one role, which also lets in the roles that are members of it, or make the data differ, ' +
+                'for example by putting one in an AuthzComposite rule.',
           calls: [COMPOSITE_CALL],
         },
       };
     }
     const stored = kept.find((other) => other.type === rule.$type && canonical(other.data) === canonical(rule.data ?? {}) && canonical(other.withCheck ?? null) === canonical(rule.with_check ?? null));
     if (stored) {
+      const storedRule = { $type: stored.type, data: stored.data, privileges: stored.privileges, ...(stored.withCheck ? { with_check: { $type: stored.withCheck.type, data: stored.withCheck.data } } : {}) };
+      const hint =
+        role === 'anonymous' && stored.role !== 'anonymous'
+          ? `${NOT_MEMBERS} Replace the table's rules with a set that keeps this rule for "anonymous" and gives "${stored.role}" the same check inside an AuthzComposite rule: ${inComposite(storedRule, stored.role)}.`
+          : role !== 'anonymous' && stored.role === 'anonymous'
+            ? `${NOT_MEMBERS} Give this rule as the same check inside an AuthzComposite rule instead: ${inComposite(rule, role)}.`
+            : "Replace the table's rules with the whole set instead, with these privileges in that one rule.";
       return {
         kind: 'failed',
         failure: {
           code: 'conflict',
           message: `${label(index)}: table "${table.name}" has a ${rule.$type} rule with the same data for ${stored.privileges.join(', ')}, and a table keeps one rule of a type with the same data, so the backend would skip this one.`,
-          hint: "Replace the table's rules with the whole set instead, with these privileges in that one rule.",
+          hint,
           calls: [explainTable(table.name)],
         },
       };
@@ -672,7 +706,12 @@ export async function storedRules(
   const label = (index: number) => `Rule ${index + 1} (${given[index].$type})`;
   const roles = await rolesFor(context, given);
   if (roles.kind === 'failed') return roles;
-  const related = await relatedColumns(context, [...given, ...(live?.policyRules ?? [])]);
+  // A new rule that reads another table may close a loop through the rules of the others, so they are read then.
+  const changed = table ?? live;
+  const readsOther = given.some((rule) => tablesRead(rule.$type, (rule.data ?? {}) as Record<string, unknown>).some((ref) => (ref.id ? ref.id !== changed?.id : ref.name !== changed?.name)));
+  const tables = readsOther ? await readTables(context) : undefined;
+  if (tables?.kind === 'failed') return tables;
+  const related = await relatedColumns(context, [...given, ...(live?.policyRules ?? [])], tables?.value);
   if (related.kind === 'failed') return related;
   const problems = ruleProblems(given as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
   if (problems) return { kind: 'failed', failure: problems };
@@ -692,6 +731,12 @@ export async function storedRules(
   if (sent.kind === 'failed') return sent;
   const taken = table && readOnlyNameTaken(sent.value, grants, table);
   if (taken) return { kind: 'failed', failure: taken };
+  if (changed) {
+    const after = { name: changed.name, id: changed.id, rules: [...(table?.policyRules ?? []).filter((rule) => !rule.disabled), ...sent.value.map(readingRule)] };
+    const others = (tables?.value ?? []).filter((other) => other.id !== changed.id).map((other) => ({ name: other.name, id: other.id, rules: other.policyRules.filter((rule) => !rule.disabled) }));
+    const loop = readLoopFailure([after, ...others], [after]);
+    if (loop) return { kind: 'failed', failure: loop };
+  }
   return { kind: 'ok', value: { policies: sent.value, scopes: scopes.value, ...(related.value ? { related: related.value } : {}) } };
 }
 

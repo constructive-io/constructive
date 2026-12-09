@@ -2,7 +2,7 @@
 // The schema is the registry's, in the form a caller writes it (the blueprint JSON Schema's node data definitions), so
 // this check and the backend read the same truth; ajv does the validating.
 
-import { listed, nearestName } from '@agentic-kit/harness';
+import { listed, nearestName, type ToolFailure } from '@agentic-kit/harness';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import { blueprintDefinitionJsonSchema, type JSONSchema, policyNodeTypes } from 'node-type-registry';
 
@@ -319,4 +319,107 @@ export function checkRule(type: string, data: unknown, context: RuleContext = {}
   const problems = validate(jsonCopy(data ?? {})) ? unsupportedShapes(type, (data ?? {}) as Record<string, unknown>, context) : validate.errors.map((error) => problemOf(type, error)).filter(Boolean);
   // One problem per place: a wrong type there also fails the rules about it.
   return [...roles, ...problems.filter((problem, i) => problems.findIndex((other) => other.path === problem.path) === i)];
+}
+
+/**
+ * The tables a rule reads in a subquery of its policy, as far as the database has shown it: the table of each
+ * AuthzValueExists, at the top of the rule or inside an AuthzComposite. Other rule types that read a table are left
+ * out, so a loop through them is not found.
+ */
+export function tablesRead(type: string, data: Record<string, unknown>): TableRef[] {
+  const tables: TableRef[] = [];
+  eachLeaf(type, data, '', (node, values) => {
+    if (node !== 'AuthzValueExists') return;
+    const { ref_table_id: id, ref_schema: schema, ref_table: name } = values;
+    if (typeof id === 'string' || typeof name === 'string') {
+      tables.push({ ...(typeof id === 'string' ? { id } : {}), ...(typeof schema === 'string' ? { schema } : {}), ...(typeof name === 'string' ? { name } : {}) });
+    }
+  });
+  return tables;
+}
+
+/** A rule of a table as the check of loops reads it. */
+export type ReadingRule = { type: string; role: string; privileges: readonly string[]; data: Record<string, unknown> };
+export type ReadingTable = { name: string; id?: string; rules: readonly ReadingRule[] };
+
+// The rule types whose policy the database has shown to hold a subquery: an owner rule compares a column with
+// (SELECT jwt_public.current_principal_id()), and AuthzValueExists reads its table.
+const SUBQUERY_TYPES = new Set(['AuthzDirectOwner', 'AuthzValueExists']);
+// The privileges the database has shown to fail on a loop.
+const LOOP_PRIVILEGES = ['select', 'insert', 'update', 'delete'];
+
+const privilegesOf = (rule: ReadingRule) => (rule.privileges.includes('all') ? LOOP_PRIVILEGES : LOOP_PRIVILEGES.filter((privilege) => rule.privileges.includes(privilege)));
+
+function holdsSubquery(rule: ReadingRule): boolean {
+  let found = false;
+  eachLeaf(rule.type, rule.data, '', (node) => (found ||= SUBQUERY_TYPES.has(node)));
+  return found;
+}
+
+/**
+ * The first loop of rules that passes a table of `changed` and that PostgreSQL refuses with "infinite recursion
+ * detected in policy", or null. To check a rule, PostgreSQL checks the select rules of each table the rule reads, in
+ * turn, and refuses when that leads back to a table whose rules it is checking and whose select rules hold a
+ * subquery. So for one role, a rule of table A that reads B loops when select rules lead from B back to A, each
+ * reading the next table, and a select rule of A holds a subquery. It loops for the privileges of the rule of A.
+ * `path` runs from A back to A. Only what the database has shown counts (`tablesRead`, SUBQUERY_TYPES,
+ * LOOP_PRIVILEGES, and a rule for the role itself, not for "public"), so a loop it finds is one the database refuses,
+ * and some loops are not found. A table named by its name alone counts only when no other table has the name.
+ */
+export function readLoop(tables: readonly ReadingTable[], changed: readonly ReadingTable[]): { path: string[]; role: string; privileges: string[] } | null {
+  const find = (ref: TableRef): ReadingTable | undefined => {
+    if (ref.id) return tables.find((table) => table.id === ref.id);
+    const named = tables.filter((table) => table.name === ref.name);
+    return named.length === 1 ? named[0] : undefined;
+  };
+  const read = (type: string, data: Record<string, unknown>) => [...new Set(tablesRead(type, data).map(find).filter(Boolean))];
+  const roles = [...new Set(tables.flatMap((table) => table.rules.map((rule) => rule.role)).filter((role) => role !== 'public'))];
+  for (const role of roles) {
+    const rulesOf = (table: ReadingTable) => table.rules.filter((rule) => rule.role === role);
+    const selectReads = (table: ReadingTable) => rulesOf(table).filter((rule) => privilegesOf(rule).includes('select')).flatMap((rule) => read(rule.type, rule.data));
+    // The tables from `from` to `to` along select rules that read the next table, both included, or null.
+    const pathBack = (from: ReadingTable, to: ReadingTable): ReadingTable[] | null => {
+      const before = new Map<ReadingTable, ReadingTable | null>([[from, null]]);
+      for (const table of before.keys()) {
+        if (table === to) {
+          const path = [table];
+          for (let at = before.get(table); at !== null; at = before.get(at)) path.unshift(at);
+          return path;
+        }
+        for (const next of selectReads(table)) if (!before.has(next)) before.set(next, table);
+      }
+      return null;
+    };
+    for (const table of [...changed, ...tables.filter((other) => !changed.includes(other))]) {
+      if (!rulesOf(table).some((rule) => privilegesOf(rule).includes('select') && holdsSubquery(rule))) continue;
+      for (const rule of rulesOf(table).filter((each) => privilegesOf(each).length > 0)) {
+        for (const next of read(rule.type, rule.data)) {
+          const back = pathBack(next, table);
+          const path = back && [table, ...back];
+          if (path?.some((step) => changed.includes(step))) return { path: path.map((step) => step.name), role, privileges: privilegesOf(rule) };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** The failure that names the first loop of `readLoop`, with the way out, or null. */
+export function readLoopFailure(tables: readonly ReadingTable[], changed: readonly ReadingTable[]): ToolFailure | null {
+  const loop = readLoop(tables, changed);
+  if (!loop) return null;
+  const [first] = loop.path;
+  const self = loop.path.length === 2;
+  const steps = loop.path.slice(0, -1).map((name, index) => `the rules of ${name} read ${loop.path[index + 1]}`);
+  const chain = `${steps.slice(0, -1).join(', ')}, and ${steps.at(-1)}`;
+  const reads = self ? `A rule of ${first} reads ${first} itself` : chain[0].toUpperCase() + chain.slice(1);
+  return {
+    code: 'invalid-input',
+    message:
+      `${reads}, so for "${loop.role}" the database refuses ${listed(loop.privileges)} on ${first} with "infinite recursion detected in policy": ` +
+      'it checks the rules of each table a rule reads, and that leads back to a table whose rules it is checking.',
+    hint: self
+      ? "Let the rule read only the row's own columns, or another table whose rules do not lead back to this one."
+      : 'Let the rules of one of the tables read only its own columns: for example, copy the column the other rule checks (such as the owner) into that table, and check it there.'
+  };
 }
