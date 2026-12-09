@@ -45,6 +45,9 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
       const { status, ...sent } = answered;
       res.statusCode = status ?? 200;
       res.setHeader('content-type', 'application/json');
+      // The client's agent keeps an open connection for the next request to the same port. The next server on this
+      // port (reusablePort) would get that connection of a closed server, and the request fails with "socket hang up".
+      res.setHeader('connection', 'close');
       res.end(JSON.stringify(sent));
     });
   });
