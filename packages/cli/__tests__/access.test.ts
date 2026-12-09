@@ -192,13 +192,13 @@ describe('the next steps of access explain', () => {
 });
 
 describe('how the rules are tested for real', () => {
-  type NextOf = (details: unknown, params: Record<string, unknown>, ctx: CommandContext) => NextStep[];
+  type NextOf = (details: unknown, params: Record<string, unknown>, ctx: CommandContext) => Promise<NextStep[]>;
   const nextOf = (name: string): NextOf => accessEntries.find((candidate) => candidate.options.name === name).options.next as NextOf;
   const notes: ExplainedTable = { name: 'notes', rules: [], grants: [], rowSecurity: true, findings: [] };
 
   it.each(['access explain', 'access set', 'access add'])('%s ends with the steps that make a user of the app and sign in to the app as it, and both run', async (name) => {
     const { ctx: real } = await commandContext([], { env, cwd: stash });
-    const steps = nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, real).slice(-2);
+    const steps = (await nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, real)).slice(-2);
     expect(steps.map((step) => step.argv.slice(1))).toEqual([
       ['app', 'members', 'add', '<email>', '--save-password', '<file>'],
       ['app', 'login', '--email', '<email>', '--password-stdin']
@@ -208,6 +208,6 @@ describe('how the rules are tested for real', () => {
 
   it('access explain gives no such step when the app has no table', async () => {
     const { ctx: real } = await commandContext([], { env, cwd: stash });
-    expect(nextOf('access explain')({ tables: [] }, {}, real)).toEqual([]);
+    expect(await nextOf('access explain')({ tables: [] }, {}, real)).toEqual([]);
   });
 });

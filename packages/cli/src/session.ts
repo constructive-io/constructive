@@ -83,8 +83,23 @@ export function changeExamples(words: string, options: { plan?: string; secret?:
 
 const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
-/** The step that signs in to the app of the bound database, which the record commands act as. */
-export const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app: your own email and password, for a database you created.`;
+/** What signs in to the app of the bound database, which the record commands and the owner's commands act as. */
+export const APP_SIGN_IN_HINT =
+  `The app needs the person's own sign-in: \`${CLI_NAME} app login --email <email>\` with their email and password (for a database they created, those of their account). ` +
+  'Only the person has the password: they run it in their own terminal, which asks for it, or name the variable or file that holds it for --password-stdin.';
+
+/** The condition of the app sign-in step on a run that cannot prompt. */
+const PERSON_SIGNS_IN =
+  "Only with the person's own password: they run it in their own terminal, which asks for it, or name the variable or file that holds it for --password-stdin";
+
+/** The condition of a step that acts as the app sign-in while there is none. */
+export const AFTER_APP_SIGN_IN = 'Only once the person is signed in to the app, with the app login step';
+
+/** The step that signs the person in to the app of this directory: their own email and password, which only they give. */
+export function appSignInStep(ctx: CommandContext, email: string | undefined, why: string): NextStep {
+  const step = ctx.next(['app', 'login', '--email', email ?? placeholder('email'), ...passwordWords(ctx.interactive)], why, AS_PERSON);
+  return ctx.interactive ? step : { ...step, when: PERSON_SIGNS_IN };
+}
 
 /** How a person tests the rules of a table for real, in the words explain_access ends with. */
 const TEST_RULES_HINT =
@@ -1010,10 +1025,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'limit-reached': steps(DB_LIST, DB_DELETE),
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
-  'app-signed-out': (ctx) => [
-    ctx.next(['app', 'login', '--email', placeholder('email'), '--password-stdin'], 'Sign in to the app with one of its accounts: your own email and password, for a database you created', AS_PERSON),
-    ctx.next(['app', 'signup', '--email', placeholder('email'), '--password-stdin'], 'Or add a user to the app first', AS_PERSON)
-  ],
+  'app-signed-out': (ctx) => [appSignInStep(ctx, undefined, "Sign in to the app with the person's own email and password, for a database they created")],
   'not-bound': steps(DB_USE, DB_LIST),
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),
