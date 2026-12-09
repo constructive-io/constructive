@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.19.9](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.8...@constructive-io/query-builder@3.19.9) (2026-12-09)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
 ## [3.19.8](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.7...@constructive-io/query-builder@3.19.8) (2026-12-09)
 
 **Note:** Version bump only for package @constructive-io/query-builder
