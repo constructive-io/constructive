@@ -73,8 +73,8 @@ beforeEach(async () => {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
-  writeBinding(project, { backend: endpoint, database: DATABASE, agent: 'helper' });
+  endpoint = `http://api.localhost:${(server.address() as AddressInfo).port}/graphql`;
+  writeBinding(project, { database: DATABASE, agent: 'helper' });
 });
 
 afterEach(async () => {
@@ -109,6 +109,7 @@ async function signIn() {
   const planes = ['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, endpoint]);
   expect((await run(['context', 'add', endpoint, '--name', 'dev', ...planes])).code).toBe(0);
   await run(['context', 'use', 'dev']);
+  writeBinding(project, { database: DATABASE, agent: 'helper' }, 'dev');
   storeSignedIn(openStore(stash), 'dev', { userId: OWNER });
 }
 
@@ -119,12 +120,14 @@ describe('db use', () => {
     const { code, out } = await run(['db', 'use', 'shop', '--yes', '--format', 'text']);
     expect(code).toBe(0);
     expect(out).toBe(`${DATABASE.id}\n`);
-    expect(readBinding(project)).toMatchObject({ database: { id: DATABASE.id } });
+    const projectId = readBinding(project)!.id as string;
+    expect(readBinding(project)).not.toHaveProperty('database');
+    expect(openStore(stash).getProject(projectId)?.apis.find((api) => api.network === 'dev')?.app).toBe(DATABASE.id);
   });
 });
 
 describe('db delete', () => {
-  it('checks the password, emails a code when the backend asks for one, and deletes on the run that gives it, then unbinds the directory and puts its id alone on stdout', async () => {
+  it('checks the password, emails a code when the backend asks for one, and deletes on the run that gives it, leaving the store alone', async () => {
     await signIn();
 
     const plan = await run(['db', 'delete', '--dry-run']);
@@ -139,11 +142,14 @@ describe('db delete', () => {
     expect(step.argv).not.toContain('--password-stdin');
     expect(deleted).toBe(false);
 
-    const second = await run(['db', 'delete', '--yes', '--code-stdin', '--format', 'text'], '123456');
+    const second = await run(['db', 'delete', '--yes', '--code-stdin'], '123456');
     expect(second.code).toBe(0);
-    expect(second.out).toBe(`${DATABASE.id}\n`);
     expect(deleted).toBe(true);
-    expect(readBinding(project)).toEqual({ agent: 'helper' });
+    expect(readBinding(project)).toMatchObject({ agent: 'helper', id: expect.any(String) });
+    expect(readBinding(project)).not.toHaveProperty('database');
+    // A platform operation only: the project entry keeps its cached link, and resolution names the phantom later.
+    const projectId = readBinding(project)!.id as string;
+    expect(openStore(stash).getProject(projectId)?.apis.find((api) => api.network === 'dev')?.app).toBe(DATABASE.id);
     expect(ops.filter((op) => op !== 'ListDatabases' && op !== 'currentUser')).toEqual(['StepUpPassword', 'DeleteDatabase', 'StepUpSend', 'StepUpCode', 'DeleteDatabase']);
   });
 

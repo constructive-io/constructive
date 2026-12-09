@@ -1,6 +1,6 @@
 import type { ToolsHost } from '@agentic-kit/db-tools';
 
-import { openStore, stashBaseDir } from './account-store';
+import { currentContextName, openStore, stashBaseDir } from './account-store';
 import { agentSession } from './agent';
 import { loadAppSession } from './app-session';
 import { type ConstructiveEnv, getConstructiveEnv } from './env';
@@ -70,6 +70,14 @@ export function sessionToolsHost({
       }
       const session = person();
       return session.kind === 'signed-in' || session.kind === 'signed-out' || session.kind === 'issuer-mismatch' ? hostBackendConfig(session.backend) : undefined;
+    },
+    projectStore() {
+      const stash = env ?? getConstructiveEnv();
+      return openStore(stashBaseDir(stash));
+    },
+    endpointNetwork() {
+      const stash = env ?? getConstructiveEnv();
+      return context ?? currentContextName(openStore(stashBaseDir(stash))) ?? undefined;
     },
     async previewToken({ databaseId }) {
       const stash = env ?? getConstructiveEnv();

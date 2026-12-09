@@ -79,20 +79,21 @@ export {
   type ContextEnvKey,
   type ContextSource,
   deriveSubdomainEndpoint,
-  fromEnvFile,
   fromEnvironment,
   type ModulesClient,
   type ProjectContext,
   type ProjectContextFailureCode,
-  readEnv,
   resolveDataToken,
   resolveProjectContext,
   type ResolveResult,
 } from './context';
 export {
   type DatabaseProbe,
+  type DatabaseSchemaProbe,
   probeBoundDatabase,
   probeDatabase,
+  probeDatabaseDataPlane,
+  probeDatabaseSchemas,
   type UnreachableCause,
 } from './db-probe';
 export { failureFromErrors,type FailureMeaning } from './failure';
@@ -124,20 +125,33 @@ export {
   type HostProvisionOverlay,
   noBackendReason,
   type PreviewToken,
-  type ProjectBinding,
   type SecretDelivery,
   type StepUpRequest,
   type ToolsHost,
 } from './host';
 export {
+  projectBindingFromFile,
+  type ProjectBindingRead,
+  readProjectBinding,
+} from './project-binding';
+export {
   type ArchivedEntry,
-  type BoundDatabase,
   type PendingTicket,
   PROJECT_FILE,
   type ProjectFile,
   readProjectFile,
   updateProjectFile,
 } from './project-file';
+export {
+  branchDatabaseName,
+  type HostProjectStore,
+  type ProjectApi,
+  type ProjectApiEndpoint,
+  type ProjectEntryInput,
+  type ProjectScope,
+  type StoredProject,
+  upsertProjectApi,
+} from './project-store';
 export {
   loadProvisionManifest,
   parseProvisionManifest,
@@ -165,6 +179,20 @@ export {
 } from './provision-database/resolve';
 export { checkSelector, ONE_SELECTOR } from './records/delete-selection';
 export { type RecordsDetails } from './records/rows';
+export {
+  contextNameError,
+  derivePlaneEndpoints,
+  type EndpointContext,
+  endpointContextFromApi,
+  endpointMissingHint,
+  type EndpointsCache,
+  endpointsCacheFromApi,
+  type EndpointTarget,
+  type EndpointTargetName,
+  type EndpointTargets,
+  projectApiEndpoints,
+  projectApiEntry,
+} from './run-codegen/endpoints';
 export {
   accessOf,
   type ColumnDefault,
@@ -209,6 +237,7 @@ export const {
   describePolicyTypeTool,
   describeSchemaTool,
   explainAccessTool,
+  getEndpointsTool,
   listEntityTypesTool,
   listRecordsTool,
   listTemplatesTool,

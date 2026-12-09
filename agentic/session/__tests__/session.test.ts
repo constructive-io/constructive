@@ -155,13 +155,13 @@ describe('resolveSession from the store', () => {
   it('reads the context it is given, not the active one', () => {
     signInStored();
     selectBackend(store, addBackend(store, LOCAL).name);
-    expect(resolve()).toMatchObject({ kind: 'signed-out', context: 'localhost' });
+    expect(resolve()).toMatchObject({ kind: 'signed-out', context: 'localnet' });
     expect(resolve({}, 'example.com')).toMatchObject({ kind: 'signed-in', context: 'example.com', backend: REMOTE });
   });
 
   it('is signed-out for a complete context with no session', () => {
     selectBackend(store, addBackend(store, LOCAL).name);
-    expect(resolve()).toEqual({ kind: 'signed-out', source: 'store', context: 'localhost', backend: LOCAL });
+    expect(resolve()).toEqual({ kind: 'signed-out', source: 'store', context: 'localnet', backend: LOCAL });
   });
 
   it('names the missing planes of a context another app wrote, and never fills them in', () => {
@@ -397,6 +397,15 @@ describe('context names', () => {
       expect(fs.existsSync(path.join(configDir(), 'credentials.json'))).toBe(true);
     }
   );
+
+  it.each([
+    ['http://api.localhost/graphql', 'localnet'],
+    ['https://api.launchql.dev/graphql', 'devnet'],
+    ['http://api.localhost:3000/graphql', 'localhost-3000'],
+    ['https://api.example.com/graphql', 'example.com'],
+  ])('names the backend grid of %s %s', (api, expected) => {
+    expect(contextNameFor(backendFromEndpoints({ api }))).toBe(expected);
+  });
 
   it.each([
     'https://api.example.com/graphql',

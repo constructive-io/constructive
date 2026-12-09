@@ -102,7 +102,7 @@ describe('the calls a tool suggests', () => {
   });
 
   // Every tool command that needs the bound database, with its inputs; db create and db recreate need none,
-  // and access types reads only the registry.
+  // access types reads only the registry, and endpoints reads only the app entry in the store.
   const CONTEXT_COMMANDS: string[][] = [
     ['db', 'codegen'],
     ['schema', 'show'],
@@ -134,13 +134,13 @@ describe('the calls a tool suggests', () => {
   it('lists every tool command that needs the bound database', () => {
     const names = createToolCommands(toolEntries).map((command) => command.name);
     const listed = CONTEXT_COMMANDS.map((argv) => names.find((name) => argv.join(' ').startsWith(name)));
-    expect([...listed, 'db create', 'db recreate', 'access types'].sort()).toEqual([...names].sort());
+    expect([...listed, 'db create', 'db recreate', 'access types', 'endpoints'].sort()).toEqual([...names].sort());
   });
 
   const SCENARIOS: Array<[string, () => void, string]> = [
     ['no binding', signIn, 'not-bound'],
-    ['no database id', () => { signIn(); writeBinding(project, { database: { name: 'demo' } }); }, 'missing-credentials'],
-    ['signed out', () => writeBinding(project, { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } }), 'signed-out']
+    ['no project id', () => { signIn(); writeBinding(project, { database: { name: 'demo' } }, undefined, stash); }, 'not-bound'],
+    ['signed out', () => writeBinding(project, { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } }, undefined, stash), 'signed-out']
   ];
 
   it.each(SCENARIOS)('renders every call of every tool command that fails with %s', async (_scenario, setUp, code) => {

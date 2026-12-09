@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -7,6 +7,7 @@ import path from 'node:path';
 const mockRequestDatabase = jest.fn();
 const mockFindTicket = jest.fn();
 const mockListOwn = jest.fn();
+
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
@@ -35,7 +36,7 @@ import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { provisionDatabase, provisionDatabaseReady, type ProvisionInput } from '../src/provision-database/provision';
 import { createProvisionDatabaseTool, createReplaceDatabaseTool } from '../src/tools/provision-database';
-import { writeBinding } from './fake-backend';
+import { memoryProjectStore, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
@@ -62,10 +63,10 @@ const record = (fields: Partial<{ id: string; name: string; api: string; attempt
 });
 
 let cwd: string;
-let persistBinding: jest.Mock;
 const bindingPath = () => path.join(cwd, '.constructive', 'project.json');
 const bindingText = () => (existsSync(bindingPath()) ? readFileSync(bindingPath(), 'utf8') : '');
 const binding = (): ProjectFile => (existsSync(bindingPath()) ? JSON.parse(bindingText()) : {});
+const storedDatabase = () => (binding().id ? memoryProjectStore().getProject(binding().id!)?.apis.find((api) => api.network === 'localnet')?.app : undefined);
 const writeProject = (file: Record<string, unknown>) => writeBinding(cwd, file as ProjectFile);
 
 // No packages/app, so the prewarm only tries a template clone, which this
@@ -87,8 +88,9 @@ function useHost(extra: Partial<ToolsHost> = {}) {
   configureHost({
     account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token' }),
     backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
+    endpointNetwork: () => 'localnet',
+    projectStore: () => memoryProjectStore(),
     provisionPollDeadlineMs: 1,
-    persistBinding,
     ...extra,
   });
 }
@@ -101,7 +103,6 @@ beforeEach(() => {
   mockListOwn.mockResolvedValue(listed());
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => found(databaseId));
-  persistBinding = jest.fn(async (): Promise<void> => undefined);
   useHost();
 });
 
@@ -127,14 +128,14 @@ describe('a binding value that is not of its form', () => {
     const adopted = await hostProvision({ adopt: '019a1d47-5c2e-7a1b-8f00-112233445566' });
 
     for (const refused of [ready, replaceReady]) expect(refused).toMatchObject({ kind: 'failed', failure: { code: 'missing-credentials' } });
-    expect(result.failure).toMatchObject({ code: 'missing-credentials', message: expect.stringContaining(key) });
+    expect(result.failure).toMatchObject({ code: 'missing-credentials', message: expect.stringContaining(key === 'database.id' ? 'database id' : key) });
     expect(result.details).toMatchObject({ success: false, code: 'missing-credentials' });
     expect(adopted).toMatchObject({ success: false, code: 'missing-credentials' });
     expect(JSON.stringify([ready, replaceReady, result, adopted])).not.toContain(value);
     expect(mockProbe).not.toHaveBeenCalled();
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(mockFindTicket).not.toHaveBeenCalled();
-    expect(bindingText()).toContain(value);
+    if (key !== 'database.id') expect(bindingText()).toContain(value);
   });
 });
 
@@ -171,8 +172,26 @@ describe('a binding is DATABASE_ID alone', () => {
     expect(result.details).toMatchObject({ success: true, skipped: true, databaseId: 'd0000000-0000-4000-8000-000000000001', databaseName: 'myapp' });
     expect(result.details.message).toMatch(/^This project is bound already to a live database of this account \(ID d0000000-0000-4000-8000-000000000001\)/);
     expect(bindingText()).not.toMatch(/account-token/);
-    expect(binding()).toEqual({ backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'b0000000-0000-4000-8000-000000000001' } });
-    expect(persistBinding).toHaveBeenCalledWith(expect.objectContaining({ databaseId: 'd0000000-0000-4000-8000-000000000001', skipped: true }));
+    expect(binding()).not.toHaveProperty('database');
+    expect(binding()).not.toHaveProperty('backend');
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+
+  it('fails and skips storing the app when the stale binding cannot be refreshed', async () => {
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'db-tools-guard-outside-'));
+    try {
+      writeBinding(outside, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'oldname' } } as ProjectFile);
+      symlinkSync(path.join(outside, '.constructive'), path.join(cwd, '.constructive'));
+
+      const result = await provision('myapp');
+
+      expect(result.failure).toMatchObject({ code: 'failed' });
+      expect(result.details).toMatchObject({ success: false, skipped: true, databaseId: 'd0000000-0000-4000-8000-000000000001' });
+      expect(result.details.message).toContain('project id could not be written');
+      expect(existsSync(path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json'))).toBe(false);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('makes one request when two calls race on an unbound project', async () => {
@@ -201,7 +220,7 @@ describe('lost and recorded tickets', () => {
       expect.objectContaining({ where: { databaseName: { equalTo: 'myapp' }, ownerId: { equalTo: 'b0000000-0000-4000-8000-000000000001' } } }),
     );
     expect(result.details).toMatchObject({ success: true, recovered: true, resumed: true, databaseId: 'd0000000-0000-4000-8000-000000000002' });
-    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000002');
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000002');
   });
 
   it('stops with ticket-lost, creating nothing, when no provision of that name is in flight', async () => {
@@ -306,11 +325,11 @@ describe('replace mode', () => {
 
     expect(result.code).toBe(code);
     expect(mockRequestDatabase).not.toHaveBeenCalled();
-    expect(binding()).toEqual({ database: { id: 'd0000000-0000-4000-8000-0000000000a0' } });
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-0000000000a0');
   });
 
   it('archives a missing binding and binds a new database in its place', async () => {
-    writeProject({ backend: API, database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
     mockProbe.mockImplementation(async ({ databaseId }) =>
       databaseId === 'd0000000-0000-4000-8000-0000000000a0' ? { status: 'missing', databaseId } : found(databaseId),
     );
@@ -320,11 +339,31 @@ describe('replace mode', () => {
 
     expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ success: true, databaseId: 'd0000000-0000-4000-8000-000000000002', replaced: 'd0000000-0000-4000-8000-0000000000a0' });
-    expect(binding()).toMatchObject({
-      database: { id: 'd0000000-0000-4000-8000-000000000002' },
-      archived: [{ archivedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), backend: API, database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } }],
+    expect(binding()).not.toHaveProperty('database');
+    expect(binding()).not.toHaveProperty('backend');
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000002');
+  });
+
+
+  it('leaves another project that links to the replaced database untouched', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp' } });
+    memoryProjectStore().upsertProject('11111111-1111-4111-8111-111111111111', {
+      name: 'other-project',
+      apis: [{ network: 'localnet', app: 'd0000000-0000-4000-8000-0000000000a0', name: 'myapp', endpoints: [] }],
+      scope: { userId: 'b0000000-0000-4000-8000-000000000001', network: 'localnet' },
+      createdAt: 0,
     });
-    expect(persistBinding).toHaveBeenCalledWith(expect.objectContaining({ databaseId: 'd0000000-0000-4000-8000-000000000002', replaces: 'd0000000-0000-4000-8000-0000000000a0' }));
+    mockProbe.mockImplementation(async ({ databaseId }) =>
+      databaseId === 'd0000000-0000-4000-8000-0000000000a0' ? { status: 'missing', databaseId } : found(databaseId),
+    );
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000002')));
+
+    const result = await hostProvision({ mode: 'replace', replaces: 'd0000000-0000-4000-8000-0000000000a0' });
+
+    expect(result).toMatchObject({ success: true, replaced: 'd0000000-0000-4000-8000-0000000000a0' });
+    // A rebind replaces this project's entry only: the other project keeps its own cached link, and nothing is counted.
+    expect(memoryProjectStore().getProject('11111111-1111-4111-8111-111111111111')?.apis.find((api) => api.network === 'localnet')?.app)
+      .toBe('d0000000-0000-4000-8000-0000000000a0');
   });
 
 
@@ -342,19 +381,40 @@ describe('replace mode', () => {
 });
 
 describe('saving the binding', () => {
-  it('hands the binding to the host before the project file is written', async () => {
+  it('writes the project file before the shared store link', async () => {
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
     const envAtSave: string[] = [];
-    persistBinding.mockImplementation(async () => {
-      envAtSave.push(bindingText());
+    const base = memoryProjectStore();
+    useHost({
+      projectStore: () => ({
+        ...base,
+        upsertProject: (id, entry) => {
+          envAtSave.push(bindingText());
+          return base.upsertProject(id, entry);
+        },
+      }),
     });
 
     const result = await provision('myapp');
 
     expect(result.details.success).toBe(true);
     expect(envAtSave).toHaveLength(1);
-    expect(envAtSave[0]).not.toMatch(/d0000000/);
-    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(envAtSave[0]).toMatch(/"id":/);
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
+  });
+
+  it('leaves no shared project entry when the folder file cannot be written', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    const folder = path.dirname(bindingPath());
+    mkdirSync(folder, { recursive: true });
+    chmodSync(folder, 0o500);
+    const before = memoryProjectStore().listProjects().length;
+
+    const result = await provision('myapp');
+    chmodSync(folder, 0o700);
+
+    expect(result.details).toMatchObject({ success: false, code: 'binding-write-failed' });
+    expect(memoryProjectStore().listProjects()).toHaveLength(before);
   });
 
   it('keeps what else the project file holds, and tells git to leave the file out', async () => {
@@ -366,14 +426,28 @@ describe('saving the binding', () => {
     const result = await provision('myapp');
 
     expect(result.details.success).toBe(true);
-    expect(binding()).toMatchObject({ agent: 'helper', database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+    expect(binding()).toMatchObject({ agent: 'helper' });
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
     expect(readFileSync(env, 'utf8')).toBe('STRIPE_KEY=sk_test_1\n');
   });
 
-  it('keeps the ticket when the host cannot save it, and the retry binds it without a second request', async () => {
+  it('keeps the ticket when the shared store cannot save it, and the retry binds it without a second request', async () => {
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
     mockFindTicket.mockResolvedValue(ticketRead(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
-    persistBinding.mockRejectedValueOnce(new Error('store is locked'));
+    const base = memoryProjectStore();
+    let failOnce = true;
+    useHost({
+      projectStore: () => ({
+        ...base,
+        upsertProject: (id, entry) => {
+          if (failOnce) {
+            failOnce = false;
+            throw new Error('store is locked');
+          }
+          return base.upsertProject(id, entry);
+        },
+      }),
+    });
 
     const failed = await provision('myapp');
     expect(failed.details).toMatchObject({ success: false, code: 'binding-not-saved', databaseId: 'd0000000-0000-4000-8000-000000000001' });
@@ -486,7 +560,6 @@ describe('a taken name', () => {
     expect(result.failure.context).toEqual({ heldBy: { databaseId: 'd0000000-0000-4000-8000-000000000009', databaseName: 'myapp' } });
     expect(result.failure.calls).toEqual([suggests('provision_database', {}, ['database_name'])]);
     expectTextNamesNoTool(result.failure);
-    expect(persistBinding).not.toHaveBeenCalled();
   });
 
   it('lets the host adopt that database without a request', async () => {
@@ -494,7 +567,7 @@ describe('a taken name', () => {
 
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(result).toMatchObject({ success: true, databaseId: 'd0000000-0000-4000-8000-000000000009' });
-    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000009');
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000009');
   });
 });
 
@@ -579,3 +652,95 @@ describe('a refused request', () => {
     });
   });
 });
+
+describe('the database entry of a binding', () => {
+  const storedApi = () => (binding().id ? memoryProjectStore().getProject(binding().id!)?.apis.find((api) => api.network === 'localnet') : undefined);
+  const endpointsPath = () => path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
+
+  it('stores the four endpoints derived from the control endpoint when a database is provisioned', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    expect(storedApi()).toEqual({
+      network: 'localnet',
+      app: 'd0000000-0000-4000-8000-000000000001',
+      name: 'myapp',
+      endpoints: [
+        { name: 'app', kind: 'graphql', url: 'http://api-myapp.localhost:3000/graphql', tags: ['role:data', 'sdk:app'] },
+        { name: 'auth', kind: 'graphql', url: 'http://auth-myapp.localhost:3000/graphql', tags: ['role:auth', 'sdk:auth'] },
+        { name: 'admin', kind: 'graphql', url: 'http://admin-myapp.localhost:3000/graphql', tags: ['role:admin', 'sdk:admin'] },
+        { name: 'storage', kind: 'graphql', url: 'http://storage-myapp.localhost:3000/graphql', tags: ['role:storage'] },
+      ],
+    });
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
+  it('refreshes the endpoints when a live binding is kept', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    expect(storedApi()?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe('http://api-myapp.localhost:3000/graphql');
+  });
+
+  it('stores one entry for a new database', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true });
+    expect(memoryProjectStore().getProject(binding().id!)?.apis).toHaveLength(1);
+    expect(storedApi()).toMatchObject({ app: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' });
+    expect(storedApi()?.endpoints).toHaveLength(4);
+    expect(existsSync(endpointsPath())).toBe(false);
+  });
+
+  it('stores the project folder path in the entry, so a CLI-bound project is visible to the desktop', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    await provision('myapp');
+
+    expect(memoryProjectStore().getProject(binding().id!)?.cwd).toBe(cwd);
+  });
+
+  it('re-links a bound database and replaces its entry instead of appending it', async () => {
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    await provision('myapp');
+    const first = JSON.stringify(storedApi());
+    const second = await provision('myapp');
+
+    expect(second.details).toMatchObject({ success: true, skipped: true });
+    expect(memoryProjectStore().getProject(binding().id!)?.apis).toHaveLength(1);
+    expect(JSON.stringify(storedApi())).toBe(first);
+  });
+
+  it('writes the entry to the network captured when provisioning started', async () => {
+    const network = jest.fn().mockReturnValueOnce('localnet').mockReturnValue('devnet');
+    useHost({ endpointNetwork: network });
+    writeProject({ database: { id: 'd0000000-0000-4000-8000-000000000001' } });
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, skipped: true });
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(storedApi()?.network).toBe('localnet');
+  });
+
+  it('leaves no half binding when the endpoints cannot be derived from the backend host', async () => {
+    useHost({ backendConfig: () => ({ apiEndpoint: 'http://127.0.0.1:3000/graphql', modulesEndpoint: 'http://127.0.0.1:3000/modules' }) });
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    const before = memoryProjectStore().listProjects().length;
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'binding-not-saved' });
+    expect(result.details.message).toContain('takes no per-database vhost');
+    expect(binding()).not.toHaveProperty('id');
+    expect(memoryProjectStore().listProjects()).toHaveLength(before);
+  });
+});
+

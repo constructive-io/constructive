@@ -1,20 +1,17 @@
-// A project's binding: which database a directory works on, kept in <dir>/.constructive/project.json. Only the tools
-// write it. It names no endpoint and holds no secret, so the file of a cloned project can't send a token anywhere.
+// A project's identity and local state, kept in <dir>/.constructive/project.json. The database link lives in the
+// shared projects store. This file names no endpoint and holds no secret, so a cloned project can't send a token anywhere.
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Result } from './failure';
 
-/** The binding's file, relative to the project directory. */
+/** The project file, relative to the project directory. */
 export const PROJECT_FILE = path.join('.constructive', 'project.json');
 
-/** The binding is the person's own, for their account and backend, so git leaves it out (other .constructive files stay). */
+/** The project file is the person's own, so git leaves it out (other .constructive files stay). */
 const GITIGNORE = path.join('.constructive', '.gitignore');
-
-/** The bound database. A host that binds a work directory of its own may know only its id. */
-export type BoundDatabase = { id: string; name?: string; ownerId?: string };
 
 /**
  * The provision request provision_database stopped waiting on: the next call with the same name resumes it. Only a
@@ -29,13 +26,12 @@ export type PendingTicket = {
   attempts: number;
 };
 
-/** An earlier binding or request, kept readable when a new one replaced it. */
-export type ArchivedEntry = { archivedOn: string; backend?: string; database?: BoundDatabase; pending?: PendingTicket };
+/** An earlier provision request, kept readable when a new one replaced it. */
+export type ArchivedEntry = { archivedOn: string; pending?: PendingTicket };
 
 export type ProjectFile = {
-  /** The api endpoint of the backend the database is on. It is compared with the session's backend, never sent to. */
-  backend?: string;
-  database?: BoundDatabase;
+  /** The project identity the shared projects store keys its link by. */
+  id?: string;
   /** The agent `setup agent` set this project up for. A command still acts as the person unless it says which agent. */
   agent?: string;
   pending?: PendingTicket;
@@ -71,16 +67,7 @@ function invalidKeys(file: Record<string, unknown>): string[] {
   const check = (key: string, ok: boolean) => {
     if (!ok) invalid.push(key);
   };
-  if (file.backend !== undefined) check('backend', isEndpoint(file.backend));
-  if (file.database !== undefined) {
-    const database = file.database;
-    check('database', isObject(database));
-    if (isObject(database)) {
-      check('database.id', isUuid(database.id));
-      if (database.name !== undefined) check('database.name', isDatabaseName(database.name));
-      if (database.ownerId !== undefined) check('database.ownerId', isUuid(database.ownerId));
-    }
-  }
+  if (file.id !== undefined) check('id', isUuid(file.id));
   if (file.agent !== undefined) check('agent', typeof file.agent === 'string');
   if (file.pending !== undefined) {
     const pending = file.pending;
@@ -99,8 +86,8 @@ function invalidKeys(file: Record<string, unknown>): string[] {
 }
 
 /**
- * The binding of `cwd`: null when the directory has none, a failure when the file is not JSON or a value is not of its
- * form. A cloned project's file is not the person's text, so a value that fails its check is never used, sent or shown.
+ * The project file of `cwd`: null when the directory has none, a failure when the file is not JSON or a value is not of
+ * its form. A cloned project's file is not the person's text, so a value that fails its check is never used, sent or shown.
  */
 export async function readProjectFile(cwd: string): Promise<Result<ProjectFile | null>> {
   let text: string;
@@ -121,7 +108,7 @@ export async function readProjectFile(cwd: string): Promise<Result<ProjectFile |
       kind: 'failed',
       failure: {
         code: 'missing-credentials',
-        message: `${PROJECT_FILE} is not a JSON object, so this directory's binding can't be read.`,
+        message: `${PROJECT_FILE} is not a JSON object, so this directory's project file can't be read.`,
         hint: 'Remove the file and bind the directory again (the person approves it).',
       },
     };
@@ -141,8 +128,8 @@ export async function readProjectFile(cwd: string): Promise<Result<ProjectFile |
 }
 
 /**
- * Change the binding of `cwd` from its current content, read right before the write, so a change another tool or the
- * person made while this call waited on the backend is kept. The write replaces the file in one step. The first write
+ * Change the project file of `cwd` from its current content, read right before the write, so a change another tool or
+ * the person made while this call waited on the backend is kept. The write replaces the file in one step. The first write
  * also tells git to leave the file out. A file that can't be read is left as it is, and the edit throws, as it does
  * when .constructive links outside the project.
  */
@@ -189,12 +176,11 @@ export const recordAbandoned = (file: ProjectFile, ticketIds: readonly string[])
   abandoned: [...new Set([...(file.abandoned ?? []), ...ticketIds])].slice(-MAX_ABANDONED),
 });
 
-/**
- * Bind the directory to `database` on `backend`, with no recorded request. A binding it replaces is kept readable in
- * the archive.
- */
-export function bindProject(file: ProjectFile, binding: { database: BoundDatabase; backend: string; archivedOn: string }): ProjectFile {
-  const replaced = file.database && file.database.id !== binding.database.id;
-  const archived = replaced ? [...(file.archived ?? []), { archivedOn: binding.archivedOn, backend: file.backend, database: file.database }] : file.archived;
-  return { ...without(file, 'pending'), backend: binding.backend, database: binding.database, ...(archived ? { archived } : {}) };
+/** The project id a binding keeps, or a new one for a directory that has none. */
+export const projectIdForBinding = (file: ProjectFile): string => file.id ?? randomUUID();
+
+/** Bind the directory to the project id, with no recorded request. */
+export function bindProject(file: ProjectFile, binding: { projectId: string }): ProjectFile {
+  if (file.id && file.id !== binding.projectId) throw new Error(`${PROJECT_FILE} changed to another project while the database was bound.`);
+  return { ...without(file, 'pending'), id: binding.projectId };
 }

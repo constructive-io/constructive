@@ -74,6 +74,12 @@ const ALLOWED: ReadonlyArray<{ what: string; surface: RegExp; text: RegExp; why:
     why: 'a module option the provisioning input takes: the schema the graph module asks its merkle store to use'
   },
   {
+    what: 'the canonical endpoint-grid names',
+    surface: /^agentic\/session\/(?:esm\/)?backend-store\.(?:js|d\.ts)$/,
+    text: /localnet|devnet|http:\/\/\*\.localhost\/graphql|https:\/\/\*\.launchql\.dev\/graphql/,
+    why: 'localnet and devnet are the public context names the CLI and Desktop share for their well-known backends'
+  },
+  {
     what: 'the refused-ticket pattern',
     surface: /\/provision-database\/provision\.js$/,
     text: /duplicate key value violates unique constraint/,

@@ -538,7 +538,7 @@ describe('--as', () => {
   });
 
   it('sends the agent token, not the person\'s, from a tool command', async () => {
-    writeBinding(project, { database: { id: DEMO.id, name: 'demo' } });
+    writeBinding(project, { database: { id: DEMO.id, name: 'demo' } }, undefined, stash);
     auth.databases = [DEMO];
     await run(['schema', 'show', '--as', 'helper']);
     const sent = auth.calls.filter((call) => call.op === 'other');
@@ -631,7 +631,7 @@ describe('--as', () => {
     });
 
     it('calls a read tool of mcp --as once more with the new token', async () => {
-      writeBinding(project, { database: { id: DEMO.id, name: 'demo' } });
+      writeBinding(project, { database: { id: DEMO.id, name: 'demo' } }, undefined, stash);
       auth.databases = [DEMO];
       refuseUntil('databases', 2);
       const { ctx, session } = await commandContext(['--as', 'helper'], { env, cwd: project });
@@ -656,7 +656,7 @@ describe('--as', () => {
 
     it('puts a write tool of mcp --as through the gate once more with the new token, and never says to renew the key', async () => {
       expect((await run(['agent', 'grant', 'helper', '--schema-changes', '--yes'])).code).toBe(0);
-      writeBinding(project, { database: { id: DEMO.id, name: 'demo' } });
+      writeBinding(project, { database: { id: DEMO.id, name: 'demo' } }, undefined, stash);
       auth.databases = [DEMO];
       refuseUntil('databases', 2);
       const { ctx, session } = await commandContext(['--as', 'helper'], { env, cwd: project });
@@ -1085,12 +1085,13 @@ describe('setup agent', () => {
 
   it('adds the agent, records it in the binding, creates each host file that is missing, installs no skill, and writes no secret to the project', async () => {
     useClaudeCode();
-    writeBinding(project, { database: { id: DEMO.id } });
+    writeBinding(project, { database: { id: DEMO.id } }, undefined, stash);
     const { code, json } = await withPassword(['setup', 'agent', 'helper']);
     expect(code).toBe(0);
     expect(fs.existsSync(agentFile('helper'))).toBe(true);
     expect(JSON.parse(read('.mcp.json'))).toEqual({ mcpServers: { constructive: entry('helper') } });
-    expect(readBinding(project)).toEqual({ database: { id: DEMO.id }, agent: 'helper' });
+    expect(readBinding(project)).toMatchObject({ id: expect.any(String), agent: 'helper' });
+    expect(readBinding(project)).not.toHaveProperty('database');
     expect(projectFiles()).toEqual(['.claude/settings.json', '.claude/settings.local.json', '.constructive/project.json', '.mcp.json']);
     for (const file of projectFiles()) expect(read(file)).not.toMatch(SECRET);
     expect(json.data).toMatchObject({ agent: { name: 'helper', schemaChanges: false }, binding: { file: '.constructive/project.json', key: 'agent', name: 'helper' }, hosts: [{ host: 'claude', action: 'create' }] });
@@ -1162,7 +1163,7 @@ describe('setup agent', () => {
     ['shell words', 'x;touch PWNED', 'PWNED']
   ])('never shows an agent entry in the binding that is %s: status says the entry is not valid, and setup agent stops on it', async (_what, value, shown) => {
     useClaudeCode();
-    writeBinding(project, { agent: value });
+    writeBinding(project, { agent: value }, undefined, stash);
     const status = await run(['status']);
     expect(status.code).toBe(0);
     expect(status.json.data.projectAgent).toEqual({ invalid: true });

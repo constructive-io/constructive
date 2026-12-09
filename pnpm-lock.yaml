@@ -224,6 +224,9 @@ importers:
       '@constructive-io/errors':
         specifier: workspace:^
         version: link:../../packages/errors/dist
+      '@constructive-io/graphql-codegen':
+        specifier: workspace:^
+        version: link:../../graphql/codegen/dist
       '@constructive-io/graphql-query':
         specifier: workspace:^
         version: link:../../graphql/query/dist
@@ -270,8 +273,8 @@ importers:
         specifier: workspace:^
         version: link:../permissions/dist
       appstash:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.11.0
+        version: 0.11.0
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -462,8 +465,8 @@ importers:
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist
       appstash:
-        specifier: ^0.9.0
-        version: 0.9.0
+        specifier: ^0.11.0
+        version: 0.11.0
     publishDirectory: dist
 
   examples/codegen-integration:
@@ -2474,8 +2477,8 @@ importers:
         specifier: workspace:^
         version: link:../../agentic/agentic-server/dist
       appstash:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.11.0
+        version: 0.11.0
       gql-ast:
         specifier: workspace:^
         version: link:../gql-ast/dist
@@ -3290,8 +3293,8 @@ importers:
         specifier: ^18.2.6
         version: 18.2.6
       appstash:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.11.0
+        version: 0.11.0
       cross-spawn:
         specifier: ^7.0.6
         version: 7.0.6
@@ -4111,8 +4114,8 @@ importers:
         specifier: workspace:^
         version: link:../../graphql/types/dist
       appstash:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.11.0
+        version: 0.11.0
       gql-ast:
         specifier: workspace:^
         version: link:../../graphql/gql-ast/dist
@@ -7299,6 +7302,9 @@ packages:
   anymatch@3.1.3:
     resolution: {integrity: sha512-KMReFUr0B4t+D+OBkjR3KYqvocp2XaSzO55UcB6mgQMd3KbcE+mWTyvVV7D/zsdEbNnV6acZUutkiHQXvTr1Rw==}
     engines: {node: '>= 8'}
+
+  appstash@0.11.0:
+    resolution: {integrity: sha512-q5gPP/TL8LPJvZ3zanErFHZL8Miv1ibROpyWvSnQBqoA/2NFaM7XAnGaEyOauQqa4GEQlZCSlRCFaRf4LOureQ==}
 
   appstash@0.8.0:
     resolution: {integrity: sha512-BGt/TxAwPO6c30df8FnGwy0w3UvH4MBYQza+nDTxbektw6eBFzyCGt7qzBWRiml2YNNW8ebzoKpK2XfXNQkyrw==}
@@ -15330,6 +15336,8 @@ snapshots:
     dependencies:
       normalize-path: 3.0.0
       picomatch: 2.3.1
+
+  appstash@0.11.0: {}
 
   appstash@0.8.0: {}
 

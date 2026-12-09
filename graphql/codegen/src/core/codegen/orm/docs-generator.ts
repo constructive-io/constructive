@@ -38,7 +38,7 @@ export function generateOrmReadme(
   lines.push("import { createClient } from './orm';");
   lines.push('');
   lines.push('const db = createClient({');
-  lines.push("  endpoint: 'https://api.example.com/graphql',");
+  lines.push("  endpoint: '<graphql-endpoint>',");
   lines.push("  headers: { Authorization: 'Bearer <token>' },");
   lines.push('});');
   lines.push('```');
@@ -222,7 +222,7 @@ export function generateOrmAgentsDocs(
   lines.push("import { createClient } from './orm';");
   lines.push('');
   lines.push('const db = createClient({');
-  lines.push("  endpoint: 'https://api.example.com/graphql',");
+  lines.push("  endpoint: '<graphql-endpoint>',");
   lines.push("  headers: { Authorization: 'Bearer <token>' },");
   lines.push('});');
   lines.push('```');

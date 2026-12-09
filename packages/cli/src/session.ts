@@ -6,7 +6,8 @@ import {
   type DatabaseProbe,
   type HttpGraphQLResponse,
   probeBoundDatabase,
-  PROJECT_FILE,
+  probeDatabaseSchemas,
+  projectBindingFromFile,
   type ProjectFile,
   type ProvisionStage,
   readProjectFile,
@@ -29,8 +30,10 @@ import {
   CONTEXT_NAME_RULE,
   ContextNameError,
   type CredentialCheck,
+  currentContextName,
   type Endpoint,
   type KeyRevocation,
+  listBackends,
   loadSignInChallenge,
   openStore,
   type PersonSession,
@@ -184,18 +187,6 @@ export function openCliStore(ctx: CommandContext): ConfigStore {
   }
 }
 
-/** The name `--context` gives, checked: a context name is the stem of a file in the store. */
-function namedContext(ctx: CommandContext): string | undefined {
-  const named = ctx.globals.context as string | undefined;
-  if (named === undefined) return undefined;
-  try {
-    return checkContextName(named);
-  } catch (error) {
-    if (!(error instanceof ContextNameError)) throw error;
-    throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--context' } });
-  }
-}
-
 /** The name `--as` gives, checked like a context name, or undefined for the person. */
 function namedAgent(ctx: CommandContext): string | undefined {
   const named = ctx.globals.as as string | undefined;
@@ -248,14 +239,22 @@ export async function openSession(ctx: CommandContext): Promise<Session> {
       details: { flag: '--as', agent }
     });
   }
-  return { store, context: named ?? store.getCurrentContext()?.name ?? null, namedContext: named, env, state, next: (words, why, options) => ctx.next(words, why, options), agent, interactive: ctx.interactive };
+  return { store, context: named ?? currentContextName(store) ?? null, namedContext: named, env, state, next: (words, why, options) => ctx.next(words, why, options), agent, interactive: ctx.interactive };
 }
 
 /** The context `--context` names, which must exist; undefined for the active one. */
-function knownContext(ctx: CommandContext, store: ConfigStore): string | undefined {
-  const named = namedContext(ctx);
-  if (named !== undefined && !store.loadContext(named)) {
-    const known = store.listContexts().map((context) => context.name);
+export function knownContext(ctx: CommandContext, store: ConfigStore): string | undefined {
+  const raw = ctx.globals.context as string | undefined;
+  if (raw === undefined) return undefined;
+  let named: string;
+  try {
+    named = checkContextName(raw);
+  } catch (error) {
+    if (!(error instanceof ContextNameError)) throw error;
+    throw new CliError<CliCode>({ code: 'invalid-input', message: error.message, exitCode: ExitCode.usage, details: { flag: '--context' } });
+  }
+  if (!store.loadContext(named)) {
+    const known = listBackends(store).map((context) => context.name);
     throw new CliError<CliCode>({
       code: 'unknown-context',
       message: `--context names "${named}", but there is no backend context with that name. Known contexts: ${known.join(', ') || '(none)'}.`,
@@ -418,6 +417,7 @@ export function configureTools(session: Session, stderr?: Writable): void {
       ...(session.agent ? { agent: session.agent } : {})
     }),
     prewarmApp: false,
+    endpointMissingHint: `Run \`${CLI_NAME} db use <database> --yes\` to bind this directory to the database again.`,
     reprovisionHint:
       `Run \`${CLI_NAME} db recreate <name>\` to bind this directory to a new database. ` +
       'The old database is kept; the new one starts with no tables and no records.'
@@ -799,10 +799,28 @@ async function boundValue(cwd: string, pick: (file: ProjectFile) => string | und
   return valid(value) ? { status: 'valid', value } : { status: 'invalid' };
 }
 
-const DATABASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The database id the project uses on the session's network, or why it has none. The file and store checks are the resolver's. */
+export type BoundDatabase =
+  | { status: 'absent' }
+  | { status: 'valid'; value: string; dataEndpoint?: string }
+  | { status: 'unbound'; problem: string }
+  | { status: 'invalid'; problem: string };
 
-/** The database id in the binding of `cwd`, checked as a database id, which is a UUID. */
-export const boundDatabaseId = (cwd: string): Promise<BoundValue> => boundValue(cwd, (file) => file.database?.id, (value) => DATABASE_ID.test(value));
+export async function boundDatabaseId(cwd: string, session: Session): Promise<BoundDatabase> {
+  const file = await readProjectFile(cwd);
+  if (file.kind === 'failed') return { status: 'invalid', problem: file.failure.message };
+  if (!file.value?.id) return { status: 'absent' };
+  const network = session.context;
+  if (!network) return { status: 'invalid', problem: 'No backend context is chosen, so the database link of this directory cannot be resolved.' };
+  const binding = projectBindingFromFile(file.value, network, session.store);
+  if (binding.kind === 'ok') {
+    const dataEndpoint = binding.value.api.endpoints.find((endpoint) => endpoint.name === 'app')?.url;
+    return { status: 'valid', value: binding.value.databaseId, ...(dataEndpoint ? { dataEndpoint } : {}) };
+  }
+  return binding.failure.code === 'not-bound'
+    ? { status: 'unbound', problem: binding.failure.message }
+    : { status: 'invalid', problem: binding.failure.message };
+}
 
 const isAgentName = (value: string): boolean => {
   try {
@@ -816,19 +834,37 @@ const isAgentName = (value: string): boolean => {
 /** The agent the binding of `cwd` names, checked as an agent name: a run still acts as the person unless it says --as. */
 export const boundAgent = (cwd: string): Promise<BoundValue> => boundValue(cwd, (file) => file.agent, isAgentName);
 
-/** `invalid`: the binding holds a value not of its form, so it names no database, and nothing of it is sent anywhere. */
-export type DatabaseState = { status: 'unbound' } | { status: 'invalid' } | DatabaseProbe;
+/** `invalid`: the binding cannot be read or holds a value not of its form, so it names no database, and nothing of it is sent anywhere. */
+export type DatabaseState =
+  | { status: 'unbound'; problem?: string }
+  | { status: 'invalid'; problem: string }
+  /** The platform still lists the database, but its schemas are gone: nothing can be built or read from it. */
+  | { status: 'phantom'; databaseId: string; name?: string; ownerId?: string }
+  | DatabaseProbe;
 
 /** The database `cwd` is bound to, probed on the backend. Call `bindTools` first. */
-export async function databaseState(cwd: string): Promise<DatabaseState> {
-  const bound = await boundDatabaseId(cwd);
+export async function databaseState(cwd: string, session: Session): Promise<DatabaseState> {
+  const bound = await boundDatabaseId(cwd, session);
   switch (bound.status) {
   case 'absent':
     return { status: 'unbound' };
+  case 'unbound':
+    return { status: 'unbound', problem: bound.problem };
   case 'invalid':
-    return { status: 'invalid' };
-  case 'valid':
-    return probeBoundDatabase(bound.value);
+    return { status: 'invalid', problem: bound.problem };
+  case 'valid': {
+    const probe = await probeBoundDatabase(bound.value);
+    if (probe.status !== 'found') return probe;
+    const schema = await probeDatabaseSchemas(bound.value, bound.dataEndpoint ? { dataEndpoint: bound.dataEndpoint } : {});
+    return schema.status === 'phantom'
+      ? {
+        status: 'phantom',
+        databaseId: probe.databaseId,
+        ...(probe.name ? { name: probe.name } : {}),
+        ...(probe.ownerId ? { ownerId: probe.ownerId } : {})
+      }
+      : probe;
+  }
   }
 }
 
@@ -923,7 +959,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'db-suspended': steps(DB_STATUS),
   'database-unavailable': steps(DB_STATUS),
   'app-missing': generateWithoutApp,
-  'schema-unresolved': steps(DB_STATUS),
+  'schema-unresolved': steps(DB_RECREATE, DB_STATUS),
   'binding-live': steps(DB_STATUS),
   'binding-changed': steps(DB_STATUS),
   'binding-not-saved': steps(DB_STATUS),
@@ -961,6 +997,8 @@ export function databaseNext(state: DatabaseState, session: Session): NextStep[]
     return [];
   case 'found':
     return [SCHEMA_SHOW(session.next)];
+  case 'phantom':
+    return [DB_RECREATE(session.next)];
   case 'missing':
     return [DB_RECREATE(session.next)];
   case 'suspended':
@@ -989,9 +1027,11 @@ export function databaseText(state: DatabaseState): string {
   case 'unbound':
     return 'not bound to this directory';
   case 'invalid':
-    return `${PROJECT_FILE} holds a value that is not of its form, so it is not shown. Remove the file, then bind again.`;
+    return state.problem;
   case 'found':
     return `${databaseLabel(state.name, state.databaseId)}, live`;
+  case 'phantom':
+    return `${databaseLabel(state.name, state.databaseId)}, a phantom: its row exists but its schemas are gone, so nothing can be built or read from it`;
   case 'suspended':
     return `${databaseLabel(state.name, state.databaseId)}, suspended since ${dayOf(state.suspendedAt)}${state.suspendedReason ? ` (${state.suspendedReason})` : ''}. Its data is kept.`;
   case 'missing':

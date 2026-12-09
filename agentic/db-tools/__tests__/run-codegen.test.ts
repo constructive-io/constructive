@@ -19,27 +19,20 @@ import { postGraphQL } from '../src/graphql-http';
 import { configureHost } from '../src/host';
 import { toolPreconditions } from '../src/tools';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
+import { DATABASE_ID, testEndpointHost, writeEndpointsFile } from './fake-backend';
 
 const mockPost = postGraphQL as jest.MockedFunction<typeof postGraphQL>;
 const mockResolve = resolveProjectContext as jest.MockedFunction<typeof resolveProjectContext>;
 
 type Call = { cmd: string; args: string[]; cwd: string; env?: Record<string, string> };
 
-const CODEGEN_ENV = {
-  NEXT_PUBLIC_DB_NAME: 'myapp',
-  CODEGEN_ADMIN_ENDPOINT: 'http://admin-myapp.localhost:3000/graphql',
-  CODEGEN_ADMIN_HOST: 'admin-myapp.localhost:3000',
-  CODEGEN_AUTH_ENDPOINT: 'http://auth-myapp.localhost:3000/graphql',
-  CODEGEN_AUTH_HOST: 'auth-myapp.localhost:3000',
-  CODEGEN_APP_ENDPOINT: 'http://api-myapp.localhost:3000/graphql',
-  CODEGEN_APP_HOST: 'api-myapp.localhost:3000',
-};
+const CODEGEN_ENV = { CONSTRUCTIVE_NETWORK: 'localnet' };
 
-const ENV_LOCAL =
-  'NEXT_PUBLIC_DB_NAME=myapp\n' +
-  'NEXT_PUBLIC_ADMIN_ENDPOINT=http://admin-myapp.localhost:3000/graphql\n' +
-  'NEXT_PUBLIC_AUTH_ENDPOINT=http://auth-myapp.localhost:3000/graphql\n' +
-  'NEXT_PUBLIC_APP_ENDPOINT=http://api-myapp.localhost:3000/graphql\n';
+// The app entry provision_database stores at bind time; run_codegen only reads it. The tests store it themselves,
+// since a run without it fails before anything else.
+function writeEndpoints(databaseName = 'myapp', databaseId = DATABASE_ID) {
+  writeEndpointsFile(cwd, 'http://api-myapp.localhost:3000/graphql', databaseName, databaseId);
+}
 
 const STUB = '// stub until codegen runs\nexport {};\n';
 
@@ -55,13 +48,14 @@ const read = (file: string) => readFileSync(file, 'utf8');
 
 // A composed packages/app: pinned codegen, its own lockfile, the marker, and
 // SDK stubs for its two targets (no admin target).
-function composedApp(opts: { nodeModules?: boolean; ownWorkspace?: boolean } = {}) {
+function composedApp(opts: { nodeModules?: boolean; ownWorkspace?: boolean; stored?: boolean } = {}) {
   write(
     path.join(appDir, 'package.json'),
     `${JSON.stringify({ name: 'app', devDependencies: { '@constructive-io/graphql-codegen': '4.50.0' } }, null, 2)}\n`,
   );
   write(path.join(appDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
   write(path.join(appDir, '.constructive', 'compose.json'), '{"templateSha":"abc"}\n');
+  if (opts.stored !== false) writeEndpoints();
   write(path.join(appDir, 'src', 'graphql', 'sdk', 'app', 'index.ts'), STUB);
   write(path.join(appDir, 'src', 'graphql', 'sdk', 'auth', 'index.ts'), STUB);
   if (opts.ownWorkspace) {
@@ -111,13 +105,21 @@ function untouchedFiles() {
 beforeEach(() => {
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-tools-codegen-'));
   appDir = path.join(cwd, 'packages', 'app');
+  mockPost.mockReset();
+  mockPost.mockResolvedValue({ httpStatus: 200, data: { __typename: 'Query' }, errors: [] });
   configureHost({
     account: () => null,
     backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql' }),
+    ...testEndpointHost(),
   });
-  // An injected context pins another API endpoint than the one the session trusts: codegen never reads that pin.
   mockResolve.mockResolvedValue({
-    context: { databaseName: 'myapp', controlApiEndpoint: 'http://api.localhost:3000/graphql', apiEndpoint: 'http://api.pinned.example/graphql' } as ProjectContext,
+    context: {
+      databaseId: DATABASE_ID,
+      databaseName: 'myapp',
+      network: 'localnet',
+      controlApiEndpoint: 'http://api.localhost:3000/graphql',
+      dataEndpoint: 'http://api-myapp.localhost:3000/graphql',
+    } as ProjectContext,
     reason: '',
   });
 });
@@ -147,7 +149,8 @@ describe('run_codegen on a composed app', () => {
     ]);
     expect(untouchedFiles()).toEqual(before);
     expect(existsSync(path.join(cwd, 'pnpm-workspace.yaml'))).toBe(false);
-    expect(read(path.join(appDir, '.env.local'))).toBe(ENV_LOCAL);
+    expect(existsSync(path.join(appDir, '.env.local'))).toBe(false);
+    expect(existsSync(path.join(appDir, '.constructive', 'endpoints'))).toBe(false);
     expect(result.details).toMatchObject({
       success: true,
       appKind: 'composed',
@@ -362,6 +365,7 @@ describe('run_codegen on a constructive-app template', () => {
       JSON.stringify({ devDependencies: { '@constructive-io/graphql-codegen': '^4.9.0' } }),
     );
     write(path.join(appDir, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeEndpoints();
     const { exec, calls } = fakeExec((call) => {
       if (isCodegen(call)) writeGeneratedSdk();
       return { ok: true, out: '' };
@@ -393,6 +397,7 @@ describe('run_codegen for a host that prepares no app (prewarmApp: false)', () =
       account: () => null,
       backendConfig: () => ({ apiEndpoint: 'http://api.localhost:3000/graphql' }),
       prewarmApp: false,
+      ...testEndpointHost(),
     });
   });
 
@@ -410,9 +415,10 @@ describe('run_codegen for a host that prepares no app (prewarmApp: false)', () =
     expect(planned).toMatchObject({ kind: 'failed', failure: { code: 'app-missing', context: { appEndpoint: APP_ENDPOINT } } });
   });
 
-  it('runs the template app\'s own codegen only: no workspace rewrite, no pin, no .env.local and no install', async () => {
+  it('runs the template app\'s own codegen only: no workspace rewrite, no pin and no install', async () => {
     const packageJson = JSON.stringify({ devDependencies: { '@constructive-io/graphql-codegen': '^4.9.0' } });
     write(path.join(appDir, 'package.json'), packageJson);
+    writeEndpoints();
     const { exec, calls } = fakeExec((call) => {
       if (isCodegen(call)) writeGeneratedSdk();
       return { ok: true, out: '' };
@@ -445,6 +451,7 @@ describe('run_codegen for a host that prepares no app (prewarmApp: false)', () =
 
 describe('the plan of run_codegen for a host that prepares the app', () => {
   it('names the app steps it runs', async () => {
+    writeEndpoints();
     const planned = await toolPreconditions.get('run_codegen')({}, cwd);
 
     expect(planned.kind === 'ok' && planned.value.notes).toEqual([expect.stringContaining("runs the project's own code generator"), expect.stringContaining('creates packages/app from the app template')]);

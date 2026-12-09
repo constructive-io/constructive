@@ -57,6 +57,7 @@ describe('constructiveDbTools', () => {
       'provision_database',
       'replace_database',
       'describe_schema',
+      'get_endpoints',
       'list_templates',
       'provision_blueprint',
       'add_relation',

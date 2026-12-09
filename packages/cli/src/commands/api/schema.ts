@@ -230,7 +230,7 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Match[]; total: numb
       : matches.length
         ? [ctx.nextFor('api describe', { name: matches[0].name, plane: input.plane }, 'See its fields or arguments')]
         : [];
-    const appSearch = input.plane === undefined && (await boundDatabaseId(ctx.cwd)).status === 'valid'
+    const appSearch = input.plane === undefined && (await boundDatabaseId(ctx.cwd, await openSession(ctx))).status === 'valid'
       ? [ctx.nextFor('api search', { term: input.term, plane: 'app' }, 'Search the API of the database bound to this directory, where its tables are')]
       : [];
     const text = matches.length ? matches.map(matchLine).join('\n') : `No type or field name holds "${input.term}".`;

@@ -1,23 +1,23 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-
 import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import { api, auth, modules } from '@constructive-io/sdk';
-import { parseDotenv } from '12factor-env/dotenv';
 
-import { probeDatabase, type UnreachableCause } from './db-probe';
+import { phantomFailure, probeDatabase, probeDatabaseDataPlane, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure, signedOutFailure } from './failure';
 import { statusAdapter } from './graphql-http';
 import {
   DEFAULT_DATA_TOKEN_SKEW_MS,
   getHost,
+  type HostBackendConfig,
   type PreviewToken,
   readAccount,
   readBackendConfig,
   replaceCall,
   reprovisionAdvice,
 } from './host';
-import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE, readProjectFile } from './project-file';
+import { readProjectBinding } from './project-binding';
+import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE } from './project-file';
+import type { ProjectApi } from './project-store';
+import { endpointMissingHint } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -37,6 +37,8 @@ export type ProjectContext = {
   apiEndpoint: string;
   modulesEndpoint: string;
   databaseName: string;
+  /** The network context a folder binding resolved through; absent for an injected context. */
+  network?: string;
   accessToken?: string;
   // Per-DB data/CRUD endpoint (api-<db>.<domain>). Empty when DATABASE_NAME is
   // absent — record tools need it; schema tools use `api` and ignore it.
@@ -54,7 +56,8 @@ export type ProjectContextFailureCode =
   | 'db-suspended'
   | 'account-mismatch'
   | 'backend-unreachable'
-  | 'schema-unresolved';
+  | 'schema-unresolved'
+  | 'failed';
 
 export type ResolveResult = {
   context: ProjectContext | null;
@@ -84,10 +87,12 @@ function unresolved(code: ProjectContextFailureCode, why: Why, cause?: Unreachab
 export const CONTEXT_ENV_KEYS = [
   'ACCESS_TOKEN',
   'DATABASE_ID',
-  'API_ENDPOINT',
-  'MODULES_ENDPOINT',
   'DATABASE_NAME',
   'OWNER_ID',
+  // The control api endpoint of the backend the injected key belongs to. It is
+  // a pin for the DATA plane alone: control-plane requests never leave the
+  // host's backend, and the account bearer never goes to a pin.
+  'API_ENDPOINT',
 ] as const;
 
 export type ContextEnvKey = (typeof CONTEXT_ENV_KEYS)[number];
@@ -118,25 +123,12 @@ export function fromEnvironment(
   return environment;
 }
 
-export function readEnv(content: string): Record<string, string> {
-  return parseDotenv(content);
-}
-
-export async function fromEnvFile(cwd: string): Promise<ContextSource | null> {
-  try {
-    return readEnv(await readFile(path.join(cwd, '.env'), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 /** The value checks of an injected context: a value that is not of its form is never used, sent or shown. */
 const CONTEXT_FORMS: Partial<Record<ContextEnvKey, (value: string) => boolean>> = {
   DATABASE_ID: isUuid,
   OWNER_ID: isUuid,
   DATABASE_NAME: isDatabaseName,
   API_ENDPOINT: isEndpoint,
-  MODULES_ENDPOINT: isEndpoint,
 };
 
 const invalidContextKeys = (env: Record<ContextEnvKey, string | undefined>): string[] =>
@@ -166,14 +158,39 @@ export async function resolveProjectContext(
   options: ResolveOptions = {},
 ): Promise<ResolveResult> {
   let env: Record<ContextEnvKey, string | undefined>;
-  // The backend the binding was made on: compared with the host's, never sent to.
-  let boundBackend: string | undefined;
+  let endpointNetwork: string | null | undefined;
+  let boundApi: ProjectApi | undefined;
+  // A directory with no binding is reported only to someone signed in, as main does: the sign-in is checked first.
+  let deferredBindingFailure: Why | undefined;
+  const host = getHost();
   if (typeof input === 'string') {
-    const file = await readProjectFile(input);
-    if (file.kind === 'failed') return unresolved('missing-credentials', file.failure);
-    const database = file.value?.database;
-    env = { ACCESS_TOKEN: undefined, DATABASE_ID: database?.id, API_ENDPOINT: undefined, MODULES_ENDPOINT: undefined, DATABASE_NAME: database?.name, OWNER_ID: database?.ownerId };
-    boundBackend = file.value?.backend;
+    let store;
+    try {
+      store = host.projectStore?.();
+    } catch (err) {
+      return unresolved('failed', { message: `Could not read the shared project store: ${err instanceof Error ? err.message : String(err)}` });
+    }
+    endpointNetwork = host.endpointNetwork?.();
+    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: undefined, DATABASE_NAME: undefined, OWNER_ID: undefined };
+    if (!store || !endpointNetwork) {
+      deferredBindingFailure = {
+        message: 'No network context and shared project store are available, so the database link of this directory cannot be resolved.',
+        hint: 'Choose a backend context, then retry.',
+        calls: [NEW_DATABASE],
+      };
+    } else {
+      const binding = await readProjectBinding(input, endpointNetwork, store);
+      if (binding.kind === 'failed') {
+        if (binding.failure.code === 'not-bound') {
+          deferredBindingFailure = { ...binding.failure, calls: [NEW_DATABASE] };
+        } else {
+          return unresolved(binding.failure.code === 'missing-credentials' ? 'missing-credentials' : 'failed', { ...binding.failure, calls: [NEW_DATABASE] });
+        }
+      } else {
+        boundApi = binding.value.api;
+        env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
+      }
+    }
   } else {
     env = Object.fromEntries(CONTEXT_ENV_KEYS.map((key) => [key, readContextValue(input, key)])) as Record<ContextEnvKey, string | undefined>;
     const invalid = invalidContextKeys(env);
@@ -190,7 +207,6 @@ export async function resolveProjectContext(
   // An injected pin wins for the DATA plane (the access key belongs to whatever
   // backend the host injected it for); otherwise the host's backend config,
   // the only endpoint source of a project folder.
-  const host = getHost();
   const backendRead = readBackendConfig(host);
   if (backendRead.kind === 'failed') return unresolved('no-backend', backendRead.failure);
   const backend = backendRead.value;
@@ -209,9 +225,10 @@ export async function resolveProjectContext(
   const accountBearer = account?.apiKey ?? account?.accessToken;
   if (!accountBearer) {
     const signedOut = signedOutFailure(host.signInHint);
-    const appUser = databaseId ? await host.previewToken?.({ databaseId, databaseName: env.DATABASE_NAME ?? '' })?.catch((): null => null) : null;
+    const signedOutDatabaseName = env.DATABASE_NAME || boundApi?.name || '';
+    const appUser = databaseId ? await host.previewToken?.({ databaseId, databaseName: signedOutDatabaseName })?.catch((): null => null) : null;
     if (!appUser) return unresolved('missing-credentials', signedOut);
-    const app = env.DATABASE_NAME ? `the app ${env.DATABASE_NAME}` : 'the app of this database';
+    const app = signedOutDatabaseName ? `the app ${signedOutDatabaseName}` : 'the app of this database';
     return unresolved('missing-credentials', {
       ...signedOut,
       message: `No one is signed in to a Constructive account. A user is signed in to ${app}, but that sign-in cannot find the app's database: only the account sign-in can.`,
@@ -219,7 +236,7 @@ export async function resolveProjectContext(
   }
   // Binding a directory needs a sign-in, so a directory with no binding is reported only to someone signed in.
   if (!databaseId) {
-    return unresolved('not-bound', {
+    return unresolved('not-bound', deferredBindingFailure ?? {
       message: `This directory is not bound to a database yet (no binding in ${PROJECT_FILE}).`,
       hint: 'Create or bind a database for this directory (the person approves it), then retry.',
       calls: [NEW_DATABASE],
@@ -228,15 +245,6 @@ export async function resolveProjectContext(
   if (!controlApiEndpoint || !controlModulesEndpoint) {
     return unresolved('no-backend', noBackendFailure(host.signInHint));
   }
-  if (boundBackend && boundBackend !== controlApiEndpoint) {
-    return unresolved('db-missing', {
-      message: `This directory is bound to ${env.DATABASE_NAME ?? `database ${databaseId}`} on ${boundBackend}, and the session uses ${controlApiEndpoint}.`,
-      hint: 'Switch the session to that backend, or bind this directory to a database on this one (the person approves it).',
-      calls: [NEW_DATABASE],
-    });
-  }
-  const apiEndpoint = env.API_ENDPOINT || controlApiEndpoint;
-  const modulesEndpoint = env.MODULES_ENDPOINT || controlModulesEndpoint;
   const controlHeaders = { Authorization: `Bearer ${accountBearer}` };
 
   const apiClient = api.createClient({ adapter: statusAdapter(controlApiEndpoint, controlHeaders) });
@@ -296,11 +304,35 @@ export async function resolveProjectContext(
 
   const databaseName = env.DATABASE_NAME || probe.name || '';
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
-  const dataEndpoint = databaseName
-    ? deriveSubdomainEndpoint(apiEndpoint, `api-${databaseName}`)
-    : '';
+  let dataEndpoint = '';
+  if (boundApi) {
+    // The endpoints come straight out of the project entry: the apis entry of the selected network is the binding,
+    // and its cached endpoints are all a build or a data-plane call reads.
+    const target = boundApi.endpoints.find((endpoint) => endpoint.name === 'app')?.url ?? '';
+    if (target && !backendEndpointTarget(target, backend)) {
+      return unresolved('failed', {
+        message: `The project entry for database ${databaseId} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
+        hint: host.endpointMissingHint ?? endpointMissingHint,
+      });
+    }
+    if (!target && options.plane === 'data') {
+      return unresolved('not-bound', {
+        message: `The project entry for database ${databaseId} on the "${endpointNetwork}" network has no cached app endpoint.`,
+        hint: host.endpointMissingHint ?? endpointMissingHint,
+      });
+    }
+    dataEndpoint = target;
+  } else if (databaseName) {
+    // An injected context has no project folder and no app entry. Its data
+    // plane is the documented local derivation — the per-database vhost of the
+    // control api endpoint (api.example.com becomes api-<db>.example.com) — of
+    // the endpoint pin when the source carries one, since the injected key
+    // belongs to that backend, and of the host's backend otherwise. No request
+    // is made for it.
+    dataEndpoint = deriveSubdomainEndpoint(env.API_ENDPOINT ?? controlApiEndpoint, `api-${databaseName}`);
+  }
 
-  const schema = await resolveSchemaId(apiClient, databaseId);
+  const schema = await resolveSchemaId(apiClient, databaseId, dataEndpoint || undefined);
   if ('failure' in schema) return unresolved('schema-unresolved', schema.failure);
   const schemaId = schema.id;
 
@@ -315,9 +347,10 @@ export async function resolveProjectContext(
       ...(account.email ? { accountEmail: account.email } : {}),
       ...(account.agent ? { accountAgent: account.agent } : {}),
       controlApiEndpoint,
-      apiEndpoint,
-      modulesEndpoint,
+      apiEndpoint: controlApiEndpoint,
+      modulesEndpoint: controlModulesEndpoint,
       databaseName,
+      ...(typeof input === 'string' && endpointNetwork ? { network: endpointNetwork } : {}),
       ...(accessToken ? { accessToken } : {}),
       dataEndpoint,
       hash: probe.hash,
@@ -413,6 +446,56 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
   return { token: preview.accessToken, userId: preview.userId, email: preview.email };
 }
 
+const isIpHost = (hostname: string): boolean => /^\d+(\.\d+){3}$/.test(hostname) || hostname.includes(':');
+
+/**
+ * Whether `host` is a first-label sibling of `baseHost` — what deriveSubdomainEndpoint can produce:
+ * one non-empty label in place of the base's first, the rest of the host unchanged. IP and apex
+ * (single-label) bases never expand: no label swap of them is a host of the same backend.
+ */
+function isSiblingHost(host: string, baseHost: string): boolean {
+  if (isIpHost(baseHost)) return false;
+  const labels = baseHost.split('.');
+  if (labels.length < 2) return false;
+  const suffix = labels.slice(1).join('.');
+  if (!host.endsWith(`.${suffix}`)) return false;
+  const first = host.slice(0, host.length - suffix.length - 1);
+  return first.length > 0 && !first.includes('.');
+}
+
+/**
+ * Whether a stored endpoint URL may ever receive a token, given the host's backend config:
+ * plain http/https, no userinfo, no trailing-dot host, no query or fragment (a derivation strips them),
+ * and either a configured backend endpoint exactly or a sibling host of one with the same scheme, port
+ * and path — the shape of `graphqlTarget` in desktop. Anything else is foreign: a rewritten or tampered
+ * app context must never send a bearer where the host did not put it.
+ */
+export function backendEndpointTarget(candidate: string, backend: HostBackendConfig | null | undefined): boolean {
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (url.username || url.password) return false;
+  if (url.hostname.endsWith('.')) return false;
+  if (url.search || url.hash) return false;
+  const configured = [backend?.apiEndpoint, backend?.authEndpoint, backend?.modulesEndpoint, backend?.agentEndpoint, backend?.computeEndpoint].filter((endpoint): endpoint is string => Boolean(endpoint));
+  for (const endpoint of configured) {
+    let base: URL;
+    try {
+      base = new URL(endpoint);
+    } catch {
+      continue;
+    }
+    const same = url.protocol === base.protocol && url.port === base.port && url.pathname === base.pathname;
+    if (same && url.hostname === base.hostname) return true;
+    if (same && isSiblingHost(url.hostname, base.hostname)) return true;
+  }
+  return false;
+}
+
 // Per-DB endpoints are deterministic on the provisioning subdomain (= DATABASE_NAME):
 // each plane swaps the first host label of its control-plane endpoint
 // (e.g. api.example.com -> api-myapp.example.com, auth.example.com -> auth-myapp.example.com).
@@ -422,6 +505,11 @@ export function deriveSubdomainEndpoint(baseEndpoint: string, firstLabel: string
     const labels = url.hostname.split('.');
     labels[0] = firstLabel;
     url.hostname = labels.join('.');
+    // A derived endpoint never carries credentials or one-off state of the URL it came from.
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
     return url.toString();
   } catch {
     return '';
@@ -476,6 +564,7 @@ export async function resolveOrgName(ownerId: string): Promise<string | undefine
 async function resolveSchemaId(
   apiClient: ApiClient,
   databaseId: string,
+  dataEndpoint?: string,
 ): Promise<{ id: string } | { failure: ToolFailure }> {
   // The answer's code decides (a sign-in that ended is signed-out); an answer no code explains is this step's.
   const action = `Could not query the app_public schema for database ${databaseId}`;
@@ -497,13 +586,12 @@ async function resolveSchemaId(
   if (!result.ok) return queryFailed(failureFromErrors(result.errors ?? [], action));
 
   const appPublic = (result.data.schemas?.nodes ?? []).find((s) => s?.name === 'app_public');
-  if (!appPublic?.id) {
-    return {
-      failure: {
-        code: 'schema-unresolved',
-        message: `Database ${databaseId} has no app_public schema. The database may not be fully provisioned yet.`,
-      },
-    };
+  if (!appPublic?.id) return { failure: phantomFailure(databaseId) };
+  // The platform's schema rows are metadata: a physical drop leaves them behind. Ask the app endpoint when the
+  // binding carries one, so a database whose schemas are gone is named a phantom instead of resolved as live.
+  if (dataEndpoint) {
+    const physical = await probeDatabaseDataPlane(dataEndpoint);
+    if (physical.status === 'phantom') return { failure: phantomFailure(databaseId) };
   }
   return { id: appPublic.id };
 }

@@ -7,7 +7,7 @@ import { expandBlueprintDefaults } from '../src/blueprint/blueprint-defaults';
 import { blueprintProblems } from '../src/blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault, toFieldType } from '../src/blueprint/field-type';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 
 describe('field-type conversions', () => {
   it('round-trips array types', () => {
@@ -149,6 +149,7 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
     writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb', ownerId: 'b0000000-0000-4000-8000-00000000000e' } });
     backend = await startFakeBackend(answer);
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });

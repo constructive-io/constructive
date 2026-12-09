@@ -6,7 +6,7 @@ import { configureHost, type ToolsHost } from '../src/host';
 import { recordAsFields } from '../src/records/rows';
 import { addRecordsTool } from '../src/tools/add-records';
 import { updateRecordsTool } from '../src/tools/update-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 import { suggests } from './follow-up';
 
 const DEAL = '019a1d47-0000-7000-8000-000000000001';
@@ -83,6 +83,7 @@ let cwd: string;
 let backend: FakeBackend;
 
 const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
+  ...testEndpointHost(),
   account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
   backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
   previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),
@@ -95,6 +96,7 @@ beforeEach(async () => {
   backend = await startFakeBackend(({ host: to, query, variables }) =>
     projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : { data: {} }),
   );
+  writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost(host());
 });
 afterEach(async () => {

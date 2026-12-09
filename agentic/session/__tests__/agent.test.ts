@@ -82,6 +82,7 @@ const signedIn = async (name: string) => {
 };
 
 describe('the mint-only agent credential', () => {
+
   it('stores no refresh token for an agent, and never asks the backend for one', async () => {
     await create('helper');
     expect(await agentSession({ store, name: 'helper', env: {} })).toMatchObject({ kind: 'signed-in' });

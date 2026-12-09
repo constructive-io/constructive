@@ -355,7 +355,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
       });
     }
     // A directory with a binding keeps it: a script that runs the first step must not make a second database.
-    const unbound = (await boundDatabaseId(ctx.cwd)).status === 'absent';
+    const unbound = (await boundDatabaseId(ctx.cwd, await openSession(ctx))).status === 'absent';
     return {
       data,
       text: loginText(data),
@@ -627,7 +627,7 @@ const status: ReadCommand<InputSchema, StatusData> = {
       account: account ? { userId: account.userId, ...(account.email ? { email: account.email } : {}) } : null,
       credential: account?.credential ?? null,
       check,
-      database: await databaseState(ctx.cwd),
+      database: await databaseState(ctx.cwd, session),
       server: await version,
       ...(agentOf(session) ? { agent: agentOf(session) } : {}),
       ...(projectAgent ? { projectAgent } : {}),

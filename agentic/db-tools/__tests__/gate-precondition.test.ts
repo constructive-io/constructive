@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -45,8 +45,11 @@ describe('a gated call never runs unasked', () => {
     // create_api_key acts on the data plane, where another account's live
     // database serves as it does in the Preview, so its check passes: the gate asks.
     backend = await startFakeBackend(({ query }) => projectAnswer(query, 'OTHER-ACCOUNT') ?? emptyAnswer(query));
+    bind();
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     const delivered: string[] = [];
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
       previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1' }),
@@ -54,7 +57,6 @@ describe('a gated call never runs unasked', () => {
         delivered.push(delivery.envVar);
       },
     });
-    bind();
 
     const tool = constructiveDbTools.find((candidate) => candidate.name === 'create_api_key');
     const input = { key_name: 'deploy bot' };
@@ -76,6 +78,7 @@ describe('a gated call never runs unasked', () => {
     ['no one is signed in', null, true, 'signed-out'],
   ])('blocks run_codegen before any child process when %s', async (_case, account, bound, code) => {
     configureHost({
+      ...testEndpointHost(),
       account: () => account,
       backendConfig: () => ({ apiEndpoint: 'http://127.0.0.1:9/graphql', modulesEndpoint: 'http://127.0.0.1:9/graphql' }),
     });
@@ -120,12 +123,14 @@ describe('the plan names what the call acts on', () => {
 
   beforeEach(async () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
+    bind();
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
       previewToken: async () => ({ accessToken: 'app-user-token', userId: 'U1', email: 'sam@app.test' }),
     });
-    bind();
   });
 
   it.each<[string, Record<string, unknown>, () => PlanTarget]>([
@@ -155,14 +160,13 @@ describe('the plan names what the call acts on', () => {
     ['delete_field', { table_name: 'posts', field_name: 'body' }, true],
   ] as const)('%s %j changes only what the person approved (replaced while the plan was open: %s)', async (name, input, replaced) => {
     let tableId = 'original';
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/mutation/.test(query)) return { data: { deleteTable: { table: { id: tableId } }, deleteField: { field: { id: `body-of-${tableId}` } } } };
       if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
       if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: `body-of-${tableId}`, name: 'body', tableId }] } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: tableId }] } } };
       return projectAnswer(query, 'ME') ?? emptyAnswer(query);
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = constructiveDbTools.find((candidate) => candidate.name === name)!;
     const event = { toolName: tool.name, toolCallId: `${name}-1`, input: { ...input } };
     const blocked = await createConfirmGate(constructiveGateDeps()).onToolCall(event, {
@@ -186,14 +190,13 @@ describe('the plan names what the call acts on', () => {
   });
 
   it('runs an approved call whose host sends a key it leaves out as null', async () => {
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/mutation/.test(query)) return { data: { createField: { field: { id: 'title-of-posts', name: 'title' } } } };
       if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
       if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [] } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: 'original' }] } } };
       return projectAnswer(query, 'ME') ?? emptyAnswer(query);
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = constructiveDbTools.find(({ name }) => name === 'create_field')!;
     const event = { toolName: tool.name, toolCallId: 'create-1', input: { table_name: 'posts', field_name: 'title', type: 'text', is_unique: null as boolean | null } };
     const approved = await createConfirmGate(constructiveGateDeps()).onToolCall(event, { ...decliningHost(), confirmTool: async () => true }, cwd);
@@ -206,12 +209,11 @@ describe('the plan names what the call acts on', () => {
   });
 
   it('deletes the table a host approved through its own approval channel', async () => {
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/mutation/.test(query)) return { data: { deleteTable: { table: { id: 'original' } } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: 'original' }] } } };
       return projectAnswer(query, 'ME') ?? emptyAnswer(query);
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = constructiveDbTools.find(({ name }) => name === 'delete_table')!;
     const event = { toolName: tool.name, toolCallId: 'delete-2', input: { table_name: 'posts' } };
     const policy = createConstructiveGatePolicy(constructiveGateDeps());
@@ -227,13 +229,12 @@ describe('the plan names what the call acts on', () => {
 
   it('refuses to delete a table replaced after the approval was rechecked', async () => {
     let lookups = 0;
-    await backend.close();
-    backend = await startFakeBackend(({ query }) => {
+    backend = await restartFakeBackend(backend, ({ query }) => {
       if (/\btables\b/.test(query)) {
         return { data: { tables: { nodes: [{ name: 'posts', id: ++lookups <= 2 ? 'original' : 'replacement' }] } } };
       }
       return projectAnswer(query, 'ME') ?? emptyAnswer(query);
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const tool = dbTools.deleteTableTool;
     const event = { toolName: tool.name, toolCallId: 'delete-replaced', input: { table_name: 'posts' } };
     const blocked = await createConfirmGate(constructiveGateDeps()).onToolCall(
@@ -249,8 +250,7 @@ describe('the plan names what the call acts on', () => {
   });
 
   it('plans saved template access using the schema where each table will be created', async () => {
-    await backend.close();
-    backend = await startFakeBackend((request) => {
+    backend = await restartFakeBackend(backend, (request) => {
       if (/blueprintTemplates/.test(request.query)) return {
         data: { blueprintTemplates: { nodes: [{ id: 'tpl-1', definition: { tables: [{
           table_name: 'posts',
@@ -268,7 +268,7 @@ describe('the plan names what the call acts on', () => {
         return { data: { tables: { nodes: schema ? [] : [{ name: 'posts' }] } } };
       }
       return projectAnswer(request.query, 'ME') ?? emptyAnswer(request.query);
-    });
+    }, (next) => writeEndpointsFile(cwd, next.endpoint('api-mydb.localhost')));
     const decision = await createConstructiveGatePolicy(constructiveGateDeps()).resolvePrompt({
       toolName: 'apply_template', toolCallId: 'template-1', input: { templateName: 'Blog' },
     }, cwd);
@@ -292,12 +292,14 @@ const SIGNED_OUT_ANSWERS: Array<[string, GraphQLAnswer]> = [
 describe('a refused sign-in is signed-out, whatever request it answers', () => {
   const signedInHost = () =>
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });
 
   it.each(SIGNED_OUT_ANSWERS)('describe_schema: the database check passes, and the schema read answers %s', async (_case, refused) => {
     backend = await startFakeBackend((request) => (/schemas/.test(request.query) ? refused : (projectAnswer(request.query, 'ME') ?? namedAnswer(request))));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     signedInHost();
     bind();
     const describe = constructiveDbTools.find((tool) => tool.name === 'describe_schema');
@@ -312,6 +314,7 @@ describe('a refused sign-in is signed-out, whatever request it answers', () => {
 
   it.each(SIGNED_OUT_ANSWERS.filter(([name]) => name.endsWith('NOT_AUTHENTICATED')))('the database check itself answers %s', async (_case, refused) => {
     backend = await startFakeBackend((request) => (/ProbeDatabase/.test(request.query) ? refused : (projectAnswer(request.query, 'ME') ?? namedAnswer(request))));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     signedInHost();
     bind();
 
@@ -325,7 +328,9 @@ describe('the account a plan names', () => {
   it('names the agent the person acts as, for a change to the database and for a new one', async () => {
     const agent = { name: 'shop', principalId: 'p-1' };
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', email: 'me@example.com', accessToken: 'agent-bearer', agent }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });
@@ -341,7 +346,9 @@ describe('the account a plan names', () => {
 
   it('carries the email the host gives beside the user id', async () => {
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? namedAnswer(request));
+    writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', email: 'me@example.com', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });

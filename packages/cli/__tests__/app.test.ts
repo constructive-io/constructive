@@ -41,6 +41,8 @@ beforeEach(async () => {
       const host = String(req.headers.host).split(':')[0];
       seen.push({ host, bearer: req.headers.authorization?.replace(/^Bearer /, ''), query });
       res.setHeader('content-type', 'application/json');
+      // The liveness probe of the app endpoint, which every bound app answers.
+      if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return res.end(JSON.stringify({ data: { __typename: 'Query' } }));
       // Both planes have currentUser, and refuse a field User does not have as the backend does.
       if (/\bidd\b/.test(query)) return res.end(JSON.stringify({ errors: [{ message: 'Cannot query field "idd" on type "User". Did you mean "id"?', locations: [{ line: 1, column: 17 }] }] }));
       // The platform rejects the stored key of the person.
@@ -129,8 +131,11 @@ async function run(argv: string[], input?: string) {
   return { code, out, err: stderr.text(), json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }
 
-const addContext = () =>
-  run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]).then(() => run(['context', 'use', 'dev']));
+const addContext = async () => {
+  await run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]);
+  await run(['context', 'use', 'dev']);
+  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'dev');
+};
 
 describe('the app of this directory', () => {
   it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user; after app logout a document goes with no sign-in, and one the app refuses answers as records list does", async () => {

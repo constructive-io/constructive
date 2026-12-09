@@ -23,3 +23,6 @@ graphql/server/*.heapsnapshot
 # gzipped tarball (sql/<name>--<version>.bundle.tar.gz).
 *.bundle.json
 pgpm-bundle.json
+
+# Local tarballs packed from sibling repos during cross-repo development.
+.local-packs/

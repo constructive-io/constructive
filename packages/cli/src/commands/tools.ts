@@ -29,6 +29,7 @@ import {
   describeSchemaTool,
   type FieldBlueprint,
   fieldsAddedByNodes,
+  getEndpointsTool,
   listEntityTypesTool,
   listRecordsTool,
   listTemplatesTool,
@@ -201,7 +202,7 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'db create',
     summary: 'Create a database and bind to it',
     description:
-      'Provisions a database under the signed-in account and writes its binding to .constructive/project.json in this directory. ' +
+      'Provisions a database under the signed-in account, writes the project id to .constructive/project.json, and writes the database link to the shared project store. ' +
       'A directory already bound to a live database of this account keeps it. When a call returns while the database is still provisioning, run it again with the same name to keep waiting; ' +
       'a different name starts a second database. To replace a database that is gone, use db recreate.',
     positionals: ['database_name'],
@@ -214,7 +215,7 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'Bind to a new, empty database',
     description:
       'Provisions a new database and binds this directory to it, for a database that is gone, that belongs to another account, or for a clean rebuild. ' +
-      'The old database is kept on the backend and its binding is archived in .constructive/project.json, but its tables and records do not carry over.',
+      'The old database is kept on the backend, but its tables and records do not carry over.',
     positionals: ['database_name'],
     examples: changeExamples('db recreate my-app'),
     id: (details) => details.databaseId,
@@ -231,6 +232,35 @@ export const toolEntries: ToolCommandEntry[] = [
     positionals: ['table_name'],
     examples: [{ command: `${CLI_NAME} schema show` }, { command: `${CLI_NAME} schema show tasks`, description: 'Only the table tasks' }],
     empty: (details) => details.tables.length === 0
+  }),
+  toolCommand(getEndpointsTool, {
+    name: 'endpoints',
+    summary: 'List the endpoints of the project app',
+    input: z.object({
+      network: z.string().optional().describe('Network context to read (default: the active backend context)'),
+      app: z.string().optional().describe('App name or database id (default: the bound database)'),
+      name: z.string().optional().describe('Target name to match exactly'),
+      kind: z.string().optional().describe('Endpoint kind to match exactly'),
+      tag: z.array(z.string()).optional().describe('A tag that must match, as key:value; a key alone matches any value. Repeatable'),
+      anyTag: z.array(z.string()).optional().describe('A tag of which at least one must match. Repeatable')
+    }),
+    mapInput: ({ network, app, name, kind, tag, anyTag }) => ({
+      ...(network !== undefined ? { network } : {}),
+      ...(app !== undefined ? { app } : {}),
+      ...(name !== undefined ? { name } : {}),
+      ...(kind !== undefined ? { kind } : {}),
+      ...(tag ? { tags: tag } : {}),
+      ...(anyTag ? { anyTags: anyTag } : {})
+    }),
+    toInput: (params) => ({
+      ...(params.network !== undefined ? { network: params.network as string } : {}),
+      ...(params.app !== undefined ? { app: params.app as string } : {}),
+      ...(params.name !== undefined ? { name: params.name as string } : {}),
+      ...(params.kind !== undefined ? { kind: params.kind as string } : {}),
+      ...(Array.isArray(params.tags) ? { tag: params.tags as string[] } : {}),
+      ...(Array.isArray(params.anyTags) ? { anyTag: params.anyTags as string[] } : {})
+    }),
+    examples: [{ command: `${CLI_NAME} endpoints --tag role:data --json`, description: 'The data endpoint of the app, as JSON' }]
   }),
   toolCommand(provisionBlueprintTool, {
     name: 'table add',

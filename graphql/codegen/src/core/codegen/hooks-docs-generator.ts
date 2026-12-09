@@ -53,7 +53,7 @@ export function generateHooksReadme(
   lines.push("import { configure } from './hooks';");
   lines.push('');
   lines.push('configure({');
-  lines.push("  endpoint: 'https://api.example.com/graphql',");
+  lines.push("  endpoint: '<graphql-endpoint>',");
   lines.push("  headers: { Authorization: 'Bearer <token>' },");
   lines.push('});');
   lines.push('');
@@ -249,7 +249,7 @@ export function generateHooksAgentsDocs(
   lines.push("import { configure } from './hooks';");
   lines.push("import { QueryClient, QueryClientProvider } from '@tanstack/react-query';");
   lines.push('');
-  lines.push("configure({ endpoint: 'https://api.example.com/graphql' });");
+  lines.push("configure({ endpoint: '<graphql-endpoint>' });");
   lines.push('const queryClient = new QueryClient();');
   lines.push('// Wrap app in <QueryClientProvider client={queryClient}>');
   lines.push('```');

@@ -15,6 +15,7 @@ import type { PlanAgent, ToolCallSuggestion } from '@agentic-kit/harness';
 
 import { failureText, noBackendFailure, type Result, suggest } from './failure';
 import { thrownText } from './graphql-http';
+import type { HostProjectStore } from './project-store';
 import type { ProvisionStage } from './provision-database/request-database';
 
 export type HostAccount = {
@@ -108,24 +109,6 @@ export type StepUpRequest = {
   apiEndpoint: string;
 };
 
-/**
- * The database a project is bound to, handed to the host before provisioning
- * writes it to the project's `.constructive/project.json`, so a host that keeps
- * its own record of the binding never ends up with a binding it doesn't know about.
- */
-export type ProjectBinding = {
-  cwd: string;
-  databaseId: string;
-  databaseName: string;
-  ownerId: string;
-  apiEndpoint: string;
-  modulesEndpoint: string;
-  /** The database this binding replaced (replace mode). */
-  replaces?: string;
-  /** True when the existing binding was kept: nothing was provisioned. */
-  skipped?: boolean;
-};
-
 export interface ToolsHost {
   /**
    * Signed-in platform account, or null/undefined when signed out. It may be a promise: a host that mints a
@@ -134,6 +117,10 @@ export interface ToolsHost {
   account(): HostAccount | null | undefined | Promise<HostAccount | null | undefined>;
   /** Host-configured backend endpoints (env-aware). */
   backendConfig(): HostBackendConfig | null | undefined;
+  /** The shared store of project entries. Every binding and endpoint read and write goes through it. */
+  projectStore?(): HostProjectStore;
+  /** The network a project's database is bound on: the name of the active backend context. */
+  endpointNetwork?(): string | null | undefined;
   /** Optional data-plane token broker (see DataAuthBroker). */
   dataAuthBroker?: DataAuthBroker;
   /**
@@ -149,6 +136,8 @@ export interface ToolsHost {
   previewToken?(database: { databaseId: string; databaseName: string }): Promise<PreviewToken | null>;
   /** Host-specific instruction for signing in to the app, in place of the desktop wording, when a record tool finds no one. */
   appSignInHint?: string;
+  /** Host-specific instruction for restoring a missing app endpoint binding, in the host's own commands or tools. */
+  endpointMissingHint?: string;
   /** Treat tokens expiring within this window as already expired. Default 30s. */
   dataTokenSkewMs?: number;
   /**
@@ -206,13 +195,6 @@ export interface ToolsHost {
    * or installed, and run_codegen only generates into an app that is there.
    */
   prewarmApp?: boolean;
-  /**
-   * Save a binding in the host's own store. Provisioning calls it before
-   * writing the project file, on a new binding and on a kept one (`skipped`). If it
-   * throws, the binding is left alone, the provision ticket stays recorded, and
-   * the call fails with `binding-not-saved`.
-   */
-  persistBinding?(binding: ProjectBinding): Promise<void>;
   /**
    * The ids of the sample rows the host seeded into the project's database, by table name, in seed order (null for
    * a row that did not land). A value "@<table>[<index>]" in add_records, update_records or delete_records names one of them, and delete_records

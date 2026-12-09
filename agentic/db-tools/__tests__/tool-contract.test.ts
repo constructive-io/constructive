@@ -15,7 +15,7 @@ import {
 import { constructiveDbTools, constructiveGateDeps, toolSchema } from '../src';
 import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
-import { writeBinding } from './fake-backend';
+import { testEndpointHost, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const packageRoot = path.join(__dirname, '..');
@@ -67,6 +67,7 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['delete_entity_type', { entity_type_id: UUID }, 'destructive'],
   ['create_api_key', { key_name: 'deploy bot' }, 'write'],
   ['run_codegen', {}, 'write'],
+  ['get_endpoints', {}, 'read'],
   ['explain_access', { table_name: 'posts' }, 'read'],
   ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'destructive'],
   ['describe_policy_type', { type: 'AuthzMemberOwner' }, 'read'],
@@ -226,6 +227,7 @@ describe('tool failures without a network', () => {
   // No request may leave the process: the endpoint is the discard port.
   const BACKEND = { apiEndpoint: 'http://127.0.0.1:9/graphql', modulesEndpoint: 'http://127.0.0.1:9/graphql' };
   const SIGNED_IN: ToolsHost = {
+    ...testEndpointHost(),
     account: () => ({ userId: 'user-1', accessToken: 'account-bearer' }),
     backendConfig: () => BACKEND,
   };
@@ -239,7 +241,7 @@ describe('tool failures without a network', () => {
   });
   afterEach(() => rmSync(cwd, { recursive: true, force: true }));
 
-  const BINDING: ProjectFile = { database: { id: UUID, name: 'myapp' } };
+  const BINDING = { database: { id: UUID, name: 'myapp' } } as ProjectFile;
 
   const throws = (message: string) => (): never => {
     throw new Error(message);
@@ -259,13 +261,13 @@ describe('tool failures without a network', () => {
   // provision_database and replace_database need no project, so they reach the
   // backend in most of these scenarios; they run only in the ones that stop
   // before that. describe_policy_type reads only the registry.
-  const CONTEXT_TOOLS = CALLS.filter(([name]) => !['provision_database', 'replace_database', 'describe_policy_type'].includes(name));
+  const CONTEXT_TOOLS = CALLS.filter(([name]) => !['provision_database', 'replace_database', 'describe_policy_type', 'get_endpoints'].includes(name));
   type Row = [scenario: string, tool: string, params: Record<string, unknown>, code: ToolFailureCode];
   const everyContextTool = (scenario: string, code: ToolFailureCode): Row[] =>
     CONTEXT_TOOLS.map(([name, params]) => [scenario, name, params, code]);
   const ROWS: Row[] = [
     ...everyContextTool('no binding', 'not-bound'),
-    ...everyContextTool('no database id', 'missing-credentials'),
+    ...everyContextTool('no database id', 'not-bound'),
     ...everyContextTool('signed out', 'signed-out'),
     // Signing in comes before binding: the database steps need a sign-in.
     ...everyContextTool('signed out, no binding', 'signed-out'),

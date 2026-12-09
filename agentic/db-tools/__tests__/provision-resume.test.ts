@@ -7,6 +7,7 @@ import path from 'node:path';
 const mockRequestDatabase = jest.fn();
 const mockFindTicket = jest.fn();
 const mockListOwn = jest.fn();
+
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
@@ -30,6 +31,7 @@ import { probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { createProvisionDatabaseTool } from '../src/tools/provision-database';
+import { memoryProjectStore, testEndpointHost } from './fake-backend';
 import { writeBinding } from './fake-backend';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
@@ -59,6 +61,7 @@ let cwd: string;
 const bindingPath = () => path.join(cwd, '.constructive', 'project.json');
 const bindingText = () => (existsSync(bindingPath()) ? readFileSync(bindingPath(), 'utf8') : '');
 const binding = (): ProjectFile => (existsSync(bindingPath()) ? JSON.parse(bindingText()) : {});
+const storedDatabase = () => (binding().id ? memoryProjectStore().getProject(binding().id!)?.apis.find((api) => api.network === 'localnet')?.app : undefined);
 const writeProject = (file: ProjectFile) => writeBinding(cwd, file);
 
 // No packages/app, so the prewarm only tries a template clone, which this
@@ -79,6 +82,7 @@ beforeEach(() => {
     account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token', apiKey: 'account-api-key' }),
     backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
     provisionPollDeadlineMs: 1,
+    ...testEndpointHost(),
   });
 });
 
@@ -113,6 +117,7 @@ describe('provision_database when the sign-in has ended', () => {
 
   it("puts the host's sign-in step before the step that keeps waiting, each as its own sentence", async () => {
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token' }),
       backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
       signInHint: 'Run the sign-in again.',
@@ -130,6 +135,7 @@ describe('provision_database pending tickets', () => {
   it('tells the host the database and each stage it waits in, so a host can show a slow provision going on', async () => {
     const heard: string[] = [];
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token', apiKey: 'account-api-key' }),
       backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
       provisionProgress: (database, stage) => heard.push(`${database} ${stage}`),
@@ -164,7 +170,8 @@ describe('provision_database pending tickets', () => {
     expect(mockRequestDatabase).not.toHaveBeenCalled();
     expect(mockFindTicket).toHaveBeenCalledWith('a0000000-0000-4000-8000-000000000001');
     expect(result.details).toMatchObject({ success: true, resumed: true, databaseId: 'd0000000-0000-4000-8000-000000000001' });
-    expect(binding()).toEqual({ agent: 'keep', backend: API, database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp', ownerId: 'b0000000-0000-4000-8000-000000000001' } });
+    expect(binding()).toMatchObject({ agent: 'keep' });
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
   });
 
   it('names a failed ticket, not its stored text, and clears the record', async () => {
@@ -241,7 +248,8 @@ describe('provision_database pending tickets', () => {
 
     await provision('myapp');
 
-    expect(binding()).toMatchObject({ agent: 'added-while-waiting', database: { id: 'd0000000-0000-4000-8000-000000000002' } });
+    expect(binding()).toMatchObject({ agent: 'added-while-waiting' });
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000002');
   });
 
   it('resumes a recorded ticket without writing the account bearer', async () => {
@@ -251,7 +259,7 @@ describe('provision_database pending tickets', () => {
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: true, resumed: true });
-    expect(binding().database?.id).toBe('d0000000-0000-4000-8000-000000000001');
+    expect(storedDatabase()).toBe('d0000000-0000-4000-8000-000000000001');
     expect(bindingText()).not.toMatch(/account-token|account-api-key/);
     expect(binding()).not.toHaveProperty('pending');
   });

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { AccountSession, clearSession, loadSession, openStore, saveSession, stashDirectories, StoreUnusableError } from '../src/account-store';
+import { AccountSession, clearSession, currentContextName, loadSession, openStore, saveSession, stashDirectories, StoreUnusableError } from '../src/account-store';
 import {
   addBackend,
   backendFromEndpoints,
@@ -249,3 +249,5 @@ describe('backend-store', () => {
     expect(removeBackend(s, 'example.com')).toBe(false);
   });
 });
+
+

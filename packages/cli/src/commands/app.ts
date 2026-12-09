@@ -1,10 +1,11 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand } from '@agentic-kit/command';
-import { PROJECT_FILE, readProjectFile } from '@agentic-kit/db-tools';
+import { projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
 import { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession, SignInError } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, CODE_STDIN, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
+import { readBoundDatabase } from './bound-database';
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
 export type BoundApp = { database: { id: string; name: string }; context: string; backend: ActiveBackend; signIn: AppSession | null };
@@ -24,20 +25,8 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
       exitCode: ExitCode.usage
     });
   }
-  const file = await readProjectFile(ctx.cwd);
-  if (file.kind === 'failed') {
-    throw new CliError<CliCode>({ code: 'invalid-binding', message: file.failure.message, hint: file.failure.hint, exitCode: ExitCode.usage, details: { file: PROJECT_FILE } });
-  }
-  const database = file.value?.database;
-  if (!database?.name) {
-    throw new CliError<CliCode>({
-      code: 'not-bound',
-      message: database ? `The binding in ${PROJECT_FILE} names no database name, so the app's endpoints can't be found.` : 'This directory is not bound to a database, so it has no app.',
-      hint: `Bind it with "${CLI_NAME} db use <name-or-id>" or "${CLI_NAME} db create <name>".`,
-      next: [ctx.next(['db', 'use', { placeholder: 'name-or-id' }], 'Bind this directory to a database you already have'), ctx.next(['db', 'list'], 'See the databases this account has')]
-    });
-  }
-  return { database: { id: database.id, name: database.name }, context: session.context, backend, signIn: loadAppSession(session.store, session.context, database.id) };
+  const database = await readBoundDatabase(ctx);
+  return { database, context: session.context, backend, signIn: loadAppSession(session.store, session.context, database.id) };
 }
 
 /** The app user signed in to the app of the database bound to a directory, as status shows it; `user` is null when there is none. */
@@ -48,9 +37,12 @@ export type AppUser = { database: { id: string; name: string }; user: { userId: 
  * binding status reports as not valid. It never throws, so status never fails on it.
  */
 export async function appUserOf(session: Session, cwd: string): Promise<AppUser | null> {
+  if (!session.context) return null;
   const file = await readProjectFile(cwd);
-  const database = file.kind === 'failed' ? undefined : file.value?.database;
-  if (!session.context || !database?.name) return null;
+  if (file.kind === 'failed') return null;
+  const binding = projectBindingFromFile(file.value, session.context, session.store);
+  if (binding.kind !== 'ok') return null;
+  const database = { id: binding.value.databaseId, name: binding.value.api.name };
   let signIn: AppSession | null;
   try {
     signIn = loadAppSession(session.store, session.context, database.id);

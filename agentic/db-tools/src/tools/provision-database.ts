@@ -2,9 +2,10 @@ import { type HarnessTool, type HarnessToolResult, strictObject } from '@agentic
 import { z } from 'zod';
 
 import { run, type RunCommand } from '../app-workspace';
+import { getHost } from '../host';
+import { readProjectBinding } from '../project-binding';
 import { DATABASE_NAME_PATTERN } from '../project-file';
 import {
-  boundDatabaseId,
   type ProvisionDatabaseDetails,
   provisionFromTool,
 } from '../provision-database/provision';
@@ -54,15 +55,19 @@ export function createReplaceDatabaseTool(
     name: 'replace_database',
     label: 'Replace database',
     description:
-      'Bind the project to a new, empty database in place of the one it is bound to: for a bound database that no longer exists on this backend, one that belongs to another account, or a clean rebuild the user asks for. The old binding is archived in .constructive/project.json and the old database is kept on the backend; the schema must be built again in the new one, and records do not carry over. Destructive.',
+      'Bind the project to a new, empty database in place of the one it is bound to: for a bound database that no longer exists on this backend, one that belongs to another account, or a clean rebuild the user asks for. The old database is kept on the backend; the schema must be built again in the new one, and records do not carry over. Destructive.',
     promptSnippet:
-      'replace_database: bind the project to a new, empty database in place of a dead, foreign-account or unwanted one (old keys archived, old database kept). Destructive — gated.',
+      'replace_database: bind the project to a new, empty database in place of a dead, foreign-account or unwanted one (old database kept). Destructive — gated.',
     parameters: ProvisionDatabaseZod,
     effect: 'destructive',
     async execute(params: Params, ctx): Promise<ToolResult> {
       // A replace swaps the binding the project has right now; one that changes while this call waits for the project
       // lock is not replaced.
-      const replaces = (await boundDatabaseId(ctx.cwd)) ?? null;
+      const host = getHost();
+      const store = host.projectStore?.();
+      const network = host.endpointNetwork?.();
+      const binding = store && network ? await readProjectBinding(ctx.cwd, network, store) : null;
+      const replaces = binding?.kind === 'ok' ? binding.value.databaseId : null;
       const { details, failure } = await provisionFromTool({ databaseName: params.database_name, mode: 'replace', replaces }, ctx, exec);
       return { content: [{ type: 'text', text: details.message }], details, ...(failure ? { failure } : {}) };
     },

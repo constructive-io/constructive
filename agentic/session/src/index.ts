@@ -5,12 +5,14 @@ export {
   CONTEXT_NAME_PATTERN,
   CONTEXT_NAME_RULE,
   ContextNameError,
+  currentContextName,
   openStore,
   saveSession,
   STASH_DIR_ENV,
   STASH_NAME,
   stashBaseDir,
   stashDirectories,
+  storeDirs,
   StoreUnusableError
 } from './account-store';
 export {

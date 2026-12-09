@@ -42,10 +42,10 @@ export function generateTargetReadme(
   lines.push(`**Generators:** ${generators.join(', ')}`);
   lines.push('');
 
-  if (config.endpoint) {
-    lines.push(`**Endpoint:** \`${config.endpoint}\``);
-    lines.push('');
-  }
+  lines.push(
+    '**Endpoint:** the ORM client and the hooks take an endpoint or adapter from the caller; a generated CLI reads the endpoints of its active context, with the configured endpoint as its default.',
+  );
+  lines.push('');
 
   lines.push('## Modules');
   lines.push('');
@@ -61,7 +61,7 @@ export function generateTargetReadme(
     lines.push("import { createClient } from './orm';");
     lines.push('');
     lines.push('const db = createClient({');
-    lines.push("  endpoint: 'https://api.example.com/graphql',");
+    lines.push("  endpoint: '<graphql-endpoint>',");
     lines.push('});');
     lines.push('```');
     lines.push('');
@@ -82,7 +82,7 @@ export function generateTargetReadme(
     lines.push("import { configure } from './hooks';");
     lines.push("import { useCarsQuery } from './hooks';");
     lines.push('');
-    lines.push("configure({ endpoint: 'https://api.example.com/graphql' });");
+    lines.push("configure({ endpoint: '<graphql-endpoint>' });");
     lines.push('```');
     lines.push('');
     lines.push(
@@ -118,8 +118,9 @@ export function generateTargetReadme(
 export interface RootRootReadmeTarget {
   name: string;
   output: string;
-  endpoint?: string;
   generators: string[];
+  /** Accepted for the caller's convenience; never printed in the README. */
+  endpoint?: string;
 }
 
 export function generateRootRootReadme(
@@ -131,15 +132,18 @@ export function generateRootRootReadme(
 
   lines.push('## APIs');
   lines.push('');
-  lines.push('| API | Endpoint | Generators | Docs |');
-  lines.push('|-----|----------|------------|------|');
+  lines.push('| API | Generators | Docs |');
+  lines.push('|-----|------------|------|');
   for (const target of targets) {
-    const endpoint = target.endpoint || '-';
     const gens = target.generators.join(', ');
     lines.push(
-      `| ${target.name} | ${endpoint} | ${gens} | [${target.output}/README.md](${target.output}/README.md) |`,
+      `| ${target.name} | ${gens} | [${target.output}/README.md](${target.output}/README.md) |`,
     );
   }
+  lines.push('');
+  lines.push(
+    'Each module takes its endpoint from the caller or, for a generated CLI, from its active context with the configured endpoint as its default.',
+  );
   lines.push('');
 
 

@@ -7,7 +7,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 import { constructiveDbTools } from '../src';
 import { configureHost } from '../src/host';
 import { storedName } from '../src/schema-resolve';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 import recorded from './fixtures/stored-names-2026-11-25.json';
 
 describe('storedName', () => {
@@ -49,6 +49,7 @@ describe('the tools name what the backend stored', () => {
     writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb', ownerId: 'b0000000-0000-4000-8000-00000000000e' } });
     backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? answer(request));
     configureHost({
+      ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
     });
