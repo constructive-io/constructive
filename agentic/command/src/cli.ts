@@ -809,6 +809,11 @@ export function createCli(definition: CliConfig): Cli {
     for (let length = 1; length < words.length; length++) groups.add(words.slice(0, length).join(' '));
   }
   checkTopics(topics, new Set([...byName.keys(), ...groups]));
+  for (const word of Object.keys(config.unknownWords ?? {})) {
+    if (byName.has(word) || groups.has(word)) {
+      throw new Error(`The word "${word}" of unknownWords is a command or a group, which the layer runs or lists. Remove it from unknownWords.`);
+    }
+  }
   for (const command of config.commands) {
     for (const words of command.suggestFor ?? []) {
       if (!COMMAND_NAME.test(words)) throw new Error(`The command "${command.name}" is suggested for "${words}", which are not command words. Use words separated by single spaces.`);
@@ -869,6 +874,10 @@ export function createCli(definition: CliConfig): Cli {
     while (length < words.length && groups.has(words.slice(0, length).join(' '))) length++;
     const attempted = words.slice(0, length).join(' ');
     const group = length > 1 ? words.slice(0, length - 1).join(' ') : undefined;
+    const known = group === undefined && config.unknownWords && Object.hasOwn(config.unknownWords, words[0]) ? config.unknownWords[words[0]] : undefined;
+    if (known) {
+      return usageError('unknown-command', `"${attempted}" is not a ${config.name} command.`, { hint: known.hint, next: known.next(step), details: { suggestions: [] } });
+    }
     const suggestions = suggest((name) => words.slice(0, name.split(' ').length).join(' '), commandSources(config.commands));
     const listingPath = group ? group.split(' ') : [];
     const listing = [config.name, ...listingPath].join(' ');

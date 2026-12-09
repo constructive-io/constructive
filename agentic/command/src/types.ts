@@ -345,9 +345,25 @@ export interface CliConfig {
    * person's approval: a terminal asks even for an ordinary write, which the person's own run applies at once.
    */
   actsForAgent?(globals: Record<string, unknown>): boolean;
-  /** The agent guidance block of the root help. */
+  /**
+   * Where a person or an agent starts, one line each: the root help shows them first, before the commands, in place of
+   * its line that points agents to --llms, so name --llms in one of them.
+   */
+  start?: string[];
+  /** The agent guidance block of --llms. */
   notes?: string[];
   topics?: HelpTopic[];
+  /**
+   * Words that are no command but name something the CLI reaches another way, by the first word of what was typed. An
+   * unknown command that starts with one answers with its hint and steps in place of "did you mean".
+   */
+  unknownWords?: Record<string, UnknownWord>;
+}
+
+/** What an unknown command that starts with a word of `unknownWords` answers. */
+export interface UnknownWord {
+  hint: string;
+  next(step: (words: readonly NextWord[], why: string, options?: StepOptions) => NextStep): NextStep[];
 }
 
 export interface CliIO {

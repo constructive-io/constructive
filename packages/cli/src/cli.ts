@@ -1,11 +1,11 @@
-import { type Cli, type CommandDefinition, createCli } from '@agentic-kit/command';
+import { type Cli, type CommandDefinition, createCli, type HelpTopic, type UnknownWord } from '@agentic-kit/command';
 import { withRequestSignal } from '@agentic-kit/db-tools';
 import { getPackageJson } from 'inquirerer';
 import { z } from 'zod';
 
 import { accountCommands } from './commands/account';
 import { agentCommands } from './commands/agents';
-import { apiCommands } from './commands/api';
+import { apiCommands, ORGANIZATION_TEXT, organizationSteps } from './commands/api';
 import { appCommands } from './commands/app';
 import { appMemberCommands } from './commands/app-members';
 import { contextCommands } from './commands/context';
@@ -70,6 +70,11 @@ const VERB_SYNONYMS: Record<string, string[]> = {
   remove: ['rm', 'delete']
 };
 
+/** The words people and agents type for the first word of a command, which "did you mean" answers with that command. */
+const GROUP_SYNONYMS: Record<string, string[]> = {
+  db: ['database']
+};
+
 /** Other words that mean a command, for "did you mean" only. */
 const COMMAND_SYNONYMS: Record<string, string[]> = {
   login: ['signin', 'sign-in', 'log-in', 'auth', 'auth login'],
@@ -84,7 +89,8 @@ const COMMAND_SYNONYMS: Record<string, string[]> = {
   'records list': ['records get', 'records show', 'records read', 'rows'],
   'api mutate': ['mutate', 'mutation', 'api mutation'],
   'blueprint apply': ['blueprint create'],
-  'setup agent': ['init']
+  'setup agent': ['init'],
+  'db list': ['databases']
 };
 
 /** The flag names people and agents type for a flag of a command, by command and property, for "did you mean" only. */
@@ -108,12 +114,27 @@ const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
 
 const GLOBAL_SYNONYMS = { context: ['profile', 'env', 'ctx'], as: ['agent'] };
 
+/** No command manages an organization: the api commands reach its operations, which the steps find. */
+const ORGANIZATION_WORD: UnknownWord = { hint: `${ORGANIZATION_TEXT} The api commands run them.`, next: organizationSteps };
+
+/** Words agents type for a command the CLI has none of, with what reaches the thing they name. */
+const UNKNOWN_WORDS: Record<string, UnknownWord> = Object.fromEntries(['org', 'orgs', 'organization', 'team', 'invite'].map((word) => [word, ORGANIZATION_WORD]));
+
+/** A help topic typed as a command, which `help <topic>` reads. */
+const topicWords = (topics: HelpTopic[]): Record<string, UnknownWord> =>
+  Object.fromEntries(
+    topics.map(({ name }): [string, UnknownWord] => [name, { hint: `Did you mean "${CLI_NAME} help ${name}"?`, next: (step) => [step(['help', name], `Read the help topic ${name}`)] }])
+  );
+
 /** A command with the words that mean it, and the names that mean its flags, which only "did you mean" reads. */
 function withSynonyms(command: CommandDefinition, names: ReadonlySet<string>): CommandDefinition {
-  const words = command.name.split(' ');
-  const verb = words.length > 1 ? VERB_SYNONYMS[words[words.length - 1]] ?? [] : [];
+  const [first, ...rest] = command.name.split(' ');
+  const verb = rest.at(-1);
+  const verbs = verb ? [verb, ...(VERB_SYNONYMS[verb] ?? [])] : [];
+  const spellings = [first, ...(GROUP_SYNONYMS[first] ?? [])].flatMap((group) =>
+    verb ? verbs.map((word) => [group, ...rest.slice(0, -1), word].join(' ')) : [group]);
   // A synonym that is a command of its own is that command.
-  const suggestFor = [...verb.map((synonym) => [...words.slice(0, -1), synonym].join(' ')), ...(COMMAND_SYNONYMS[command.name] ?? [])].filter((name) => !names.has(name));
+  const suggestFor = [...spellings, ...(COMMAND_SYNONYMS[command.name] ?? [])].filter((name) => name !== command.name && !names.has(name));
   const flags = FLAG_SYNONYMS[command.name];
   if ('passthrough' in command) return suggestFor.length ? { ...command, suggestFor } : command;
   return { ...command, ...(suggestFor.length ? { suggestFor } : {}), ...(flags ? { flagSuggestFor: flags } : {}) };
@@ -153,6 +174,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
   // A passthrough command takes its own flags, its own --dry-run among them, so it is named with the passthrough commands below.
   const noPlan = all.filter((command) => command.effect !== 'read' && !('plan' in command) && !('passthrough' in command)).map((command) => command.name);
   const passthrough = all.filter((command) => 'passthrough' in command).map((command) => command.name);
+  const topics = helpTopics(all);
   return createCli({
     name: CLI_NAME,
     version: getPackageJson(__dirname).version,
@@ -160,6 +182,11 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
     globals: GLOBALS,
     flagSuggestFor: GLOBAL_SYNONYMS,
     actsForAgent: (globals) => globals.as !== undefined,
+    start: [
+      `Run "${CLI_NAME} status" first: it says what is set up and what is missing, and its next steps name the commands for it.`,
+      `Agents: run "${CLI_NAME} --llms" for the command index and the notes for agents.`,
+      'An agent shows the plan of a change to the person and applies it with --approve <id> once they agree; --yes applies any plan without showing it to anyone.'
+    ],
     notes: [
       `Sign in first with "${CLI_NAME} login", after "${CLI_NAME} signup" when you have no account yet; "${CLI_NAME} status" names whatever is still missing.`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
@@ -175,6 +202,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
       `"${CLI_NAME} mcp" serves only the tools that read unless --write (as the person) or an agent that may change the schema (--as) says otherwise; each tool that writes asks the host to get the person's approval of every call. Use --read-only for a host that cannot ask.`
     ],
     commands: all,
-    topics: helpTopics(all)
+    topics,
+    unknownWords: { ...topicWords(topics), ...UNKNOWN_WORDS }
   });
 }

@@ -1,7 +1,7 @@
-import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, isCliError, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, isCliError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import { type ConfirmPrompt, listed } from '@agentic-kit/harness';
 import { createHash } from 'crypto';
-import { type FragmentDefinitionNode, type GraphQLError, Kind, type OperationDefinitionNode, parse, print, type SelectionNode } from 'graphql';
+import { type FragmentDefinitionNode, type GraphQLError, Kind, type OperationDefinitionNode, parse, print, type SelectionNode, specifiedScalarTypes } from 'graphql';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
@@ -267,6 +267,7 @@ async function appRootFields(operation: Operation, ctx: CommandContext): Promise
 }
 
 const ROOT_TYPES: Record<Operation['type'], string> = { query: 'Query', mutation: 'Mutation', subscription: 'Subscription' };
+const BUILT_IN_SCALARS = new Set(specifiedScalarTypes.map((type) => type.name));
 
 /** The root fields of the operation that the answer refused as fields its root type does not have. */
 function refusedRootFields(details: unknown, operation: Operation): string[] {
@@ -278,28 +279,91 @@ function refusedRootFields(details: unknown, operation: Operation): string[] {
   });
 }
 
+/** The steps that read the schema where the document went wrong, from the validation messages of the answer, and a hint for a list filtered the way this API does not. */
+function documentRefusal(details: unknown, input: DocumentInput, ctx: CommandContext): { next: NextStep[]; hint?: string } {
+  const errors = (details as { errors?: Array<Pick<GraphQLError, 'message'>> } | undefined)?.errors ?? [];
+  const roots = new Set(Object.values(ROOT_TYPES));
+  const describe = (name: string, why: string): NextStep => ctx.nextFor('api describe', { name, plane: input.plane }, why);
+  // A type as GraphQL prints it, [Type!]! for a list; a built-in scalar has nothing more to describe than the message says.
+  const describeType = (printed: string, why: (name: string) => string): NextStep[] => {
+    const name = /\w+/.exec(printed)[0];
+    return BUILT_IN_SCALARS.has(name) ? [] : [describe(name, why(name))];
+  };
+  const hints: string[] = [];
+  const next = errors.flatMap(({ message = '' }): NextStep[] => {
+    const argument = /^Unknown argument "(\w+)" on field "(\w+)\.(\w+)"/.exec(message);
+    if (argument) {
+      const [, name, type, field] = argument;
+      if (name === 'filter' || name === 'condition') hints.push(`This API filters a list with where:, not ${name}:, as in ${field}(where: { name: { equalTo: "notes" } }).`);
+      return [describe(`${type}.${field}`, `See the arguments of ${type}.${field}`)];
+    }
+    const selection = /^Field "(\w+)" of type "([^"]+)" must have a selection of subfields/.exec(message);
+    if (selection) return describeType(selection[2], (name) => `See the fields of ${name} to select in ${selection[1]} { ... }`);
+    const required = /^Field "\w+" argument "(\w+)" of type "([^"]+)" is required/.exec(message);
+    if (required) return describeType(required[2], (name) => `See ${name}, the type of the argument ${required[1]}`);
+    const requiredField = /^Field "(\w+)\.\w+" of required type "[^"]+" was not provided/.exec(message);
+    if (requiredField) return [describe(requiredField[1], `See the fields a value of ${requiredField[1]} must give`)];
+    const value = /^Expected value of type "([^"]+)"/.exec(message) ?? /^Value "[^"]*" does not exist in "(\w+)" enum/.exec(message);
+    if (value) return describeType(value[1], (name) => `See the values ${name} takes`);
+    const undeclared = /^Variable "\$(\w+)" is not defined/.exec(message);
+    if (undeclared) {
+      const name = undeclared[1];
+      hints.push(`Declare $${name} in the operation, as in query Q($${name}: <type>), with the type of the argument it fills: "${CLI_NAME} api describe <Type>.<field>" gives the type of each argument.`);
+    }
+    const mistyped = /^Variable "\$(\w+)" of type "[^"]+" used in position expecting type "([^"]+)"/.exec(message);
+    if (mistyped) hints.push(`Declare $${mistyped[1]} as ${mistyped[2]}, the type of the argument it fills.`);
+    const unused = /^Variable "\$(\w+)" is never used/.exec(message);
+    if (unused) hints.push(`Remove $${unused[1]} from the variables of the operation, or pass it to the argument it was meant for.`);
+    const field = /^Cannot query field "(\w+)" on type "(\w+)"/.exec(message);
+    if (field) {
+      const [, name, type] = field;
+      // A root field this plane lacks may be on another plane, which only a search of every plane finds.
+      return roots.has(type) ? [ctx.nextFor('api search', { term: name }, `Find ${name} on every plane`)] : [describe(type, `See the fields of ${type}`)];
+    }
+    const inputField = /^Field "\w+" is not defined by type "(\w+)"/.exec(message);
+    if (inputField) return [describe(inputField[1], `See the fields of ${inputField[1]}`)];
+    const type = /^Unknown type "(\w+)"\.(?: Did you mean "(\w+)")?/.exec(message);
+    if (type) {
+      const [, name, suggested] = type;
+      return [suggested ? describe(suggested, `See ${suggested}, the type the backend suggests for ${name}`) : ctx.nextFor('api search', { term: name, plane: input.plane }, `Find types named like ${name}`)];
+    }
+    return [];
+  });
+  return { next: next.filter((step, index) => next.findIndex((other) => other.command === step.command) === index), ...(hints.length ? { hint: [...new Set(hints)].join(' ') } : {}) };
+}
+
 /**
  * Sends the document. When the default plane refuses a root field of it that its root type does not have and the app
  * of this directory has, the error says so, and its step sends the document there; for a change, as a new plan, since
- * it goes to another API.
+ * it goes to another API. Any other document the backend refuses gets the steps of `documentRefusal`.
  */
 async function sendDocument(input: DocumentInput, { target, operation, read, failureNext }: Requested, action: string, ctx: CommandContext): Promise<unknown> {
   try {
     return await send(target, { ...read.body, verbatim: true }, action, failureNext);
   } catch (error) {
-    if (input.plane !== undefined || !isCliError(error) || error.code !== 'invalid-input') throw error;
-    const refused = refusedRootFields(error.details, operation);
-    if (refused.length === 0) throw error;
-    const fields = (await appRootFields(operation, ctx)).filter((name) => refused.includes(name));
-    if (fields.length === 0) throw error;
-    const where = `${listed(fields)} ${fields.length === 1 ? 'is' : 'are'} on the API of the app of this directory, not on the api plane`;
+    if (!isCliError(error) || error.code !== 'invalid-input') throw error;
+    const refused = input.plane === undefined ? refusedRootFields(error.details, operation) : [];
+    const fields = refused.length ? (await appRootFields(operation, ctx)).filter((name) => refused.includes(name)) : [];
+    if (fields.length) {
+      const where = `${listed(fields)} ${fields.length === 1 ? 'is' : 'are'} on the API of the app of this directory, not on the api plane`;
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: error.message,
+        hint: `${where}. Run the document again with --plane app.`,
+        exitCode: ExitCode.usage,
+        details: error.details,
+        next: [ctx.followUp(['--plane', 'app'], { why: `Send the document to the app: ${where}`, drop: isChange(operation) ? ['yes', 'approve'] : [] })]
+      });
+    }
+    const refusal = documentRefusal(error.details, input, ctx);
+    if (!refusal.next.length && !refusal.hint) throw error;
     throw new CliError<CliCode>({
       code: 'invalid-input',
       message: error.message,
-      hint: `${where}. Run the document again with --plane app.`,
+      hint: refusal.hint ?? error.hint,
       exitCode: ExitCode.usage,
       details: error.details,
-      next: [ctx.followUp(['--plane', 'app'], { why: `Send the document to the app: ${where}`, drop: isChange(operation) ? ['yes', 'approve'] : [] })]
+      ...(refusal.next.length ? { next: refusal.next } : {})
     });
   }
 }

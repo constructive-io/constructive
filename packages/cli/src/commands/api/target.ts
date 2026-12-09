@@ -170,6 +170,9 @@ export type RequestNext = (failure: ToolFailure) => NextStep[] | Promise<NextSte
 
 export const FIX_DOCUMENT = `Fix the document there, or run "${CLI_NAME} api search <term>" to find the names.`;
 
+/** How GraphQL names a value of --variables it cannot give its variable. */
+const VARIABLE_VALUE = /^Variable "\$\w+" (?:got invalid value|of required type "[^"]+" was not provided|of non-null type "[^"]+" must not be null)/;
+
 /** A document that is not one the API can run: the caller's input, so exit 2. */
 export function documentError(message: string, hint?: string, details?: Record<string, unknown>): CliError {
   return new CliError<CliCode>({ code: 'invalid-input', message, hint, exitCode: ExitCode.usage, details: { flag: '--query', ...details } });
@@ -183,19 +186,17 @@ export async function send(target: Target, body: Request, action: string, next: 
   });
   if (response.errors.length === 0) return response.data;
   const details = { httpStatus: response.httpStatus, errors: response.errors, ...(response.data ? { data: response.data } : {}) };
-  if (classifyBackendErrors(response.errors) === 'query') {
-    // GraphQL names a value it cannot coerce to the type of its variable this way; the document itself is fine.
-    if (response.errors.every((error) => error.message?.startsWith('Variable "$'))) {
-      throw new CliError<CliCode>({
-        code: 'invalid-input',
-        message: `${action} failed: ${answerText(response.errors)}.`,
-        hint: 'Fix the value of that variable in --variables: it must have the type the document declares for it.',
-        exitCode: ExitCode.usage,
-        details: { flag: '--variables', ...details }
-      });
-    }
-    throw documentError(`${action} failed: ${answerText(response.errors)}.`, FIX_DOCUMENT, details);
+  // A backend may send these as query errors or with the code BAD_USER_INPUT; either way the document is fine.
+  if (response.errors.every((error) => VARIABLE_VALUE.test(error.message ?? ''))) {
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: `${action} failed: ${answerText(response.errors)}.`,
+      hint: 'Check --variables: it must give each variable a value of the type the document declares for it, and give every required one.',
+      exitCode: ExitCode.usage,
+      details: { flag: '--variables', ...details }
+    });
   }
+  if (classifyBackendErrors(response.errors) === 'query') throw documentError(`${action} failed: ${answerText(response.errors)}.`, FIX_DOCUMENT, details);
   const failure = signInToApp(failureFromErrors(response.errors, action), target, action);
   throw failureError(failure, details, await next(failure));
 }

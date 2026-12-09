@@ -9,6 +9,7 @@ import {
   type IntrospectionType,
   type IntrospectionTypeRef
 } from 'graphql';
+import { allNodeTypes, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
@@ -90,9 +91,19 @@ function scored(schema: IntrospectionSchema, term: string): Scored[] {
   return entries.filter((entry) => entry.quality >= 0);
 }
 
-/** Types and root fields come before the fields of other types (which repeat a type name in every payload), and in each group exact names come first, then prefixes, then the rest. */
+/**
+ * The group of a match: a type or root field of exactly that name, then the operations an agent runs, then the types,
+ * then the fields of other types, which repeat a type name in every payload.
+ */
+function group({ match, quality }: Scored): number {
+  if (match.kind === 'field') return 3;
+  if (quality === 0) return 0;
+  return match.kind === 'type' ? 2 : 1;
+}
+
+/** By group, and in each group exact names first, then prefixes, then the rest. */
 const byRank = (a: Scored, b: Scored): number =>
-  Number(a.match.kind === 'field') - Number(b.match.kind === 'field') ||
+  group(a) - group(b) ||
   a.quality - b.quality ||
   KIND_ORDER[a.match.kind] - KIND_ORDER[b.match.kind] ||
   a.match.name.localeCompare(b.match.name);
@@ -261,6 +272,24 @@ function descriptionText(description: Description): string {
   return lines.join('\n');
 }
 
+/** The words people use for an organization. No name of this API holds them: it names an organization Org, and makes one as a user. */
+const ORGANIZATION_WORDS = new Set(['org', 'orgs', 'organization', 'organizations', 'organisation', 'organisations', 'team', 'teams']);
+
+/** What an organization is in this API. */
+export const ORGANIZATION_TEXT =
+  'An organization is a user of type 2 (a person is type 1): createUser on the auth plane makes one with "type": 2, and its invites and members are OrgInvite and OrgMembership on the admin plane.';
+
+/** The searches that find the operations of an organization, each on the plane that has them. */
+export const organizationSteps = (step: (words: string[], why: string) => NextStep): NextStep[] => [
+  step(['api', 'search', 'createUser', '--plane', 'auth'], 'Find the mutation that makes an organization: a user of type 2'),
+  step(['api', 'search', 'OrgInvite', '--plane', 'admin'], 'Find the operations that invite a member to an organization'),
+  step(['api', 'search', 'OrgMembership', '--plane', 'admin'], 'Find the operations that list and change the members of an organization')
+];
+
+/** For a term that names an organization, which no name of this API holds: what one is, and the searches that find its operations. */
+const aboutTerm = (term: string, ctx: CommandContext): { warnings: string[]; next: NextStep[] } =>
+  ORGANIZATION_WORDS.has(term.toLowerCase()) ? { warnings: [ORGANIZATION_TEXT], next: organizationSteps((words, why) => ctx.next(words, why)) } : { warnings: [], next: [] };
+
 const SearchInput = z.object({
   term: z.string().describe('A part of a type or field name, in any case'),
   limit: z.number().int().min(1, { error: 'must be 1 or more' }).default(20).describe('Show at most this many matches'),
@@ -279,12 +308,19 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Array<Match | PlaneM
   examples: [{ command: `${CLI_NAME} api search invite` }, { command: `${CLI_NAME} api search blueprint --plane modules` }],
   async run(input, ctx) {
     const { limit } = input;
+    const about = aboutTerm(input.term, ctx);
     if (input.plane !== undefined) {
       const { schema, target } = await introspect(input, ctx, 'api search');
       const all = search(schema, input.term);
       const matches = all.slice(0, limit);
       const text = matches.length ? matches.map(matchLine).join('\n') : `No type or field name holds "${input.term}".`;
-      return { data: { matches, total: all.length }, text, empty: matches.length === 0, next: searchNext(all, matches, () => input.plane, ctx), warnings: targetWarnings(target) };
+      return {
+        data: { matches, total: all.length },
+        text,
+        empty: matches.length === 0,
+        next: [...about.next, ...searchNext(all, matches, () => input.plane, ctx)],
+        warnings: [...about.warnings, ...targetWarnings(target)]
+      };
     }
     const session = await openSession(ctx);
     const reachable = await reachableTargets(session, ctx);
@@ -299,8 +335,8 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Array<Match | PlaneM
       data: { matches, total: all.length },
       text,
       empty: matches.length === 0,
-      next: searchNext(all, matches, () => matches[0].planes[0], ctx),
-      warnings: [...reachable.warnings, ...readWarnings(reads)]
+      next: [...about.next, ...searchNext(all, matches, () => matches[0].planes[0], ctx)],
+      warnings: [...about.warnings, ...reachable.warnings, ...readWarnings(reads)]
     };
   }
 };
@@ -309,6 +345,20 @@ const apiSearch: ReadCommand<typeof SearchInput, { matches: Array<Match | PlaneM
 function searchNext(all: Match[], matches: Match[], plane: () => Plane | undefined, ctx: CommandContext): NextStep[] {
   if (all.length > matches.length) return [ctx.followUp(['--limit', String(all.length)], { drop: ['--limit'], why: 'Show every match' })];
   return matches.length ? [ctx.nextFor('api describe', { name: matches[0].name, plane: plane() }, 'See its fields or arguments')] : [];
+}
+
+const RULE_TYPES = new Set(policyNodeTypes.map((node) => node.name));
+const NODE_TYPES = new Set(allNodeTypes.map((node) => node.name));
+
+/**
+ * For a type of the node type registry or its parameters (AuthzValueExistsParams), which no GraphQL schema has: what
+ * it is, and the command that shows it.
+ */
+function registryType(name: string, ctx: CommandContext): { what: string; step: NextStep } | undefined {
+  const type = name.replace(/Params$/, '');
+  if (RULE_TYPES.has(type)) return { what: `${type} is a rule type`, step: ctx.nextFor('access types', { type }, `See the parameters of the rule type ${type}`) };
+  if (NODE_TYPES.has(type)) return { what: `${type} is a node type`, step: ctx.nextFor('table nodes', { type }, `See the node type ${type}`) };
+  return undefined;
 }
 
 const DescribeInput = z.object({
@@ -331,6 +381,15 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
     const description = describe(schema, input.name, limit);
     if (!description) {
       const { planes, leftOut } = input.plane === undefined ? await planesWith(input.name, target, ctx) : { planes: [], leftOut: [] };
+      const registry = planes.length ? undefined : registryType(input.name, ctx);
+      if (registry) {
+        throw new CliError<CliCode>({
+          code: 'not-found',
+          message: `The schema of ${target.endpoint} has no type or field named "${input.name}": ${registry.what}, not a GraphQL type.`,
+          hint: `Run "${registry.step.command}" to see it.`,
+          next: [registry.step]
+        });
+      }
       const where = planes.length ? ` The ${listed(planes)} ${planes.length === 1 ? 'plane has' : 'planes have'} it.` : '';
       throw new CliError<CliCode>({
         code: 'not-found',

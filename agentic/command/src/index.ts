@@ -43,6 +43,7 @@ export type {
   ReadCommand,
   ReferenceSection,
   ServeCommand,
-  StepOptions
+  StepOptions,
+  UnknownWord
 } from './types';
 export { CliError, COMMAND_ERROR_CODES, ExitCode, isCliError } from './types';

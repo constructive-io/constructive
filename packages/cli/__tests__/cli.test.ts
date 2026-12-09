@@ -114,6 +114,15 @@ describe('the registry', () => {
     }
   });
 
+  it('starts the root help, before the commands, with status, then --llms, then how an agent applies a change and what --yes skips', async () => {
+    const { out } = await run(['--help']);
+    const top = out.slice(0, out.indexOf('Commands:')).split('\n');
+    const at = (pattern: RegExp) => top.findIndex((line) => pattern.test(line));
+    expect(at(/"constructive status" first/)).toBeGreaterThan(0);
+    expect(at(/"constructive --llms"/)).toBe(at(/"constructive status" first/) + 1);
+    expect(top[at(/"constructive --llms"/) + 1]).toMatch(/plan.*--approve <id>.*--yes/);
+  });
+
   it('names in the root notes every change with no plan that refuses --dry-run, as the manifest marks it, and the agent setup', () => {
     const manifest = createConstructiveCli().manifest();
     const none = manifest.commands.filter((command) => command.effect !== 'read' && !command.passthrough && (command.immediate || command.stdout === 'reserved')).map((command) => command.name);
@@ -128,6 +137,44 @@ describe('the registry', () => {
     const { code, json } = await run(argv);
     expect(code).toBe(2);
     expect(json.error.code).toBe('unknown-command');
+  });
+
+  it.each([
+    [['database', 'create', 'shop'], 'db create'],
+    [['database', 'new', 'shop'], 'db create'],
+    [['database', 'delete', 'shop'], 'db delete'],
+    [['database', 'ls'], 'db list'],
+    [['databases'], 'db list']
+  ])('answers %j, a word for a database, with the db command it means', async (argv, command) => {
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', details: { suggestions: [command] } });
+  });
+
+  it.each(createConstructiveCli().manifest().topics.map((topic) => topic.name))('answers the help topic %s typed as a command with its help step', async (name) => {
+    const { code, json } = await run([name, '--json']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', hint: `Did you mean "constructive help ${name}"?` });
+    expect(json.meta.next.map((step: { command: string }) => step.command)).toEqual([`constructive help ${name}`]);
+  });
+
+  it('says an entity type is a kind of group inside the app, and that the organization of the account is something else', async () => {
+    const group = await run(['entity-type', '--help']);
+    expect(group.out).toMatch(/entity-type create +Create a kind of group inside the app/);
+    expect(group.out).not.toMatch(/\borg\b/);
+    const create = await run(['entity-type', 'create', '--help']);
+    expect(create.out).toContain('the organization of your Constructive account is something else: "constructive org" gives the steps that reach it.');
+  });
+
+  it.each([[['org', '--help', '--json']], [['orgs']], [['organization', 'create', 'my-team']], [['team']], [['invite', 'sam@example.com']]])('answers %j with what an organization is, and the searches that find its operations', async (argv) => {
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', hint: expect.stringMatching(/^An organization is a user of type 2 /) });
+    expect(json.meta.next.map((step: { command: string }) => step.command)).toEqual([
+      'constructive api search createUser --plane auth',
+      'constructive api search OrgInvite --plane admin',
+      'constructive api search OrgMembership --plane admin'
+    ]);
   });
 
   it('marks server, explorer and codegen as passthrough', async () => {

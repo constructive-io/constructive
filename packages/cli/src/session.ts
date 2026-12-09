@@ -1141,7 +1141,7 @@ export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { 
     code: failure.code,
     message: error.message,
     hint: unconfirmed
-      ? `Open the link in the confirmation email the backend sent to that address, or give it to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have it sent again, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`.`
+      ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
       : failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
@@ -1195,7 +1195,7 @@ export async function runSignUp(
         code: 'confirmation-refused',
         message: `The server at ${authEndpoint} did not confirm the address, and does not say why.`,
         cause: 'The password is not the one the account signed up with, or the link was used already, was replaced by a later one, or has expired.',
-        hint: `Check the password. Else have a new link sent with \`${CLI_NAME} ${step.command} --email <email> --resend\`, and confirm with that one.`,
+        hint: `Run \`${CLI_NAME} ${step.command} --email <email> --confirm\` again with the link of the newest email to that address, since a --resend makes the earlier links stop working, and check the password. Else have a new link sent with \`${CLI_NAME} ${step.command} --email <email> --resend\`, wait some seconds for its email, and confirm with that link.`,
         next: [resendStep(ctx.next, step.command, input.email.trim(), step.apiEndpoint)]
       });
     }
@@ -1217,7 +1217,7 @@ export function signUpText(data: SignUpData, resend: boolean | undefined, where:
   if (data.confirmation === 'confirmed') return `${where} confirmed the address of ${data.email}. The account can sign in now.`;
   if (resend) {
     return data.confirmation === 'sent'
-      ? `Sent the confirmation email of ${data.email} again. Open its link, or give the link to --confirm, then sign in.`
+      ? `Sent a new confirmation email to ${data.email}. The links of earlier emails stop working, and the new one can take some seconds to come: give the link of the newest email to --confirm, then sign in.`
       : `${where} sent no confirmation email to ${data.email}: it sends none to an address with no account, to one already confirmed, or shortly after the last one. Try to sign in, or wait a little and send it again.`;
   }
   return `Asked ${where} for an account of ${data.email}. An address that had no account gets a confirmation email: open its link, or give the link to --confirm, then sign in. An address that has one already gets nothing new, and signs in with the password it had.`;

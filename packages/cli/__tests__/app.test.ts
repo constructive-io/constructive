@@ -565,6 +565,7 @@ describe('records list', () => {
     const wrong = await run(['app', 'signup', '--email', 'second@example.com', '--confirm', '--password-stdin'], `${link}\nother-pw`);
     expect(wrong.code).toBe(1);
     expect(wrong.json.error).toMatchObject({ code: 'confirmation-refused' });
+    expect(wrong.json.error.hint).toMatch(/^Run `constructive app signup --email <email> --confirm` again with the link of the newest email/);
     expect(wrong.json.meta.next[0].argv.slice(1, 6)).toEqual(['app', 'signup', '--email', 'second@example.com', '--resend']);
 
     const before = seen.length;
@@ -589,12 +590,15 @@ describe('records list', () => {
     expect(refused.code).toBe(1);
     expect(refused.json.error).toMatchObject({ code: 'sign-in-refused', userActionRequired: true, details: { serverCode: 'EMAIL_NOT_VERIFIED' } });
     expect(refused.json.error.hint).toMatch(/confirmation email.*constructive app signup --email <email> --resend/);
+    expect(refused.json.error.hint).toMatch(/^Give the link of the newest confirmation email .*--confirm`/);
     expect(refused.json.error.hint).not.toMatch(/ask an administrator/);
     expect(refused.json.meta.next[0].argv.slice(1, 6)).toEqual(['app', 'signup', '--email', 'new@example.com', '--resend']);
 
     const resent = await run(['app', 'signup', '--email', 'new@example.com', '--resend']);
     expect(resent.code).toBe(0);
     expect(resent.json.data).toMatchObject({ confirmation: 'sent' });
+    const resentText = await run(['app', 'signup', '--email', 'new@example.com', '--resend', '--format', 'text']);
+    expect(resentText.out + resentText.err).toMatch(/links of earlier emails stop working, and the new one can take some seconds/);
     expect(seen.at(-1)).toMatchObject({ host: 'auth-shop.localhost', query: expect.stringContaining('sendVerificationEmail') });
     const none = await run(['app', 'signup', '--email', 'confirmed@example.com', '--resend', '--format', 'text']);
     expect(none.code).toBe(0);

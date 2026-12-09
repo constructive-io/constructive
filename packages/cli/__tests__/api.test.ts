@@ -424,6 +424,17 @@ describe('api errors', () => {
     expect(json.error.hint).not.toContain('Fix the document');
   });
 
+  it.each(['Variable "$first" got invalid value; Int cannot represent non-integer value.', 'Variable "$first" of required type "Int!" was not provided.'])(
+    'reports %s, which the backend sends as BAD_USER_INPUT, as bad --variables',
+    async (message) => {
+      reply = () => ({ body: { errors: [{ message, locations: [{ line: 1, column: 9 }], extensions: { code: 'BAD_USER_INPUT' } }] } });
+      const { code, json } = await run(['api', 'query', 'query Q($first: Int!) { a(first: $first) }', '--variables', '{"first":"many"}']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--variables' } });
+      expect(json.error.hint).toContain('--variables');
+    }
+  );
+
   it.each([['api', 'query', '{ reproBogusField }'], ['api', 'mutate', 'mutation { reproBogusField }', '--yes']])(
     '%j reports a document the backend refuses as GraphQL as bad input, as a document it cannot parse',
     async (...argv) => {
@@ -433,6 +444,85 @@ describe('api errors', () => {
       expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('line 1, column 3'), hint: expect.stringContaining('api search') });
     }
   );
+
+  describe('a document the backend refuses: the step reads the schema where the document went wrong', () => {
+    // The messages as the backend sends them, from the runs of agents and from the local stack.
+    const refuse = (...messages: string[]) => {
+      reply = () => ({ body: { errors: messages.map((message) => ({ message, locations: [{ line: 1, column: 3 }] })) } });
+    };
+    const steps = (json: { meta: { next?: Array<{ command: string }> } }) => (json.meta.next ?? []).map((step) => step.command);
+
+    it.each([
+      ['Unknown argument "first" on field "Query.tables".', ['api', 'query', '{ tables(first: 1) { nodes { id } } }'], ['constructive api describe Query.tables']],
+      ['Cannot query field "fields" on type "ForeignKeyConstraint". Did you mean "fieldIds"?', ['api', 'query', '{ foreignKeyConstraints { nodes { fields } } }'], ['constructive api describe ForeignKeyConstraint']],
+      ['Field "nme" is not defined by type "TableFilter". Did you mean "name" or "not"?', ['api', 'query', '{ tables(where: { nme: {} }) { nodes { id } } }'], ['constructive api describe TableFilter']],
+      ['Unknown type "TableFiltr". Did you mean "TableFilter", "PageFilter", or "ApiFilter"?', ['api', 'query', 'query Q($w: TableFiltr) { tables(where: $w) { nodes { id } } }'], ['constructive api describe TableFilter']],
+      ['Unknown type "Nothing".', ['api', 'query', 'query Q($w: Nothing) { tables(where: $w) { nodes { id } } }'], ['constructive api search Nothing']],
+      ['Cannot query field "appLimits" on type "Query".', ['api', 'query', '{ appLimits { nodes { id } } }'], ['constructive api search appLimits']],
+      ['Cannot query field "createWidget" on type "Mutation".', ['api', 'mutate', 'mutation { createWidget { clientMutationId } }', '--yes'], ['constructive api search createWidget']],
+      [
+        'Field "windowDuration" of type "Interval" must have a selection of subfields. Did you mean "windowDuration { ... }"?',
+        ['api', 'query', '{ appLimits { nodes { windowDuration } } }', '--plane', 'modules'],
+        ['constructive api describe Interval --plane modules']
+      ],
+      ['Field "tables" of type "TableConnection!" must have a selection of subfields. Did you mean "tables { ... }"?', ['api', 'query', '{ tables }'], ['constructive api describe TableConnection']],
+      [
+        'Field "createTable" argument "input" of type "CreateTableInput!" is required, but it was not provided.',
+        ['api', 'mutate', 'mutation { createTable { clientMutationId } }', '--yes'],
+        ['constructive api describe CreateTableInput']
+      ],
+      [
+        'Field "TableInput.schemaId" of required type "UUID!" was not provided.',
+        ['api', 'mutate', 'mutation { createTable(input: { table: {} }) { clientMutationId } }', '--yes'],
+        ['constructive api describe TableInput']
+      ],
+      ['Expected value of type "TableFilter", found "x".', ['api', 'query', '{ tables(where: "x") { nodes { id } } }'], ['constructive api describe TableFilter']],
+      [
+        'Value "NAMEASC" does not exist in "TableOrderBy" enum. Did you mean the enum value "NAME_ASC" or "NAME_DESC"?',
+        ['api', 'query', '{ tables(orderBy: NAMEASC) { nodes { id } } }'],
+        ['constructive api describe TableOrderBy']
+      ]
+    ])('%s', async (message, argv, expected) => {
+      refuse(message);
+      const { code, json } = await run(argv);
+      expect(code).toBe(2);
+      expect(json.error.code).toBe('invalid-input');
+      expect(json.error.message).toContain(message.replace(/\.$/, ''));
+      expect(steps(json)).toEqual(expected);
+    });
+
+    it.each(['filter', 'condition'])('names where: for a list given %s, which this API does not take', async (argument) => {
+      refuse(`Unknown argument "${argument}" on field "Query.tables". Did you mean "after"?`);
+      const { json } = await run(['api', 'query', `{ tables(${argument}: { name: "notes" }) { nodes { id } } }`]);
+      expect(json.error.message).toContain('Did you mean "after"?');
+      expect(json.error.hint).toMatch(/where:.*tables\(where: \{/);
+      expect(steps(json)).toEqual(['constructive api describe Query.tables']);
+    });
+
+    it('keeps --plane in a step that reads a type there, and searches every plane for a root field the plane does not have', async () => {
+      refuse('Cannot query field "fields" on type "ForeignKeyConstraint".', 'Cannot query field "appLimits" on type "Query".');
+      const { json } = await run(['api', 'query', '{ appLimits { nodes { id } } foreignKeyConstraints { nodes { fields } } }', '--plane', 'modules']);
+      expect(steps(json)).toEqual(['constructive api describe ForeignKeyConstraint --plane modules', 'constructive api search appLimits']);
+    });
+
+    it.each([
+      ['Variable "$w" is not defined by operation "Q".', 'query Q { tables(where: $w) { nodes { id } } }', /^Declare \$w /],
+      ['Variable "$n" of type "String" used in position expecting type "Int".', 'query Q($n: String) { tables(first: $n) { nodes { id } } }', /^Declare \$n as Int\b/],
+      ['Variable "$w" is never used in operation "Q".', 'query Q($w: TableFilter) { tables { nodes { id } } }', /^Remove \$w /]
+    ])('%s is a fault of the document, not of --variables, with the hint that fixes it', async (message, document, hint) => {
+      refuse(message);
+      const { code, json } = await run(['api', 'query', document, '--variables', '{"w":{},"n":"x"}']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--query' } });
+      expect(json.error.hint).toMatch(hint);
+    });
+
+    it('gives each step once when the backend refuses the same name twice', async () => {
+      refuse('Unknown argument "filter" on field "Query.tables".', 'Unknown argument "condition" on field "Query.tables".');
+      const { json } = await run(['api', 'query', '{ a: tables(filter: {}) { totalCount } b: tables(condition: {}) { totalCount } }']);
+      expect(steps(json)).toEqual(['constructive api describe Query.tables']);
+    });
+  });
 
   it.each([
     [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }, 'permission-denied'],
@@ -531,19 +621,48 @@ describe('api search and api describe', () => {
     reply = ({ body }) => (body.query.includes('__schema') ? { body: { data: SCHEMA } } : { body: { data: {} } });
   });
 
-  it('finds types and root fields before the fields of other types, exact names first, with the first line of each description', async () => {
+  it('finds an exact name first, then the operations, then the types, then the fields of other types, with the first line of each description', async () => {
     const { code, json } = await run(['api', 'search', 'database', '--plane', 'api']);
     expect(code).toBe(0);
     expect(json.data.total).toBe(6);
     expect(json.data.matches).toEqual([
       { kind: 'type', name: 'Database', typeKind: 'OBJECT', description: 'A database of an app.' },
       { kind: 'query', name: 'databases', type: 'DatabaseConnection', description: 'Reads the databases.' },
-      { kind: 'type', name: 'DatabaseConnection', typeKind: 'OBJECT' },
       { kind: 'mutation', name: 'createDatabase', type: 'CreateDatabasePayload', description: 'Creates a database.' },
+      { kind: 'type', name: 'DatabaseConnection', typeKind: 'OBJECT' },
       { kind: 'type', name: 'CreateDatabasePayload', typeKind: 'OBJECT' },
       { kind: 'field', name: 'CreateDatabasePayload.database', type: 'Database' }
     ]);
     expect(seen[0]).toMatchObject({ path: '/api/graphql', authorization: `Bearer ${API_KEY}` });
+  });
+
+  it('lists the operations that hold the term inside their name before the types whose name starts with it', async () => {
+    const invites = {
+      __schema: {
+        ...SCHEMA.__schema,
+        types: [
+          object('Query', null, [field('invitesModules', named('InvitesModuleConnection')), field('orgInvites', named('OrgInviteConnection'))]),
+          object('Mutation', null, [field('createOrgInvite', named('CreateOrgInvitePayload'))]),
+          object('InvitesModule', null, []),
+          object('InvitesModuleConnection', null, []),
+          object('OrgInvite', null, [])
+        ]
+      }
+    };
+    reply = ({ body }) => (body.query.includes('__schema') ? { body: { data: invites } } : { body: { data: {} } });
+    const { json } = await run(['api', 'search', 'invite', '--plane', 'modules']);
+    expect(json.data.matches.map((match: { name: string }) => match.name)).toEqual(['invitesModules', 'orgInvites', 'createOrgInvite', 'InvitesModule', 'InvitesModuleConnection', 'OrgInvite']);
+  });
+
+  it.each(['organization', 'Organizations', 'team'])('says what an organization is in this API for %s, whose name no operation holds, and first finds its operations', async (term) => {
+    const { code, json } = await run(['api', 'search', term, '--plane', 'modules']);
+    expect(code).toBe(0);
+    expect(json.meta.next.slice(0, 3).map((step: { command: string }) => step.command)).toEqual([
+      'constructive api search createUser --plane auth',
+      'constructive api search OrgInvite --plane admin',
+      'constructive api search OrgMembership --plane admin'
+    ]);
+    expect(json.meta.warnings).toContainEqual(expect.stringMatching(/^An organization is a user of type 2 /));
   });
 
   it.each([[['api', 'search', 'database']], [['api', 'search', 'database', '--plane', 'modules']]])('does not point %j to the app plane when that is not the case', async (argv) => {
@@ -614,6 +733,19 @@ describe('api search and api describe', () => {
     expect(code).toBe(1);
     expect(json.error.code).toBe('not-found');
     expect(json.meta.next[0].command).toBe('constructive api search Nope');
+  });
+
+  it.each([
+    ['AuthzValueExistsParams', 'a rule type', 'constructive access types AuthzValueExists'],
+    ['AuthzDirectOwner', 'a rule type', 'constructive access types AuthzDirectOwner'],
+    ['DataDirectOwnerParams', 'a node type', 'constructive table nodes DataDirectOwner'],
+    ['CheckGreaterThan', 'a node type', 'constructive table nodes CheckGreaterThan']
+  ])('answers %s, a type of the node type registry that no schema has, with the command that shows it', async (name, what, step) => {
+    const { code, json } = await run(['api', 'describe', name, '--plane', 'modules']);
+    expect(code).toBe(1);
+    expect(json.error.code).toBe('not-found');
+    expect(json.error.message).toContain(`is ${what}, not a GraphQL type`);
+    expect(json.meta.next.map((next: { command: string }) => next.command)).toEqual([step]);
   });
 });
 
