@@ -734,6 +734,19 @@ describe('api search and api describe', () => {
     expect(json.error.code).toBe('not-found');
     expect(json.meta.next[0].command).toBe('constructive api search Nope');
   });
+
+  it.each([
+    ['AuthzValueExistsParams', 'a rule type', 'constructive access types AuthzValueExists'],
+    ['AuthzDirectOwner', 'a rule type', 'constructive access types AuthzDirectOwner'],
+    ['DataDirectOwnerParams', 'a node type', 'constructive table nodes DataDirectOwner'],
+    ['CheckGreaterThan', 'a node type', 'constructive table nodes CheckGreaterThan']
+  ])('answers %s, a type of the node type registry that no schema has, with the command that shows it', async (name, what, step) => {
+    const { code, json } = await run(['api', 'describe', name, '--plane', 'modules']);
+    expect(code).toBe(1);
+    expect(json.error.code).toBe('not-found');
+    expect(json.error.message).toContain(`is ${what}, not a GraphQL type`);
+    expect(json.meta.next.map((next: { command: string }) => next.command)).toEqual([step]);
+  });
 });
 
 const DERIVED_PLANES = ['admin', 'usage', 'storage', 'objects', 'config', 'remote'];

@@ -9,6 +9,7 @@ import {
   type IntrospectionType,
   type IntrospectionTypeRef
 } from 'graphql';
+import { allNodeTypes, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
@@ -346,6 +347,20 @@ function searchNext(all: Match[], matches: Match[], plane: () => Plane | undefin
   return matches.length ? [ctx.nextFor('api describe', { name: matches[0].name, plane: plane() }, 'See its fields or arguments')] : [];
 }
 
+const RULE_TYPES = new Set(policyNodeTypes.map((node) => node.name));
+const NODE_TYPES = new Set(allNodeTypes.map((node) => node.name));
+
+/**
+ * For a type of the node type registry or its parameters (AuthzValueExistsParams), which no GraphQL schema has: what
+ * it is, and the command that shows it.
+ */
+function registryType(name: string, ctx: CommandContext): { what: string; step: NextStep } | undefined {
+  const type = name.replace(/Params$/, '');
+  if (RULE_TYPES.has(type)) return { what: `${type} is a rule type`, step: ctx.nextFor('access types', { type }, `See the parameters of the rule type ${type}`) };
+  if (NODE_TYPES.has(type)) return { what: `${type} is a node type`, step: ctx.nextFor('table nodes', { type }, `See the node type ${type}`) };
+  return undefined;
+}
+
 const DescribeInput = z.object({
   name: z.string().describe('A type, Type.field, or a root field name'),
   limit: z.number().int().min(1, { error: 'must be 1 or more' }).default(50).describe('Show at most this many fields of a type'),
@@ -366,6 +381,15 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
     const description = describe(schema, input.name, limit);
     if (!description) {
       const { planes, leftOut } = input.plane === undefined ? await planesWith(input.name, target, ctx) : { planes: [], leftOut: [] };
+      const registry = planes.length ? undefined : registryType(input.name, ctx);
+      if (registry) {
+        throw new CliError<CliCode>({
+          code: 'not-found',
+          message: `The schema of ${target.endpoint} has no type or field named "${input.name}": ${registry.what}, not a GraphQL type.`,
+          hint: `Run "${registry.step.command}" to see it.`,
+          next: [registry.step]
+        });
+      }
       const where = planes.length ? ` The ${listed(planes)} ${planes.length === 1 ? 'plane has' : 'planes have'} it.` : '';
       throw new CliError<CliCode>({
         code: 'not-found',
