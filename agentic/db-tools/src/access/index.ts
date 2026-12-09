@@ -32,5 +32,5 @@ export {
   TABLE_NEEDS,
   type TableKind
 } from './provisioning';
-export { checkRule, POLICY_ROLES, type ReadingRule, type ReadingTable, readLoopFailure, tablesRead } from './rule-check';
+export { checkRule, POLICY_ROLES, type ReadingRule, type ReadingTable, readLoopFailure, tableColumnsRead, tablesRead } from './rule-check';
 export { explainPolicy, POLICY_WORDS, type PolicyWordsTemplate } from './words';

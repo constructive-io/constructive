@@ -1,7 +1,20 @@
 import { type HarnessTool, listed, type PlanTableAccess, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
-import { columnsReadByPolicies, dataNodesForPolicies, fieldsAddedByNodes, type ReadingTable, readLoopFailure, ROW_ID, type TableAccessInput, type TableNamedAlone, tablePolicyFromBlueprint, tablesNamedWithSchema, withTableKeys } from '../access';
+import {
+  columnsReadByPolicies,
+  dataNodesForPolicies,
+  fieldsAddedByNodes,
+  type ReadingTable,
+  readLoopFailure,
+  ROW_ID,
+  type TableAccessInput,
+  tableColumnsRead,
+  type TableNamedAlone,
+  tablePolicyFromBlueprint,
+  tablesNamedWithSchema,
+  withTableKeys,
+} from '../access';
 import { isObject } from '../access/policies';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
@@ -320,42 +333,61 @@ function junctionAsTable(table: string, { links, ends }: NonNullable<ColumnsAtBu
   );
 }
 
+// A rule the backend builds with its table that reads a column a relation adds to `table` later, as a failure, with the
+// two ways that work: the column in the fields of the table, which the relation then links, or the rule built after
+// the relations.
+function beforeRelation(reads: string, column: string, table: string, by: RelationColumn, rule: BlueprintPolicy): ToolFailure {
+  const named = tablesNamedWithSchema(rule.data).find(({ tableKey }) => tableKey === 'ref_table');
+  return {
+    code: 'invalid-input',
+    message: `${reads}, which relation ${by.relation} (${by.type}) adds to ${table}. The backend builds this rule with its table, before the relations, so the column does not exist yet.`,
+    hint:
+      `List ${column} in the fields of ${table} too, with "is_required": ${by.required} as the relation has it: the relation then links the column that is there.` +
+      (named ? ` Or name ${named.name} by "ref_table" alone, with no "ref_schema": the backend builds such a rule after the relations.` : ''),
+  };
+}
+
 /**
  * The first rule of a new table, or of a junction table, that reads a column the table does not have when the backend
  * builds the rule, as a failure, or null. The backend builds a rule of a table with the table, unless the rule names a
  * table by "ref_table" alone: then after the relations, which add their columns. It builds the rules of a junction table
- * before its link columns. A column it cannot tell the table lacks is no refusal.
+ * before its link columns. A rule of a new table built with it may also name, by "ref_schema" and "ref_table", itself
+ * or an earlier table of the blueprint, `others`, and join on a column of it a relation adds later. A column it cannot
+ * tell the table lacks is no refusal.
  */
-function ruleColumnProblem(where: string, table: string, rules: readonly BlueprintPolicy[], at: ColumnsAtBuild): ToolFailure | null {
+function ruleColumnProblem(
+  where: string,
+  table: string,
+  rules: readonly BlueprintPolicy[],
+  at: ColumnsAtBuild,
+  others: (name: string) => ColumnsAtBuild | undefined = () => undefined,
+): ToolFailure | null {
   for (const [index, rule] of rules.entries()) {
     const afterRelations = !at.junction && builtAfterRelations(rule);
+    const reads = (column: string, of = '') => `${where}, rule ${index + 1} (${rule.$type}) reads the column "${column}"${of}`;
     for (const { column } of columnsReadByPolicies([tablePolicyFromBlueprint(rule)]).columns) {
       if (at.own.has(column) || (afterRelations && at.later.has(column))) continue;
       const by = at.later.get(column);
-      const reads = `${where}, rule ${index + 1} (${rule.$type}) reads the column "${column}"`;
       if (by && at.junction) {
         return {
           code: 'invalid-input',
-          message: `${reads}, a link column of the junction table ${table}. The backend makes the junction table with the relation's nodes and rules, and adds its link columns after them, so the column does not exist yet.`,
+          message: `${reads(column)}, a link column of the junction table ${table}. The backend makes the junction table with the relation's nodes and rules, and adds its link columns after them, so the column does not exist yet.`,
           hint: junctionAsTable(table, at.junction),
         };
       }
-      if (by) {
-        const named = tablesNamedWithSchema(rule.data).find(({ tableKey }) => tableKey === 'ref_table');
-        return {
-          code: 'invalid-input',
-          message: `${reads}, which relation ${by.relation} (${by.type}) adds to ${table}. The backend builds this rule with the table, before the relations, so the column does not exist yet.`,
-          hint:
-            `List ${column} in the fields of ${table} too, with "is_required": ${by.required} as the relation has it: the relation then links the column that is there.` +
-            (named ? ` Or name ${named.name} by "ref_table" alone, with no "ref_schema": the backend builds such a rule after the relations.` : ''),
-        };
-      }
+      if (by) return beforeRelation(reads(column), column, table, by, rule);
       if (!at.whole || (afterRelations && !at.laterWhole)) continue;
       return {
         code: 'invalid-input',
-        message: `${reads}, which no field or node of ${table} adds${afterRelations ? ', and no relation of the blueprint' : ''}, so the backend cannot build the rule.`,
+        message: `${reads(column)}, which no field or node of ${table} adds${afterRelations ? ', and no relation of the blueprint' : ''}, so the backend cannot build the rule.`,
         hint: at.junction ? junctionAsTable(table, at.junction) : `Add ${column} to the fields of ${table}, or name a column it has.`,
       };
+    }
+    if (afterRelations || at.junction) continue;
+    for (const { table: named, columns } of tableColumnsRead(rule.$type, (rule.data ?? {}) as Record<string, unknown>)) {
+      const there = named.schema !== undefined && named.id === undefined && named.name !== undefined ? others(named.name) : undefined;
+      const column = there && columns.find((each) => !there.own.has(each) && there.later.has(each));
+      if (column) return beforeRelation(reads(column, ` of ${named.name}`), column, named.name, there.later.get(column), rule);
     }
   }
   return null;
@@ -454,6 +486,7 @@ function blueprintChecks(
     return needed.problems.length ? { code: 'invalid-input', message: `${where}: ${needed.problems.join(' ')}` } : null;
   };
   const readings: ReadingTable[] = [];
+  const atBuild = new Map<string, ColumnsAtBuild>();
   for (const table of newTables(checked)) {
     const clash = fieldNodeClash(table) ?? renamedFieldNamed(table, checked) ?? checkConstraintProblem(table, checked);
     if (clash) return { kind: 'failed', failure: clash };
@@ -461,7 +494,11 @@ function blueprintChecks(
     const added = fieldsAddedByNodes(table.nodes ?? []);
     const columns = [...(table.fields ?? []).map(({ name }) => name), ...added.fields.map(({ name }) => name)];
     const at: ColumnsAtBuild = { own: new Set(columns), whole: added.unknown.length === 0, ...builtLater(table.table_name) };
-    const problem = neededProblem(where, rulesOf(table), columns) ?? inheritProblem(where, table.table_name, table.nodes, at) ?? ruleColumnProblem(where, table.table_name, rulesOf(table), at);
+    atBuild.set(table.table_name, at);
+    const problem =
+      neededProblem(where, rulesOf(table), columns) ??
+      inheritProblem(where, table.table_name, table.nodes, at) ??
+      ruleColumnProblem(where, table.table_name, rulesOf(table), at, (name) => atBuild.get(name));
     if (problem) return { kind: 'failed', failure: problem };
     readings.push({ name: table.table_name, rules: rulesOf(table).map(readingRule) });
   }
@@ -498,20 +535,29 @@ function schemasNamed(definition: BlueprintDefinition): string[] {
   ].filter((name): name is string => typeof name === 'string');
 }
 
-/** The first rule that names a table of the blueprint with a schema, as a failure, or null. */
+/**
+ * The first rule of a table entry that names with a schema a table the backend makes after the rule, as a failure, or
+ * null: a later table of the blueprint, or the junction table of one of its relations. The backend builds the tables in
+ * the order of "tables", each with such a rule, and then the relations.
+ */
 function blueprintTableWithSchema(definition: BlueprintDefinition): ToolFailure | null {
-  const made = madeNames(definition);
-  for (const table of definition.tables) {
+  const junctions = new Set(newJunctions(definition).map(({ relation }) => relation.junction_table_name));
+  for (const [at, table] of definition.tables.entries()) {
+    const later = new Set(newTables({ ...definition, tables: definition.tables.slice(at + 1) }).map((each) => each.table_name));
     for (const [index, rule] of rulesOf(table).entries()) {
-      const [named] = tablesNamedWithSchema(rule.data).filter(({ name }) => made.has(name));
+      const [named] = tablesNamedWithSchema(rule.data).filter(({ name }) => later.has(name) || junctions.has(name));
       if (!named) continue;
       const { name, idKey, schemaKey, tableKey } = named;
+      const alone = `a rule that names a table of the blueprint by "${tableKey}" alone`;
+      const reorder = junctions.has(name) || !table.table_name ? '' : `List ${name} before ${table.table_name} in "tables", or name it by "${tableKey}" alone. `;
       return {
         code: 'invalid-input',
         message:
-          `Table "${table.table_name ?? 'of the module'}", rule ${index + 1} (${rule.$type}): "${schemaKey}" and "${tableKey}" name ${name}, a table of this blueprint. ` +
-          `The backend builds a rule that gives a schema at once, before the later tables of the blueprint exist, and a rule that names a table of the blueprint by "${tableKey}" alone once all of them do.`,
-        hint: `For another table named ${name}, give its "${idKey}".`,
+          `Table "${table.table_name ?? 'of the module'}", rule ${index + 1} (${rule.$type}): "${schemaKey}" and "${tableKey}" name ${name}, ` +
+          (junctions.has(name)
+            ? `the junction table of a relation of this blueprint. The backend builds a rule that gives a schema with its table, before the relations make their junction tables, and ${alone} after them.`
+            : `a later table of this blueprint. The backend builds a rule that gives a schema with its table, in the order of "tables", so before ${name} exists, and ${alone} once all of them do.`),
+        hint: `${reorder}For another table named ${name}, give its "${idKey}".`,
         calls: [suggest('describe_policy_type', { type: rule.$type }, `Name ${name}, a table of this blueprint, by "${tableKey}" alone, with no "${schemaKey}"`)],
       };
     }

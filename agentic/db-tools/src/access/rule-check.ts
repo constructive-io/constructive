@@ -327,15 +327,29 @@ export function checkRule(type: string, data: unknown, context: RuleContext = {}
  * out, so a loop through them is not found.
  */
 export function tablesRead(type: string, data: Record<string, unknown>): TableRef[] {
-  const tables: TableRef[] = [];
+  return tableColumnsRead(type, data).map(({ table }) => table);
+}
+
+const joinColumns = (join: unknown, key: 'ref_column' | 'local_column'): string[] =>
+  (Array.isArray(join) ? join : []).flatMap((part) => (isObject(part) && typeof part[key] === 'string' ? [part[key] as string] : []));
+
+/**
+ * Each table the AuthzValueExists nodes of a rule read, with the columns of it the node joins on: the "ref_column" of its
+ * join, and the "local_column" of the join of its "exists" (a column of the same table).
+ */
+export function tableColumnsRead(type: string, data: Record<string, unknown>): Array<{ table: TableRef; columns: string[] }> {
+  const read: Array<{ table: TableRef; columns: string[] }> = [];
   eachLeaf(type, data, '', (node, values) => {
     if (node !== 'AuthzValueExists') return;
     const { ref_table_id: id, ref_schema: schema, ref_table: name } = values;
     if (typeof id === 'string' || typeof name === 'string') {
-      tables.push({ ...(typeof id === 'string' ? { id } : {}), ...(typeof schema === 'string' ? { schema } : {}), ...(typeof name === 'string' ? { name } : {}) });
+      read.push({
+        table: { ...(typeof id === 'string' ? { id } : {}), ...(typeof schema === 'string' ? { schema } : {}), ...(typeof name === 'string' ? { name } : {}) },
+        columns: [...joinColumns(values.join, 'ref_column'), ...joinColumns(isObject(values.exists) ? values.exists.join : undefined, 'local_column')],
+      });
     }
   });
-  return tables;
+  return read;
 }
 
 /** A rule of a table as the check of loops reads it. */
