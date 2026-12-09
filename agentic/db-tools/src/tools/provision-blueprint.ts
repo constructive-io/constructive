@@ -215,10 +215,15 @@ type ProvisionedTable = {
   relationCount: number;
 };
 
+/** A junction table a many-to-many relation of the blueprint made, as the backend stored it, and the tables it links. */
+type JunctionTable = { name: string; links: [string, string] };
+
 export type ProvisionBlueprintDetails = {
+  /** The tables the build made: those of the blueprint, and the junction tables of its relations. */
   created: number;
   total: number;
   tables: ProvisionedTable[];
+  junctionTables: JunctionTable[];
   error: string | null;
   /**
    * The construction the backend queued, also when the build then failed or
@@ -246,6 +251,7 @@ function formatText(name: string, details: ProvisionBlueprintDetails): string {
     }
     lines.push(`  - ${table.name} (${parts.join(', ')})`);
   }
+  for (const junction of details.junctionTables) lines.push(`  - ${junction.name} (the junction table of ${junction.links[0]} and ${junction.links[1]})`);
   return lines.join('\n');
 }
 
@@ -266,6 +272,7 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
       created: 0,
       total: 0,
       tables: [],
+      junctionTables: [],
       error: null,
       constructionId: null,
       findings: [],
@@ -305,11 +312,16 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
       const named = <T extends object>(given: string, as: string | undefined, rest: T) =>
         as && as !== given ? { name: as, requestedName: given, ...rest } : { name: given, ...rest };
 
-      const relations = (definition.relations ?? []) as Array<{ source_table?: string }>;
+      const relations = (definition.relations ?? []) as Array<{ $type?: string; source_table?: string; target_table?: string; junction_table_name?: string }>;
+      const junctionTables = relations.flatMap((relation): JunctionTable[] =>
+        relation.$type === 'RelationManyToMany' && relation.junction_table_name
+          ? [{ name: storedName(relation.junction_table_name) ?? relation.junction_table_name, links: [relation.source_table, relation.target_table] }]
+          : [],
+      );
       const given = new Map(params.definition.tables.filter((table) => typeof table.table_name === 'string').map((table) => [table.table_name, table]));
       const details: ProvisionBlueprintDetails = {
-        created: made.length,
-        total: made.length,
+        created: made.length + junctionTables.length,
+        total: made.length + junctionTables.length,
         tables: made.map((table) =>
           named(table.table_name, stored.get(tables[table.table_name]) ?? storedName(table.table_name), {
             fields: (given.get(table.table_name)?.fields ?? []).map((field) =>
@@ -319,6 +331,7 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
             relationCount: relations.filter((relation) => relation.source_table === table.table_name).length,
           }),
         ),
+        junctionTables,
         error: null,
         constructionId,
         findings: addedFindings(provisionBlueprintPlan(ready.value)),
@@ -330,6 +343,7 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
         created: 0,
         total: made.length,
         tables: [],
+        junctionTables: [],
         error: failure.message,
         constructionId: err instanceof BlueprintBuildError ? err.constructionId : null,
         findings: [],

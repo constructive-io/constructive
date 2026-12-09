@@ -59,6 +59,7 @@ describe('the result of table add', () => {
   const details = {
     created: 1,
     total: 1,
+    junctionTables: [] as Array<{ name: string; links: [string, string] }>,
     error: null as string | null,
     constructionId: 'c-1',
     findings: [] as Array<{ table: string; id: string; level: 'high' | 'medium' | 'low'; summary: string; columns?: string[] }>,

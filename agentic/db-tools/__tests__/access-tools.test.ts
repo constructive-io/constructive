@@ -1007,6 +1007,19 @@ describe('the findings a change adds, in its result', () => {
   });
 });
 
+describe('what provision_blueprint says it made', () => {
+  it('counts and names the junction table of a many-to-many relation, in a blueprint of no other table', async () => {
+    otherTables = [{ id: 't2', name: 'tags', category: 'APP', schemaId: 'schema-1' }];
+    const relation = { $type: 'RelationManyToMany', source_table: 'posts', target_table: 'tags', junction_table_name: 'post_tags', delete_action: 'c' };
+
+    const result = await run('provision_blueprint', { name: 'links', description: 'Links', definition: { tables: [], relations: [relation] } });
+
+    expect(result.failure).toBeUndefined();
+    expect(result.details.created).toBe(1);
+    expect((result.content[0] as { text: string }).text).toBe('Created 1 table from "links":\n  - post_tags (the junction table of posts and tags)');
+  });
+});
+
 describe('add_policies follows the registry for a rule list', () => {
   it('adds the Data node of AuthzMemberOwner', async () => {
     const result = await run('add_policies', { table_name: 'posts', policies: [{ $type: 'AuthzMemberOwner', privileges: ['update'], data: { membership_type: 2 } }] });
