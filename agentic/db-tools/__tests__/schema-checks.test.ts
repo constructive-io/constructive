@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools, constructiveGateDeps } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
 
 // The project has one table, "tasks", with the field "title", and a template
@@ -63,7 +63,7 @@ function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
   if (/policies/.test(query)) return { data: { policies: { nodes: POLICY_ROWS } } };
   if (/fields/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'title', tableId: 't1', type: { name: 'text' }, isRequired: true, defaultValue: null }] } } };
   if (/tables/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'tasks', category: 'APP' }, { id: 't2', name: 'users', category: 'APP' }] } } };
-  return { data: {} };
+  return emptyAnswer(query);
 }
 
 let cwd: string;
@@ -86,6 +86,17 @@ afterEach(async () => {
 
 const tool = (name: string): AnyHarnessTool => constructiveDbTools.find((candidate) => candidate.name === name);
 const run = (name: string, params: Record<string, unknown>) => tool(name).execute(tool(name).parameters.parse(params), { cwd });
+
+describe('a read whose answer has no list', () => {
+  it('is a backend fault, never a schema with no tables', async () => {
+    await backend.close();
+    backend = await startFakeBackend((request) => projectAnswer(request.query, 'ME') ?? (/tables/.test(request.query) ? { data: { tables: null } } : answer(request)));
+
+    const result = await run('describe_schema', {});
+
+    expect(result.failure).toMatchObject({ code: 'backend-error', retryable: true });
+  });
+});
 
 describe('a name that is already taken in the project', () => {
   it.each([
@@ -144,7 +155,7 @@ describe('a name the backend stores differently', () => {
     expect(result.failure).toMatchObject({
       code: 'not-found',
       message: 'Table "task_s" not found in current schema. The backend stores that name as "tasks", and a table of that name exists.',
-      hint: 'Call again with the name "tasks".',
+      hint: 'Try again with the name "tasks".',
     });
   });
 

@@ -25,7 +25,7 @@ await server.closed;           // the client closed stdin
 
 `readOnly: true` serves the tools whose effect is `read`. `readOnly: false` serves every tool: each one whose effect is `write` or `destructive` shows the person its plan in a form, and runs only when they accept it.
 
-Each tool is listed under its own name, with its label as `title`, its description, and its zod parameters as the input schema:
+Each tool is listed under its own name, with its label as `title`, its description, and its zod parameters as the input schema. Some model APIs refuse a tool whose input schema has `anyOf`, `oneOf`, `allOf` or `not` at its root, so the listed schema leaves such a rule out, and the sentence the schema gives as `x-rule` beside it ends the description; a call is still checked against the whole schema. A tool with a root rule and no `x-rule` is refused when the server is made:
 
 | Effect | `annotations` |
 |---|---|

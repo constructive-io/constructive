@@ -84,7 +84,7 @@ function mockFetchWith(entityIdsSupported: boolean) {
         },
       }
       : { data: { createPrincipal: { result: 'prin-1' } } };
-    return { ok: true, status: 200, json: async () => json };
+    return new Response(JSON.stringify(json), { status: 200 });
   });
 }
 
@@ -183,13 +183,9 @@ describe('create_api_key execute', () => {
     useContext();
     mockGetHost.mockReturnValue(makeHost() as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = jest.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        data: { __type: { inputFields: [{ name: 'name' }, { name: 'entityIds' }] } },
-      }),
-    })) as never;
+    global.fetch = jest.fn(async () =>
+      new Response(JSON.stringify({ data: { __type: { inputFields: [{ name: 'name' }, { name: 'entityIds' }] } } }), { status: 200 }),
+    ) as never;
     const client = makeClient([MINTED]);
     mockCreateClient.mockReturnValue(client);
 

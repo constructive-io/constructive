@@ -35,7 +35,8 @@ export const AuthzDirectOwnerAny: NodeTypeDefinition = {
     'A row with two or more people on it, such as the sender and the receiver of a message.'
   ],
   avoid_when: [
-    'Rows that belong to a team or the app: fence each owner column with AuthzMemberOwner or AuthzAppMemberOwner.'
+    'Rows that belong to a team: fence each owner column with AuthzMemberOwner, so a person who leaves or is banned loses access.',
+    'Rows in an app that approves its members: fence each owner column with AuthzAppMemberOwner, so a person who leaves or is banned loses access.'
   ],
   risks: [
     'Access does not end when a person leaves the team or the app, or is banned.',

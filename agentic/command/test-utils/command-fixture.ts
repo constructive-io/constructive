@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { createCli } from '../src';
+import { type CommandContext, createCli } from '../src';
 
 // With --fixture-tty first, the piped stdin, stdout and stderr pass for a terminal, so the layer prompts; no pty
 // library is needed. The flag is the fixture's own, so it is taken off before the CLI reads the arguments.
@@ -12,6 +12,11 @@ if (tty) {
   Object.assign(process.stdout, { isTTY: true });
   Object.assign(process.stderr, { isTTY: true });
 }
+
+const ignoreInterrupt = (_input: unknown, ctx: CommandContext): Promise<never> => new Promise(() => {
+  setInterval(() => undefined, 1000);
+  ctx.stderr.write('ready\n');
+});
 
 const cli = createCli({
   name: 'fixture',
@@ -37,6 +42,25 @@ const cli = createCli({
         });
         ctx.stderr.write('ready\n');
       })
+    },
+    {
+      name: 'stubborn',
+      summary: 'Ignore an interrupt',
+      effect: 'read',
+      run: ignoreInterrupt
+    },
+    {
+      name: 'stubborn-write',
+      summary: 'Ignore an interrupt while it writes',
+      effect: 'write',
+      immediate: true,
+      run: ignoreInterrupt
+    },
+    {
+      name: 'hollow',
+      summary: 'Wait for work that never comes',
+      effect: 'read',
+      run: () => new Promise(() => undefined)
     },
     {
       name: 'linger',

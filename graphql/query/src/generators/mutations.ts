@@ -15,11 +15,11 @@ import type { MutationOptions } from '../types/mutation';
 import type { Table } from '../types/schema';
 import { isRelationalField } from './field-selector';
 import {
-  toCamelCaseSingular,
   toCreateInputTypeName,
   toCreateMutationName,
   toDeleteInputTypeName,
   toDeleteMutationName,
+  toTableFieldName,
   toUpdateInputTypeName,
   toUpdateMutationName,
 } from './naming-helpers';
@@ -55,7 +55,7 @@ export function buildPostGraphileCreate(
   { input: { [key: string]: Record<string, unknown> } }
 > {
   const mutationName = toCreateMutationName(table.name, table);
-  const singularName = toCamelCaseSingular(table.name, table);
+  const singularName = toTableFieldName(table.name, table);
   const inputTypeName = toCreateInputTypeName(table.name, table);
 
   // Create the variable definition for $input
@@ -132,7 +132,7 @@ export function buildPostGraphileUpdate(
   { input: { id: string | number } & Record<string, unknown> }
 > {
   const mutationName = toUpdateMutationName(table.name, table);
-  const singularName = toCamelCaseSingular(table.name, table);
+  const singularName = toTableFieldName(table.name, table);
   const inputTypeName = toUpdateInputTypeName(table.name, table);
 
   // Create the variable definition for $input

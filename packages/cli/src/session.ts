@@ -1,5 +1,6 @@
-import { CliError, type CommandContext, ExitCode, isCliError, type NextStep, type NextWord, type StepOptions } from '@agentic-kit/command';
+import { CliError, type CommandContext, type CommandExample, ExitCode, isCliError, type NextStep, type NextWord, type StepOptions, visibleText } from '@agentic-kit/command';
 import {
+  answerText,
   classifyBackendErrors,
   configureHost,
   type DatabaseProbe,
@@ -7,10 +8,13 @@ import {
   probeBoundDatabase,
   PROJECT_FILE,
   type ProjectFile,
-  readProjectFile
+  type ProvisionStage,
+  readProjectFile,
+  transportFailure
 } from '@agentic-kit/db-tools';
 import type { PlanAccount, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import {
+  AGENT_NAME_RULE,
   agentSession,
   type AgentUnusableReason,
   type BackendConfig,
@@ -20,7 +24,11 @@ import {
   clearSignInChallenge,
   type CodeMethod,
   type ConfigStore,
+  CONTEXT_NAME_MAX,
+  CONTEXT_NAME_PATTERN,
+  CONTEXT_NAME_RULE,
   ContextNameError,
+  type CredentialCheck,
   type KeyRevocation,
   loadSignInChallenge,
   openStore,
@@ -36,19 +44,37 @@ import {
   SignInError,
   type SignInErrorKind,
   type SignInProof,
-  stashBaseDir
+  stashBaseDir,
+  StoreUnusableError,
+  verifySession
 } from '@agentic-kit/session';
 import path from 'path';
+import type { Writable } from 'stream';
 import { z } from 'zod';
 
 import type { CliCode } from './errors';
 
 export const CLI_NAME = 'constructive';
 
+/**
+ * The examples of a change, in the order every change page teaches them: see the plan, apply that plan, and once the
+ * script form, which applies whatever the plan is without showing it. `words` follow the CLI name; `secret` pipes in
+ * the person's password, which the change needs to apply; `scriptNote` adds what the script form does next.
+ */
+export function changeExamples(words: string, options: { plan?: string; secret?: boolean; scriptNote?: string } = {}): CommandExample[] {
+  const pipe = options.secret ? 'printf %s "$PASSWORD" | ' : '';
+  const stdin = options.secret ? ' --password-stdin' : '';
+  return [
+    { command: `${CLI_NAME} ${words} --dry-run`, description: options.plan ?? 'See the plan; nothing changes' },
+    { command: `${pipe}${CLI_NAME} ${words} --approve "$PLAN_ID"${stdin}`, description: 'Apply that plan: PLAN_ID is the planId the dry run gave, also in its next step' },
+    { command: `${pipe}${CLI_NAME} ${words} --yes${stdin}`, description: `From a script: apply it without showing a plan to anyone${options.scriptNote ? `; ${options.scriptNote}` : ''}` }
+  ];
+}
+
 const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
 /** The step that signs in to the app of the bound database, which the record commands act as. */
-const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app.`;
+export const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;
@@ -95,6 +121,7 @@ const TROUBLE: Record<AgentUnusableReason, AgentTrouble> = {
   'not-found': 'set-up-again',
   'issuer-mismatch': 'set-up-again',
   'set-up-again': 'renew',
+  gone: 'set-up-again',
   unreadable: 'set-up-again',
   'mint-failed': 'retry'
 };
@@ -130,11 +157,25 @@ function invalidOverride(variable: string, problem: string, fix: string): CliErr
   return new CliError<CliCode>({ code: 'invalid-override', message: problem, hint: fix, exitCode: ExitCode.usage, details: { variable } });
 }
 
-/** The shared store under `CONSTRUCTIVE_STASH_DIR`, or the `invalid-override` error for an empty one. */
-export function openCliStore(env: NodeJS.ProcessEnv): ConfigStore {
+/**
+ * The shared store under `CONSTRUCTIVE_STASH_DIR`, or the home directory. A directory of the store that cannot be made
+ * is `invalid-override` when the variable chose it; that, or a damaged file, is `store-unusable` otherwise.
+ */
+export function openCliStore(ctx: CommandContext): ConfigStore {
+  const { env } = ctx;
   try {
     return openStore(stashBaseDir(env));
   } catch (error) {
+    if (error instanceof StoreUnusableError) {
+      if (error.kind === 'directory' && env.CONSTRUCTIVE_STASH_DIR !== undefined) throw invalidOverride('CONSTRUCTIVE_STASH_DIR', error.problem, error.fix);
+      throw new CliError<CliCode>({
+        code: 'store-unusable',
+        message: error.problem,
+        hint: error.fix,
+        details: { path: error.path },
+        next: error.kind === 'file' ? [ctx.next(['login', '--email', placeholder('email'), '--password-stdin'], 'Sign in again, once the damaged file is moved away')] : []
+      });
+    }
     if (env.CONSTRUCTIVE_STASH_DIR !== '') throw error;
     throw invalidOverride('CONSTRUCTIVE_STASH_DIR', (error as Error).message, 'Set CONSTRUCTIVE_STASH_DIR to a directory, or unset it.');
   }
@@ -163,12 +204,15 @@ function namedAgent(ctx: CommandContext): string | undefined {
   }
 }
 
-/** Refuses `--as` on a command that acts only as the person: it signs in, signs out, or manages contexts or agents. */
-export function personOnly(ctx: CommandContext, command: string): void {
+/**
+ * Refuses `--as` on a command no agent runs: it signs the person in or out, manages contexts or agents, or, with
+ * `does`, does what it says, such as signing in a user of an app.
+ */
+export function personOnly(ctx: CommandContext, command: string, does = 'acts as the person who is signed in, never as an agent'): void {
   if (ctx.globals.as === undefined) return;
   throw new CliError<CliCode>({
     code: 'invalid-input',
-    message: `${CLI_NAME} ${command} acts as the person who is signed in, never as an agent, so it takes no --as.`,
+    message: `${CLI_NAME} ${command} ${does}, so it takes no --as.`,
     hint: 'Run it without --as.',
     exitCode: ExitCode.usage,
     details: { flag: '--as' }
@@ -185,7 +229,7 @@ export async function openSession(ctx: CommandContext): Promise<Session> {
   const agent = namedAgent(ctx);
   if (agent === undefined) return openPersonSession(ctx);
   const { env } = ctx;
-  const store = openCliStore(env);
+  const store = openCliStore(ctx);
   const named = knownContext(ctx, store);
   const state = await agentSession({ store, name: agent, context: named, env });
   if (state.kind === 'invalid-override') throw invalidOverride(state.variable, state.problem, state.fix);
@@ -223,7 +267,7 @@ function knownContext(ctx: CommandContext, store: ConfigStore): string | undefin
 /** The person's session, never an agent's: for the commands that act as the person, and for a sign-in step. */
 export function openPersonSession(ctx: CommandContext): PersonSessionHandle {
   const { env } = ctx;
-  const store = openCliStore(env);
+  const store = openCliStore(ctx);
   const named = knownContext(ctx, store);
   const state = resolveSession({ context: named, env, store });
   if (state.kind === 'invalid-override') throw invalidOverride(state.variable, state.problem, state.fix);
@@ -264,6 +308,7 @@ export function openStoredPersonSession(ctx: CommandContext, command: string): P
       exitCode: ExitCode.usage
     });
   }
+  if (state.kind !== 'signed-in') throw signedOutError(session);
   return session;
 }
 
@@ -304,6 +349,7 @@ export function repairStep(store: ConfigStore, name: string, next: NextBuilder, 
 /** What happened to the API key of a removed session, in words. */
 export const KEY_TEXT: Record<KeyRevocation['kind'], string> = {
   revoked: 'the API key is revoked',
+  'already-ended': 'the API key had been revoked or had ended already',
   absent: 'it had no API key',
   failed: 'the API key could not be revoked'
 };
@@ -339,19 +385,28 @@ function invalidBackendError(session: Session, context: string, plane: Plane, pr
  * Points the database tools at the session's context, so a tool acts on the
  * same backend and account as the command. Fails with `incomplete-backend`
  * when the context lacks a plane, and `invalid-backend` when one cannot be used.
+ * `stderr` gets a line for each stage a provision waits in.
  */
-export function bindTools(session: Session): void {
+export function bindTools(session: Session, stderr?: Writable): void {
   if (session.state.kind === 'incomplete-backend') throw incompleteBackendError(session, session.state.context, session.state.missing);
   if (session.state.kind === 'invalid-backend') throw invalidBackendError(session, session.state.context, session.state.plane, session.state.problem);
-  configureTools(session);
+  configureTools(session, stderr);
 }
+
+/** What a provision waits for, by its stage: one plain line each, so a slow provision never looks like a hung one. */
+const PROVISION_STAGE: Record<ProvisionStage, (database: string) => string> = {
+  queued: (database) => `Waiting for the backend to start creating the database ${database}.`,
+  provisioning: (database) => `The backend is creating the database ${database}. This can take a minute.`,
+  'owner-setup': (database) => `The database ${database} exists. The backend is setting up its owner.`
+};
 
 /**
  * `bindTools` without the plane check, for a command that reports the state rather than acting on it. The CLI never
  * prepares an app in the project, so a new database comes with no clone and no install.
  */
-export function configureTools(session: Session): void {
+export function configureTools(session: Session, stderr?: Writable): void {
   configureHost({
+    ...(stderr ? { provisionProgress: (database: string, stage: ProvisionStage) => stderr.write(`${visibleText(PROVISION_STAGE[stage](database))}\n`) } : {}),
     ...sessionToolsHost({
       signInHint: session.agent ? agentCheckHint(session.agent) : SIGN_IN_HINT,
       appSignInHint: APP_SIGN_IN_HINT,
@@ -528,6 +583,62 @@ export async function agentStep<T, R extends T>(ctx: CommandContext, step: StepR
   return step.refused(again) ? { kind: 'unusable', refused: again, session: refusedAgain(renewed) } : { kind: 'done', outcome: again };
 }
 
+type Checked = { session: Session; check: CredentialCheck | null };
+
+/**
+ * What the backend says of the credential, and the session it says it of. Under --as, a token it refuses gets one new
+ * token and one more check (`agentStep`); no new token, or a second refusal, is the agent's session with no check.
+ */
+export async function checkedCredential(ctx: CommandContext, opened: Session): Promise<Checked> {
+  const checked = async (session: Session): Promise<Checked> => ({ session, check: session.state.kind === 'signed-in' ? await verifySession(session.state) : null });
+  const rejected = (outcome: Checked): outcome is Checked & { check: Extract<CredentialCheck, { kind: 'rejected' }> } => outcome.check?.kind === 'rejected';
+  const step = await agentStep(ctx, { again: true, run: (renewed) => checked(renewed ?? opened), refused: rejected });
+  return step.kind === 'done' ? step.outcome : { session: step.session, check: null };
+}
+
+/**
+ * What is known of a stored credential the backend rejected, from its end date: one that has not ended was revoked, or
+ * signed out from another computer or the app.
+ */
+export function rejectedWords(session: Session): string {
+  const expiresAt = activeAccount(session)?.credential.expiresAt;
+  const ends = expiresAt ? Date.parse(expiresAt) : Number.NaN;
+  if (!expiresAt || Number.isNaN(ends)) return 'The backend rejected the stored credential: it was revoked, signed out from another computer or the app, or it ended.';
+  if (ends <= Date.now()) return `The stored credential ended on ${dayOf(expiresAt)}, so the backend rejected it.`;
+  return `The backend rejected the stored credential, which has not reached its end date (${dayOf(expiresAt)}): it was revoked, or signed out from another computer or the app.`;
+}
+
+/** A stored credential the backend rejected: the person signs in again; an agent's key is renewed. */
+export function rejectedError(session: Session, check: Extract<CredentialCheck, { kind: 'rejected' }>): CliError {
+  return new CliError<CliCode>({
+    code: session.agent ? 'agent-unusable' : 'signed-out',
+    message: session.agent
+      ? `The backend rejected the access token of the agent "${session.agent}" (${check.reason}): the agent was deleted, or its key was revoked.`
+      : `${rejectedWords(session)} Commands that need it fail until you sign in again.`,
+    hint: session.agent ? `Renew its key as the person with "${CLI_NAME} agent renew ${session.agent}", or add the agent again if it was deleted.` : 'Sign in again.',
+    next: signInSteps(session),
+    exitCode: ExitCode.signInRequired,
+    ...(check.code ? { details: { serverCode: check.code } } : {})
+  });
+}
+
+/**
+ * The planned state of a change whose apply never sends the stored credential: it signs in afresh with the person's
+ * password, sends the app's own sign-in, or sends nothing to the backend. A rejected stored credential does not stop it.
+ */
+export type StoredCredentialUse = { sendsStoredCredential?: false };
+
+/**
+ * Stops a change when the backend rejects the credential of the run, by the check of `whoami`, or when the agent of
+ * --as got no new token for the one it refused, so no one is asked to approve a change that cannot run. No credential,
+ * or no answer, lets the change go on: its own requests then say what is wrong.
+ */
+export async function refuseRejectedCredential(ctx: CommandContext): Promise<void> {
+  const { session, check } = await checkedCredential(ctx, await openSession(ctx));
+  if (check?.kind === 'rejected') throw rejectedError(session, check);
+  if (session.state.kind === 'agent-unusable') throw agentUnusableError(session, session.state);
+}
+
 /** What follows a change refused under --as once a new token was minted, in place of advice to renew the key. */
 export const newTokenWords = (agent: string): string =>
   `The backend refused the access token of the agent "${agent}", so a new one was minted; the change was not made again by itself.`;
@@ -631,18 +742,12 @@ export function controlPlane(session: Session): ControlPlane {
       userId: state.account.userId
     };
   case 'signed-out':
+  case 'no-backend':
   case 'incomplete-backend':
   case 'invalid-backend':
   case 'issuer-mismatch':
   case 'agent-unusable':
     throw signedOutError(session);
-  case 'no-backend':
-    throw new CliError<CliCode>({
-      code: 'no-backend',
-      message: 'No Constructive backend is chosen.',
-      hint: 'Sign in with login and --api-endpoint, or set CONSTRUCTIVE_API_ENDPOINT.',
-      next: [LOGIN_TO_BACKEND(session.next, session.interactive)]
-    });
   default: {
     const unknown: never = state;
     throw new Error(`Unknown session state ${JSON.stringify(unknown)}.`);
@@ -650,21 +755,28 @@ export function controlPlane(session: Session): ControlPlane {
   }
 }
 
-/** A failed backend answer as a `CliError`, with the codes the tools use. `action` says what was attempted. */
+/**
+ * A failed backend answer to a document of this CLI as a `CliError`, with the codes the tools use, in words that hold no
+ * server text. `action` says what was attempted.
+ */
 export function backendError(response: HttpGraphQLResponse<unknown>, action: string, session: Session): CliError {
-  const message = `${action} failed: ${response.errors.map((error) => error.message).join('; ')}`;
+  const transport = transportFailure(response.errors);
+  if (transport) return new CliError<CliCode>({ code: transport.code, message: `${action} failed: ${transport.detail}.`, hint: transport.hint, retryable: transport.retryable });
+  const message = `${action} failed: ${answerText(response.errors)}.`;
   switch (classifyBackendErrors(response.errors)) {
-  case 'network':
-  case 'server':
-    return new CliError<CliCode>({ code: 'backend-unreachable', message, hint: 'Check that the backend is running, then retry.', retryable: true });
   case 'auth':
     return new CliError<CliCode>({ code: 'signed-out', message, hint: session.agent ? agentCheckHint(session.agent) : SIGN_IN_HINT, next: signInSteps(session), exitCode: ExitCode.signInRequired });
   case 'forbidden':
     return new CliError<CliCode>({ code: 'permission-denied', message });
   case 'suspended':
-    return new CliError<CliCode>({ code: 'database-unavailable', message: `${message}. The database was deleted or is suspended.` });
-  default:
+    return new CliError<CliCode>({ code: 'database-unavailable', message: `${message} The database was deleted or is suspended.` });
+  case 'refused':
     return new CliError<CliCode>({ code: 'failed', message });
+  case 'query':
+  case 'graphql':
+  default:
+    // The document is this CLI's own, so an error without a public code is the backend's, as the database probe reads it.
+    return new CliError<CliCode>({ code: 'backend-error', message, hint: "Retry; if it keeps failing, check the backend's logs.", retryable: true });
   }
 }
 
@@ -741,13 +853,6 @@ const signIn = (why: string) => (ctx: CommandContext): NextStep[] =>
 export const SESSION_STEP_CODES: ReadonlySet<ToolFailureCode> = new Set<ToolFailureCode>(['signed-out', 'step-up-required']);
 
 /**
- * The commands only the CLI knows that help after a failure (sign-in, status,
- * the db commands), for every failure code the tools have. The calls a tool
- * suggests come before them, so an entry never repeats one; an empty list is
- * the decision that the CLI adds none. A new code does not compile until it
- * has an entry.
- */
-/**
  * With no app in the project, db codegen cannot generate the app's SDK: the CLI's own codegen generates an ORM client
  * from the endpoint the failure names, into the project. Its output is given in full, because codegen writes relative
  * to the directory the shell is in, which --cwd does not change. Codegen signs in as no one, so the step has no --as.
@@ -763,11 +868,34 @@ const generateWithoutApp = (ctx: CommandContext, failure: ToolFailure): NextStep
   ];
 };
 
-export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure: ToolFailure) => NextStep[]> = {
-  'invalid-input': (ctx) => [ctx.followUp(['--schema'], { why: 'See every input property', drop: ['yes'] })],
+/** The name of the unbound database of this account that holds the name a provision asked for, when the tool found one. */
+const heldName = (failure: ToolFailure): string | undefined => {
+  const held = failure.context?.heldBy as { databaseName?: unknown } | undefined;
+  return typeof held?.databaseName === 'string' ? held.databaseName : undefined;
+};
+
+/** Whether a failure refuses rules the call wrote: the tools name the rule of each problem. */
+const refusesRules = (failure: ToolFailure): boolean =>
+  Array.isArray(failure.context?.problems) && failure.context.problems.some((problem: { rule?: unknown }) => typeof problem?.rule === 'number');
+
+/**
+ * The commands only the CLI knows that help after a failure (sign-in, status,
+ * the db commands), for every failure code the tools have. They go with the
+ * calls a tool suggests, so an entry never repeats one; an empty list is the
+ * decision that the CLI adds none. A new code does not compile until it has an
+ * entry.
+ */
+export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure: ToolFailure, command: string) => NextStep[]> = {
+  'invalid-input': (ctx, failure, command) => [
+    ...(refusesRules(failure) ? [ctx.next(['help', 'rules'], 'Read the shape of a rule: its type, privileges, role and data')] : []),
+    ctx.next([...command.split(' '), '--schema'], 'See every input property')
+  ],
   'query-too-large': steps(),
   'not-found': steps(),
-  'name-taken': steps(),
+  'name-taken': (ctx, failure) => {
+    const held = heldName(failure);
+    return held ? [ctx.next(['db', 'use', held], 'Bind this directory to the database of yours that has this name')] : [];
+  },
   conflict: steps(),
   'no-rows-changed': steps(),
   partial: steps(SCHEMA_SHOW),
@@ -783,6 +911,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),
   'backend-unreachable': steps(STATUS),
+  'backend-error': steps(),
   'account-mismatch': steps(WHOAMI, DB_RECREATE),
   'db-missing': steps(DB_RECREATE, DB_LIST),
   'db-suspended': steps(DB_STATUS),
@@ -806,9 +935,16 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   failed: steps()
 };
 
-/** The `failureNext` of every command that reports a tool failure; the adapter puts the calls the tool suggests first. */
-export function failureNext(failure: ToolFailure, ctx: CommandContext): NextStep[] {
-  return FAILURE_NEXT[failure.code](ctx, failure);
+/**
+ * The codes whose step from the CLI is the likelier fix, so it comes before the calls the tool suggests: a name a
+ * database of this account holds is most often the database the person made, which they bind with db use.
+ */
+const CLI_STEPS_FIRST: ReadonlySet<ToolFailureCode> = new Set<ToolFailureCode>(['name-taken']);
+
+/** The steps after a failure of `command`: the calls the tool suggests, as commands, and the CLI's own commands for its code. */
+export function failureNext(failure: ToolFailure, ctx: CommandContext, calls: NextStep[], command: string): NextStep[] {
+  const own = FAILURE_NEXT[failure.code](ctx, failure, command);
+  return CLI_STEPS_FIRST.has(failure.code) ? [...own, ...calls] : [...calls, ...own];
 }
 
 export function databaseNext(state: DatabaseState, session: Session): NextStep[] {
@@ -869,6 +1005,7 @@ const SIGN_IN_FAILURE: Record<SignInErrorKind, { code: CliCode; hint: string; ex
   'second-factor-required': { code: 'second-factor-required', hint: 'Run the same command again with the code of your second factor on stdin and --code-stdin.', exitCode: ExitCode.signInRequired },
   'second-factor-unsupported': { code: 'second-factor-unsupported', hint: 'Sign in through the app, or turn on email codes or an authenticator app for the account.', exitCode: ExitCode.signInRequired },
   refused: { code: 'sign-in-refused', hint: 'The server refused this sign-in, or made no key for it; the message says why. Wait, or ask an administrator.' },
+  'rate-limited': { code: 'rate-limited', hint: 'Wait as long as the message says, or a moment, then retry.', retryable: true },
   'backend-unreachable': { code: 'backend-unreachable', hint: 'Check that the backend is running and that the endpoint is right, then retry.', retryable: true },
   'server-error': { code: 'backend-error', hint: 'The backend failed; retry later.', retryable: true }
 };
@@ -907,6 +1044,17 @@ const CODE: Secret = { flag: 'code-stdin', what: 'the code', pipe: '"$CODE"' };
 async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause }: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> {
   const flag = `--${secret.flag}`;
   if (stdin) {
+    // A terminal would show the secret as it is typed, and only Ctrl-D would end the read.
+    if ((ctx.stdin as { isTTY?: boolean }).isTTY) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `${flag} reads ${secret.what} from a pipe, and stdin is a terminal, so nothing was read.`,
+        hint: `Pipe it in, for example: printf %s ${secret.pipe} | ${CLI_NAME} ${command} ${flag}${ctx.interactive ? `. Or run it without ${flag}, to be asked for it with no echo` : ''}.`,
+        exitCode: ExitCode.usage,
+        details: { flag },
+        ...(ctx.interactive ? { next: [ctx.followUp([], { drop: [secret.flag], why: `Be asked for ${secret.what}, with no echo` })] } : {})
+      });
+    }
     const value = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
     if (value) return value;
     throw new CliError<CliCode>({
@@ -928,7 +1076,7 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
       next: [ctx.followUp([flag], { why: `Run it again with ${secret.what} piped to stdin` })]
     });
   }
-  ctx.stderr.write(`${cause}\n`);
+  ctx.stderr.write(`${visibleText(cause)}\n`);
   // The prompt line shows the question's name as a flag, so it is named after the one flag that gives the secret.
   const answers = await ctx.prompter.prompt<Record<string, string | undefined>>({}, [{ type: 'password', name: secret.flag, message: prompt, required: true }]);
   return String(answers[secret.flag] ?? '');
@@ -1020,6 +1168,15 @@ export async function withSignInProof<T>(
     });
   }
 }
+
+const nameInput = (rule: string): z.ZodString => z.string().max(CONTEXT_NAME_MAX, { error: rule }).regex(CONTEXT_NAME_PATTERN, { error: rule });
+
+/** A context name given as input, with its rule in the input schema: it is the stem of a file in the store. */
+export const contextNameInput = (): z.ZodString => nameInput(CONTEXT_NAME_RULE);
+
+/** An agent name given as input, with its rule in the input schema. */
+export const agentNameInput = (): z.ZodString =>
+  nameInput(AGENT_NAME_RULE).refine((name) => !name.endsWith('.json'), { error: AGENT_NAME_RULE }).meta({ not: { pattern: '\\.json$' } });
 
 /** The flag of every command that needs the person's password. */
 // It only says how the password arrives, so the step that adds it still applies the plan the person approved.

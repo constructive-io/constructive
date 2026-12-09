@@ -1,18 +1,18 @@
-import type { HarnessTool, ToolFailure } from '@agentic-kit/harness';
+import type { HarnessTool, PlanTableAccess, ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
-import { dataNodesForPolicies, fieldsAddedByNodes, ROW_ID, tablePolicyFromBlueprint } from '../access';
+import { dataNodesForPolicies, fieldsAddedByNodes, ROW_ID, type TableAccessInput, tablePolicyFromBlueprint } from '../access';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
 import { type Blueprint, blueprintProblems, BlueprintZod } from '../blueprint/blueprint-schema';
-import { fieldTypeToTypeName } from '../blueprint/field-type';
+import { fieldTypeToTypeName, toFieldDefault } from '../blueprint/field-type';
 import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result } from '../failure';
 import { ownedProjectReady } from '../ready';
-import { readSchemas, relationTablesMissing, schemasMissing, storedName, storedTableNames, tablesTaken } from '../schema-resolve';
-import { columnChange } from '../table-access';
-import { relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
+import { readSchemas, relationTablesMissing, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken } from '../schema-resolve';
+import { addedFindings, columnChange, columnPlan, planTableAccess, type TableFinding } from '../table-access';
+import { addedByBackend, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
 
 export type ProvisionBlueprintReady = ProjectContext & { ownerId: string; definition: BlueprintDefinition; related?: RelatedColumns };
 
@@ -155,6 +155,36 @@ export async function provisionBlueprintReady(params: Blueprint, cwd: string): P
   return { kind: 'ok', value: { ...ready.value, definition, ...(related ? { related } : {}) } };
 }
 
+// The access of each table a blueprint creates: its rules and grants as the backend receives them, with the read-only
+// limit the backend adds beside a team rule, its own fields and the columns its nodes add (a new table has no rows),
+// and the names the backend stores differently.
+export const provisionBlueprintPlan = ({ definition, related }: Pick<ProvisionBlueprintReady, 'definition' | 'related'>): PlanTableAccess[] =>
+  definition.tables.flatMap((table) => {
+    if (typeof table.table_name !== 'string') return [];
+    const policies = (table.policies ?? []) as BlueprintPolicy[];
+    const grants = table.grants as TableAccessInput['grants'];
+    const rules = policies.map(tablePolicyFromBlueprint);
+    // The blueprint was refused before this when a rule reads a column the table will not have.
+    const change = columnChange(table.table_name, (table.fields ?? []).map(({ name }) => ({ name })), table.nodes ?? [], rules);
+    const columns = change.kind === 'ok' ? change.value : { added: [], reused: [], failsIfRows: [], fields: [], notes: [] };
+    const own = (table.fields ?? []).map((field) => ({
+      name: field.name,
+      required: field.is_required === true,
+      default: typeof field.default === 'object' ? field.default : toFieldDefault(field.default) ?? null,
+      type: fieldTypeToTypeName(field.type),
+    }));
+    const access = planTableAccess(table.table_name, undefined, {
+      policies: [...rules, ...addedByBackend(policies, grants)],
+      grants,
+      rls_enabled: table.use_rls !== false,
+      fields: [...own, ...columns.fields],
+      ...(related ? { related } : {}),
+    });
+    const names = [renameNote('table', table.table_name), ...(table.fields ?? []).map((field) => renameNote('field', field.name))];
+    const notes = [...names.filter((note): note is string => note !== undefined), ...readOnlyNotes(policies, grants), ...columns.notes];
+    return [{ ...access, ...(table.schema_name ? { schema: table.schema_name } : {}), ...columnPlan(columns, false), ...(notes.length ? { notes } : {}) }];
+  });
+
 type ProvisionedField = {
   /** As the backend stored it. */
   name: string;
@@ -186,6 +216,8 @@ export type ProvisionBlueprintDetails = {
    * same tables twice. Null when nothing was queued.
    */
   constructionId: string | null;
+  /** The findings of the access of each new table, as the plan gave them, under the table names given. */
+  findings: TableFinding[];
 };
 
 function formatText(name: string, details: ProvisionBlueprintDetails): string {
@@ -226,6 +258,7 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
       tables: [],
       error: null,
       constructionId: null,
+      findings: [],
     };
 
     const ready = await provisionBlueprintReady(params, ctx.cwd);
@@ -278,6 +311,7 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
         ),
         error: null,
         constructionId,
+        findings: addedFindings(provisionBlueprintPlan(ready.value)),
       };
       return { content: [{ type: 'text', text: formatText(params.name, details) }], details };
     } catch (err) {
@@ -288,6 +322,7 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
         tables: [],
         error: failure.message,
         constructionId: err instanceof BlueprintBuildError ? err.constructionId : null,
+        findings: [],
       });
     }
   },

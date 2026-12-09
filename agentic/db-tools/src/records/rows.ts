@@ -3,7 +3,7 @@
 // and one write per row, with what each row's answer was.
 
 import { type HarnessToolResult, listed, nearestName, plural, type ToolFailure } from '@agentic-kit/harness';
-import { toCamelCaseSingular } from '@constructive-io/graphql-query/generators';
+import { toTableFieldName } from '@constructive-io/graphql-query/generators';
 
 import type { ProjectContext } from '../context';
 import {
@@ -13,12 +13,14 @@ import {
   failureFromError,
   failureFromErrors,
   failureText,
+  listRowsCall,
   NO_NEW_ROW,
   noRowCreated,
   noRowsChanged,
   type Result,
+  suggest,
 } from '../failure';
-import { answerText, classifyBackendErrors, type GraphQLError, statusAdapter, thrownText } from '../graphql-http';
+import { answerText, answerWords, classifyBackendErrors, type GraphQLError, lostChange, statusAdapter, thrownText } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
 import { cleanTable, findMetaTable, META_QUERY, type MetaResponse, type RawField, type RawMetaTable } from './meta';
@@ -40,6 +42,8 @@ export type RecordsDetails = {
   code?: 'database-unavailable';
   /** The rows that were not written: their place in `records` and what the backend said. */
   failedRows?: { index: number; message: string }[];
+  /** The rows whose answer was lost, so their change may have been applied: their place in `records` and what came back. */
+  lostRows?: { index: number; message: string }[];
 };
 
 type Verb = 'insert' | 'update';
@@ -47,8 +51,10 @@ type Verb = 'insert' | 'update';
 const WORDS = {
   insert: {
     done: 'Inserted',
+    what: 'new',
     into: 'into',
     action: 'Failed to insert into',
+    change: 'the insert into',
     count: 'createdCount',
     noRow: NO_NEW_ROW,
     // A row the backend answers without was refused by, or is hidden by, the read rule.
@@ -60,8 +66,10 @@ const WORDS = {
   },
   update: {
     done: 'Updated',
+    what: 'changed',
     into: 'in',
     action: 'Failed to update',
+    change: 'the update of',
     count: 'updatedCount',
     noRow: 'The backend answered without the row, so it does not exist, or this account may not change or read it.',
     noRows: (action: string, tableName: string) => noRowsChanged(action, explainAccessCall(tableName)),
@@ -134,7 +142,7 @@ export async function appReady(cwd: string, done: string): Promise<Result<AppRea
 }
 
 /**
- * What a records call checks before it writes anything: rows to write, the project, its data endpoint, an app
+ * What a records call checks before it writes anything: the project, its data endpoint, an app
  * sign-in, the table on the app's API, and every record's keys and seeded-row values.
  */
 export async function recordsReady(
@@ -142,7 +150,6 @@ export async function recordsReady(
   params: { table_name: string; records: Record<string, unknown>[] },
   cwd: string,
 ): Promise<Result<RecordsReady>> {
-  if (params.records.length === 0) return { kind: 'failed', failure: { code: 'invalid-input', message: 'No records provided.' } };
   const ready = await appReady(cwd, WORDS[verb].done.toLowerCase());
   if (ready.kind === 'failed') return ready;
   const table = findMetaTable(ready.value.tables, params.table_name);
@@ -173,9 +180,16 @@ export const fieldsOf = (table: RawMetaTable): RawField[] => (table.fields ?? []
 
 export const columnOf = (field: RawField): string => field.columnName ?? field.name;
 
+/** A row the API returned, under the column names of the given fields, in their order. */
+export const asColumns = (node: Record<string, unknown>, fields: readonly RawField[]): Record<string, unknown> =>
+  Object.fromEntries(fields.filter((field) => field.name in node).map((field) => [columnOf(field), node[field.name]]));
+
+/** The columns of the table's primary key, in the order of its fields; none when it has no primary key. */
+export const keyFieldsOf = (table: RawMetaTable): RawField[] => fieldsOf(table).filter((field) => field.isPrimaryKey);
+
 /** The table's single-column primary key, or undefined for none or a composite one. */
 export function primaryKeyOf(table: RawMetaTable): RawField | undefined {
-  const keys = fieldsOf(table).filter((field) => field.isPrimaryKey);
+  const keys = keyFieldsOf(table);
   return keys.length === 1 ? keys[0] : undefined;
 }
 
@@ -267,10 +281,11 @@ export async function writeRecords(
 ): Promise<HarnessToolResult<RecordsDetails>> {
   const words = WORDS[verb];
   const table = cleanTable(rawTable);
-  const singularName = toCamelCaseSingular(table.name, table);
+  const singularName = toTableFieldName(table.name, table);
   const rows: Record<string, unknown>[] = [];
   const errors: GraphQLError[] = [];
   const failedRows: { index: number; message: string }[] = [];
+  const lostRows: { index: number; message: string }[] = [];
   let suspended = false;
   for (const [index, input] of inputs.entries()) {
     let rowErrors: GraphQLError[];
@@ -292,7 +307,8 @@ export async function writeRecords(
       rowErrors = [{ message: thrownText(err), extensions: { code: 'NETWORK' } }];
     }
     errors.push(...rowErrors);
-    failedRows.push({ index, message: answerText(rowErrors) });
+    if (lostChange(rowErrors)) lostRows.push({ index, message: answerWords(rowErrors) });
+    else failedRows.push({ index, message: answerText(rowErrors) });
   }
 
   const done = words.done.toLowerCase();
@@ -304,27 +320,46 @@ export async function writeRecords(
     asOf: new Date().toISOString(),
   };
   const failed = (failure: ToolFailure) =>
-    recordsFailed(failure, { ...(rows.length > 0 ? details : {}), ...(failedRows.length > 0 ? { failedRows } : {}) });
+    recordsFailed(failure, { ...(rows.length > 0 ? details : {}), ...(failedRows.length > 0 ? { failedRows } : {}), ...(lostRows.length > 0 ? { lostRows } : {}) });
   if (suspended) {
     const message = rows.length > 0 ? `${UNAVAILABLE} ${plural(rows.length, 'row')} ${rows.length === 1 ? 'was' : 'were'} ${done} before it stopped.` : `${UNAVAILABLE} No rows were ${done}.`;
     return failed({ code: 'database-unavailable', message });
   }
+  const key = primaryKeyOf(rawTable)?.name;
+  const lost = { table: tableName, keys: keyValues(lostRows.map(({ index }) => inputs[index]), key) };
   if (rows.length === 0) {
     const action = `${words.action} "${tableName}"`;
-    return failed(errors.length ? failureFromErrors(errors, action, { rows: { table: tableName } }) : words.noRows(action, tableName));
+    return failed(errors.length ? failureFromErrors(errors, action, { rows: lost, change: `${words.change} "${tableName}"` }) : words.noRows(action, tableName));
   }
-  if (failedRows.length > 0) {
-    const [first] = failedRows;
+  if (failedRows.length > 0 || lostRows.length > 0) {
+    const parts = [
+      ...(failedRows.length ? [`${failedRows.length} ${failedRows.length === 1 ? 'was' : 'were'} not ${done} (row ${failedRows[0].index}: ${failedRows[0].message})`] : []),
+      ...(lostRows.length ? [`${lostRows.length} got no answer, so ${lostRows.length === 1 ? 'it' : 'they'} may have been ${done} (row ${lostRows[0].index}: ${lostRows[0].message})`] : []),
+    ];
+    const hints = [
+      ...(lostRows.length ? ['Read back the rows in details.lostRows before you try them again: the change may be there already.'] : []),
+      ...(failedRows.length ? [`Fix the rows listed in details.failedRows, then try again with only those rows: the ${done} rows stay.`] : []),
+    ];
     return failed({
       code: 'partial',
-      message: `${words.done} ${rows.length} of ${inputs.length} rows ${words.into} ${tableName}; ${failedRows.length} were not ${done} (row ${first.index}: ${first.message}).`,
-      hint: `Fix the rows listed in details.failedRows, then call again with only those rows: the ${done} rows stay.`,
+      message: `${words.done} ${rows.length} of ${inputs.length} rows ${words.into} ${tableName}; ${parts.join(', and ')}.`,
+      hint: hints.join(' '),
+      ...(lostRows.length ? { calls: [listRowsCall(lost)] } : {}),
     });
   }
 
-  const message = `${words.done} ${plural(rows.length, 'row')} ${words.into} ${tableName}.${verb === 'insert' ? keysLine(rows, primaryKeyOf(rawTable)?.name) : ''}`;
-  return { content: [{ type: 'text', text: message }], details: { success: true, message, ...details } };
+  const message = `${words.done} ${plural(rows.length, 'row')} ${words.into} ${tableName}.${verb === 'insert' ? keysLine(rows, key) : ''}`;
+  const keys = keyValues(rows, key);
+  return {
+    content: [{ type: 'text', text: message }],
+    details: { success: true, message, ...details },
+    ...(keys.length ? { calls: [suggest('list_records', { table_name: tableName, rows: keys }, `See the ${words.what} rows as the user signed in to the app reads them`)] } : {}),
+  };
 }
+
+/** The values of the key in the records that name one: an update input names its row, an insert input does not. */
+const keyValues = (records: readonly Record<string, unknown>[], key: string | undefined): Array<string | number> =>
+  key ? records.map((record) => record[key]).filter((value): value is string | number => typeof value === 'string' || typeof value === 'number') : [];
 
 /** The line that gives the new rows' keys, so a later call can point another row at one. */
 function keysLine(rows: readonly Record<string, unknown>[], key: string | undefined): string {

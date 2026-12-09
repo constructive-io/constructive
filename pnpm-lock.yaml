@@ -233,6 +233,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       node-type-registry:
         specifier: workspace:^
         version: link:../../packages/node-type-registry/dist
@@ -455,9 +458,6 @@ importers:
       '@constructive-io/errors':
         specifier: workspace:^
         version: link:../../packages/errors/dist
-      '@constructive-io/fetch':
-        specifier: ^1.2.0
-        version: 1.2.0
       '@constructive-io/sdk':
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist
@@ -2712,9 +2712,6 @@ importers:
       '@agentic-kit/session':
         specifier: workspace:^
         version: link:../../agentic/session/dist
-      '@constructive-io/fetch':
-        specifier: ^1.2.0
-        version: 1.2.0
       '@constructive-io/graphql-codegen':
         specifier: workspace:^
         version: link:../../graphql/codegen/dist
@@ -2942,10 +2939,6 @@ importers:
     publishDirectory: dist
 
   packages/node-type-registry:
-    dependencies:
-      blocks-schema:
-        specifier: ^0.5.4
-        version: 0.5.5
     devDependencies:
       '@babel/generator':
         specifier: ^7.29.0
@@ -2956,6 +2949,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      blocks-schema:
+        specifier: ^0.5.4
+        version: 0.5.5
       makage:
         specifier: ^0.8.0
         version: 0.8.0

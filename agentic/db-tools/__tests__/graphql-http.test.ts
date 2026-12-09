@@ -1,8 +1,17 @@
+import * as http from 'http';
+import type { AddressInfo } from 'net';
+
 import {
+  answerText,
+  backendFetch,
+  backendRequest,
   classifyBackendErrors,
   type GraphQLError,
   postGraphQL,
   statusAdapter,
+  type TransportFailure,
+  transportFailure,
+  withRequestSignal,
 } from '../src/graphql-http';
 
 const ENDPOINT = 'http://api-myapp.example.test/graphql';
@@ -49,15 +58,21 @@ describe('postGraphQL', () => {
     expect(classifyBackendErrors(result.errors)).toBe('suspended');
   });
 
-  it('turns a 403 without a body into an HTTP_ERROR that still reads as a refusal', async () => {
+  it('turns a 403 without a body into an error with its status that still reads as a refusal', async () => {
     const result = await postGraphQL({ endpoint: ENDPOINT, query: '{ __typename }', fetchFn: respond(403, undefined, 'Forbidden') });
 
     expect(result).toEqual({
       httpStatus: 403,
       data: null,
-      errors: [{ message: 'HTTP 403: Forbidden', extensions: { code: 'HTTP_ERROR', httpStatus: 403 } }],
+      errors: [{ message: 'HTTP 403: Forbidden', extensions: { httpStatus: 403 } }],
     });
     expect(classifyBackendErrors(result.errors)).toBe('forbidden');
+  });
+
+  it.each([503, 429, 404])('says the status of a %i without a GraphQL body', async (status) => {
+    const result = await postGraphQL({ endpoint: ENDPOINT, query: '{ __typename }', fetchFn: respond(status) });
+
+    expect(answerText(result.errors)).toBe(`the backend answered with HTTP ${status}`);
   });
 
   it('reports a fetch that threw as NETWORK, with no status', async () => {
@@ -128,5 +143,217 @@ describe('a 429 with Retry-After', () => {
     const result = await postGraphQL({ endpoint: ENDPOINT, query: '{ __typename }', fetchFn });
 
     expect(result.errors[0].extensions).toMatchObject({ code: 'RATE_LIMITED', httpStatus: 429, retryAfterSeconds: 12 });
+  });
+});
+
+/** A backend on 127.0.0.1 that answers each request with `act`; `closed` settles when the last request's connection closes. */
+async function backend(act: (req: http.IncomingMessage, res: http.ServerResponse) => void) {
+  let closed = Promise.resolve();
+  const server = http.createServer((req, res) => {
+    closed = new Promise((resolve) => req.socket.once('close', () => resolve()));
+    act(req, res);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    port,
+    closed: () => closed,
+    stop: () => {
+      server.closeAllConnections();
+      return new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
+
+const LIST = 'query ListDatabases { databases(first: 100) { nodes { id name } } }';
+
+const cut = (_req: http.IncomingMessage, res: http.ServerResponse) => {
+  const text = JSON.stringify({ data: { databases: { nodes: [] } } });
+  res.writeHead(200, { 'content-type': 'application/json', 'content-length': String(text.length) });
+  res.write(text.slice(0, 10));
+  setTimeout(() => res.socket?.destroy(), 20);
+};
+
+describe('a backend request always ends', () => {
+  const limit = backendRequest.timeLimitMs;
+  beforeEach(() => {
+    backendRequest.timeLimitMs = 300;
+  });
+  afterEach(() => {
+    backendRequest.timeLimitMs = limit;
+  });
+
+  it('ends at the time limit when the backend never answers, and closes the connection', async () => {
+    const server = await backend(() => undefined);
+    try {
+      const result = await postGraphQL({ endpoint: `http://127.0.0.1:${server.port}/graphql`, query: LIST });
+
+      expect(result).toMatchObject({ httpStatus: null, data: null, errors: [{ message: 'nothing came within 0.3 s', extensions: { code: 'NETWORK' } }] });
+      expect(classifyBackendErrors(result.errors)).toBe('network');
+      await server.closed();
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it.each([
+    ['127.0.0.1', '127.0.0.1'],
+    ['a *.localhost host', 'api.localhost'],
+  ])('reads an answer cut short as no answer on %s, never as an answer', async (_case, host) => {
+    const server = await backend(cut);
+    try {
+      const result = await postGraphQL({ endpoint: `http://${host}:${server.port}/graphql`, query: LIST });
+
+      expect(result).toMatchObject({ httpStatus: null, data: null, errors: [{ extensions: { code: 'NETWORK' } }] });
+      expect(classifyBackendErrors(result.errors)).toBe('network');
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('ends a request when the run is stopped, and closes the connection', async () => {
+    backendRequest.timeLimitMs = 10_000;
+    const server = await backend(() => undefined);
+    const run = new AbortController();
+    try {
+      const pending = withRequestSignal(run.signal, () => postGraphQL({ endpoint: `http://127.0.0.1:${server.port}/graphql`, query: LIST }));
+      setTimeout(() => run.abort(), 50);
+
+      // A stop is not an answer to classify: it throws, so no caller retries after it.
+      await expect(pending).rejects.toMatchObject({ name: 'NoAnswerError', reason: 'stopped' });
+      await server.closed();
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
+describe('a change that got no answer', () => {
+  const limit = backendRequest.timeLimitMs;
+  beforeEach(() => {
+    backendRequest.timeLimitMs = 300;
+  });
+  afterEach(() => {
+    backendRequest.timeLimitMs = limit;
+  });
+
+  it('says the change may have been applied when the request reached the backend', async () => {
+    const server = await backend(() => undefined);
+    try {
+      const result = await postGraphQL({ endpoint: `http://127.0.0.1:${server.port}/graphql`, query: 'mutation Drop { deleteDatabase(input: { id: "d1" }) { clientMutationId } }' });
+
+      expect(answerText(result.errors)).toBe('the backend did not answer (nothing came within 0.3 s); the change may have been applied all the same');
+      expect(transportFailure(result.errors)).toMatchObject({ code: 'backend-unreachable', hint: 'Check whether the change was applied before you retry it.' });
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('tells whether a request may have reached the backend', async () => {
+    const server = await backend(() => undefined);
+    const closed = await backend(() => undefined);
+    await closed.stop();
+    try {
+      const fetchFn = backendFetch();
+      const ask = (port: number) => fetchFn(`http://127.0.0.1:${port}/graphql`, { method: 'POST', body: '{}' }).catch((error: unknown) => error);
+
+      expect(await ask(server.port)).toMatchObject({ reason: 'time-limit', mayHaveArrived: true });
+      expect(await ask(closed.port)).toMatchObject({ reason: 'unreachable', mayHaveArrived: false });
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
+describe('a request started after the stop', () => {
+  it('is never sent, so it cannot have reached the backend', async () => {
+    const run = new AbortController();
+    run.abort();
+    const send = jest.fn(async () => new Response('{"data":{}}', { status: 200 })) as unknown as typeof fetch;
+
+    const outcome = await withRequestSignal(run.signal, () => backendFetch(send)(ENDPOINT, { method: 'POST', body: JSON.stringify({ query: DROP }) })).catch((error: unknown) => error);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({ name: 'NoAnswerError', reason: 'stopped', mayHaveArrived: false });
+  });
+});
+
+describe('a change whose answer failed', () => {
+  it.each<[string, typeof fetch]>([
+    ['a 503 without a body', respond(503)],
+    ['a 500 with errors', respond(500, { errors: [{ message: 'boom' }] })],
+    ['an answer without its data', respond(200, { data: {} })],
+  ])('%s may have applied it: check first, and do not retry as is', async (_case, fetchFn) => {
+    const result = await postGraphQL({ endpoint: ENDPOINT, query: DROP, fetchFn });
+
+    expect(answerText(result.errors)).toMatch(/; the change may have been applied all the same$/);
+    expect(transportFailure(result.errors)).toMatchObject({ code: 'backend-error', hint: 'Check whether the change was applied before you retry it.', retryable: false });
+  });
+
+  it('a change that got no answer is not retried as is either', () => {
+    const lost: GraphQLError = { message: 'nothing came within 40 s', extensions: { code: 'NETWORK', mayHaveApplied: true } };
+
+    expect(transportFailure([lost])).toMatchObject({ code: 'backend-unreachable', retryable: false });
+  });
+});
+
+describe('an answer without the data the query asked for', () => {
+  it.each<[string, unknown]>([
+    ['no data', { data: null }],
+    ['an empty object', {}],
+    ['no field of the query', { data: {} }],
+    ['no list in place of a connection', { data: { databases: null } }],
+    ['a connection with no nodes', { data: { databases: { nodes: null } } }],
+  ])('is a backend fault: %s', async (_case, body) => {
+    const result = await postGraphQL({ endpoint: ENDPOINT, query: LIST, fetchFn: respond(200, body) });
+
+    expect(result).toMatchObject({ httpStatus: 200, data: null, errors: [{ extensions: { code: 'INCOMPLETE_ANSWER', httpStatus: 200 } }] });
+    expect(classifyBackendErrors(result.errors)).toBe('server');
+  });
+
+  it.each<[string, string, unknown]>([
+    ['a field the schema lets be null', '{ currentUser { id } }', { data: { currentUser: null } }],
+    ['an aliased connection', '{ mine: databases { nodes { id } } }', { data: { mine: { nodes: [] } } }],
+    ['a field the query may skip', 'query ($all: Boolean!) { databases @include(if: $all) { nodes { id } } }', { data: {} }],
+    ['a column named nodes that is no list', '{ blueprint(id: "b1") { id nodes } }', { data: { blueprint: { id: 'b1', nodes: null } } }],
+  ])('keeps %s', async (_case, query, body) => {
+    const result = await postGraphQL({ endpoint: ENDPOINT, query, fetchFn: respond(200, body) });
+
+    expect(result.errors).toEqual([]);
+  });
+
+  it('gives the answer to a document of the caller as the server gave it', async () => {
+    const result = await postGraphQL({ endpoint: ENDPOINT, query: LIST, verbatim: true, fetchFn: respond(200, { data: { databases: null } }) });
+
+    expect(result).toEqual({ httpStatus: 200, data: { databases: null }, errors: [] });
+  });
+
+  it('still needs the data of an answer without errors, for a document of the caller', async () => {
+    const result = await postGraphQL({ endpoint: ENDPOINT, query: LIST, verbatim: true, fetchFn: respond(200, { data: null }) });
+
+    expect(result.errors).toMatchObject([{ extensions: { code: 'INCOMPLETE_ANSWER' } }]);
+  });
+});
+
+const DROP = 'mutation Drop { deleteDatabase(input: { id: "d1" }) { clientMutationId } }';
+
+describe('transportFailure', () => {
+  const error = (message: string, extensions?: Record<string, unknown>): GraphQLError => ({ message, extensions });
+
+  it.each<[string, GraphQLError[], Partial<TransportFailure>]>([
+    ['no answer', [error('fetch failed (ECONNREFUSED)', { code: 'NETWORK' })], { code: 'backend-unreachable', retryable: true }],
+    ['a 500', [error('Internal error', { httpStatus: 500 })], { code: 'backend-error', retryable: true }],
+    ['an answer without its data', [error('without databases', { code: 'INCOMPLETE_ANSWER', httpStatus: 200 })], { code: 'backend-error', retryable: true }],
+    [
+      'a 429 with Retry-After',
+      [error('Too many requests', { httpStatus: 429, retryAfterSeconds: 2 })],
+      { code: 'rate-limited', detail: expect.stringContaining('asks to wait 2 seconds'), hint: 'Wait 2 seconds, then retry.', retryable: true },
+    ],
+  ])('%s', (_case, errors, expected) => {
+    expect(transportFailure(errors)).toMatchObject(expected);
+  });
+
+  it('leaves an answer the backend refused to the caller', () => {
+    expect(transportFailure([error('x', { code: 'FORBIDDEN', httpStatus: 403 })])).toBeUndefined();
   });
 });

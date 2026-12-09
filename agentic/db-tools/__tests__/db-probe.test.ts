@@ -74,7 +74,7 @@ describe('probeDatabase', () => {
 
   it.each([
     ['a 403 FORBIDDEN', failed('Forbidden', { code: 'FORBIDDEN', httpStatus: 403 }, 403)],
-    ['a 401', failed('HTTP 401: Unauthorized', { code: 'HTTP_ERROR', httpStatus: 401 }, 401)],
+    ['a 401', failed('HTTP 401: Unauthorized', { httpStatus: 401 }, 401)],
   ])('reads %s as a rejected account credential, with the sign-in hint', async (_case, response) => {
     mockPost.mockResolvedValue(response);
 
@@ -85,7 +85,7 @@ describe('probeDatabase', () => {
   });
 
   it.each([
-    ['a 5xx', failed('HTTP 502: Bad Gateway', { code: 'HTTP_ERROR', httpStatus: 502 }, 502), 'server'],
+    ['a 5xx', failed('HTTP 502: Bad Gateway', { httpStatus: 502 }, 502), 'server'],
     ['a thrown fetch', failed('fetch failed', { code: 'NETWORK' }, null), 'network'],
   ])('reads %s as unreachable', async (_case, response, cause) => {
     mockPost.mockResolvedValue(response);
@@ -151,7 +151,7 @@ describe('probeBoundDatabase', () => {
     await expect(probeBoundDatabase('db-1')).resolves.toMatchObject({
       status: 'unreachable',
       cause: 'auth',
-      detail: expect.stringMatching(/Sign in from Settings\./),
+      detail: 'No one is signed in. Sign in from Settings.',
     });
     expect(mockPost).not.toHaveBeenCalled();
   });

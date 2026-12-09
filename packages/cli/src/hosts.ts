@@ -12,13 +12,14 @@ export type Host = (typeof HOSTS)[number];
  * How each host is told to start a local MCP server, as its own documentation says: Claude Code reads the project's
  * .mcp.json and asks once to trust it (code.claude.com/docs/en/mcp); Codex reads .codex/config.toml in a trusted
  * project (learn.chatgpt.com/docs/extend/mcp); Cursor reads .cursor/mcp.json (cursor.com/docs/context/mcp). `found`
- * are the files that show a host is used here. `showsPlans` is true only for a host known to show the person the plan
+ * are the files that show a host is used here: only files that host writes, its MCP or settings file. A folder such as
+ * .claude is no proof, since a skill installer makes it for other hosts too, and AGENTS.md is read by many. `showsPlans` is true only for a host known to show the person the plan
  * form the server sends for each change (MCP form elicitation): every other host's entry keeps --read-only.
  */
 export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcpFile: string; format: 'json' | 'toml'; pickUp: string; showsPlans: boolean } } = {
   claude: {
     label: 'Claude Code',
-    found: ['.claude', '.mcp.json', 'CLAUDE.md'],
+    found: ['.mcp.json', '.claude/settings.json', '.claude/settings.local.json'],
     mcpFile: '.mcp.json',
     format: 'json',
     pickUp: `Claude Code asks once whether to trust the servers of .mcp.json: run claude in this directory and approve "${SERVER}".`,
@@ -26,7 +27,7 @@ export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcp
   },
   codex: {
     label: 'Codex',
-    found: ['.codex', 'AGENTS.md'],
+    found: ['.codex/config.toml'],
     mcpFile: '.codex/config.toml',
     format: 'toml',
     pickUp: 'Codex reads .codex/config.toml in a trusted project only, and starts the server when a thread starts.',
@@ -34,7 +35,7 @@ export const HOST_SETUP: { [host in Host]: { label: string; found: string[]; mcp
   },
   cursor: {
     label: 'Cursor',
-    found: ['.cursor'],
+    found: ['.cursor/mcp.json'],
     mcpFile: '.cursor/mcp.json',
     format: 'json',
     pickUp: 'Restart Cursor to load the server.',

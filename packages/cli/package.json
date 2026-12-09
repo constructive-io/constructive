@@ -56,7 +56,6 @@
     "@agentic-kit/harness": "workspace:^",
     "@agentic-kit/mcp": "workspace:^",
     "@agentic-kit/session": "workspace:^",
-    "@constructive-io/fetch": "^1.2.0",
     "@constructive-io/graphql-codegen": "workspace:^",
     "@constructive-io/graphql-env": "workspace:^",
     "@constructive-io/graphql-explorer": "workspace:^",

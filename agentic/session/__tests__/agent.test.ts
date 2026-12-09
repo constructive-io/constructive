@@ -1,3 +1,4 @@
+import { withRequestSignal } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
 import { execFile } from 'child_process';
 import * as fs from 'fs';
@@ -6,10 +7,11 @@ import * as path from 'path';
 import { promisify } from 'util';
 
 import { clearSession, openStore, saveSession } from '../src/account-store';
-import { AgentError, agentSession, createAgent, grantSchemaChanges, listAgents, removeAgent, renewAgentKey, revokeSchemaChanges, SCHEMA_READ_ONLY_MASK } from '../src/agent';
+import { AgentError, agentSession, checkAgents, createAgent, grantSchemaChanges, listAgents, removeAgent, renewAgentKey, revokeSchemaChanges, SCHEMA_READ_ONLY_MASK, unrecordedAgent } from '../src/agent';
 import { signIn, type SignInChallenge, signOut } from '../src/auth';
 import { SignInError } from '../src/auth-error';
 import { addBackend, backendFromEndpoints, ContextInUseError, removeBackend, selectBackend } from '../src/backend-store';
+import { OperationStoppedError } from '../src/operation';
 import { resolveSession } from '../src/session';
 import { sessionToolsHost } from '../src/tools-host';
 import { FakePrincipals } from './fake-principals';
@@ -170,11 +172,12 @@ describe('createAgent', () => {
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
   });
 
-  it('says the backend has an agent of that name already, in its own words, when the backend refuses the duplicate', async () => {
+  it('says the name is in use outside this account, in its own words, when the backend refuses a duplicate this person does not hold', async () => {
     auth.fail.createPrincipal = { code: 'UNIQUE_VIOLATION' };
     const error = await create('helper').catch((err) => err);
     expect(error).toBeInstanceOf(AgentError);
-    expect(error).toMatchObject({ kind: 'name-taken', code: 'UNIQUE_VIOLATION' });
+    expect(error).toMatchObject({ kind: 'name-in-use', code: 'UNIQUE_VIOLATION' });
+    expect(error.message).toContain('outside this account');
     expect(error.message).toContain('"helper"');
     expect(error.message).not.toContain('UNIQUE_VIOLATION');
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
@@ -686,6 +689,172 @@ describe('schema changes and removal', () => {
     auth.fail.deletePrincipal = { code: 'PRINCIPAL_NOT_FOUND' };
     await expect(removeAgent({ store, session: personSession(), name: 'helper' })).resolves.toEqual({ kind: 'already-gone', name: 'helper' });
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
+  });
+});
+
+describe('an agent the backend no longer has', () => {
+  /** Delete the principal of `name` on the backend, as another computer or the app does: its keys end with it. */
+  const deleteOnBackend = (name: string) => {
+    for (const [id, principal] of auth.principals) {
+      if (principal.name !== name) continue;
+      auth.principals.delete(id);
+      for (const key of auth.keys) if (key.principalId === id) key.revoked = true;
+    }
+  };
+
+  it('is gone for agentSession, and not a key to renew', async () => {
+    await create('helper');
+    deleteOnBackend('helper');
+    const session = await agentSession({ store, name: 'helper', env: {} });
+    expect(session).toMatchObject({ kind: 'agent-unusable', agent: 'helper', reason: 'gone', problem: expect.stringContaining('is gone from the backend') });
+    if (session.kind === 'agent-unusable') expect(session.fix).not.toContain('Renew');
+  });
+
+  it('fails a renewal as gone, in our own words and not the backend text', async () => {
+    await create('helper');
+    deleteOnBackend('helper');
+    const error = await renewAgentKey({ store, session: personSession(), password: 'pw', name: 'helper' }).catch((err) => err);
+    expect(error).toBeInstanceOf(AgentError);
+    expect(error).toMatchObject({ kind: 'gone', code: 'PRINCIPAL_NOT_OWNED' });
+    expect(error.message).not.toContain('Principal not owned.');
+    expect(fs.existsSync(agentFile('helper'))).toBe(true);
+  });
+
+  it('is gone in the states checkAgents reads from the backend, while the others keep theirs', async () => {
+    await create('builder');
+    await create('helper');
+    deleteOnBackend('helper');
+    expect(await checkAgents({ store, session: personSession(), agents: listAgents({ store }) })).toEqual({
+      agents: [expect.objectContaining({ name: 'builder', state: 'ready' }), expect.objectContaining({ name: 'helper', state: 'gone' })],
+      unrecorded: []
+    });
+  });
+
+  it('keeps the states it has, and says why, when the backend cannot be read', async () => {
+    await create('helper');
+    auth.fail.principals = { status: 503 };
+    const checked = await checkAgents({ store, session: personSession(), agents: listAgents({ store }) });
+    expect(checked.agents).toEqual([expect.objectContaining({ name: 'helper', state: 'ready' })]);
+    expect(checked.unchecked).toMatch(/503/);
+  });
+});
+
+describe('an agent add that is stopped', () => {
+  it('deletes the principal it made under a time limit of its own, stores nothing, and says so', async () => {
+    const controller = new AbortController();
+    auth.fail.setPrincipalScope = 'hang';
+    const adding = withRequestSignal(controller.signal, () => createAgent({ store, session: personSession(), password: 'pw', name: 'helper', allowSchemaChanges: false, signal: controller.signal }));
+    while (!auth.ops().includes('setPrincipalScope')) await new Promise((resolve) => setTimeout(resolve, 5));
+    controller.abort();
+    const error = await adding.catch((err) => err);
+    expect(error).toBeInstanceOf(OperationStoppedError);
+    expect(error.message).toBe('The agent add was stopped before "helper" was stored, so nothing was stored here. The principal it made was deleted again.');
+    expect(auth.ops().slice(-3)).toEqual(['setPrincipalScope', 'deletePrincipal', 'signOut']);
+    expect(auth.liveSignIns()).toBe(0);
+    expect(auth.principals.size).toBe(0);
+    expect(fs.existsSync(agentFile('helper'))).toBe(false);
+  });
+
+  it('ends the fresh sign-in of a renewal stopped after its new key was stored, and says the old key was not revoked', async () => {
+    await create('helper');
+    const old = readAgent('helper');
+    const controller = new AbortController();
+    auth.fail.revokeApiKey = 'hang';
+    const renewing = withRequestSignal(controller.signal, () => renewAgentKey({ store, session: personSession(), password: 'pw', name: 'helper', signal: controller.signal }));
+    while (!auth.ops().includes('revokeApiKey')) await new Promise((resolve) => setTimeout(resolve, 5));
+    controller.abort();
+    const renewal = await renewing;
+    expect(renewal.previousKey).toMatchObject({ kind: 'failed', keyId: old.keyId });
+    expect(readAgent('helper').keyId).not.toBe(old.keyId);
+    expect(auth.ops().at(-1)).toBe('signOut');
+    expect(auth.liveSignIns()).toBe(0);
+  });
+});
+
+describe('an agent whose create answer was lost', () => {
+  it('says the backend may have made it, and removeAgent deletes it there by name with no record here, so it can be added again', async () => {
+    auth.fail.createPrincipal = 'reset-after';
+    const error = await create('helper').catch((err) => err);
+    expect(error).toMatchObject({ kind: 'answer-lost' });
+    expect(error.message).toMatch(/the backend may have made the agent "helper" all the same, and nothing was stored here\. Add it again: if the backend made it, the add says so\.$/);
+    expect(fs.existsSync(agentFile('helper'))).toBe(false);
+    expect([...auth.principals.values()].map((principal) => principal.name)).toEqual(['helper']);
+    delete auth.fail.createPrincipal;
+
+    await expect(removeAgent({ store, session: personSession(), name: 'helper' })).resolves.toEqual({ kind: 'removed', name: 'helper' });
+    expect(auth.principals.size).toBe(0);
+    await expect(create('helper')).resolves.toMatchObject({ name: 'helper', state: 'ready' });
+  });
+
+  it('is still not-found for removeAgent when neither this computer nor the backend has the name', async () => {
+    await expect(removeAgent({ store, session: personSession(), name: 'nobody' })).rejects.toMatchObject({ kind: 'not-found' });
+  });
+});
+
+describe('an agent of the person that this context has no record of', () => {
+  /** A second context of this store for the same backend, with the person signed in, made the current one. */
+  const useSecondContext = () => {
+    addBackend(store, auth.backend(), 'second');
+    saveSession(store, person(), 'second');
+    selectBackend(store, 'second');
+  };
+
+  it('refuses an add of a name another context of this store records, names that context, and sends nothing', async () => {
+    await create('helper');
+    useSecondContext();
+    const calls = auth.calls.length;
+    const error = await create('helper').catch((err) => err);
+    expect(error).toMatchObject({ kind: 'name-taken', context: auth.context() });
+    expect(error.message).toContain(`recorded under the context "${auth.context()}" of this computer`);
+    expect(auth.calls.length).toBe(calls);
+  });
+
+  it('refuses to delete from this context an agent another context of this store records, names that context, and deletes nothing', async () => {
+    await create('helper');
+    useSecondContext();
+    expect(await unrecordedAgent({ store, session: personSession(), name: 'helper' })).toEqual({ name: 'helper', principalId: readAgent('helper').principalId, recordedUnder: auth.context() });
+    const error = await removeAgent({ store, session: personSession(), name: 'helper' }).catch((err) => err);
+    expect(error).toMatchObject({ kind: 'not-found', context: auth.context() });
+    expect(auth.principals.size).toBe(1);
+    expect(fs.existsSync(agentFile('helper'))).toBe(true);
+  });
+
+  it('says another computer or app may use an agent of the person that no context here records, and names another name before the delete', async () => {
+    auth.principals.set('principal-user-99', { name: 'helper', useAdminOwner: false });
+    auth.fail.createPrincipal = { code: 'UNIQUE_VIOLATION' };
+    const error = await create('helper').catch((err) => err);
+    expect(error).toMatchObject({ kind: 'name-taken' });
+    expect(error.context).toBeUndefined();
+    expect(error.message).toContain('no record under this context; another computer or app may use it');
+    expect(error.message.indexOf('another name')).toBeLessThan(error.message.indexOf('delete'));
+    expect(await unrecordedAgent({ store, session: personSession(), name: 'helper' })).toEqual({ name: 'helper', principalId: 'principal-user-99' });
+  });
+
+  it('lists the agents of the person on the backend that this context has no record of, with the context of this store that records one', async () => {
+    await create('builder');
+    useSecondContext();
+    await create('helper');
+    auth.principals.set('principal-user-99', { name: 'desk', useAdminOwner: false });
+    const checked = await checkAgents({ store, session: personSession(), agents: listAgents({ store }) });
+    expect(checked.agents).toEqual([expect.objectContaining({ name: 'helper', state: 'ready' })]);
+    expect(checked.unrecorded).toEqual([
+      { name: 'builder', principalId: readAgent('builder').principalId, recordedUnder: auth.context() },
+      { name: 'desk', principalId: 'principal-user-99' }
+    ]);
+  });
+
+  it('reads the backend for them when this context records no agent at all', async () => {
+    auth.principals.set('principal-user-99', { name: 'desk', useAdminOwner: false });
+    expect(await checkAgents({ store, session: personSession(), agents: listAgents({ store }) })).toEqual({ agents: [], unrecorded: [{ name: 'desk', principalId: 'principal-user-99' }] });
+  });
+
+  it('leaves the state of an agent another account recorded under this context, which this account cannot see on the backend', async () => {
+    await create('helper');
+    saveSession(store, { ...person(), userId: 'person-2', email: 'other@example.com' });
+    auth.principals.clear();
+    const checked = await checkAgents({ store, session: personSession(), agents: listAgents({ store }) });
+    expect(checked.agents).toEqual([expect.objectContaining({ name: 'helper', state: 'ready' })]);
+    expect(checked.unrecorded).toEqual([]);
   });
 });
 

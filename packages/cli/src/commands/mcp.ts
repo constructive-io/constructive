@@ -1,4 +1,4 @@
-import { CliError, type CommandContext, ExitCode, isCliError, type ServeCommand } from '@agentic-kit/command';
+import { CliError, type CommandContext, ExitCode, isCliError, type ServeCommand, visibleText } from '@agentic-kit/command';
 import { type AnyHarnessTool, failureText, type GateDecision, type GatePolicy, type HarnessToolResult, type ToolFailure } from '@agentic-kit/harness';
 import { type McpToolsOptions, serveStdio } from '@agentic-kit/mcp';
 import { getPackageJson } from 'inquirerer';
@@ -178,8 +178,10 @@ export const mcpCommand: ServeCommand<typeof McpInput> = {
     const readOnly = servesReadOnly(input, session);
     configureTools(session);
     const problem = startupProblem(session);
-    if (problem) ctx.stderr.write(`${CLI_NAME} mcp: ${problem} Every tool call answers with this until it is fixed; the server needs no restart.\n`);
+    if (problem) ctx.stderr.write(`${visibleText(`${CLI_NAME} mcp: ${problem} Every tool call answers with this until it is fixed; the server needs no restart.`)}\n`);
     const server = serveStdio(mcpOptions(ctx, readOnly, session));
+    // An interrupt ends the server: the host's stdin would otherwise keep the process alive.
+    ctx.signal.addEventListener('abort', () => void server.close(), { once: true });
     await server.closed;
     return { data: undefined };
   }

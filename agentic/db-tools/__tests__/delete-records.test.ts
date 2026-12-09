@@ -3,12 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { approvalId, createConstructiveGatePolicy, type GateReadiness, recordApproval } from '@agentic-kit/harness';
+import { z } from 'zod';
 
 import { constructiveGateDeps } from '../src/gate';
 import { configureHost, type ToolsHost } from '../src/host';
 import { servedTools } from '../src/tools';
 import { deleteRecordsTool } from '../src/tools/delete-records';
+import { listRecordsTool } from '../src/tools/list-records';
 import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, writeBinding } from './fake-backend';
+import { suggests } from './follow-up';
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -64,10 +67,14 @@ function matches(row: Record<string, unknown>, where: Record<string, Record<stri
     'equalTo' in test ? row[name] === test.equalTo : 'in' in test ? (test.in as unknown[]).includes(row[name]) : row[name] == null);
 }
 
+// The backend answers a delete of this row with a 503, so the delete may have been applied.
+const UNANSWERED = 'c-unanswered';
+
 function appBackend(query: string, variables: Record<string, unknown>): GraphQLAnswer {
   if (/DbToolsMeta/.test(query)) return { data: { _meta: { tables: TABLES } } };
   const root = rootField(query);
   if (/^mutation/.test(query.trim())) {
+    if ((variables.input as { id: unknown }).id === UNANSWERED) return { status: 503, errors: [{ message: 'Service Unavailable' }] };
     const table = TABLES.find((candidate) => candidate.query.delete === root)!;
     const list = rows[table.tableName];
     const at = list.findIndex((row) => row.id === (variables.input as { id: unknown }).id);
@@ -75,7 +82,8 @@ function appBackend(query: string, variables: Record<string, unknown>): GraphQLA
     list.splice(at, 1);
     return { data: { [root]: { clientMutationId: null } } };
   }
-  const table = TABLES.find((candidate) => candidate.query.all === root)!;
+  const table = TABLES.find((candidate) => candidate.query.all === root);
+  if (!table) return { data: null, errors: [{ message: `Cannot query field "${root}" on type "Query".` }] };
   const found = rows[table.tableName].filter((row) => matches(row, variables.where as never));
   return { data: { [root]: { totalCount: found.length, nodes: found.slice(0, variables.first as number) } } };
 }
@@ -246,6 +254,17 @@ describe('delete_records resolution', () => {
     expect(appRequests()).toEqual([]);
   });
 
+  it('shows the rows on the card under their column names, as records list and where name them', async () => {
+    const key = field('rowId', 'row_id', { isPrimaryKey: true, type: { gqlType: 'UUID', isArray: false } });
+    TABLES.push({ ...appTable('Person', 'people', 'people', []), fields: [key, field('fullName', 'full_name')] } as never);
+    MODEL.tables.push({ id: 't-people', name: 'people', category: 'APP' });
+    rows.people = [{ rowId: 'p1', fullName: 'Ada Lovelace' }];
+
+    const { preview } = ready(await precondition([{ table_name: 'people', all: true }]));
+
+    expect(preview).toMatchObject({ tables: [{ tableName: 'people', keyName: 'row_id', keys: ['p1'], rows: [{ row_id: 'p1', full_name: 'Ada Lovelace' }] }] });
+  });
+
   it('refuses more than 500 rows over all the tables', async () => {
     rows.companies = Array.from({ length: 300 }, (_, index) => ({ id: `k${index}`, name: `Company ${index}` }));
     rows.contacts = Array.from({ length: 201 }, (_, index) => ({ id: `c${index}`, name: `Contact ${index}` }));
@@ -264,6 +283,17 @@ describe('delete_records', () => {
       message: 'This delete has no approval (it may have expired), so nothing was deleted. Ask again to see the rows and approve them.',
     });
     expect(rows.contacts.map((row) => row.id)).toEqual(['c1', 'c2']);
+  });
+
+  it('says the delete may have been applied, and gives the read of the rows it tried to delete as its step, when the answer to the delete is lost', async () => {
+    rows.contacts = [{ id: UNANSWERED, name: 'Cy', companyId: 'k1' }];
+    const tables = [{ table_name: 'contacts', all: true as const }];
+    const { target } = ready(await precondition(tables));
+
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved: target });
+
+    expect(result.failure?.message).toMatch(/^The delete from contacts may have been applied: /);
+    expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'contacts', rows: [UNANSWERED] })]);
   });
 
   it('deletes from the table the card named, when another table goes by that name on the app API', async () => {
@@ -351,5 +381,150 @@ describe('delete_records', () => {
       deletedCount: 2,
       tables: [{ tableName: 'contacts', deleted: 2, failed: [] }, { tableName: 'companies', deleted: 0, kept: true, failed: [] }],
     });
+    expect(result.calls).toEqual([expect.objectContaining({ tool: 'list_records', input: { table_name: 'contacts' } })]);
+  });
+});
+
+describe('list_records', () => {
+  const list = (params: Record<string, unknown>) => listRecordsTool.execute(listRecordsTool.parameters.parse(params), { cwd });
+  const reads = () => appRequests().map((request) => request.variables);
+
+  it('reads the rows the person signed in to the app can see, by column name, in the order of the primary key, with how many match', async () => {
+    const result = await list({ table_name: 'contacts' });
+
+    expect(result.failure).toBeUndefined();
+    expect(result.details).toEqual({
+      table: 'contacts',
+      rows: [{ id: 'c1', name: 'Ada', company_id: 'k1' }, { id: 'c2', name: 'Bo', company_id: 'k1' }],
+      total: 2,
+      message: '2 rows of contacts, in the order of the primary key.',
+    });
+    expect(reads()).toEqual([{ first: 50, orderBy: ['ID_ASC'] }]);
+  });
+
+  it.each([
+    [{ where: { company_id: 'k1', name: 'Bo' } }, { companyId: { equalTo: 'k1' }, name: { equalTo: 'Bo' } }],
+    [{ rows: ['c2'] }, { id: { in: ['c2'] } }],
+  ])('selects rows as records delete does: %j', async (selector, where) => {
+    const result = await list({ table_name: 'contacts', ...selector });
+
+    expect(result.details.rows).toEqual([{ id: 'c2', name: 'Bo', company_id: 'k1' }]);
+    expect(reads()[0]).toMatchObject({ where });
+  });
+
+  it('keeps to --limit, and says how many rows match beyond it', async () => {
+    const result = await list({ table_name: 'contacts', limit: 1 });
+
+    expect(result.details).toMatchObject({ rows: [{ id: 'c1' }], total: 2 });
+    expect((result.content[0] as { text: string }).text).toMatch(/^1 of the 2 rows of contacts/);
+  });
+
+  it('refuses a where that names no column, before it reads a row, and names the nearest column', async () => {
+    const result = await list({ table_name: 'contacts', where: { nmae: 'Bo' } });
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('use "name"') });
+    expect(reads()).toEqual([]);
+  });
+
+  it.each([[{ rows: ['c1'], where: { name: 'Ada' } }], [{ limit: 501 }], [{ limit: 0 }]])('refuses %j in its input', (extra) => {
+    expect(listRecordsTool.parameters.safeParse({ table_name: 'contacts', ...extra }).success).toBe(false);
+  });
+
+  it('states in its input schema that rows and where exclude each other, and that where names a column', () => {
+    const schema = z.toJSONSchema(listRecordsTool.parameters, { io: 'input' }) as unknown as { not?: unknown; properties: { where: { minProperties?: number } } };
+
+    expect(schema.not).toEqual({ required: ['rows', 'where'] });
+    expect(schema.properties.where.minProperties).toBe(1);
+  });
+
+  describe('a table with no single-column key', () => {
+    // A many_to_many junction table: one with no key column, and one keyed by both of its columns.
+    const junction = (name: string, tableName: string, all: string, keyed: boolean) => ({
+      name,
+      tableName,
+      query: { all, create: `create${name}` },
+      inflection: { tableType: name },
+      fields: [field('tagId', 'tag_id', { isPrimaryKey: keyed }), field('postId', 'post_id', { isPrimaryKey: keyed })],
+    });
+    beforeEach(() => {
+      TABLES.push(junction('PostTag', 'post_tags', 'postTags', false) as never, junction('PostLabel', 'post_labels', 'postLabels', true) as never);
+      rows.post_tags = [{ tagId: 't1', postId: 'p1' }];
+      rows.post_labels = [{ tagId: 't1', postId: 'p1' }];
+    });
+
+    it('reads the rows of a table with no key column in the order the server gives', async () => {
+      const result = await list({ table_name: 'post_tags' });
+
+      expect(result.failure).toBeUndefined();
+      expect(result.details).toEqual({ table: 'post_tags', rows: [{ tag_id: 't1', post_id: 'p1' }], total: 1, message: '1 row of post_tags.' });
+      expect(reads()).toEqual([{ first: 50 }]);
+    });
+
+    it('reads the rows of a table keyed by two columns in the order of the key', async () => {
+      const result = await list({ table_name: 'post_labels' });
+
+      expect(result.details.message).toBe('1 row of post_labels, in the order of the primary key.');
+      expect(reads()).toEqual([{ first: 50, orderBy: ['TAG_ID_ASC', 'POST_ID_ASC'] }]);
+    });
+
+    it('refuses rows, before it reads a row, and says to select them with where', async () => {
+      const result = await list({ table_name: 'post_tags', rows: ['t1'] });
+
+      expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('where') });
+      expect(reads()).toEqual([]);
+    });
+  });
+
+  it('gives the key columns first, then the other columns in the order the server gives them', async () => {
+    TABLES.push({ ...appTable('Tag', 'tags', 'tags', []), fields: [field('label', 'label'), field('id', 'id', { isPrimaryKey: true })] } as never);
+    rows.tags = [{ label: 'red', id: 'g1' }];
+
+    const result = await list({ table_name: 'tags' });
+
+    expect(Object.keys(result.details.rows[0])).toEqual(['id', 'label']);
+  });
+});
+
+describe('a table with an integer key', () => {
+  const intKey = field('id', 'id', { isPrimaryKey: true, type: { gqlType: 'Int', isArray: false } });
+  beforeEach(() => {
+    TABLES.push({ ...appTable('Item', 'items', 'items', [field('label', 'label')]), fields: [intKey, field('label', 'label')] } as never);
+    MODEL.tables.push({ id: 't-items', name: 'items', category: 'APP' });
+    rows.items = [{ id: 5, label: 'five' }, { id: 6, label: 'six' }];
+  });
+
+  it('reads and deletes rows named by a key given as text, as a command line gives it', async () => {
+    const listed = await listRecordsTool.execute(listRecordsTool.parameters.parse({ table_name: 'items', rows: ['5'] }), { cwd });
+    const picked = await precondition([{ table_name: 'items', rows: ['6'] }]);
+
+    expect(listed.details.rows).toEqual([{ id: 5, label: 'five' }]);
+    expect(ready(picked).target).toMatchObject({ rows: [{ tableName: 'items', keys: [6] }] });
+  });
+
+  it('refuses a key that is not a number, before it reads a row', async () => {
+    const result = await listRecordsTool.execute(listRecordsTool.parameters.parse({ table_name: 'items', rows: ['five'] }), { cwd });
+
+    expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('"five"') });
+    expect(appRequests()).toEqual([]);
+  });
+});
+
+describe('a table whose name has a digit before a letter', () => {
+  // The server's type name puts a capital after the digit (S3Fabcde); its root list keeps the SQL name's casing (s3fabcdes).
+  // The app API has no single-row root field.
+  beforeEach(() => {
+    const s3 = appTable('S3Fabcde', 's3fabcde', 's3fabcdes', [field('label', 'label')]);
+    TABLES.push({ ...s3, query: { ...s3.query, one: null } } as never);
+    MODEL.tables.push({ id: 't-s3fabcde', name: 's3fabcde', category: 'APP' });
+    rows.s3fabcde = [{ id: 'x1', label: 'one' }];
+  });
+
+  it('lists its rows and picks them to delete through the root list the server names', async () => {
+    const listed = await listRecordsTool.execute(listRecordsTool.parameters.parse({ table_name: 's3fabcde' }), { cwd });
+    const picked = await precondition([{ table_name: 's3fabcde', all: true }]);
+
+    expect(listed.failure).toBeUndefined();
+    expect(listed.details.rows).toEqual([{ id: 'x1', label: 'one' }]);
+    expect(ready(picked).target).toMatchObject({ rows: [{ tableName: 's3fabcde', keys: ['x1'] }] });
   });
 });

@@ -29,14 +29,15 @@ import { convertToSelectionOptions, isRelationalField } from './field-selector';
 import {
   normalizeInflectionValue,
   toCamelCasePlural,
-  toCamelCaseSingular,
   toCreateInputTypeName,
   toCreateMutationName,
   toDeleteInputTypeName,
   toDeleteMutationName,
   toFilterTypeName,
+  toFindOneQueryName,
   toOrderByTypeName,
   toPatchFieldName,
+  toTableFieldName,
   toUpdateInputTypeName,
   toUpdateMutationName,
 } from './naming-helpers';
@@ -120,7 +121,7 @@ export function generateIntrospectionSchema(
     } as QueryDefinition;
 
     // Add getOne query (by ID)
-    const singularName = toCamelCaseSingular(modelName, table);
+    const singularName = toFindOneQueryName(modelName, table);
     schema[singularName] = {
       qtype: 'getOne',
       model: modelName,
@@ -129,6 +130,7 @@ export function generateIntrospectionSchema(
     } as QueryDefinition;
 
     // Derive entity-specific names from introspection data
+    const tableFieldName = toTableFieldName(modelName, table);
     const patchFieldName = toPatchFieldName(modelName, table);
     const createMutationName = toCreateMutationName(modelName, table);
     const updateMutationName = toUpdateMutationName(modelName, table);
@@ -152,8 +154,8 @@ export function generateIntrospectionSchema(
           isArray: false,
           isArrayNotNull: false,
           properties: {
-            [singularName]: {
-              name: singularName,
+            [tableFieldName]: {
+              name: tableFieldName,
               type: `${modelName}Input`,
               isNotNull: true,
               isArray: false,
@@ -857,7 +859,7 @@ function findRelatedTable(
  * Generate FindOne query AST directly from Table
  */
 function generateFindOneQueryAST(table: Table): string {
-  const singularName = toCamelCaseSingular(table.name, table);
+  const singularName = toFindOneQueryName(table.name, table);
 
   // Generate field selections (include all non-relational fields, including complex types)
   const fieldSelections = table.fields

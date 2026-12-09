@@ -1,3 +1,4 @@
+import { NoAnswerError } from '@agentic-kit/db-tools';
 import { auth } from '@constructive-io/sdk';
 import { ConfigStore } from 'appstash';
 import * as fs from 'fs';
@@ -5,8 +6,8 @@ import * as path from 'path';
 
 import { AccountSession, checkContextName, clearSession, loadSession, saveSession, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
-import { API_KEY_DAYS, buildCreateApiKeyInput, errorText, KeyRevocation, MintedApiKey, parseMintedKey, revokeKey } from './api-key';
-import { AuthTimeoutError, describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, SignInError, signInFailure, trackedFetch, withAuthTimeout } from './auth-error';
+import { API_KEY_DAYS, API_KEY_NAME, buildCreateApiKeyInput, errorText, KeyRevocation, MintedApiKey, parseMintedKey, revokeKey } from './api-key';
+import { BackendStatusError, BackendUnreachableError, describeAuthError, errorCodes, isNetworkError, RedirectRefusedError, SignInError, signInFailure, trackedFetch, transportKind } from './auth-error';
 import {
   BackendConfig,
   backendConflict,
@@ -20,7 +21,7 @@ import {
   writeBackend
 } from './backend-store';
 import { type ConstructiveEnv } from './env';
-import { Operation, type StepFailure, undoneText } from './operation';
+import { Operation, OperationStoppedError, type StepFailure, undoneText } from './operation';
 import { type PersonSession, resolveSession, type Session, sessionProblem } from './session';
 
 type AuthClient = ReturnType<typeof auth.createClient>;
@@ -48,37 +49,23 @@ const REVOKE_KEY_SELECT = { result: true } as const;
 
 const NO_ISSUER = 'The session did not record the auth endpoint that issued it, so its key was not sent anywhere to be revoked; it stays valid until it expires.';
 
-class UnconfirmedKeyMint extends Error {
-  constructor(readonly timeout: AuthTimeoutError, readonly cleanup: KeyRevocation) {
-    super(timeout.message);
-  }
-}
-
 /** Talks to one auth endpoint with one bearer. */
 function keyClient(endpoint: Endpoint, bearer: string) {
   const client: AuthClient = auth.createClient({ endpoint, headers: { Authorization: `Bearer ${bearer}` }, fetch: trackedFetch(endpoint).fetch });
   type MintResponse = { createApiKey?: { result?: { apiKey?: string; keyId?: string; expiresAt?: string } } } | undefined;
   return {
     async mint(): Promise<MintedApiKey> {
-      const request = client.mutation
+      const data = (await client.mutation
         .createApiKey({ input: buildCreateApiKeyInput({ days: API_KEY_DAYS }) }, { select: CREATE_KEY_SELECT })
-        .unwrap() as Promise<MintResponse>;
-      let data: MintResponse;
-      try {
-        data = await withAuthTimeout(request, endpoint);
-      } catch (error) {
-        if (!(error instanceof AuthTimeoutError)) throw error;
-        const late = await withAuthTimeout(request, endpoint).catch((): undefined => undefined);
-        throw new UnconfirmedKeyMint(error, await revokeKey(late?.createApiKey?.result?.keyId, this.revoke));
-      }
+        .unwrap()) as MintResponse;
       return parseMintedKey(data?.createApiKey?.result);
     },
     async revoke(keyId: string): Promise<void> {
       let data: { revokeApiKey?: { result?: unknown } } | undefined;
       try {
-        data = (await withAuthTimeout(client.mutation.revokeApiKey({ input: { keyId } }, { select: REVOKE_KEY_SELECT }).unwrap(), endpoint)) as typeof data;
+        data = (await client.mutation.revokeApiKey({ input: { keyId } }, { select: REVOKE_KEY_SELECT }).unwrap()) as typeof data;
       } catch (err) {
-        throw new Error(describeAuthError(err));
+        throw new Error(describeAuthError(err), { cause: err });
       }
       if (data?.revokeApiKey?.result !== true) throw new Error('the server did not confirm that the key was revoked');
     }
@@ -101,12 +88,16 @@ function issuerOf(session: AccountSession): { kind: 'known'; endpoint: Endpoint 
   }
 }
 
-/** Revoke a stored session's key at its issuer with the session's own bearer; never throws. */
+/**
+ * Revoke a stored session's key at its issuer with the session's own bearer; never throws. When that bearer is the key
+ * and the backend refuses it as unauthenticated, the key was revoked or ended already.
+ */
 async function revokeStoredKey(session: AccountSession): Promise<KeyRevocation> {
   if (!session.keyId) return { kind: 'absent' };
   const issuer = issuerOf(session);
   if (issuer.kind === 'unknown') return { kind: 'failed', keyId: session.keyId, reason: issuer.reason };
-  return revokeKey(session.keyId, keyClient(issuer.endpoint, session.apiKey ?? session.accessToken).revoke);
+  const keyRefused = (err: unknown): boolean => session.apiKey !== undefined && errorCodes(err).includes('UNAUTHENTICATED');
+  return revokeKey(session.keyId, keyClient(issuer.endpoint, session.apiKey ?? session.accessToken).revoke, keyRefused);
 }
 
 /**
@@ -172,7 +163,7 @@ async function startChallenge(authEndpoint: Endpoint, waiting: Omit<SignInChalle
       .unwrap();
     let sent: unknown;
     try {
-      sent = ((await withAuthTimeout(request, authEndpoint)) as { sendMfaChallengeCode?: { result?: unknown } } | undefined)?.sendMfaChallengeCode?.result;
+      sent = ((await request) as { sendMfaChallengeCode?: { result?: unknown } } | undefined)?.sendMfaChallengeCode?.result;
     } catch (err) {
       if (errorCodes(err).includes('MFA_METHOD_NOT_ENABLED')) continue;
       throw signInFailure(err, authEndpoint, undefined);
@@ -205,7 +196,7 @@ async function completeChallenge(authEndpoint: Endpoint, challenge: SignInChalle
     .unwrap();
   let record: { outUserId?: string | null; accessToken?: string | null; accessTokenExpiresAt?: string | null; deviceApprovalRequired?: boolean | null } | null | undefined;
   try {
-    record = ((await withAuthTimeout(request, authEndpoint)) as { completeMfaChallenge?: { result?: typeof record } } | undefined)?.completeMfaChallenge?.result;
+    record = ((await request) as { completeMfaChallenge?: { result?: typeof record } } | undefined)?.completeMfaChallenge?.result;
   } catch (err) {
     const failure = signInFailure(err, authEndpoint, http.status());
     if (failure.code === 'INVALID_MFA_CHALLENGE' || failure.code === 'MFA_CHALLENGE_EXPIRED') {
@@ -253,7 +244,7 @@ export async function passwordSignIn(authEndpoint: Endpoint, email: string, pass
 
   let record: AuthRecord | null | undefined;
   try {
-    record = ((await withAuthTimeout(request, authEndpoint)) as { signIn?: { result?: AuthRecord | null } } | undefined)?.signIn?.result;
+    record = ((await request) as { signIn?: { result?: AuthRecord | null } } | undefined)?.signIn?.result;
   } catch (err) {
     throw signInFailure(err, authEndpoint, http.status());
   }
@@ -275,27 +266,39 @@ export async function passwordSignIn(authEndpoint: Endpoint, email: string, pass
 }
 
 /**
- * End a password sign-in's session on the server, so no bearer session is
- * left behind. Best effort: if the server cannot be reached, the session ends
- * at its own expiry, and the caller's work stands.
+ * End a password sign-in's session on the server, so no bearer session is left behind. Throws, in our own words, when
+ * the server does not end it: the session then ends at its own expiry. A caller to whom that does not matter ignores it.
  */
 export async function endSignIn(authEndpoint: Endpoint, accessToken: string): Promise<void> {
   const client = auth.createClient({ endpoint: authEndpoint, headers: { Authorization: `Bearer ${accessToken}` }, fetch: trackedFetch(authEndpoint).fetch });
-  await withAuthTimeout(client.mutation.signOut({ input: {} }, { select: { clientMutationId: true } }).unwrap(), authEndpoint).catch((): void => undefined);
+  try {
+    await client.mutation.signOut({ input: {} }, { select: { clientMutationId: true } }).unwrap();
+  } catch (err) {
+    throw new Error(describeAuthError(err), { cause: err });
+  }
 }
+
+/** The key request may have reached the backend, but its answer never came: the backend may have made the key. */
+const keyAnswerLost = (err: unknown): NoAnswerError | undefined =>
+  err instanceof BackendUnreachableError && err.cause instanceof NoAnswerError && err.cause.mayHaveArrived ? err.cause : undefined;
+
+const KEY_MAY_EXIST =
+  'The backend may have made the key all the same, and this computer never got it: it counts toward the live API keys of the account ' +
+  `until it ends in ${API_KEY_DAYS} days. If a later sign-in says the account holds too many keys, revoke an ${API_KEY_NAME} key you do not use in the app.`;
 
 /** The sign-in worked, but no key could be made, so nothing is stored. */
 function noKeyFailure(err: unknown, authEndpoint: string): SignInError {
-  if (err instanceof UnconfirmedKeyMint) {
-    const { cleanup, timeout } = err;
-    const guidance = cleanup.kind === 'revoked' ? 'The late key was revoked. Retry the sign-in.'
-      : cleanup.kind === 'failed' ? `Revoke key ${cleanup.keyId} in the app before retrying.`
-        : 'Check for a new agentic-cli API key in the app and revoke it before retrying.';
-    return new SignInError('backend-unreachable', `Sign-in worked, but key creation timed out (${timeout.message}) and nothing was stored. ${guidance}`);
+  const lost = keyAnswerLost(err);
+  if (lost) {
+    return new SignInError(
+      'backend-unreachable',
+      `The sign-in to ${authEndpoint} worked, but the answer to the request that makes its API key was lost (${lost.message}), so nothing was stored. ${KEY_MAY_EXIST}`
+    );
   }
-  const why = `The sign-in to ${authEndpoint} worked, but no API key could be made (${describeAuthError(err)}), so nothing was stored and the sign-in was ended.`;
+  const why = `The sign-in to ${authEndpoint} worked, but no API key could be made (${describeAuthError(err)}), so nothing was stored.`;
   if (isNetworkError(err)) return new SignInError('backend-unreachable', `${why} Retry the sign-in.`);
   if (err instanceof RedirectRefusedError) return new SignInError('server-error', why, `HTTP_${err.status}`);
+  if (err instanceof BackendStatusError) return new SignInError(transportKind(err), `${why} Retry the sign-in later.`, `HTTP_${err.status}`);
   const code = errorCodes(err)[0];
   if (code === 'API_KEY_LIMIT_REACHED') {
     return new SignInError(
@@ -309,9 +312,14 @@ function noKeyFailure(err: unknown, authEndpoint: string): SignInError {
 }
 
 /** A sign-in that failed before its commit, in the caller's terms: the store is as it was, and `undone` says what was given back. */
-function signInFailed({ step, cause, undone }: StepFailure, authEndpoint: string, context: string): Error {
+function signInFailed({ step, cause, undone, stopped }: StepFailure, authEndpoint: string, context: string): Error {
   const tail = undoneText(undone);
   const withTail = (message: string): string => (tail ? `${message} ${tail}` : message);
+  if (stopped) {
+    if (step === 'sign in') return new OperationStoppedError('The sign-in was stopped before the backend answered it, so nothing was stored.');
+    if (step === 'make an API key') return new OperationStoppedError(withTail(`The sign-in was stopped while the backend made its API key, so nothing was stored. ${KEY_MAY_EXIST}`));
+    return new OperationStoppedError(withTail('The sign-in was stopped before it was stored, so nothing was stored.'));
+  }
   switch (step) {
   case 'sign in':
     return cause instanceof Error ? cause : new Error(errorText(cause));
@@ -348,6 +356,7 @@ export async function signIn({
   backend,
   context = contextNameFor(backend),
   email,
+  signal,
   ...proof
 }: {
   store: ConfigStore;
@@ -355,16 +364,18 @@ export async function signIn({
   /** The context to file the session under. Default: `contextNameFor(backend)`. */
   context?: string;
   email: string;
+  /** Once it aborts, nothing more is sent or stored: what was made on the backend is given back, and an `OperationStoppedError` says what is left. */
+  signal?: AbortSignal;
 } & SignInProof): Promise<SignInResult> {
   const { authEndpoint } = backend;
   const conflict = backendConflict(store, backend, context, { replacing: true });
   if (conflict) throw conflict;
-  const op = new Operation((failure) => signInFailed(failure, authEndpoint, context));
+  const op = new Operation((failure) => signInFailed(failure, authEndpoint, context), signal);
 
   const signedIn = await op.step('sign in', () => proofSignIn(authEndpoint, email, proof as SignInProof), {
     run: (fresh) => endSignIn(authEndpoint, fresh.accessToken),
-    undone: '',
-    notUndone: () => ''
+    undone: 'The sign-in was ended.',
+    notUndone: (_fresh, reason) => `The sign-in could not be ended (${reason}); it ends by itself when its session expires.`
   });
   const issuer = keyClient(authEndpoint, signedIn.accessToken);
   const minted = await op.step('make an API key', () => issuer.mint(), {
@@ -543,7 +554,7 @@ export type CredentialCheck =
 /**
  * Ask the backend once whether the credential of a signed-in session is
  * accepted: `currentUser` at its auth endpoint, with the bearer the tools send
- * (the API key, else the access token), within the sign-in timeout. Classified
+ * (the API key, else the access token), within the request time limit. Classified
  * by facts only: no answer is `unchecked`; HTTP 401 or 403 is `rejected`;
  * another non-2xx status is `unchecked`; `UNAUTHENTICATED` or `FORBIDDEN` is
  * `rejected`, another error code `unchecked`; no user, or another user, is
@@ -556,9 +567,9 @@ export async function verifySession(session: Extract<Session, { kind: 'signed-in
   const client = auth.createClient({ endpoint: authEndpoint, headers: { Authorization: `Bearer ${bearer}` }, fetch: http.fetch });
   let result: Awaited<ReturnType<ReturnType<typeof client.query.currentUser>['execute']>>;
   try {
-    result = await withAuthTimeout(client.query.currentUser({ select: { id: true } }).execute(), authEndpoint);
+    result = await client.query.currentUser({ select: { id: true } }).execute();
   } catch (err) {
-    if (isNetworkError(err) || err instanceof RedirectRefusedError) return { kind: 'unchecked', reason: describeAuthError(err) };
+    if (isNetworkError(err) || err instanceof RedirectRefusedError || err instanceof BackendStatusError) return { kind: 'unchecked', reason: describeAuthError(err) };
     return { kind: 'unchecked', reason: `The server at ${authEndpoint} gave an answer that could not be read (${describeAuthError(err)}).` };
   }
   const status = http.status();

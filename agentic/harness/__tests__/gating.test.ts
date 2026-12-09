@@ -820,7 +820,7 @@ describe('a plan shows every input that changes what the call does', () => {
     expect(saved).toContain('categories: content, cms');
   });
 
-  it('provision_blueprint: the nodes of each table, and the kind and delete action of each relation', () => {
+  it('provision_blueprint: the nodes of each table, and the column, kind and delete action of each relation', () => {
     const shown = message('provision_blueprint', {
       definition: {
         tables: [{ table_name: 'tasks', nodes: ['DataId', { $type: 'DataSoftDelete', data: {} }], fields: [{ name: 'title', type: 'text' }] }, { table_name: 'projects' }],
@@ -829,7 +829,7 @@ describe('a plan shows every input that changes what the call does', () => {
       }
     });
     expect(shown).toContain('nodes  DataId, DataSoftDelete');
-    expect(shown).toContain('+ link  tasks -> projects  (RelationBelongsTo, on delete cascade)');
+    expect(shown).toContain('+ link  tasks.project_id -> projects  (RelationBelongsTo, on delete cascade)');
     expect(shown).toContain('+ 1 index');
   });
 });

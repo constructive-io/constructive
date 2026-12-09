@@ -32,10 +32,8 @@ export function normalizeInflectionValue(
 // ---------------------------------------------------------------------------
 
 /**
- * Convert PascalCase table name to camelCase plural for GraphQL queries.
- * Prefers server-provided `table.query.all` / `table.inflection.allRows`
- * when available, with guards against naive pluralisation drift and
- * missing camelCase boundaries.
+ * The root list field of a table: the name the server gives (`table.query.all`), or a guess from the type name
+ * when it gives none.
  *
  * Example: "ActionGoal" -> "actionGoals", "User" -> "users", "Person" -> "people"
  */
@@ -43,59 +41,37 @@ export function toCamelCasePlural(
   tableName: string,
   table?: Table | null,
 ): string {
-  const singular = toCamelCase(tableName);
-  const inflectedPlural = pluralize(singular);
-  const serverPluralCandidates = [
-    table?.query?.all,
-    table?.inflection?.allRows,
-  ];
-
-  for (const candidateRaw of serverPluralCandidates) {
-    const candidate = normalizeInflectionValue(candidateRaw);
-    if (!candidate) continue;
-
-    // Guard against known fallback drift:
-    // 1. Naive pluralisation: "activitys" instead of "activities"
-    const isNaivePlural =
-      candidate === `${singular}s` && candidate !== inflectedPlural;
-    // 2. Missing camelCase boundaries: "deliveryzones" instead of "deliveryZones"
-    const isMiscased =
-      candidate !== inflectedPlural &&
-      candidate.toLowerCase() === inflectedPlural.toLowerCase();
-    if (isNaivePlural || isMiscased) continue;
-
-    return candidate;
-  }
-
-  return inflectedPlural;
+  return normalizeInflectionValue(table?.query?.all) ?? guessPlural(tableName);
 }
 
 /**
- * Convert PascalCase table name to camelCase singular field name.
- * Prefers server-provided names when available.
+ * The root field that reads one row by its primary key: the name the server gives (`table.query.one`), or a guess
+ * from the type name when it gives none.
  */
-export function toCamelCaseSingular(
+export function toFindOneQueryName(
   tableName: string,
   table?: Table | null,
 ): string {
-  const localSingular = toCamelCase(tableName);
+  return normalizeInflectionValue(table?.query?.one) ?? toCamelCase(tableName);
+}
 
-  for (const candidateRaw of [
-    table?.query?.one,
-    table?.inflection?.tableFieldName,
-  ]) {
-    const candidate = normalizeInflectionValue(candidateRaw);
-    if (!candidate) continue;
-    // Reject miscased versions: "deliveryzone" vs "deliveryZone"
-    if (
-      candidate !== localSingular &&
-      candidate.toLowerCase() === localSingular.toLowerCase()
-    )
-      continue;
-    return candidate;
-  }
+/**
+ * The field that holds the record in a create input and in the create and update payloads. PostGraphile names it
+ * after the type, so it can differ from the root fields: table s3fabcde has the record field "s3Fabcde" and the
+ * root field "s3fabcde".
+ */
+export function toTableFieldName(
+  tableName: string,
+  table?: Table | null,
+): string {
+  return (
+    normalizeInflectionValue(table?.inflection?.tableFieldName) ??
+    toCamelCase(tableName)
+  );
+}
 
-  return localSingular;
+function guessPlural(tableName: string): string {
+  return pluralize(toCamelCase(tableName));
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +152,7 @@ export function toFilterTypeName(
  * Resolve PostGraphile patch field name.
  * In v5 this is typically entity-specific: e.g. "userPatch", "contactPatch".
  * Prefers the value discovered from the schema (`table.query.patchFieldName`
- * or `table.inflection.patchField`), falls back to `${singularName}Patch`.
+ * or `table.inflection.patchField`), falls back to `${tableFieldName}Patch`.
  */
 export function toPatchFieldName(
   tableName: string,
@@ -194,7 +170,7 @@ export function toPatchFieldName(
   );
   if (explicitPatchField) return explicitPatchField;
 
-  return `${toCamelCaseSingular(tableName, table)}Patch`;
+  return `${toTableFieldName(tableName, table)}Patch`;
 }
 
 // ---------------------------------------------------------------------------
@@ -226,6 +202,5 @@ export function toOrderByTypeName(
   table?: Table | null,
 ): string {
   if (table?.inflection?.orderByType) return table.inflection.orderByType;
-  const plural = toCamelCasePlural(tableName, table);
-  return `${plural.charAt(0).toUpperCase() + plural.slice(1)}OrderBy`;
+  return `${ucFirst(guessPlural(tableName))}OrderBy`;
 }

@@ -52,7 +52,7 @@ describe('toolSchema', () => {
 });
 
 describe('constructiveDbTools', () => {
-  it('is the 27 db tools, harness-neutral', () => {
+  it('is the 28 db tools, harness-neutral', () => {
     expect(constructiveDbTools.map((tool) => tool.name)).toEqual([
       'provision_database',
       'replace_database',
@@ -73,6 +73,7 @@ describe('constructiveDbTools', () => {
       'add_records',
       'update_records',
       'delete_records',
+      'list_records',
       'list_entity_types',
       'create_entity_type',
       'delete_entity_type',

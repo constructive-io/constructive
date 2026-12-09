@@ -61,6 +61,7 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['add_records', { table_name: 'posts', records: [{ title: 'Hello' }] }, 'write'],
   ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'destructive'],
   ['delete_records', { tables: [{ table_name: 'posts', sample: true }] }, 'destructive'],
+  ['list_records', { table_name: 'posts', where: { title: 'Hello' }, limit: 10 }, 'read'],
   ['list_entity_types', {}, 'read'],
   ['create_entity_type', { name: 'team' }, 'write'],
   ['delete_entity_type', { entity_type_id: UUID }, 'destructive'],
@@ -248,6 +249,8 @@ describe('tool failures without a network', () => {
     'no binding': { host: SIGNED_IN },
     'no database id': { host: SIGNED_IN, binding: { database: { name: 'myapp' } } as ProjectFile },
     'signed out': { host: { ...SIGNED_IN, account: () => null }, binding: BINDING },
+    'signed out, no binding': { host: { ...SIGNED_IN, account: () => null } },
+    'no backend, signed out': { host: { ...SIGNED_IN, account: () => null, backendConfig: () => null } },
     'no backend': { host: { ...SIGNED_IN, backendConfig: () => null }, binding: BINDING },
     'backend settings throw': { host: { ...SIGNED_IN, backendConfig: throws('Invalid API endpoint URL: not a url') }, binding: BINDING },
     'account throws': { host: { ...SIGNED_IN, account: throws('the keychain is locked') }, binding: BINDING },
@@ -264,6 +267,10 @@ describe('tool failures without a network', () => {
     ...everyContextTool('no binding', 'not-bound'),
     ...everyContextTool('no database id', 'missing-credentials'),
     ...everyContextTool('signed out', 'signed-out'),
+    // Signing in comes before binding: the database steps need a sign-in.
+    ...everyContextTool('signed out, no binding', 'signed-out'),
+    ...everyContextTool('no backend, signed out', 'signed-out'),
+    ['no backend, signed out', 'provision_database', { database_name: 'myapp' }, 'signed-out'],
     ...everyContextTool('no backend', 'no-backend'),
     ...everyContextTool('backend settings throw', 'no-backend'),
     ...everyContextTool('account throws', 'signed-out'),
@@ -271,14 +278,26 @@ describe('tool failures without a network', () => {
     ['no backend', 'provision_database', { database_name: 'myapp' }, 'no-backend'],
     ['backend settings throw', 'provision_database', { database_name: 'myapp' }, 'no-backend'],
     ['account throws', 'provision_database', { database_name: 'myapp' }, 'signed-out'],
-    ['no binding', 'update_field', { table_name: 'posts', field_name: 'title' }, 'invalid-input'],
-    ['no binding', 'add_relation', { source_table: 'posts', target_table: 'users' }, 'invalid-input'],
-    ['no binding', 'add_relation', { relation_type: 'many_to_many', source_table: 'posts', target_table: 'tags' }, 'invalid-input'],
-    ['no binding', 'create_entity_type', { name: '  ' }, 'invalid-input'],
     ['no binding', 'create_api_key', { key_name: '   ' }, 'invalid-input'],
-    ['no binding', 'add_records', { table_name: 'posts', records: [] }, 'invalid-input'],
-    ['no binding', 'update_records', { table_name: 'posts', records: [] }, 'invalid-input'],
   ];
+
+  // A rule of the params themselves: the JSON Schema of the tool states it, and the gate blocks the call before any check.
+  it.each([
+    ['update_field', { table_name: 'posts', field_name: 'title' }],
+    ['add_relation', { source_table: 'posts', target_table: 'users' }],
+    ['add_relation', { relation_type: 'many_to_many', source_table: 'posts', target_table: 'tags' }],
+    ['create_entity_type', { name: '  ' }],
+    ['add_records', { table_name: 'posts', records: [] }],
+    ['update_records', { table_name: 'posts', records: [] }],
+    ['delete_records', { tables: [{ table_name: 'posts' }] }],
+    ['delete_records', { tables: [{ table_name: 'posts', all: true, sample: true }] }],
+    ['delete_records', { tables: [{ table_name: 'posts', where: {} }] }],
+  ])('refuses %s %j by its params, before any check', async (name, params) => {
+    configureHost(SIGNED_IN);
+    expect(byName(name).parameters.safeParse(params).success).toBe(false);
+    const blocked = await constructiveGateDeps().precondition(name, params, cwd);
+    expect(blocked).toEqual({ kind: 'blocked', failure: expect.objectContaining({ code: 'invalid-input' }) });
+  });
 
   it.each(ROWS)('%s: %s %j fails with %s', async (scenario, name, params, code) => {
     const { host, binding } = SCENARIOS[scenario];

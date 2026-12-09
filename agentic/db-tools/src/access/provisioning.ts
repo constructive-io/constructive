@@ -12,6 +12,15 @@ import { effectivePolicy, isObject, type TablePolicy } from './policies';
  */
 export type TableKind = 'has-module' | 'needs-fields' | 'needs-table' | 'no-fields' | 'mixed';
 
+/** Whether a rule of each kind can go onto an existing table, in words. */
+export const ONTO_EXISTING_TABLE: Record<TableKind, string> = {
+  'no-fields': 'yes',
+  'has-module': 'yes, a Data node adds its columns',
+  'needs-table': 'yes, it reads another table',
+  mixed: 'yes, when its nested rules can',
+  'needs-fields': 'no, add the columns it reads first',
+};
+
 /** The Data node that adds the columns an Authz node reads. */
 export interface DataNodeNeed {
   type: string;

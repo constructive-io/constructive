@@ -23,6 +23,7 @@ export {
   defaultFills,
   fieldsAddedByNodes,
   type NeededDataNode,
+  ONTO_EXISTING_TABLE,
   ROW_ID,
   TABLE_NEEDS,
   type TableKind

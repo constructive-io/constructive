@@ -1,6 +1,6 @@
 import type { CommandContext, FollowUpOptions, NextStep, NextWord } from '@agentic-kit/command';
 import { TOOL_FAILURE_CODES, type ToolFailure, type ToolFailureCode } from '@agentic-kit/harness';
-import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import { addBackend, backendFromEndpoints, openStore, OVERRIDE_ENV_VARS, selectBackend } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,6 +11,7 @@ import { OWNER_ONLY_RULE } from '../src/commands/access';
 import { databaseNext, type DatabaseState, FAILURE_NEXT, openPersonSession } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
 import { commandContext } from '../test-utils/command-context';
+import { storeSignedIn } from '../test-utils/sessions';
 
 let stash: string;
 let project: string;
@@ -79,19 +80,19 @@ async function expectRunnable(steps: NextStep[]) {
 
 describe('the next steps of a failure', () => {
   it.each(TOOL_FAILURE_CODES.map((code) => [code]))('%s: every step is a command this CLI runs', async (code: ToolFailureCode) => {
-    const steps = FAILURE_NEXT[code](fakeContext(), failureOf(code));
+    const steps = FAILURE_NEXT[code](fakeContext(), failureOf(code), 'table add');
     expect(Array.isArray(steps)).toBe(true);
     await expectRunnable(steps);
   });
 
   it('runs the top-level codegen against the app endpoint of an app-missing failure, into the project, and says why', () => {
-    const [step] = FAILURE_NEXT['app-missing'](fakeContext(), failureOf('app-missing'));
+    const [step] = FAILURE_NEXT['app-missing'](fakeContext(), failureOf('app-missing'), 'table add');
     expect(step.argv).toEqual(['constructive', 'codegen', '--endpoint', APP_ENDPOINT, '--orm', '--output', path.join(project, 'codegen')]);
     expect(step.why).toMatch(/no app/);
   });
 
   it('lists the databases and deletes one after limit-reached, which frees a database of the plan', () => {
-    const steps = FAILURE_NEXT['limit-reached'](fakeContext(), failureOf('limit-reached'));
+    const steps = FAILURE_NEXT['limit-reached'](fakeContext(), failureOf('limit-reached'), 'table add');
     expect(steps.map((step) => step.argv)).toEqual([
       ['constructive', 'db', 'list'],
       ['constructive', 'db', 'delete', '<name-or-id>']
@@ -99,14 +100,24 @@ describe('the next steps of a failure', () => {
   });
 
   it('signs in to the app after app-signed-out, with an account of the app', () => {
-    const [step] = FAILURE_NEXT['app-signed-out'](fakeContext(), failureOf('app-signed-out'));
+    const [step] = FAILURE_NEXT['app-signed-out'](fakeContext(), failureOf('app-signed-out'), 'table add');
     expect(step.argv).toEqual(['constructive', 'app', 'login', '--email', '<email>', '--password-stdin']);
   });
 
-  it('leaves --yes out of the step after invalid-input, which only shows the input', async () => {
+  it('points a refusal of a rule the call wrote to the shape of a rule, which names its privileges', async () => {
+    const message = 'Rule 1: "privileges" is missing: give the privileges the rule covers, from select, insert, update and delete.';
+    const refused: ToolFailure = { code: 'invalid-input', message, context: { problems: [{ rule: 1, path: 'privileges', code: 'privileges', message }] } };
+    const steps = FAILURE_NEXT['invalid-input'](fakeContext(), refused, 'table add');
+    expect(steps[0].argv).toEqual(['constructive', 'help', 'rules']);
+    await expectRunnable(steps);
+    expect(FAILURE_NEXT['invalid-input'](fakeContext(), failureOf('invalid-input'), 'table add').map((step) => step.argv[1])).not.toContain('help');
+  });
+
+  it('gives the command alone with --schema after invalid-input, without the input or --yes of the run, and that step runs', async () => {
     const { ctx } = await commandContext(['--yes'], { env, cwd: project });
-    const [step] = FAILURE_NEXT['invalid-input'](ctx, failureOf('invalid-input'));
-    expect(step.argv).toEqual(['constructive', 'probe', '--schema']);
+    const [step] = FAILURE_NEXT['invalid-input'](ctx, failureOf('invalid-input'), 'records add');
+    expect(step.argv).toEqual(['constructive', 'records', 'add', '--schema']);
+    expect((await run(step.argv.slice(1))).code).toBe(0);
   });
 
   it.each<[string, DatabaseState]>([
@@ -130,6 +141,10 @@ describe('the next steps of a failure', () => {
   });
 
   it('puts the steps in the envelope of a blocked change and of a failed read', async () => {
+    const store = openStore(stash);
+    const closed = Object.fromEntries(['api', 'auth', 'modules', 'agent', 'compute'].map((plane) => [plane, `http://127.0.0.1:1/${plane}/graphql`]));
+    selectBackend(store, addBackend(store, backendFromEndpoints(closed as { api: string }), 'closed.test').name);
+    storeSignedIn(store);
     const expected = ['constructive db create <database_name>', 'constructive db use <name-or-id>', 'constructive db list'];
     const blocked = await run(['table', 'add', 'tasks', '--field', 'title:text', '--rule', JSON.stringify(OWNER_ONLY_RULE), '--json']);
     const failed = await run(['schema', 'show', '--json']);

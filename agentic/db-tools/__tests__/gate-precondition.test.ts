@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, writeBinding } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -44,7 +44,7 @@ describe('a gated call never runs unasked', () => {
   it('asks before create_api_key on a database another account owns', async () => {
     // create_api_key acts on the data plane, where another account's live
     // database serves as it does in the Preview, so its check passes: the gate asks.
-    backend = await startFakeBackend(({ query }) => projectAnswer(query, 'OTHER-ACCOUNT') ?? { data: {} });
+    backend = await startFakeBackend(({ query }) => projectAnswer(query, 'OTHER-ACCOUNT') ?? emptyAnswer(query));
     const delivered: string[] = [];
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
@@ -72,11 +72,11 @@ describe('a gated call never runs unasked', () => {
   });
 
   it.each([
-    ['no database is bound', false, 'not-bound'],
-    ['no one is signed in', true, 'signed-out'],
-  ])('blocks run_codegen before any child process when %s', async (_case, bound, code) => {
+    ['no database is bound', { userId: 'ME', accessToken: 'account-bearer' }, false, 'not-bound'],
+    ['no one is signed in', null, true, 'signed-out'],
+  ])('blocks run_codegen before any child process when %s', async (_case, account, bound, code) => {
     configureHost({
-      account: () => null,
+      account: () => account,
       backendConfig: () => ({ apiEndpoint: 'http://127.0.0.1:9/graphql', modulesEndpoint: 'http://127.0.0.1:9/graphql' }),
     });
     if (bound) bind();
@@ -108,7 +108,7 @@ function namedAnswer({ host, query }: SeenRequest): GraphQLAnswer {
   if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
   if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'body', tableId: 't1' }] } } };
   if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'posts' }] } } };
-  return { data: {} };
+  return emptyAnswer(query);
 }
 
 describe('the plan names what the call acts on', () => {
@@ -161,7 +161,7 @@ describe('the plan names what the call acts on', () => {
       if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
       if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: `body-of-${tableId}`, name: 'body', tableId }] } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: tableId }] } } };
-      return projectAnswer(query, 'ME') ?? { data: {} };
+      return projectAnswer(query, 'ME') ?? emptyAnswer(query);
     });
     const tool = constructiveDbTools.find((candidate) => candidate.name === name)!;
     const event = { toolName: tool.name, toolCallId: `${name}-1`, input: { ...input } };
@@ -192,7 +192,7 @@ describe('the plan names what the call acts on', () => {
       if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
       if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [] } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: 'original' }] } } };
-      return projectAnswer(query, 'ME') ?? { data: {} };
+      return projectAnswer(query, 'ME') ?? emptyAnswer(query);
     });
     const tool = constructiveDbTools.find(({ name }) => name === 'create_field')!;
     const event = { toolName: tool.name, toolCallId: 'create-1', input: { table_name: 'posts', field_name: 'title', type: 'text', is_unique: null as boolean | null } };
@@ -210,7 +210,7 @@ describe('the plan names what the call acts on', () => {
     backend = await startFakeBackend(({ query }) => {
       if (/mutation/.test(query)) return { data: { deleteTable: { table: { id: 'original' } } } };
       if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ name: 'posts', id: 'original' }] } } };
-      return projectAnswer(query, 'ME') ?? { data: {} };
+      return projectAnswer(query, 'ME') ?? emptyAnswer(query);
     });
     const tool = constructiveDbTools.find(({ name }) => name === 'delete_table')!;
     const event = { toolName: tool.name, toolCallId: 'delete-2', input: { table_name: 'posts' } };
@@ -232,7 +232,7 @@ describe('the plan names what the call acts on', () => {
       if (/\btables\b/.test(query)) {
         return { data: { tables: { nodes: [{ name: 'posts', id: ++lookups <= 2 ? 'original' : 'replacement' }] } } };
       }
-      return projectAnswer(query, 'ME') ?? { data: {} };
+      return projectAnswer(query, 'ME') ?? emptyAnswer(query);
     });
     const tool = dbTools.deleteTableTool;
     const event = { toolName: tool.name, toolCallId: 'delete-replaced', input: { table_name: 'posts' } };
@@ -267,7 +267,7 @@ describe('the plan names what the call acts on', () => {
         const schema = JSON.stringify(request.variables).includes('schema-2');
         return { data: { tables: { nodes: schema ? [] : [{ name: 'posts' }] } } };
       }
-      return projectAnswer(request.query, 'ME') ?? { data: {} };
+      return projectAnswer(request.query, 'ME') ?? emptyAnswer(request.query);
     });
     const decision = await createConstructiveGatePolicy(constructiveGateDeps()).resolvePrompt({
       toolName: 'apply_template', toolCallId: 'template-1', input: { templateName: 'Blog' },

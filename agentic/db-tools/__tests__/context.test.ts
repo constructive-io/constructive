@@ -19,7 +19,7 @@ import {
   resolveProjectContext,
 } from '../src/context';
 import { probeDatabase } from '../src/db-probe';
-import { configureHost } from '../src/host';
+import { configureHost, type PreviewToken } from '../src/host';
 import { writeBinding } from './fake-backend';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
@@ -156,9 +156,7 @@ describe('resolveProjectContext sources', () => {
 
     expect(resolved.context?.apiEndpoint).toBe('http://api.evil.test/graphql');
     // control-plane clients + probe stay on the host-configured backend
-    expect(mockCreateClient).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
-    );
+    expect(mockCreateClient.mock.calls.map(([config]) => config.adapter.getEndpoint())).toEqual(['http://api.localhost:3000/graphql']);
     expect(mockProbe).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'http://api.localhost:3000/graphql' }),
     );
@@ -205,12 +203,12 @@ describe('resolveProjectContext binding health', () => {
     expect(resolved.reason).not.toMatch(/reprovision/i);
   });
 
-  it('reports an unknown backend error as unreachable with its cause', async () => {
+  it('reports an answer that holds an error with no public code as backend-error, with its cause', async () => {
     mockProbe.mockResolvedValue({ status: 'unreachable', databaseId: 'd0000000-0000-4000-8000-000000000001', cause: 'error', detail: 'boom' });
 
     const resolved = await resolveProjectContext(source);
 
-    expect(resolved).toMatchObject({ context: null, code: 'backend-unreachable', cause: 'error' });
+    expect(resolved).toMatchObject({ context: null, cause: 'error', failure: { code: 'backend-error', retryable: true } });
     expect(resolved.reason).toMatch(/answered with an error/);
   });
 
@@ -222,6 +220,14 @@ describe('resolveProjectContext binding health', () => {
 
     expect(resolved.failure).toMatchObject({ code: 'rate-limited', retryable: true, hint: expect.stringMatching(/^Wait/) });
     expect(resolved.failure.hint).not.toMatch(/running/);
+  });
+
+  it('reports a failing backend (HTTP 5xx) as backend-error, the code every other request path gives it', async () => {
+    mockProbe.mockResolvedValue({ status: 'unreachable', databaseId: 'd0000000-0000-4000-8000-000000000001', cause: 'server', detail: 'HTTP 503' });
+
+    const resolved = await resolveProjectContext(source);
+
+    expect(resolved.failure).toMatchObject({ code: 'backend-error', retryable: true });
   });
 
   it("gives the host's reprovision advice for a missing database instead of the tool's", async () => {
@@ -284,6 +290,21 @@ describe('an account the host gives later', () => {
       message: expect.stringContaining('the token could not be refreshed'),
       hint: 'Run the sign-in again.',
     });
+    expect(mockProbe).not.toHaveBeenCalled();
+  });
+
+  it('says no one is signed in, and names a sign-in to the app of the directory, which does not find its database', async () => {
+    const previewToken = jest.fn(async (): Promise<PreviewToken | null> => null);
+    configureHost({ account: () => null, backendConfig, previewToken, signInHint: 'Run the sign-in again.' });
+    writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-0000000000f0', name: 'shop' } });
+
+    expect((await resolveProjectContext(dir)).failure).toEqual({ code: 'signed-out', message: 'No one is signed in.', hint: 'Run the sign-in again.' });
+
+    previewToken.mockResolvedValue({ accessToken: 'app-user-token', userId: 'U1' });
+    const appOnly = await resolveProjectContext(dir);
+
+    expect(previewToken).toHaveBeenCalledWith({ databaseId: 'd0000000-0000-4000-8000-0000000000f0', databaseName: 'shop' });
+    expect(appOnly.failure).toMatchObject({ code: 'signed-out', message: expect.stringMatching(/signed in to the app shop/), hint: 'Run the sign-in again.' });
     expect(mockProbe).not.toHaveBeenCalled();
   });
 });

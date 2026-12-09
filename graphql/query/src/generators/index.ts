@@ -33,15 +33,16 @@ export {
 export {
   normalizeInflectionValue,
   toCamelCasePlural,
-  toCamelCaseSingular,
   toCreateInputTypeName,
   toCreateMutationName,
   toDeleteInputTypeName,
   toDeleteMutationName,
   toFilterTypeName,
+  toFindOneQueryName,
   toOrderByEnumValue,
   toOrderByTypeName,
   toPatchFieldName,
+  toTableFieldName,
   toUpdateInputTypeName,
   toUpdateMutationName,
 } from './naming-helpers';

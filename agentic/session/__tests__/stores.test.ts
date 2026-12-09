@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { AccountSession, clearSession, loadSession, openStore, saveSession, stashDirectories } from '../src/account-store';
+import { AccountSession, clearSession, loadSession, openStore, saveSession, stashDirectories, StoreUnusableError } from '../src/account-store';
 import {
   addBackend,
   backendFromEndpoints,
@@ -72,6 +72,15 @@ describe('openStore', () => {
     process.env = prevEnv;
   });
 
+  const thrownBy = (work: () => unknown): unknown => {
+    try {
+      work();
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+
   const inside = (file: string, dirs: string[]) => dirs.some((dir) => !path.relative(dir, file).startsWith('..') && !path.isAbsolute(path.relative(dir, file)));
 
   it.each<[string, () => NodeJS.ProcessEnv, () => string]>([
@@ -105,6 +114,36 @@ describe('openStore', () => {
     const written = (fs.readdirSync(stashDir, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(stashDir, f)).isFile());
     expect(written.sort()).toEqual([path.join('.constructive', 'config', 'contexts', 'localhost-3000.json'), path.join('.constructive', 'config', 'credentials.json'), path.join('.constructive', 'config', 'settings.json')]);
     expect(loadSession(openStore(stashDir))).toEqual(session);
+  });
+
+  it('refuses a store path it cannot make a directory of, names that path, and writes nothing anywhere else', () => {
+    const file = path.join(home, 'stash-file');
+    fs.writeFileSync(file, 'not a folder');
+    const xdg = path.join(home, 'xdg');
+    Object.assign(process.env, { XDG_CONFIG_HOME: path.join(xdg, 'config'), XDG_CACHE_HOME: path.join(xdg, 'cache'), XDG_DATA_HOME: path.join(xdg, 'data'), XDG_STATE_HOME: path.join(xdg, 'state') });
+
+    const thrown = thrownBy(() => openStore(file));
+    expect(thrown).toBeInstanceOf(StoreUnusableError);
+    expect(thrown).toMatchObject({ path: path.join(file, '.constructive'), kind: 'directory' });
+    expect((thrown as Error).message).toContain(path.join(file, '.constructive'));
+    expect(fs.existsSync(xdg)).toBe(false);
+    expect(fs.readdirSync(fakeHome)).toEqual([]);
+    expect(fs.readFileSync(file, 'utf8')).toBe('not a folder');
+  });
+
+  it.each([['credentials.json'], ['settings.json'], [path.join('contexts', 'local.json')]])('refuses a store whose %s holds no valid JSON, naming that file and no parser text', (name) => {
+    const s = openStore(stashDir);
+    use(s);
+    saveSession(s, session);
+    const file = path.join(stashDir, '.constructive', 'config', name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{"tokens": {');
+
+    const thrown = thrownBy(() => openStore(stashDir));
+    expect(thrown).toBeInstanceOf(StoreUnusableError);
+    expect(thrown).toMatchObject({ path: file, kind: 'file' });
+    expect((thrown as Error).message).toContain(file);
+    expect((thrown as Error).message).not.toMatch(/position|Unexpected|Expected/);
   });
 
   it('shares the constructive stash rather than a tool-specific directory', () => {

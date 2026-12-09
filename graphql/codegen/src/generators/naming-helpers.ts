@@ -5,14 +5,15 @@
  */
 export {
   normalizeInflectionValue,
-  toCamelCaseSingular,
   toCreateInputTypeName,
   toCreateMutationName,
   toDeleteInputTypeName,
   toDeleteMutationName,
   toFilterTypeName,
+  toFindOneQueryName,
   toOrderByEnumValue,
   toPatchFieldName,
+  toTableFieldName,
   toUpdateInputTypeName,
   toUpdateMutationName,
 } from '@constructive-io/graphql-query';

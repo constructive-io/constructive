@@ -254,6 +254,25 @@ export function treeOf(value: unknown): Expr {
   return RAW;
 }
 
+/**
+ * The risks the registry gives the Authz nodes of a rule, each risk once: the node the rule stands for (a composite of
+ * one node is that node), the nodes of its tree, then those of an update rule's own check of the changed row.
+ */
+export function ruleRisks(policy: Pick<TablePolicy, 'type' | 'data' | 'with_check'>): string[] {
+  const types: string[] = [];
+  const walk = (expr: Expr): void => {
+    if (expr.kind === 'leaf') types.push(expr.type);
+    else if (expr.kind === 'not') walk(expr.arg);
+    else if (expr.kind !== 'raw') expr.args.forEach(walk);
+  };
+  for (const rule of [{ type: policy.type, data: policy.data }, ...(policy.with_check ? [policy.with_check] : [])]) {
+    const effective = effectivePolicy(rule.type, rule.data ?? {});
+    types.push(effective.type);
+    walk(exprOf(effective.type, effective.data));
+  }
+  return [...new Set(types.flatMap((type) => AUTHZ_NODES.get(type)?.risks ?? []))];
+}
+
 /** An object that is an Authz expression: one Authz node, or one of the combinators. */
 export const isExpression = (value: unknown): boolean =>
   isObject(value) && Object.keys(value).length === 1 && (AUTHZ_NODES.has(Object.keys(value)[0]) || COMBINATORS.includes(Object.keys(value)[0]));

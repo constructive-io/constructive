@@ -386,6 +386,54 @@ describe('null for an optional key, as a host with strict function calling sends
   });
 });
 
+describe('a rule at the root of an input schema', () => {
+  // Some model APIs refuse a tool whose input schema has a combinator at its root, so the rule goes into the description.
+  const ruled = (name: string, rule: Record<string, unknown>) =>
+    defineHarnessTool({
+      name,
+      label: name,
+      description: 'Change a thing.',
+      parameters: strictObject('the input', { a: z.string().optional(), b: z.string().optional() }).superRefine((input, ctx) => {
+        if (!input.a && !input.b) ctx.addIssue({ code: 'custom', message: 'it gives neither a nor b' });
+      }).meta(rule),
+      effect: 'read',
+      async execute(params) {
+        runs.push({ tool: name, params, cwd });
+        return { content: [{ type: 'text', text: 'done' }], details: {} };
+      }
+    });
+  const RULES = [
+    ruled('either', { anyOf: [{ required: ['a'] }, { required: ['b'] }], 'x-rule': 'Give a, b or both.' }),
+    ruled('one', { oneOf: [{ required: ['a'] }, { required: ['b'] }], 'x-rule': 'Give exactly one of a and b.' }),
+    ruled('every', { allOf: [{ required: ['a'] }], 'x-rule': 'Give a.' }),
+    ruled('apart', { not: { required: ['a', 'b'] }, 'x-rule': 'Give a or b, not both.' })
+  ];
+
+  it('is not published at the root of the schema, its words end the description, and a call that breaks it is still refused', async () => {
+    const client = await open({ tools: RULES as unknown as typeof tools });
+    const { tools: listed } = await client.listTools();
+
+    for (const tool of listed) {
+      expect(Object.keys(tool.inputSchema).filter((key) => ['anyOf', 'oneOf', 'allOf', 'not', 'x-rule'].includes(key))).toEqual([]);
+      expect(tool.inputSchema).toMatchObject({ type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } } });
+    }
+    expect(listed.map((tool) => tool.description)).toEqual([
+      'Change a thing. Give a, b or both.',
+      'Change a thing. Give exactly one of a and b.',
+      'Change a thing. Give a.',
+      'Change a thing. Give a or b, not both.'
+    ]);
+    expect((await client.callTool({ name: 'either', arguments: {} })).isError).toBe(true);
+    expect(runs).toEqual([]);
+  });
+
+  it('needs its words: a server is not made for a tool whose root rule has none', () => {
+    const silent = ruled('silent', { anyOf: [{ required: ['a'] }, { required: ['b'] }] });
+
+    expect(() => createMcpServerFactory({ name: 's', version: '1', tools: [silent], gate, cwd, readOnly: false })).toThrow(/"silent".*anyOf.*x-rule/s);
+  });
+});
+
 describe('server instructions', () => {
   it('say to call the read tools first, name the tools that change things and that each shows the person its plan, and stay under 4,096 characters', async () => {
     const client = await open();

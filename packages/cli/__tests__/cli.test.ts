@@ -1,6 +1,5 @@
-import { constructiveDbTools } from '@agentic-kit/db-tools';
-import { addBackend, backendFromEndpoints, openStore, OVERRIDE_ENV_VARS, saveSession, selectBackend } from '@agentic-kit/session';
-import { createFetch } from '@constructive-io/fetch';
+import { backendFetch, backendRequest, constructiveDbTools } from '@agentic-kit/db-tools';
+import { addBackend, backendFromEndpoints, openStore, OVERRIDE_ENV_VARS, readBackend, saveSession, selectBackend } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -20,7 +19,7 @@ const IN_SCOPE = [
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
   'context list', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
-  'app login', 'app logout', 'records add', 'records update', 'records delete',
+  'app login', 'app logout', 'records add', 'records update', 'records delete', 'records list',
   'schema show', 'table add', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
   'access types', 'access explain', 'access set', 'access add',
@@ -164,13 +163,13 @@ describe('context names and the steps built from them', () => {
 
   it.each([
     [['context', 'add', 'http://api.localhost/graphql', '--name', '../settings'], '--name'],
-    [['context', 'remove', '../../../victim'], '--name'],
-    [['context', 'remove', '../credentials'], '--name'],
-    [['context', 'use', '../credentials'], '--name'],
+    [['context', 'remove', '../../../victim'], '<name>'],
+    [['context', 'remove', '../credentials'], '<name>'],
+    [['context', 'use', '../credentials'], '<name>'],
     [['status', '--context', '../credentials'], '--context'],
     [['status', '--context', 'PROD'], '--context'],
     [['context', 'add', 'http://api.localhost/graphql', '--name', 'Prod'], '--name'],
-    [['context', 'remove', 'PROD'], '--name']
+    [['context', 'remove', 'PROD'], '<name>']
   ])('refuses the path-like name of %j (review H2) with a usage error, and writes or deletes no file', async (argv, flag) => {
     const store = openStore(stash);
     selectBackend(store, addBackend(store, backendFromEndpoints({ api: 'http://api.localhost/graphql' })).name);
@@ -302,6 +301,25 @@ describe('the session a command acts on', () => {
   });
 });
 
+describe('a run with nobody signed in', () => {
+  it.each([
+    [['whoami']],
+    [['db', 'list']],
+    [['db', 'create', 'shop']],
+    [['schema', 'show']],
+    [['template', 'list']],
+    [['access', 'explain', 'tasks']],
+    [['api', 'query', '{ __typename }']],
+    [['agent', 'grant', 'helper', '--schema-changes']],
+    [['agent', 'revoke', 'helper', '--schema-changes']]
+  ])('stops %j with exit 4 and, first, the step that chooses a backend and signs in', async (argv) => {
+    const { code, json } = await run(argv);
+    expect(code).toBe(4);
+    expect(json.error).toMatchObject({ code: 'signed-out', userActionRequired: true });
+    expect(json.meta.next[0].argv.slice(1, 4)).toEqual(['login', '--api-endpoint', '<url>']);
+  });
+});
+
 describe('status, whoami and contexts', () => {
   it('reports a signed-out empty stash with the next step, and whoami exits 4', async () => {
     const status = await run(['status']);
@@ -394,7 +412,8 @@ describe('status, whoami and contexts', () => {
     const api = 'http://127.0.0.1:3000/graphql';
     const refused = await run(['context', 'add', api]);
     expect(refused.code).toBe(2);
-    expect(refused.json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('every plane'), hint: expect.stringContaining('--compute-endpoint') });
+    expect(refused.json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('every plane'), details: { flag: '--auth-endpoint' } });
+    expect(refused.json.error.message).toContain('--compute-endpoint');
 
     const planes = ['--auth-endpoint', '--modules-endpoint', '--agent-endpoint', '--compute-endpoint'].flatMap((flag, i) => [flag, `http://127.0.0.1:300${i + 1}/graphql`]);
     const added = await run(['context', 'add', api, '--name', 'dev', ...planes]);
@@ -413,7 +432,7 @@ describe('status, whoami and contexts', () => {
     // Every test file refuses the network for this request (test-utils/jest-setup.ts); these reach only their own server.
     const refused = versionRequest.fetch;
     beforeEach(() => {
-      versionRequest.fetch = createFetch();
+      versionRequest.fetch = backendFetch();
     });
     afterEach(() => {
       versionRequest.fetch = refused;
@@ -515,6 +534,30 @@ describe('status, whoami and contexts', () => {
     }
   });
 
+  it('fails with invalid-override naming the path when CONSTRUCTIVE_STASH_DIR names a file, in login and in logout alike', async () => {
+    const file = path.join(project, 'stash-file');
+    fs.writeFileSync(file, 'not a folder');
+    process.env.CONSTRUCTIVE_STASH_DIR = file;
+    for (const [argv, input] of [[['login', '--api-endpoint', 'http://api.localhost/graphql', '--email', 'dev@example.com', '--password-stdin'], 'pw'], [['logout'], undefined]] as const) {
+      const { code, json } = await run([...argv], input);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-override', details: { variable: 'CONSTRUCTIVE_STASH_DIR' }, message: expect.stringContaining(file) });
+    }
+  });
+
+  it('names a damaged credentials.json in login and in logout, with no parser text, and the step signs in again', async () => {
+    await run(['context', 'add', 'http://api.localhost/graphql']);
+    const file = path.join(stash, '.constructive', 'config', 'credentials.json');
+    fs.writeFileSync(file, '{"tokens": {');
+    for (const [argv, input] of [[['login', '--email', 'dev@example.com', '--password-stdin'], 'pw'], [['logout'], undefined]] as const) {
+      const { code, out, json } = await run([...argv], input);
+      expect(code).toBe(1);
+      expect(json.error).toMatchObject({ code: 'store-unusable', details: { path: file }, hint: expect.stringContaining(`mv "${file}"`) });
+      expect(out).not.toMatch(/position|Unexpected|DEBUG/);
+      expect(json.meta.next[0].argv.slice(1, 2)).toEqual(['login']);
+    }
+  });
+
   it('acts on the context --context names, not on the active one', async () => {
     await run(['context', 'add', 'http://api.localhost/graphql']);
     await run(['context', 'add', 'https://api.example.com/graphql']);
@@ -533,8 +576,11 @@ describe('status, whoami and contexts', () => {
   });
 });
 
-/** An auth plane that answers signIn, signOut, createApiKey, revokeApiKey and currentUser, and records the operations. */
-async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unknown = () => ({ currentUser: { id: 'u1' } })) {
+/**
+ * An auth plane that answers signIn, signOut, createApiKey, revokeApiKey and currentUser, and records the operations.
+ * An operation `hold` is true for is recorded and never answered.
+ */
+async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unknown = () => ({ currentUser: { id: 'u1' } }), hold: (op: string) => boolean = () => false) {
   const ops: string[] = [];
   let n = 0;
   const server = http.createServer((req, res) => {
@@ -549,7 +595,9 @@ async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unkno
       else if (query.includes('revokeApiKey')) data = { revokeApiKey: { result: true } };
       else if (query.includes('currentUser')) data = currentUser();
       else if (query.includes('databases')) data = { databases: { nodes: [{ id: '00000000-0000-4000-8000-000000000001', name: 'demo', ownerId: 'u1', createdAt: null }] } };
-      ops.push(query.includes('revokeApiKey') ? `revokeApiKey ${variables.input.keyId}` : query.match(/signIn|signOut|createApiKey|currentUser/)?.[0] ?? 'other');
+      const op = query.includes('revokeApiKey') ? `revokeApiKey ${variables.input.keyId}` : query.match(/signIn|signOut|createApiKey|currentUser/)?.[0] ?? 'other';
+      ops.push(op);
+      if (hold(op)) return;
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify({ data }));
     });
@@ -558,13 +606,64 @@ async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unkno
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const port = (server.address() as AddressInfo).port;
   const endpoint = `http://127.0.0.1:${port}/graphql`;
-  return { ops, endpoint, port, close: () => new Promise((resolve) => server.close(resolve)) };
+  return {
+    ops,
+    endpoint,
+    port,
+    close: () => {
+      server.closeAllConnections();
+      return new Promise((resolve) => server.close(resolve));
+    }
+  };
+}
+
+/** A backend on one endpoint for every plane that answers each GraphQL query with the body `reply` gives, as the stored, signed-in context. */
+async function fakeBackend(reply: (query: string) => unknown) {
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(reply(JSON.parse(body || '{}').query ?? '')));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
+  const store = openStore(stash);
+  selectBackend(store, addBackend(store, backendFromEndpoints({ api: endpoint, auth: endpoint, modules: endpoint, agent: endpoint, compute: endpoint }), 'fake.test').name);
+  storeSignedIn(store);
+  return { close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
 const planeFlags = (endpoint: string) => ['--auth-endpoint', '--modules-endpoint', '--agent-endpoint', '--compute-endpoint'].flatMap((flag) => [flag, endpoint]);
 
 describe('login', () => {
   const signedIn = (n: number) => ({ signIn: { result: { userId: 'u1', accessToken: `access-${n}`, mfaRequired: false } } });
+
+  it('stores nothing when Ctrl-C comes while the key is made, ends the sign-in all the same, and says so in the interrupted error', async () => {
+    let keyAsked = (): void => undefined;
+    const asked = new Promise<void>((resolve) => (keyAsked = resolve));
+    const auth = await fakeAuth(signedIn, undefined, (op) => op === 'createApiKey' && (keyAsked(), true));
+    try {
+      await run(['context', 'add', auth.endpoint, '--name', 'dev', ...planeFlags(auth.endpoint)]);
+      const stdout = sink();
+      const stdin = new PassThrough();
+      stdin.end('pw\n');
+      const io = { stdin, stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project, exit: (): void => undefined };
+      const running = createConstructiveCli().run(jsonArgv(['login', '--context', 'dev', '--email', 'dev@example.com', '--password-stdin']), io);
+      await asked;
+      process.emit('SIGINT');
+      expect(await running).toBe(130);
+      const { error } = JSON.parse(stdout.text());
+      expect(error.code).toBe('interrupted');
+      expect(error.cause).toMatch(/^The sign-in was stopped while the backend made its API key, so nothing was stored\. The backend may have made the key all the same/);
+      expect(error.cause).toMatch(/The sign-in was ended\.$/);
+      expect(auth.ops).toEqual(['signIn', 'createApiKey', 'signOut']);
+      expect(openStore(stash).getCredentials('dev')).toBeNull();
+    } finally {
+      await auth.close();
+    }
+  });
 
   it('signs in from stdin, and a second sign-in revokes the key of the first; logout revokes the second', async () => {
     const auth = await fakeAuth(signedIn);
@@ -581,6 +680,20 @@ describe('login', () => {
       const out = await run(['logout']);
       expect(out.json.data).toEqual({ context: 'dev', signedOut: true, key: { kind: 'revoked', keyId: 'kid-5' } });
       expect(auth.ops.at(-1)).toBe('revokeApiKey kid-5');
+    } finally {
+      await auth.close();
+    }
+  });
+
+  it('offers db create only in a folder bound to no database; in a bound folder the step is status', async () => {
+    const auth = await fakeAuth(signedIn);
+    try {
+      expect((await run(['context', 'add', auth.endpoint, '--name', 'dev', ...planeFlags(auth.endpoint)])).code).toBe(0);
+      const steps = async () => (await run(['login', '--context', 'dev', '--email', 'dev@example.com', '--password-stdin'], 'pw')).json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).join(' '));
+      expect(await steps()).toEqual(['--context dev db create <database_name>', '--context dev status']);
+
+      writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
+      expect(await steps()).toEqual(['--context dev status']);
     } finally {
       await auth.close();
     }
@@ -644,11 +757,35 @@ describe('login', () => {
       user = { currentUser: null };
       const rejected = await run(['whoami']);
       expect(rejected.code).toBe(4);
-      expect(rejected.json.error.code).toBe('credential-rejected');
+      expect(rejected.json.error.code).toBe('signed-out');
       expect(rejected.json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
       const status = await run(['status']);
       expect(status.json.data.check).toMatchObject({ kind: 'rejected' });
       expect(status.json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
+    } finally {
+      await auth.close();
+    }
+  });
+
+  it('stops a change whose credential the backend rejects with exit 4 and the sign-in step, before it makes a plan; a read asks nothing more', async () => {
+    let user: unknown = { currentUser: { id: 'u1' } };
+    const auth = await fakeAuth(signedIn, () => user);
+    try {
+      await run(['context', 'add', auth.endpoint, '--name', 'dev', ...planeFlags(auth.endpoint)]);
+      await run(['login', '--context', 'dev', '--email', 'dev@example.com', '--password-stdin'], 'pw');
+      expect((await run(['db', 'create', 'shop', '--dry-run'])).code).toBe(0);
+
+      user = { currentUser: null };
+      for (const argv of [['db', 'create', 'shop'], ['db', 'create', 'shop', '--dry-run']]) {
+        const { code, json } = await run(argv);
+        expect(code).toBe(4);
+        expect(json.error).toMatchObject({ code: 'signed-out', userActionRequired: true });
+        expect(json.error.details?.plan).toBeUndefined();
+        expect(json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
+      }
+      const asked = auth.ops.length;
+      await run(['db', 'list']);
+      expect(auth.ops.slice(asked)).not.toContain('currentUser');
     } finally {
       await auth.close();
     }
@@ -724,6 +861,18 @@ describe('login', () => {
     }
   });
 
+  it('refuses --password-stdin with a terminal on stdin before it reads, so a secret is never typed with echo on', async () => {
+    const terminal = Object.assign(new PassThrough(), { isTTY: true });
+    const stdout = sink();
+    const argv = ['login', '--api-endpoint', 'http://api.localhost:9/graphql', '--email', 'dev@example.com', '--password-stdin', '--json'];
+    const code = await createConstructiveCli().run(argv, { stdin: terminal, stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project });
+    const json = JSON.parse(stdout.text());
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--password-stdin' } });
+    expect(json.error.hint).toMatch(/printf %s/);
+    expect(terminal.readableFlowing).not.toBe(true);
+  });
+
   it('tells a wrong password from an unreachable backend', async () => {
     const auth = await fakeAuth(() => ({ signIn: { result: null } }));
     try {
@@ -788,6 +937,198 @@ describe('tool commands', () => {
   });
 });
 
+describe('a context change without a terminal', () => {
+  const textRun = async (argv: string[]) => {
+    const stdout = sink();
+    const stderr = sink();
+    const code = await createConstructiveCli().run(argv, { stdin: new PassThrough(), stdout: stdout.stream, stderr: stderr.stream, env: process.env, cwd: project });
+    return { code, out: stdout.text(), err: stderr.text() };
+  };
+
+  it('puts the name of the context context add made alone on stdout, so a script keeps it', async () => {
+    const { code, out, err } = await textRun(['context', 'add', 'https://api.example.test/graphql']);
+    expect(code).toBe(0);
+    expect(out).toBe('example.test\n');
+    expect(err).toContain('Added context example.test');
+  });
+
+  it('context list in a pipe gives its header line, then one tab-separated row per context, with no padding', async () => {
+    await textRun(['context', 'add', 'https://api.example.test/graphql']);
+    await textRun(['context', 'add', 'https://api.other.test/graphql']);
+    const { code, out } = await textRun(['context', 'list']);
+    expect(code).toBe(0);
+    const [header, ...rows] = out.split('\n').slice(0, -1).map((row) => row.split('\t'));
+    expect(header).toEqual(['', 'NAME', 'API ENDPOINT', '']);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        [expect.any(String), 'example.test', 'https://api.example.test/graphql', ''],
+        [expect.any(String), 'other.test', 'https://api.other.test/graphql', '']
+      ])
+    );
+    expect(rows).toHaveLength(2);
+  });
+
+  it.each([[['context', 'use', 'example.test']], [['context', 'remove', 'example.test']]])('%j puts the name of the context alone on stdout', async (argv) => {
+    await textRun(['context', 'add', 'https://api.example.test/graphql']);
+    await textRun(['context', 'add', 'https://api.other.test/graphql']);
+    const { code, out } = await textRun(argv);
+    expect(code).toBe(0);
+    expect(out).toBe('example.test\n');
+  });
+});
+
+describe('db create while the backend provisions', () => {
+  it('says on stderr that it waits, once for each stage, and keeps stdout to the one envelope', async () => {
+    const ticket = { id: 'a0000000-0000-4000-8000-000000000001', status: 'pending', bootstrapStatus: 'pending', databaseId: null as string | null, errorMessage: null as string | null, bootstrapError: null as string | null };
+    const done = { ...ticket, status: 'completed', bootstrapStatus: 'completed', databaseId: 'd0000000-0000-4000-8000-000000000001' };
+    let requested = false;
+    const backend = await fakeBackend((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('requestDatabase')) {
+        requested = true;
+        return { data: { requestDatabase: { result: ticket } } };
+      }
+      if (query.includes('databaseProvisionModule')) return { data: { databaseProvisionModules: { nodes: requested ? [done] : [] } } };
+      if (query.includes('databases')) return { data: { databases: { nodes: [{ id: done.databaseId, name: 'shop', ownerId: 'u1', createdAt: null }] } } };
+      return { data: {} };
+    });
+    try {
+      const { out, err } = await run(['db', 'create', 'shop', '--yes']);
+      expect(JSON.parse(out)).toMatchObject({ ok: true, meta: { command: 'db create' } });
+      expect(out.trim().split('\n')).toHaveLength(1);
+      expect(err.split('\n').filter((text) => /shop/.test(text))).toEqual([expect.stringMatching(/^Waiting for the backend to start creating the database shop\./)]);
+    } finally {
+      await backend.close();
+    }
+  }, 20_000);
+});
+
+describe('a stored key the backend rejects before its end date', () => {
+  it('gets one answer: whoami, db list and api query fail with signed-out (exit 4, the sign-in step), status does not say signed in, and both say the key was revoked or signed out elsewhere', async () => {
+    const backend = await fakeBackend(() => ({ errors: [{ message: 'Not signed in.', extensions: { code: 'UNAUTHENTICATED' } }] }));
+    try {
+      storeSignedIn(openStore(stash), undefined, { accessToken: 'key-1', apiKey: 'key-1', keyId: 'kid-1', apiKeyExpiresAt: '2099-01-01T00:00:00Z' });
+      for (const argv of [['whoami'], ['db', 'list'], ['api', 'query', '{ __typename }']]) {
+        const { code, json } = await run(argv);
+        expect([argv, code, json.error.code, json.meta.next[0].argv[1]]).toEqual([argv, 4, 'signed-out', 'login']);
+      }
+      const revoked = /has not reached its end date \(2099-01-01\): it was revoked, or signed out from another computer or the app/;
+      expect((await run(['whoami'])).json.error.message).toMatch(revoked);
+      const { code, json } = await run(['status']);
+      expect(code).toBe(0);
+      expect(json.data).toMatchObject({ signedIn: false, check: { kind: 'rejected' }, problem: expect.stringMatching(revoked) });
+      expect(json.meta.next[0].argv[1]).toBe('login');
+    } finally {
+      await backend.close();
+    }
+  });
+});
+
+describe('db create of a name this account holds already', () => {
+  it('fails with name-taken, and its first step binds the database that holds the name, its second takes another name', async () => {
+    const held = { id: 'a0000000-0000-4000-8000-000000000009', status: 'completed', bootstrapStatus: 'completed', databaseId: 'd0000000-0000-4000-8000-000000000009', errorMessage: null as string | null, bootstrapError: null as string | null, createdAt: '2026-10-20T08:00:00Z' };
+    let requested = false;
+    const backend = await fakeBackend((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('requestDatabase')) {
+        requested = true;
+        return { data: { requestDatabase: null }, errors: [{ message: 'That value already exists.', extensions: { code: 'UNIQUE_VIOLATION', class: 'public' } }] };
+      }
+      if (query.includes('databaseProvisionModule')) return { data: { databaseProvisionModules: { nodes: requested ? [held] : [] } } };
+      if (query.includes('databases')) return { data: { databases: { nodes: [{ id: held.databaseId, name: 'shop', ownerId: 'u1', createdAt: null }] } } };
+      return { data: {} };
+    });
+    try {
+      const { json } = await run(['db', 'create', 'shop', '--yes']);
+      expect(json.error.code).toBe('name-taken');
+      expect(json.meta.next.slice(0, 2).map((step: { argv: string[] }) => step.argv.slice(1))).toEqual([
+        ['db', 'use', 'shop'],
+        ['db', 'create', '<database_name>']
+      ]);
+    } finally {
+      await backend.close();
+    }
+  }, 20_000);
+});
+
+describe('a read that finds nothing, in a pipe', () => {
+  const DB = 'd0000000-0000-4000-8000-000000000001';
+  // Every list the backend has is empty; the database bound to the directory exists, with its app_public schema.
+  const nothing = (query: string): unknown => {
+    if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+    if (query.includes('__schema')) return { data: { __schema: { queryType: { name: 'Query' }, mutationType: null, subscriptionType: null, directives: [], types: [{ kind: 'OBJECT', name: 'Query', description: null, fields: [], inputFields: null, interfaces: [], enumValues: null, possibleTypes: null }] } } };
+    const root = /\{\s*([A-Za-z_][A-Za-z0-9_]*)/.exec(query)?.[1] ?? 'none';
+    if (root === 'databases') return { data: { databases: { nodes: [{ id: DB, name: 'shop', ownerId: 'u1', createdAt: null }] } } };
+    if (root === 'schemas') return { data: { schemas: { nodes: [{ id: 'c0000000-0000-4000-8000-000000000001', name: 'app_public' }] } } };
+    return { data: { [root]: { nodes: [] } } };
+  };
+
+  it.each([
+    [['schema', 'show'], 'No tables yet.'],
+    [['access', 'explain'], 'No application tables yet.'],
+    [['template', 'list'], 'No templates yet.'],
+    [['entity-type', 'list'], 'No entity types yet.'],
+    [['api', 'search', 'nothing'], 'No type or field name holds']
+  ])('%j writes nothing on stdout, and says so on stderr', async (argv, words) => {
+    const backend = await fakeBackend(nothing);
+    try {
+      writeBinding(project, { database: { id: DB, name: 'shop' } });
+      const stdout = sink();
+      const stderr = sink();
+      const code = await createConstructiveCli().run(argv, { stdin: new PassThrough(), stdout: stdout.stream, stderr: stderr.stream, env: process.env, cwd: project });
+      expect(code).toBe(0);
+      expect(stdout.text()).toBe('');
+      expect(stderr.text()).toContain(words);
+    } finally {
+      await backend.close();
+    }
+  });
+});
+
+describe('db list in a pipe', () => {
+  const D1 = 'd0000000-0000-4000-8000-000000000001';
+  const D2 = 'd0000000-0000-4000-8000-000000000002';
+
+  it('gives its header line, then one tab-separated row per database, with no padding and no line about the marks', async () => {
+    const backend = await fakeBackend((query) =>
+      query.includes('currentUser')
+        ? { data: { currentUser: { id: 'u1' } } }
+        : { data: { databases: { nodes: [{ id: D1, name: 'shop', ownerId: 'u1', createdAt: '2026-12-01T00:00:00Z' }, { id: D2, name: 'blog', ownerId: 'u2', createdAt: null }] } } }
+    );
+    try {
+      writeBinding(project, { database: { id: D1, name: 'shop' } });
+      const stdout = sink();
+      const code = await createConstructiveCli().run(['db', 'list'], { stdin: new PassThrough(), stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project });
+      expect(code).toBe(0);
+      expect(stdout.text()).toBe(`\tNAME\tID\tCREATED\tOWNER\n*\tshop\t${D1}\t2026-12-01\tyou\n\tblog\t${D2}\t\tu2\n`);
+    } finally {
+      await backend.close();
+    }
+  });
+});
+
+describe('a database command whose backend answers with an error of its own', () => {
+  it.each([
+    [['db', 'list']],
+    [['db', 'use', 'other', '--yes']],
+    [['db', 'delete', 'demo', '--yes', '--password-stdin']]
+  ])('%j reports it as schema show does, retryable with a hint, and never shows its text', async (argv) => {
+    const backend = await fakeBackend((query) =>
+      query.includes('currentUser')
+        ? { data: { currentUser: { id: 'u1' } } }
+        : { errors: [{ message: 'SERVER-TEXT relation "private_schema.secrets" does not exist' }] }
+    );
+    try {
+      const { code, json } = await run(argv, 'not-a-password');
+      expect(code).toBe(1);
+      expect(json.error).toMatchObject({ code: 'backend-error', retryable: true, hint: expect.any(String) });
+      expect(JSON.stringify(json)).not.toContain('SERVER-TEXT');
+    } finally {
+      await backend.close();
+    }
+  });
+});
+
 describe('every change command', () => {
   // A signed-in session on a closed port: a plan can be made, and no request reaches a real backend.
   beforeEach(() => {
@@ -801,7 +1142,7 @@ describe('every change command', () => {
   const uuid = '00000000-0000-4000-8000-000000000002';
   // One run of each change command, with the input it needs; stdin is the second item when the command reads it.
   const RUNS: Record<string, [string[], string?]> = {
-    'agent add': [['agent', 'add', 'helper']],
+    'agent add': [['agent', 'add', 'builder']],
     'agent renew': [['agent', 'renew', 'helper']],
     'agent grant': [['agent', 'grant', 'helper', '--schema-changes']],
     'agent delete': [['agent', 'delete', 'helper']],
@@ -858,6 +1199,34 @@ describe('every change command', () => {
     expect(Object.keys(RUNS).sort()).toEqual(changes.filter((command) => !withoutPlan.includes(command.name)).map((command) => command.name).sort());
   });
 
+  it('with a stored key the backend revoked, stops with exit 4 and the sign-in step before any plan, but where the apply signs in afresh', async () => {
+    const backend = await fakeBackend(() => ({ errors: [{ message: 'Not signed in.', extensions: { code: 'UNAUTHENTICATED' } }] }));
+    try {
+      const store = openStore(stash);
+      storeSignedIn(store, undefined, { accessToken: 'key-1', apiKey: 'key-1', keyId: 'kid-1', apiKeyExpiresAt: '2099-01-01T00:00:00Z' });
+      writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
+      const agents = path.join(stash, '.constructive', 'config', 'agents', 'fake.test');
+      fs.mkdirSync(agents, { recursive: true, mode: 0o700 });
+      const context = readBackend(store, 'fake.test');
+      const issuedFor = context?.status === 'complete' ? context.backend : undefined;
+      const helper = { name: 'helper', context: 'fake.test', principalId: 'p1', ownerId: 'u1', schemaChanges: false, createdAt: '2026-01-01T00:00:00Z', issuedFor, apiKey: 'agent-key', keyId: 'agent-kid', keyExpiresAt: '2099-01-01T00:00:00Z' };
+      fs.writeFileSync(path.join(agents, 'helper.json'), JSON.stringify(helper), { mode: 0o600 });
+      const outcomes: Record<string, unknown> = {};
+      for (const [name, [argv, input]] of Object.entries(RUNS)) {
+        for (const flags of [[], ['--dry-run']]) {
+          const { code, json } = await run([...argv, ...flags], input);
+          outcomes[[name, ...flags].join(' ')] = code === 4 ? [code, json.error.code, json.meta.next[0].argv[1]] : [code];
+        }
+      }
+      // Their apply signs in with the person's password and never sends the stored key, so it works all the same.
+      const afresh = ['agent add', 'agent renew', 'setup agent'];
+      expect(outcomes).toEqual(Object.fromEntries(Object.keys(RUNS).flatMap((name) =>
+        afresh.includes(name) ? [[name, [3]], [`${name} --dry-run`, [0]]] : [[name, [4, 'signed-out', 'login']], [`${name} --dry-run`, [4, 'signed-out', 'login']]])));
+    } finally {
+      await backend.close();
+    }
+  }, 60_000);
+
   it.each(Object.entries(RUNS))('%s stops before its change without --yes, and with --dry-run, when there is no terminal', async (_name, [argv, input]) => {
     for (const flags of [[], ['--dry-run']]) {
       const before = { stash: files(stash), project: files(project) };
@@ -867,5 +1236,204 @@ describe('every change command', () => {
       if (code === 3) expect(json.error).toMatchObject({ code: 'approval-required', details: { plan: { title: expect.any(String) } } });
       expect({ stash: files(stash), project: files(project) }).toEqual(before);
     }
+  });
+});
+
+describe('the examples of a change', () => {
+  const changes = commands.filter((command) => 'plan' in command).map((command) => [command.name, command.examples ?? []] as const);
+  const PIPE = /^printf %s "\$PASSWORD" \| /;
+  const bare = (command: string) => command.replace(PIPE, '').replace(/ --password-stdin$/, '');
+
+  it.each(changes)('%s teaches the plan path first: its plan, then that plan applied, and --yes once, as the script form', (_name, examples) => {
+    expect(examples.length).toBeGreaterThanOrEqual(3);
+    const [plan, approve] = examples;
+    expect(plan.command).toMatch(/^constructive .+ --dry-run$/);
+    expect(bare(approve.command)).toBe(plan.command.replace(/ --dry-run$/, ' --approve "$PLAN_ID"'));
+    const scripts = examples.filter((example) => / --yes\b/.test(example.command));
+    expect(scripts).toHaveLength(1);
+    expect(bare(scripts[0].command)).toBe(plan.command.replace(/ --dry-run$/, ' --yes'));
+    expect(scripts[0].description).toMatch(/without showing a plan/);
+  });
+});
+
+describe('the input schema of a command', () => {
+  type Schema = {
+    pattern?: string;
+    minLength?: number;
+    minimum?: number;
+    minItems?: number;
+    const?: unknown;
+    allOf?: Schema[];
+    anyOf?: Schema[];
+    oneOf?: Schema[];
+    not?: Schema;
+    required?: string[];
+    properties?: Record<string, Schema>;
+  };
+
+  /** Whether a string schema refuses `value`: by its length, or by its pattern or one of its allOf. */
+  const refusesText = (schema: Schema, value: string): boolean =>
+    (schema.minLength !== undefined && [...value].length < schema.minLength) ||
+    (schema.pattern !== undefined && !new RegExp(schema.pattern, 'u').test(value)) ||
+    (schema.allOf ?? []).some((part) => refusesText(part, value));
+
+  const needsList = (key: string) => (schema: Schema) => (schema.required ?? []).includes(key) && schema.properties[key].minItems === 1;
+  const needsTrue = (schema: Schema) => (schema.required ?? []).includes('schema_changes') && schema.properties.schema_changes.const === true;
+  const branchesNeed = (keys: string[]) => (schema: Schema) => keys.every((key) => (schema.anyOf ?? schema.oneOf ?? []).some((branch) => (branch.required ?? []).includes(key)));
+
+  // Each command, what its --schema must say, and a run the layer refuses for that rule before the command starts.
+  const RULES: Array<[string, (schema: Schema) => boolean, string[]]> = [
+    ['agent add', (schema) => refusesText(schema.properties.name, 'Helper'), ['agent', 'add', 'Helper']],
+    ['agent grant', needsTrue, ['agent', 'grant', 'helper']],
+    ['agent revoke', needsTrue, ['agent', 'revoke', 'helper']],
+    ['setup agent', (schema) => refusesText(schema.properties.name, 'Helper'), ['setup', 'agent', 'Helper', '--host', 'claude']],
+    ['login', (schema) => refusesText(schema.properties.api_endpoint, ''), ['login', '--email', 'dev@example.com', '--api-endpoint', '', '--password-stdin']],
+    ['login', (schema) => refusesText(schema.properties.api_endpoint, 'ftp://api.example.com/graphql'), ['login', '--email', 'dev@example.com', '--api-endpoint', 'ftp://api.example.com/graphql', '--password-stdin']],
+    ['login', (schema) => refusesText(schema.properties.api_endpoint, '/graphql'), ['login', '--email', 'dev@example.com', '--api-endpoint', '/graphql', '--password-stdin']],
+    ['login', (schema) => refusesText(schema.properties.api_endpoint, 'https://'), ['login', '--email', 'dev@example.com', '--api-endpoint', 'https://', '--password-stdin']],
+    ['context add', (schema) => refusesText(schema.properties.api_endpoint, 'not-a-url'), ['context', 'add', 'not-a-url']],
+    ['context add', (schema) => refusesText(schema.properties.name, 'Prod'), ['context', 'add', 'https://api.example.com/graphql', '--name', 'Prod']],
+    ['context use', (schema) => refusesText(schema.properties.name, 'Prod'), ['context', 'use', 'Prod']],
+    ['context remove', (schema) => refusesText(schema.properties.name, 'Prod'), ['context', 'remove', 'Prod']],
+    ['table add', needsList('rule'), ['table', 'add', 'tasks']],
+    ['access set', needsList('rule'), ['access', 'set', 'tasks']],
+    ['access add', needsList('rule'), ['access', 'add', 'tasks']],
+    ['field update', branchesNeed(['new_name', 'is_required', 'default_value', 'is_unique']), ['field', 'update', 'tasks', 'title']],
+    ['relation add', branchesNeed(['field_name', 'junction_table_name']), ['relation', 'add', 'tasks', 'projects']],
+    ['records add', (schema) => schema.properties.records.minItems === 1, ['records', 'add', 'tasks', '--records', '[]']],
+    ['records update', (schema) => schema.properties.records.minItems === 1, ['records', 'update', 'tasks', '--records', '[]']],
+    ['records delete', (schema) => refusesText(schema.properties.table_name, ''), ['records', 'delete', '', '--all']],
+    ['records delete', branchesNeed(['rows', 'where', 'sample', 'all']), ['records', 'delete', 'tasks']],
+    ['records list', (schema) => (schema.not?.required ?? []).join() === 'rows,where', ['records', 'list', 'tasks', '--rows', 'a', '--where', '{"done":false}']],
+    ['entity-type create', (schema) => refusesText(schema.properties.name, ' '), ['entity-type', 'create', ' ']],
+    ['api query', (schema) => refusesText(schema.properties.query, ' '), ['api', 'query', ' ']],
+    ['api mutate', (schema) => refusesText(schema.properties.query, ' '), ['api', 'mutate', ' ']],
+    ['api search', (schema) => schema.properties.limit.minimum === 1, ['api', 'search', 'tasks', '--limit', '0']],
+    ['api describe', (schema) => schema.properties.limit.minimum === 1, ['api', 'describe', 'Task', '--limit', '0']]
+  ];
+
+  it.each(RULES)('of %s states a rule the command enforces, and the layer refuses input that breaks it', async (name, states, argv) => {
+    const schema = (await run([...name.split(' '), '--schema'])).json;
+    expect(states(schema.input)).toBe(true);
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    // The layer's own refusals: missing-input with the flags it lists, or invalid-input with every zod issue.
+    expect(json.error.code === 'missing-input' ? json.error.details.missing : json.error.details.issues).toEqual(expect.any(Array));
+  });
+});
+
+describe('a backend that fails below GraphQL', () => {
+  type Act = (req: http.IncomingMessage, res: http.ServerResponse, query: string) => void;
+
+  /** A backend the signed-in session uses for every plane; `act` answers each request but currentUser. `received` settles at the first other request. */
+  async function backend(act: Act) {
+    let received: (socket: import('net').Socket) => void = () => undefined;
+    const first = new Promise<import('net').Socket>((resolve) => (received = resolve));
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        const query = JSON.parse(body || '{}').query ?? '';
+        if (query.includes('currentUser')) return answer(res, 200, { data: { currentUser: { id: 'u1' } } });
+        received(req.socket);
+        act(req, res, query);
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
+    const store = openStore(stash);
+    selectBackend(store, addBackend(store, backendFromEndpoints({ api: endpoint, auth: endpoint, modules: endpoint, agent: endpoint, compute: endpoint }), 'fake.test').name);
+    storeSignedIn(store);
+    return {
+      first,
+      close: () => {
+        server.closeAllConnections();
+        return new Promise((resolve) => server.close(resolve));
+      }
+    };
+  }
+
+  const answer = (res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { 'content-type': 'application/json', ...headers });
+    res.end(JSON.stringify(body));
+  };
+
+  const closedWithin = (socket: import('net').Socket, ms: number) =>
+    new Promise<boolean>((resolve) => {
+      if (socket.destroyed) return resolve(true);
+      const timer = setTimeout(() => resolve(false), ms);
+      socket.once('close', () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+
+  it.each<[string, number, Record<string, string>, object]>([
+    ['HTTP 500 is backend-error', 500, {}, { code: 'backend-error', retryable: true }],
+    ['HTTP 429 is rate-limited, with the wait it asks for', 429, { 'retry-after': '2' }, { code: 'rate-limited', retryable: true, message: expect.stringContaining('asks to wait 2 seconds') }]
+  ])('db list: %s', async (_case, status, headers, error) => {
+    const server = await backend((_req, res) => answer(res, status, { errors: [{ message: 'SERVER-TEXT' }] }, headers));
+    try {
+      const { code, json } = await run(['db', 'list']);
+      expect(code).toBe(1);
+      expect(json.error).toMatchObject(error);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each<[string, unknown]>([
+    ['no data', { data: null }],
+    ['an empty object', {}],
+    ['no list of databases', { data: { databases: null } }]
+  ])('db list: an answer with %s is backend-error, never an empty list', async (_case, body) => {
+    const server = await backend((_req, res) => answer(res, 200, body));
+    try {
+      const { code, json } = await run(['db', 'list']);
+      expect(code).toBe(1);
+      expect(json).toMatchObject({ ok: false, error: { code: 'backend-error', retryable: true } });
+    } finally {
+      await server.close();
+    }
+  });
+
+  describe('a backend that never answers', () => {
+    const limit = backendRequest.timeLimitMs;
+    afterEach(() => {
+      backendRequest.timeLimitMs = limit;
+    });
+
+    it('db list ends at the time limit, retryable, and closes the connection', async () => {
+      backendRequest.timeLimitMs = 300;
+      const server = await backend(() => undefined);
+      try {
+        const { code, json } = await run(['db', 'list']);
+        expect(code).toBe(1);
+        expect(json.error).toMatchObject({ code: 'backend-unreachable', retryable: true, message: expect.stringContaining('nothing came within 0.3 s') });
+        expect(await closedWithin(await server.first, 500)).toBe(true);
+      } finally {
+        await server.close();
+      }
+    });
+
+    it('db list ends its request on Ctrl-C and closes the connection', async () => {
+      const server = await backend(() => undefined);
+      try {
+        const stdout = sink();
+        const exit = jest.fn();
+        const running = createConstructiveCli().run(jsonArgv(['db', 'list']), { stdin: new PassThrough(), stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project, exit });
+        const socket = await server.first;
+        const asked = Date.now();
+        // The command layer's own SIGINT handler, which the run added last.
+        (process.listeners('SIGINT').at(-1) as () => void)();
+        expect(await closedWithin(socket, 500)).toBe(true);
+        await running;
+        expect(exit).toHaveBeenCalledWith(130);
+        expect(JSON.parse(stdout.text()).error).toMatchObject({ code: 'interrupted' });
+        expect(Date.now() - asked).toBeLessThan(1000);
+      } finally {
+        await server.close();
+      }
+    });
   });
 });

@@ -70,7 +70,7 @@ describe('the command layer in a child process', () => {
   it.each(['closed', 'open'] as const)('exits 2 with a missing-input envelope when stdin is %s and not a TTY', async (stdin) => {
     const exit = await runFixture(['greet', '--json'], { stdin });
     expect(exit.code).toBe(2);
-    expect(JSON.parse(exit.stdout)).toMatchObject({ ok: false, error: { code: 'missing-input', details: { missing: ['--name'] } } });
+    expect(JSON.parse(exit.stdout)).toMatchObject({ ok: false, error: { code: 'missing-input', details: { missing: ['<name>'] } } });
     expect(exit.ms).toBeLessThan(5000);
   });
 
@@ -96,6 +96,59 @@ describe('the command layer in a child process', () => {
     });
     expect(exit.code).toBe(130);
     expect(JSON.parse(exit.stdout)).toMatchObject({ ok: false, error: { code: 'interrupted' } });
+  });
+
+  it.each([['SIGTERM', 143], ['SIGHUP', 129]] as const)('aborts the signal on %s and exits %i with the interrupted envelope', async (signal, code) => {
+    const exit = await runFixture(['wait', '--json'], {
+      stdin: 'closed',
+      onStderr: (stderr, child) => {
+        if (stderr.includes('ready')) child.kill(signal);
+      }
+    });
+    expect(exit.code).toBe(code);
+    expect(JSON.parse(exit.stdout)).toMatchObject({ ok: false, error: { code: 'interrupted', message: `The command was interrupted (${signal}). Nothing changed.` } });
+  });
+
+  it('ends the process once it has answered, though the command ignores the interrupt', async () => {
+    const exit = await runFixture(['stubborn', '--json'], {
+      stdin: 'closed',
+      onStderr: (stderr, child) => {
+        if (stderr === 'ready\n') child.kill('SIGTERM');
+      }
+    });
+    expect(exit.code).toBe(143);
+    expect(JSON.parse(exit.stdout).error).toMatchObject({
+      code: 'interrupted',
+      message: 'The command was interrupted (SIGTERM). Nothing changed.',
+      cause: 'The command did not stop within 2 s of the signal, so it was ended where it was.'
+    });
+  });
+
+  it('ends at once on a second signal, though the command ignores the first', async () => {
+    let second = 0;
+    const exit = await runFixture(['stubborn-write', '--json'], {
+      stdin: 'closed',
+      onStderr: (stderr, child) => {
+        if (stderr !== 'ready\n') return;
+        child.kill('SIGTERM');
+        setTimeout(() => {
+          second = Date.now();
+          child.kill('SIGINT');
+        }, 100);
+      }
+    });
+    expect(Date.now() - second).toBeLessThan(1000);
+    expect(exit.code).toBe(143);
+    expect(JSON.parse(exit.stdout).error).toMatchObject({ code: 'interrupted', cause: 'A second signal ended it at once, so a change may be partly made.' });
+  });
+
+  it.each([
+    ['--json', (exit: Exit) => expect(JSON.parse(exit.stdout).error).toMatchObject({ code: 'failed', message: 'The command ended without an answer.' })],
+    ['--format=text', (exit: Exit) => expect(exit.stderr).toMatch(/^Error \(failed\): The command ended without an answer\.\n/)]
+  ])('answers with %s and exit 1 when the command is left waiting for nothing', async (format, check) => {
+    const exit = await runFixture(['hollow', format], { stdin: 'closed' });
+    expect(exit.code).toBe(1);
+    check(exit);
   });
 
   it('waits for the command to settle after SIGINT before it reports the interrupt', async () => {
