@@ -810,6 +810,42 @@ describe('rules as the backend will store them', () => {
     expect(provisions()).toEqual([]);
   });
 
+  const READ_ALL = { $type: 'AuthzAllowAll', privileges: ['select'] };
+  const SIGNED_IN_IN_COMPOSITE = '{"$type":"AuthzComposite","policy_role":"authenticated","privileges":["select"],"data":{"AuthzAllowAll":{}}}';
+
+  it('refuses a rule for anonymous beside the same one for the signed-in, and gives the signed-in one inside an AuthzComposite as the way', async () => {
+    const ready = await constructiveGateDeps().precondition('set_access', { table_name: 'posts', policies: [{ ...READ_ALL, policy_role: 'anonymous' }, { ...READ_ALL, policy_role: 'authenticated' }] }, cwd);
+
+    expect(ready).toMatchObject({
+      kind: 'blocked',
+      failure: {
+        code: 'invalid-input',
+        message: expect.stringContaining('has the same policy type and data as rule 1'),
+        hint:
+          'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both. ' +
+          `Keep the rule for "anonymous", and give "authenticated" the same check inside an AuthzComposite rule: ${SIGNED_IN_IN_COMPOSITE}.`,
+      },
+    });
+    expect(provisions()).toEqual([]);
+  });
+
+  it('add_policies: refuses a rule for anonymous beside the same one the table has for the signed-in, with the set that keeps both as the way', async () => {
+    stored.rules = [READ_ALL];
+
+    const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [{ ...READ_ALL, policy_role: 'anonymous' }] }, cwd);
+
+    expect(ready).toMatchObject({
+      kind: 'blocked',
+      failure: {
+        code: 'conflict',
+        message: expect.stringContaining('so the backend would skip this one'),
+        hint:
+          'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both. ' +
+          `Replace the table's rules with a set that keeps this rule for "anonymous" and gives "authenticated" the same check inside an AuthzComposite rule: ${SIGNED_IN_IN_COMPOSITE}.`,
+      },
+    });
+  });
+
   it('add_policies: refuses a rule the backend would skip, one of a type the table has with the same data', async () => {
     stored.rules = OWN_READS;
 
