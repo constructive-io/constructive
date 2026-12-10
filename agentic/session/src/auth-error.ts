@@ -138,7 +138,6 @@ export function errorCodes(err: unknown): string[] {
   return [...new Set(codedErrors(err).map(({ code }) => code))];
 }
 
-/** The `extensions.context` of the first error of a failed call that carries `code`, when the backend sent one. */
 export function errorContext(err: unknown, code: string): Record<string, unknown> | undefined {
   return codedErrors(err).find((error) => error.code === code)?.context;
 }

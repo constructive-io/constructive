@@ -64,7 +64,7 @@ pair_re = re.compile(r"\b([A-Z][A-Z0-9_]+)\s*:\s*(['\"])((?:\\.|(?!\2).)*)\2")
 
 # Copy that must not depend on a dashboard checkout being present. Humanizing
 # the code ("Step up invalid type.") tells a person nothing about what to do.
-# The dashboard still wins where it has its own wording.
+# The dashboard's wording wins when it is longer.
 BASE_COPY = {
     'STEP_UP_INVALID_TYPE':
         'This action requires verification that is not configured correctly. '

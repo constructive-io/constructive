@@ -222,7 +222,6 @@ async function stepUp(session: Session, query: string, variables?: Record<string
   return { result: Object.values(response.data ?? {})[0]?.result };
 }
 
-/** Whether a step-up refusal's context offers an emailed code: its `methods` lists `email_code`. */
 function offersEmailedCode(context: unknown): boolean {
   const methods = (context as { methods?: unknown } | null | undefined)?.methods;
   return Array.isArray(methods) && methods.includes('email_code');

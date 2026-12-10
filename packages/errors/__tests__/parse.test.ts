@@ -236,9 +236,7 @@ describe('generated registry (full constructive-db audit)', () => {
   });
 
   it('carries the step-up a guard can demand in one code, with the factor in its context', () => {
-    // require_step_up() raises one code, and the context names the
-    // re-verification to prompt for. A person still reads the copy, so it is an
-    // instruction and not the humanized code.
+    // A person reads the copy, so it is an instruction and not the humanized code.
     expect(classify('STEP_UP_REQUIRED')).toBe('public');
     expect(getDefinition('STEP_UP_REQUIRED')?.http).toBe(403);
     expect(format('STEP_UP_REQUIRED')).not.toMatch(/^Step up required/);

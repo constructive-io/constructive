@@ -65,7 +65,6 @@ export function toEnvVar(keyName: string): string {
   return base.endsWith('_API_KEY') ? base : `${base}_API_KEY`;
 }
 
-/** The step-up refusal among the errors of a failed answer, when the backend sent one. */
 const stepUpRefusal = (errors: readonly GraphQLError[]): GraphQLError | undefined =>
   errors.find((error) => error?.extensions?.code === 'STEP_UP_REQUIRED');
 

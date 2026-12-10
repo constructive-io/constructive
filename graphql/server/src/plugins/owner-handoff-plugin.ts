@@ -72,8 +72,7 @@ const isUuid = (value: unknown): value is string =>
 const S256_CHALLENGE = /^[-_A-Za-z0-9]{43}$/;
 
 function fail(code: string, message: string, context?: Record<string, unknown>): never {
-  // `extensions.code` and `extensions.context` are what formatError lifts onto
-  // the response; without the code the refusal reads as INTERNAL_SERVER_ERROR.
+  // Without the code, formatError answers INTERNAL_SERVER_ERROR.
   const error = new Error(`${code}: ${message}`) as Error & { extensions?: Record<string, unknown> };
   error.extensions = { code, ...(context ? { context } : {}) };
   throw error;
@@ -164,9 +163,7 @@ export const mintTenantOwnerHandoff = async (
 
   const proven = evidence.rows[0];
   if (!proven || typeof proven.method !== 'string' || typeof proven.identifier !== 'string') {
-    // The proof is a fresh sign-in, so the refusal names `fresh_auth` as the
-    // step-up guard does. It lists no methods, because the rows that carry them
-    // are not read here.
+    // No methods are listed, because this plugin does not read the rows that say which methods meet an attribute.
     fail('STEP_UP_REQUIRED', 'sign in again to prove an identifier', { attribute: 'fresh_auth' });
   }
   if (proven.user_id !== input.userId) {

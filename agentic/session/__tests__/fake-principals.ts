@@ -10,7 +10,6 @@ export interface PrincipalCall {
   query: string;
 }
 
-/** A refusal as the backend answers it: its code, and the context it sends beside it when it has one. */
 interface Refusal {
   code: string;
   context?: Record<string, unknown>;
@@ -142,7 +141,6 @@ export class FakePrincipals {
     return key && !key.revoked && key.expiresAt > Date.now() && this.principals.has(key.principalId) ? key : undefined;
   }
 
-  /** The error the backend answers for a credential it does not accept here, if any. */
   private refuses(op: string, bearer: string | undefined, input: any): Refusal | undefined {
     const fresh = !!bearer && this.signIns.get(bearer) === true;
     const person = fresh || (!!bearer && this.personBearers.has(bearer));
@@ -151,7 +149,6 @@ export class FakePrincipals {
     if (op === 'databases') return person || (bearer && this.live(bearer)) ? undefined : refusal('UNAUTHENTICATED');
     if (op === 'signOut') return fresh ? undefined : refusal('UNAUTHENTICATED');
     if (op === 'createApiKey') {
-      // A key needs a fresh sign-in, which the password meets.
       if (!fresh) return person ? refusal('STEP_UP_REQUIRED', { attribute: 'fresh_auth', methods: ['password'] }) : refusal('UNAUTHENTICATED');
       return input.principalId && !this.principals.has(input.principalId) ? refusal('PRINCIPAL_NOT_OWNED') : undefined;
     }

@@ -38,8 +38,6 @@ beforeEach(async () => {
   mfaVerified = false;
   deleted = false;
   deleteStatus = undefined;
-  // The backend's step-up, as it answers: a password step meets fresh_auth, and the delete then asks for mfa, with the
-  // methods that meet it.
   server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));

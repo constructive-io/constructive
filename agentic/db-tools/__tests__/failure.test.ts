@@ -220,7 +220,6 @@ describe('request protection, and the status inside the error', () => {
 
 describe('a step-up refusal', () => {
   it('asks for a fresh sign-in, not for a different account', () => {
-    // packages/errors/src/registry.ts STEP_UP_REQUIRED, as a server that sends no context answers it.
     const stepUp = answer('Additional verification is required to continue.', { code: 'STEP_UP_REQUIRED', class: 'public', http: 403 });
     expect(failureFromErrors([stepUp], 'Failed to create API key "ci"')).toEqual({
       code: 'step-up-required',
