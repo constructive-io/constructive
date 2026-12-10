@@ -90,7 +90,7 @@ describe('dbTools', () => {
     expect(registered.map((tool) => tool.name)).toEqual(
       constructiveDbTools.map((tool) => tool.name),
     );
-    expect(registered).toHaveLength(29);
+    expect(registered).toHaveLength(30);
     for (const tool of registered) {
       expect(typeof tool.execute).toBe('function');
       expect(tool.parameters).toMatchObject({ type: 'object' });
