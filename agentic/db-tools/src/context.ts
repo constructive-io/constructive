@@ -407,6 +407,16 @@ function appSignedOut(context: ProjectContext, why?: string): DataTokenResult {
   return { reason: failureText(failure), failure };
 }
 
+/**
+ * When the access token of an app sign-in ends (an hour from now when it does not say), and whether the record tools
+ * still act as it: only while more than `skewMs` of it is left.
+ */
+export function appTokenExpiry(accessTokenExpiresAt: string | undefined, skewMs = DEFAULT_DATA_TOKEN_SKEW_MS): { expiresAt: number; usable: boolean } {
+  const parsed = accessTokenExpiresAt ? Date.parse(accessTokenExpiresAt) : NaN;
+  const expiresAt = Number.isNaN(parsed) ? Date.now() + 60 * 60 * 1000 : parsed;
+  return { expiresAt, usable: expiresAt > Date.now() + skewMs };
+}
+
 /** A token, or the `reason` and `failure` that say why there is none. */
 export type DataTokenResult = { token?: string; userId?: string; email?: string; reason?: string; failure?: ToolFailure };
 
@@ -431,10 +441,8 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
   if (!preview) return appSignedOut(context);
   if (broker?.isInvalidToken(context.databaseId, preview.accessToken)) return appSignedOut(context);
 
-  const parsed = preview.accessTokenExpiresAt ? Date.parse(preview.accessTokenExpiresAt) : NaN;
-  const expiresAt = Number.isNaN(parsed) ? Date.now() + 60 * 60 * 1000 : parsed;
-  const skewMs = host.dataTokenSkewMs ?? DEFAULT_DATA_TOKEN_SKEW_MS;
-  if (expiresAt <= Date.now() + skewMs) return appSignedOut(context);
+  const { expiresAt, usable } = appTokenExpiry(preview.accessTokenExpiresAt, host.dataTokenSkewMs);
+  if (!usable) return appSignedOut(context);
 
   broker?.adoptToken(context.databaseId, {
     userId: preview.userId,
