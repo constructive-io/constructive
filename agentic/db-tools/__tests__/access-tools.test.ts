@@ -1088,6 +1088,23 @@ describe('rules as the backend will store them', () => {
     });
   });
 
+  const RESTRICTIVE_IN_COMPOSITE = '{"$type":"AuthzComposite","policy_role":"authenticated","privileges":["select"],"permissive":false,"data":{"AuthzAllowAll":{}}}';
+
+  it('keeps a restrictive rule restrictive in the AuthzComposite the hint gives for the signed-in', async () => {
+    const restrictive = { ...READ_ALL, permissive: false };
+    const ready = await constructiveGateDeps().precondition('set_access', { table_name: 'posts', policies: [{ ...restrictive, policy_role: 'anonymous' }, { ...restrictive, policy_role: 'authenticated' }] }, cwd);
+
+    expect(ready.kind === 'blocked' && ready.failure.hint).toContain(`inside an AuthzComposite rule: ${RESTRICTIVE_IN_COMPOSITE}.`);
+  });
+
+  it('add_policies: keeps the restrictive rule the table has restrictive in the AuthzComposite the hint gives', async () => {
+    stored.rules = [{ ...READ_ALL, permissive: false }];
+
+    const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [{ ...READ_ALL, policy_role: 'anonymous' }] }, cwd);
+
+    expect(ready.kind === 'blocked' && ready.failure.hint).toContain(`inside an AuthzComposite rule: ${RESTRICTIVE_IN_COMPOSITE}.`);
+  });
+
   describe('rules of two tables that read each other', () => {
     const REVIEWERS = 'b0000000-0000-4000-8000-0000000000b2';
     // The table reviewers, whose select rule reads posts.

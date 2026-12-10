@@ -601,11 +601,12 @@ export const readingRule = (rule: BlueprintPolicy): ReadingRule => ({
 const NOT_MEMBERS = 'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both.';
 
 // The same check as `rule`, for `role`, inside an AuthzComposite: a rule of another type, which the backend keeps beside it.
-const inComposite = (rule: { $type: string; data?: unknown; privileges?: readonly string[]; with_check?: unknown }, role: string): string =>
+const inComposite = (rule: { $type: string; data?: unknown; privileges?: readonly string[]; permissive?: boolean; with_check?: unknown }, role: string): string =>
   JSON.stringify({
     $type: 'AuthzComposite',
     policy_role: role,
     ...(rule.privileges ? { privileges: rule.privileges } : {}),
+    ...(rule.permissive === false ? { permissive: false } : {}),
     data: { [rule.$type]: rule.data ?? {} },
     ...(rule.with_check ? { with_check: rule.with_check } : {}),
   });
@@ -658,7 +659,7 @@ export function rulesToSend(
     }
     const stored = kept.find((other) => other.type === rule.$type && canonical(other.data) === canonical(rule.data ?? {}) && canonical(other.withCheck ?? null) === canonical(rule.with_check ?? null));
     if (stored) {
-      const storedRule = { $type: stored.type, data: stored.data, privileges: stored.privileges, ...(stored.withCheck ? { with_check: { $type: stored.withCheck.type, data: stored.withCheck.data } } : {}) };
+      const storedRule = { $type: stored.type, data: stored.data, privileges: stored.privileges, permissive: stored.permissive, ...(stored.withCheck ? { with_check: { $type: stored.withCheck.type, data: stored.withCheck.data } } : {}) };
       const hint =
         role === 'anonymous' && stored.role !== 'anonymous'
           ? `${NOT_MEMBERS} Replace the table's rules with a set that keeps this rule for "anonymous" and gives "${stored.role}" the same check inside an AuthzComposite rule: ${inComposite(storedRule, stored.role)}.`
