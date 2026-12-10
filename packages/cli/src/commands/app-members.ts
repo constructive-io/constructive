@@ -305,8 +305,9 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
       throw file ? passwordKept(error, file, userId, ctx) : error;
     }
     if (!member?.isVerified) {
-      if (file) await rm(file, { force: true });
-      throw notFinished(input.email, 'the app did not take its invite');
+      if (!file) throw notFinished(input.email, 'the app did not take its invite');
+      const unverified = new CliError<CliCode>({ code: 'backend-error', message: `The app took the invite of ${input.email}, but does not show the user as verified.`, exitCode: ExitCode.failure });
+      throw passwordKept(unverified, file, userId, ctx);
     }
     return {
       data: { database: admin.database, user: { userId, email: input.email }, member: memberOf(member), ...(file ? { passwordFile: file } : {}) },

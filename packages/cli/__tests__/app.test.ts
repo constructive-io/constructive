@@ -114,13 +114,14 @@ beforeEach(async () => {
         return res.end(JSON.stringify(adminAnswer(query, variables ?? {})));
       }
       // Both auth planes take a sign-up and resend a confirmation email, and refuse the sign-in of an address not confirmed yet.
-      // A sign-up with the invite of the user the app made sets its password, and verifies and approves it.
+      // A sign-up with the invite of the user the app made sets its password, and verifies and approves it; for
+      // unverified@example.com the app takes the invite and leaves the user not verified.
       if (host.startsWith('auth') && query.includes('signUp')) {
         seen.at(-1).input = variables?.input;
         if (variables?.input?.email === 'refused-claim@example.com') {
           return res.end(JSON.stringify({ data: { signUp: null }, errors: [{ message: 'INVITE_NOT_FOUND', path: ['signUp'], extensions: { code: 'INVITE_NOT_FOUND', class: 'public' } }] }));
         }
-        if (variables?.input?.inviteToken === 'invite-tok') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true, isApproved: true, isActive: true });
+        if (variables?.input?.inviteToken === 'invite-tok' && variables.input.email !== 'unverified@example.com') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true, isApproved: true, isActive: true });
         return res.end(JSON.stringify({ data: { signUp: { clientMutationId: null } } }));
       }
       if (host.startsWith('auth') && query.includes('sendVerificationEmail')) {
@@ -484,12 +485,13 @@ describe('the members of the app of this directory', () => {
     expect(seen.filter((call) => /signUp/.test(call.query)).map((call) => call.host)).toEqual(['auth-shop.localhost']);
   });
 
-  it('keeps the password file while the app may have set that password: the answer to the claim of the invite or the read after it lost; a claim the app refused removes it', async () => {
+  it('keeps the password file once the app took the claim of the invite or its answer was lost, and names it; only a claim the app refused removes it', async () => {
     await signedInToApp();
-    for (const operation of ['ClaimAppInvite', 'AppMember']) {
+    // Not verified after the claim, the answer to the claim lost, the read after the claim lost.
+    for (const [email, operation] of [['unverified@example.com', 'none'], ['tester@example.com', 'ClaimAppInvite'], ['tester@example.com', 'AppMember']]) {
       dropped = new Set([operation]);
       const file = path.join(outside, `${operation}.pw`);
-      const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', file, '--yes']);
+      const { code, json } = await run(['app', 'members', 'add', email, '--save-password', file, '--yes']);
       expect(code).toBe(1);
       expect(fs.readFileSync(file, 'utf8')).toBe(seen.filter((call) => /signUp/.test(call.query)).at(-1).input.password);
       expect(json.error.message).toContain(`kept in ${file}`);
