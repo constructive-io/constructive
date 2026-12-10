@@ -274,7 +274,7 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
       errors: [
         {
           message: response.ok ? `HTTP ${httpStatus}${text} (the body was not JSON)` : `HTTP ${httpStatus}${text}`,
-          extensions: { httpStatus, ...waited },
+          extensions: { httpStatus, ...waited, ...(response.ok && isChange(request) ? { mayHaveApplied: true } : {}) },
         },
       ],
     };
