@@ -6,7 +6,7 @@ import * as path from 'path';
 import { checkContextName, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
 import { endSignIn, proofSignIn, type SignInProof } from './auth';
-import { type BackendConfig, checkedEndpoint, type Endpoint } from './backend-store';
+import { type BackendConfig, checkedEndpoint, type Endpoint, EndpointError } from './backend-store';
 
 /**
  * A sign-in to an app's own auth plane, as one of the app's users: the record tools act as that user, under the app's
@@ -45,6 +45,9 @@ export type AppEndpointPlane = 'api' | 'auth' | 'admin' | 'usage' | 'storage';
 export function appEndpoint(backend: BackendConfig, databaseName: string, plane: AppEndpointPlane): Endpoint {
   const base = plane === 'auth' ? backend.authEndpoint : backend.apiEndpoint;
   const endpoint = new URL(deriveSubdomainEndpoint(base, `${plane}-${databaseName}`));
+  if (endpoint.hostname === new URL(base).hostname) {
+    throw new EndpointError('not-derivable', plane === 'auth' ? 'auth' : 'api', `The backend's host ${endpoint.hostname} is an IP address, which has no first label to make ${plane}-${databaseName}.`);
+  }
   if (plane === 'auth') endpoint.search = new URL(base).search;
   return checkedEndpoint(plane === 'auth' ? 'auth' : 'api', endpoint.toString());
 }

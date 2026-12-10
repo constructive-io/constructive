@@ -1326,9 +1326,9 @@ describe('every change command', () => {
       }
       // Their apply signs in with the person's password and never sends the stored key, so it works all the same.
       const afresh = ['agent add', 'agent renew', 'setup agent'];
-      // They act as the owner of the app with the app sign-in only, so what stops them is that no one is signed in to the app.
+      // They act as the owner of the app on its admin plane, and the fake backend is at an IP address, which has no planes of an app.
       const asAppOwner = ['app members add', 'app members approve', 'app members defaults'];
-      const outcome = (name: string): unknown[] => (asAppOwner.includes(name) ? [4, 'app-signed-out', 'app'] : [4, 'signed-out', 'login']);
+      const outcome = (name: string): unknown[] => (asAppOwner.includes(name) ? [2] : [4, 'signed-out', 'login']);
       expect(outcomes).toEqual(Object.fromEntries(Object.keys(RUNS).filter((name) => !local.includes(name)).flatMap((name) =>
         afresh.includes(name) ? [[name, [3]], [`${name} --dry-run`, [0]]] : [[name, outcome(name)], [`${name} --dry-run`, outcome(name)]])));
     } finally {

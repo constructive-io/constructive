@@ -106,4 +106,11 @@ describe('the endpoints of an app', () => {
     const local = backendFromEndpoints({ api: bare, auth: bare, modules: bare, agent: bare, compute: bare });
     expect(() => appEndpoint(local, 'shop', plane)).toThrow(EndpointError);
   });
+
+  it('refuse a backend on an IP address, which has no host label to replace', () => {
+    const ip = 'http://127.0.0.1:3000/graphql';
+    const local = backendFromEndpoints({ api: ip, auth: ip, modules: ip, agent: ip, compute: ip });
+    expect(() => appEndpoint(local, 'shop', 'api')).toThrow(EndpointError);
+    expect(() => appAuthEndpoint(local, 'shop')).toThrow(EndpointError);
+  });
 });
