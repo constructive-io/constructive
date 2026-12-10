@@ -44,25 +44,27 @@ const HOME_PASSWORD_FILE = path.join(os.homedir(), 'test-user.pw');
 
 /** The admin plane of the app shop, as the backend answers its owner: it makes a user with an invite, and approves a member. */
 function adminAnswer(query: string, variables: Record<string, any>): unknown {
+  const input = variables.input ?? {};
   // A user of the app who is not its admin, as the backend refuses them.
-  if (variables.email === 'refused@example.com') return { data: { provisionAppUser: null }, errors: [{ message: 'PERMISSION_DENIED', path: ['provisionAppUser'], extensions: { code: 'PERMISSION_DENIED', class: 'public' } }] };
+  if (input.email === 'refused@example.com') return { data: { provisionAppUser: null }, errors: [{ message: 'PERMISSION_DENIED', path: ['provisionAppUser'], extensions: { code: 'PERMISSION_DENIED', class: 'public' } }] };
   if (query.includes('provisionAppUser')) {
-    if (variables.email === 'taken@example.com') return { data: { provisionAppUser: { result: { userId: APPROVED, inviteId: null, created: false } } } };
+    if (input.email === 'taken@example.com') return { data: { provisionAppUser: { result: { userId: APPROVED, inviteId: null, created: false } } } };
     if (!members.some((member) => member.actorId === TESTER)) members.push(membership(TESTER));
     return { data: { provisionAppUser: { result: { userId: TESTER, inviteId: 'i-tester', created: true } } } };
   }
-  if (query.includes('appInvites')) return { data: { appInvites: { nodes: variables.id === 'i-tester' ? [{ inviteToken: 'invite-tok' }] : [] } } };
+  if (query.includes('appInvites')) return { data: { appInvites: { nodes: variables.where?.id?.equalTo === 'i-tester' ? [{ inviteToken: 'invite-tok' }] : [] } } };
   if (query.includes('updateAppMembershipDefault')) {
-    defaults = { ...defaults, ...variables.patch };
+    defaults = { ...defaults, ...input.appMembershipDefaultPatch };
     return { data: { updateAppMembershipDefault: { appMembershipDefault: defaults } } };
   }
   if (query.includes('updateAppMembership')) {
-    const member = members.find((candidate) => candidate.id === variables.id);
+    const member = members.find((candidate) => candidate.id === input.id);
     Object.assign(member, { isApproved: true, isActive: member.isVerified });
     return { data: { updateAppMembership: { appMembership: member } } };
   }
-  const found = variables.userId ? members.filter((member) => member.actorId === variables.userId) : members;
-  return { data: { appMemberships: { nodes: found }, appMembershipDefaults: { nodes: [defaults] } } };
+  if (query.includes('appMembershipDefaults')) return { data: { appMembershipDefaults: { nodes: [defaults] } } };
+  const userId = variables.where?.actorId?.equalTo;
+  return { data: { appMemberships: { nodes: userId ? members.filter((member) => member.actorId === userId) : members } } };
 }
 
 let stash: string;
@@ -109,7 +111,7 @@ beforeEach(async () => {
       if (query.includes('currentUser')) return res.end(JSON.stringify({ data: { currentUser: null } }));
       if (host === 'auth-shop.localhost' && query.includes('signOut')) return res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
       if (host === 'admin-shop.localhost') {
-        seen.at(-1).input = variables;
+        seen.at(-1).input = variables?.input ?? variables;
         if (query.includes('provisionAppUser')) onProvision?.();
         return res.end(JSON.stringify(adminAnswer(query, variables ?? {})));
       }
@@ -509,7 +511,7 @@ describe('the members of the app of this directory', () => {
   it('keeps the password file once the app took the claim of the invite or its answer was lost, and names it; only a claim the app refused removes it', async () => {
     await signedInToApp();
     // Not verified after the claim, the answer to the claim lost, the read after the claim lost.
-    for (const [email, operation] of [['unverified@example.com', 'none'], ['tester@example.com', 'ClaimAppInvite'], ['tester@example.com', 'AppMember']]) {
+    for (const [email, operation] of [['unverified@example.com', 'none'], ['tester@example.com', 'SignUp'], ['tester@example.com', 'AppMembershipQuery']]) {
       dropped = new Set([operation]);
       const file = path.join(outside, `${operation}.pw`);
       const { code, json } = await run(['app', 'members', 'add', email, '--save-password', file, '--yes']);
@@ -551,7 +553,7 @@ describe('the members of the app of this directory', () => {
     await signedInToApp();
     const set = await run(['app', 'members', 'defaults', '--approved', '--yes']);
     expect(set.code).toBe(0);
-    expect(seen.at(-1).input).toEqual({ id: 'd-1', patch: { isApproved: true } });
+    expect(seen.at(-1).input).toEqual({ id: 'd-1', appMembershipDefaultPatch: { isApproved: true } });
     expect(set.json.data.defaults).toEqual({ isVerified: false, isApproved: true });
 
     const same = await run(['app', 'members', 'defaults', '--no-verified', '--dry-run']);

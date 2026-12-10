@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
+import { PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import { z } from 'zod';
 
@@ -25,11 +25,12 @@ import {
   planAccount,
   readCode,
   readPassword,
-  SEND_CODE,
+  sendCode,
   type Session,
-  VERIFY_CODE,
-  VERIFY_PASSWORD
+  verifyCode,
+  verifyPassword
 } from '../session';
+import { sdk, sendTyped } from '../typed';
 
 export interface DatabaseRow {
   id: string;
@@ -42,21 +43,9 @@ export interface DatabaseRow {
   createdAt: string | null;
 }
 
-type DatabaseNode = { id: string; name: string | null; ownerId: string | null; createdAt: string | null };
-
-const LIST_DATABASES = `
-  query ListDatabases {
-    databases(first: 100, orderBy: [CREATED_AT_DESC]) {
-      nodes { id name ownerId createdAt }
-    }
-  }`;
 
 async function listDatabases(plane: ControlPlane, session: Session, cwd: string): Promise<DatabaseRow[]> {
-  const response = await postGraphQL<{ databases: { nodes: DatabaseNode[] } | null }>({
-    endpoint: plane.endpoint,
-    headers: { Authorization: `Bearer ${plane.bearer}` },
-    query: LIST_DATABASES
-  });
+  const response = await sendTyped(plane, sdk.api.database.findMany({ first: 100, orderBy: ['CREATED_AT_DESC'], select: { id: true, name: true, ownerId: true, createdAt: true } }));
   if (response.errors.length > 0) throw backendError(response, 'Listing the databases', session);
   const bound = await boundDatabaseId(cwd, session);
   return (response.data?.databases?.nodes ?? []).map((node) => ({
@@ -208,7 +197,6 @@ async function targetDatabase(database: string | undefined, plane: ControlPlane,
   });
 }
 
-const DELETE_DATABASE = 'mutation DeleteDatabase($input: DeleteDatabaseInput!) { deleteDatabase(input: $input) { clientMutationId } }';
 
 const DbDeleteInput = z.object({
   database: z.string().optional().describe('The name or ID of the database to delete (default: the one this directory is bound to)'),
@@ -260,15 +248,15 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
       throw new CliError<CliCode>({ code: 'invalid-credentials', message: `The backend did not accept the ${step}, so nothing was deleted.`, hint: 'Check it, then run db delete again.', exitCode: ExitCode.signInRequired });
     };
     if (input.code_stdin) {
-      check(await authStep(session, VERIFY_CODE, { input: { code: await code(true) } }), 'code');
+      check(await authStep(session, verifyCode(await code(true))), 'code');
     } else {
       const password = await readPassword(ctx, { stdin: input.password_stdin, command: 'db delete', prompt: 'Password', cause: `the deletion of ${label}` });
-      check(await authStep(session, VERIFY_PASSWORD, { input: { password } }), 'password');
+      check(await authStep(session, verifyPassword(password)), 'password');
     }
-    const remove = () => postGraphQL<unknown>({ endpoint: controlPlane(session).endpoint, headers: { Authorization: `Bearer ${controlPlane(session).bearer}` }, query: DELETE_DATABASE, variables: { input: { id: target.id } } });
+    const remove = () => sendTyped(controlPlane(session), sdk.api.database.delete({ where: { id: target.id }, select: { id: true } }));
     let response = await remove();
     if (response.errors[0]?.extensions?.code === 'STEP_UP_REQUIRED_MFA' && !input.code_stdin) {
-      const sent = await authStep(session, SEND_CODE);
+      const sent = await authStep(session, sendCode());
       if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
         throw new CliError<CliCode>({
           code: 'step-up-required',
@@ -289,7 +277,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
           next: [ctx.followUp(['--code-stdin'], { why: 'Give the code from your email', drop: ['password-stdin'] })]
         });
       }
-      check(await authStep(session, VERIFY_CODE, { input: { code: await code(false) } }), 'code');
+      check(await authStep(session, verifyCode(await code(false))), 'code');
       response = await remove();
     }
     if (response.errors.length > 0) throw backendError(response, `Deleting ${label}`, session);

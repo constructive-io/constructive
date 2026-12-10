@@ -11,21 +11,20 @@ import { z } from 'zod';
 import type { CliCode } from '../errors';
 import { within } from '../project-files';
 import { activeAccount, APP_SIGN_IN_HINT, appSignInStep, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readPassword, type Session, type StoredCredentialUse } from '../session';
-import { type RequestNext, resolveTarget, send, type Target } from './api/target';
+import { sdk, type TypedRequest } from '../typed';
+import { type RequestNext, resolveTarget, sendSdk, type Target } from './api/target';
 import { afterAppSignIn } from './app';
 
-const MEMBERS = 'query AppMembers { appMemberships(orderBy: CREATED_AT_ASC) { nodes { id actorId isOwner isAdmin isVerified isApproved isActive isBanned isDisabled } } appMembershipDefaults(first: 1) { nodes { id isVerified isApproved } } }';
-const MEMBER = 'query AppMember($userId: UUID!) { appMemberships(where: { actorId: { equalTo: $userId } }, first: 1) { nodes { id actorId isOwner isAdmin isVerified isApproved isActive isBanned isDisabled } } }';
-const DEFAULTS = 'query AppMembershipDefaults { appMembershipDefaults(first: 1) { nodes { id isVerified isApproved } } }';
-const PROVISION = 'mutation ProvisionAppUser($email: String!) { provisionAppUser(input: { email: $email }) { result { userId inviteId created } } }';
-const INVITE_TOKEN = 'query AppInviteToken($id: UUID!) { appInvites(where: { id: { equalTo: $id } }, first: 1) { nodes { inviteToken } } }';
-const CLAIM = 'mutation ClaimAppInvite($input: SignUpInput!) { signUp(input: $input) { clientMutationId } }';
-const APPROVE = 'mutation ApproveAppMember($id: UUID!) { updateAppMembership(input: { id: $id, appMembershipPatch: { isApproved: true } }) { appMembership { id actorId isOwner isAdmin isVerified isApproved isActive isBanned isDisabled } } }';
-const SET_DEFAULTS =
-  'mutation SetAppMembershipDefaults($id: UUID!, $patch: AppMembershipDefaultPatch!) { updateAppMembershipDefault(input: { id: $id, appMembershipDefaultPatch: $patch }) { appMembershipDefault { id isVerified isApproved } } }';
+const MEMBER_FIELDS = { id: true, actorId: true, isOwner: true, isAdmin: true, isVerified: true, isApproved: true, isActive: true, isBanned: true, isDisabled: true } as const;
+const DEFAULT_FIELDS = { id: true, isVerified: true, isApproved: true } as const;
 
-type Membership = { id: string; actorId: string; isOwner: boolean; isAdmin: boolean; isVerified: boolean; isApproved: boolean; isActive: boolean; isBanned: boolean; isDisabled: boolean };
-type Defaults = { id: string; isVerified: boolean; isApproved: boolean };
+const membersRequest = (userId?: string) =>
+  sdk.admin.appMembership.findMany(userId ? { where: { actorId: { equalTo: userId } }, first: 1, select: MEMBER_FIELDS } : { orderBy: ['CREATED_AT_ASC'], select: MEMBER_FIELDS });
+const defaultsRequest = () => sdk.admin.appMembershipDefault.findMany({ first: 1, select: DEFAULT_FIELDS });
+
+type AnswerOf<R> = R extends TypedRequest<infer T> ? T : never;
+type Membership = AnswerOf<ReturnType<typeof membersRequest>>['appMemberships']['nodes'][number];
+type Defaults = AnswerOf<ReturnType<typeof defaultsRequest>>['appMembershipDefaults']['nodes'][number];
 /** What a new member starts with. */
 type StartState = Pick<Defaults, 'isVerified' | 'isApproved'>;
 
@@ -68,7 +67,7 @@ async function ownerTarget(session: Session, ctx: CommandContext, command: strin
 const planTarget = (admin: OwnerTarget) => ({ kind: 'database' as const, database: admin.database, apiEndpoint: admin.endpoint, account: admin.credential.account });
 
 async function readMember(admin: OwnerTarget, userId: string, next: RequestNext): Promise<Membership | undefined> {
-  const data = (await send(admin, { query: MEMBER, variables: { userId } }, `Reading the member ${userId} of the app ${admin.database.name}`, next)) as { appMemberships: { nodes: Membership[] } };
+  const data = await sendSdk(admin, membersRequest(userId), `Reading the member ${userId} of the app ${admin.database.name}`, next);
   return data.appMemberships.nodes[0];
 }
 
@@ -129,12 +128,13 @@ const appMembers: ReadCommand<z.ZodObject<Record<string, never>>, MembersData> =
     personOnly(ctx, 'app members', 'reads the members as the owner of the app, with your app sign-in, and an agent has no part in it');
     const session = await openSession(ctx);
     const admin = await ownerTarget(session, ctx, 'app members');
-    const data = (await send(admin, { query: MEMBERS }, `Reading the members of the app ${admin.database.name}`, ownerNext(session, ctx, 'app members'))) as {
-      appMemberships: { nodes: Membership[] };
-      appMembershipDefaults: { nodes: Defaults[] };
-    };
-    const members = data.appMemberships.nodes.map(memberOf);
-    const defaults = data.appMembershipDefaults.nodes[0] ?? null;
+    const next = ownerNext(session, ctx, 'app members');
+    const [memberships, startDefaults] = await Promise.all([
+      sendSdk(admin, membersRequest(), `Reading the members of the app ${admin.database.name}`, next),
+      sendSdk(admin, defaultsRequest(), `Reading the membership defaults of the app ${admin.database.name}`, next)
+    ]);
+    const members = memberships.appMemberships.nodes.map(memberOf);
+    const defaults = startDefaults.appMembershipDefaults.nodes[0] ?? null;
     const { account } = admin.credential;
     const self = members.find((member) => member.userId === account.userId);
     const result = {
@@ -275,9 +275,12 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
     const password = file
       ? randomBytes(24).toString('base64url')
       : await readPassword(ctx, { stdin: input.password_stdin, command: 'app members add', prompt: 'Password for the test user', cause: `The test user ${input.email} of the app ${app} signs in with it.` });
-    const provisioned = (await send(admin, { query: PROVISION, variables: { email: input.email } }, `Making the user ${input.email} of the app ${app}`, next)) as {
-      provisionAppUser: { result: { userId: string; inviteId: string | null; created: boolean } };
-    };
+    const provisioned = await sendSdk(
+      admin,
+      sdk.admin.mutation.provisionAppUser({ input: { email: input.email } }, { select: { result: { select: { userId: true, inviteId: true, created: true } } } }),
+      `Making the user ${input.email} of the app ${app}`,
+      next
+    );
     const { userId, inviteId } = provisioned.provisionAppUser.result;
     if (!inviteId) {
       throw new CliError<CliCode>({
@@ -289,14 +292,14 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
         next: [ctx.next(['app', 'login', '--email', input.email, ...passwordWords(ctx.interactive)], 'Sign in to the app as that user, with its own password', AS_PERSON), membersStep(ctx)]
       });
     }
-    const invite = (await send(admin, { query: INVITE_TOKEN, variables: { id: inviteId } }, `Reading the invite of ${input.email}`, next)) as { appInvites: { nodes: Array<{ inviteToken: string }> } };
+    const invite = await sendSdk(admin, sdk.admin.appInvite.findMany({ where: { id: { equalTo: inviteId } }, first: 1, select: { inviteToken: true } }), `Reading the invite of ${input.email}`, next);
     const inviteToken = invite.appInvites.nodes[0]?.inviteToken;
     if (!inviteToken) throw notFinished(input.email, 'its invite could not be read');
     if (file) await writeFile(file, password, { mode: 0o600, flag: 'wx' });
     // The invitee takes the invite as a person who is not signed in, as the sign-up page of the app does.
     const anonymous: Target = { ...auth, credential: { kind: 'none', why: '' } };
     try {
-      await send(anonymous, { query: CLAIM, variables: { input: { email: input.email, password, inviteToken } } }, `Setting the password of ${input.email} with its invite`, (failure) => failureNext(failure, ctx, [], 'app members add'));
+      await sendSdk(anonymous, sdk.auth.mutation.signUp({ input: { email: input.email, password, inviteToken } }, { select: { clientMutationId: true } }), `Setting the password of ${input.email} with its invite`, (failure) => failureNext(failure, ctx, [], 'app members add'));
     } catch (error) {
       if (!file) throw error;
       if (!claimRefused(error)) throw passwordKept(error, file, userId, ctx);
@@ -378,9 +381,12 @@ const appMembersApprove: ChangeCommand<typeof ApproveInput, { database: { id: st
     if (member.isApproved) {
       return { data: { database: admin.database, member: memberOf(member) }, id: input.user_id, text: `${input.user_id} is approved already; nothing changed.`, next: [membersStep(ctx)] };
     }
-    const data = (await send(admin, { query: APPROVE, variables: { id: member.id } }, `Approving ${input.user_id} in the app ${admin.database.name}`, ownerNext(session, ctx, 'app members approve'))) as {
-      updateAppMembership: { appMembership: Membership };
-    };
+    const data = await sendSdk(
+      admin,
+      sdk.admin.appMembership.update({ where: { id: member.id }, data: { isApproved: true }, select: MEMBER_FIELDS }),
+      `Approving ${input.user_id} in the app ${admin.database.name}`,
+      ownerNext(session, ctx, 'app members approve')
+    );
     const approved = data.updateAppMembership.appMembership;
     return {
       data: { database: admin.database, member: memberOf(approved) },
@@ -421,9 +427,7 @@ const appMembersDefaults: ChangeCommand<typeof DefaultsInput, { database: { id: 
     }
     const session = await openSession(ctx);
     const admin = await ownerTarget(session, ctx, 'app members defaults');
-    const data = (await send(admin, { query: DEFAULTS }, `Reading the membership defaults of the app ${admin.database.name}`, ownerNext(session, ctx, 'app members defaults'))) as {
-      appMembershipDefaults: { nodes: Defaults[] };
-    };
+    const data = await sendSdk(admin, defaultsRequest(), `Reading the membership defaults of the app ${admin.database.name}`, ownerNext(session, ctx, 'app members defaults'));
     const defaults = data.appMembershipDefaults.nodes[0];
     if (!defaults) {
       throw new CliError<CliCode>({
@@ -453,9 +457,12 @@ const appMembersDefaults: ChangeCommand<typeof DefaultsInput, { database: { id: 
     if (Object.keys(patch).length === 0) {
       return { data: { database: admin.database, defaults: startState(defaults) }, text: `New members of the app ${app} start ${startsWith(defaults)} already; nothing changed.`, next: [membersStep(ctx)] };
     }
-    const data = (await send(admin, { query: SET_DEFAULTS, variables: { id: defaults.id, patch } }, `Changing the membership defaults of the app ${app}`, ownerNext(session, ctx, 'app members defaults'))) as {
-      updateAppMembershipDefault: { appMembershipDefault: Defaults };
-    };
+    const data = await sendSdk(
+      admin,
+      sdk.admin.appMembershipDefault.update({ where: { id: defaults.id }, data: patch, select: DEFAULT_FIELDS }),
+      `Changing the membership defaults of the app ${app}`,
+      ownerNext(session, ctx, 'app members defaults')
+    );
     const changed = data.updateAppMembershipDefault.appMembershipDefault;
     return {
       data: { database: admin.database, defaults: startState(changed) },

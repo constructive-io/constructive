@@ -42,31 +42,31 @@ beforeEach(async () => {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = /(ListDatabases|ProbeDatabase|StepUpPassword|StepUpSend|StepUpCode|DeleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
+      const op = /(ProbeDatabase|databases|verifyPassword|sendStepUpCode|verifyStepUpCode|deleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
       ops.push(op);
       const answer = (data: unknown) => res.end(JSON.stringify(data));
       res.setHeader('content-type', 'application/json');
       switch (op) {
-      case 'ListDatabases':
+      case 'databases':
       case 'ProbeDatabase':
         return answer({ data: { databases: { nodes: deleted ? [] : [{ ...DATABASE, createdAt: '2026-12-01T00:00:00Z' }] } } });
-      case 'StepUpPassword':
+      case 'verifyPassword':
         return answer({ data: { verifyPassword: { result: variables.input.password === 'pw' } } });
-      case 'StepUpSend':
+      case 'sendStepUpCode':
         return codesOn ? answer({ data: { sendStepUpCode: { result: 'email' } } }) : answer({ errors: [{ message: 'MFA_METHOD_NOT_ENABLED', extensions: { code: 'MFA_METHOD_NOT_ENABLED' } }] });
-      case 'StepUpCode':
+      case 'verifyStepUpCode':
         mfaVerified = variables.input.code === '123456';
         return answer({ data: { verifyStepUpCode: { result: mfaVerified } } });
       case 'currentUser':
         return answer({ data: { currentUser: { id: OWNER } } });
-      case 'DeleteDatabase':
+      case 'deleteDatabase':
         if (deleteStatus) {
           res.statusCode = deleteStatus;
           return res.end();
         }
         if (!mfaVerified) return answer({ data: { deleteDatabase: null }, errors: [{ message: 'STEP_UP_REQUIRED_MFA', path: ['deleteDatabase'], extensions: { code: 'STEP_UP_REQUIRED_MFA', class: 'public' } }] });
         deleted = true;
-        return answer({ data: { deleteDatabase: { clientMutationId: null } } });
+        return answer({ data: { deleteDatabase: { database: { id: DATABASE.id } } } });
       default:
         return answer({ data: {} });
       }
@@ -150,7 +150,7 @@ describe('db delete', () => {
     // A platform operation only: the project entry keeps its cached link, and resolution names the phantom later.
     const projectId = readBinding(project)!.id as string;
     expect(openStore(stash).getProject(projectId)?.apis.find((api) => api.network === 'dev')?.app).toBe(DATABASE.id);
-    expect(ops.filter((op) => op !== 'ListDatabases' && op !== 'currentUser')).toEqual(['StepUpPassword', 'DeleteDatabase', 'StepUpSend', 'StepUpCode', 'DeleteDatabase']);
+    expect(ops.filter((op) => op !== 'databases' && op !== 'currentUser')).toEqual(['verifyPassword', 'deleteDatabase', 'sendStepUpCode', 'verifyStepUpCode', 'deleteDatabase']);
   });
 
   it('deletes nothing for an account without email codes, and gives the person the step that turns them on', async () => {
@@ -185,6 +185,6 @@ describe('db delete', () => {
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'wrong');
     expect(result.code).toBe(4);
     expect(result.json.error.code).toBe('invalid-credentials');
-    expect(ops).not.toContain('DeleteDatabase');
+    expect(ops).not.toContain('deleteDatabase');
   });
 });

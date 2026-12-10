@@ -90,33 +90,9 @@ type CheckedAppPlane = 'app-admin' | 'app-auth';
 // The admin and auth planes of an app come from the modules that make the platform's own, so their documents are checked there.
 const SCHEMA_OF: Record<CheckedAppPlane, ServedPlane> = { 'app-admin': 'admin', 'app-auth': 'auth' };
 
-/** The plane each GraphQL document written in the CLI source is sent to. */
+/** The plane of each GraphQL document the CLI source writes out: the ones it gives a person to run with `api query` and `api mutate`. Its own requests are built by the generated SDK. */
 const PLANE_OF: Record<string, ServedPlane | CheckedAppPlane> = {
-  ListDatabases: 'api',
-  StepUpPassword: 'auth',
-  StepUpSend: 'auth',
-  StepUpCode: 'auth',
-  DeleteDatabase: 'api',
   createI18NModule: 'modules',
-  AppMembers: 'app-admin',
-  AppMember: 'app-admin',
-  AppMembershipDefaults: 'app-admin',
-  ProvisionAppUser: 'app-admin',
-  AppInviteToken: 'app-admin',
-  ClaimAppInvite: 'app-auth',
-  ApproveAppMember: 'app-admin',
-  SetAppMembershipDefaults: 'app-admin',
-  AccountSecurity: 'auth',
-  EnableEmailCodes: 'auth',
-  DisableEmailCodes: 'auth',
-  EnableApp: 'auth',
-  ConfirmApp: 'auth',
-  DisableApp: 'auth',
-  BackupCodes: 'auth',
-  ChangePassword: 'auth',
-  SendDeletionToken: 'auth',
-  DeleteAccount: 'auth',
-  OwnedDatabases: 'api',
   MakeOrganization: 'auth',
   OrganizationsOfAccount: 'auth',
   InviteOrgMember: 'admin',

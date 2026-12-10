@@ -1,5 +1,4 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type Planned } from '@agentic-kit/command';
-import { postGraphQL } from '@agentic-kit/db-tools';
 import { type Endpoint, parseResetLink, requestPasswordReset, resetPassword, SignInError, signOut } from '@agentic-kit/session';
 import { z } from 'zod';
 
@@ -22,25 +21,17 @@ import {
   planAccount,
   readCode,
   readPassword,
-  SEND_CODE,
+  sendCode,
   type Session,
   signedOutError,
   signInFailed,
-  VERIFY_CODE,
-  VERIFY_PASSWORD
+  verifyCode,
+  verifyPassword
 } from '../session';
+import { sdk, sendTyped } from '../typed';
 import { LoginInput, loginTarget } from './account';
 
-const ENABLE_EMAIL_CODES = 'mutation EnableEmailCodes { enableEmailMfa(input: {}) { result } }';
-const DISABLE_EMAIL_CODES = 'mutation DisableEmailCodes { disableEmailMfa(input: {}) { result } }';
-const ENABLE_APP = 'mutation EnableApp { enableTotp(input: {}) { result } }';
-const CONFIRM_APP = 'mutation ConfirmApp($input: ConfirmTotpSetupInput!) { confirmTotpSetup(input: $input) { result } }';
-const DISABLE_APP = 'mutation DisableApp($input: DisableTotpInput!) { disableTotp(input: $input) { result } }';
-const BACKUP_CODES = 'mutation BackupCodes { generateBackupCodes(input: {}) { result } }';
-const CHANGE_PASSWORD = 'mutation ChangePassword($input: SetPasswordInput!) { setPassword(input: $input) { result } }';
-const SEND_DELETION_TOKEN = 'mutation SendDeletionToken { sendAccountDeletionEmail(input: {}) { result } }';
-const DELETE_ACCOUNT = 'mutation DeleteAccount($input: ConfirmDeleteAccountInput!) { confirmDeleteAccount(input: $input) { result } }';
-const OWNED_DATABASES = 'query OwnedDatabases($owner: UUID!) { databases(first: 100, where: { ownerId: { equalTo: $owner } }, orderBy: [CREATED_AT_DESC]) { nodes { id name } } }';
+const RESULT = { select: { result: true } } as const;
 
 /** The person signed in, or the signed-out error with the step that signs in. */
 async function personSignedIn(ctx: CommandContext): Promise<{ session: PersonSessionHandle; account: ActiveAccount; who: string }> {
@@ -76,8 +67,8 @@ function accepted(answer: { code: string } | { result: unknown }, what: string, 
 }
 
 /** The result of a change the backend made, or its refusal as the error of the command. */
-async function changed(session: Session, query: string, what: string, variables?: Record<string, unknown>): Promise<unknown> {
-  const answer = await authStep(session, query, variables);
+async function changed(session: Session, request: Parameters<typeof authStep>[1], what: string): Promise<unknown> {
+  const answer = await authStep(session, request);
   if ('code' in answer) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused to ${what} (${answer.code}), so nothing changed.` });
   return answer.result;
 }
@@ -85,7 +76,7 @@ async function changed(session: Session, query: string, what: string, variables?
 /** The password, checked by the backend, which makes the stored key fresh for the change that follows. */
 async function checkPassword(ctx: CommandContext, session: Session, command: string, cause: string): Promise<void> {
   const password = await readPassword(ctx, { stdin: false, command, prompt: 'Password', cause });
-  accepted(await authStep(session, VERIFY_PASSWORD, { input: { password } }), 'password', command);
+  accepted(await authStep(session, verifyPassword(password)), 'password', command);
 }
 
 /**
@@ -162,15 +153,15 @@ const mfaAdd: ImmediateCommand<typeof MethodInput, SecondFactorData> = {
     const command = `mfa add ${method}`;
     await checkPassword(ctx, session, command, `Turning on ${METHOD_WORDS[method]} for ${who} needs your password.`);
     if (method === 'email') {
-      await changed(session, ENABLE_EMAIL_CODES, 'turn email codes on');
+      await changed(session, sdk.auth.mutation.enableEmailMfa({ input: {} }, RESULT), 'turn email codes on');
       return { data: { method, on: true }, text: `Email codes are on for ${who}: a sign-in now asks for a code the backend emails you.`, next: [ctx.next(['whoami'], 'See the second factors that are on')] };
     }
-    const secret = String(await changed(session, ENABLE_APP, 'start the set-up of an authenticator app'));
+    const secret = String(await changed(session, sdk.auth.mutation.enableTotp({ input: {} }, RESULT), 'start the set-up of an authenticator app'));
     ctx.stderr.write(appKeyText(secret, who, activeBackend(session)!.apiEndpoint));
     // The key waits on the backend until a code confirms it, so a mistyped code gets another try with the same key.
     for (let attempt = 1; ; attempt += 1) {
       const code = await readCode(ctx, { stdin: false, command, prompt: 'Code from your authenticator app', cause: 'The first code of the app turns it on.' });
-      const answer = await authStep(session, CONFIRM_APP, { input: { totpValue: code.trim() } });
+      const answer = await authStep(session, sdk.auth.mutation.confirmTotpSetup({ input: { totpValue: code.trim() } }, RESULT));
       if (('result' in answer && answer.result === true) || 'code' in answer || attempt === 3) {
         accepted(answer, 'code of the authenticator app', command);
         break;
@@ -206,16 +197,16 @@ const mfaRemove: ImmediateCommand<typeof MethodInput, SecondFactorData> = {
     const command = `mfa remove ${method}`;
     const off = { data: { method, on: false }, text: `${METHOD_WORDS[method][0].toUpperCase()}${METHOD_WORDS[method].slice(1)} ${method === 'email' ? 'are' : 'is'} off for ${who}.` };
     if (method === 'email') {
-      const sent = await authStep(session, SEND_CODE);
+      const sent = await authStep(session, sendCode());
       if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') return { ...off, text: `Email codes were not on for ${who}, so nothing changed.` };
       if ('code' in sent) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused to email a code (${sent.code}), so nothing changed.` });
       const code = await readCode(ctx, { stdin: false, command, prompt: 'Code from your email', cause: `The backend emailed a code to ${who}.` });
-      accepted(await authStep(session, VERIFY_CODE, { input: { code: code.trim() } }), 'code', command);
-      await changed(session, DISABLE_EMAIL_CODES, 'turn email codes off');
+      accepted(await authStep(session, verifyCode(code.trim())), 'code', command);
+      await changed(session, sdk.auth.mutation.disableEmailMfa({ input: {} }, RESULT), 'turn email codes off');
       return off;
     }
     const code = await readCode(ctx, { stdin: false, command, prompt: 'Code from your authenticator app', cause: 'A code of the app proves it is yours.' });
-    const answer = await authStep(session, DISABLE_APP, { input: { totpValue: code.trim() } });
+    const answer = await authStep(session, sdk.auth.mutation.disableTotp({ input: { totpValue: code.trim() } }, RESULT));
     if ('code' in answer && answer.code === 'TOTP_NOT_ENABLED') return { ...off, text: `The authenticator app was not on for ${who}, so nothing changed.` };
     accepted(answer, 'code of the authenticator app', command);
     return off;
@@ -236,7 +227,7 @@ const mfaBackupCodes: ImmediateCommand<InputSchema, { count: number }> = {
     atPersonsTerminal(ctx, ['mfa', 'backup-codes']);
     const { session, who } = await personSignedIn(ctx);
     await checkPassword(ctx, session, 'mfa backup-codes', `New backup codes for ${who} need your password.`);
-    const codes = String(await changed(session, BACKUP_CODES, 'make backup codes')).split(',').map((code) => code.trim()).filter(Boolean);
+    const codes = String(await changed(session, sdk.auth.mutation.generateBackupCodes({ input: {} }, RESULT), 'make backup codes')).split(',').map((code) => code.trim()).filter(Boolean);
     ctx.stderr.write(['Keep these codes secret and safe: they are shown only now.', ...codes.map((code) => `  ${code}`), ''].join('\n'));
     return { data: { count: codes.length }, text: `Made ${codes.length} backup codes for ${who}; the codes made before stop working.` };
   }
@@ -267,8 +258,8 @@ const passwordChange: ImmediateCommand<typeof PasswordChangeInput, { email?: str
       pipe: '"$CURRENT_PASSWORD" "$NEW_PASSWORD"',
       cause: `Changing the password of ${who}.`
     });
-    accepted(await authStep(session, VERIFY_PASSWORD, { input: { password: current } }), 'current password', 'password change');
-    if ((await changed(session, CHANGE_PASSWORD, 'set the new password', { input: { currentPassword: current, newPassword: next } })) !== true) {
+    accepted(await authStep(session, verifyPassword(current)), 'current password', 'password change');
+    if ((await changed(session, sdk.auth.mutation.setPassword({ input: { currentPassword: current, newPassword: next } }, RESULT), 'set the new password')) !== true) {
       throw new CliError<CliCode>({ code: 'failed', message: 'The backend did not set the new password, and does not say why, so the password did not change.' });
     }
     return {
@@ -384,12 +375,10 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
     personOnly(ctx, 'account delete');
     const { session, account, who } = await personSignedIn(ctx);
     const plane = controlPlane(session);
-    const response = await postGraphQL<{ databases: { nodes: Array<{ id: string; name: string | null }> } | null }>({
-      endpoint: plane.endpoint,
-      headers: { Authorization: `Bearer ${plane.bearer}` },
-      query: OWNED_DATABASES,
-      variables: { owner: account.userId }
-    });
+    const response = await sendTyped(
+      plane,
+      sdk.api.database.findMany({ first: 100, where: { ownerId: { equalTo: account.userId } }, orderBy: ['CREATED_AT_DESC'], select: { id: true, name: true } })
+    );
     if (response.errors.length > 0) throw backendError(response, 'Listing the databases of the account', session);
     const owned = response.data?.databases?.nodes ?? [];
     const names = owned.map((row) => databaseLabel(row.name ?? '', row.id)).join(', ');
@@ -412,7 +401,7 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
   // The session of the plan, never the one stored now: the token, the deletion and the sign-out are for the planned account.
   async apply(input, { session, account, who }, ctx) {
     if (!input.code_stdin) {
-      const sent = await authStep(session, SEND_DELETION_TOKEN);
+      const sent = await authStep(session, sdk.auth.mutation.sendAccountDeletionEmail({ input: {} }, RESULT));
       if ('code' in sent) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused to email the token (${sent.code}), so nothing was deleted.` });
       const fresh = sent.result === true;
       const waiting = fresh
@@ -430,7 +419,7 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
       if (!fresh) ctx.stderr.write(`${waiting}\n`);
     }
     const token = await readCode(ctx, { stdin: input.code_stdin, command: 'account delete', prompt: 'Token from the email', cause: `The token is in the email the backend sent to ${who}.` });
-    const answer = await authStep(session, DELETE_ACCOUNT, { input: { userId: account.userId, token: token.trim() } });
+    const answer = await authStep(session, sdk.auth.mutation.confirmDeleteAccount({ input: { userId: account.userId, token: token.trim() } }, RESULT));
     if ('code' in answer) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused the deletion (${answer.code}), so nothing was deleted.` });
     if (answer.result !== true) {
       throw new CliError<CliCode>({

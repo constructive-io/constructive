@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type NextWord, type ReadCommand } from '@agentic-kit/command';
-import { answerText, backendFetch, postGraphQL, PROJECT_FILE, transportFailure } from '@agentic-kit/db-tools';
+import { answerText, backendFetch, PROJECT_FILE, transportFailure } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
   type AgentIdentity,
@@ -71,6 +71,7 @@ import {
   signUpText,
   withSignInProof
 } from '../session';
+import { sdk, sendTyped } from '../typed';
 import { mayWords } from './agents';
 import { type AppUser, appUserOf } from './app';
 import { contextInUse, ENDPOINT, refuseEndpoints } from './context';
@@ -124,25 +125,23 @@ export type AccountSecurity =
   | { status: 'known'; emailConfirmed: boolean; secondFactors: SecondFactor[]; backupCodes: number }
   | { status: 'unknown'; reason: string };
 
-const ACCOUNT_SECURITY =
-  'query AccountSecurity { getMfaStatus { totpEnabled emailMfaEnabled smsMfaEnabled backupCodesCount } currentUser { emails { nodes { email isVerified isPrimary } } } }';
-
-type SecurityAnswer = {
-  getMfaStatus: { totpEnabled: boolean | null; emailMfaEnabled: boolean | null; smsMfaEnabled: boolean | null; backupCodesCount: number | null } | null;
-  currentUser: { emails: { nodes: Array<{ email: string; isVerified: boolean; isPrimary: boolean }> } | null } | null;
-};
-
 /** One read of the person's own account at the auth plane, with the person's credential; a failed read is `unknown`. */
 async function accountSecurity(session: Session, email: string | undefined): Promise<AccountSecurity> {
   const backend = activeBackend(session);
   if (!backend) return { status: 'unknown', reason: 'no backend is chosen' };
-  const response = await postGraphQL<SecurityAnswer>({ endpoint: backend.authEndpoint, headers: { Authorization: `Bearer ${controlPlane(session).bearer}` }, query: ACCOUNT_SECURITY });
-  const { getMfaStatus: mfa, currentUser: user } = response.data ?? ({} as Partial<SecurityAnswer>);
-  if (response.errors.length > 0 || !mfa || !user) {
-    return { status: 'unknown', reason: response.errors.length ? transportFailure(response.errors)?.detail ?? answerText(response.errors) : 'the backend gave no answer' };
+  const plane = controlPlane(session);
+  const to = { endpoint: backend.authEndpoint, bearer: plane.bearer };
+  const [factorsRead, emailsRead] = await Promise.all([
+    sendTyped(to, sdk.auth.query.getMfaStatus({ select: { totpEnabled: true, emailMfaEnabled: true, smsMfaEnabled: true, backupCodesCount: true } })),
+    sendTyped(to, sdk.auth.email.findMany({ where: { ownerId: { equalTo: plane.userId } }, select: { email: true, isVerified: true, isPrimary: true } }))
+  ]);
+  const mfa = factorsRead.data?.getMfaStatus;
+  const emails = emailsRead.data?.emails?.nodes;
+  const errors = [...factorsRead.errors, ...emailsRead.errors];
+  if (errors.length > 0 || !mfa || !emails) {
+    return { status: 'unknown', reason: errors.length ? transportFailure(errors)?.detail ?? answerText(errors) : 'the backend gave no answer' };
   }
-  const emails = user.emails?.nodes ?? [];
-  const own = emails.find((row) => email && row.email.toLowerCase() === email.toLowerCase()) ?? emails.find((row) => row.isPrimary);
+  const own = emails.find((row) => email && String(row.email).toLowerCase() === email.toLowerCase()) ?? emails.find((row) => row.isPrimary);
   const factors: Array<[SecondFactor, boolean | null]> = [['email', mfa.emailMfaEnabled], ['app', mfa.totpEnabled], ['sms', mfa.smsMfaEnabled]];
   return {
     status: 'known',

@@ -48,7 +48,7 @@ let lose: string | undefined;
 let onRequest: ((op: string) => void) | undefined;
 
 const OPS = [
-  'AccountSecurity', 'verifyPassword', 'enableEmailMfa', 'disableEmailMfa', 'enableTotp', 'confirmTotpSetup', 'disableTotp',
+  'getMfaStatus', 'emails', 'verifyPassword', 'enableEmailMfa', 'disableEmailMfa', 'enableTotp', 'confirmTotpSetup', 'disableTotp',
   'generateBackupCodes', 'sendStepUpCode', 'verifyStepUpCode', 'setPassword', 'sendAccountDeletionEmail', 'confirmDeleteAccount',
   'forgotPassword', 'resetPassword', 'revokeApiKey', 'signOut', 'databases', 'currentUser'
 ];
@@ -58,13 +58,10 @@ const stepUpError = (code: string) => ({ errors: [{ message: code, extensions: {
 function answer(op: string, input: Record<string, unknown> = {}, variables: Record<string, unknown> = {}): unknown {
   const fresh = (data: unknown) => (account.fresh ? { data } : stepUpError('STEP_UP_REQUIRED_FRESH_AUTH'));
   switch (op) {
-  case 'AccountSecurity':
-    return {
-      data: {
-        getMfaStatus: { totpEnabled: account.app, emailMfaEnabled: account.emailCodes, smsMfaEnabled: false, backupCodesCount: account.backupCodes },
-        currentUser: { emails: { nodes: [{ email: EMAIL, isVerified: true, isPrimary: true }] } }
-      }
-    };
+  case 'getMfaStatus':
+    return { data: { getMfaStatus: { totpEnabled: account.app, emailMfaEnabled: account.emailCodes, smsMfaEnabled: false, backupCodesCount: account.backupCodes } } };
+  case 'emails':
+    return { data: { emails: { nodes: [{ email: EMAIL, isVerified: true, isPrimary: true }] } } };
   case 'currentUser':
     return { data: { currentUser: account.deleted ? null : { id: OWNER } } };
   case 'verifyPassword':
@@ -127,7 +124,7 @@ function answer(op: string, input: Record<string, unknown> = {}, variables: Reco
     // The account sees a first page of 100 databases of others, and owns one more.
     const owned = [{ id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: OWNER, createdAt: '2026-12-01T00:00:00Z' }];
     const others = Array.from({ length: 100 }, (_, n) => ({ id: `e0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, name: `team-${n}`, ownerId: OTHER, createdAt: '2026-12-02T00:00:00Z' }));
-    return { data: { databases: { nodes: variables.owner === OWNER ? owned : others } } };
+    return { data: { databases: { nodes: (variables.where as { ownerId?: { equalTo?: string } } | undefined)?.ownerId?.equalTo === OWNER ? owned : others } } };
   }
   default:
     return { data: {} };

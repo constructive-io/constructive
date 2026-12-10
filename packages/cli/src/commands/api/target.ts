@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, failureError, type NextStep } from '@agentic-kit/command';
-import { answerText, classifyBackendErrors, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
+import { answerText, classifyBackendErrors, failureFromErrors, type HttpGraphQLResponse, postGraphQL } from '@agentic-kit/db-tools';
 import { listed, type PlanAccount, type ToolFailure } from '@agentic-kit/harness';
 import { appAuthEndpoint, appEndpoint, type AppEndpointPlane, DERIVED_PLANES, type DerivedPlane, derivedPlaneEndpoint, EndpointError, PLANES as STORED_PLANES, stashDirectories } from '@agentic-kit/session';
 import type { Dirent, Stats } from 'fs';
@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
 import { activeAccount, type ActiveBackend, activeBackend, APP_SIGN_IN_HINT, boundDatabaseId, CLI_NAME, controlPlane, planAccount, type Session, signedOutError } from '../../session';
+import { sendTyped, type TypedRequest } from '../../typed';
 import { type BoundApp, boundApp } from '../app';
 
 /** The planes of the app of the database bound to a directory: app is its data API. */
@@ -209,6 +210,16 @@ export async function send(target: Target, body: Request, action: string, next: 
     headers: target.credential.kind === 'none' ? {} : { Authorization: `Bearer ${target.credential.bearer}` },
     ...body
   });
+  return answerOf(response, target, action, next);
+}
+
+/** A request of the generated SDK to a plane, with the plane's credential: its typed answer, or the error of the command. */
+export async function sendSdk<T>(target: Target, request: TypedRequest<T>, action: string, next: RequestNext): Promise<T> {
+  const bearer = target.credential.kind === 'none' ? undefined : target.credential.bearer;
+  return (await answerOf(await sendTyped({ endpoint: target.endpoint, bearer }, request), target, action, next)) as T;
+}
+
+async function answerOf(response: HttpGraphQLResponse<unknown>, target: Target, action: string, next: RequestNext): Promise<unknown> {
   if (response.errors.length === 0) return response.data;
   const details = { httpStatus: response.httpStatus, errors: response.errors, ...(response.data ? { data: response.data } : {}) };
   // A backend may send these as query errors or with the code BAD_USER_INPUT; either way the document is fine.

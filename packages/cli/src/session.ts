@@ -5,7 +5,6 @@ import {
   configureHost,
   type DatabaseProbe,
   type HttpGraphQLResponse,
-  postGraphQL,
   probeBoundDatabase,
   probeDatabaseSchemas,
   projectBindingFromFile,
@@ -62,6 +61,7 @@ import type { Writable } from 'stream';
 import { z } from 'zod';
 
 import type { CliCode } from './errors';
+import { sdk, sendTyped, type TypedRequest } from './typed';
 
 export const CLI_NAME = 'constructive';
 
@@ -815,18 +815,13 @@ export function backendError(response: HttpGraphQLResponse<unknown>, action: str
 /**
  * One request to the auth plane with the person's credential: the backend's public code when it refused, or the
  * `result` of its one root field. A failed transport or a lost answer is no refusal, so it is the command's error, which
- * says when the change may have been made. A check of the password (`VERIFY_PASSWORD`) or of a mailed code
- * (`VERIFY_CODE`) makes the credential's own session fresh for the backend's step-up window, so a change sent after it
+ * says when the change may have been made. A check of the password (`verifyPassword`) or of a mailed code
+ * (`verifyCode`) makes the credential's own session fresh for the backend's step-up window, so a change sent after it
  * passes.
  */
-export async function authStep(session: Session, query: string, variables?: Record<string, unknown>): Promise<{ code: string } | { result: unknown }> {
+export async function authStep(session: Session, request: TypedRequest<Record<string, { result?: unknown } | null>>): Promise<{ code: string } | { result: unknown }> {
   const backend = activeBackend(session)!;
-  const response = await postGraphQL<Record<string, { result?: unknown } | null>>({
-    endpoint: backend.authEndpoint,
-    headers: { Authorization: `Bearer ${controlPlane(session).bearer}` },
-    query,
-    ...(variables ? { variables } : {})
-  });
+  const response = await sendTyped({ endpoint: backend.authEndpoint, bearer: controlPlane(session).bearer }, request);
   const code = response.errors[0]?.extensions?.code;
   if (typeof code === 'string' && !transportFailure(response.errors)) return { code };
   if (response.errors.length > 0) throw backendError(response, `The request to ${backend.authEndpoint}`, session);
@@ -836,9 +831,11 @@ export async function authStep(session: Session, query: string, variables?: Reco
 /** The step that turns email codes on, for a change that asks for a mailed code: the person's own, in their own terminal. */
 export const emailCodesStep = (ctx: CommandContext): NextStep => ctx.next(['mfa', 'add', 'email'], 'The person turns email codes on, in their own terminal', AS_PERSON);
 
-export const VERIFY_PASSWORD = 'mutation StepUpPassword($input: VerifyPasswordInput!) { verifyPassword(input: $input) { result } }';
-export const SEND_CODE = 'mutation StepUpSend { sendStepUpCode(input: { method: "email" }) { result } }';
-export const VERIFY_CODE = 'mutation StepUpCode($input: VerifyStepUpCodeInput!) { verifyStepUpCode(input: $input) { result } }';
+const RESULT = { select: { result: true } } as const;
+
+export const verifyPassword = (password: string) => sdk.auth.mutation.verifyPassword({ input: { password } }, RESULT);
+export const sendCode = () => sdk.auth.mutation.sendStepUpCode({ input: { method: 'email' } }, RESULT);
+export const verifyCode = (code: string) => sdk.auth.mutation.verifyStepUpCode({ input: { code } }, RESULT);
 
 /**
  * A value of the project binding: absent, one that passes its check, or one that does not. The binding of a cloned
