@@ -235,7 +235,7 @@ function CheckPasswordForm() {
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'check' | 'verify'>('check');
   const [status, setStatus] = useState<'idle' | 'success' | 'fail'>('idle');
-  const [verifyResult, setVerifyResult] = useState<{ id: string; expiresAt: string; lastPasswordVerified: string } | null>(null);
+  const [verifyResult, setVerifyResult] = useState<{ id: string; expiresAt: string; proofs: unknown } | null>(null);
 
   const { mutate: checkPassword, isPending: checkPending, error: checkError } = useCheckPasswordMutation({
     selection: { fields: { clientMutationId: true } },
@@ -245,7 +245,7 @@ function CheckPasswordForm() {
     selection: {
       fields: {
         result: {
-          select: { id: true, userId: true, expiresAt: true, lastPasswordVerified: true },
+          select: { id: true, userId: true, expiresAt: true, proofs: true },
         },
       },
     },
@@ -275,7 +275,7 @@ function CheckPasswordForm() {
             setStatus('success');
             const result = data.verifyPassword?.result;
             if (result) {
-              setVerifyResult({ id: result.id ?? '', expiresAt: result.expiresAt ?? '', lastPasswordVerified: result.lastPasswordVerified ?? '' });
+              setVerifyResult({ id: result.id ?? '', expiresAt: result.expiresAt ?? '', proofs: result.proofs ?? null });
             }
           },
           onError: () => setStatus('fail'),
