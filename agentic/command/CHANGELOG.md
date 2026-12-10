@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/command@0.3.1...@agentic-kit/command@0.4.0) (2026-12-10)
+
+### Features
+
+- **cli:** app users, account upkeep, every API plane, and plan-time checks for rules and blueprints ([#2158](https://github.com/constructive-io/constructive/issues/2158)) ([00ac326](https://github.com/constructive-io/constructive/commit/00ac3269aa5bedb8d7b277e3648f355a379e3953))
+
 ## [0.3.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/command@0.3.0...@agentic-kit/command@0.3.1) (2026-12-09)
 
 **Note:** Version bump only for package @agentic-kit/command
