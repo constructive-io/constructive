@@ -1,7 +1,7 @@
 import { CliError, type CommandContext, ExitCode, failureError, type NextStep } from '@agentic-kit/command';
 import { answerText, classifyBackendErrors, failureFromErrors, postGraphQL } from '@agentic-kit/db-tools';
 import { listed, type PlanAccount, type ToolFailure } from '@agentic-kit/harness';
-import { appAuthEndpoint, appEndpoint, type AppEndpointPlane, DERIVED_PLANES, type DerivedPlane, derivedPlaneEndpoint, PLANES as STORED_PLANES, stashDirectories } from '@agentic-kit/session';
+import { appAuthEndpoint, appEndpoint, type AppEndpointPlane, DERIVED_PLANES, type DerivedPlane, derivedPlaneEndpoint, EndpointError, PLANES as STORED_PLANES, stashDirectories } from '@agentic-kit/session';
 import type { Dirent, Stats } from 'fs';
 import { readdir, readFile, realpath, stat } from 'fs/promises';
 import path from 'path';
@@ -86,7 +86,10 @@ function backendTarget(plane: Exclude<Plane, AppPlane>, backend: ActiveBackend, 
   return endpoint ? { plane, endpoint: endpoint as string as PlaneEndpoint, credential: credentialOf(session) } : null;
 }
 
-/** A plane of the app, with the app sign-in. Its auth plane is the one app login signs in at, checked as app login checks it. */
+/**
+ * A plane of the app, with the app sign-in. Its auth plane is the one app login signs in at. Throws `EndpointError`
+ * when the plane's endpoint fails the check of a context's endpoint, before any credential is attached.
+ */
 function appTarget(plane: AppPlane, app: BoundApp): Target {
   const endpoint = plane === 'app-auth' ? appAuthEndpoint(app.backend, app.database.name) : appEndpoint(app.backend, app.database.name, APP_ENDPOINT[plane]);
   const credential: TargetCredential = app.signIn
@@ -98,6 +101,10 @@ function appTarget(plane: AppPlane, app: BoundApp): Target {
 const notLentText =
   `an agent has no sign-in of its own to the app, and the CLI does not lend it the person's app sign-in on the ${listed([...OWNER_APP_PLANES])} planes, ` +
   'where it would act as the owner of the app';
+
+const noAppHostHint =
+  'The planes of an app are hosts beside the backend\'s own (api-<database>.example.com beside api.example.com), so a backend on bare localhost or an IP address has none. ' +
+  'Use a context whose api host starts with "api."; the planes of the backend stay available.';
 
 const notDerivedText = (planes: string[], backend: ActiveBackend): string =>
   `The CLI finds the ${listed(planes)} ${planes.length === 1 ? 'plane' : 'planes'} only from an api endpoint whose host starts with "api." ` +
@@ -118,10 +125,19 @@ export async function resolveTarget(input: TargetInput, session: Session, ctx: C
       hint: 'Run it as the person, without --as.',
       exitCode: ExitCode.usage,
       details: { flag: '--as' },
-      next: [ctx.followUp([], { why: 'Run it as the person, with the app sign-in', drop: ['--as'] })]
+      // An approval given for the agent is not one for the person, so the step shows the plan before anything applies.
+      next: [ctx.followUp([], { why: 'Run it as the person, with the app sign-in', drop: ['--as', ...(ctx.yes ? ['yes'] : []), ...(ctx.approve ? ['approve'] : [])] })]
     });
   }
-  if (isAppPlane(plane)) return appTarget(plane, await boundApp(session, ctx));
+  if (isAppPlane(plane)) {
+    const app = await boundApp(session, ctx);
+    try {
+      return appTarget(plane, app);
+    } catch (error) {
+      if (!(error instanceof EndpointError)) throw error;
+      throw usageError(`The ${plane} plane cannot be used on this backend: ${error.message}`, noAppHostHint, '--plane');
+    }
+  }
   const target = backendTarget(plane, backend, session);
   if (!target) throw usageError(notDerivedText([plane], backend), 'Use a context whose api endpoint starts with "api.". The planes api, auth, modules, agent and compute of this backend stay available.', '--plane');
   return target;
@@ -146,7 +162,16 @@ export async function reachableTargets(session: Session, ctx: CommandContext): P
   if ((await boundDatabaseId(ctx.cwd, session)).status === 'valid') {
     const app = await boundApp(session, ctx);
     const planes = session.agent ? APP_PLANES.filter((plane) => !OWNER_APP_PLANES.includes(plane)) : APP_PLANES;
-    targets.push(...planes.map((plane) => appTarget(plane, app)));
+    const unusable: Array<{ plane: AppPlane; error: EndpointError }> = [];
+    for (const plane of planes) {
+      try {
+        targets.push(appTarget(plane, app));
+      } catch (error) {
+        if (!(error instanceof EndpointError)) throw error;
+        unusable.push({ plane, error });
+      }
+    }
+    if (unusable.length) warnings.push(`The ${listed(unusable.map(({ plane }) => plane))} planes were left out: ${unusable[0].error.message} ${noAppHostHint}`);
     if (session.agent) warnings.push(`The ${listed([...OWNER_APP_PLANES])} planes were left out: ${notLentText}.`);
   }
   return { targets, warnings };

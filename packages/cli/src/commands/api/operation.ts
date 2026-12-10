@@ -256,11 +256,13 @@ type Requested = Awaited<ReturnType<typeof request>>;
 const ROOT_KEYS: Record<Operation['type'], string> = { query: 'queryType', mutation: 'mutationType', subscription: 'subscriptionType' };
 
 /**
- * The planes this run can reach, other than the one `sent` went to, whose root type for the operation has every one of
- * `fields`: the planes of the backend and those of the app of this directory. A plane that cannot be read has none.
+ * The planes this run can reach, other than the one `sent` went to, whose root type for the operation has every root
+ * field of it, so the whole document can go there: the planes of the backend and those of the app of this directory.
+ * A plane that cannot be read has none.
  */
-async function planesWithRootFields(fields: string[], operation: Operation, sent: Target, ctx: CommandContext): Promise<Plane[]> {
+async function planesWithRootFields(operation: Operation, sent: Target, ctx: CommandContext): Promise<Plane[]> {
   const root = ROOT_KEYS[operation.type];
+  const fields = [...new Set(operation.fields.map((field) => field.name).filter((name) => !name.startsWith('__')))];
   try {
     const { targets } = await reachableTargets(await openSession(ctx), ctx);
     const found = await Promise.all(
@@ -368,7 +370,7 @@ function codeRefusal(details: unknown, ctx: CommandContext): { next: NextStep[];
 
 /**
  * Sends the document. When the plane refuses root fields of it that its root type does not have and another plane this
- * run can reach has them all, the error names that plane, and its step sends the document there; for a change, as a new
+ * run can reach has every root field of the document, the error names that plane, and its step sends the document there; for a change, as a new
  * plan, since it goes to another API. Any other document the backend refuses as GraphQL gets the steps of
  * `documentRefusal`, and one it refuses by a code that says too little those of `codeRefusal`.
  */
@@ -381,7 +383,7 @@ async function sendDocument(input: DocumentInput, { target, operation, read, fai
     if (coded) throw new CliError<CliCode>({ code: 'failed', message: error.message, hint: coded.hint, exitCode: error.exitCode, details: error.details, next: coded.next });
     if (error.code !== 'invalid-input') throw error;
     const fields = [...new Set(refusedRootFields(error.details, operation))];
-    const planes = fields.length ? await planesWithRootFields(fields, operation, target, ctx) : [];
+    const planes = fields.length ? await planesWithRootFields(operation, target, ctx) : [];
     if (planes.length) {
       const one = fields.length === 1;
       const where = `${listed(fields)} ${one ? 'is' : 'are'} not on the ${target.plane} plane: the ${listed(planes)} ${planes.length === 1 ? 'plane has' : 'planes have'} ${one ? 'it' : 'them'}`;

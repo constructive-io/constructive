@@ -540,6 +540,34 @@ describe('api errors', () => {
       expect(json.error).toMatchObject({ code: 'invalid-input', hint: expect.stringMatching(/^(orgLimits|createOrgLimit) is not on the (api|auth) plane: the modules plane has it\./) });
       expect(json.meta.next.map((next: { argv: string[] }) => next.argv.slice(1).filter((word) => word !== '--json'))).toEqual([step]);
     });
+
+    it.each([
+      [['api', 'query', '-'], '{ orgLimits { nodes { name } } }'],
+      [['api', 'query', '{ orgLimits { nodes { name } } }', '--variables', '-'], '{}'],
+      [['api', 'query', '--input', '-'], '{"query":"{ orgLimits { nodes { name } } }"}']
+    ])('%j keeps the - in the step to another plane, and its words say to pipe the same input to stdin again', async (argv, stdin) => {
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: { queryType: { fields: [{ name: at === '/modules/graphql' ? 'orgLimits' : 'databases' }] } } } } };
+        return { body: { errors: [{ message: 'Cannot query field "orgLimits" on type "Query".', locations: [{ line: 1, column: 3 }] }] } };
+      };
+      const { json } = await run(argv, stdin);
+      const [step] = json.meta.next;
+      expect(step.argv.slice(1).filter((word: string) => word !== '--json')).toEqual([...argv, '--plane', 'modules']);
+      expect(step.why).toMatch(/, and pipe the same input to stdin again$/);
+    });
+
+    it('sends the whole document to another plane only when that plane has every root field of it, and else searches the field it lacks', async () => {
+      let modules = ['orgLimits'];
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: { queryType: { fields: (at === '/modules/graphql' ? modules : ['databases']).map((name) => ({ name })) } } } } };
+        return { body: { errors: [{ message: 'Cannot query field "orgLimits" on type "Query".', locations: [{ line: 1, column: 38 }] }] } };
+      };
+      const document = '{ __typename databases { totalCount } orgLimits { nodes { name } } }';
+
+      expect(steps((await run(['api', 'query', document])).json)).toEqual(['constructive api search orgLimits']);
+      modules = ['orgLimits', 'databases'];
+      expect(steps((await run(['api', 'query', document])).json)).toEqual([`constructive api query '${document}' --json --plane modules`]);
+    });
   });
 
   it.each([
@@ -868,6 +896,29 @@ describe('api search and api describe with no --plane', () => {
     expect(json.meta.warnings).toEqual([expect.stringContaining('remote')]);
   });
 
+  it('on a backend on bare localhost, leaves out the planes of the app, which have no host there, and still reads the planes of the backend', async () => {
+    const bare = `http://localhost:${(server.address() as AddressInfo).port}/graphql`;
+    const store = openStore(stash);
+    store.createContext('bare', { endpoint: bare, targets: Object.fromEntries(PLANES.map((plane) => [plane, { endpoint: bare }])) });
+    store.setCurrentContext('bare');
+    storeSignedIn(store, 'bare', { userId: 'user-1', accessToken: 'test-token', apiKey: API_KEY });
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'bare');
+
+    const search = await run(['api', 'search', 'ping']);
+    expect(search.code).toBe(0);
+    expect(search.json.data.matches).toEqual([expect.objectContaining({ planes: ['api', 'auth', 'modules', 'agent', 'compute'], name: 'ping' })]);
+    expect(search.json.meta.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^The app, app-auth, app-admin, app-usage and app-storage planes were left out/)]));
+    const missing = await run(['api', 'describe', 'noSuchName']);
+    expect(missing.json.error.code).toBe('not-found');
+    expect(new Set(seen.map((request) => request.host))).toEqual(new Set(['localhost']));
+
+    const sent = seen.length;
+    const app = await run(['api', 'query', '{ a }', '--plane', 'app-admin']);
+    expect(app.code).toBe(2);
+    expect(app.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--plane' } });
+    expect(seen).toHaveLength(sent);
+  });
+
   it('in a bound directory, searches the planes of its app too, and sends the platform credential to none of them', async () => {
     writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'localhost');
     const { code, json } = await run(['api', 'search', 'createNote']);
@@ -883,6 +934,12 @@ describe('api search and api describe with no --plane', () => {
     expect(code).toBe(1);
     expect(json.error).toMatchObject({ code: 'not-found', message: expect.stringContaining('admin') });
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['api', 'describe', 'createOrgInvite', '--plane', 'admin']]);
+  });
+
+  it('says in the hint of a name no plane has that a plane it could not read may have it', async () => {
+    const { json } = await run(['api', 'describe', 'noSuchName']);
+    expect(json.error.code).toBe('not-found');
+    expect(json.error.hint).toMatch(/The remote plane could not be read, so it may have it: .*503/);
   });
 
   describe('as an agent, in a bound directory', () => {
@@ -902,6 +959,15 @@ describe('api search and api describe with no --plane', () => {
       const [step] = json.meta.next;
       expect(step.argv).toEqual(expect.arrayContaining(['api', 'query', '{ a }', '--plane', plane]));
       expect(step.argv).not.toContain('--as');
+    });
+
+    it.each([['--yes'], ['--approve', 'plan-1']])('drops %s from the step of a refused change, so the person sees the plan first', async (...approval) => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'mutate', 'mutation { a }', '--plane', 'app-admin', ...approval]);
+      expect(code).toBe(2);
+      expect(seen).toEqual([]);
+      const [step] = json.meta.next;
+      expect(step.argv).toEqual(expect.arrayContaining(['api', 'mutate', 'mutation { a }', '--plane', 'app-admin']));
+      expect(step.argv).not.toEqual(expect.arrayContaining([expect.stringMatching(/^--(as|yes|approve)/)]));
     });
 
     it('searches every plane but those four, and says that it left them out', async () => {
