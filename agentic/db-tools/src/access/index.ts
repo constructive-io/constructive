@@ -13,6 +13,7 @@ export {
   tablePolicyFromBlueprint,
   type TablePrivilege,
   tablesNamed,
+  tablesNamedAlone,
   tablesNamedWithSchema,
   withTableKeys
 } from './policies';

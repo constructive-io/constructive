@@ -12,6 +12,7 @@ import {
   tableColumnsRead,
   type TableNamedAlone,
   tablePolicyFromBlueprint,
+  tablesNamedAlone,
   tablesNamedWithSchema,
   withTableKeys,
 } from '../access';
@@ -24,7 +25,7 @@ import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, noRowCreated, type Result, suggest } from '../failure';
 import { ownedProjectReady } from '../ready';
-import { namedOnce, namesTableAlone, readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas, withTableIds } from '../schema-resolve';
+import { namedOnce, readSchemas, relationTablesMissing, renamed, renameNote, schemasMissing, storedName, storedTableNames, tablesTaken, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import { addedFindings, columnChange, columnPlan, planTableAccess, readTables, type TableFinding } from '../table-access';
 import { addedByBackend, readingRule, readOnlyNotes, relatedColumns, rolesFor, ruleProblems, rulesToSend } from './access';
 import { tableNodeProblems } from './node-types';
@@ -103,14 +104,7 @@ const asBuilt = (rule: BlueprintPolicy, ids: ReadonlyMap<string, string>): Bluep
 
 // Whether the backend builds a rule of a table after the relations: it names a table by "ref_table" alone, which the
 // backend resolves once every table of the blueprint is made. It builds every other rule with its table.
-function builtAfterRelations(rule: BlueprintPolicy): boolean {
-  let found = false;
-  withTableKeys(rule.data, (named) => {
-    found ||= named.idKey === 'ref_table_id';
-    return undefined;
-  });
-  return found;
-}
+const builtAfterRelations = (rule: BlueprintPolicy): boolean => tablesNamedAlone(rule.data).some(({ idKey }) => idKey === 'ref_table_id');
 
 // The new tables of a blueprint: the entries that name a table (an entry may attach to a module's table instead).
 const newTables = (definition: BlueprintDefinition): Array<BlueprintTable & { table_name: string }> =>
@@ -583,18 +577,12 @@ export async function provisionBlueprintReady(params: Blueprint, cwd: string): P
   const roles = await rolesFor(ready.value, rules);
   if (roles.kind === 'failed') return roles;
   const madeHere = madeNames(expanded);
-  const existingTables = namesTableAlone(rules, madeHere) ? await readTables(ready.value) : undefined;
+  const alone = rules.flatMap((rule) => tablesNamedAlone(rule.data)).filter(({ name }) => !madeHere.has(name));
+  const existingTables = alone.length ? await readTables(ready.value) : undefined;
   if (existingTables?.kind === 'failed') return existingTables;
   // The backend resolves a ref_table alone itself, by its name in the whole database, and builds such a rule after the
   // relations; so a name one table of the database has stays, and the backend cannot resolve the others.
-  const alone = new Set<string>();
-  for (const rule of rules) {
-    withTableKeys(rule.data, (named) => {
-      if (named.idKey === 'ref_table_id' && !madeHere.has(named.name)) alone.add(named.name);
-      return undefined;
-    });
-  }
-  const once = await namedOnce(ready.value, alone);
+  const once = await namedOnce(ready.value, new Set(alone.filter(({ idKey }) => idKey === 'ref_table_id').map(({ name }) => name)));
   if (once.kind === 'failed') return once;
   const keepsName = (named: TableNamedAlone) => named.idKey === 'ref_table_id' && once.value.has(named.name);
   const withIds = await withRulesChanged(expanded, (all, label) => withTableIds(ready.value, all, existingTables?.value ?? [], label, { made: madeHere, keepsName }));
@@ -784,9 +772,9 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
       const named = <T extends object>(given: string, as: string | undefined, rest: T) =>
         as && as !== given ? { name: as, requestedName: given, ...rest } : { name: given, ...rest };
 
-      const relations = (definition.relations ?? []) as Array<{ $type?: string; source_table?: string; target_table?: string; junction_table_name?: string }>;
+      const relations = relationsOf(definition);
       const junctionTables = relations.flatMap((relation): JunctionTable[] =>
-        relation.$type === 'RelationManyToMany' && relation.junction_table_name
+        manyToMany(relation) && relation.junction_table_name
           ? [{ name: storedName(relation.junction_table_name) ?? relation.junction_table_name, links: [relation.source_table, relation.target_table] }]
           : [],
       );

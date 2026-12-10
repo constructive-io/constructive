@@ -439,6 +439,13 @@ export function withTableKeys(value: unknown, add: (named: TableNamedAlone) => R
   return inner;
 }
 
+/** Each table a rule's data names by its name alone (see `withTableKeys`). */
+export function tablesNamedAlone(value: unknown): TableNamedAlone[] {
+  const found: TableNamedAlone[] = [];
+  withTableKeys(value, (named) => void found.push(named));
+  return found;
+}
+
 export type TableNamedWithSchema = { name: string; idKey: string; schemaKey: string; tableKey: string };
 
 /** Each table a rule's data names by its schema and its name, with no id, at any depth. */

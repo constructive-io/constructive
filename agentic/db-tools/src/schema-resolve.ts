@@ -322,18 +322,6 @@ export async function namedOnce(context: ProjectContext, names: ReadonlySet<stri
   }
 }
 
-/** Whether a rule names a table by its name alone (see `withTableKeys`), other than one in `made`. */
-export function namesTableAlone(rules: ReadonlyArray<{ data?: unknown }>, made: ReadonlySet<string> = new Set()): boolean {
-  let found = false;
-  for (const rule of rules) {
-    withTableKeys(rule.data, (named) => {
-      found ||= !made.has(named.name);
-      return undefined;
-    });
-  }
-  return found;
-}
-
 /**
  * The rules with the id of each table they name by its name alone (see `withTableKeys`): the one table of that name
  * among `tables`. The backend then writes the table's schema and name beside the id. A name in `made`, a table the

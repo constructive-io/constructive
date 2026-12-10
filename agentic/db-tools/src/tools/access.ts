@@ -27,6 +27,7 @@ import {
   type TableKind,
   type TablePolicy,
   tablePolicyFromBlueprint,
+  tablesNamedAlone,
   tablesRead,
 } from '../access';
 import { AUTHZ_NODES as AUTHZ, ruleRisks } from '../access/policies';
@@ -39,7 +40,7 @@ import { statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
 import { findMetaTable, META_QUERY, type MetaResponse, type RawMetaTable } from '../records/meta';
-import { namesTableAlone, storedName, withPhysicalSchemas, withTableIds } from '../schema-resolve';
+import { storedName, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import {
   accessInputOf,
   asWritten,
@@ -744,7 +745,7 @@ export async function storedRules(
   // A new rule that reads another table may close a loop through the rules of the others, so they are read then.
   const changed = table ?? live;
   const readsOther = given.some((rule) => tablesRead(rule.$type, (rule.data ?? {}) as Record<string, unknown>).some((ref) => (ref.id ? ref.id !== changed?.id : ref.name !== changed?.name)));
-  const tables = readsOther || namesTableAlone(given) ? await readTables(context) : undefined;
+  const tables = readsOther || given.some((rule) => tablesNamedAlone(rule.data).length > 0) ? await readTables(context) : undefined;
   if (tables?.kind === 'failed') return tables;
   const named = await withTableIds(context, given, tables?.value ?? [], label);
   if (named.kind === 'failed') return named;
