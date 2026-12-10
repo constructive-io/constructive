@@ -647,15 +647,21 @@ export const provisionBlueprintPlan = ({ definition, related }: Pick<ProvisionBl
       default: typeof field.default === 'object' ? field.default : toFieldDefault(field.default) ?? null,
       type: fieldTypeToTypeName(field.type),
     }));
+    const rulesTurnRowSecurityOn = table.use_rls === false && rules.length > 0;
     const access = planTableAccess(table.table_name, undefined, {
       policies: [...rules, ...addedByBackend(policies, grants)],
       grants,
-      rls_enabled: table.use_rls !== false,
+      rls_enabled: table.use_rls !== false || rules.length > 0,
       fields: [...own, ...columns.fields],
       ...(related ? { related } : {}),
     });
     const names = [renameNote('table', table.table_name), ...(table.fields ?? []).map((field) => renameNote('field', field.name))];
-    const notes = [...names.filter((note): note is string => note !== undefined), ...readOnlyNotes(policies, grants), ...columns.notes];
+    const notes = [
+      ...names.filter((note): note is string => note !== undefined),
+      ...(rulesTurnRowSecurityOn ? ['The table gives "use_rls": false, but the backend turns row security on for a table that has rules, so the rules apply.'] : []),
+      ...readOnlyNotes(policies, grants),
+      ...columns.notes,
+    ];
     return [{ ...access, ...(table.schema_name ? { schema: table.schema_name } : {}), ...columnPlan(columns, false), ...(notes.length ? { notes } : {}) }];
   }),
   ...newJunctions(definition).map(junctionPlan),

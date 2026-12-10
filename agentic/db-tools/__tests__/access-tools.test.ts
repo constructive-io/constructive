@@ -245,7 +245,7 @@ const wordsOf = (rules: SentPolicy[]) => rules.map((rule) => explainPolicy(rule.
 type Planned = {
   access: Array<{
     before?: { rules: Array<{ $type: string; words: string; permissive: boolean }> };
-    after: { rules: Array<{ $type: string; words: string; permissive: boolean }>; grants: string[] };
+    after: { rules: Array<{ $type: string; words: string; permissive: boolean }>; grants: string[]; rowSecurity: boolean };
     columnsAdded?: unknown[];
     columnsReused?: unknown[];
     failsIfRows?: string[];
@@ -759,6 +759,20 @@ describe('what an access change does to the table', () => {
 
     expect(planned.columnsAdded).toContainEqual(ENTITY_ID);
     expect(planned.failsIfRows).toBeUndefined();
+  });
+
+  it('a blueprint table with "use_rls": false and rules: plans row security on, as the backend turns it on, with no finding that the rules do not apply', async () => {
+    const input = {
+      name: 'notes',
+      description: 'Notes',
+      definition: { tables: [{ table_name: 'notes', use_rls: false, nodes: ['DataDirectOwner'], fields: [{ name: 'title', type: 'text' }], policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }] }] },
+    };
+
+    const planned = await planOf('provision_blueprint', input);
+
+    expect(planned.after.rowSecurity).toBe(true);
+    expect(planned.notes).toContain('The table gives "use_rls": false, but the backend turns row security on for a table that has rules, so the rules apply.');
+    expect(planned.findingsAdded.map((finding) => finding.id)).not.toContain('policies-without-row-security');
   });
 
   it('a blueprint table: refuses a rule that reads a column the table will not have', async () => {
