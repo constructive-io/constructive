@@ -1248,7 +1248,7 @@ describe('every change command', () => {
     'db use': [['db', 'use', 'demo']],
     'db codegen': [['db', 'codegen']],
     'db delete': [['db', 'delete', 'shop']],
-    'app members add': [['app', 'members', 'add', 'tester@example.com', '--save-password', 'tester.pw']],
+    'app members add': [['app', 'members', 'add', 'tester@example.com', '--save-password', '../tester.pw']],
     'app members approve': [['app', 'members', 'approve', uuid]],
     'app members defaults': [['app', 'members', 'defaults', '--approved']],
     'records add': [['records', 'add', 'notes', '--records', '[{"title":"a"}]']],

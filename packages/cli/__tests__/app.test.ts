@@ -33,6 +33,14 @@ const membership = (actorId: string, state: Partial<Membership> = {}): Membershi
 // The members and the membership defaults of the app shop, as its admin plane keeps them.
 let members: Membership[];
 let defaults: { id: string; isVerified: boolean; isApproved: boolean };
+// When the access token of an app sign-in ends.
+let appTokenEnds: string;
+// What happens while the app makes a user.
+let onProvision: (() => void) | undefined;
+// The operations whose answer the backend loses on the way back.
+let dropped: Set<string>;
+// The file the steps of a test user name: in the home directory, outside every project.
+const HOME_PASSWORD_FILE = path.join(os.homedir(), 'test-user.pw');
 
 /** The admin plane of the app shop, as the backend answers its owner: it makes a user with an invite, and approves a member. */
 function adminAnswer(query: string, variables: Record<string, any>): unknown {
@@ -59,6 +67,8 @@ function adminAnswer(query: string, variables: Record<string, any>): unknown {
 
 let stash: string;
 let project: string;
+// A directory outside the project, where a password file may go.
+let outside: string;
 let savedEnv: NodeJS.ProcessEnv;
 let server: http.Server;
 let seen: Seen[];
@@ -68,10 +78,14 @@ beforeEach(async () => {
   savedEnv = { ...process.env };
   stash = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-stash-'));
   project = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-project-'));
+  outside = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-outside-'));
   process.env.CONSTRUCTIVE_STASH_DIR = stash;
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
   noteCount = undefined;
+  appTokenEnds = '2030-01-01T00:00:00Z';
+  onProvision = undefined;
+  dropped = new Set();
   members = [membership('buyer-1', { isOwner: true, isAdmin: true, isVerified: true, isApproved: true, isActive: true }), membership(WAITING, { isVerified: true }), membership(APPROVED, { isVerified: true, isApproved: true, isActive: true })];
   defaults = { id: 'd-1', isVerified: false, isApproved: false };
   // Each plane is a host of its own, as the backend serves them: the app of the database "shop" is auth-shop and api-shop.
@@ -82,6 +96,10 @@ beforeEach(async () => {
       const { query = '', variables } = JSON.parse(body || '{}');
       const host = String(req.headers.host).split(':')[0];
       seen.push({ host, bearer: req.headers.authorization?.replace(/^Bearer /, ''), query });
+      if (dropped.has(/^\s*(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? '')) {
+        seen.at(-1).input = variables?.input ?? variables;
+        return req.socket.destroy();
+      }
       res.setHeader('content-type', 'application/json');
       // The liveness probe of the app endpoint, which every bound app answers.
       if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return res.end(JSON.stringify({ data: { __typename: 'Query' } }));
@@ -92,13 +110,18 @@ beforeEach(async () => {
       if (host === 'auth-shop.localhost' && query.includes('signOut')) return res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
       if (host === 'admin-shop.localhost') {
         seen.at(-1).input = variables;
+        if (query.includes('provisionAppUser')) onProvision?.();
         return res.end(JSON.stringify(adminAnswer(query, variables ?? {})));
       }
       // Both auth planes take a sign-up and resend a confirmation email, and refuse the sign-in of an address not confirmed yet.
-      // A sign-up with the invite of the user the app made sets its password, and verifies and approves it.
+      // A sign-up with the invite of the user the app made sets its password, and verifies and approves it; for
+      // unverified@example.com the app takes the invite and leaves the user not verified.
       if (host.startsWith('auth') && query.includes('signUp')) {
         seen.at(-1).input = variables?.input;
-        if (variables?.input?.inviteToken === 'invite-tok') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true, isApproved: true, isActive: true });
+        if (variables?.input?.email === 'refused-claim@example.com') {
+          return res.end(JSON.stringify({ data: { signUp: null }, errors: [{ message: 'INVITE_NOT_FOUND', path: ['signUp'], extensions: { code: 'INVITE_NOT_FOUND', class: 'public' } }] }));
+        }
+        if (variables?.input?.inviteToken === 'invite-tok' && variables.input.email !== 'unverified@example.com') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true, isApproved: true, isActive: true });
         return res.end(JSON.stringify({ data: { signUp: { clientMutationId: null } } }));
       }
       if (host.startsWith('auth') && query.includes('sendVerificationEmail')) {
@@ -113,7 +136,7 @@ beforeEach(async () => {
       }
       if (host === 'auth-shop.localhost') {
         const ok = variables?.input?.password === 'app-pw';
-        return res.end(JSON.stringify({ data: { signIn: { result: ok ? { userId: 'buyer-1', accessToken: 'app-token', accessTokenExpiresAt: '2030-01-01T00:00:00Z', mfaRequired: false } : null } } }));
+        return res.end(JSON.stringify({ data: { signIn: { result: ok ? { userId: 'buyer-1', accessToken: 'app-token', accessTokenExpiresAt: appTokenEnds, mfaRequired: false } : null } } }));
       }
       // The api plane has none of the app's tables, and refuses a document that names one as the backend does.
       const unknown = /\b(notes|createNote|bogus)\b/.exec(query)?.[1];
@@ -165,6 +188,7 @@ afterEach(async () => {
   process.env = savedEnv;
   fs.rmSync(stash, { recursive: true, force: true });
   fs.rmSync(project, { recursive: true, force: true });
+  fs.rmSync(outside, { recursive: true, force: true });
 });
 
 function sink() {
@@ -341,7 +365,7 @@ describe('the members of the app of this directory', () => {
       expect.objectContaining({ userId: APPROVED, isApproved: true })
     ]);
     expect(json.data.defaults).toEqual({ isVerified: false, isApproved: false });
-    expect(stepWords(json)).toEqual([['app', 'members', 'approve', WAITING], ['app', 'members', 'add', '<email>', '--save-password', '<file>']]);
+    expect(stepWords(json)).toEqual([['app', 'members', 'approve', WAITING], ['app', 'members', 'add', '<email>', '--save-password', HOME_PASSWORD_FILE]]);
 
     const text = (await run(['app', 'members', '--format', 'text'])).out;
     expect(text).toMatch(/^buyer-1 +owner +yes +yes +yes +you: buyer@example\.com$/m);
@@ -381,9 +405,9 @@ describe('the members of the app of this directory', () => {
 
   it('makes a test user that signs in at once: the app makes it as the owner, it takes its invite with no credential and a new password, which goes only to a file that only the person reads', async () => {
     await signedInToApp();
-    const { code, json, out, err } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', 'tester.pw', '--yes']);
+    const { code, json, out, err } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'tester.pw'), '--yes']);
     expect(code).toBe(0);
-    const file = path.join(fs.realpathSync(project), 'tester.pw');
+    const file = path.join(fs.realpathSync(outside), 'tester.pw');
     expect(json.data).toMatchObject({ user: { userId: TESTER, email: 'tester@example.com' }, member: { isVerified: true, isApproved: true, isActive: true } });
     expect(fs.realpathSync(json.data.passwordFile)).toBe(file);
     expect(fs.statSync(file).mode & 0o777).toBe(0o600);
@@ -407,10 +431,10 @@ describe('the members of the app of this directory', () => {
     expect(piped.out + piped.err).not.toContain('chosen-pw');
 
     const before = seen.length;
-    const taken = await run(['app', 'members', 'add', 'taken@example.com', '--save-password', 'taken.pw', '--yes']);
+    const taken = await run(['app', 'members', 'add', 'taken@example.com', '--save-password', path.join(outside, 'taken.pw'), '--yes']);
     expect(taken.code).toBe(1);
     expect(taken.json.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/has an account of taken@example\.com already/) });
-    expect(fs.existsSync(path.join(project, 'taken.pw'))).toBe(false);
+    expect(fs.existsSync(path.join(outside, 'taken.pw'))).toBe(false);
     expect(seen.slice(before).filter((call) => /signUp|appInvites/.test(call.query))).toEqual([]);
 
     fs.writeFileSync(path.join(project, 'kept.pw'), 'kept');
@@ -427,6 +451,60 @@ describe('the members of the app of this directory', () => {
     const refused = await run(['app', 'members', 'add', 'refused@example.com', '--password-stdin', '--yes'], 'pw-12345678');
     expect(refused.json.error.code).toBe('permission-denied');
     expect(stepWords(refused.json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+  });
+
+  it('writes no password file inside the project, also through a link, and names a file outside it', async () => {
+    await signedInToApp();
+    fs.mkdirSync(path.join(project, 'secrets'));
+    fs.symlinkSync(project, path.join(outside, 'into-project'));
+    for (const file of ['tester.pw', path.join('secrets', 'tester.pw'), path.join(outside, 'into-project', 'tester.pw')]) {
+      const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', file, '--dry-run']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('inside the project'), details: { flag: '--save-password' } });
+      expect(json.error.hint).toContain(HOME_PASSWORD_FILE);
+    }
+    expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
+    expect(fs.readdirSync(project).sort()).toEqual(['.constructive', 'secrets']);
+    expect(fs.readdirSync(path.join(project, 'secrets'))).toEqual([]);
+  });
+
+  it('refuses a password file in a directory the run cannot write to before it makes the user', async () => {
+    await signedInToApp();
+    fs.mkdirSync(path.join(outside, 'locked'), { mode: 0o500 });
+    const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'locked', 'tester.pw'), '--yes']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('cannot write to'), details: { flag: '--save-password' } });
+    expect(seen.filter((call) => call.host === 'admin-shop.localhost')).toEqual([]);
+  });
+
+  it('takes the invite on the auth plane of the app it planned for, when the directory is bound to another database after the plan', async () => {
+    await signedInToApp();
+    onProvision = () => writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000009', name: 'other' } }, 'dev');
+    const { code } = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--yes'], 'chosen-pw');
+    expect(code).toBe(0);
+    expect(seen.filter((call) => /signUp/.test(call.query)).map((call) => call.host)).toEqual(['auth-shop.localhost']);
+  });
+
+  it('keeps the password file once the app took the claim of the invite or its answer was lost, and names it; only a claim the app refused removes it', async () => {
+    await signedInToApp();
+    // Not verified after the claim, the answer to the claim lost, the read after the claim lost.
+    for (const [email, operation] of [['unverified@example.com', 'none'], ['tester@example.com', 'ClaimAppInvite'], ['tester@example.com', 'AppMember']]) {
+      dropped = new Set([operation]);
+      const file = path.join(outside, `${operation}.pw`);
+      const { code, json } = await run(['app', 'members', 'add', email, '--save-password', file, '--yes']);
+      expect(code).toBe(1);
+      expect(fs.readFileSync(file, 'utf8')).toBe(seen.filter((call) => /signUp/.test(call.query)).at(-1).input.password);
+      expect(json.error.message).toContain(`kept in ${file}`);
+      expect(json.error.message).toMatch(/may have set it/);
+      expect(json.error.hint).toContain(TESTER);
+      expect(stepWords(json)[0]).toEqual(['app', 'members']);
+    }
+
+    dropped = new Set();
+    const refused = await run(['app', 'members', 'add', 'refused-claim@example.com', '--save-password', path.join(outside, 'refused.pw'), '--yes']);
+    expect(refused.code).toBe(1);
+    expect(seen.at(-1).input).toMatchObject({ email: 'refused-claim@example.com' });
+    expect(fs.existsSync(path.join(outside, 'refused.pw'))).toBe(false);
   });
 
   it('approves a member who waits by user id, says so of one approved already, and names no member it does not find', async () => {
@@ -666,7 +744,7 @@ describe('the steps that act as the app sign-in', () => {
     storeSignedIn(openStore(stash));
     const { ctx } = await commandContext([], { env: process.env, cwd: project });
     const signIn = ['app', 'login', '--email', 'dev@example.com', '--password-stdin'];
-    const testUser = [['app', 'members', 'add', '<email>', '--save-password', '<file>'], ['app', 'login', '--email', '<email>', '--password-stdin']];
+    const testUser = [['app', 'members', 'add', '<email>', '--save-password', HOME_PASSWORD_FILE], ['app', 'login', '--email', '<email>', '--password-stdin']];
 
     for (const name of ['access explain', 'access set', 'access add']) {
       const steps = await nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, ctx);
@@ -687,6 +765,17 @@ describe('the steps that act as the app sign-in', () => {
     expect(steps.filter((step) => step.when)).toEqual([]);
     expect(words(await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx)).at(-1)).toEqual(['records', 'add', 'notes', '--records', '<json>']);
     expect(words((await run(['status'])).json.meta.next)).not.toContainEqual(signIn);
+  });
+
+  it('count an app sign-in whose access token has ended as none, as the record tools do', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    appTokenEnds = '2020-01-01T00:00:00Z';
+    expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
+    const { ctx } = await commandContext([], { env: process.env, cwd: project });
+    const added = await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx);
+    expect(words(added).slice(-2)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin'], ['records', 'add', 'notes', '--records', '<json>']]);
+    expect(added.at(-1).when).toMatch(/^Only once the person is signed in to the app/);
   });
 
   it('end the access explain prose with the test users, which it says the owner makes with the person\'s app sign-in', async () => {

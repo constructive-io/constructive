@@ -234,7 +234,7 @@ describe('how the rules are tested for real', () => {
     const { ctx: real } = await commandContext([], { env, cwd: stash });
     const steps = (await nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, real)).slice(-2);
     expect(steps.map((step) => step.argv.slice(1))).toEqual([
-      ['app', 'members', 'add', '<email>', '--save-password', '<file>'],
+      ['app', 'members', 'add', '<email>', '--save-password', path.join(os.homedir(), 'test-user.pw')],
       ['app', 'login', '--email', '<email>', '--password-stdin']
     ]);
     for (const step of steps) expect((await run([...step.argv.slice(1).filter((word) => !/^(<|--)/.test(word)), '--help'])).code).toBe(0);

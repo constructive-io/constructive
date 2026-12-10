@@ -76,6 +76,7 @@ export {
   type WaitForConstructionOptions,
 } from './blueprint-construction';
 export {
+  appTokenExpiry,
   CONTEXT_ENV_KEYS,
   CONTEXT_ENV_PREFIX,
   type ContextEnvKey,
