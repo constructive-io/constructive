@@ -868,6 +868,29 @@ describe('api search and api describe with no --plane', () => {
     expect(json.meta.warnings).toEqual([expect.stringContaining('remote')]);
   });
 
+  it('on a backend on bare localhost, leaves out the planes of the app, which have no host there, and still reads the planes of the backend', async () => {
+    const bare = `http://localhost:${(server.address() as AddressInfo).port}/graphql`;
+    const store = openStore(stash);
+    store.createContext('bare', { endpoint: bare, targets: Object.fromEntries(PLANES.map((plane) => [plane, { endpoint: bare }])) });
+    store.setCurrentContext('bare');
+    storeSignedIn(store, 'bare', { userId: 'user-1', accessToken: 'test-token', apiKey: API_KEY });
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'bare');
+
+    const search = await run(['api', 'search', 'ping']);
+    expect(search.code).toBe(0);
+    expect(search.json.data.matches).toEqual([expect.objectContaining({ planes: ['api', 'auth', 'modules', 'agent', 'compute'], name: 'ping' })]);
+    expect(search.json.meta.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^The app, app-auth, app-admin, app-usage and app-storage planes were left out/)]));
+    const missing = await run(['api', 'describe', 'noSuchName']);
+    expect(missing.json.error.code).toBe('not-found');
+    expect(new Set(seen.map((request) => request.host))).toEqual(new Set(['localhost']));
+
+    const sent = seen.length;
+    const app = await run(['api', 'query', '{ a }', '--plane', 'app-admin']);
+    expect(app.code).toBe(2);
+    expect(app.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--plane' } });
+    expect(seen).toHaveLength(sent);
+  });
+
   it('in a bound directory, searches the planes of its app too, and sends the platform credential to none of them', async () => {
     writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'localhost');
     const { code, json } = await run(['api', 'search', 'createNote']);
