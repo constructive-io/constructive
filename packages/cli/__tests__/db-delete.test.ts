@@ -21,6 +21,7 @@ let server: http.Server;
 let endpoint: string;
 let ops: string[];
 let codesOn: boolean;
+let stepUpMethods: string[];
 let mfaVerified: boolean;
 let deleted: boolean;
 let deleteStatus: number | undefined;
@@ -33,10 +34,12 @@ beforeEach(async () => {
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   ops = [];
   codesOn = true;
+  stepUpMethods = ['email_code'];
   mfaVerified = false;
   deleted = false;
   deleteStatus = undefined;
-  // The backend's step-up, as it answers: a password step meets fresh_auth, and the delete then asks for a code.
+  // The backend's step-up, as it answers: a password step meets fresh_auth, and the delete then asks for mfa, with the
+  // methods that meet it.
   server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
@@ -64,7 +67,7 @@ beforeEach(async () => {
           res.statusCode = deleteStatus;
           return res.end();
         }
-        if (!mfaVerified) return answer({ data: { deleteDatabase: null }, errors: [{ message: 'STEP_UP_REQUIRED_MFA', path: ['deleteDatabase'], extensions: { code: 'STEP_UP_REQUIRED_MFA', class: 'public' } }] });
+        if (!mfaVerified) return answer({ data: { deleteDatabase: null }, errors: [{ message: 'STEP_UP_REQUIRED', path: ['deleteDatabase'], extensions: { code: 'STEP_UP_REQUIRED', class: 'public', context: { attribute: 'mfa', methods: stepUpMethods } } }] });
         deleted = true;
         return answer({ data: { deleteDatabase: { clientMutationId: null } } });
       default:
@@ -158,6 +161,15 @@ describe('db delete', () => {
     codesOn = false;
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
     expect(result.json.error).toMatchObject({ code: 'step-up-required', hint: expect.stringMatching(/Turn on email codes/) });
+    expect(deleted).toBe(false);
+  });
+
+  it('asks for no emailed code, and deletes nothing, when the refusal offers none', async () => {
+    await signIn();
+    stepUpMethods = ['totp'];
+    const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
+    expect(result.code).not.toBe(0);
+    expect(ops.filter((op) => op !== 'ListDatabases' && op !== 'currentUser')).toEqual(['StepUpPassword', 'DeleteDatabase']);
     expect(deleted).toBe(false);
   });
 

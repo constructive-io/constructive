@@ -222,6 +222,12 @@ async function stepUp(session: Session, query: string, variables?: Record<string
   return { result: Object.values(response.data ?? {})[0]?.result };
 }
 
+/** Whether a step-up refusal's context offers an emailed code: its `methods` lists `email_code`. */
+function offersEmailedCode(context: unknown): boolean {
+  const methods = (context as { methods?: unknown } | null | undefined)?.methods;
+  return Array.isArray(methods) && methods.includes('email_code');
+}
+
 const VERIFY_PASSWORD = 'mutation StepUpPassword($input: VerifyPasswordInput!) { verifyPassword(input: $input) { result } }';
 const SEND_CODE = 'mutation StepUpSend { sendStepUpCode(input: { method: "email" }) { result } }';
 const VERIFY_CODE = 'mutation StepUpCode($input: VerifyStepUpCodeInput!) { verifyStepUpCode(input: $input) { result } }';
@@ -284,7 +290,8 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
     }
     const remove = () => postGraphQL<unknown>({ endpoint: controlPlane(session).endpoint, headers: { Authorization: `Bearer ${controlPlane(session).bearer}` }, query: DELETE_DATABASE, variables: { input: { id: target.id } } });
     let response = await remove();
-    if (response.errors[0]?.extensions?.code === 'STEP_UP_REQUIRED_MFA' && !input.code_stdin) {
+    const refusal = response.errors[0]?.extensions;
+    if (refusal?.code === 'STEP_UP_REQUIRED' && offersEmailedCode(refusal.context) && !input.code_stdin) {
       const sent = await stepUp(session, SEND_CODE);
       if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
         throw new CliError<CliCode>({
