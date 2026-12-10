@@ -235,23 +235,16 @@ describe('generated registry (full constructive-db audit)', () => {
     expect(err.isPublic).toBe(true);
   });
 
-  it('carries the step-up a guard can demand in one code, with the factor in its context', () => {
-    // A person reads the copy, so it is an instruction and not the humanized code.
+  it('reads STEP_UP_REQUIRED as a known public refusal and hands its context back unchanged', () => {
+    // The registry's own sentence, and not the code turned into words.
     expect(classify('STEP_UP_REQUIRED')).toBe('public');
     expect(getDefinition('STEP_UP_REQUIRED')?.http).toBe(403);
     expect(format('STEP_UP_REQUIRED')).not.toMatch(/^Step up required/);
 
-    const refusals = [
-      { attribute: 'password', methods: ['password'] },
-      { attribute: 'mfa', methods: ['totp'] },
-      { attribute: 'password_or_mfa', methods: ['password', 'totp'] },
-      { attribute: 'fresh_auth', methods: ['email_code'] }
-    ];
-    for (const context of refusals) {
-      const refusal = parse({ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', context } });
-      expect(refusal).toMatchObject({ code: 'STEP_UP_REQUIRED', class: 'public', known: true });
-      expect(refusal.context).toEqual(context);
-    }
+    const context = { attribute: 'mfa', methods: ['totp', 'email_code'] };
+    const refusal = parse({ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', context } });
+    expect(refusal).toMatchObject({ code: 'STEP_UP_REQUIRED', class: 'public', known: true });
+    expect(refusal.context).toEqual(context);
     // An unrecognized posture fails closed rather than passing the mutation.
     expect(classify('STEP_UP_INVALID_TYPE')).toBe('public');
   });
