@@ -35,6 +35,12 @@ const STEP_UP = {
   errors: [{ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', class: 'public', context: { attribute: 'fresh_auth', methods: ['password'] } } }],
 };
 
+const refusedMint = (context?: Record<string, unknown>) => ({
+  ok: false,
+  data: undefined as unknown,
+  errors: [{ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', class: 'public', ...(context ? { context } : {}) } }],
+});
+
 function makeClient(
   mintResults: unknown[],
   existingPrincipal: unknown = null,
@@ -314,6 +320,65 @@ describe('create_api_key execute', () => {
     const result = await run({ key_name: 'deploy bot' });
     expect(result.details.success).toBe(false);
     expect(result.failure).toMatchObject({ code: 'step-up-required', message: expect.stringContaining('attribute fresh_auth, met by password'), hint: expect.stringMatching(/sign in again/i) });
+    expect(client.mutation.createApiKey).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['can ask for a password', {}],
+    ['cannot ask for a password', { requestStepUp: undefined }]
+  ])('fails without the password dialog for a refusal that a password cannot meet, on a host that %s', async (_what, hostWithout) => {
+    useContext();
+    const host = makeHost(hostWithout);
+    mockGetHost.mockReturnValue(host as never);
+    mockToken.mockResolvedValue({ token: 'tok' });
+    global.fetch = mockFetchWith(true) as never;
+    const client = makeClient([refusedMint({ attribute: 'mfa', methods: ['totp'] }), MINTED]);
+    mockCreateClient.mockReturnValue(client);
+
+    const result = await run({ key_name: 'deploy bot' });
+    expect(result.failure).toEqual({
+      code: 'step-up-required',
+      message: 'Creating this key needs a recent sign-in of the app user (attribute mfa, met by totp). Signing in again with your password alone will not meet it, so this host did not ask for one. No key was minted.',
+      hint: 'The person must meet it with the method the message names, then retry.'
+    });
+    if (host.requestStepUp) expect(host.requestStepUp).not.toHaveBeenCalled();
+    expect(client.mutation.createApiKey).toHaveBeenCalledTimes(1);
+    expect(host.deliverSecret).not.toHaveBeenCalled();
+  });
+
+  it('opens the password dialog once for a refusal that names no attribute', async () => {
+    useContext();
+    const host = makeHost();
+    mockGetHost.mockReturnValue(host as never);
+    mockToken.mockResolvedValue({ token: 'tok' });
+    global.fetch = mockFetchWith(true) as never;
+    const client = makeClient([refusedMint(), MINTED]);
+    mockCreateClient.mockReturnValue(client);
+
+    const result = await run({ key_name: 'deploy bot' });
+    expect(result.details.success).toBe(true);
+    expect(host.requestStepUp).toHaveBeenCalledTimes(1);
+    expect(client.mutation.createApiKey).toHaveBeenCalledTimes(2);
+  });
+
+  it.each<[string, unknown, string]>([
+    ['no attribute', refusedMint(), 'Creating this key needs a recent sign-in of the app user, and this host cannot ask for one.'],
+    ['a password', STEP_UP, 'Creating this key needs a recent sign-in of the app user (attribute fresh_auth, met by password), and this host cannot ask for one.']
+  ])('keeps telling the person to sign in again in the app when the refusal names %s', async (_what, mint, message) => {
+    useContext();
+    const host = makeHost({ requestStepUp: undefined });
+    mockGetHost.mockReturnValue(host as never);
+    mockToken.mockResolvedValue({ token: 'tok' });
+    global.fetch = mockFetchWith(true) as never;
+    const client = makeClient([mint]);
+    mockCreateClient.mockReturnValue(client);
+
+    const result = await run({ key_name: 'deploy bot' });
+    expect(result.failure).toEqual({
+      code: 'step-up-required',
+      message,
+      hint: 'Sign in again in the app (verify your password), then retry.'
+    });
     expect(client.mutation.createApiKey).toHaveBeenCalledTimes(1);
   });
 

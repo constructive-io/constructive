@@ -3,7 +3,7 @@ import { auth } from '@constructive-io/sdk';
 import { z } from 'zod';
 
 import { deriveSubdomainEndpoint, type ProjectContext } from '../context';
-import { failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, type Result, stepUpWords, suggest } from '../failure';
+import { failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, passwordMeetsStepUp, type Result, stepUpWords, suggest } from '../failure';
 import { classifyBackendErrors, type GraphQLError, postGraphQL, statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
@@ -288,7 +288,15 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
       let minted = await mint();
       const refused = !minted.ok ? stepUpRefusal(minted.errors) : undefined;
       if (refused) {
-        const demand = stepUpWords(refused.extensions?.context);
+        const context = refused.extensions?.context;
+        const demand = stepUpWords(context);
+        if (!passwordMeetsStepUp(context)) {
+          return fail({
+            code: 'step-up-required',
+            message: `Creating this key needs a recent sign-in of the app user (${demand}). Signing in again with your password alone will not meet it, so this host did not ask for one. No key was minted.`,
+            hint: 'The person must meet it with the method the message names, then retry.',
+          });
+        }
         if (!host.requestStepUp) {
           return fail({
             code: 'step-up-required',

@@ -256,6 +256,18 @@ export function stepUpWords(context: unknown): string {
   return [named && `attribute ${named}`, met].filter(Boolean).join(', ');
 }
 
+const CARRIED_BY_A_PASSWORD = new Set(['password', 'password_or_mfa', 'fresh_auth']);
+
+/**
+ * Whether a password check meets a step-up refusal. A context that names no attribute is met by one, because nothing
+ * in it says a password fails.
+ */
+export function passwordMeetsStepUp(context: unknown): boolean {
+  const { attribute, methods } = (context ?? {}) as { attribute?: unknown; methods?: unknown };
+  if (typeof attribute !== 'string') return true;
+  return CARRIED_BY_A_PASSWORD.has(attribute) && (methods === undefined || (Array.isArray(methods) && methods.includes('password')));
+}
+
 /** The meaning of a public code from the server's registry (packages/errors/src/registry.ts). */
 function byCode(code: string, meaning: FailureMeaning, context: Context): Why | undefined {
   if (isSignedOutCode(code)) return { code: 'signed-out', hint: 'Sign in again, then retry.' };

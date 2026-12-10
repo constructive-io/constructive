@@ -1,6 +1,6 @@
 import type { ToolFailureCode } from '@agentic-kit/harness';
 
-import { failureFromError, failureFromErrors } from '../src/failure';
+import { failureFromError, failureFromErrors, passwordMeetsStepUp } from '../src/failure';
 import { type GraphQLError, NoAnswerError, transportFailure } from '../src/graphql-http';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
@@ -240,6 +240,19 @@ describe('a step-up refusal', () => {
       hint: 'Sign in again, then retry.',
       context,
     });
+  });
+
+  it.each<[string, string, unknown]>([
+    ['meets', 'no attribute', undefined],
+    ['meets', 'the password attribute', { attribute: 'password', methods: ['password'] }],
+    ['meets', 'password or mfa', { attribute: 'password_or_mfa', methods: ['password', 'totp'] }],
+    ['meets', 'a fresh sign-in and no list of methods', { attribute: 'fresh_auth' }],
+    ['does not meet', 'mfa met by totp alone', { attribute: 'mfa', methods: ['totp'] }],
+    ['does not meet', 'a fresh sign-in met by an emailed code alone', { attribute: 'fresh_auth', methods: ['email_code'] }],
+    ['does not meet', 'mfa and no list of methods', { attribute: 'mfa' }],
+    ['does not meet', 'the human attribute, met by no method', { attribute: 'human', methods: [] }]
+  ])('a password %s a step-up refusal for %s', (meets, _what, context) => {
+    expect(passwordMeetsStepUp(context)).toBe(meets === 'meets');
   });
 });
 

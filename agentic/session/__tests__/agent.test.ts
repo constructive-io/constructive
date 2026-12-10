@@ -181,6 +181,17 @@ describe('createAgent', () => {
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
   });
 
+  it.each<[string, Record<string, unknown> | undefined, string]>([
+    ['a password', { attribute: 'fresh_auth', methods: ['password'] }, 'Creating the agent needs a recent sign-in (attribute fresh_auth, met by password). Sign in again with your password, then retry.'],
+    ['no attribute', undefined, 'Creating the agent needs a recent sign-in (STEP_UP_REQUIRED). Sign in again with your password, then retry.'],
+    ['totp alone', { attribute: 'mfa', methods: ['totp'] }, 'Creating the agent needs a recent sign-in (attribute mfa, met by totp). Signing in again with your password alone will not meet it.']
+  ])('ends a step-up message by what meets the refusal, which names %s', async (_what, context, message) => {
+    auth.fail.createPrincipal = { code: 'STEP_UP_REQUIRED', ...(context ? { context } : {}) };
+    const error = await create('helper').catch((err) => err);
+    expect(error).toMatchObject({ kind: 'step-up-required', code: 'STEP_UP_REQUIRED', message });
+    expect(fs.existsSync(agentFile('helper'))).toBe(false);
+  });
+
   it('says the name is in use outside this account, in its own words, when the backend refuses a duplicate this person does not hold', async () => {
     auth.fail.createPrincipal = { code: 'UNIQUE_VIOLATION' };
     const error = await create('helper').catch((err) => err);
