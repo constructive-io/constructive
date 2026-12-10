@@ -439,12 +439,13 @@ const apiDescribe: ReadCommand<typeof DescribeInput, Description> = {
 
 /**
  * The other planes this run can reach whose schema has a type or field named `name`, and why planes were left out; a
- * plane that cannot be read is left out too.
+ * plane that cannot be read is left out too, and named as one that may have it.
  */
 async function planesWith(name: string, read: Target, ctx: CommandContext): Promise<{ planes: Plane[]; leftOut: string[] }> {
   const { targets, warnings } = await reachableTargets(await openSession(ctx), ctx);
   const reads = await introspectAll(targets.filter((target) => target.plane !== read.plane), ctx, 'api describe');
-  return { planes: reads.flatMap((entry) => ('schema' in entry && describe(entry.schema, name, 1) ? [entry.target.plane] : [])), leftOut: warnings };
+  const unread = reads.flatMap((entry) => ('error' in entry ? [`The ${entry.target.plane} plane could not be read, so it may have it: ${errorText(entry.error)}`] : []));
+  return { planes: reads.flatMap((entry) => ('schema' in entry && describe(entry.schema, name, 1) ? [entry.target.plane] : [])), leftOut: [...warnings, ...unread] };
 }
 
 export const schemaCommands = [apiSearch, apiDescribe];

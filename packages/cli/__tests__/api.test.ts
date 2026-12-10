@@ -936,6 +936,12 @@ describe('api search and api describe with no --plane', () => {
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['api', 'describe', 'createOrgInvite', '--plane', 'admin']]);
   });
 
+  it('says in the hint of a name no plane has that a plane it could not read may have it', async () => {
+    const { json } = await run(['api', 'describe', 'noSuchName']);
+    expect(json.error.code).toBe('not-found');
+    expect(json.error.hint).toMatch(/The remote plane could not be read, so it may have it: .*503/);
+  });
+
   describe('as an agent, in a bound directory', () => {
     const LENT = ['app-auth', 'app-admin', 'app-usage', 'app-storage'];
     const appHosts = () => seen.map((request) => request.host).filter((host) => host.endsWith('-shop.localhost'));
