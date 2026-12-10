@@ -53,7 +53,9 @@ function backendAnswer(query: string): GraphQLAnswer {
   if (/fields/.test(query)) {
     return { data: { fields: { nodes: [{ id: 'f1', name: 'title', tableId: 't1' }, { id: 'f2', name: 'body', tableId: 't1' }] } } };
   }
-  if (/tables/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'posts', schemaId: 'schema-1' }, { id: 't2', name: 'users', schemaId: 'schema-1' }] } } };
+  if (/tables/.test(query)) {
+    return { data: { tables: { nodes: [{ id: 't1', name: 'posts', category: 'APP', schemaId: 'schema-1' }, { id: 't2', name: 'users', category: 'APP', schemaId: 'schema-1' }] } } };
+  }
   return emptyAnswer(query);
 }
 

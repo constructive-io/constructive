@@ -71,17 +71,21 @@ type RawValue = string | boolean | undefined;
 
 /**
  * zod leaves the examples of a schema that transforms out of its input schema, as they may be values of its output;
- * an example the schema takes as input is one, so it is kept.
+ * an example the schema takes as input is one, so it is kept. The examples come first, so a reader that sees only the
+ * start of a long schema has one.
  */
-const keepInputExamples: NonNullable<z.core.ToJSONSchemaParams['override']> = ({ zodSchema, jsonSchema }) => {
-  const examples = z.globalRegistry.get(zodSchema)?.examples;
-  if (jsonSchema.examples !== undefined || !Array.isArray(examples)) return;
-  if (examples.every((example) => z.safeParse(zodSchema, example).success)) jsonSchema.examples = examples;
+const inputExamplesFirst: NonNullable<z.core.ToJSONSchemaParams['override']> = ({ zodSchema, jsonSchema }) => {
+  const registered = z.globalRegistry.get(zodSchema)?.examples;
+  const examples = jsonSchema.examples ?? (Array.isArray(registered) && registered.every((example) => z.safeParse(zodSchema, example).success) ? registered : undefined);
+  if (examples === undefined) return;
+  const rest = Object.fromEntries(Object.entries(jsonSchema).filter(([key]) => key !== 'examples'));
+  for (const key of Object.keys(jsonSchema)) delete jsonSchema[key];
+  Object.assign(jsonSchema, { examples }, rest);
 };
 
 /** The JSON Schema of a zod schema, as the layer reads and prints it. */
 export function jsonSchemaOf(schema: z.ZodType, io: 'input' | 'output'): JSONSchema {
-  const json = z.toJSONSchema(schema, { io, unrepresentable: 'any', ...(io === 'input' ? { override: keepInputExamples } : {}) }) as JSONSchema;
+  const json = z.toJSONSchema(schema, { io, unrepresentable: 'any', ...(io === 'input' ? { override: inputExamplesFirst } : {}) }) as JSONSchema;
   delete json.$schema;
   return json;
 }
@@ -1080,7 +1084,9 @@ export function commandLine(
         }
         out.push(words[index]);
       }
-      return nextStep(cliName, out, why);
+      // A - reads stdin, which this run used up, so the step's words ask for the input again and never hold it.
+      const piped = words.some((word, index) => !removed.has(index) && (word === '-' || (index < end && /^--[^=]+=-$/.test(word))));
+      return nextStep(cliName, out, piped ? `${why}, and pipe the same input to stdin again` : why);
     }
   };
 }

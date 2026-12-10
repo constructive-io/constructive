@@ -1,7 +1,8 @@
-import type { ToolFailure } from '@agentic-kit/harness';
+import { listed, nearestName, type ToolFailure } from '@agentic-kit/harness';
 
+import { type TableNamedAlone, withTableKeys } from './access';
 import type { ProjectContext } from './context';
-import { DESCRIBE_SCHEMA, failureFromError, failureFromErrors, ToolFailureError } from './failure';
+import { DESCRIBE_SCHEMA, failureFromError, failureFromErrors, type Result, ToolFailureError } from './failure';
 
 export type ResolvedField = {
   id: string;
@@ -249,6 +250,135 @@ export async function readSchemas(context: ProjectContext): Promise<{ kind: 'ok'
   } catch (err) {
     return { kind: 'failed', failure: failureFromError(err, 'Failed to read the schemas of the project database') };
   }
+}
+
+// The keys of a rule's data that name the schema of another table the rule reads.
+const RULE_SCHEMA_KEYS = new Set(['ref_schema', 'obj_schema', 'owned_schema', 'sprt_schema', 'shares_schema', 'files_schema']);
+
+// Each schema name in a rule's data, at any depth, changed by `change`.
+function mapRuleSchemas(value: unknown, change: (name: string, path: string) => string, path = ''): unknown {
+  const at = (key: string | number) => (path ? `${path}.${key}` : String(key));
+  if (Array.isArray(value)) return value.map((item, index) => mapRuleSchemas(item, change, at(index)));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [key, RULE_SCHEMA_KEYS.has(key) && typeof inner === 'string' ? change(inner, at(key)) : mapRuleSchemas(inner, change, at(key))]),
+  );
+}
+
+/**
+ * The rules with each schema they name as the backend checks it. A rule that reads another table names its schema,
+ * and the backend takes only the physical name of a schema of the project database (pool-...-app-public), so a
+ * logical name (app_public) becomes its physical one. A name that is neither is refused, with the logical names.
+ * The schemas are read only when a rule names one.
+ */
+export async function withPhysicalSchemas<T extends { $type: string; data?: unknown }>(
+  context: ProjectContext,
+  rules: readonly T[],
+  label: (index: number) => string,
+): Promise<Result<T[]>> {
+  const named: string[] = [];
+  for (const rule of rules) mapRuleSchemas(rule.data, (name) => (named.push(name), name));
+  if (named.length === 0) return { kind: 'ok', value: [...rules] };
+  let schemas: Array<{ name: string; schemaName: string }>;
+  try {
+    const result = await context.api.schema.findMany({ select: { name: true, schemaName: true }, where: { databaseId: { equalTo: context.databaseId } } }).execute();
+    if (!result.ok) return { kind: 'failed', failure: failureFromErrors(result.errors, 'Failed to read the schemas of the project database') };
+    schemas = result.data.schemas?.nodes ?? [];
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the schemas of the project database') };
+  }
+  const physical = new Map(schemas.flatMap((schema) => [[schema.name, schema.schemaName], [schema.schemaName, schema.schemaName]]));
+  const problems: Array<{ index: number; path: string; message: string }> = [];
+  const value = rules.map((rule, index) => rule.data === undefined ? rule : {
+    ...rule,
+    data: mapRuleSchemas(rule.data, (name, path) => {
+      const found = physical.get(name);
+      if (found === undefined) problems.push({ index, path, message: `${path} is "${name}", which is not a schema of this database.` });
+      return found ?? name;
+    }),
+  });
+  if (problems.length === 0) return { kind: 'ok', value };
+  return {
+    kind: 'failed',
+    failure: {
+      code: 'invalid-input',
+      message: problems.map((problem) => `${label(problem.index)}: ${problem.message}`).join(' '),
+      hint: `Name the schema of the table the rule reads. The schemas of this database are ${schemas.map((schema) => `"${schema.name}"`).join(', ')}; the app's own tables are in "app_public".`,
+      context: { problems: problems.map(({ index, path, message }) => ({ rule: index + 1, path, code: 'unknown-schema', message })) },
+    },
+  };
+}
+
+/** The names among `names` that one table of the project database has, in any schema: the ones the backend resolves by the name alone. */
+export async function namedOnce(context: ProjectContext, names: ReadonlySet<string>): Promise<Result<Set<string>>> {
+  if (names.size === 0) return { kind: 'ok', value: new Set() };
+  try {
+    const result = await context.api.table.findMany({ select: { name: true }, where: { databaseId: { equalTo: context.databaseId }, name: { in: [...names] } } }).execute();
+    if (!result.ok) return { kind: 'failed', failure: failureFromErrors(result.errors, 'Failed to read the tables of the project database') };
+    const found = (result.data.tables?.nodes ?? []).map((table) => table.name);
+    return { kind: 'ok', value: new Set(found.filter((name) => found.indexOf(name) === found.lastIndexOf(name))) };
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the tables of the project database') };
+  }
+}
+
+/**
+ * The rules with the id of each table they name by its name alone (see `withTableKeys`): the one table of that name
+ * among `tables`. The backend then writes the table's schema and name beside the id. A name in `made`, a table the
+ * blueprint makes, stays as it is: the backend resolves it once it has made the blueprint's tables; so does a name
+ * `keepsName` takes once it names one table. A name no table has, or that several have, is refused, with the tables
+ * there are or the schema of each.
+ */
+export async function withTableIds<T extends { $type: string; data?: unknown }>(
+  context: ProjectContext,
+  rules: readonly T[],
+  tables: ReadonlyArray<{ id: string; name: string; schemaId: string }>,
+  label: (index: number) => string,
+  { made = new Set(), keepsName = () => false }: { made?: ReadonlySet<string>; keepsName?: (named: TableNamedAlone) => boolean } = {},
+): Promise<Result<T[]>> {
+  const unresolved: Array<{ index: number; named: TableNamedAlone; matches: typeof tables }> = [];
+  const value = rules.map((rule, index) => rule.data === undefined ? rule : {
+    ...rule,
+    data: withTableKeys(rule.data, (named) => {
+      if (made.has(named.name)) return undefined;
+      const matches = tables.filter((table) => table.name === named.name);
+      if (matches.length === 1) return keepsName(named) ? undefined : { [named.idKey]: matches[0].id };
+      unresolved.push({ index, named, matches });
+      return undefined;
+    }),
+  });
+  if (unresolved.length === 0) return { kind: 'ok', value };
+  const schemas = await readSchemas(context);
+  if (schemas.kind === 'failed') return schemas;
+  const schemaOf = new Map([...schemas.value].map(([name, id]) => [id, name]));
+  const where = (schemaId: string) => schemaOf.get(schemaId) ?? 'another schema';
+  const places = [
+    ...tables.map((table) => ({ name: table.name, place: where(table.schemaId) })),
+    ...[...made].map((name) => ({ name, place: 'this blueprint' })),
+  ];
+  const problems = unresolved.map(({ index, named, matches }) => {
+    const meant = matches.length ? undefined : places.find(({ name }) => name === nearestName(named.name, places.map((each) => each.name)));
+    const message = matches.length
+      ? `${named.path} is "${named.name}", and ${matches.length} tables have that name: ${listed(matches.map((table) => `one in ${where(table.schemaId)}`))}. ` +
+        `Add "${named.schemaKey}" with the schema of the one the rule reads.`
+      : `${named.path} is "${named.name}", and no table has that name${meant ? `; did you mean "${meant.name}", in ${meant.place}?` : '.'}`;
+    return { rule: index + 1, path: named.path, code: matches.length ? 'ambiguous-table' : 'unknown-table', message: `${label(index)}: ${message}` };
+  });
+  const byPlace = [...new Set(places.map(({ place }) => place))].map(
+    (place) => `${listed(places.filter((each) => each.place === place).map(({ name }) => `"${name}"`))} in ${place}`,
+  );
+  const unknown = problems.some((problem) => problem.code === 'unknown-table');
+  // A list of every table helps only while it is short; the schema lists them all.
+  const hint = places.length <= 12 ? `Name a table there is: ${byPlace.join('; ')}.` : `Name one of the ${places.length} tables there are; the schema lists them.`;
+  return {
+    kind: 'failed',
+    failure: {
+      code: 'invalid-input',
+      message: problems.map((problem) => problem.message).join(' '),
+      ...(unknown ? { hint, calls: [DESCRIBE_SCHEMA] } : {}),
+      context: { problems },
+    },
+  };
 }
 
 /** A not-found failure for each schema a blueprint names that the project database does not have, or null. */

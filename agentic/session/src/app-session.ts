@@ -1,3 +1,4 @@
+import { deriveSubdomainEndpoint } from '@agentic-kit/db-tools';
 import type { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -5,7 +6,7 @@ import * as path from 'path';
 import { checkContextName, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
 import { endSignIn, proofSignIn, type SignInProof } from './auth';
-import { type BackendConfig, checkedEndpoint, type Endpoint } from './backend-store';
+import { type BackendConfig, checkedEndpoint, type Endpoint, EndpointError } from './backend-store';
 
 /**
  * A sign-in to an app's own auth plane, as one of the app's users: the record tools act as that user, under the app's
@@ -31,17 +32,28 @@ function checkDatabaseId(id: string): string {
 const appFile = (store: ConfigStore, context: string, databaseId: string): string =>
   path.join(storeDirs(store).cache, 'apps', checkContextName(context), `${checkDatabaseId(databaseId)}.json`);
 
+/** The planes the backend serves for each database, each on a host of its own. */
+export type AppEndpointPlane = 'api' | 'auth' | 'admin' | 'usage' | 'storage';
+
 /**
- * The auth plane of the database `databaseName` on `backend`: the backend's own auth host with its first label made
- * `auth-<name>`, as the backend serves each database's planes. It passes the same endpoint check as a context's.
+ * The `plane` endpoint of the database `databaseName` on `backend`: the backend's own host with its first label made
+ * `<plane>-<name>` (api-shop, auth-shop), as the backend serves each database's planes. The auth plane comes from the
+ * backend's auth host, with its query string, every other plane from its api host. The app sign-in goes to it, so it
+ * passes the same check as a context's endpoint, and throws `EndpointError` when it fails it: on a backend on bare
+ * localhost, auth-shop is no longer a host of this machine.
  */
-export function appAuthEndpoint(backend: BackendConfig, databaseName: string): Endpoint {
-  const url = new URL(backend.authEndpoint);
-  const labels = url.hostname.split('.');
-  labels[0] = `auth-${databaseName}`;
-  url.hostname = labels.join('.');
-  return checkedEndpoint('auth', url.toString());
+export function appEndpoint(backend: BackendConfig, databaseName: string, plane: AppEndpointPlane): Endpoint {
+  const base = plane === 'auth' ? backend.authEndpoint : backend.apiEndpoint;
+  const endpoint = new URL(deriveSubdomainEndpoint(base, `${plane}-${databaseName}`));
+  if (endpoint.hostname === new URL(base).hostname) {
+    throw new EndpointError('not-derivable', plane === 'auth' ? 'auth' : 'api', `The backend's host ${endpoint.hostname} is an IP address, which has no first label to make ${plane}-${databaseName}.`);
+  }
+  if (plane === 'auth') endpoint.search = new URL(base).search;
+  return checkedEndpoint(plane === 'auth' ? 'auth' : 'api', endpoint.toString());
 }
+
+/** The auth plane of the database `databaseName` on `backend`, where app login signs in. */
+export const appAuthEndpoint = (backend: BackendConfig, databaseName: string): Endpoint => appEndpoint(backend, databaseName, 'auth');
 
 /** The app sign-in of `databaseId` stored under `context`, or null when there is none that can be read. */
 export function loadAppSession(store: ConfigStore, context: string, databaseId: string): AppSession | null {

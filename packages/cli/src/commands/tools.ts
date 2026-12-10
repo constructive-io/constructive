@@ -14,6 +14,8 @@ import {
   addRelationTool,
   applyTemplateTool,
   type Blueprint,
+  blueprintDefinitionShape,
+  BlueprintZod,
   checkRowsOrWhere,
   checkSelector,
   constructiveGateDeps,
@@ -26,6 +28,7 @@ import {
   deleteRecordsTool,
   deleteTableTool,
   deleteTemplateTool,
+  describeNodeTypeTool,
   describeSchemaTool,
   type FieldBlueprint,
   fieldsAddedByNodes,
@@ -46,12 +49,13 @@ import {
   updateRecordsTool,
   updateTemplateTool
 } from '@agentic-kit/db-tools';
-import { createConstructiveGatePolicy, identifierParam, type ToolCallSuggestion } from '@agentic-kit/harness';
+import { alignColumns, createConstructiveGatePolicy, identifierParam, type ToolCallSuggestion } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { bindTools, changeExamples, CLI_NAME, failureNext, openSession } from '../session';
-import { accessEntries, findingWarnings, OWNER_NODE, OWNER_ONLY_RULE, RULE_FLAG, RULE_TYPES_NOTE } from './access';
+import { accessEntries, findingWarnings, OWNER_NODE, OWNER_ONLY_RULE, parameterLines, RULE_FLAG, RULE_TYPES_NOTE } from './access';
+import { afterAppSignIn } from './app';
 
 /** A next step of the success hook of a tool command, built for its run. */
 const step = (words: string[], why: string) => (ctx: CommandContext): NextStep => ctx.next(words, why);
@@ -61,17 +65,34 @@ const TEMPLATE_LIST = step(['template', 'list'], 'See the templates');
 const ENTITY_TYPE_LIST = step(['entity-type', 'list'], 'See the entity types');
 
 /** The input of a whole blueprint of two new tables that link, as the last example of blueprint apply shows it. */
-const LINKED_TABLES = {
+export const LINKED_TABLES = {
   name: 'music',
   description: 'Artists and their albums',
   definition: {
     tables: [
       { table_name: 'artists', nodes: [OWNER_NODE], fields: [{ name: 'name', type: 'text', is_required: true }], policies: [OWNER_ONLY_RULE] },
-      { table_name: 'albums', nodes: [OWNER_NODE], fields: [{ name: 'title', type: 'text', is_required: true }], policies: [OWNER_ONLY_RULE] }
+      {
+        table_name: 'albums',
+        nodes: [OWNER_NODE],
+        fields: [{ name: 'title', type: 'text', is_required: true }, { name: 'rating', type: 'integer', min: 1, max: 5 }],
+        policies: [OWNER_ONLY_RULE]
+      }
     ],
     relations: [{ $type: 'RelationBelongsTo', source_table: 'albums', target_table: 'artists', field_name: 'artist_id', delete_action: 'c', is_required: true }]
   }
 };
+
+/** The JSON Schema of a blueprint definition, every key written out: `blueprint apply --schema`, and `help blueprint-shape` in words. */
+export const BLUEPRINT_SHAPE = blueprintDefinitionShape({
+  node: `A node type: its name, or {"$type", "data"} with the data its type takes. \`${CLI_NAME} table nodes\` lists the types a table takes, and \`${CLI_NAME} table nodes <type>\` shows the data of one.`,
+  rule: `One access rule. \`${CLI_NAME} access types <type>\` shows the data of a policy type, and \`${CLI_NAME} help rules\` the shape of a rule.`
+});
+
+// The whole shape of a definition is the command's own: the tool's params stay small, because an MCP host sends them
+// with every turn. The example comes first, so a reader that sees only the start of the output has it.
+const BLUEPRINT_INPUT = BlueprintZod.extend({
+  definition: BlueprintZod.shape.definition.meta({ examples: [LINKED_TABLES.definition], ...BLUEPRINT_SHAPE })
+});
 
 const FIRST_TABLE = (ctx: CommandContext): NextStep =>
   ctx.nextFor('table add', { name: 'tasks', field: ['title:text:required'], node: [OWNER_NODE], rule: [OWNER_ONLY_RULE] }, 'Add a first table, whose rows only their owner reads and changes');
@@ -120,6 +141,32 @@ function badField(index: number, why: string): CliError {
     details: { flag: '--field', path: `[${index}]` }
   });
 }
+
+type NodeTypeDetails = Awaited<ReturnType<typeof describeNodeTypeTool.execute>>['details'];
+type NodeColumns = NonNullable<NodeTypeDetails['types']>[number]['columns'];
+
+const columnWords = (list: NodeColumns, withTypes = false): string =>
+  list === null ? 'not known' : list.map((column) => (withTypes ? `${column.name} ${column.type}` : column.name)).join(', ') || 'none';
+
+/** With no type, a table of every node type a table takes, with the first sentence of what it does; with one, all of it, the columns it adds, and its parameters. */
+export function nodeTypesText(details: NodeTypeDetails): string {
+  if (!details.type) {
+    const rows = (details.types ?? []).map((type) => [type.name, columnWords(type.columns), type.description.split(/(?<=\.)\s/)[0]]);
+    return alignColumns([['TYPE', 'ADDS COLUMNS', 'WHAT IT DOES'], ...rows]).join('\n');
+  }
+  const { type } = details;
+  return [
+    type.name,
+    `  ${type.description}`,
+    ...(type.placement ? [`  ${type.placement}`] : []),
+    `  adds columns: ${columnWords(type.columns, true)}`,
+    '  parameters',
+    ...parameterLines(type.parameterSchema)
+  ].join('\n');
+}
+
+/** The line of help that sends a person writing --node to the node types. */
+const NODE_TYPES_NOTE = `The node types: ${CLI_NAME} table nodes, and ${CLI_NAME} table nodes <type> for one.`;
 
 /** A `--node`: a Data node as its type (DataDirectOwner), or as JSON with its parameters; the tool checks the type and the data. */
 const NodeFlag = z.union([
@@ -191,8 +238,15 @@ export function tableAddText(details: ProvisionBlueprintDetails): string {
 }
 
 /** The steps after table add, with the table under the name the backend stored. */
-export function tableAddNext(details: ProvisionBlueprintDetails, ctx: CommandContext): NextStep[] {
-  return [SCHEMA_SHOW(ctx), ...details.tables.map((table) => ctx.nextFor('access explain', { table_name: table.name }, 'See its rules in plain words'))];
+export async function tableAddNext(details: ProvisionBlueprintDetails, ctx: CommandContext): Promise<NextStep[]> {
+  return [
+    SCHEMA_SHOW(ctx),
+    ...details.tables.map((table) => ctx.nextFor('access explain', { table_name: table.name }, 'See its rules in plain words')),
+    ...(await afterAppSignIn(
+      ctx,
+      details.tables.map((table) => ctx.next(['records', 'add', table.name, '--records', { placeholder: 'json' }], 'Add rows to it as the user signed in to the app (app login)'))
+    ))
+  ];
 }
 
 export const gate = createConstructiveGatePolicy(constructiveGateDeps());
@@ -277,10 +331,20 @@ export const toolEntries: ToolCommandEntry[] = [
     examples: changeExamples(`table add tasks --field title:text:required --field done:boolean:default=false --node ${OWNER_NODE} --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, {
       plan: 'See the plan of a table whose rows only their owner reads and changes'
     }),
-    notes: [RULE_TYPES_NOTE],
+    notes: [RULE_TYPES_NOTE, NODE_TYPES_NOTE],
     text: tableAddText,
     warnings: ({ findings }) => findingWarnings(findings),
     next: (details, _params, ctx) => tableAddNext(details, ctx)
+  }),
+  toolCommand(describeNodeTypeTool, {
+    name: 'table nodes',
+    summary: 'List the node types a table takes, or show one',
+    positionals: ['type'],
+    text: nodeTypesText,
+    examples: [
+      { command: `${CLI_NAME} table nodes` },
+      { command: `${CLI_NAME} table nodes DataDirectOwner`, description: 'Before writing --node for table add' }
+    ]
   }),
   toolCommand(deleteTableTool, {
     name: 'table delete',
@@ -322,6 +386,8 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'Link two tables',
     description:
       'Links two tables that exist already: belongs_to adds a foreign-key column to the source table, and many_to_many creates a junction table. ' +
+      `The junction table gets the grants a new table gets and no rule, so no one reaches its rows until "${CLI_NAME} access add <junction table> --rule <rule>" gives it rules. ` +
+      'The source table must be a table of the app. The target can also be the users table: then each row links to a user, for example an assignee. ' +
       `To create two new tables that link, use one "${CLI_NAME} blueprint apply" in place of table add and relation add: the last example of "${CLI_NAME} blueprint apply --help" is a whole blueprint of two such tables.`,
     positionals: ['source_table', 'target_table'],
     examples: changeExamples('relation add tasks projects --field-name project_id', { plan: 'See the plan of tasks.project_id, which references projects' }),
@@ -391,7 +457,10 @@ export const toolEntries: ToolCommandEntry[] = [
       { command: `${CLI_NAME} records list tasks` },
       { command: `${CLI_NAME} records list tasks --where '{"done":false}' --fields id,title`, description: 'Only the rows whose done is false, and only their id and title columns' }
     ],
-    notes: [`For related rows, totals or another order, send GraphQL to the app: ${CLI_NAME} api query --plane app '<document>'.`],
+    notes: [
+      `--fields is a global flag, so the flags above do not list it: --fields id,title keeps only the id and title columns of each row (${CLI_NAME} --help).`,
+      `For related rows, totals or another order, send GraphQL to the app: ${CLI_NAME} api query --plane app '<document>'.`
+    ],
     data: (details) => details.rows,
     text: (details) => (details.rows.length ? undefined : details.message),
     warnings: (details) =>
@@ -405,15 +474,18 @@ export const toolEntries: ToolCommandEntry[] = [
   toolCommand(provisionBlueprintTool, {
     name: 'blueprint apply',
     summary: 'Create tables from a blueprint',
+    input: BLUEPRINT_INPUT,
+    mapInput: (input) => input,
     description:
       'Creates new tables, with their fields, access rules, and the relations, indexes and constraints between them, in one plan. ' +
       'Put tables that link to each other in one blueprint, so their relations are made with them. The last example is a whole blueprint of two such tables. ' +
-      'A file for --input holds the whole input as one JSON object: {"name", "description", "definition"}.',
+      'A file for --input holds the whole input as one JSON object: {"name", "description", "definition"}. ' +
+      `"${CLI_NAME} help blueprint-shape" gives every key of a blueprint in words, after a valid example; --schema gives them as a JSON Schema.`,
     examples: [
       ...changeExamples('blueprint apply --input @blueprint.json', { plan: 'See the tables the blueprint makes; nothing changes' }),
       {
         command: `${CLI_NAME} blueprint apply --name ${LINKED_TABLES.name} --description '${LINKED_TABLES.description}' --definition '${JSON.stringify(LINKED_TABLES.definition)}' --dry-run`,
-        description: 'See the plan of two new tables whose rows only their owner reads and changes; each album needs an artist, and deleting an artist deletes the albums; nothing changes'
+        description: 'See the plan of two new tables whose rows only their owner reads and changes; each album needs an artist, deleting an artist deletes the albums, and a rating is 1 to 5; nothing changes'
       }
     ],
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
@@ -426,7 +498,10 @@ export const toolEntries: ToolCommandEntry[] = [
   }),
   toolCommand(createEntityTypeTool, {
     name: 'entity-type create',
-    summary: 'Create an entity type (org, team, project)',
+    summary: 'Create a kind of group inside the app, such as its teams',
+    description:
+      `${createEntityTypeTool.description} An entity type is a kind of group inside the app, for its own users; ` +
+      `the organization of your Constructive account is something else: "${CLI_NAME} org" gives the steps that reach it.`,
     positionals: ['name'],
     examples: changeExamples('entity-type create team --has-invites'),
     next: (_details, _params, ctx) => [ENTITY_TYPE_LIST(ctx)]

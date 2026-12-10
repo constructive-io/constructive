@@ -274,7 +274,7 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
       errors: [
         {
           message: response.ok ? `HTTP ${httpStatus}${text} (the body was not JSON)` : `HTTP ${httpStatus}${text}`,
-          extensions: { httpStatus, ...waited },
+          extensions: { httpStatus, ...waited, ...(response.ok && isChange(request) ? { mayHaveApplied: true } : {}) },
         },
       ],
     };
@@ -346,9 +346,11 @@ const PUBLIC_CODE = /^[A-Z]+(?:_[A-Z0-9]+)*$/;
 
 // GraphQL refuses a query it cannot run before it reads any data, with a location in the query and no field path. Its
 // words describe the caller's own query, so they are shown.
+// The server gives a request error BAD_USER_INPUT when GraphQL gave it no code, and takes the request's values out of it.
 const queryLocation = (error: GraphQLError): { line: number; column: number } | undefined => {
   const [first] = (error as { locations?: Array<{ line: number; column: number }> }).locations ?? [];
-  return first && !(error as { path?: unknown }).path && !error.extensions?.errorId && !codeOf(error) ? first : undefined;
+  const code = codeOf(error);
+  return first && !(error as { path?: unknown }).path && !error.extensions?.errorId && (!code || code === 'BAD_USER_INPUT') ? first : undefined;
 };
 
 /**

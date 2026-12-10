@@ -250,6 +250,7 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
   case 'ACCESS_SUSPENDED':
     return { code: 'database-unavailable' };
   case 'FORBIDDEN':
+  case 'PERMISSION_DENIED':
     return { code: 'permission-denied', ...(meaning.rows ? { hint: ROWS_REFUSED_HINT } : {}) };
   case 'READ_ONLY_TRANSACTION':
     return READ_ONLY;
@@ -439,6 +440,22 @@ export function failureFromError(err: unknown, action: string, meaning: FailureM
   const errors = (err as { errors?: unknown } | null)?.errors;
   if (Array.isArray(errors) && errors.length > 0) return failureFromErrors(errors as GraphQLError[], action, meaning);
   const detail = thrownText(err);
+  if (err instanceof BlueprintBuildError && err.failed) {
+    const { stored } = err.failed;
+    const code = typeof stored?.code === 'string' ? stored.code : undefined;
+    const storedContext = typeof stored?.context === 'object' && stored.context !== null && !Array.isArray(stored.context) ? stored.context : {};
+    return {
+      code: 'failed',
+      message: `${action}: ${detail}`,
+      hint: !stored
+        ? 'The backend undid the whole build, so it made nothing. Give the construction id to the backend operator: it names the logged build.'
+        : code?.endsWith('_MODULE_NOT_PROVISIONED')
+          ? 'The backend undid the whole build, so it made nothing. The database lacks a module that the input needs: provision the module, then send the input again.'
+          : 'The backend undid the whole build, so it made nothing: fix the part of the input that the message names, then send it again.',
+      ...(code ? { context: { code, ...storedContext } } : {}),
+      calls: [DESCRIBE_SCHEMA],
+    };
+  }
   if (err instanceof BlueprintBuildError) {
     return {
       code: 'failed',

@@ -1,11 +1,11 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
+import { PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import {
-  activeBackend,
+  authStep,
   backendError,
   bindTools,
   boundDatabaseId,
@@ -19,13 +19,18 @@ import {
   databaseState,
   databaseText,
   dayOf,
+  emailCodesStep,
   openSession,
   PASSWORD_STDIN,
   planAccount,
   readCode,
   readPassword,
-  type Session
+  sendCode,
+  type Session,
+  verifyCode,
+  verifyPassword
 } from '../session';
+import { sdk, sendTyped } from '../typed';
 
 export interface DatabaseRow {
   id: string;
@@ -38,21 +43,9 @@ export interface DatabaseRow {
   createdAt: string | null;
 }
 
-type DatabaseNode = { id: string; name: string | null; ownerId: string | null; createdAt: string | null };
-
-const LIST_DATABASES = `
-  query ListDatabases {
-    databases(first: 100, orderBy: [CREATED_AT_DESC]) {
-      nodes { id name ownerId createdAt }
-    }
-  }`;
 
 async function listDatabases(plane: ControlPlane, session: Session, cwd: string): Promise<DatabaseRow[]> {
-  const response = await postGraphQL<{ databases: { nodes: DatabaseNode[] } | null }>({
-    endpoint: plane.endpoint,
-    headers: { Authorization: `Bearer ${plane.bearer}` },
-    query: LIST_DATABASES
-  });
+  const response = await sendTyped(plane, sdk.api.database.findMany({ first: 100, orderBy: ['CREATED_AT_DESC'], select: { id: true, name: true, ownerId: true, createdAt: true } }));
   if (response.errors.length > 0) throw backendError(response, 'Listing the databases', session);
   const bound = await boundDatabaseId(cwd, session);
   return (response.data?.databases?.nodes ?? []).map((node) => ({
@@ -204,28 +197,6 @@ async function targetDatabase(database: string | undefined, plane: ControlPlane,
   });
 }
 
-/**
- * One step-up request to the auth plane with the person's credential: the backend's public code when it refused, or the
- * `result` of its one root field.
- */
-async function stepUp(session: Session, query: string, variables?: Record<string, unknown>): Promise<{ code: string } | { result: unknown }> {
-  const backend = activeBackend(session)!;
-  const response = await postGraphQL<Record<string, { result?: unknown } | null>>({
-    endpoint: backend.authEndpoint,
-    headers: { Authorization: `Bearer ${controlPlane(session).bearer}` },
-    query,
-    ...(variables ? { variables } : {})
-  });
-  const code = response.errors[0]?.extensions?.code;
-  if (typeof code === 'string') return { code };
-  if (response.errors.length > 0) throw backendError(response, 'Checking that it is you', session);
-  return { result: Object.values(response.data ?? {})[0]?.result };
-}
-
-const VERIFY_PASSWORD = 'mutation StepUpPassword($input: VerifyPasswordInput!) { verifyPassword(input: $input) { result } }';
-const SEND_CODE = 'mutation StepUpSend { sendStepUpCode(input: { method: "email" }) { result } }';
-const VERIFY_CODE = 'mutation StepUpCode($input: VerifyStepUpCodeInput!) { verifyStepUpCode(input: $input) { result } }';
-const DELETE_DATABASE = 'mutation DeleteDatabase($input: DeleteDatabaseInput!) { deleteDatabase(input: $input) { clientMutationId } }';
 
 const DbDeleteInput = z.object({
   database: z.string().optional().describe('The name or ID of the database to delete (default: the one this directory is bound to)'),
@@ -240,7 +211,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
   summary: 'Delete a database and everything in it',
   description:
     'Deletes the database the name or ID gives (default: the one this directory is bound to), with its tables, rows and files. This is a platform operation only: the shared project store is not changed, so a project that used the database keeps its cached endpoints, and resolution names the phantom. ' +
-    `${STEP_UP_WORDS} The password comes from a prompt or --password-stdin; the code from a prompt, or from a second run with --code-stdin. The account must have email codes on.`,
+    `${STEP_UP_WORDS} The password comes from a prompt or --password-stdin; the code from a prompt, or from a second run with --code-stdin. The account must have email codes on (mfa add email).`,
   effect: 'destructive',
   input: DbDeleteInput,
   positionals: ['database'],
@@ -277,20 +248,23 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
       throw new CliError<CliCode>({ code: 'invalid-credentials', message: `The backend did not accept the ${step}, so nothing was deleted.`, hint: 'Check it, then run db delete again.', exitCode: ExitCode.signInRequired });
     };
     if (input.code_stdin) {
-      check(await stepUp(session, VERIFY_CODE, { input: { code: await code(true) } }), 'code');
+      check(await authStep(session, verifyCode(await code(true))), 'code');
     } else {
       const password = await readPassword(ctx, { stdin: input.password_stdin, command: 'db delete', prompt: 'Password', cause: `the deletion of ${label}` });
-      check(await stepUp(session, VERIFY_PASSWORD, { input: { password } }), 'password');
+      check(await authStep(session, verifyPassword(password)), 'password');
     }
-    const remove = () => postGraphQL<unknown>({ endpoint: controlPlane(session).endpoint, headers: { Authorization: `Bearer ${controlPlane(session).bearer}` }, query: DELETE_DATABASE, variables: { input: { id: target.id } } });
+    const remove = () => sendTyped(controlPlane(session), sdk.api.database.delete({ where: { id: target.id }, select: { id: true } }));
     let response = await remove();
     if (response.errors[0]?.extensions?.code === 'STEP_UP_REQUIRED_MFA' && !input.code_stdin) {
-      const sent = await stepUp(session, SEND_CODE);
+      const sent = await authStep(session, sendCode());
       if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
         throw new CliError<CliCode>({
           code: 'step-up-required',
           message: `Deleting ${label} needs a code the backend emails you, and this account has no email codes on, so nothing was deleted.`,
-          hint: 'Turn on email codes in the security settings of your account in the Constructive dashboard, then run db delete again.'
+          hint: `Ask the person to turn email codes on in their own terminal, with \`${CLI_NAME} mfa add email\`, then run db delete again.`,
+          exitCode: ExitCode.signInRequired,
+          userActionRequired: true,
+          next: [emailCodesStep(ctx), ctx.followUp([], { why: 'Then delete the database again' })]
         });
       }
       if ('code' in sent) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused to email a code (${sent.code}), so nothing was deleted.` });
@@ -298,12 +272,12 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
         throw new CliError<CliCode>({
           code: 'step-up-required',
           message: `Deleting ${label} needs the code the backend just emailed you, so nothing was deleted yet.`,
-          hint: 'Run the same command again with the code on stdin and --code-stdin, within 30 minutes.',
+          hint: 'Run the same command again with the code on stdin and --code-stdin, within 10 minutes.',
           exitCode: ExitCode.approvalRequired,
           next: [ctx.followUp(['--code-stdin'], { why: 'Give the code from your email', drop: ['password-stdin'] })]
         });
       }
-      check(await stepUp(session, VERIFY_CODE, { input: { code: await code(false) } }), 'code');
+      check(await authStep(session, verifyCode(await code(false))), 'code');
       response = await remove();
     }
     if (response.errors.length > 0) throw backendError(response, `Deleting ${label}`, session);

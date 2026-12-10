@@ -1,7 +1,7 @@
 import { type HarnessTool, identifierParam, strictObject, type ToolFailure } from '@agentic-kit/harness';
 import { z } from 'zod';
 
-import type { TableAccessInput } from '../access';
+import { ruleRoleGrants, type TableAccessInput } from '../access';
 import { AccessPolicyZod } from '../blueprint/blueprint-schema';
 import type { ProjectContext } from '../context';
 import { failedResult, type FailureMeaning, failureText, type Result } from '../failure';
@@ -9,7 +9,7 @@ import { projectReady } from '../ready';
 import { accessInputOf, addedFindings, changeMeaning, type ColumnChange, columnPlan, planTableAccess, readOwnTable, type TableFinding, type TableRecord } from '../table-access';
 import { applyProvision, existingTableChange, neededNodes, type PlannedAccess, plannedPolicies, type Provision, readBack, readOnlyNotes, storedRules } from './access';
 
-// The grants a rule list sends beside its rules: every privilege on every column, to the signed-in.
+// The grants a rule list sends beside its rules, and beside the grants its roles need: every privilege on every column, to the signed-in.
 const LIST_GRANTS: NonNullable<TableAccessInput['grants']> = [{ roles: ['authenticated'], privileges: [['select', '*'], ['insert', '*'], ['update', '*'], ['delete', '*']] }];
 
 const AddPoliciesZod = strictObject('the input', {
@@ -49,12 +49,13 @@ export async function addPoliciesReady(params: AddPoliciesParams, cwd: string): 
   if (read.kind === 'failed') return read;
   const table = read.value;
   const now = accessInputOf(table);
-  const prepared = await storedRules(context, params.policies, { table, grants: LIST_GRANTS });
+  const grants = [...LIST_GRANTS, ...ruleRoleGrants(params.policies, LIST_GRANTS)];
+  const prepared = await storedRules(context, params.policies, { table, grants });
   if (prepared.kind === 'failed') return prepared;
   const { policies, scopes, related } = prepared.value;
   const nodes = neededNodes(policies, table);
   if (nodes.kind === 'failed') return nodes;
-  const provision: Provision = { nodes: nodes.value, policies, grants: LIST_GRANTS };
+  const provision: Provision = { nodes: nodes.value, policies, grants };
   const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data ?? {} }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
   if (columns.kind === 'failed') return columns;
@@ -64,11 +65,11 @@ export async function addPoliciesReady(params: AddPoliciesParams, cwd: string): 
       context,
       table,
       provision,
-      notes: [...readOnlyNotes(policies, LIST_GRANTS), ...columns.value.notes],
+      notes: [...readOnlyNotes(policies, grants), ...columns.value.notes],
       after: {
         ...now,
-        policies: plannedPolicies(now.policies, policies, LIST_GRANTS, scopes),
-        grants: [...(now.grants ?? []), ...LIST_GRANTS],
+        policies: plannedPolicies(now.policies, policies, grants, scopes),
+        grants: [...(now.grants ?? []), ...grants],
         rls_enabled: true,
         fields: [...(now.fields ?? []), ...columns.value.fields],
         ...(related ? { related } : {}),

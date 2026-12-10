@@ -69,6 +69,12 @@ export const DERIVED_KEYS: Record<string, string[]> = {
   AuthzValueMatch: ['protected_table_name']
 };
 
+/**
+ * The column names AuthzOrgHierarchy does not support for the columns of its own table: the backend reads those columns
+ * unqualified inside a query of its chart, whose columns have these names, so they would read the chart's own.
+ */
+export const CHART_COLUMN_NAMES = ['entity_id', 'ancestor_id', 'descendant_id', 'depth'];
+
 // A table or column a rule names by id: the backend writes its schema and name beside the id when it stores the rule.
 const NAMED_BY_ID: Array<[string, string[]]> = [
   ['obj_table_id', ['obj_schema', 'obj_table']],
@@ -219,6 +225,8 @@ export interface Leaf {
   type: string;
   /** Normal form. */
   data: Record<string, unknown>;
+  /** A value rule whose own conditions let in only the rows of the table it reads whose column is the signed-in person's id. */
+  caller?: true;
 }
 
 /** A policy's expression: one node, or a composite's and/or/not tree. `raw` is a part no Authz node describes. */
@@ -228,7 +236,36 @@ const RAW: Expr = { kind: 'raw' };
 
 export function exprOf(type: string, data: Record<string, unknown>): Expr {
   if (type === COMPOSITE) return treeOf(data);
-  return { kind: 'leaf', type, data: normalData(type, data ?? {}) };
+  const leaf: Leaf = { kind: 'leaf', type, data: normalData(type, data ?? {}) };
+  return VALUE_RULES.has(type) && CONDITIONS.some((key) => namesCaller(data?.[key])) ? { ...leaf, caller: true } : leaf;
+}
+
+const sval = (node: unknown): unknown => (isObject(node) && isObject(node.String) ? node.String.sval : undefined);
+const svals = (nodes: unknown): string => JSON.stringify(Array.isArray(nodes) ? nodes.map(sval) : []);
+// Conditions, as sent or as stored compiled, that hold only for a row whose column is the signed-in person's id: the
+// test {"field": <column>, "op": "=", "value": {"schema": "jwt_public", "function": "current_user_id"}} on its own or
+// under AND. Under OR or NOT, or with another operator, value, path or column, other people may pass.
+function namesCaller(conditions: unknown): boolean {
+  if (Array.isArray(conditions)) return conditions.some(namesCaller);
+  if (!isObject(conditions)) return false;
+  const combinators = COMBINATORS.filter((key) => key in conditions);
+  if (combinators.length) return combinators.length === 1 && combinators[0] === 'AND' && namesCaller(conditions.AND);
+  if (isObject(conditions.BoolExpr)) return conditions.BoolExpr.boolop === 'AND_EXPR' && namesCaller(conditions.BoolExpr.args);
+  const compared = conditions.A_Expr;
+  if (isObject(compared)) {
+    const call = isObject(compared.rexpr) && isObject(compared.rexpr.FuncCall) ? compared.rexpr.FuncCall : undefined;
+    return compared.kind === 'AEXPR_OP' && svals(compared.name) === '["="]' && isObject(compared.lexpr) && isObject(compared.lexpr.ColumnRef) && call?.args === undefined && svals(call?.funcname) === '["jwt_public","current_user_id"]';
+  }
+  const { value } = conditions;
+  return (
+    conditions.op === '=' &&
+    conditions.path === undefined &&
+    conditions.ref === undefined &&
+    isObject(value) &&
+    Object.keys(value).length === 2 &&
+    value.schema === 'jwt_public' &&
+    value.function === 'current_user_id'
+  );
 }
 
 // The composite's tree: one key per level. A stored rule may hold a stored boolean expression, read by its operator.
@@ -366,6 +403,63 @@ export interface RuleProblem {
 
 export const quoted = (keys: string[]): string[] => keys.map((key) => `"${key}"`);
 export const join = (path: string, key: string | number): string => (path ? `${path}.${key}` : String(key));
+
+/** A table that a rule's data names by its name alone: where the name is, the name, and the key that takes its id. */
+export type TableNamedAlone = { path: string; name: string; idKey: string; schemaKey: string };
+
+const TABLE_KEYS = NAMED_BY_ID.filter(([id]) => id.endsWith('_table_id')).map(([id, [schema, table]]) => ({ id, schema, table }));
+
+/** Each table a rule's data names, at any depth: by its id, or by its schema and name. */
+export function tablesNamed(value: unknown): Array<{ id?: string; schema?: string; name?: string }> {
+  if (Array.isArray(value)) return value.flatMap(tablesNamed);
+  if (!isObject(value)) return [];
+  const own = TABLE_KEYS.flatMap((keys) => {
+    const [id, schema, name] = [value[keys.id], value[keys.schema], value[keys.table]];
+    if (typeof id !== 'string' && typeof name !== 'string') return [];
+    return [{ ...(typeof id === 'string' ? { id } : {}), ...(typeof schema === 'string' ? { schema } : {}), ...(typeof name === 'string' ? { name } : {}) }];
+  });
+  return [...own, ...Object.values(value).flatMap(tablesNamed)];
+}
+
+/**
+ * A rule's data with the keys `add` gives beside each table it names by its name alone, with no id, schema or module
+ * beside the name, at any depth, as the backend finds such a name in a blueprint.
+ */
+export function withTableKeys(value: unknown, add: (named: TableNamedAlone) => Record<string, unknown> | undefined, path = ''): unknown {
+  if (Array.isArray(value)) return value.map((item, index) => withTableKeys(item, add, join(path, index)));
+  if (!isObject(value)) return value;
+  const inner = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withTableKeys(item, add, join(path, key))]));
+  for (const keys of TABLE_KEYS) {
+    const name = value[keys.table];
+    const beside = [keys.id, keys.schema, keys.table.replace(/_table$/, '_module')];
+    if (typeof name === 'string' && beside.every((key) => value[key] === undefined)) {
+      Object.assign(inner, add({ path: join(path, keys.table), name, idKey: keys.id, schemaKey: keys.schema }));
+    }
+  }
+  return inner;
+}
+
+/** Each table a rule's data names by its name alone (see `withTableKeys`). */
+export function tablesNamedAlone(value: unknown): TableNamedAlone[] {
+  const found: TableNamedAlone[] = [];
+  withTableKeys(value, (named) => void found.push(named));
+  return found;
+}
+
+export type TableNamedWithSchema = { name: string; idKey: string; schemaKey: string; tableKey: string };
+
+/** Each table a rule's data names by its schema and its name, with no id, at any depth. */
+export function tablesNamedWithSchema(value: unknown): TableNamedWithSchema[] {
+  if (Array.isArray(value)) return value.flatMap(tablesNamedWithSchema);
+  if (!isObject(value)) return [];
+  const own = TABLE_KEYS.filter((keys) => typeof value[keys.table] === 'string' && typeof value[keys.schema] === 'string' && value[keys.id] === undefined).map((keys) => ({
+    name: value[keys.table] as string,
+    idKey: keys.id,
+    schemaKey: keys.schema,
+    tableKey: keys.table,
+  }));
+  return [...own, ...Object.values(value).flatMap(tablesNamedWithSchema)];
+}
 
 type Say = (problem: RuleProblem) => void;
 

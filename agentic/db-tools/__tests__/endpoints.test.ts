@@ -130,7 +130,7 @@ describe('get_endpoints', () => {
     expect(result.content[0]).toEqual({ type: 'text', text: 'No endpoint matches this query.' });
   });
 
-  it('fails not-bound when the directory has no binding', async () => {
+  it('fails not-bound when the directory has no binding, naming the folder it read, since a command acts on the folder it runs in', async () => {
     rmSync(path.join(cwd, '.constructive'), { recursive: true, force: true });
 
     const result = await getEndpointsTool.execute({}, { cwd });
@@ -138,8 +138,8 @@ describe('get_endpoints', () => {
     expect(result.details.success).toBe(false);
     expect(result.failure).toMatchObject({
       code: 'not-bound',
-      message: 'This directory is not bound to a database yet (no project id in .constructive/project.json).',
-      hint: 'Create or bind a database for this directory (the person approves it), then retry.',
+      message: `No database is linked to ${cwd}: it has no project id in .constructive/project.json.`,
+      hint: 'A command acts on the database linked to the folder it runs in, so run it in the folder of the project, or link this folder to a database (the person approves it), then retry.',
     });
   });
 
