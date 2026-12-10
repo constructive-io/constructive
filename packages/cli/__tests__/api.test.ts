@@ -540,6 +540,19 @@ describe('api errors', () => {
       expect(json.error).toMatchObject({ code: 'invalid-input', hint: expect.stringMatching(/^(orgLimits|createOrgLimit) is not on the (api|auth) plane: the modules plane has it\./) });
       expect(json.meta.next.map((next: { argv: string[] }) => next.argv.slice(1).filter((word) => word !== '--json'))).toEqual([step]);
     });
+
+    it('sends the whole document to another plane only when that plane has every root field of it, and else searches the field it lacks', async () => {
+      let modules = ['orgLimits'];
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: { queryType: { fields: (at === '/modules/graphql' ? modules : ['databases']).map((name) => ({ name })) } } } } };
+        return { body: { errors: [{ message: 'Cannot query field "orgLimits" on type "Query".', locations: [{ line: 1, column: 38 }] }] } };
+      };
+      const document = '{ __typename databases { totalCount } orgLimits { nodes { name } } }';
+
+      expect(steps((await run(['api', 'query', document])).json)).toEqual(['constructive api search orgLimits']);
+      modules = ['orgLimits', 'databases'];
+      expect(steps((await run(['api', 'query', document])).json)).toEqual([`constructive api query '${document}' --json --plane modules`]);
+    });
   });
 
   it.each([
