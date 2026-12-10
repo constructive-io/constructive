@@ -11,6 +11,7 @@ import { jsonArgv } from '../test-utils/argv';
 import { storeSignedIn } from '../test-utils/sessions';
 
 const OWNER = 'b0000000-0000-4000-8000-000000000001';
+const OTHER = 'b0000000-0000-4000-8000-000000000002';
 const EMAIL = 'dev@example.com';
 const APP_SECRET = 'jbswy3dpehpk3pxp';
 const APP_CODE = '246810';
@@ -41,6 +42,10 @@ let server: http.Server;
 let endpoint: string;
 let account: Account;
 let sent: Array<{ op: string; input: Record<string, unknown> | undefined; bearer: string | undefined }>;
+/** The operation whose answer the fake loses: it closes the connection once the request has arrived. */
+let lose: string | undefined;
+/** Runs when a request arrives, before the fake answers it. */
+let onRequest: ((op: string) => void) | undefined;
 
 const OPS = [
   'AccountSecurity', 'verifyPassword', 'enableEmailMfa', 'disableEmailMfa', 'enableTotp', 'confirmTotpSetup', 'disableTotp',
@@ -50,7 +55,7 @@ const OPS = [
 
 const stepUpError = (code: string) => ({ errors: [{ message: code, extensions: { code, class: 'public' } }] });
 
-function answer(op: string, input: Record<string, unknown> = {}): unknown {
+function answer(op: string, input: Record<string, unknown> = {}, variables: Record<string, unknown> = {}): unknown {
   const fresh = (data: unknown) => (account.fresh ? { data } : stepUpError('STEP_UP_REQUIRED_FRESH_AUTH'));
   switch (op) {
   case 'AccountSecurity':
@@ -118,8 +123,12 @@ function answer(op: string, input: Record<string, unknown> = {}): unknown {
     return { data: { resetPassword: { result: true } } };
   case 'revokeApiKey':
     return account.deleted ? stepUpError('UNAUTHENTICATED') : { data: { revokeApiKey: { result: true } } };
-  case 'databases':
-    return { data: { databases: { nodes: [{ id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: OWNER, createdAt: '2026-12-01T00:00:00Z' }] } } };
+  case 'databases': {
+    // The account sees a first page of 100 databases of others, and owns one more.
+    const owned = [{ id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: OWNER, createdAt: '2026-12-01T00:00:00Z' }];
+    const others = Array.from({ length: 100 }, (_, n) => ({ id: `e0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, name: `team-${n}`, ownerId: OTHER, createdAt: '2026-12-02T00:00:00Z' }));
+    return { data: { databases: { nodes: variables.owner === OWNER ? owned : others } } };
+  }
   default:
     return { data: {} };
   }
@@ -133,6 +142,8 @@ beforeEach(async () => {
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   account = { password: 'pw', emailCodes: false, app: false, backupCodes: 0, fresh: false, mfaFresh: false, deleted: false };
   sent = [];
+  lose = undefined;
+  onRequest = undefined;
   server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
@@ -141,8 +152,10 @@ beforeEach(async () => {
       const op = OPS.find((name) => new RegExp(`\\b${name}\\b`).test(query)) ?? 'other';
       const input = (variables?.input ?? variables?.i) as Record<string, unknown> | undefined;
       sent.push({ op, input, bearer: req.headers.authorization?.replace(/^Bearer /, '') });
+      onRequest?.(op);
+      if (op === lose) return void req.socket.destroy();
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(answer(op, input)));
+      res.end(JSON.stringify(answer(op, input, variables)));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -173,11 +186,12 @@ function sink() {
 /** A run with no terminal, as an agent or a script makes it: --json, and `input` on stdin. */
 async function run(argv: string[], input?: string) {
   const stdout = sink();
+  const stderr = sink();
   const stdin = new PassThrough();
   stdin.end(input ?? '');
-  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin, stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project });
+  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin, stdout: stdout.stream, stderr: stderr.stream, env: process.env, cwd: project });
   const out = stdout.text();
-  return { code, out, json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
+  return { code, out, err: stderr.text(), json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -350,6 +364,17 @@ describe('password reset', () => {
     expect(argvOf(json)[0]).toEqual(expect.arrayContaining(['login', '--email', EMAIL]));
   });
 
+  it('with --confirm, says the account the link belongs to is reset, not the account --email names, which it does not check', async () => {
+    await run(['password', 'reset', '--api-endpoint', endpoint, '--email', EMAIL]);
+    const { code, err } = await run(
+      ['password', 'reset', '--api-endpoint', endpoint, '--email', 'typo@example.com', '--confirm', '--password-stdin', '--format', 'text'],
+      `${resetLink(account.resetToken!)}\nnew-pw\n`
+    );
+    expect(code).toBe(0);
+    expect(err).toContain('The password of the account the reset link belongs to is reset.');
+    expect(err).not.toContain('The password of typo@example.com');
+  });
+
   it('says a used link is used, and gives the step that sends a new one', async () => {
     await run(['password', 'reset', '--api-endpoint', endpoint, '--email', EMAIL]);
     const link = resetLink(account.resetToken!);
@@ -386,5 +411,36 @@ describe('account delete', () => {
     expect(account.deleted).toBe(true);
     expect(sent.filter((request) => request.op === 'confirmDeleteAccount').at(-1)?.input).toEqual({ userId: OWNER, token: 'feedc0de' });
     expect((await run(['status'])).json.data.signedIn).toBe(false);
+  });
+
+  it('names the databases the account owns, also when it sees a full page of databases of others', async () => {
+    await signIn();
+    const plan = await run(['account', 'delete', '--dry-run']);
+    expect(plan.json.data.plan.message).toContain('the database of the account: shop (d0000000)');
+  });
+
+  it('deletes the account of the plan, and leaves a sign-in stored after the plan as it is', async () => {
+    await signIn();
+    account.deletionToken = 'feedc0de';
+    onRequest = (op) => {
+      if (op !== 'currentUser') return;
+      onRequest = undefined;
+      storeSignedIn(openStore(stash), 'dev', { userId: OTHER, email: 'other@example.com', accessToken: 'other', apiKey: 'other', keyId: 'kid2', apiKeyExpiresAt: '2099-01-01T00:00:00Z' });
+    };
+    const { code, json } = await run(['account', 'delete', '--yes', '--code-stdin'], 'feedc0de\n');
+    expect(code).toBe(0);
+    expect(json.data).toEqual({ deleted: { userId: OWNER, email: EMAIL }, signedOut: false });
+    expect(sent.filter((request) => request.bearer === 'other')).toEqual([]);
+    expect(openStore(stash).getCredentials('dev')?.userId).toBe(OTHER);
+  });
+
+  it('says a deletion whose answer was lost may have been made, never that nothing was deleted', async () => {
+    await signIn();
+    account.deletionToken = 'feedc0de';
+    lose = 'confirmDeleteAccount';
+    const { code, json } = await run(['account', 'delete', '--yes', '--code-stdin'], 'feedc0de\n');
+    expect(code).toBe(1);
+    expect(json.error.message).not.toMatch(/nothing was deleted/);
+    expect(json.error).toMatchObject({ message: expect.stringMatching(/may have been applied/), hint: 'Check whether the change was applied before you retry it.', retryable: false });
   });
 });

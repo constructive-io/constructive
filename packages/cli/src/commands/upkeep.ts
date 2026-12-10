@@ -1,4 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type Planned } from '@agentic-kit/command';
+import { postGraphQL } from '@agentic-kit/db-tools';
 import { type Endpoint, parseResetLink, requestPasswordReset, resetPassword, SignInError, signOut } from '@agentic-kit/session';
 import { z } from 'zod';
 
@@ -8,15 +9,16 @@ import {
   activeAccount,
   activeBackend,
   authStep,
+  backendError,
   changeExamples,
   CLI_NAME,
   controlPlane,
   databaseLabel,
   openPersonSession,
-  openSession,
   PASSWORD_STDIN,
   passwordWords,
   personOnly,
+  type PersonSessionHandle,
   planAccount,
   readCode,
   readPassword,
@@ -28,7 +30,6 @@ import {
   VERIFY_PASSWORD
 } from '../session';
 import { LoginInput, loginTarget } from './account';
-import { listDatabases } from './db';
 
 const ENABLE_EMAIL_CODES = 'mutation EnableEmailCodes { enableEmailMfa(input: {}) { result } }';
 const DISABLE_EMAIL_CODES = 'mutation DisableEmailCodes { disableEmailMfa(input: {}) { result } }';
@@ -39,10 +40,11 @@ const BACKUP_CODES = 'mutation BackupCodes { generateBackupCodes(input: {}) { re
 const CHANGE_PASSWORD = 'mutation ChangePassword($input: SetPasswordInput!) { setPassword(input: $input) { result } }';
 const SEND_DELETION_TOKEN = 'mutation SendDeletionToken { sendAccountDeletionEmail(input: {}) { result } }';
 const DELETE_ACCOUNT = 'mutation DeleteAccount($input: ConfirmDeleteAccountInput!) { confirmDeleteAccount(input: $input) { result } }';
+const OWNED_DATABASES = 'query OwnedDatabases($owner: UUID!) { databases(first: 100, where: { ownerId: { equalTo: $owner } }, orderBy: [CREATED_AT_DESC]) { nodes { id name } } }';
 
 /** The person signed in, or the signed-out error with the step that signs in. */
-async function personSignedIn(ctx: CommandContext): Promise<{ session: Session; account: ActiveAccount; who: string }> {
-  const session = await openSession(ctx);
+async function personSignedIn(ctx: CommandContext): Promise<{ session: PersonSessionHandle; account: ActiveAccount; who: string }> {
+  const session = openPersonSession(ctx);
   const account = activeAccount(session);
   if (!account) throw signedOutError(session);
   return { session, account, who: account.email ?? `user ${account.userId}` };
@@ -330,7 +332,7 @@ const passwordReset: ImmediateCommand<typeof PasswordResetInput, PasswordResetDa
         command: 'password reset --confirm',
         prompts: ['Link of the reset email', 'New password'],
         pipe: '"$LINK" "$NEW_PASSWORD"',
-        cause: `Resetting the password of ${email} at ${target.backend.apiEndpoint}.`
+        cause: `Resetting a password at ${target.backend.apiEndpoint}: the link decides the account.`
       });
       const link = parseResetLink(mailed);
       if (!link) {
@@ -353,7 +355,7 @@ const passwordReset: ImmediateCommand<typeof PasswordResetInput, PasswordResetDa
       }
       return {
         data: { email, authEndpoint, reset: 'reset' },
-        text: `The password of ${email} is reset. Every sign-in and key of the account ended: sign in again with the new password.`,
+        text: 'The password of the account the reset link belongs to is reset. Every sign-in and key of that account ended: sign in again with the new password.',
         next: [ctx.next(['login', ...endpoint, '--email', email, ...passwordWords(ctx.interactive)], 'Sign in with the new password')]
       };
     } catch (error) {
@@ -367,7 +369,9 @@ const AccountDeleteInput = z.object({
   code_stdin: z.boolean().optional().meta({ description: 'Read the token the backend emailed you from stdin, on the run after the one that sent it; on a terminal it is asked for', 'x-delivery': true })
 });
 
-const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userId: string; email?: string }; signedOut: boolean }, Planned & { userId: string; email?: string }> = {
+type AccountDeletion = Planned & { session: PersonSessionHandle; account: ActiveAccount; who: string };
+
+const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userId: string; email?: string }; signedOut: boolean }, AccountDeletion> = {
   name: 'account delete',
   summary: 'Delete the account signed in',
   description:
@@ -380,8 +384,15 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
     personOnly(ctx, 'account delete');
     const { session, account, who } = await personSignedIn(ctx);
     const plane = controlPlane(session);
-    const owned = (await listDatabases(plane, session, ctx.cwd)).filter((row) => row.yours);
-    const names = owned.map((row) => databaseLabel(row.name, row.id)).join(', ');
+    const response = await postGraphQL<{ databases: { nodes: Array<{ id: string; name: string | null }> } | null }>({
+      endpoint: plane.endpoint,
+      headers: { Authorization: `Bearer ${plane.bearer}` },
+      query: OWNED_DATABASES,
+      variables: { owner: account.userId }
+    });
+    if (response.errors.length > 0) throw backendError(response, 'Listing the databases of the account', session);
+    const owned = response.data?.databases?.nodes ?? [];
+    const names = owned.map((row) => databaseLabel(row.name ?? '', row.id)).join(', ');
     return {
       plan: {
         title: `Delete the account ${who}`,
@@ -393,12 +404,13 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
         ].join('\n'),
         target: { kind: 'account', apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
-      userId: account.userId,
-      ...(account.email ? { email: account.email } : {})
+      session,
+      account,
+      who
     };
   },
-  async apply(input, planned, ctx) {
-    const { session, who } = await personSignedIn(ctx);
+  // The session of the plan, never the one stored now: the token, the deletion and the sign-out are for the planned account.
+  async apply(input, { session, account, who }, ctx) {
     if (!input.code_stdin) {
       const sent = await authStep(session, SEND_DELETION_TOKEN);
       if ('code' in sent) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused to email the token (${sent.code}), so nothing was deleted.` });
@@ -418,7 +430,7 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
       if (!fresh) ctx.stderr.write(`${waiting}\n`);
     }
     const token = await readCode(ctx, { stdin: input.code_stdin, command: 'account delete', prompt: 'Token from the email', cause: `The token is in the email the backend sent to ${who}.` });
-    const answer = await authStep(session, DELETE_ACCOUNT, { input: { userId: planned.userId, token: token.trim() } });
+    const answer = await authStep(session, DELETE_ACCOUNT, { input: { userId: account.userId, token: token.trim() } });
     if ('code' in answer) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused the deletion (${answer.code}), so nothing was deleted.` });
     if (answer.result !== true) {
       throw new CliError<CliCode>({
@@ -428,10 +440,9 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
         exitCode: ExitCode.signInRequired
       });
     }
-    const person = openPersonSession(ctx);
-    const local = await signOut({ store: person.store, session: person.state });
+    const local = await signOut({ store: session.store, session: session.state });
     return {
-      data: { deleted: { userId: planned.userId, ...(planned.email ? { email: planned.email } : {}) }, signedOut: local.kind === 'cleared' },
+      data: { deleted: { userId: account.userId, ...(account.email ? { email: account.email } : {}) }, signedOut: local.kind === 'cleared' },
       text: `Deleted the account ${who}. Every sign-in and key of it ended${local.kind === 'cleared' ? ', and this computer is signed out of it' : ''}.`
     };
   }

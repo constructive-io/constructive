@@ -116,6 +116,7 @@ const PLANE_OF: Record<string, ServedPlane | CheckedAppPlane> = {
   ChangePassword: 'auth',
   SendDeletionToken: 'auth',
   DeleteAccount: 'auth',
+  OwnedDatabases: 'api',
   MakeOrganization: 'auth',
   OrganizationsOfAccount: 'auth',
   InviteOrgMember: 'admin',

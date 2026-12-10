@@ -51,7 +51,7 @@ const LIST_DATABASES = `
     }
   }`;
 
-export async function listDatabases(plane: ControlPlane, session: Session, cwd: string): Promise<DatabaseRow[]> {
+async function listDatabases(plane: ControlPlane, session: Session, cwd: string): Promise<DatabaseRow[]> {
   const response = await postGraphQL<{ databases: { nodes: DatabaseNode[] } | null }>({
     endpoint: plane.endpoint,
     headers: { Authorization: `Bearer ${plane.bearer}` },
