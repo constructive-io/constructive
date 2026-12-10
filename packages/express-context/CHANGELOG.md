@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.38.8](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.7...@constructive-io/express-context@0.38.8) (2026-12-09)
+
+**Note:** Version bump only for package @constructive-io/express-context
+
 ## [0.38.7](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.6...@constructive-io/express-context@0.38.7) (2026-12-09)
 
 **Note:** Version bump only for package @constructive-io/express-context

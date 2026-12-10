@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.30.0](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.29.0...@constructive-io/errors@0.30.0) (2026-12-09)
+
+### Features
+
+- **errors:** register MFA_SAME_CHANNEL ([#2155](https://github.com/constructive-io/constructive/issues/2155)) ([d4ee37a](https://github.com/constructive-io/constructive/commit/d4ee37acc3f6c5613c2c5a5e3699a5d739456e9f)), closes [constructive-planning#2663](https://github.com/constructive-planning/issues/2663)
+
 # [0.29.0](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.28.0...@constructive-io/errors@0.29.0) (2026-12-09)
 
 ### Features
