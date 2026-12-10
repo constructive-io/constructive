@@ -1,4 +1,4 @@
-import { allCodes, classify, ConstructiveError, errors, format, parse, registerCatalog, toError } from '../src';
+import { allCodes, classify, ConstructiveError, errors, format, getDefinition, parse, registerCatalog, toError } from '../src';
 import {
   GENERATED_CODE_COUNT,
   GENERATED_CODE_META,
@@ -235,24 +235,25 @@ describe('generated registry (full constructive-db audit)', () => {
     expect(err.isPublic).toBe(true);
   });
 
-  it('carries every step-up factor a guard can demand', () => {
-    // require_step_up() raises one code per factor so the client knows which
-    // re-verification to prompt for; a humanized code would prompt for the
-    // wrong one, so each needs its own copy.
-    const factors = [
-      'STEP_UP_REQUIRED_PASSWORD',
-      'STEP_UP_REQUIRED_MFA',
-      'STEP_UP_REQUIRED_PASSWORD_OR_MFA',
-      'STEP_UP_REQUIRED_FRESH_AUTH'
+  it('carries the step-up a guard can demand in one code, with the factor in its context', () => {
+    // require_step_up() raises one code, and the context names the
+    // re-verification to prompt for. A person still reads the copy, so it is an
+    // instruction and not the humanized code.
+    expect(classify('STEP_UP_REQUIRED')).toBe('public');
+    expect(getDefinition('STEP_UP_REQUIRED')?.http).toBe(403);
+    expect(format('STEP_UP_REQUIRED')).not.toMatch(/^Step up required/);
+
+    const refusals = [
+      { attribute: 'password', methods: ['password'] },
+      { attribute: 'mfa', methods: ['totp'] },
+      { attribute: 'password_or_mfa', methods: ['password', 'totp'] },
+      { attribute: 'fresh_auth', methods: ['email_code'] }
     ];
-    for (const code of factors) {
-      expect(classify(code)).toBe('public');
-      expect(generatedRegistry[code].http).toBe(403);
-      expect(format(code)).not.toMatch(/^Step up required/);
+    for (const context of refusals) {
+      const refusal = parse({ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', context } });
+      expect(refusal).toMatchObject({ code: 'STEP_UP_REQUIRED', class: 'public', known: true });
+      expect(refusal.context).toEqual(context);
     }
-    expect(new Set(factors.map((code) => format(code))).size).toBe(
-      factors.length
-    );
     // An unrecognized posture fails closed rather than passing the mutation.
     expect(classify('STEP_UP_INVALID_TYPE')).toBe('public');
   });

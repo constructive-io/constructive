@@ -7159,38 +7159,6 @@
     "n_generated": 3,
     "class": "public"
   },
-  "STEP_UP_REQUIRED_FRESH_AUTH": {
-    "count": 4,
-    "dynamic": false,
-    "sample": "STEP_UP_REQUIRED_FRESH_AUTH",
-    "n_source": 1,
-    "n_generated": 3,
-    "class": "public"
-  },
-  "STEP_UP_REQUIRED_MFA": {
-    "count": 4,
-    "dynamic": false,
-    "sample": "STEP_UP_REQUIRED_MFA",
-    "n_source": 1,
-    "n_generated": 3,
-    "class": "public"
-  },
-  "STEP_UP_REQUIRED_PASSWORD": {
-    "count": 4,
-    "dynamic": false,
-    "sample": "STEP_UP_REQUIRED_PASSWORD",
-    "n_source": 1,
-    "n_generated": 3,
-    "class": "public"
-  },
-  "STEP_UP_REQUIRED_PASSWORD_OR_MFA": {
-    "count": 4,
-    "dynamic": false,
-    "sample": "STEP_UP_REQUIRED_PASSWORD_OR_MFA",
-    "n_source": 1,
-    "n_generated": 3,
-    "class": "public"
-  },
   "STEP_UP_SESSION_INVALID": {
     "count": 18,
     "dynamic": false,

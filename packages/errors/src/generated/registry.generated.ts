@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
  *
- * Source of truth: the constructive-db error audit (1019 distinct codes
+ * Source of truth: the constructive-db error audit (1015 distinct codes
  * raised via EXCEPTION/THROW across deploy sources + generated output).
  * Regenerate with `python3 scripts/generate-registry.py` (see README.md).
  *
@@ -10,7 +10,7 @@
  * codes carry their raw message (with %-args rendered as {{argN}}). Curated
  * entries in `registry.ts` override anything here (typed context + refined copy).
  *
- * Counts: 1019 total, 700 public, 319 internal.
+ * Counts: 1015 total, 696 public, 319 internal.
  */
 import { defineError, type DefinedError } from '../define';
 import type { ErrorContext } from '../types';
@@ -937,10 +937,6 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'STATIC_SITES_LIMIT': defineError({ code: 'STATIC_SITES_LIMIT', class: 'public', http: 429, message: 'Static sites limit.' }),
   'STEP_UP_INVALID_TYPE': defineError({ code: 'STEP_UP_INVALID_TYPE', class: 'public', http: 403, message: 'This action requires verification that is not configured correctly. Please contact support.' }),
   'STEP_UP_METHOD_REQUIRED': defineError({ code: 'STEP_UP_METHOD_REQUIRED', class: 'public', http: 403, message: 'Step up method required.' }),
-  'STEP_UP_REQUIRED_FRESH_AUTH': defineError({ code: 'STEP_UP_REQUIRED_FRESH_AUTH', class: 'public', http: 403, message: 'Please verify your identity to continue.' }),
-  'STEP_UP_REQUIRED_MFA': defineError({ code: 'STEP_UP_REQUIRED_MFA', class: 'public', http: 403, message: 'Please enter a code from your authenticator app to continue.' }),
-  'STEP_UP_REQUIRED_PASSWORD': defineError({ code: 'STEP_UP_REQUIRED_PASSWORD', class: 'public', http: 403, message: 'Please re-enter your password to continue.' }),
-  'STEP_UP_REQUIRED_PASSWORD_OR_MFA': defineError({ code: 'STEP_UP_REQUIRED_PASSWORD_OR_MFA', class: 'public', http: 403, message: 'Please re-enter your password or enter a code from your authenticator app to continue.' }),
   'STEP_UP_SESSION_INVALID': defineError({ code: 'STEP_UP_SESSION_INVALID', class: 'public', http: 403, message: 'Step up session invalid.' }),
   'STORAGE_API_NOT_PROVISIONED': defineError({ code: 'STORAGE_API_NOT_PROVISIONED', class: 'public', http: 400, message: 'Storage api not provisioned.' }),
   'STORAGE_BUCKET_KEY_BLANK': defineError({ code: 'STORAGE_BUCKET_KEY_BLANK', class: 'internal', http: 500, message: 'Storage bucket key blank.' }),
@@ -1960,10 +1956,6 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'STATIC_SITES_LIMIT': { class: 'public', dynamic: false, generatedOnly: false },
   'STEP_UP_INVALID_TYPE': { class: 'public', dynamic: false, generatedOnly: false },
   'STEP_UP_METHOD_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
-  'STEP_UP_REQUIRED_FRESH_AUTH': { class: 'public', dynamic: false, generatedOnly: false },
-  'STEP_UP_REQUIRED_MFA': { class: 'public', dynamic: false, generatedOnly: false },
-  'STEP_UP_REQUIRED_PASSWORD': { class: 'public', dynamic: false, generatedOnly: false },
-  'STEP_UP_REQUIRED_PASSWORD_OR_MFA': { class: 'public', dynamic: false, generatedOnly: false },
   'STEP_UP_SESSION_INVALID': { class: 'public', dynamic: false, generatedOnly: false },
   'STORAGE_API_NOT_PROVISIONED': { class: 'public', dynamic: false, generatedOnly: false },
   'STORAGE_BUCKET_KEY_BLANK': { class: 'internal', dynamic: false, generatedOnly: false },
@@ -2069,4 +2061,4 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
 };
 
 /** Total number of codes collected from constructive-db. */
-export const GENERATED_CODE_COUNT = 1019;
+export const GENERATED_CODE_COUNT = 1015;
