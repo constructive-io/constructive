@@ -464,6 +464,15 @@ describe('the members of the app of this directory', () => {
     expect(fs.readdirSync(path.join(project, 'secrets'))).toEqual([]);
   });
 
+  it('refuses a password file in a directory the run cannot write to before it makes the user', async () => {
+    await signedInToApp();
+    fs.mkdirSync(path.join(outside, 'locked'), { mode: 0o500 });
+    const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'locked', 'tester.pw'), '--yes']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('cannot write to'), details: { flag: '--save-password' } });
+    expect(seen.filter((call) => call.host === 'admin-shop.localhost')).toEqual([]);
+  });
+
   it('takes the invite on the auth plane of the app it planned for, when the directory is bound to another database after the plan', async () => {
     await signedInToApp();
     onProvision = () => writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000009', name: 'other' } }, 'dev');

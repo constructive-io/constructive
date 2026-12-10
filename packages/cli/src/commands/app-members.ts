@@ -1,7 +1,7 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, failureError, isCliError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import type { PlanAccount, ToolFailure } from '@agentic-kit/harness';
 import { randomBytes } from 'crypto';
-import { existsSync, realpathSync } from 'fs';
+import { accessSync, constants, existsSync, realpathSync } from 'fs';
 import { rm, writeFile } from 'fs/promises';
 import type { GraphQLError } from 'graphql';
 import { homedir } from 'os';
@@ -173,6 +173,20 @@ const notFinished = (email: string, why: string): CliError =>
     exitCode: ExitCode.failure
   });
 
+/** Why `file` cannot take a new password, or undefined: it must be new, in a directory this run writes to, outside the project. */
+function passwordFileProblem(file: string, project: string): string | undefined {
+  const directory = path.dirname(file);
+  if (existsSync(file)) return 'which exists. The command writes a new file only, so it never replaces a password you keep';
+  if (!existsSync(directory)) return 'in a directory that does not exist';
+  try {
+    accessSync(directory, constants.W_OK);
+  } catch {
+    return 'in a directory this run cannot write to';
+  }
+  if (within(realpathSync(project), path.join(realpathSync(directory), path.basename(file)))) return `inside the project ${project}, and nothing secret is written to the project`;
+  return undefined;
+}
+
 /** Whether the app refused the claim of the invite, so it set no password: an answer that may have been lost says it may have applied the claim. */
 const claimRefused = (error: unknown): boolean =>
   isCliError(error) && !((error.details as { errors?: Array<Pick<GraphQLError, 'extensions'>> } | undefined)?.errors ?? []).some((one) => one.extensions?.mayHaveApplied === true);
@@ -219,20 +233,12 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
       });
     }
     const file = input.save_password === undefined ? undefined : path.resolve(ctx.cwd, input.save_password);
-    const unusable = !file
-      ? undefined
-      : existsSync(file)
-        ? 'which exists. The command writes a new file only, so it never replaces a password you keep'
-        : !existsSync(path.dirname(file))
-          ? 'in a directory that does not exist'
-          : within(realpathSync(ctx.cwd), path.join(realpathSync(path.dirname(file)), path.basename(file)))
-            ? `inside the project ${ctx.cwd}, and nothing secret is written to the project`
-            : undefined;
+    const unusable = file && passwordFileProblem(file, ctx.cwd);
     if (unusable) {
       throw new CliError<CliCode>({
         code: 'invalid-input',
         message: `--save-password names ${file}, ${unusable}.`,
-        hint: `Name a new file outside the project, in a directory that exists, such as ${testUserFile()}.`,
+        hint: `Name a new file outside the project, in a directory that exists and that you can write to, such as ${testUserFile()}.`,
         exitCode: ExitCode.usage,
         details: { flag: '--save-password' }
       });
