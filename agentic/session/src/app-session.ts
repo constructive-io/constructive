@@ -38,16 +38,19 @@ export type AppEndpointPlane = 'api' | 'auth' | 'admin' | 'usage' | 'storage';
 /**
  * The `plane` endpoint of the database `databaseName` on `backend`: the backend's own host with its first label made
  * `<plane>-<name>` (api-shop, auth-shop), as the backend serves each database's planes. The auth plane comes from the
- * backend's auth host, every other plane from its api host.
+ * backend's auth host, with its query string, every other plane from its api host. The app sign-in goes to it, so it
+ * passes the same check as a context's endpoint, and throws `EndpointError` when it fails it: on a backend on bare
+ * localhost, auth-shop is no longer a host of this machine.
  */
-export function appEndpoint(backend: BackendConfig, databaseName: string, plane: AppEndpointPlane): string {
-  return deriveSubdomainEndpoint(plane === 'auth' ? backend.authEndpoint : backend.apiEndpoint, `${plane}-${databaseName}`);
+export function appEndpoint(backend: BackendConfig, databaseName: string, plane: AppEndpointPlane): Endpoint {
+  const base = plane === 'auth' ? backend.authEndpoint : backend.apiEndpoint;
+  const endpoint = new URL(deriveSubdomainEndpoint(base, `${plane}-${databaseName}`));
+  if (plane === 'auth') endpoint.search = new URL(base).search;
+  return checkedEndpoint(plane === 'auth' ? 'auth' : 'api', endpoint.toString());
 }
 
-/** The auth plane of the database `databaseName` on `backend`. It passes the same endpoint check as a context's. */
-export function appAuthEndpoint(backend: BackendConfig, databaseName: string): Endpoint {
-  return checkedEndpoint('auth', appEndpoint(backend, databaseName, 'auth'));
-}
+/** The auth plane of the database `databaseName` on `backend`, where app login signs in. */
+export const appAuthEndpoint = (backend: BackendConfig, databaseName: string): Endpoint => appEndpoint(backend, databaseName, 'auth');
 
 /** The app sign-in of `databaseId` stored under `context`, or null when there is none that can be read. */
 export function loadAppSession(store: ConfigStore, context: string, databaseId: string): AppSession | null {
