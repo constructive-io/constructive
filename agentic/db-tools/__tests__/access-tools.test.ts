@@ -245,7 +245,7 @@ const wordsOf = (rules: SentPolicy[]) => rules.map((rule) => explainPolicy(rule.
 type Planned = {
   access: Array<{
     before?: { rules: Array<{ $type: string; words: string; permissive: boolean }> };
-    after: { rules: Array<{ $type: string; words: string; permissive: boolean }>; grants: string[] };
+    after: { rules: Array<{ $type: string; words: string; permissive: boolean }>; grants: string[]; rowSecurity: boolean };
     columnsAdded?: unknown[];
     columnsReused?: unknown[];
     failsIfRows?: string[];
@@ -761,6 +761,20 @@ describe('what an access change does to the table', () => {
     expect(planned.failsIfRows).toBeUndefined();
   });
 
+  it('a blueprint table with "use_rls": false and rules: plans row security on, as the backend turns it on, with no finding that the rules do not apply', async () => {
+    const input = {
+      name: 'notes',
+      description: 'Notes',
+      definition: { tables: [{ table_name: 'notes', use_rls: false, nodes: ['DataDirectOwner'], fields: [{ name: 'title', type: 'text' }], policies: [{ $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } }] }] },
+    };
+
+    const planned = await planOf('provision_blueprint', input);
+
+    expect(planned.after.rowSecurity).toBe(true);
+    expect(planned.notes).toContain('The table gives "use_rls": false, but the backend turns row security on for a table that has rules, so the rules apply.');
+    expect(planned.findingsAdded.map((finding) => finding.id)).not.toContain('policies-without-row-security');
+  });
+
   it('a blueprint table: refuses a rule that reads a column the table will not have', async () => {
     const input = {
       name: 'notes',
@@ -1086,6 +1100,23 @@ describe('rules as the backend will store them', () => {
           `Replace the table's rules with a set that keeps this rule for "anonymous" and gives "authenticated" the same check inside an AuthzComposite rule: ${SIGNED_IN_IN_COMPOSITE}.`,
       },
     });
+  });
+
+  const RESTRICTIVE_IN_COMPOSITE = '{"$type":"AuthzComposite","policy_role":"authenticated","privileges":["select"],"permissive":false,"data":{"AuthzAllowAll":{}}}';
+
+  it('keeps a restrictive rule restrictive in the AuthzComposite the hint gives for the signed-in', async () => {
+    const restrictive = { ...READ_ALL, permissive: false };
+    const ready = await constructiveGateDeps().precondition('set_access', { table_name: 'posts', policies: [{ ...restrictive, policy_role: 'anonymous' }, { ...restrictive, policy_role: 'authenticated' }] }, cwd);
+
+    expect(ready.kind === 'blocked' && ready.failure.hint).toContain(`inside an AuthzComposite rule: ${RESTRICTIVE_IN_COMPOSITE}.`);
+  });
+
+  it('add_policies: keeps the restrictive rule the table has restrictive in the AuthzComposite the hint gives', async () => {
+    stored.rules = [{ ...READ_ALL, permissive: false }];
+
+    const ready = await constructiveGateDeps().precondition('add_policies', { table_name: 'posts', policies: [{ ...READ_ALL, policy_role: 'anonymous' }] }, cwd);
+
+    expect(ready.kind === 'blocked' && ready.failure.hint).toContain(`inside an AuthzComposite rule: ${RESTRICTIVE_IN_COMPOSITE}.`);
   });
 
   describe('rules of two tables that read each other', () => {

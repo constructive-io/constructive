@@ -278,7 +278,8 @@ describe('the plan names what the call acts on', () => {
     if (decision.kind !== 'ask') return;
     expect(decision.prompt.message).toContain('+ posts (schema app_private)');
     expect(decision.prompt.message).toContain('select to authenticated');
-    expect(decision.prompt.message).toContain('Row security is off');
+    expect(decision.prompt.message).not.toContain('Row security is off');
+    expect(decision.prompt.message).toContain('the backend turns row security on for a table that has rules');
   });
 });
 
