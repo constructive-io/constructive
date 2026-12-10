@@ -244,16 +244,16 @@ function measured(context: Context, keys: string[]): string {
 }
 
 /**
- * What a step-up refusal asks for, in the words a failure names it: `attribute mfa, met by totp or email_code`.
- * Nothing when the refusal's context names neither, as from a server that sends the bare code.
+ * What a step-up refusal asks for, in the words a failure names it: `attribute mfa, met by totp or email_code`, or
+ * `met by no method for this session` for an empty list. A context that sends no `methods` says nothing about them, as
+ * the owner hand-off sends none. A context that names neither says nothing at all.
  */
 export function stepUpWords(context: unknown): string {
   const { attribute, methods } = (context ?? {}) as { attribute?: unknown; methods?: unknown };
   const named = typeof attribute === 'string' ? attribute : undefined;
-  const offered = Array.isArray(methods) ? methods.filter((method): method is string => typeof method === 'string') : [];
-  if (!named && offered.length === 0) return '';
-  const met = offered.length > 0 ? `met by ${listed(offered, 'or')}` : 'met by no method for this session';
-  return named ? `attribute ${named}, ${met}` : met;
+  const offered = Array.isArray(methods) ? methods.filter((method): method is string => typeof method === 'string') : undefined;
+  const met = offered === undefined ? undefined : offered.length > 0 ? `met by ${listed(offered, 'or')}` : 'met by no method for this session';
+  return [named && `attribute ${named}`, met].filter(Boolean).join(', ');
 }
 
 /** The meaning of a public code from the server's registry (packages/errors/src/registry.ts). */

@@ -71,11 +71,11 @@ const isUuid = (value: unknown): value is string =>
 // native_handoff_guard_stmts enforces the same shape when the code is minted.
 const S256_CHALLENGE = /^[-_A-Za-z0-9]{43}$/;
 
-function fail(code: string, message: string): never {
-  // `extensions.code` is what formatError lifts onto the response; without it
-  // the refusal reads as INTERNAL_SERVER_ERROR.
+function fail(code: string, message: string, context?: Record<string, unknown>): never {
+  // `extensions.code` and `extensions.context` are what formatError lifts onto
+  // the response; without the code the refusal reads as INTERNAL_SERVER_ERROR.
   const error = new Error(`${code}: ${message}`) as Error & { extensions?: Record<string, unknown> };
-  error.extensions = { code };
+  error.extensions = { code, ...(context ? { context } : {}) };
   throw error;
 }
 
@@ -164,7 +164,10 @@ export const mintTenantOwnerHandoff = async (
 
   const proven = evidence.rows[0];
   if (!proven || typeof proven.method !== 'string' || typeof proven.identifier !== 'string') {
-    fail('STEP_UP_REQUIRED', 'sign in again to prove an identifier');
+    // The proof is a fresh sign-in, so the refusal names `fresh_auth` as the
+    // step-up guard does. It lists no methods, because the rows that carry them
+    // are not read here.
+    fail('STEP_UP_REQUIRED', 'sign in again to prove an identifier', { attribute: 'fresh_auth' });
   }
   if (proven.user_id !== input.userId) {
     fail('OWNER_MISMATCH', 'the proved identity does not belong to the caller');

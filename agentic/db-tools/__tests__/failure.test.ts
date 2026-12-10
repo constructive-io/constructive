@@ -232,6 +232,7 @@ describe('a step-up refusal', () => {
   it.each<[string, Record<string, unknown>, string]>([
     ['its attribute and its methods', { attribute: 'mfa', methods: ['totp', 'email_code'] }, 'attribute mfa, met by totp or email_code'],
     ['an attribute no method meets', { attribute: 'human', methods: [] }, 'attribute human, met by no method for this session'],
+    ['an attribute and no list of methods', { attribute: 'fresh_auth' }, 'attribute fresh_auth'],
   ])('names what the refusal asks for: %s', (_what, context, demand) => {
     const stepUp = answer('STEP_UP_REQUIRED', { code: 'STEP_UP_REQUIRED', class: 'public', context });
     expect(failureFromErrors([stepUp], 'Failed to create API key "ci"')).toEqual({
