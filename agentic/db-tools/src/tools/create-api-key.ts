@@ -3,7 +3,7 @@ import { auth } from '@constructive-io/sdk';
 import { z } from 'zod';
 
 import { deriveSubdomainEndpoint, type ProjectContext } from '../context';
-import { failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, type Result, suggest } from '../failure';
+import { failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, type Result, stepUpWords, suggest } from '../failure';
 import { classifyBackendErrors, type GraphQLError, postGraphQL, statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
@@ -65,8 +65,9 @@ export function toEnvVar(keyName: string): string {
   return base.endsWith('_API_KEY') ? base : `${base}_API_KEY`;
 }
 
-const needsStepUp = (errors: readonly GraphQLError[]): boolean =>
-  errors.some((error) => error?.extensions?.code === 'STEP_UP_REQUIRED');
+/** The step-up refusal among the errors of a failed answer, when the backend sent one. */
+const stepUpRefusal = (errors: readonly GraphQLError[]): GraphQLError | undefined =>
+  errors.find((error) => error?.extensions?.code === 'STEP_UP_REQUIRED');
 
 export function describeScope(entityIds: string[] | undefined, readOnly: boolean): string {
   const parts: string[] = [];
@@ -286,11 +287,13 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
           .execute();
 
       let minted = await mint();
-      if (!minted.ok && needsStepUp(minted.errors)) {
+      const refused = !minted.ok ? stepUpRefusal(minted.errors) : undefined;
+      if (refused) {
+        const demand = stepUpWords(refused.extensions?.context);
         if (!host.requestStepUp) {
           return fail({
             code: 'step-up-required',
-            message: 'Creating this key needs a recent sign-in of the app user, and this host cannot ask for one.',
+            message: `Creating this key needs a recent sign-in of the app user${demand ? ` (${demand})` : ''}, and this host cannot ask for one.`,
             hint: 'Sign in again in the app (verify your password), then retry.',
           });
         }
@@ -298,7 +301,7 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
         if (!verified) {
           return fail({
             code: 'failed',
-            message: 'Step-up verification was not completed. No key was minted.',
+            message: `Step-up verification was not completed${demand ? ` (${demand})` : ''}. No key was minted.`,
             hint: 'Retry and complete the password check.',
           });
         }

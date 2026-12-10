@@ -243,6 +243,19 @@ function measured(context: Context, keys: string[]): string {
   return parts.length > 0 ? ` (${parts.join(', ')})` : '';
 }
 
+/**
+ * What a step-up refusal asks for, in the words a failure names it: `attribute mfa, met by totp or email_code`.
+ * Nothing when the refusal's context names neither, as from a server that sends the bare code.
+ */
+export function stepUpWords(context: unknown): string {
+  const { attribute, methods } = (context ?? {}) as { attribute?: unknown; methods?: unknown };
+  const named = typeof attribute === 'string' ? attribute : undefined;
+  const offered = Array.isArray(methods) ? methods.filter((method): method is string => typeof method === 'string') : [];
+  if (!named && offered.length === 0) return '';
+  const met = offered.length > 0 ? `met by ${listed(offered, 'or')}` : 'met by no method for this session';
+  return named ? `attribute ${named}, ${met}` : met;
+}
+
 /** The meaning of a public code from the server's registry (packages/errors/src/registry.ts). */
 function byCode(code: string, meaning: FailureMeaning, context: Context): Why | undefined {
   if (isSignedOutCode(code)) return { code: 'signed-out', hint: 'Sign in again, then retry.' };
@@ -258,8 +271,10 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
     return rateLimited(undefined);
   case 'NONEXISTENT_TYPE':
     return unknownType(context);
-  case 'STEP_UP_REQUIRED':
-    return { code: 'step-up-required', message: 'this change needs a recent sign-in.', hint: 'Sign in again, then retry.' };
+  case 'STEP_UP_REQUIRED': {
+    const demand = stepUpWords(context);
+    return { code: 'step-up-required', message: `this change needs a recent sign-in${demand ? `: ${demand}` : ''}.`, hint: 'Sign in again, then retry.' };
+  }
   case 'UNIQUE_VIOLATION':
     return duplicate(meaning);
   case 'EXCLUSION_VIOLATION':

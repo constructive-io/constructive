@@ -220,12 +220,25 @@ describe('request protection, and the status inside the error', () => {
 
 describe('a step-up refusal', () => {
   it('asks for a fresh sign-in, not for a different account', () => {
-    // packages/errors/src/registry.ts STEP_UP_REQUIRED, as the server at main sends it.
+    // packages/errors/src/registry.ts STEP_UP_REQUIRED, as a server that sends no context answers it.
     const stepUp = answer('Additional verification is required to continue.', { code: 'STEP_UP_REQUIRED', class: 'public', http: 403 });
     expect(failureFromErrors([stepUp], 'Failed to create API key "ci"')).toEqual({
       code: 'step-up-required',
       message: 'Failed to create API key "ci": this change needs a recent sign-in.',
       hint: 'Sign in again, then retry.',
+    });
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['its attribute and its methods', { attribute: 'mfa', methods: ['totp', 'email_code'] }, 'attribute mfa, met by totp or email_code'],
+    ['an attribute no method meets', { attribute: 'human', methods: [] }, 'attribute human, met by no method for this session'],
+  ])('names what the refusal asks for: %s', (_what, context, demand) => {
+    const stepUp = answer('STEP_UP_REQUIRED', { code: 'STEP_UP_REQUIRED', class: 'public', context });
+    expect(failureFromErrors([stepUp], 'Failed to create API key "ci"')).toEqual({
+      code: 'step-up-required',
+      message: `Failed to create API key "ci": this change needs a recent sign-in: ${demand}.`,
+      hint: 'Sign in again, then retry.',
+      context,
     });
   });
 });

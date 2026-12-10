@@ -1,4 +1,4 @@
-import { NoAnswerError } from '@agentic-kit/db-tools';
+import { NoAnswerError, stepUpWords } from '@agentic-kit/db-tools';
 import { auth } from '@constructive-io/sdk';
 import { ConfigStore } from 'appstash';
 
@@ -26,6 +26,7 @@ import {
   BackendUnreachableError,
   describeAuthError,
   errorCodes,
+  errorContext,
   isNetworkError,
   isUnavailable,
   publicRefusal,
@@ -113,7 +114,10 @@ function agentFailure(err: unknown, what: string, endpoint: string, status: numb
   }
   const code = errorCodes(err)[0];
   if (!code) return new AgentError('server-error', `${what} failed: ${describeAuthError(err)}. Retry later, or check the backend logs.`);
-  if (code.startsWith('STEP_UP_REQUIRED')) return new AgentError('step-up-required', `${what} needs a recent sign-in (${code}). ${SIGN_IN_AGAIN}`, code);
+  if (code.startsWith('STEP_UP_REQUIRED')) {
+    const demand = stepUpWords(errorContext(err, code));
+    return new AgentError('step-up-required', `${what} needs a recent sign-in (${demand || code}). ${SIGN_IN_AGAIN}`, code);
+  }
   if (code === 'UNAUTHENTICATED' || code === 'NOT_AUTHENTICATED') return new AgentError('sign-in-required', `${what} was refused because the sign-in has ended (${code}). ${SIGN_IN_AGAIN}`, code);
   if (code.startsWith('PRINCIPAL_CANNOT_') || code === 'PRINCIPAL_REQUIRED') {
     return new AgentError('not-a-person', `${what} was refused: only the person, not an agent, may do this (${code}). Run it signed in as yourself.`, code);

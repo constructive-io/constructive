@@ -32,7 +32,7 @@ const MINTED = {
 const STEP_UP = {
   ok: false,
   data: undefined as unknown,
-  errors: [{ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', class: 'public' } }],
+  errors: [{ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', class: 'public', context: { attribute: 'fresh_auth', methods: ['password'] } } }],
 };
 
 function makeClient(
@@ -313,7 +313,7 @@ describe('create_api_key execute', () => {
 
     const result = await run({ key_name: 'deploy bot' });
     expect(result.details.success).toBe(false);
-    expect(result.failure).toMatchObject({ code: 'step-up-required', hint: expect.stringMatching(/sign in again/i) });
+    expect(result.failure).toMatchObject({ code: 'step-up-required', message: expect.stringContaining('attribute fresh_auth, met by password'), hint: expect.stringMatching(/sign in again/i) });
     expect(client.mutation.createApiKey).toHaveBeenCalledTimes(1);
   });
 
@@ -329,6 +329,7 @@ describe('create_api_key execute', () => {
     const result = await run({ key_name: 'deploy bot' });
     expect(result.details.success).toBe(false);
     expect(result.details.message).toMatch(/not completed/);
+    expect(result.details.message).toContain('attribute fresh_auth, met by password');
     expect(client.mutation.createApiKey).toHaveBeenCalledTimes(1);
     expect(host.deliverSecret).not.toHaveBeenCalled();
   });
