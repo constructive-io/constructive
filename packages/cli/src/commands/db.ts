@@ -1,5 +1,5 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
+import { type HttpGraphQLResponse, postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import { z } from 'zod';
 
@@ -222,9 +222,19 @@ async function stepUp(session: Session, query: string, variables?: Record<string
   return { result: Object.values(response.data ?? {})[0]?.result };
 }
 
-function offersEmailedCode(context: unknown): boolean {
-  const methods = (context as { methods?: unknown } | null | undefined)?.methods;
-  return Array.isArray(methods) && methods.includes('email_code');
+// A backend that predates STEP_UP_REQUIRED still answers this code, which on main meant an emailed code.
+const OLD_STEP_UP_CODE = 'STEP_UP_REQUIRED_MFA';
+
+function stepUpRefusal(errors: HttpGraphQLResponse<unknown>['errors']): { code: string; context: Record<string, unknown> } | undefined {
+  const extensions = errors[0]?.extensions;
+  if (extensions?.code === OLD_STEP_UP_CODE) return { code: extensions.code, context: { methods: ['email_code'] } };
+  if (extensions?.code !== 'STEP_UP_REQUIRED') return undefined;
+  const { context } = extensions as { context?: unknown };
+  return { code: extensions.code, context: context && typeof context === 'object' ? (context as Record<string, unknown>) : {} };
+}
+
+function offersEmailedCode(context: Record<string, unknown>): boolean {
+  return Array.isArray(context.methods) && context.methods.includes('email_code');
 }
 
 const VERIFY_PASSWORD = 'mutation StepUpPassword($input: VerifyPasswordInput!) { verifyPassword(input: $input) { result } }';
@@ -289,8 +299,8 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
     }
     const remove = () => postGraphQL<unknown>({ endpoint: controlPlane(session).endpoint, headers: { Authorization: `Bearer ${controlPlane(session).bearer}` }, query: DELETE_DATABASE, variables: { input: { id: target.id } } });
     let response = await remove();
-    const refusal = response.errors[0]?.extensions;
-    if (refusal?.code === 'STEP_UP_REQUIRED' && offersEmailedCode(refusal.context) && !input.code_stdin) {
+    const refusal = stepUpRefusal(response.errors);
+    if (refusal && offersEmailedCode(refusal.context) && !input.code_stdin) {
       const sent = await stepUp(session, SEND_CODE);
       if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
         throw new CliError<CliCode>({
