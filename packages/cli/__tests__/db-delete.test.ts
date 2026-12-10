@@ -166,11 +166,19 @@ describe('db delete', () => {
     expect(deleted).toBe(false);
   });
 
-  it('asks for no emailed code, and deletes nothing, when the refusal offers none', async () => {
+  it.each<[string[], string, string]>([
+    [['totp'], 'attribute mfa, met by totp', ' Meet it with your authenticator app instead.'],
+    [[], 'attribute mfa, met by no method for this session', '']
+  ])('asks for no emailed code, deletes nothing, and ends with a next step, when the refusal offers %j', async (methods, demand, way) => {
     await signIn();
-    refusal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['totp'] } };
+    refusal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods } };
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
-    expect(result.code).not.toBe(0);
+    expect(result.code).toBe(4);
+    expect(result.json.error).toMatchObject({
+      code: 'step-up-required',
+      message: `Deleting shop (d0000000) needs ${demand}, so nothing was deleted. This CLI can only take an emailed code for a step-up.${way}`,
+      details: { serverCode: 'STEP_UP_REQUIRED' }
+    });
     expect(ops.filter((op) => op !== 'ListDatabases' && op !== 'currentUser')).toEqual(['StepUpPassword', 'DeleteDatabase']);
     expect(deleted).toBe(false);
   });

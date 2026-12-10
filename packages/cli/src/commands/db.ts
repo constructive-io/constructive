@@ -1,6 +1,6 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { type HttpGraphQLResponse, postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
-import { alignColumns } from '@agentic-kit/harness';
+import { type HttpGraphQLResponse, postGraphQL, PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails, stepUpWords } from '@agentic-kit/db-tools';
+import { alignColumns, listed } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
@@ -237,6 +237,23 @@ function offersEmailedCode(context: Record<string, unknown>): boolean {
   return Array.isArray(context.methods) && context.methods.includes('email_code');
 }
 
+const METHOD_WORDS: Record<string, string> = { totp: 'your authenticator app' };
+
+function stepUpWithoutEmailedCode(label: string, refusal: { code: string; context: Record<string, unknown> }): CliError {
+  const methods: unknown[] = Array.isArray(refusal.context.methods) ? refusal.context.methods : [];
+  const named = methods.flatMap((method): string[] => {
+    const word = METHOD_WORDS[String(method)];
+    return word ? [word] : [];
+  });
+  const way = named.length ? ` Meet it with ${listed(named, 'or')} instead.` : '';
+  return new CliError<CliCode>({
+    code: 'step-up-required',
+    message: `Deleting ${label} needs ${stepUpWords(refusal.context) || 'a step-up'}, so nothing was deleted. This CLI can only take an emailed code for a step-up.${way}`,
+    exitCode: ExitCode.signInRequired,
+    details: { serverCode: refusal.code }
+  });
+}
+
 const VERIFY_PASSWORD = 'mutation StepUpPassword($input: VerifyPasswordInput!) { verifyPassword(input: $input) { result } }';
 const SEND_CODE = 'mutation StepUpSend { sendStepUpCode(input: { method: "email" }) { result } }';
 const VERIFY_CODE = 'mutation StepUpCode($input: VerifyStepUpCodeInput!) { verifyStepUpCode(input: $input) { result } }';
@@ -300,7 +317,8 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
     const remove = () => postGraphQL<unknown>({ endpoint: controlPlane(session).endpoint, headers: { Authorization: `Bearer ${controlPlane(session).bearer}` }, query: DELETE_DATABASE, variables: { input: { id: target.id } } });
     let response = await remove();
     const refusal = stepUpRefusal(response.errors);
-    if (refusal && offersEmailedCode(refusal.context) && !input.code_stdin) {
+    if (refusal && !offersEmailedCode(refusal.context)) throw stepUpWithoutEmailedCode(label, refusal);
+    if (refusal && !input.code_stdin) {
       const sent = await stepUp(session, SEND_CODE);
       if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
         throw new CliError<CliCode>({
