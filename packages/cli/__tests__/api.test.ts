@@ -541,6 +541,21 @@ describe('api errors', () => {
       expect(json.meta.next.map((next: { argv: string[] }) => next.argv.slice(1).filter((word) => word !== '--json'))).toEqual([step]);
     });
 
+    it.each([
+      [['api', 'query', '-'], '{ orgLimits { nodes { name } } }'],
+      [['api', 'query', '{ orgLimits { nodes { name } } }', '--variables', '-'], '{}'],
+      [['api', 'query', '--input', '-'], '{"query":"{ orgLimits { nodes { name } } }"}']
+    ])('%j keeps the - in the step to another plane, and its words say to pipe the same input to stdin again', async (argv, stdin) => {
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: { queryType: { fields: [{ name: at === '/modules/graphql' ? 'orgLimits' : 'databases' }] } } } } };
+        return { body: { errors: [{ message: 'Cannot query field "orgLimits" on type "Query".', locations: [{ line: 1, column: 3 }] }] } };
+      };
+      const { json } = await run(argv, stdin);
+      const [step] = json.meta.next;
+      expect(step.argv.slice(1).filter((word: string) => word !== '--json')).toEqual([...argv, '--plane', 'modules']);
+      expect(step.why).toMatch(/, and pipe the same input to stdin again$/);
+    });
+
     it('sends the whole document to another plane only when that plane has every root field of it, and else searches the field it lacks', async () => {
       let modules = ['orgLimits'];
       reply = ({ path: at, body }) => {
