@@ -1,7 +1,7 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, failureError, isCliError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import type { PlanAccount, ToolFailure } from '@agentic-kit/harness';
 import { randomBytes } from 'crypto';
-import { accessSync, constants, existsSync, realpathSync } from 'fs';
+import { accessSync, constants, existsSync, realpathSync, statSync } from 'fs';
 import { rm, writeFile } from 'fs/promises';
 import type { GraphQLError } from 'graphql';
 import { homedir } from 'os';
@@ -74,8 +74,13 @@ async function readMember(admin: OwnerTarget, userId: string, next: RequestNext)
 
 const membersStep = (ctx: CommandContext): NextStep => ctx.next(['app', 'members'], 'See the members of the app and their state', AS_PERSON);
 
-/** A file for the password of a test user outside every project, which a step names as a path no shell needs to expand. */
-const testUserFile = (): string => path.join(homedir(), 'test-user.pw');
+/** A new file for the password of a test user outside every project, which a step names as a path no shell needs to expand. */
+function testUserFile(): string {
+  for (let count = 1; ; count += 1) {
+    const file = path.join(homedir(), count === 1 ? 'test-user.pw' : `test-user-${count}.pw`);
+    if (!existsSync(file)) return file;
+  }
+}
 
 const addStep = (ctx: CommandContext): NextStep =>
   ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', testUserFile()], 'Make a test user of the app, who signs in at once', AS_PERSON);
@@ -177,7 +182,7 @@ const notFinished = (email: string, why: string): CliError =>
 function passwordFileProblem(file: string, project: string): string | undefined {
   const directory = path.dirname(file);
   if (existsSync(file)) return 'which exists. The command writes a new file only, so it never replaces a password you keep';
-  if (!existsSync(directory)) return 'in a directory that does not exist';
+  if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) return 'in a directory that does not exist';
   try {
     accessSync(directory, constants.W_OK);
   } catch {

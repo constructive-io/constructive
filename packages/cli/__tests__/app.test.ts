@@ -477,6 +477,27 @@ describe('the members of the app of this directory', () => {
     expect(seen.filter((call) => call.host === 'admin-shop.localhost')).toEqual([]);
   });
 
+  it('refuses a password file whose parent is a file before it makes the user', async () => {
+    await signedInToApp();
+    fs.writeFileSync(path.join(outside, 'plain'), '');
+    const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'plain', 'tester.pw'), '--yes']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--save-password' } });
+    expect(seen.filter((call) => call.host === 'admin-shop.localhost')).toEqual([]);
+  });
+
+  it('suggests a password file that does not exist yet for the next test user', async () => {
+    const home = jest.spyOn(jest.requireActual<typeof os>('os'), 'homedir').mockReturnValue(outside);
+    try {
+      fs.writeFileSync(path.join(outside, 'test-user.pw'), 'kept');
+      await signedInToApp();
+      const { json } = await run(['app', 'members']);
+      expect(stepWords(json).at(-1)).toEqual(['app', 'members', 'add', '<email>', '--save-password', path.join(outside, 'test-user-2.pw')]);
+    } finally {
+      home.mockRestore();
+    }
+  });
+
   it('takes the invite on the auth plane of the app it planned for, when the directory is bound to another database after the plan', async () => {
     await signedInToApp();
     onProvision = () => writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000009', name: 'other' } }, 'dev');
