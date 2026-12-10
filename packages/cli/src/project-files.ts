@@ -14,7 +14,7 @@ type WriteProblem =
   | { kind: 'not-a-directory'; path: string };
 
 /** Whether `target` is `root` or inside it, by the words of the two paths. */
-const within = (root: string, target: string): boolean => {
+export const within = (root: string, target: string): boolean => {
   const relative = path.relative(root, target);
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 };

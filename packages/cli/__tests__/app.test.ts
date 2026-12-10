@@ -33,6 +33,8 @@ const membership = (actorId: string, state: Partial<Membership> = {}): Membershi
 // The members and the membership defaults of the app shop, as its admin plane keeps them.
 let members: Membership[];
 let defaults: { id: string; isVerified: boolean; isApproved: boolean };
+// The file the steps of a test user name: in the home directory, outside every project.
+const HOME_PASSWORD_FILE = path.join(os.homedir(), 'test-user.pw');
 
 /** The admin plane of the app shop, as the backend answers its owner: it makes a user with an invite, and approves a member. */
 function adminAnswer(query: string, variables: Record<string, any>): unknown {
@@ -59,6 +61,8 @@ function adminAnswer(query: string, variables: Record<string, any>): unknown {
 
 let stash: string;
 let project: string;
+// A directory outside the project, where a password file may go.
+let outside: string;
 let savedEnv: NodeJS.ProcessEnv;
 let server: http.Server;
 let seen: Seen[];
@@ -68,6 +72,7 @@ beforeEach(async () => {
   savedEnv = { ...process.env };
   stash = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-stash-'));
   project = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-project-'));
+  outside = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-outside-'));
   process.env.CONSTRUCTIVE_STASH_DIR = stash;
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
@@ -165,6 +170,7 @@ afterEach(async () => {
   process.env = savedEnv;
   fs.rmSync(stash, { recursive: true, force: true });
   fs.rmSync(project, { recursive: true, force: true });
+  fs.rmSync(outside, { recursive: true, force: true });
 });
 
 function sink() {
@@ -341,7 +347,7 @@ describe('the members of the app of this directory', () => {
       expect.objectContaining({ userId: APPROVED, isApproved: true })
     ]);
     expect(json.data.defaults).toEqual({ isVerified: false, isApproved: false });
-    expect(stepWords(json)).toEqual([['app', 'members', 'approve', WAITING], ['app', 'members', 'add', '<email>', '--save-password', '<file>']]);
+    expect(stepWords(json)).toEqual([['app', 'members', 'approve', WAITING], ['app', 'members', 'add', '<email>', '--save-password', HOME_PASSWORD_FILE]]);
 
     const text = (await run(['app', 'members', '--format', 'text'])).out;
     expect(text).toMatch(/^buyer-1 +owner +yes +yes +yes +you: buyer@example\.com$/m);
@@ -381,9 +387,9 @@ describe('the members of the app of this directory', () => {
 
   it('makes a test user that signs in at once: the app makes it as the owner, it takes its invite with no credential and a new password, which goes only to a file that only the person reads', async () => {
     await signedInToApp();
-    const { code, json, out, err } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', 'tester.pw', '--yes']);
+    const { code, json, out, err } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'tester.pw'), '--yes']);
     expect(code).toBe(0);
-    const file = path.join(fs.realpathSync(project), 'tester.pw');
+    const file = path.join(fs.realpathSync(outside), 'tester.pw');
     expect(json.data).toMatchObject({ user: { userId: TESTER, email: 'tester@example.com' }, member: { isVerified: true, isApproved: true, isActive: true } });
     expect(fs.realpathSync(json.data.passwordFile)).toBe(file);
     expect(fs.statSync(file).mode & 0o777).toBe(0o600);
@@ -407,10 +413,10 @@ describe('the members of the app of this directory', () => {
     expect(piped.out + piped.err).not.toContain('chosen-pw');
 
     const before = seen.length;
-    const taken = await run(['app', 'members', 'add', 'taken@example.com', '--save-password', 'taken.pw', '--yes']);
+    const taken = await run(['app', 'members', 'add', 'taken@example.com', '--save-password', path.join(outside, 'taken.pw'), '--yes']);
     expect(taken.code).toBe(1);
     expect(taken.json.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/has an account of taken@example\.com already/) });
-    expect(fs.existsSync(path.join(project, 'taken.pw'))).toBe(false);
+    expect(fs.existsSync(path.join(outside, 'taken.pw'))).toBe(false);
     expect(seen.slice(before).filter((call) => /signUp|appInvites/.test(call.query))).toEqual([]);
 
     fs.writeFileSync(path.join(project, 'kept.pw'), 'kept');
@@ -427,6 +433,21 @@ describe('the members of the app of this directory', () => {
     const refused = await run(['app', 'members', 'add', 'refused@example.com', '--password-stdin', '--yes'], 'pw-12345678');
     expect(refused.json.error.code).toBe('permission-denied');
     expect(stepWords(refused.json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+  });
+
+  it('writes no password file inside the project, also through a link, and names a file outside it', async () => {
+    await signedInToApp();
+    fs.mkdirSync(path.join(project, 'secrets'));
+    fs.symlinkSync(project, path.join(outside, 'into-project'));
+    for (const file of ['tester.pw', path.join('secrets', 'tester.pw'), path.join(outside, 'into-project', 'tester.pw')]) {
+      const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', file, '--dry-run']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('inside the project'), details: { flag: '--save-password' } });
+      expect(json.error.hint).toContain(HOME_PASSWORD_FILE);
+    }
+    expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
+    expect(fs.readdirSync(project).sort()).toEqual(['.constructive', 'secrets']);
+    expect(fs.readdirSync(path.join(project, 'secrets'))).toEqual([]);
   });
 
   it('approves a member who waits by user id, says so of one approved already, and names no member it does not find', async () => {
@@ -666,7 +687,7 @@ describe('the steps that act as the app sign-in', () => {
     storeSignedIn(openStore(stash));
     const { ctx } = await commandContext([], { env: process.env, cwd: project });
     const signIn = ['app', 'login', '--email', 'dev@example.com', '--password-stdin'];
-    const testUser = [['app', 'members', 'add', '<email>', '--save-password', '<file>'], ['app', 'login', '--email', '<email>', '--password-stdin']];
+    const testUser = [['app', 'members', 'add', '<email>', '--save-password', HOME_PASSWORD_FILE], ['app', 'login', '--email', '<email>', '--password-stdin']];
 
     for (const name of ['access explain', 'access set', 'access add']) {
       const steps = await nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, ctx);

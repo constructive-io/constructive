@@ -1,12 +1,14 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, failureError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import type { PlanAccount, ToolFailure } from '@agentic-kit/harness';
 import { randomBytes } from 'crypto';
-import { existsSync } from 'fs';
+import { existsSync, realpathSync } from 'fs';
 import { rm, writeFile } from 'fs/promises';
+import { homedir } from 'os';
 import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
+import { within } from '../project-files';
 import { activeAccount, APP_SIGN_IN_HINT, appSignInStep, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readPassword, type Session, type StoredCredentialUse } from '../session';
 import { type RequestNext, resolveTarget, send, type Target } from './api/target';
 import { afterAppSignIn } from './app';
@@ -71,8 +73,11 @@ async function readMember(admin: OwnerTarget, userId: string, next: RequestNext)
 
 const membersStep = (ctx: CommandContext): NextStep => ctx.next(['app', 'members'], 'See the members of the app and their state', AS_PERSON);
 
+/** A file for the password of a test user outside every project, which a step names as a path no shell needs to expand. */
+const testUserFile = (): string => path.join(homedir(), 'test-user.pw');
+
 const addStep = (ctx: CommandContext): NextStep =>
-  ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', { placeholder: 'file' }], 'Make a test user of the app, who signs in at once', AS_PERSON);
+  ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', testUserFile()], 'Make a test user of the app, who signs in at once', AS_PERSON);
 
 /** The steps that test the rules of a table for real: make a user of the app as its owner, then sign in to the app as it. */
 export const testUserSteps = (ctx: CommandContext): Promise<NextStep[]> =>
@@ -150,7 +155,7 @@ const appMembers: ReadCommand<z.ZodObject<Record<string, never>>, MembersData> =
 
 const AddInput = z.object({
   email: z.email().describe('The email of the test user. The app sends an invite email to it, which the test user does not need'),
-  save_password: z.string().optional().describe('Make a new password for the test user and write it to this file, readable only by you. The file must not exist yet'),
+  save_password: z.string().optional().describe('Make a new password for the test user and write it to this file, readable only by you. The file must not exist yet, and must be outside the project, as nothing secret is written to it'),
   ...PASSWORD_STDIN
 });
 
@@ -174,14 +179,14 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
     'Makes a user of the app of the database bound to this directory, as its owner (your app sign-in, from app login), with a password, so that the user signs in at once with app login: a second user to test the row rules with. ' +
     'The app makes the user and an invite; the command takes the invite with the password, which verifies and approves the user, so no email has to be opened. ' +
     'The address counts as confirmed with no mail check, and the app sends an invite email to it, so use an address of your own, such as you+test@example.com. ' +
-    'The password comes from a prompt on a terminal, from stdin with --password-stdin, or new with --save-password <file>; never from a flag, and never in the output. ' +
+    'The password comes from a prompt on a terminal, from stdin with --password-stdin, or new with --save-password <file>, a new file outside the project; never from a flag, and never in the output. ' +
     'An address that has an account of the app already is refused, and its password stays as it is.',
   effect: 'write',
   input: AddInput,
   positionals: ['email'],
   examples: [
-    ...changeExamples('app members add you+test@example.com --save-password test-user.pw', { plan: 'See the plan of a test user whose new password goes to test-user.pw' }),
-    { command: `cat test-user.pw | ${CLI_NAME} app login --email you+test@example.com --password-stdin`, description: 'Then sign in to the app as the test user' }
+    ...changeExamples('app members add you+test@example.com --save-password "$HOME"/test-user.pw', { plan: 'See the plan of a test user whose new password goes to test-user.pw in your home directory' }),
+    { command: `cat "$HOME"/test-user.pw | ${CLI_NAME} app login --email you+test@example.com --password-stdin`, description: 'Then sign in to the app as the test user' }
   ],
   async plan(input, ctx) {
     personOnly(ctx, 'app members add', 'acts as the owner of the app, with your app sign-in, and an agent has no part in it');
@@ -195,12 +200,20 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
       });
     }
     const file = input.save_password === undefined ? undefined : path.resolve(ctx.cwd, input.save_password);
-    const unusable = !file ? undefined : existsSync(file) ? 'which exists. The command writes a new file only, so it never replaces a password you keep' : !existsSync(path.dirname(file)) ? 'in a directory that does not exist' : undefined;
+    const unusable = !file
+      ? undefined
+      : existsSync(file)
+        ? 'which exists. The command writes a new file only, so it never replaces a password you keep'
+        : !existsSync(path.dirname(file))
+          ? 'in a directory that does not exist'
+          : within(realpathSync(ctx.cwd), path.join(realpathSync(path.dirname(file)), path.basename(file)))
+            ? `inside the project ${ctx.cwd}, and nothing secret is written to the project`
+            : undefined;
     if (unusable) {
       throw new CliError<CliCode>({
         code: 'invalid-input',
         message: `--save-password names ${file}, ${unusable}.`,
-        hint: 'Name a new file in a directory that exists.',
+        hint: `Name a new file outside the project, in a directory that exists, such as ${testUserFile()}.`,
         exitCode: ExitCode.usage,
         details: { flag: '--save-password' }
       });
