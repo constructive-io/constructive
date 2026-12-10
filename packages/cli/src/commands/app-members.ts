@@ -159,7 +159,7 @@ const AddInput = z.object({
   ...PASSWORD_STDIN
 });
 
-type Added = Planned & StoredCredentialUse & { session: Session; admin: OwnerTarget; file?: string };
+type Added = Planned & StoredCredentialUse & { session: Session; admin: OwnerTarget; auth: Target; file?: string };
 
 type AddData = { database: { id: string; name: string }; user: { userId: string; email: string }; member: AppMember; passwordFile?: string };
 
@@ -220,6 +220,7 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
     }
     const session = await openSession(ctx);
     const admin = await ownerTarget(session, ctx, 'app members add');
+    const auth = await resolveTarget({ plane: 'app-auth' }, session, ctx);
     return {
       plan: {
         title: `Make the test user ${input.email} of the app ${admin.database.name}`,
@@ -234,10 +235,11 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
       sendsStoredCredential: false,
       session,
       admin,
+      auth,
       ...(file ? { file } : {})
     };
   },
-  async apply(input, { session, admin, file }, ctx) {
+  async apply(input, { session, admin, auth, file }, ctx) {
     const app = admin.database.name;
     const next = ownerNext(session, ctx, 'app members add');
     const password = file
@@ -263,7 +265,6 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
     if (file) await writeFile(file, password, { mode: 0o600, flag: 'wx' });
     let member: Membership | undefined;
     try {
-      const auth = await resolveTarget({ plane: 'app-auth' }, session, ctx);
       // The invitee takes the invite as a person who is not signed in, as the sign-up page of the app does.
       const anonymous: Target = { ...auth, credential: { kind: 'none', why: '' } };
       await send(anonymous, { query: CLAIM, variables: { input: { email: input.email, password, inviteToken } } }, `Setting the password of ${input.email} with its invite`, (failure) => failureNext(failure, ctx, [], 'app members add'));

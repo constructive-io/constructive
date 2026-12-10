@@ -33,6 +33,8 @@ const membership = (actorId: string, state: Partial<Membership> = {}): Membershi
 // The members and the membership defaults of the app shop, as its admin plane keeps them.
 let members: Membership[];
 let defaults: { id: string; isVerified: boolean; isApproved: boolean };
+// What happens while the app makes a user.
+let onProvision: (() => void) | undefined;
 // The file the steps of a test user name: in the home directory, outside every project.
 const HOME_PASSWORD_FILE = path.join(os.homedir(), 'test-user.pw');
 
@@ -77,6 +79,7 @@ beforeEach(async () => {
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
   noteCount = undefined;
+  onProvision = undefined;
   members = [membership('buyer-1', { isOwner: true, isAdmin: true, isVerified: true, isApproved: true, isActive: true }), membership(WAITING, { isVerified: true }), membership(APPROVED, { isVerified: true, isApproved: true, isActive: true })];
   defaults = { id: 'd-1', isVerified: false, isApproved: false };
   // Each plane is a host of its own, as the backend serves them: the app of the database "shop" is auth-shop and api-shop.
@@ -97,6 +100,7 @@ beforeEach(async () => {
       if (host === 'auth-shop.localhost' && query.includes('signOut')) return res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
       if (host === 'admin-shop.localhost') {
         seen.at(-1).input = variables;
+        if (query.includes('provisionAppUser')) onProvision?.();
         return res.end(JSON.stringify(adminAnswer(query, variables ?? {})));
       }
       // Both auth planes take a sign-up and resend a confirmation email, and refuse the sign-in of an address not confirmed yet.
@@ -448,6 +452,14 @@ describe('the members of the app of this directory', () => {
     expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
     expect(fs.readdirSync(project).sort()).toEqual(['.constructive', 'secrets']);
     expect(fs.readdirSync(path.join(project, 'secrets'))).toEqual([]);
+  });
+
+  it('takes the invite on the auth plane of the app it planned for, when the directory is bound to another database after the plan', async () => {
+    await signedInToApp();
+    onProvision = () => writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000009', name: 'other' } }, 'dev');
+    const { code } = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--yes'], 'chosen-pw');
+    expect(code).toBe(0);
+    expect(seen.filter((call) => /signUp/.test(call.query)).map((call) => call.host)).toEqual(['auth-shop.localhost']);
   });
 
   it('approves a member who waits by user id, says so of one approved already, and names no member it does not find', async () => {
