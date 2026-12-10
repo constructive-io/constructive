@@ -1,8 +1,9 @@
-import { type ChangeCommand, CliError, type CommandContext, ExitCode, failureError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { type ChangeCommand, CliError, type CommandContext, ExitCode, failureError, isCliError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import type { PlanAccount, ToolFailure } from '@agentic-kit/harness';
 import { randomBytes } from 'crypto';
 import { existsSync, realpathSync } from 'fs';
 import { rm, writeFile } from 'fs/promises';
+import type { GraphQLError } from 'graphql';
 import { homedir } from 'os';
 import path from 'path';
 import { z } from 'zod';
@@ -172,6 +173,24 @@ const notFinished = (email: string, why: string): CliError =>
     exitCode: ExitCode.failure
   });
 
+/** Whether the app refused the claim of the invite, so it set no password: an answer that may have been lost says it may have applied the claim. */
+const claimRefused = (error: unknown): boolean =>
+  isCliError(error) && !((error.details as { errors?: Array<Pick<GraphQLError, 'extensions'>> } | undefined)?.errors ?? []).some((one) => one.extensions?.mayHaveApplied === true);
+
+/** A failure after the app may have set the new password: the file keeps it, as its only copy. */
+function passwordKept(error: unknown, file: string, userId: string, ctx: CommandContext): unknown {
+  if (!isCliError(error)) return error;
+  return new CliError<CliCode>({
+    code: error.code as CliCode,
+    message: `${error.message} The new password is kept in ${file}, as the app may have set it.`,
+    hint: `See whether the user ${userId} is verified with "${CLI_NAME} app members": if so, the test user signs in with the password in ${file}; if not, delete ${file} and run this command again.`,
+    exitCode: error.exitCode,
+    retryable: error.retryable,
+    details: error.details,
+    next: [membersStep(ctx), ...(error.next ?? [])]
+  });
+}
+
 const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
   name: 'app members add',
   summary: 'Make a test user of the app of this directory',
@@ -263,16 +282,25 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
     const inviteToken = invite.appInvites.nodes[0]?.inviteToken;
     if (!inviteToken) throw notFinished(input.email, 'its invite could not be read');
     if (file) await writeFile(file, password, { mode: 0o600, flag: 'wx' });
+    // The invitee takes the invite as a person who is not signed in, as the sign-up page of the app does.
+    const anonymous: Target = { ...auth, credential: { kind: 'none', why: '' } };
+    try {
+      await send(anonymous, { query: CLAIM, variables: { input: { email: input.email, password, inviteToken } } }, `Setting the password of ${input.email} with its invite`, (failure) => failureNext(failure, ctx, [], 'app members add'));
+    } catch (error) {
+      if (!file) throw error;
+      if (!claimRefused(error)) throw passwordKept(error, file, userId, ctx);
+      await rm(file, { force: true });
+      throw error;
+    }
     let member: Membership | undefined;
     try {
-      // The invitee takes the invite as a person who is not signed in, as the sign-up page of the app does.
-      const anonymous: Target = { ...auth, credential: { kind: 'none', why: '' } };
-      await send(anonymous, { query: CLAIM, variables: { input: { email: input.email, password, inviteToken } } }, `Setting the password of ${input.email} with its invite`, (failure) => failureNext(failure, ctx, [], 'app members add'));
       member = await readMember(admin, userId, next);
-      if (!member?.isVerified) throw notFinished(input.email, 'the app did not take its invite');
     } catch (error) {
+      throw file ? passwordKept(error, file, userId, ctx) : error;
+    }
+    if (!member?.isVerified) {
       if (file) await rm(file, { force: true });
-      throw error;
+      throw notFinished(input.email, 'the app did not take its invite');
     }
     return {
       data: { database: admin.database, user: { userId, email: input.email }, member: memberOf(member), ...(file ? { passwordFile: file } : {}) },

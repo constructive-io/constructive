@@ -35,6 +35,8 @@ let members: Membership[];
 let defaults: { id: string; isVerified: boolean; isApproved: boolean };
 // What happens while the app makes a user.
 let onProvision: (() => void) | undefined;
+// The operations whose answer the backend loses on the way back.
+let dropped: Set<string>;
 // The file the steps of a test user name: in the home directory, outside every project.
 const HOME_PASSWORD_FILE = path.join(os.homedir(), 'test-user.pw');
 
@@ -80,6 +82,7 @@ beforeEach(async () => {
   seen = [];
   noteCount = undefined;
   onProvision = undefined;
+  dropped = new Set();
   members = [membership('buyer-1', { isOwner: true, isAdmin: true, isVerified: true, isApproved: true, isActive: true }), membership(WAITING, { isVerified: true }), membership(APPROVED, { isVerified: true, isApproved: true, isActive: true })];
   defaults = { id: 'd-1', isVerified: false, isApproved: false };
   // Each plane is a host of its own, as the backend serves them: the app of the database "shop" is auth-shop and api-shop.
@@ -90,6 +93,10 @@ beforeEach(async () => {
       const { query = '', variables } = JSON.parse(body || '{}');
       const host = String(req.headers.host).split(':')[0];
       seen.push({ host, bearer: req.headers.authorization?.replace(/^Bearer /, ''), query });
+      if (dropped.has(/^\s*(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? '')) {
+        seen.at(-1).input = variables?.input ?? variables;
+        return req.socket.destroy();
+      }
       res.setHeader('content-type', 'application/json');
       // The liveness probe of the app endpoint, which every bound app answers.
       if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return res.end(JSON.stringify({ data: { __typename: 'Query' } }));
@@ -107,6 +114,9 @@ beforeEach(async () => {
       // A sign-up with the invite of the user the app made sets its password, and verifies and approves it.
       if (host.startsWith('auth') && query.includes('signUp')) {
         seen.at(-1).input = variables?.input;
+        if (variables?.input?.email === 'refused-claim@example.com') {
+          return res.end(JSON.stringify({ data: { signUp: null }, errors: [{ message: 'INVITE_NOT_FOUND', path: ['signUp'], extensions: { code: 'INVITE_NOT_FOUND', class: 'public' } }] }));
+        }
         if (variables?.input?.inviteToken === 'invite-tok') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true, isApproved: true, isActive: true });
         return res.end(JSON.stringify({ data: { signUp: { clientMutationId: null } } }));
       }
@@ -460,6 +470,27 @@ describe('the members of the app of this directory', () => {
     const { code } = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--yes'], 'chosen-pw');
     expect(code).toBe(0);
     expect(seen.filter((call) => /signUp/.test(call.query)).map((call) => call.host)).toEqual(['auth-shop.localhost']);
+  });
+
+  it('keeps the password file while the app may have set that password: the answer to the claim of the invite or the read after it lost; a claim the app refused removes it', async () => {
+    await signedInToApp();
+    for (const operation of ['ClaimAppInvite', 'AppMember']) {
+      dropped = new Set([operation]);
+      const file = path.join(outside, `${operation}.pw`);
+      const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', file, '--yes']);
+      expect(code).toBe(1);
+      expect(fs.readFileSync(file, 'utf8')).toBe(seen.filter((call) => /signUp/.test(call.query)).at(-1).input.password);
+      expect(json.error.message).toContain(`kept in ${file}`);
+      expect(json.error.message).toMatch(/may have set it/);
+      expect(json.error.hint).toContain(TESTER);
+      expect(stepWords(json)[0]).toEqual(['app', 'members']);
+    }
+
+    dropped = new Set();
+    const refused = await run(['app', 'members', 'add', 'refused-claim@example.com', '--save-password', path.join(outside, 'refused.pw'), '--yes']);
+    expect(refused.code).toBe(1);
+    expect(seen.at(-1).input).toMatchObject({ email: 'refused-claim@example.com' });
+    expect(fs.existsSync(path.join(outside, 'refused.pw'))).toBe(false);
   });
 
   it('approves a member who waits by user id, says so of one approved already, and names no member it does not find', async () => {
