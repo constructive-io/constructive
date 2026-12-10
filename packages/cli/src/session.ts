@@ -814,8 +814,10 @@ export function backendError(response: HttpGraphQLResponse<unknown>, action: str
 
 /**
  * One request to the auth plane with the person's credential: the backend's public code when it refused, or the
- * `result` of its one root field. A check of the password (`VERIFY_PASSWORD`) or of a mailed code (`VERIFY_CODE`)
- * makes the credential's own session fresh for the backend's step-up window, so a change sent after it passes.
+ * `result` of its one root field. A failed transport or a lost answer is no refusal, so it is the command's error, which
+ * says when the change may have been made. A check of the password (`VERIFY_PASSWORD`) or of a mailed code
+ * (`VERIFY_CODE`) makes the credential's own session fresh for the backend's step-up window, so a change sent after it
+ * passes.
  */
 export async function authStep(session: Session, query: string, variables?: Record<string, unknown>): Promise<{ code: string } | { result: unknown }> {
   const backend = activeBackend(session)!;
@@ -826,8 +828,8 @@ export async function authStep(session: Session, query: string, variables?: Reco
     ...(variables ? { variables } : {})
   });
   const code = response.errors[0]?.extensions?.code;
-  if (typeof code === 'string') return { code };
-  if (response.errors.length > 0) throw backendError(response, 'Checking that it is you', session);
+  if (typeof code === 'string' && !transportFailure(response.errors)) return { code };
+  if (response.errors.length > 0) throw backendError(response, `The request to ${backend.authEndpoint}`, session);
   return { result: Object.values(response.data ?? {})[0]?.result };
 }
 
