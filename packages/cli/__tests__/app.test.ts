@@ -33,6 +33,8 @@ const membership = (actorId: string, state: Partial<Membership> = {}): Membershi
 // The members and the membership defaults of the app shop, as its admin plane keeps them.
 let members: Membership[];
 let defaults: { id: string; isVerified: boolean; isApproved: boolean };
+// When the access token of an app sign-in ends.
+let appTokenEnds: string;
 // What happens while the app makes a user.
 let onProvision: (() => void) | undefined;
 // The operations whose answer the backend loses on the way back.
@@ -81,6 +83,7 @@ beforeEach(async () => {
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
   noteCount = undefined;
+  appTokenEnds = '2030-01-01T00:00:00Z';
   onProvision = undefined;
   dropped = new Set();
   members = [membership('buyer-1', { isOwner: true, isAdmin: true, isVerified: true, isApproved: true, isActive: true }), membership(WAITING, { isVerified: true }), membership(APPROVED, { isVerified: true, isApproved: true, isActive: true })];
@@ -132,7 +135,7 @@ beforeEach(async () => {
       }
       if (host === 'auth-shop.localhost') {
         const ok = variables?.input?.password === 'app-pw';
-        return res.end(JSON.stringify({ data: { signIn: { result: ok ? { userId: 'buyer-1', accessToken: 'app-token', accessTokenExpiresAt: '2030-01-01T00:00:00Z', mfaRequired: false } : null } } }));
+        return res.end(JSON.stringify({ data: { signIn: { result: ok ? { userId: 'buyer-1', accessToken: 'app-token', accessTokenExpiresAt: appTokenEnds, mfaRequired: false } : null } } }));
       }
       // The api plane has none of the app's tables, and refuses a document that names one as the backend does.
       const unknown = /\b(notes|createNote|bogus)\b/.exec(query)?.[1];
@@ -760,6 +763,17 @@ describe('the steps that act as the app sign-in', () => {
     expect(steps.filter((step) => step.when)).toEqual([]);
     expect(words(await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx)).at(-1)).toEqual(['records', 'add', 'notes', '--records', '<json>']);
     expect(words((await run(['status'])).json.meta.next)).not.toContainEqual(signIn);
+  });
+
+  it('count an app sign-in whose access token has ended as none, as the record tools do', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    appTokenEnds = '2020-01-01T00:00:00Z';
+    expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
+    const { ctx } = await commandContext([], { env: process.env, cwd: project });
+    const added = await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx);
+    expect(words(added).slice(-2)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin'], ['records', 'add', 'notes', '--records', '<json>']]);
+    expect(added.at(-1).when).toMatch(/^Only once the person is signed in to the app/);
   });
 
   it('end the access explain prose with the test users, which it says the owner makes with the person\'s app sign-in', async () => {

@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type NextStep } from '@agentic-kit/command';
-import { projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
+import { appTokenExpiry, projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
 import { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession, SignInError } from '@agentic-kit/session';
 import { z } from 'zod';
 
@@ -54,14 +54,15 @@ export async function appUserOf(session: Session, cwd: string): Promise<AppUser 
 }
 
 /**
- * `steps`, which act as the user signed in to the app of this directory. With no one signed in to it, the person's own
- * sign-in to the app comes first, and each step waits for it, since only the person has their password.
+ * `steps`, which act as the user signed in to the app of this directory. With no one signed in to it, or a sign-in the
+ * record tools no longer act as, the person's own sign-in to the app comes first, and each step waits for it, since only
+ * the person has their password.
  */
 export async function afterAppSignIn(ctx: CommandContext, steps: NextStep[]): Promise<NextStep[]> {
   if (!steps.length) return steps;
   const session = openPersonSession(ctx);
   const app = await appUserOf(session, ctx.cwd);
-  if (!app || app.user) return steps;
+  if (!app || (app.user && appTokenExpiry(app.user.expiresAt).usable)) return steps;
   return [
     appSignInStep(ctx, activeAccount(session)?.email, `Sign in to the app ${app.database.name} as its owner first, with the person's own email and password: the steps after this act as that sign-in`),
     ...steps.map((step) => ({ ...step, when: AFTER_APP_SIGN_IN }))
