@@ -1085,7 +1085,7 @@ export function commandLine(
         out.push(words[index]);
       }
       // A - reads stdin, which this run used up, so the step's words ask for the input again and never hold it.
-      const piped = words.some((word, index) => index < end && !removed.has(index) && (word === '-' || /^--[^=]+=-$/.test(word)));
+      const piped = words.some((word, index) => !removed.has(index) && (word === '-' || (index < end && /^--[^=]+=-$/.test(word))));
       return nextStep(cliName, out, piped ? `${why}, and pipe the same input to stdin again` : why);
     }
   };

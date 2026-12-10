@@ -1348,6 +1348,11 @@ describe('ctx.followUp', () => {
     expect(step).toEqual({ command, argv: command.split(' '), why: 'Apply it' });
   });
 
+  it('asks for the input again when a positional - comes after the separator', async () => {
+    expect((await exec(cli, ['pair', 'one', '--', '-'], { raw: true })).code).toBe(0);
+    expect(seen[seen.length - 1].ctx.followUp(['--yes'], { why: 'Apply it' }).why).toBe('Apply it, and pipe the same input to stdin again');
+  });
+
   it.each([
     [{ drop: ['--bogus'] }, '--bogus'],
     [{ command: 'no such' }, 'no such']
