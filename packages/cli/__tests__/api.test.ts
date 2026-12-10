@@ -904,6 +904,15 @@ describe('api search and api describe with no --plane', () => {
       expect(step.argv).not.toContain('--as');
     });
 
+    it.each([['--yes'], ['--approve', 'plan-1']])('drops %s from the step of a refused change, so the person sees the plan first', async (...approval) => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'mutate', 'mutation { a }', '--plane', 'app-admin', ...approval]);
+      expect(code).toBe(2);
+      expect(seen).toEqual([]);
+      const [step] = json.meta.next;
+      expect(step.argv).toEqual(expect.arrayContaining(['api', 'mutate', 'mutation { a }', '--plane', 'app-admin']));
+      expect(step.argv).not.toEqual(expect.arrayContaining([expect.stringMatching(/^--(as|yes|approve)/)]));
+    });
+
     it('searches every plane but those four, and says that it left them out', async () => {
       const { code, json } = await run(['--as', 'helper', 'api', 'search', 'createNote']);
       expect(code).toBe(0);

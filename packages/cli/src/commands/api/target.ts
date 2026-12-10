@@ -118,7 +118,8 @@ export async function resolveTarget(input: TargetInput, session: Session, ctx: C
       hint: 'Run it as the person, without --as.',
       exitCode: ExitCode.usage,
       details: { flag: '--as' },
-      next: [ctx.followUp([], { why: 'Run it as the person, with the app sign-in', drop: ['--as'] })]
+      // An approval given for the agent is not one for the person, so the step shows the plan before anything applies.
+      next: [ctx.followUp([], { why: 'Run it as the person, with the app sign-in', drop: ['--as', ...(ctx.yes ? ['yes'] : []), ...(ctx.approve ? ['approve'] : [])] })]
     });
   }
   if (isAppPlane(plane)) return appTarget(plane, await boundApp(session, ctx));
