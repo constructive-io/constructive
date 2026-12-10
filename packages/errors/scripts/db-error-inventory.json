@@ -7159,6 +7159,14 @@
     "n_generated": 3,
     "class": "public"
   },
+  "STEP_UP_REQUIRED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "STEP_UP_REQUIRED",
+    "n_source": 1,
+    "n_generated": 3,
+    "class": "public"
+  },
   "STEP_UP_SESSION_INVALID": {
     "count": 18,
     "dynamic": false,

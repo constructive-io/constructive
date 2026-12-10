@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
  *
- * Source of truth: the constructive-db error audit (1015 distinct codes
+ * Source of truth: the constructive-db error audit (1016 distinct codes
  * raised via EXCEPTION/THROW across deploy sources + generated output).
  * Regenerate with `python3 scripts/generate-registry.py` (see README.md).
  *
@@ -10,7 +10,7 @@
  * codes carry their raw message (with %-args rendered as {{argN}}). Curated
  * entries in `registry.ts` override anything here (typed context + refined copy).
  *
- * Counts: 1015 total, 696 public, 319 internal.
+ * Counts: 1016 total, 697 public, 319 internal.
  */
 import { defineError, type DefinedError } from '../define';
 import type { ErrorContext } from '../types';
@@ -937,6 +937,7 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'STATIC_SITES_LIMIT': defineError({ code: 'STATIC_SITES_LIMIT', class: 'public', http: 429, message: 'Static sites limit.' }),
   'STEP_UP_INVALID_TYPE': defineError({ code: 'STEP_UP_INVALID_TYPE', class: 'public', http: 403, message: 'This action requires verification that is not configured correctly. Please contact support.' }),
   'STEP_UP_METHOD_REQUIRED': defineError({ code: 'STEP_UP_METHOD_REQUIRED', class: 'public', http: 403, message: 'Step up method required.' }),
+  'STEP_UP_REQUIRED': defineError({ code: 'STEP_UP_REQUIRED', class: 'public', http: 403, message: 'Step up required.' }),
   'STEP_UP_SESSION_INVALID': defineError({ code: 'STEP_UP_SESSION_INVALID', class: 'public', http: 403, message: 'Step up session invalid.' }),
   'STORAGE_API_NOT_PROVISIONED': defineError({ code: 'STORAGE_API_NOT_PROVISIONED', class: 'public', http: 400, message: 'Storage api not provisioned.' }),
   'STORAGE_BUCKET_KEY_BLANK': defineError({ code: 'STORAGE_BUCKET_KEY_BLANK', class: 'internal', http: 500, message: 'Storage bucket key blank.' }),
@@ -1956,6 +1957,7 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'STATIC_SITES_LIMIT': { class: 'public', dynamic: false, generatedOnly: false },
   'STEP_UP_INVALID_TYPE': { class: 'public', dynamic: false, generatedOnly: false },
   'STEP_UP_METHOD_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
+  'STEP_UP_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
   'STEP_UP_SESSION_INVALID': { class: 'public', dynamic: false, generatedOnly: false },
   'STORAGE_API_NOT_PROVISIONED': { class: 'public', dynamic: false, generatedOnly: false },
   'STORAGE_BUCKET_KEY_BLANK': { class: 'internal', dynamic: false, generatedOnly: false },
@@ -2061,4 +2063,4 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
 };
 
 /** Total number of codes collected from constructive-db. */
-export const GENERATED_CODE_COUNT = 1015;
+export const GENERATED_CODE_COUNT = 1016;
