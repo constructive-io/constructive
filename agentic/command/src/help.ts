@@ -254,7 +254,11 @@ const page = (lines: string[], width?: number, command?: (line: string) => boole
 export function rootHelp(config: CliConfig, table: FlagTable, width?: number): string {
   const lines = [`${config.name} ${config.version}`];
   if (config.description) lines.push(config.description);
+  const start = config.start ?? [`Agents: run "${config.name} --llms" for the command index and the notes for agents.`];
   lines.push(
+    '',
+    'Start here:',
+    ...start.map((line) => `  ${line}`),
     '',
     'Usage:',
     `  ${config.name} <command> [flags]`,
@@ -268,13 +272,7 @@ export function rootHelp(config: CliConfig, table: FlagTable, width?: number): s
   if (config.topics?.length) {
     lines.push('', 'Help topics:', ...columns(config.topics.map((topic) => [topic.name, topic.summary])), '', `Run "${config.name} help <topic>" to read one.`);
   }
-  lines.push(
-    '',
-    'Global flags:',
-    ...columns(table.flags.map((def) => flagRow(def, []))),
-    '',
-    `Agents: run "${config.name} --llms" for the command index and the notes for agents.`
-  );
+  lines.push('', 'Global flags:', ...columns(table.flags.map((def) => flagRow(def, []))));
   return page(lines, width);
 }
 

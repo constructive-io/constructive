@@ -57,8 +57,10 @@ export {
   AccessPolicyZod,
   AuthzTypeZod,
   type Blueprint,
+  blueprintDefinitionShape,
   blueprintProblems,
   BlueprintZod,
+  COLUMN_LIMIT_NODE,
   type FieldBlueprint,
   type TableBlueprint,
 } from './blueprint/blueprint-schema';
@@ -69,11 +71,12 @@ export {
   buildBlueprint,
   CONSTRUCTION_DEADLINE_MS,
   type ConstructionTableMap,
-  readConstructionFailure,
+  type StoredBuildError,
   waitForConstruction,
   type WaitForConstructionOptions,
 } from './blueprint-construction';
 export {
+  appTokenExpiry,
   CONTEXT_ENV_KEYS,
   CONTEXT_ENV_PREFIX,
   type ContextEnvKey,
@@ -234,6 +237,7 @@ export const {
   deleteRecordsTool,
   deleteTableTool,
   deleteTemplateTool,
+  describeNodeTypeTool,
   describePolicyTypeTool,
   describeSchemaTool,
   explainAccessTool,

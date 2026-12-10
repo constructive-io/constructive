@@ -1,15 +1,17 @@
-import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, isCliError, type Planned, type ReadCommand } from '@agentic-kit/command';
+import { type ChangeCommand, CliError, type CommandContext, type CommandDefinition, ExitCode, isCliError, type NextStep, type Planned, type ReadCommand } from '@agentic-kit/command';
 import { type ConfirmPrompt, listed } from '@agentic-kit/harness';
 import { createHash } from 'crypto';
-import { type FragmentDefinitionNode, type GraphQLError, Kind, type OperationDefinitionNode, parse, print, type SelectionNode } from 'graphql';
+import { type FragmentDefinitionNode, type GraphQLError, Kind, type OperationDefinitionNode, parse, print, type SelectionNode, specifiedScalarTypes } from 'graphql';
 import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
 import { changeExamples, CLI_NAME, failureNext, openSession, type StoredCredentialUse } from '../../session';
+import { ORGANIZATIONS_OF_ACCOUNT } from './schema';
 import {
   documentError,
   FIX_DOCUMENT,
   type Plane,
+  reachableTargets,
   type ReadRequest,
   readRequest,
   type RequestNext,
@@ -251,22 +253,41 @@ async function request(input: DocumentInput, ctx: CommandContext, command: strin
 
 type Requested = Awaited<ReturnType<typeof request>>;
 
-/** The root fields of the operation that the API of the database bound to this directory has; none when it is not bound. */
-async function appRootFields(operation: Operation, ctx: CommandContext): Promise<string[]> {
-  const root = operation.type === 'mutation' ? 'mutationType' : 'queryType';
+const ROOT_KEYS: Record<Operation['type'], string> = { query: 'queryType', mutation: 'mutationType', subscription: 'subscriptionType' };
+
+/**
+ * The planes this run can reach, other than the one `sent` went to, whose root type for the operation has every root
+ * field of it, so the whole document can go there: the planes of the backend and those of the app of this directory.
+ * A plane that cannot be read has none.
+ */
+async function planesWithRootFields(operation: Operation, sent: Target, ctx: CommandContext): Promise<Plane[]> {
+  const root = ROOT_KEYS[operation.type];
+  const fields = [...new Set(operation.fields.map((field) => field.name).filter((name) => !name.startsWith('__')))];
   try {
-    const target = await resolveTarget({ plane: 'app' }, await openSession(ctx), ctx);
-    const data = (await send(target, { query: `{ __schema { ${root} { fields { name } } } }` }, `Reading the root fields of ${target.endpoint}`, () => [])) as {
-      __schema: Record<string, { fields: Array<{ name: string }> } | null>;
-    };
-    const names = new Set((data.__schema[root]?.fields ?? []).map((field) => field.name));
-    return [...new Set(operation.fields.map((field) => field.name))].filter((name) => names.has(name));
+    const { targets } = await reachableTargets(await openSession(ctx), ctx);
+    const found = await Promise.all(
+      targets
+        .filter((target) => target.plane !== sent.plane)
+        .map(async (target): Promise<Plane[]> => {
+          try {
+            const data = (await send(target, { query: `{ __schema { ${root} { fields { name } } } }` }, `Reading the root fields of ${target.endpoint}`, () => [])) as {
+              __schema: Record<string, { fields: Array<{ name: string }> } | null>;
+            };
+            const names = new Set((data.__schema[root]?.fields ?? []).map((field) => field.name));
+            return fields.every((name) => names.has(name)) ? [target.plane] : [];
+          } catch {
+            return [];
+          }
+        })
+    );
+    return found.flat();
   } catch {
     return [];
   }
 }
 
 const ROOT_TYPES: Record<Operation['type'], string> = { query: 'Query', mutation: 'Mutation', subscription: 'Subscription' };
+const BUILT_IN_SCALARS = new Set(specifiedScalarTypes.map((type) => type.name));
 
 /** The root fields of the operation that the answer refused as fields its root type does not have. */
 function refusedRootFields(details: unknown, operation: Operation): string[] {
@@ -278,28 +299,114 @@ function refusedRootFields(details: unknown, operation: Operation): string[] {
   });
 }
 
+/** The steps that read the schema where the document went wrong, from the validation messages of the answer, and a hint for a list filtered the way this API does not. */
+function documentRefusal(details: unknown, input: DocumentInput, ctx: CommandContext): { next: NextStep[]; hint?: string } {
+  const errors = (details as { errors?: Array<Pick<GraphQLError, 'message'>> } | undefined)?.errors ?? [];
+  const roots = new Set(Object.values(ROOT_TYPES));
+  const describe = (name: string, why: string): NextStep => ctx.nextFor('api describe', { name, plane: input.plane }, why);
+  // A type as GraphQL prints it, [Type!]! for a list; a built-in scalar has nothing more to describe than the message says.
+  const describeType = (printed: string, why: (name: string) => string): NextStep[] => {
+    const name = /\w+/.exec(printed)[0];
+    return BUILT_IN_SCALARS.has(name) ? [] : [describe(name, why(name))];
+  };
+  const hints: string[] = [];
+  const next = errors.flatMap(({ message = '' }): NextStep[] => {
+    const argument = /^Unknown argument "(\w+)" on field "(\w+)\.(\w+)"/.exec(message);
+    if (argument) {
+      const [, name, type, field] = argument;
+      if (name === 'filter' || name === 'condition') hints.push(`This API filters a list with where:, not ${name}:, as in ${field}(where: { name: { equalTo: "notes" } }).`);
+      return [describe(`${type}.${field}`, `See the arguments of ${type}.${field}`)];
+    }
+    const selection = /^Field "(\w+)" of type "([^"]+)" must have a selection of subfields/.exec(message);
+    if (selection) return describeType(selection[2], (name) => `See the fields of ${name} to select in ${selection[1]} { ... }`);
+    const required = /^Field "\w+" argument "(\w+)" of type "([^"]+)" is required/.exec(message);
+    if (required) return describeType(required[2], (name) => `See ${name}, the type of the argument ${required[1]}`);
+    const requiredField = /^Field "(\w+)\.\w+" of required type "[^"]+" was not provided/.exec(message);
+    if (requiredField) return [describe(requiredField[1], `See the fields a value of ${requiredField[1]} must give`)];
+    const value = /^Expected value of type "([^"]+)"/.exec(message) ?? /^Value "[^"]*" does not exist in "(\w+)" enum/.exec(message);
+    if (value) return describeType(value[1], (name) => `See the values ${name} takes`);
+    const undeclared = /^Variable "\$(\w+)" is not defined/.exec(message);
+    if (undeclared) {
+      const name = undeclared[1];
+      hints.push(`Declare $${name} in the operation, as in query Q($${name}: <type>), with the type of the argument it fills: "${CLI_NAME} api describe <Type>.<field>" gives the type of each argument.`);
+    }
+    const mistyped = /^Variable "\$(\w+)" of type "[^"]+" used in position expecting type "([^"]+)"/.exec(message);
+    if (mistyped) hints.push(`Declare $${mistyped[1]} as ${mistyped[2]}, the type of the argument it fills.`);
+    const unused = /^Variable "\$(\w+)" is never used/.exec(message);
+    if (unused) hints.push(`Remove $${unused[1]} from the variables of the operation, or pass it to the argument it was meant for.`);
+    const field = /^Cannot query field "(\w+)" on type "(\w+)"/.exec(message);
+    if (field) {
+      const [, name, type] = field;
+      // A root field this plane lacks may be on another plane, which only a search of every plane finds.
+      return roots.has(type) ? [ctx.nextFor('api search', { term: name }, `Find ${name} on every plane`)] : [describe(type, `See the fields of ${type}`)];
+    }
+    const inputField = /^Field "\w+" is not defined by type "(\w+)"/.exec(message);
+    if (inputField) return [describe(inputField[1], `See the fields of ${inputField[1]}`)];
+    const type = /^Unknown type "(\w+)"\.(?: Did you mean "(\w+)")?/.exec(message);
+    if (type) {
+      const [, name, suggested] = type;
+      return [suggested ? describe(suggested, `See ${suggested}, the type the backend suggests for ${name}`) : ctx.nextFor('api search', { term: name, plane: input.plane }, `Find types named like ${name}`)];
+    }
+    return [];
+  });
+  return { next: next.filter((step, index) => next.findIndex((other) => other.command === step.command) === index), ...(hints.length ? { hint: [...new Set(hints)].join(' ') } : {}) };
+}
+
 /**
- * Sends the document. When the default plane refuses a root field of it that its root type does not have and the app
- * of this directory has, the error says so, and its step sends the document there; for a change, as a new plan, since
- * it goes to another API.
+ * The hint and step for an answer whose public code is all the backend says. getOrganizationId answers
+ * ENTITY_TYPE_NOT_FOUND to a call without the entity it is about, which agents make for the organization of the account.
+ */
+function codeRefusal(details: unknown, ctx: CommandContext): { next: NextStep[]; hint: string } | undefined {
+  const errors = (details as { errors?: Array<Pick<GraphQLError, 'extensions' | 'path'>> } | undefined)?.errors ?? [];
+  const field = errors.find((error) => error.extensions?.code === 'ENTITY_TYPE_NOT_FOUND')?.path?.[0];
+  if (typeof field !== 'string') return undefined;
+  return {
+    hint:
+      `${field} gives the organization that owns an entity, from the id of that entity and the scope of its kind of membership, so it does not find the organization of the account. ` +
+      'An organization is a user of type 2, and its id is the one answered when it was made; the step lists the organizations this account sees, with their ids.',
+    next: [ctx.next(['api', 'query', ORGANIZATIONS_OF_ACCOUNT, '--plane', 'auth'], 'List the organizations this account sees, with their ids')]
+  };
+}
+
+/**
+ * Sends the document. When the plane refuses root fields of it that its root type does not have and another plane this
+ * run can reach has every root field of the document, the error names that plane, and its step sends the document there; for a change, as a new
+ * plan, since it goes to another API. Any other document the backend refuses as GraphQL gets the steps of
+ * `documentRefusal`, and one it refuses by a code that says too little those of `codeRefusal`.
  */
 async function sendDocument(input: DocumentInput, { target, operation, read, failureNext }: Requested, action: string, ctx: CommandContext): Promise<unknown> {
   try {
     return await send(target, { ...read.body, verbatim: true }, action, failureNext);
   } catch (error) {
-    if (input.plane !== undefined || !isCliError(error) || error.code !== 'invalid-input') throw error;
-    const refused = refusedRootFields(error.details, operation);
-    if (refused.length === 0) throw error;
-    const fields = (await appRootFields(operation, ctx)).filter((name) => refused.includes(name));
-    if (fields.length === 0) throw error;
-    const where = `${listed(fields)} ${fields.length === 1 ? 'is' : 'are'} on the API of the app of this directory, not on the api plane`;
+    if (!isCliError(error)) throw error;
+    const coded = error.code === 'failed' ? codeRefusal(error.details, ctx) : undefined;
+    if (coded) throw new CliError<CliCode>({ code: 'failed', message: error.message, hint: coded.hint, exitCode: error.exitCode, details: error.details, next: coded.next });
+    if (error.code !== 'invalid-input') throw error;
+    const fields = [...new Set(refusedRootFields(error.details, operation))];
+    const planes = fields.length ? await planesWithRootFields(operation, target, ctx) : [];
+    if (planes.length) {
+      const one = fields.length === 1;
+      const where = `${listed(fields)} ${one ? 'is' : 'are'} not on the ${target.plane} plane: the ${listed(planes)} ${planes.length === 1 ? 'plane has' : 'planes have'} ${one ? 'it' : 'them'}`;
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: error.message,
+        hint: `${where}. Run the document again with --plane ${planes.length === 1 ? planes[0] : 'and one of them'}.`,
+        exitCode: ExitCode.usage,
+        details: error.details,
+        next: planes.map((plane) =>
+          ctx.followUp(['--plane', plane], { why: `Send the document to the ${plane} plane, which has ${listed(fields)}`, drop: ['plane', ...(isChange(operation) ? ['yes', 'approve'] : [])] })
+        )
+      });
+    }
+    const refusal = documentRefusal(error.details, input, ctx);
+    if (!refusal.next.length && !refusal.hint) throw error;
     throw new CliError<CliCode>({
       code: 'invalid-input',
       message: error.message,
-      hint: `${where}. Run the document again with --plane app.`,
+      hint: refusal.hint ?? error.hint,
       exitCode: ExitCode.usage,
       details: error.details,
-      next: [ctx.followUp(['--plane', 'app'], { why: `Send the document to the app: ${where}`, drop: isChange(operation) ? ['yes', 'approve'] : [] })]
+      ...(refusal.next.length ? { next: refusal.next } : {})
     });
   }
 }
@@ -314,7 +421,7 @@ const apiQuery: ReadCommand<typeof DOCUMENT_INPUT, unknown> = {
   name: 'api query',
   summary: 'Run a GraphQL query',
   description:
-    'Sends a GraphQL query to a plane of the session backend (api by default) with the session credential, and prints its data. ' +
+    'Sends a GraphQL query to a plane (api by default), with the session credential on a plane of the backend and the app sign-in on a plane of the app, and prints its data. ' +
     'A query only reads, so it runs at once; a mutation or a subscription runs with api mutate.',
   effect: 'read',
   input: DOCUMENT_INPUT,
@@ -338,7 +445,7 @@ const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> 
   name: 'api mutate',
   summary: 'Run a GraphQL mutation',
   description:
-    'Sends a GraphQL document with a mutation or a subscription to a plane of the session backend, with the session credential. ' +
+    'Sends a GraphQL document with a mutation or a subscription to a plane (api by default), with the credential api query sends there. ' +
     'It is a change: without --yes it stops with the plan (the endpoint, the account, each root field with its arguments, and the variables) until a person approves it.',
   effect: 'destructive',
   input: DOCUMENT_INPUT,

@@ -1,9 +1,10 @@
-import { type HarnessTool, identifierParam, idParam, strictObject, textParam, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
+import { type HarnessTool, identifierParam, idParam, listed, strictObject, textParam, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { ProjectContext } from '../context';
-import { failedResult, failureFromError, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
+import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
 import { projectReady } from '../ready';
+import { readTables } from '../table-access';
 
 export type EntityTypeSummary = {
   id: string;
@@ -155,23 +156,49 @@ type CreateParams = z.infer<typeof CreateEntityTypeZod>;
 
 const prefixOf = (params: CreateParams): string => params.prefix?.trim() || defaultPrefix(params.name);
 
-/** What create_entity_type checks before it changes anything: the project, and a prefix no entity type has. */
+/** The prefixes of the members the database has: of each entity type, and of its own users and organizations. */
+async function readMemberPrefixes(context: ProjectContext): Promise<Result<string[]>> {
+  try {
+    const result = await context.modules.membershipsModule
+      .findMany({ where: { databaseId: { equalTo: context.databaseId } }, select: { prefix: true } })
+      .unwrap();
+    return { kind: 'ok', value: result.membershipsModules.nodes.flatMap((node) => (node.prefix ? [node.prefix] : [])) };
+  } catch (err) {
+    return { kind: 'failed', failure: failureFromError(err, 'Failed to read the members of the project database') };
+  }
+}
+
+/**
+ * What create_entity_type checks before it changes anything: the project, a prefix that no entity type and no members
+ * of the database have, and no table of the name its entity table takes.
+ */
 export async function createEntityTypeReady(params: CreateParams, cwd: string): Promise<Result<ProjectContext>> {
   const ready = await projectReady(cwd);
   if (ready.kind === 'failed') return ready;
   const read = await readEntityTypes(ready.value);
   if (read.kind === 'failed') return read;
   const prefix = prefixOf(params);
+  const taken = (message: string, hint: string, calls?: ToolCallSuggestion[]): Result<ProjectContext> => ({
+    kind: 'failed',
+    failure: { code: 'name-taken', message: `Failed to create entity type "${params.name}": ${message}`, hint, ...(calls ? { calls } : {}) },
+  });
   if (read.value.some((type) => type.prefix === prefix)) {
-    return {
-      kind: 'failed',
-      failure: {
-        code: 'name-taken',
-        message: `Failed to create entity type "${params.name}": an entity type with the prefix "${prefix}" already exists in this database.`,
-        hint: 'Choose another name or prefix; check the entity types that exist.',
-        calls: [LIST_ENTITY_TYPES],
-      },
-    };
+    return taken(`an entity type with the prefix "${prefix}" already exists in this database.`, 'Choose another name or prefix; check the entity types that exist.', [LIST_ENTITY_TYPES]);
+  }
+  const members = await readMemberPrefixes(ready.value);
+  if (members.kind === 'failed') return members;
+  if (members.value.includes(prefix)) {
+    return taken(
+      `the database has members with the prefix "${prefix}" already, though no entity type made them, so the tables of an entity type with that prefix would take names that exist.`,
+      `Choose another name or prefix: the members of this database have the prefixes ${listed(members.value.map((name) => `"${name}"`))}.`,
+    );
+  }
+  // The backend names the entity table <prefix>s, in the schema of the app's tables.
+  const table = `${prefix}s`;
+  const tables = await readTables(ready.value, [table]);
+  if (tables.kind === 'failed') return tables;
+  if (tables.value.some((found) => found.name === table)) {
+    return taken(`the database has a table named "${table}", and an entity type with the prefix "${prefix}" makes its table under that name.`, 'Choose another name or prefix, or rename that table.', [DESCRIBE_SCHEMA]);
   }
   return ready;
 }
@@ -219,7 +246,9 @@ export const createEntityTypeTool: HarnessTool<typeof CreateEntityTypeZod, Entit
         [suggest('run_codegen', {}, 'Generate the typed SDK with the new entity type')],
       );
     } catch (err) {
-      return fail(failureFromError(err, action, { taken: `an entity type with the prefix "${prefixOf(params)}" already exists in this database.`, check: LIST_ENTITY_TYPES }));
+      // The backend's answer names no constraint, so an entity type and a table of the same name cannot be told apart.
+      const failure = failureFromError(err, action, { taken: 'the backend refused a name as taken: by an entity type or by a table of that name.', check: LIST_ENTITY_TYPES });
+      return fail(failure.code === 'name-taken' ? { ...failure, calls: [LIST_ENTITY_TYPES, DESCRIBE_SCHEMA] } : failure);
     }
   },
 };

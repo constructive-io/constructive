@@ -1,7 +1,7 @@
 import type { ToolFailureCode } from '@agentic-kit/harness';
 
 import { failureFromError, failureFromErrors, passwordMeetsStepUp } from '../src/failure';
-import { type GraphQLError, NoAnswerError, transportFailure } from '../src/graphql-http';
+import { classifyBackendErrors, type GraphQLError, NoAnswerError, transportFailure } from '../src/graphql-http';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 // What graphql/server/src/middleware/format-error.ts at main sends for one
@@ -87,6 +87,12 @@ const EVENTS: Event[] = [
     event: 'signed out (UNAUTHENTICATED raise)',
     sent: answer('UNAUTHENTICATED', { code: 'UNAUTHENTICATED', class: 'public' }),
     code: 'signed-out',
+  },
+  {
+    // What a live app answered when a user who is not its admin called provisionAppUser.
+    event: 'a procedure refuses a caller without the capability (PERMISSION_DENIED raise)',
+    sent: answer('PERMISSION_DENIED', { code: 'PERMISSION_DENIED', class: 'public' }),
+    code: 'permission-denied',
   },
 ];
 
@@ -177,6 +183,16 @@ describe('a query the backend refused before it ran', () => {
       `The query on http://api.localhost/graphql: the backend answered with the query error at line 1, column 3 (${MESSAGE}).`
     );
     expect(failureFromErrors([raised], 'The query').message).toBe('The query: the backend answered with an error without a public code.');
+  });
+
+  it('shows the words of a refusal that the server gave the code BAD_USER_INPUT, and hides the text of a field error with that code', () => {
+    const VARIABLE = 'Variable "$n" got invalid value; Int cannot represent non-integer value.';
+    const refused: GraphQLError = { message: VARIABLE, locations: [{ line: 1, column: 7 }], extensions: { code: 'BAD_USER_INPUT', httpStatus: 200 } };
+    const raised: GraphQLError = { message: 'a resolver text', locations: [{ line: 1, column: 3 }], path: ['notes'], extensions: { code: 'BAD_USER_INPUT' } };
+
+    expect(failureFromErrors([refused], 'The query').message).toBe(`The query: the backend answered with the query error at line 1, column 7 (${VARIABLE}).`);
+    expect(classifyBackendErrors([refused])).toBe('query');
+    expect(failureFromErrors([raised], 'The query').message).not.toContain('a resolver text');
   });
 });
 

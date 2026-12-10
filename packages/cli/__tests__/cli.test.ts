@@ -16,12 +16,13 @@ import { storeSignedIn } from '../test-utils/sessions';
 
 const IN_SCOPE = [
   'signup', 'login', 'logout', 'whoami', 'status',
+  'mfa add', 'mfa remove', 'mfa backup-codes', 'password change', 'password reset', 'account delete',
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
   'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
-  'app login', 'app signup', 'app logout', 'records add', 'records update', 'records delete', 'records list',
-  'schema show', 'table add', 'table delete', 'blueprint apply',
+  'app login', 'app signup', 'app logout', 'app members', 'app members add', 'app members approve', 'app members defaults', 'records add', 'records update', 'records delete', 'records list',
+  'schema show', 'table add', 'table nodes', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
   'access types', 'access explain', 'access set', 'access add',
   'entity-type list', 'entity-type create', 'entity-type delete',
@@ -101,7 +102,7 @@ describe('the registry', () => {
     const manifest = createConstructiveCli().manifest();
     const planned = manifest.commands.filter((command) => command.effect !== 'read' && !command.immediate && !command.passthrough && !command.stdout);
     expect(planned.filter((command) => command.effect === 'destructive').map((command) => command.name).sort()).toEqual([
-      'access set', 'agent delete', 'agent grant', 'api mutate', 'db delete', 'db recreate', 'entity-type delete',
+      'access set', 'account delete', 'agent delete', 'agent grant', 'api mutate', 'app members approve', 'app members defaults', 'db delete', 'db recreate', 'entity-type delete',
       'field delete', 'field retype', 'records delete', 'records update', 'setup agent', 'table delete', 'template delete'
     ]);
   });
@@ -113,12 +114,21 @@ describe('the registry', () => {
     }
   });
 
-  it('names in the root notes every change with no plan that refuses --dry-run, as the manifest marks it, and the agent setup', () => {
+  it('starts the root help, before the commands, with status, then --llms, then how an agent applies a change and what --yes skips', async () => {
+    const { out } = await run(['--help']);
+    const top = out.slice(0, out.indexOf('Commands:')).split('\n');
+    const at = (pattern: RegExp) => top.findIndex((line) => pattern.test(line));
+    expect(at(/"constructive status" first/)).toBeGreaterThan(0);
+    expect(at(/"constructive --llms"/)).toBe(at(/"constructive status" first/) + 1);
+    expect(top[at(/"constructive --llms"/) + 1]).toMatch(/plan.*--approve <id>.*--yes/);
+  });
+
+  it('names in the root notes every change with no plan that refuses --dry-run, as the manifest marks it, the agent setup, the organization and the blueprint shape', () => {
     const manifest = createConstructiveCli().manifest();
     const none = manifest.commands.filter((command) => command.effect !== 'read' && !command.passthrough && (command.immediate || command.stdout === 'reserved')).map((command) => command.name);
     const listed = manifest.notes.map((note) => /^These have no plan, so they change at once and refuse --dry-run: ([^.]+)\./.exec(note)?.[1]).find(Boolean);
     expect(listed?.split(', ')).toEqual(none);
-    for (const words of ['"constructive setup agent"', '--as <name>', '"constructive mcp"']) {
+    for (const words of ['"constructive setup agent"', '--as <name>', '"constructive mcp"', '"constructive org"', '"constructive blueprint apply --schema"']) {
       expect(manifest.notes.filter((note) => note.includes(words))).toHaveLength(1);
     }
   });
@@ -127,6 +137,45 @@ describe('the registry', () => {
     const { code, json } = await run(argv);
     expect(code).toBe(2);
     expect(json.error.code).toBe('unknown-command');
+  });
+
+  it.each([
+    [['database', 'create', 'shop'], 'db create'],
+    [['database', 'new', 'shop'], 'db create'],
+    [['database', 'delete', 'shop'], 'db delete'],
+    [['database', 'ls'], 'db list'],
+    [['databases'], 'db list']
+  ])('answers %j, a word for a database, with the db command it means', async (argv, command) => {
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', details: { suggestions: [command] } });
+  });
+
+  it.each(createConstructiveCli().manifest().topics.map((topic) => topic.name))('answers the help topic %s typed as a command with its help step', async (name) => {
+    const { code, json } = await run([name, '--json']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', hint: `Did you mean "constructive help ${name}"?` });
+    expect(json.meta.next.map((step: { command: string }) => step.command)).toEqual([`constructive help ${name}`]);
+  });
+
+  it('says an entity type is a kind of group inside the app, and that the organization of the account is something else', async () => {
+    const group = await run(['entity-type', '--help']);
+    expect(group.out).toMatch(/entity-type create +Create a kind of group inside the app/);
+    expect(group.out).not.toMatch(/\borg\b/);
+    const create = await run(['entity-type', 'create', '--help']);
+    expect(create.out).toContain('the organization of your Constructive account is something else: "constructive org" gives the steps that reach it.');
+  });
+
+  it.each([[['org', '--help', '--json']], [['orgs']], [['organization', 'create', 'my-team']], [['team']], [['invite', 'sam@example.com']]])('answers %j with what an organization is, and the operations that make one, find its id, invite a member and see the members, in that order', async (argv) => {
+    const { code, json } = await run(argv);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'unknown-command', hint: expect.stringMatching(/^An organization is a user of type 2 .*becomes its owner/) });
+    expect(json.meta.next.map((step: { command: string; why: string }) => [step.command, step.why])).toEqual([
+      ['constructive api describe createUser --plane auth', expect.stringContaining('createUser(input: {user: {displayName: "<name>", type: 2}})')],
+      ['constructive api describe users --plane auth', expect.stringContaining('users(where: {type: {equalTo: 2}})')],
+      ['constructive api describe createOrgInvite --plane admin', expect.stringContaining('createOrgInvite(input: {orgInvite: {entityId: "<organization id>", email: "<email>"}})')],
+      ['constructive api describe orgMemberships --plane admin', expect.stringContaining('orgMemberships(where: {entityId: {equalTo: "<organization id>"}})')]
+    ]);
   });
 
   it('marks server, explorer and codegen as passthrough', async () => {
@@ -603,8 +652,9 @@ async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unkno
       res.end(JSON.stringify({ data }));
     });
   });
-  // Every interface, IPv4 and IPv6: a *.localhost name may resolve to either.
-  await new Promise<void>((resolve) => server.listen(0, resolve));
+  // The client reaches a *.localhost host on 127.0.0.1 too. Bound to every interface, the port may be one another
+  // process holds on 127.0.0.1, and that process then gets the requests.
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   const endpoint = `http://127.0.0.1:${port}/graphql`;
   return {
@@ -922,6 +972,8 @@ describe('login', () => {
       const wrong = await run(['login', '--context', 'dev', '--email', 'dev@example.com', '--password-stdin'], 'nope');
       expect(wrong.code).toBe(4);
       expect(wrong.json.error.code).toBe('invalid-credentials');
+      expect(wrong.json.error.hint).toContain('password reset --email <email>');
+      expect(wrong.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive --context dev password reset --email dev@example.com']);
     } finally {
       await auth.close();
     }
@@ -1185,6 +1237,7 @@ describe('every change command', () => {
   const uuid = '00000000-0000-4000-8000-000000000002';
   // One run of each change command, with the input it needs; stdin is the second item when the command reads it.
   const RUNS: Record<string, [string[], string?]> = {
+    'account delete': [['account', 'delete']],
     'agent add': [['agent', 'add', 'builder']],
     'agent renew': [['agent', 'renew', 'helper']],
     'agent grant': [['agent', 'grant', 'helper', '--schema-changes']],
@@ -1195,6 +1248,9 @@ describe('every change command', () => {
     'db use': [['db', 'use', 'demo']],
     'db codegen': [['db', 'codegen']],
     'db delete': [['db', 'delete', 'shop']],
+    'app members add': [['app', 'members', 'add', 'tester@example.com', '--save-password', '../tester.pw']],
+    'app members approve': [['app', 'members', 'approve', uuid]],
+    'app members defaults': [['app', 'members', 'defaults', '--approved']],
     'records add': [['records', 'add', 'notes', '--records', '[{"title":"a"}]']],
     'records update': [['records', 'update', 'notes', '--records', '[{"id":"00000000-0000-4000-8000-000000000003","title":"b"}]']],
     'records delete': [['records', 'delete', 'notes', '--all']],
@@ -1219,7 +1275,10 @@ describe('every change command', () => {
   };
   // The only changes with no plan. These run at once: they change the person's own sign-in or stored contexts, which
   // the person typed and a script runs as it is, or only narrow what an agent may do.
-  const AT_ONCE = ['signup', 'login', 'logout', 'app login', 'app signup', 'app logout', 'agent revoke', 'context add', 'context use', 'context remove'];
+  const AT_ONCE = [
+    'signup', 'login', 'logout', 'mfa add', 'mfa remove', 'mfa backup-codes', 'password change', 'password reset',
+    'app login', 'app signup', 'app logout', 'agent revoke', 'context add', 'context use', 'context remove'
+  ];
   // These own their stdio or their flags, so no plan of the layer's can stand before them: codegen takes its own
   // flags, and mcp speaks MCP on stdin and stdout, where its client approves each change.
   const NO_PLAN = ['codegen', 'mcp'];
@@ -1267,8 +1326,11 @@ describe('every change command', () => {
       }
       // Their apply signs in with the person's password and never sends the stored key, so it works all the same.
       const afresh = ['agent add', 'agent renew', 'setup agent'];
+      // They act as the owner of the app on its admin plane, and the fake backend is at an IP address, which has no planes of an app.
+      const asAppOwner = ['app members add', 'app members approve', 'app members defaults'];
+      const outcome = (name: string): unknown[] => (asAppOwner.includes(name) ? [2] : [4, 'signed-out', 'login']);
       expect(outcomes).toEqual(Object.fromEntries(Object.keys(RUNS).filter((name) => !local.includes(name)).flatMap((name) =>
-        afresh.includes(name) ? [[name, [3]], [`${name} --dry-run`, [0]]] : [[name, [4, 'signed-out', 'login']], [`${name} --dry-run`, [4, 'signed-out', 'login']]])));
+        afresh.includes(name) ? [[name, [3]], [`${name} --dry-run`, [0]]] : [[name, outcome(name)], [`${name} --dry-run`, outcome(name)]])));
     } finally {
       await backend.close();
     }

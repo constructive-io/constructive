@@ -127,9 +127,13 @@ export function checkedBackend(endpoints: BackendEndpoints): BackendConfig {
  * `api.<rest>` (api.example.com -> auth.example.com). Any other host would send
  * the password to a host the user never named, so it must give every plane.
  */
-function derivedEndpoint(api: Endpoint, plane: Plane): Endpoint {
+function derivesPlanes(api: Endpoint): boolean {
   const labels = new URL(api).hostname.split('.');
-  if (labels[0] !== 'api' || labels.length < 2 || labels.some((label) => label === '')) {
+  return labels[0] === 'api' && labels.length >= 2 && labels.every((label) => label !== '');
+}
+
+function derivedEndpoint(api: Endpoint, plane: Plane): Endpoint {
+  if (!derivesPlanes(api)) {
     throw new EndpointError(
       'not-derivable',
       plane,
@@ -137,6 +141,18 @@ function derivedEndpoint(api: Endpoint, plane: Plane): Endpoint {
     );
   }
   return deriveSubdomainEndpoint(api, plane) as Endpoint;
+}
+
+/**
+ * The planes a backend serves beside the five a context stores. A context never stores them: each is derived from the
+ * api endpoint as a missing plane of the five is, so only a backend on an `api.<rest>` host has them.
+ */
+export const DERIVED_PLANES = ['admin', 'usage', 'storage', 'objects', 'config', 'remote'] as const;
+export type DerivedPlane = (typeof DERIVED_PLANES)[number];
+
+/** The endpoint of `plane` of `backend`, or null when its api host does not start with "api.". */
+export function derivedPlaneEndpoint(backend: BackendConfig, plane: DerivedPlane): Endpoint | null {
+  return derivesPlanes(backend.apiEndpoint) ? (deriveSubdomainEndpoint(backend.apiEndpoint, plane) as Endpoint) : null;
 }
 
 /**

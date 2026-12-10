@@ -1,10 +1,10 @@
-import { CliError, type CommandContext, ExitCode, type ImmediateCommand } from '@agentic-kit/command';
-import { projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
+import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type NextStep } from '@agentic-kit/command';
+import { appTokenExpiry, projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
 import { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession, SignInError } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { type ActiveBackend, activeBackend, AS_PERSON, CLI_NAME, CODE_STDIN, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
+import { activeAccount, type ActiveBackend, activeBackend, AFTER_APP_SIGN_IN, appSignInStep, AS_PERSON, CLI_NAME, CODE_STDIN, openPersonSession, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
 import { readBoundDatabase } from './bound-database';
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
@@ -25,8 +25,8 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
       exitCode: ExitCode.usage
     });
   }
-  const database = await readBoundDatabase(ctx);
-  return { database, context: session.context, backend, signIn: loadAppSession(session.store, session.context, database.id) };
+  const { id, name } = await readBoundDatabase(ctx);
+  return { database: { id, name }, context: session.context, backend, signIn: loadAppSession(session.store, session.context, id) };
 }
 
 /** The app user signed in to the app of the database bound to a directory, as status shows it; `user` is null when there is none. */
@@ -53,8 +53,35 @@ export async function appUserOf(session: Session, cwd: string): Promise<AppUser 
   return { database: { id: database.id, name: database.name }, user };
 }
 
+/**
+ * `steps`, which act as the user signed in to the app of this directory. With no one signed in to it, or a sign-in the
+ * record tools no longer act as, the person's own sign-in to the app comes first, and each step waits for it, since only
+ * the person has their password.
+ */
+export async function afterAppSignIn(ctx: CommandContext, steps: NextStep[]): Promise<NextStep[]> {
+  if (!steps.length) return steps;
+  const session = openPersonSession(ctx);
+  const app = await appUserOf(session, ctx.cwd);
+  if (!app || (app.user && appTokenExpiry(app.user.expiresAt).usable)) return steps;
+  return [
+    appSignInStep(ctx, activeAccount(session)?.email, `Sign in to the app ${app.database.name} as its owner first, with the person's own email and password: the steps after this act as that sign-in`),
+    ...steps.map((step) => ({ ...step, when: AFTER_APP_SIGN_IN }))
+  ];
+}
+
+/** A password the app refused: the app's own reset, and the owner's view of its users. */
+const forgottenAppPassword = (ctx: CommandContext) => ({
+  hint:
+    'The app keeps its own passwords: its forgotPassword on the app-auth plane emails a link to the address, and resetPassword there sets a new password with the token of that link. ' +
+    `As the owner, "${CLI_NAME} app members" lists the users of the app.`,
+  next: [
+    ctx.nextFor('api describe', { name: 'forgotPassword', plane: 'app-auth' }, "Read the app's own password reset"),
+    ctx.next(['app', 'members'], 'See the users of the app, as its owner')
+  ]
+});
+
 const AppLoginInput = z.object({
-  email: z.string().describe("Email of an account of the app: one of the app's own users. The app keeps its own accounts, apart from your Constructive account"),
+  email: z.string().describe('Email of an account of the app. For a database you created, your own Constructive email is one, with the same password'),
   ...PASSWORD_STDIN,
   ...CODE_STDIN
 });
@@ -67,7 +94,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
   description:
     "Signs in to the app of the database bound to this directory, as one of the app's own users, and keeps the sign-in in your store for that database. " +
     "The records commands, the record tools of mcp and api with --plane app act as that user, under the app's own row rules. " +
-    `The app keeps its own accounts: when you created the database, your Constructive email and password are its first one, and "${CLI_NAME} app signup" adds another, to test what a second user sees. ` +
+    `The app keeps its own accounts: when you created the database, your Constructive email and password are its first one, as its owner. "${CLI_NAME} app members add" makes a test user that signs in at once, to test what a second user sees; "${CLI_NAME} app signup" signs one up as the sign-up page of the app does. ` +
     'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag; a second factor, as login takes it.',
   effect: 'write',
   immediate: true,
@@ -90,7 +117,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
     try {
       signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email: input.email, ...proof }));
     } catch (error) {
-      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'app signup', step: resendStep(ctx.next, 'app signup', input.email) });
+      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'app signup', resend: resendStep(ctx.next, 'app signup', input.email), forgotten: forgottenAppPassword(ctx) });
       throw error;
     }
     const data: AppLoginData = {

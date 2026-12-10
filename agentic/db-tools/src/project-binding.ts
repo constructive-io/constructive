@@ -18,12 +18,17 @@ const failed = (message: string, hint?: string): Result<ProjectBindingRead> => (
 
 /**
  * Resolve a project file to its database on exactly one network: project id in the folder, project entry in the
- * shared store, then the apis entry of the selected network. No other network is ever used as a fallback.
+ * shared store, then the apis entry of the selected network. No other network is ever used as a fallback. `dir`, the
+ * folder the file was read from, is named in a failure.
  */
-export function projectBindingFromFile(file: ProjectFile | null, network: string, store: HostProjectStore): Result<ProjectBindingRead> {
+export function projectBindingFromFile(file: ProjectFile | null, network: string, store: HostProjectStore, dir?: string): Result<ProjectBindingRead> {
+  const folder = dir ?? 'this directory';
   const projectId = file?.id;
   if (!projectId) {
-    return failed(`This directory is not bound to a database yet (no project id in ${PROJECT_FILE}).`, 'Create or bind a database for this directory (the person approves it), then retry.');
+    return failed(
+      `No database is linked to ${folder}: it has no project id in ${PROJECT_FILE}.`,
+      'A command acts on the database linked to the folder it runs in, so run it in the folder of the project, or link this folder to a database (the person approves it), then retry.',
+    );
   }
   let project: StoredProject | null;
   try {
@@ -38,7 +43,7 @@ export function projectBindingFromFile(file: ProjectFile | null, network: string
     };
   }
   if (!project) {
-    return failed(`Project ${projectId} has no entry in the shared project store, so this directory is not bound to a database.`, 'Bind the directory again (the person approves it).');
+    return failed(`Project ${projectId} has no entry in the shared project store, so no database is linked to ${folder}.`, 'Bind the directory again (the person approves it).');
   }
   const api = project.apis.find((entry) => entry.network === network);
   if (!api) {
@@ -61,5 +66,5 @@ export function projectBindingFromFile(file: ProjectFile | null, network: string
 export async function readProjectBinding(cwd: string, network: string, store: HostProjectStore): Promise<Result<ProjectBindingRead>> {
   const file = await readProjectFile(cwd);
   if (file.kind === 'failed') return { kind: 'failed', failure: file.failure };
-  return projectBindingFromFile(file.value, network, store);
+  return projectBindingFromFile(file.value, network, store, cwd);
 }

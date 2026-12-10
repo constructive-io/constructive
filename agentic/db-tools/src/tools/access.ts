@@ -2,8 +2,8 @@
 // and a replace of a table's rules. Each sentence comes from the words of a rule's Authz node; no part of a result
 // says who can or cannot reach a row.
 
-import { type HarnessTool, identifierParam, type PlanRule, strictObject, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
-import { type BlueprintNode, type BlueprintPolicy, policyNodeTypes } from 'node-type-registry';
+import { type HarnessTool, identifierParam, nearestName, type PlanRule, strictObject, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
+import { allNodeTypes, type BlueprintNode, type BlueprintPolicy, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
 
 import {
@@ -16,25 +16,31 @@ import {
   ONTO_EXISTING_TABLE,
   POLICY_ROLES,
   policyDifference,
+  type ReadingRule,
+  readLoopFailure,
   type ResolvedPolicy,
   resolveEntityTypes,
   type RuleProblem,
+  ruleRoleGrants,
   TABLE_NEEDS,
   type TableAccessInput,
   type TableKind,
   type TablePolicy,
   tablePolicyFromBlueprint,
+  tablesNamedAlone,
+  tablesRead,
 } from '../access';
 import { AUTHZ_NODES as AUTHZ, ruleRisks } from '../access/policies';
 import type { RuleContext } from '../access/rule-check';
 import { columnsOf, type RelatedColumns } from '../access/words';
-import { type AccessPolicy, AccessPolicyZod, AuthzTypeZod, ruleShapeProblems } from '../blueprint/blueprint-schema';
+import { type AccessPolicy, AccessPolicyZod, COLUMN_LIMIT_NODE, ruleShapeProblems } from '../blueprint/blueprint-schema';
 import type { ProjectContext } from '../context';
 import { failedResult, failureFromError, type FailureMeaning, failureText, noRowCreated, type Result, suggest } from '../failure';
 import { statusAdapter } from '../graphql-http';
+import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
 import { findMetaTable, META_QUERY, type MetaResponse, type RawMetaTable } from '../records/meta';
-import { storedName } from '../schema-resolve';
+import { storedName, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import {
   accessInputOf,
   asWritten,
@@ -43,7 +49,9 @@ import {
   type ColumnChange,
   columnChange,
   columnPlan,
+  copiedRules,
   grantWords,
+  madeBy,
   planRule,
   planTableAccess,
   readOwnTable,
@@ -54,6 +62,7 @@ import {
   ruleWords,
   tableField,
   type TableRecord,
+  type TableSource,
   type WrittenRule,
 } from '../table-access';
 import { LIST_ENTITY_TYPES, readEntityTypes } from './entity-types';
@@ -72,8 +81,19 @@ const explainTable = (table: string, why = 'See the rules the table has'): ToolC
 // ── describe_policy_type ─────────────────────────────────────────────────
 
 const DescribePolicyTypeZod = strictObject('the input', {
-  type: AuthzTypeZod.optional().describe('One Authz node to describe in full; every node in short when left out'),
+  type: z.string().optional().describe('One Authz node to describe in full; every node in short when left out'),
 });
+
+const POLICY_TYPE_NAMES = policyNodeTypes.map((node) => node.name);
+
+/** Why `type` is not a policy type, with the call that shows what it is: a node type, or the policy type it is near. */
+function notPolicyType(type: string): ToolFailure {
+  if (allNodeTypes.some((node) => node.name === type)) {
+    return { code: 'invalid-input', message: `${type} is a node type, not a rule type.`, calls: [suggest('describe_node_type', { type }, `See the node type ${type}`)] };
+  }
+  const meant = nearestName(type, POLICY_TYPE_NAMES);
+  return { code: 'invalid-input', message: `${type} is not a rule type${meant ? `; did you mean "${meant}"?` : '.'}`, calls: [describeType(meant)] };
+}
 
 /** `ontoExistingTable` says in words what `tableKind` means for a table that exists. */
 type PolicyTypeSummary = { name: string; summary?: string; tableKind?: TableKind; ontoExistingTable?: string; risks: string[] };
@@ -106,6 +126,7 @@ export const describePolicyTypeTool: HarnessTool<typeof DescribePolicyTypeZod, {
       return { content: [{ type: 'text', text }], details: { types } };
     }
     const node = policyNodeTypes.find((entry) => entry.name === params.type);
+    if (!node) return failedResult(notPolicyType(params.type), {});
     const needs = TABLE_NEEDS[node.name];
     const type: PolicyTypeDetail = {
       name: node.name,
@@ -139,13 +160,23 @@ const ExplainAccessZod = strictObject('the input', {
 export type ExplainedRule = WrittenRule & Pick<PlanRule, 'words'> & { risks: string[] };
 
 /** The access of one live table: each rule in words, the grants, row security, and what may be wrong. */
-export type ExplainedTable = { name: string; rules: ExplainedRule[]; grants: string[]; rowSecurity: boolean; findings: AccessFinding[] };
+export type ExplainedTable = {
+  name: string;
+  derivedFrom?: TableSource;
+  entityType?: string;
+  rules: ExplainedRule[];
+  grants: string[];
+  rowSecurity: boolean;
+  findings: AccessFinding[];
+};
 
 function explained(table: TableRecord, related?: RelatedColumns): ExplainedTable {
   const input = { ...accessInputOf(table), ...(related ? { related } : {}) };
   return {
     name: table.name,
-    rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related).words, risks: ruleRisks(policy) })),
+    ...(table.derivedFrom ? { derivedFrom: table.derivedFrom } : {}),
+    ...(table.entityType ? { entityType: table.entityType } : {}),
+    rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related, input.grants).words, risks: ruleRisks(policy) })),
     grants: grantWords(input.grants),
     rowSecurity: input.rls_enabled !== false,
     findings: accessFindings(input),
@@ -162,8 +193,11 @@ function rulesText(rules: ExplainedRule[]): string[] {
 }
 
 function accessText(table: ExplainedTable): string[] {
+  const source = table.derivedFrom;
   return [
     table.name,
+    ...(source ? [`  made by ${madeBy(source)}: ${copiedRules(source.table)}, so change the rules of ${source.table}.`] : []),
+    ...(table.entityType ? [`  made by the entity type ${table.entityType}, as its entity table.`] : []),
     ...(table.rules.length ? rulesText(table.rules) : ['  rules: none']),
     `  grants: ${table.grants.join('; ') || 'none'}`,
     ...(table.rowSecurity ? [] : ['  row security: off, so the rules do not apply']),
@@ -190,7 +224,7 @@ export const explainAccessTool: HarnessTool<typeof ExplainAccessZod, { tables: E
     const related = await relatedColumns(ready.value, records.flatMap((table) => table.policyRules), Array.isArray(read.value) ? read.value : undefined);
     if (related.kind === 'failed') return failedResult(related.failure, { tables: [] });
     const tables = records.map((table) => explained(table, related.value));
-    const text = tables.length ? [...tables.flatMap(accessText), TEST_THE_RULES].join('\n') : 'No application tables yet.';
+    const text = tables.length ? [...tables.flatMap(accessText), getHost().testRulesHint ?? TEST_THE_RULES].join('\n') : 'No application tables yet.';
     return { content: [{ type: 'text', text }], details: { tables } };
   },
 };
@@ -497,11 +531,17 @@ export function ruleProblems(
     if (code === 'unknown-role' || !AUTHZ.has(type)) return [];
     return [type, ...path.split('.').filter((part) => AUTHZ.has(part))].map((name) => describeType(name));
   });
+  const all = [
+    ...(found.some(({ code }) => code === 'column-privilege')
+      ? [suggest('describe_node_type', { type: COLUMN_LIMIT_NODE }, 'See the node that lets only the person one column names change the columns it lists')]
+      : []),
+    ...calls,
+  ];
   return {
     code: 'invalid-input',
     message: found.map((problem) => `${label(problem.index)}: ${problem.message}`).join(' '),
     hint: 'Fix each rule the message names; the parameters of each policy type say what its data takes.',
-    calls: calls.filter((call, index) => calls.findIndex((other) => canonical(other.input) === canonical(call.input)) === index),
+    calls: all.filter((call, index) => all.findIndex((other) => canonical(other.input) === canonical(call.input)) === index),
     context: { problems: found.map(({ index, path, code, message }) => ({ rule: index + 1, path, code, message })) },
   };
 }
@@ -551,6 +591,27 @@ const COMPOSITE_CALL = describeType('AuthzComposite');
 // whatever its privileges, role and kind.
 const sameTypeAndData = (rule: { $type: string; data?: unknown; with_check?: unknown }) => canonical([rule.$type, rule.data ?? {}, rule.with_check ?? null]);
 
+/** A rule as it is sent, as the check of loops reads it. */
+export const readingRule = (rule: BlueprintPolicy): ReadingRule => ({
+  type: rule.$type,
+  role: rule.policy_role ?? 'authenticated',
+  privileges: rule.privileges ?? [],
+  data: (rule.data ?? {}) as Record<string, unknown>,
+});
+
+const NOT_MEMBERS = 'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both.';
+
+// The same check as `rule`, for `role`, inside an AuthzComposite: a rule of another type, which the backend keeps beside it.
+const inComposite = (rule: { $type: string; data?: unknown; privileges?: readonly string[]; permissive?: boolean; with_check?: unknown }, role: string): string =>
+  JSON.stringify({
+    $type: 'AuthzComposite',
+    policy_role: role,
+    ...(rule.privileges ? { privileges: rule.privileges } : {}),
+    ...(rule.permissive === false ? { permissive: false } : {}),
+    data: { [rule.$type]: rule.data ?? {} },
+    ...(rule.with_check ? { with_check: rule.with_check } : {}),
+  });
+
 /**
  * The rules a change sends, as the backend creates them, or the failure that names the first rule the backend would
  * skip or refuse. Rules of one policy type, role, kind and data become one rule with all their privileges (in lower
@@ -570,7 +631,7 @@ export function rulesToSend(
     if (same && same.rule.privileges && privileges) {
       same.rule = { ...same.rule, privileges: PRIVILEGE_ORDER.filter((privilege) => same.rule.privileges.includes(privilege) || privileges.includes(privilege)) };
     } else {
-      merged.push({ rule: { ...rule, ...(privileges ? { privileges } : {}) }, index });
+      merged.push({ rule: { ...rule, policy_role: role, ...(privileges ? { privileges } : {}) }, index });
     }
   }
   const kept = table?.policyRules ?? [];
@@ -579,6 +640,8 @@ export function rulesToSend(
     const role = rule.policy_role ?? defaultRole;
     const twin = merged.slice(0, position).find(({ rule: other }) => sameTypeAndData(other) === sameTypeAndData(rule));
     if (twin) {
+      const twinRole = twin.rule.policy_role ?? defaultRole;
+      const signedIn = role === 'anonymous' ? { rule: twin.rule, role: twinRole } : { rule, role };
       return {
         kind: 'failed',
         failure: {
@@ -587,20 +650,29 @@ export function rulesToSend(
             `${label(index)} has the same policy type and data as rule ${twin.index + 1}, and a table keeps one rule of a type with the same data, ` +
             'so the backend would skip it.',
           hint:
-            'Give them as one rule for one role, which also lets in the roles that are members of it, or make the data differ, ' +
-            'for example by putting one in an AuthzComposite rule.',
+            (role === 'anonymous') !== (twinRole === 'anonymous')
+              ? `${NOT_MEMBERS} Keep the rule for "anonymous", and give "${signedIn.role}" the same check inside an AuthzComposite rule: ${inComposite(signedIn.rule, signedIn.role)}.`
+              : 'Give them as one rule for one role, which also lets in the roles that are members of it, or make the data differ, ' +
+                'for example by putting one in an AuthzComposite rule.',
           calls: [COMPOSITE_CALL],
         },
       };
     }
     const stored = kept.find((other) => other.type === rule.$type && canonical(other.data) === canonical(rule.data ?? {}) && canonical(other.withCheck ?? null) === canonical(rule.with_check ?? null));
     if (stored) {
+      const storedRule = { $type: stored.type, data: stored.data, privileges: stored.privileges, permissive: stored.permissive, ...(stored.withCheck ? { with_check: { $type: stored.withCheck.type, data: stored.withCheck.data } } : {}) };
+      const hint =
+        role === 'anonymous' && stored.role !== 'anonymous'
+          ? `${NOT_MEMBERS} Replace the table's rules with a set that keeps this rule for "anonymous" and gives "${stored.role}" the same check inside an AuthzComposite rule: ${inComposite(storedRule, stored.role)}.`
+          : role !== 'anonymous' && stored.role === 'anonymous'
+            ? `${NOT_MEMBERS} Give this rule as the same check inside an AuthzComposite rule instead: ${inComposite(rule, role)}.`
+            : "Replace the table's rules with the whole set instead, with these privileges in that one rule.";
       return {
         kind: 'failed',
         failure: {
           code: 'conflict',
           message: `${label(index)}: table "${table.name}" has a ${rule.$type} rule with the same data for ${stored.privileges.join(', ')}, and a table keeps one rule of a type with the same data, so the backend would skip this one.`,
-          hint: "Replace the table's rules with the whole set instead, with these privileges in that one rule.",
+          hint,
           calls: [explainTable(table.name)],
         },
       };
@@ -670,11 +742,20 @@ export async function storedRules(
   const label = (index: number) => `Rule ${index + 1} (${given[index].$type})`;
   const roles = await rolesFor(context, given);
   if (roles.kind === 'failed') return roles;
-  const related = await relatedColumns(context, [...given, ...(live?.policyRules ?? [])]);
+  // A new rule that reads another table may close a loop through the rules of the others, so they are read then.
+  const changed = table ?? live;
+  const readsOther = given.some((rule) => tablesRead(rule.$type, (rule.data ?? {}) as Record<string, unknown>).some((ref) => (ref.id ? ref.id !== changed?.id : ref.name !== changed?.name)));
+  const tables = readsOther || given.some((rule) => tablesNamedAlone(rule.data).length > 0) ? await readTables(context) : undefined;
+  if (tables?.kind === 'failed') return tables;
+  const named = await withTableIds(context, given, tables?.value ?? [], label);
+  if (named.kind === 'failed') return named;
+  const related = await relatedColumns(context, [...named.value, ...(live?.policyRules ?? [])], tables?.value);
   if (related.kind === 'failed') return related;
-  const problems = ruleProblems(given as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
+  const problems = ruleProblems(named.value as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
   if (problems) return { kind: 'failed', failure: problems };
-  const policies = given as unknown as BlueprintPolicy[];
+  const physical = await withPhysicalSchemas(context, named.value as unknown as BlueprintPolicy[], label);
+  if (physical.kind === 'failed') return physical;
+  const policies = physical.value;
   const scopes = await scopesFor(context, policies);
   if (scopes.kind === 'failed') return scopes;
   const resolved = resolveEntityTypes(policies.map(tablePolicyFromBlueprint), scopes.value);
@@ -688,6 +769,12 @@ export async function storedRules(
   if (sent.kind === 'failed') return sent;
   const taken = table && readOnlyNameTaken(sent.value, grants, table);
   if (taken) return { kind: 'failed', failure: taken };
+  if (changed) {
+    const after = { name: changed.name, id: changed.id, rules: [...(table?.policyRules ?? []).filter((rule) => !rule.disabled), ...sent.value.map(readingRule)] };
+    const others = (tables?.value ?? []).filter((other) => other.id !== changed.id).map((other) => ({ name: other.name, id: other.id, rules: other.policyRules.filter((rule) => !rule.disabled) }));
+    const loop = readLoopFailure([after, ...others], [after]);
+    if (loop) return { kind: 'failed', failure: loop };
+  }
   return { kind: 'ok', value: { policies: sent.value, scopes: scopes.value, ...(related.value ? { related: related.value } : {}) } };
 }
 
@@ -745,13 +832,14 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const { policies, scopes, related } = prepared.value;
   const nodes = neededNodes(policies, table);
   if (nodes.kind === 'failed') return nodes;
-  const provision: Provision = { nodes: nodes.value, policies, owns: ['policies'] };
+  const grants = ruleRoleGrants(params.policies, table.grants);
+  const provision: Provision = { nodes: nodes.value, policies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
   const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data as Record<string, unknown> }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
   if (columns.kind === 'failed') return columns;
   const after: PlannedAccess = {
-    policies: plannedPolicies([], policies, undefined, scopes),
-    grants: table.grants,
+    policies: plannedPolicies([], policies, provision.grants as TableAccessInput['grants'], scopes),
+    grants: [...table.grants, ...grants],
     rls_enabled: true,
     fields: [...table.fields.map(tableField), ...columns.value.fields],
     ...(related ? { related } : {}),
@@ -763,7 +851,7 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
       table,
       provision,
       after,
-      notes: [...readOnlyNotes(policies, undefined), ...columns.value.notes],
+      notes: [...readOnlyNotes(policies, provision.grants as TableAccessInput['grants']), ...columns.value.notes],
       columns: columns.value,
       meaning: changeMeaning(table.name, columns.value, rules),
     },
@@ -786,7 +874,7 @@ export const setAccessTool: HarnessTool<typeof SetAccessZod, SetAccessDetails> =
   name: 'set_access',
   label: 'Set access',
   description:
-    'Replace every access rule of a table with a list of rules, in one change; the grants stay, and the columns the rules need are added. The plan marks each rule as kept, added or removed.',
+    'Replace every access rule of a table with a list of rules, in one change; the grants stay, each role a rule names gets the grant of each operation its rules let it do where the table grants it none, and the columns the rules need are added. The plan marks each rule as kept, added or removed.',
   promptSnippet: 'set_access: replace the access rules of a table with a list of rules. Gated.',
   parameters: SetAccessZod,
   effect: 'destructive',

@@ -29,6 +29,7 @@ import {
   updateFieldReady,
   updateFieldTool,
 } from './mutations';
+import { describeNodeTypeTool } from './node-types';
 import { provisionBlueprintPlan, provisionBlueprintReady, provisionBlueprintTool } from './provision-blueprint';
 import { provisionDatabaseTool, replaceDatabaseTool } from './provision-database';
 import { runCodegenReady, runCodegenTool } from './run-codegen';
@@ -82,6 +83,7 @@ export const servedTools = gated({
   explainAccessTool,
   setAccessTool,
   describePolicyTypeTool,
+  describeNodeTypeTool,
 });
 
 export const constructiveDbTools: readonly AnyHarnessTool[] = Object.values(servedTools);
@@ -123,10 +125,6 @@ function targeting<T>(
 
 // A new field's or table's name, as the backend will store it.
 const newFieldNote = (params: { field_name?: string }) => [params.field_name ? renameNote('field', params.field_name) : undefined];
-const newRelationNotes = (params: { field_name?: string; junction_table_name?: string }) => [
-  ...newFieldNote(params),
-  params.junction_table_name ? renameNote('table', params.junction_table_name) : undefined,
-];
 
 const project = (_params: unknown, cwd: string) => projectReady(cwd);
 const onDatabase = (check: (params: any, cwd: string) => Promise<Result<ProjectContext>>) => targeting(check, (context) => databaseTarget(context));
@@ -150,7 +148,7 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [describeSchemaTool.name, onDatabase(project)],
   [listTemplatesTool.name, targeting(project, accountTarget)],
   [provisionBlueprintTool.name, targeting(provisionBlueprintReady, (context) => databaseTarget(context), provisionBlueprintPlan)],
-  [addRelationTool.name, targeting(addRelationReady, (context) => databaseTarget(context), undefined, newRelationNotes)],
+  [addRelationTool.name, targeting(addRelationReady, (context) => databaseTarget(context), provisionBlueprintPlan, newFieldNote)],
   [deleteTableTool.name, targeting(deleteTableReady, onTable)],
   [createFieldTool.name, targeting(createFieldReady, onTable, undefined, newFieldNote)],
   [updateFieldTool.name, targeting(updateFieldReady, onTable)],

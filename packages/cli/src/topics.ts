@@ -1,9 +1,11 @@
 import { AGENT_VARIABLES, COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic, toolFailureExit } from '@agentic-kit/command';
+import { COLUMN_LIMIT_NODE } from '@agentic-kit/db-tools';
 import { alignColumns, TOOL_FAILURE_CODES, TOOL_FAILURE_MEANINGS } from '@agentic-kit/harness';
-import { STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
+import { DERIVED_PLANES, STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
 
 import { OWNER_NODE, OWNER_ONLY_RULE, RULE_SHAPE } from './commands/access';
 import { SHELL_LIMIT, SKILLS, WRITES_BY_HAND } from './commands/setup';
+import { BLUEPRINT_SHAPE, LINKED_TABLES } from './commands/tools';
 import { CLI_ERROR_CODES } from './errors';
 import { HOST_SETUP } from './hosts';
 import { CLI_NAME } from './session';
@@ -44,7 +46,7 @@ ${table([
 
 \`server\` reads the Postgres variables (\`PGHOST\`, \`PGPORT\`, \`PGUSER\`, \`PGPASSWORD\`, \`PGDATABASE\`) for the database it serves.
 
-A backend whose api host does not start with \`api.\` needs all four endpoint variables. The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
+A backend whose api host does not start with \`api.\` needs all four endpoint variables. The planes ${and(DERIVED_PLANES.map(code))} have no variable, and \`--plane\` finds them only when the api host starts with \`api.\` (api.example.com gives admin.example.com). The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
 
 A variable set wrong, or without the one it needs, stops every command with \`invalid-override\` (exit 2). \`--context\` with a variable that chooses another backend is \`context-conflict\`, and \`--as\` with any \`CONSTRUCTIVE_*\` credential or endpoint variable is \`agent-conflict\` (both exit 2): the run cannot tell whose credential to use.`;
 
@@ -150,7 +152,8 @@ ${list([
     'An agent the backend no longer has, deleted from another computer or in the app, is `agent-unusable` (exit 4) too, and `agent list` shows it as `gone`: the steps are `agent delete <name>`, which removes its entry, then `agent add <name>`.',
     'An agent of yours that the backend has and this context does not record is `not-recorded-here` in `agent list`. Another context, computer or app may use it, and agent names are unique across the backend, so add yours under another name. `agent delete <name>` deletes it on the backend, which stops it wherever it is used; an `agent add` whose answer was lost also leaves such an agent. `agent add` and `agent delete` refuse a name that another context of this computer records, and name that context.',
     'A change the backend refuses because the agent may not change the schema is `permission-denied`, and the step is `agent grant <name> --schema-changes`, as yourself.',
-    'Without `--as`, in a project whose binding names an agent (`agent` in `.constructive/project.json`), `whoami` and `status` name it and give the `--as <name>` step. An entry that is not a valid agent name is never shown.'
+    'Without `--as`, in a project whose binding names an agent (`agent` in `.constructive/project.json`), `whoami` and `status` name it and give the `--as <name>` step. An entry that is not a valid agent name is never shown.',
+    'The `api` commands refuse the planes `app-auth`, `app-admin`, `app-usage` and `app-storage` under `--as`, because your app sign-in acts as the owner of the app there.'
   ])}
 
 \`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.constructive/project.json\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It finds a host by a file only that host writes (${hosts.map((host) => `${host.label}: ${host.found.map(code).join(' or ')}`).join('; ')}); with none, name the host with \`--host\`. It installs no skill; its next step is \`${SKILLS.command}\`. \`agent grant\` and \`agent revoke\` change only the agent's right and write no file; \`setup agent\` is the command that writes the host files and the binding.
@@ -173,11 +176,143 @@ ${list([
     '`data`: the parameters of its type. A rule whose data does not fit is refused before any change.'
   ])}
 
+A rule decides for whole rows: it cannot let a person change some columns of a row and not others. A limit on single columns is a node of the table, which \`table add --node\` and the \`nodes\` of a blueprint table take: \`${CLI_NAME} table nodes ${COLUMN_LIMIT_NODE}\` shows the one that lets only the person one column names change the columns it lists. What else a table does besides deciding who reaches a row, such as soft delete, publishing, a lock or a history of changes, is a node too: \`${CLI_NAME} table nodes\` lists them, one line each.
+
 With row security on and no rule, no one gets in, so \`table add\` with no \`--rule\` stops with exit 2 and gives this example, where only the person in \`owner_id\` reads and changes a row:
 
 ${block([`${CLI_NAME} table add tasks --field title:text:required --node ${OWNER_NODE} --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`])}
 
 The commands say in plain words what each rule checks, and never whether a given person can reach a row. \`access explain <table>\` gives one sentence per rule, the grants, row security, and the findings (\`high\`, \`medium\` or \`low\`), each with its fix.`;
+
+type Schema = Record<string, any>;
+
+type KeyRow = [key: string, type: string, words: string];
+
+const TYPE_WORDS: Record<string, string> = { string: 'text', number: 'number', integer: 'number', boolean: 'true or false' };
+
+/** JSON with each value that fits on one line of 130 kept on one line. */
+function pretty(value: unknown, indent = ''): string {
+  const flat = JSON.stringify(value);
+  if (typeof value !== 'object' || value === null || indent.length + flat.length <= 130) return flat;
+  const inner = `${indent}  `;
+  const items = Array.isArray(value)
+    ? value.map((item) => inner + pretty(item, inner))
+    : Object.entries(value).map(([key, item]) => `${inner}${JSON.stringify(key)}: ${pretty(item, inner)}`);
+  return Array.isArray(value) ? `[\n${items.join(',\n')}\n${indent}]` : `{\n${items.join(',\n')}\n${indent}}`;
+}
+
+/** The type of a key in a few words; a list whose items a section of the topic describes names that section. */
+function typeWords(schema: Schema, sections: Map<Schema, string> = new Map()): string {
+  if (sections.has(schema)) return sections.get(schema);
+  if (schema.enum) return schema.enum.length <= 8 ? `one of ${schema.enum.join(', ')}` : `one of ${schema.enum.length} names`;
+  if (schema.const !== undefined) return JSON.stringify(schema.const);
+  const branches: Schema[] | undefined = schema.anyOf ?? schema.oneOf;
+  if (branches) return [...new Set(branches.map((branch) => typeWords(branch, sections)))].join(' or ');
+  return [schema.type ?? 'any']
+    .flat()
+    .map((type: string) => {
+      if (type === 'array') return `list of ${typeWords(schema.items ?? {}, sections)}`;
+      if (type === 'object') return schema.properties && !schema.allOf && Object.keys(schema.properties).length <= 4 ? `{${Object.keys(schema.properties).join(', ')}}` : 'object';
+      return TYPE_WORDS[type] ?? type;
+    })
+    .join(' or ');
+}
+
+/** The first sentence of a description, cut to about 72 characters. */
+function fewWords(description = ''): string {
+  const sentence = description.replace(/\s+/g, ' ').split(/(?<=[.!?])\s/)[0].replace(/\.$/, '');
+  const shorter = sentence.length <= 72 ? sentence : sentence.replace(/ \([^)]*\)$/, '');
+  return shorter.length <= 72 ? shorter : `${shorter.slice(0, shorter.lastIndexOf(' ', 68))} ...`;
+}
+
+// A key that takes an id is left out: the build fills it in from the names, and --schema has it. A list whose items
+// a section describes gets no words of its own.
+const keyRows = (properties: Record<string, Schema>, required: string[] = [], sections?: Map<Schema, string>): KeyRow[] =>
+  Object.entries(properties)
+    .filter(([, value]) => value.format !== 'uuid')
+    .map(([key, value]) => [key, `${typeWords(value, sections)}${required.includes(key) ? ', required' : ''}`, sections?.has(value.items) ? '' : fewWords(value.description)]);
+
+/** The parts of an item that add keys for one value of its $type. */
+const typedParts = (item: Schema): Schema[] =>
+  (item.allOf ?? []).flatMap((part: Schema) => part.allOf ?? [part]).filter((part: Schema) => part.if?.properties?.$type && part.then?.properties);
+
+/** The keys each $type of an item adds, a line for each type, then each of those keys once, with the words that differ by type. */
+function typedRows(item: Schema): KeyRow[] {
+  const types: KeyRow[] = [];
+  const keys = new Map<string, { type: string; words: Map<string, string[]> }>();
+  for (const part of typedParts(item)) {
+    const type: string = part.if.properties.$type.const;
+    const required: string[] = part.then.required ?? [];
+    const rows = keyRows(part.then.properties);
+    types.push([type, `adds ${rows.map(([key]) => (required.includes(key) ? `${key} (required)` : key)).join(', ')}`, '']);
+    for (const [key, keyType, words] of rows) {
+      const seen = keys.get(key) ?? { type: keyType, words: new Map<string, string[]>() };
+      seen.words.set(words, [...(seen.words.get(words) ?? []), type]);
+      keys.set(key, seen);
+    }
+  }
+  return [
+    ...types,
+    ...[...keys].map(([key, { type, words }]): KeyRow => {
+      const [[first], ...others] = [...words];
+      return [key, type, [first, ...others.map(([text, owners]) => `for ${owners.join(', ')}: ${text}`)].filter(Boolean).join('; ')];
+    })
+  ];
+}
+
+/** The lines of the sections, each key on one; words that a key of the same name had in an earlier section are not repeated. */
+function sectionLines(sections: Array<[title: string, rows: KeyRow[]]>): string[] {
+  const said = new Set<string>();
+  return sections.flatMap(([title, rows]) => [
+    title,
+    ...rows.map(([key, type, words]) => {
+      const repeated = said.has(`${key}:${words}`);
+      said.add(`${key}:${words}`);
+      return `  ${key}: ${type}${words && !repeated ? `. ${words}` : ''}`;
+    }),
+    ''
+  ]);
+}
+
+/** The shape of a blueprint in words, from the JSON Schema that `blueprint apply --schema` gives, after a valid example. */
+function blueprintShape(): string {
+  const definition = BLUEPRINT_SHAPE.properties as Record<string, Schema>;
+  const table = definition.tables.items;
+  const { fields, policies, nodes } = table.properties;
+  const [check, ...checkParts] = definition.check_constraints.items.allOf as Schema[];
+  const titles: Record<string, string> = { indexes: 'INDEX', unique_constraints: 'UNIQUE', check_constraints: 'CHECK', full_text_searches: 'FULL TEXT SEARCH' };
+  const sections = new Map<Schema, string>([
+    [fields.items, 'FIELD'],
+    [policies.items, 'RULE'],
+    [nodes.items, 'NODE'],
+    ...Object.entries(titles).map(([key, title]): [Schema, string] => [table.properties[key].items, title])
+  ]);
+  const rowsOf = (item: Schema, refers?: Map<Schema, string>) => keyRows(item.properties, item.required, refers);
+  const keys = sectionLines([
+    ['TABLE (tables[])', rowsOf(table, sections)],
+    ['FIELD (tables[].fields[])', rowsOf(fields.items)],
+    [`NODE (tables[].nodes[]): a node type's name, or {"$type", "data"}. ${CLI_NAME} table nodes lists the types, and ${CLI_NAME} table nodes <type> shows the data of one.`, []],
+    [`RULE (tables[].policies[]): ${CLI_NAME} access types <type> shows the data of a policy type`, rowsOf(policies.items)],
+    ['RELATION (relations[])', [...rowsOf(definition.relations.items), ...typedRows(definition.relations.items)]],
+    ['INDEX (indexes[], or tables[].indexes[] without table_name)', rowsOf(definition.indexes.items)],
+    ['UNIQUE (unique_constraints[], or tables[].unique_constraints[] without table_name)', rowsOf(definition.unique_constraints.items)],
+    ['CHECK (check_constraints[], or tables[].check_constraints[] without table_name)', [
+      ['$type', typeWords(check.properties.$type), ''],
+      ...checkParts.flatMap((part) => rowsOf(part)),
+      ...keyRows(typedParts(check)[0].then.properties).filter(([key]) => key !== '$type' && key !== 'data'),
+      ...typedParts(check).map((part): KeyRow => [`data of ${part.if.properties.$type.const}`, typeWords(part.then.properties.data), ''])
+    ]],
+    ['FULL TEXT SEARCH (full_text_searches[])', rowsOf(definition.full_text_searches.items)]
+  ]);
+  const shown = ['tables', 'relations', ...Object.keys(titles)];
+  return `The definition of a blueprint: \`"definition"\` in the input of \`blueprint apply\`. This example is valid as it is:
+
+${block([pretty(LINKED_TABLES.definition)])}
+
+${block(keys.slice(0, -1))}
+
+The other keys of a definition set up modules of the backend: ${and(Object.keys(definition).filter((key) => !shown.includes(key)).map(code))}. \`${CLI_NAME} blueprint apply --schema\` gives every key as a JSON Schema, also the keys that take an id, which the build fills in from the names.`;
+}
 
 const FILES = `${table([
   ['PATH', 'WHAT IT HOLDS'],
@@ -199,6 +334,7 @@ export function helpTopics(commands: CommandDefinition[]): HelpTopic[] {
     { name: 'approval', summary: 'How a change is planned and approved', body: approval(commands) },
     { name: 'agents', summary: 'Agents: their own key, --as, setup agent and MCP', body: agents() },
     { name: 'rules', summary: 'The shape of an access rule', body: RULES },
+    { name: 'blueprint-shape', summary: 'The shape of a blueprint: a valid example, then every key', body: blueprintShape() },
     { name: 'files', summary: 'The files the CLI reads and writes', body: FILES, section: 'FILES' }
   ];
 }

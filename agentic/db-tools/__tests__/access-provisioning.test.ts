@@ -243,6 +243,19 @@ describe('Data nodes from policies', () => {
     ]);
   });
 
+  test('a column that the Data node of another rule adds is one the table has', () => {
+    const chart = policy('AuthzOrgHierarchy', { direction: 'down', entity_field: 'org_id', anchor_field: 'owner_id' });
+    const derived = dataNodesForPolicies([chart, policy('AuthzDirectOwner', { entity_field: 'owner_id' })], new Set(['org_id']));
+    expect(derived).toEqual({ nodes: [{ $type: 'DataDirectOwner', data: { owner_field_name: 'owner_id' } }], problems: [] });
+  });
+
+  test('a problem offers the column the Data node adds only when the rule can read a column of that name', () => {
+    const derived = dataNodesForPolicies([policy('AuthzOrgHierarchy', { direction: 'down', entity_field: 'org_id', anchor_field: 'owner_id' })], new Set(['org_id']));
+    expect(derived.problems).toEqual([
+      'AuthzOrgHierarchy names the column "org_id" in entity_field, but DataOwnershipInEntity always adds "entity_id"; add "owner_id" to the table first.'
+    ]);
+  });
+
   test('a composite needs what its nested nodes need', () => {
     const derived = dataNodesForPolicies([policy('AuthzComposite', { OR: [{ AuthzDirectOwner: { entity_field: 'owner_id' } }, { AuthzPublishable: {} }] })]);
     expect(derived.nodes.map((node) => node.$type).sort()).toEqual(['DataDirectOwner', 'DataPublishable']);

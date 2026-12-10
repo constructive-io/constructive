@@ -52,7 +52,7 @@ describe('toolSchema', () => {
 });
 
 describe('constructiveDbTools', () => {
-  it('is the 28 db tools, harness-neutral', () => {
+  it('is the 29 db tools, harness-neutral', () => {
     expect(constructiveDbTools.map((tool) => tool.name)).toEqual([
       'provision_database',
       'replace_database',
@@ -83,6 +83,7 @@ describe('constructiveDbTools', () => {
       'explain_access',
       'set_access',
       'describe_policy_type',
+      'describe_node_type',
     ]);
     for (const tool of constructiveDbTools) {
       expect(typeof tool.execute).toBe('function');

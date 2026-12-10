@@ -290,6 +290,13 @@ describe('a change whose answer failed', () => {
     expect(transportFailure(result.errors)).toMatchObject({ code: 'backend-error', hint: 'Check whether the change was applied before you retry it.', retryable: false });
   });
 
+  it('a 200 whose body is not JSON may have applied it too', async () => {
+    const result = await postGraphQL({ endpoint: ENDPOINT, query: DROP, fetchFn: respond(200) });
+
+    expect(result.errors).toMatchObject([{ extensions: { httpStatus: 200, mayHaveApplied: true } }]);
+    expect(answerText(result.errors)).toMatch(/; the change may have been applied all the same$/);
+  });
+
   it('a change that got no answer is not retried as is either', () => {
     const lost: GraphQLError = { message: 'nothing came within 40 s', extensions: { code: 'NETWORK', mayHaveApplied: true } };
 

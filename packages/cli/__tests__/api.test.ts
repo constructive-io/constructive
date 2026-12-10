@@ -1,4 +1,4 @@
-import { openStore, OVERRIDE_ENV_VARS, stashDirectories } from '@agentic-kit/session';
+import { openStore, OVERRIDE_ENV_VARS, readBackend, stashDirectories } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
@@ -6,6 +6,9 @@ import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
+// The agent store is not exported; these write an agent's record and token as agent add would.
+import { openStore as openSourceStore } from '../../../agentic/session/src/account-store';
+import { writeAgent, writeCachedToken } from '../../../agentic/session/src/agent-store';
 import { createConstructiveCli } from '../src/cli';
 import { versionRequest } from '../src/commands/account';
 import { jsonArgv } from '../test-utils/argv';
@@ -14,7 +17,7 @@ import { storeSignedIn } from '../test-utils/sessions';
 import { shellWords } from '../test-utils/shell-words';
 
 type Reply = { status?: number; body: unknown };
-type Seen = { path: string; authorization?: string; body: { query: string; variables?: unknown; operationName?: string } };
+type Seen = { host: string; path: string; authorization?: string; body: { query: string; variables?: unknown; operationName?: string } };
 
 const PLANES = ['api', 'auth', 'modules', 'agent', 'compute'];
 const API_KEY = 'test-api-key';
@@ -29,9 +32,10 @@ beforeAll(async () => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
-      const request: Seen = { path: req.url, authorization: req.headers.authorization, body: raw ? JSON.parse(raw) : undefined };
+      const host = String(req.headers.host).split(':')[0];
+      const request: Seen = { host, path: req.url, authorization: req.headers.authorization, body: raw ? JSON.parse(raw) : undefined };
       // The check of the credential a change makes before its plan is shown; `seen` keeps what the command sends.
-      if (req.url === '/auth/graphql' && /currentUser/.test(request.body?.query ?? '')) {
+      if ((req.url === '/auth/graphql' || host === 'auth.localhost') && /currentUser/.test(request.body?.query ?? '')) {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ data: { currentUser: { id: 'user-1' } } }));
         return;
@@ -42,6 +46,8 @@ beforeAll(async () => {
       res.end(JSON.stringify(body));
     });
   });
+  // The client reaches a *.localhost host on 127.0.0.1 too. Bound to '::', the port may be one another process holds on
+  // 127.0.0.1, and that process then gets the requests.
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -195,7 +201,7 @@ describe('a mutation that changed nothing', () => {
   });
 });
 
-describe('the api commands reach only the planes of the session backend', () => {
+describe('the api commands reach only the planes --plane names', () => {
   const credentials = () => path.join(stash, '.constructive', 'config', 'credentials.json');
 
   it('refuses the reproduction of review finding H1 with a usage error, and sends nothing', async () => {
@@ -419,6 +425,17 @@ describe('api errors', () => {
     expect(json.error.hint).not.toContain('Fix the document');
   });
 
+  it.each(['Variable "$first" got invalid value; Int cannot represent non-integer value.', 'Variable "$first" of required type "Int!" was not provided.'])(
+    'reports %s, which the backend sends as BAD_USER_INPUT, as bad --variables',
+    async (message) => {
+      reply = () => ({ body: { errors: [{ message, locations: [{ line: 1, column: 9 }], extensions: { code: 'BAD_USER_INPUT' } }] } });
+      const { code, json } = await run(['api', 'query', 'query Q($first: Int!) { a(first: $first) }', '--variables', '{"first":"many"}']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--variables' } });
+      expect(json.error.hint).toContain('--variables');
+    }
+  );
+
   it.each([['api', 'query', '{ reproBogusField }'], ['api', 'mutate', 'mutation { reproBogusField }', '--yes']])(
     '%j reports a document the backend refuses as GraphQL as bad input, as a document it cannot parse',
     async (...argv) => {
@@ -428,6 +445,130 @@ describe('api errors', () => {
       expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('line 1, column 3'), hint: expect.stringContaining('api search') });
     }
   );
+
+  describe('a document the backend refuses: the step reads the schema where the document went wrong', () => {
+    // The messages as the backend sends them, from the runs of agents and from the local stack.
+    const refuse = (...messages: string[]) => {
+      reply = () => ({ body: { errors: messages.map((message) => ({ message, locations: [{ line: 1, column: 3 }] })) } });
+    };
+    const steps = (json: { meta: { next?: Array<{ command: string }> } }) => (json.meta.next ?? []).map((step) => step.command);
+
+    it.each([
+      ['Unknown argument "first" on field "Query.tables".', ['api', 'query', '{ tables(first: 1) { nodes { id } } }'], ['constructive api describe Query.tables']],
+      ['Cannot query field "fields" on type "ForeignKeyConstraint". Did you mean "fieldIds"?', ['api', 'query', '{ foreignKeyConstraints { nodes { fields } } }'], ['constructive api describe ForeignKeyConstraint']],
+      ['Field "nme" is not defined by type "TableFilter". Did you mean "name" or "not"?', ['api', 'query', '{ tables(where: { nme: {} }) { nodes { id } } }'], ['constructive api describe TableFilter']],
+      ['Unknown type "TableFiltr". Did you mean "TableFilter", "PageFilter", or "ApiFilter"?', ['api', 'query', 'query Q($w: TableFiltr) { tables(where: $w) { nodes { id } } }'], ['constructive api describe TableFilter']],
+      ['Unknown type "Nothing".', ['api', 'query', 'query Q($w: Nothing) { tables(where: $w) { nodes { id } } }'], ['constructive api search Nothing']],
+      ['Cannot query field "appLimits" on type "Query".', ['api', 'query', '{ appLimits { nodes { id } } }'], ['constructive api search appLimits']],
+      ['Cannot query field "createWidget" on type "Mutation".', ['api', 'mutate', 'mutation { createWidget { clientMutationId } }', '--yes'], ['constructive api search createWidget']],
+      [
+        'Field "windowDuration" of type "Interval" must have a selection of subfields. Did you mean "windowDuration { ... }"?',
+        ['api', 'query', '{ appLimits { nodes { windowDuration } } }', '--plane', 'modules'],
+        ['constructive api describe Interval --plane modules']
+      ],
+      ['Field "tables" of type "TableConnection!" must have a selection of subfields. Did you mean "tables { ... }"?', ['api', 'query', '{ tables }'], ['constructive api describe TableConnection']],
+      [
+        'Field "createTable" argument "input" of type "CreateTableInput!" is required, but it was not provided.',
+        ['api', 'mutate', 'mutation { createTable { clientMutationId } }', '--yes'],
+        ['constructive api describe CreateTableInput']
+      ],
+      [
+        'Field "TableInput.schemaId" of required type "UUID!" was not provided.',
+        ['api', 'mutate', 'mutation { createTable(input: { table: {} }) { clientMutationId } }', '--yes'],
+        ['constructive api describe TableInput']
+      ],
+      ['Expected value of type "TableFilter", found "x".', ['api', 'query', '{ tables(where: "x") { nodes { id } } }'], ['constructive api describe TableFilter']],
+      [
+        'Value "NAMEASC" does not exist in "TableOrderBy" enum. Did you mean the enum value "NAME_ASC" or "NAME_DESC"?',
+        ['api', 'query', '{ tables(orderBy: NAMEASC) { nodes { id } } }'],
+        ['constructive api describe TableOrderBy']
+      ]
+    ])('%s', async (message, argv, expected) => {
+      refuse(message);
+      const { code, json } = await run(argv);
+      expect(code).toBe(2);
+      expect(json.error.code).toBe('invalid-input');
+      expect(json.error.message).toContain(message.replace(/\.$/, ''));
+      expect(steps(json)).toEqual(expected);
+    });
+
+    it.each(['filter', 'condition'])('names where: for a list given %s, which this API does not take', async (argument) => {
+      refuse(`Unknown argument "${argument}" on field "Query.tables". Did you mean "after"?`);
+      const { json } = await run(['api', 'query', `{ tables(${argument}: { name: "notes" }) { nodes { id } } }`]);
+      expect(json.error.message).toContain('Did you mean "after"?');
+      expect(json.error.hint).toMatch(/where:.*tables\(where: \{/);
+      expect(steps(json)).toEqual(['constructive api describe Query.tables']);
+    });
+
+    it('keeps --plane in a step that reads a type there, and searches every plane for a root field the plane does not have', async () => {
+      refuse('Cannot query field "fields" on type "ForeignKeyConstraint".', 'Cannot query field "appLimits" on type "Query".');
+      const { json } = await run(['api', 'query', '{ appLimits { nodes { id } } foreignKeyConstraints { nodes { fields } } }', '--plane', 'modules']);
+      expect(steps(json)).toEqual(['constructive api describe ForeignKeyConstraint --plane modules', 'constructive api search appLimits']);
+    });
+
+    it.each([
+      ['Variable "$w" is not defined by operation "Q".', 'query Q { tables(where: $w) { nodes { id } } }', /^Declare \$w /],
+      ['Variable "$n" of type "String" used in position expecting type "Int".', 'query Q($n: String) { tables(first: $n) { nodes { id } } }', /^Declare \$n as Int\b/],
+      ['Variable "$w" is never used in operation "Q".', 'query Q($w: TableFilter) { tables { nodes { id } } }', /^Remove \$w /]
+    ])('%s is a fault of the document, not of --variables, with the hint that fixes it', async (message, document, hint) => {
+      refuse(message);
+      const { code, json } = await run(['api', 'query', document, '--variables', '{"w":{},"n":"x"}']);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--query' } });
+      expect(json.error.hint).toMatch(hint);
+    });
+
+    it('gives each step once when the backend refuses the same name twice', async () => {
+      refuse('Unknown argument "filter" on field "Query.tables".', 'Unknown argument "condition" on field "Query.tables".');
+      const { json } = await run(['api', 'query', '{ a: tables(filter: {}) { totalCount } b: tables(condition: {}) { totalCount } }']);
+      expect(steps(json)).toEqual(['constructive api describe Query.tables']);
+    });
+
+    it.each([
+      [['api', 'query', '{ orgLimits { nodes { name } } }'], ['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'modules']],
+      [['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'auth'], ['api', 'query', '{ orgLimits { nodes { name } } }', '--plane', 'modules']],
+      [['api', 'mutate', 'mutation { createOrgLimit(input: {}) { clientMutationId } }', '--yes'], ['api', 'mutate', 'mutation { createOrgLimit(input: {}) { clientMutationId } }', '--plane', 'modules']]
+    ])('%j names the plane that has the root field the plane it went to lacks, and the step sends it there', async (argv, step) => {
+      const roots = { queryType: { fields: [{ name: 'orgLimits' }] }, mutationType: { fields: [{ name: 'createOrgLimit' }] } };
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: at === '/modules/graphql' ? roots : { queryType: { fields: [{ name: 'databases' }] }, mutationType: { fields: [] } } } } };
+        const field = /\{ (\w+)/.exec(body.query)[1];
+        return { body: { errors: [{ message: `Cannot query field "${field}" on type "${body.query.startsWith('mutation') ? 'Mutation' : 'Query'}".`, locations: [{ line: 1, column: 3 }] }] } };
+      };
+      const { code, json } = await run(argv);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', hint: expect.stringMatching(/^(orgLimits|createOrgLimit) is not on the (api|auth) plane: the modules plane has it\./) });
+      expect(json.meta.next.map((next: { argv: string[] }) => next.argv.slice(1).filter((word) => word !== '--json'))).toEqual([step]);
+    });
+
+    it.each([
+      [['api', 'query', '-'], '{ orgLimits { nodes { name } } }'],
+      [['api', 'query', '{ orgLimits { nodes { name } } }', '--variables', '-'], '{}'],
+      [['api', 'query', '--input', '-'], '{"query":"{ orgLimits { nodes { name } } }"}']
+    ])('%j keeps the - in the step to another plane, and its words say to pipe the same input to stdin again', async (argv, stdin) => {
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: { queryType: { fields: [{ name: at === '/modules/graphql' ? 'orgLimits' : 'databases' }] } } } } };
+        return { body: { errors: [{ message: 'Cannot query field "orgLimits" on type "Query".', locations: [{ line: 1, column: 3 }] }] } };
+      };
+      const { json } = await run(argv, stdin);
+      const [step] = json.meta.next;
+      expect(step.argv.slice(1).filter((word: string) => word !== '--json')).toEqual([...argv, '--plane', 'modules']);
+      expect(step.why).toMatch(/, and pipe the same input to stdin again$/);
+    });
+
+    it('sends the whole document to another plane only when that plane has every root field of it, and else searches the field it lacks', async () => {
+      let modules = ['orgLimits'];
+      reply = ({ path: at, body }) => {
+        if (body.query.includes('__schema')) return { body: { data: { __schema: { queryType: { fields: (at === '/modules/graphql' ? modules : ['databases']).map((name) => ({ name })) } } } } };
+        return { body: { errors: [{ message: 'Cannot query field "orgLimits" on type "Query".', locations: [{ line: 1, column: 38 }] }] } };
+      };
+      const document = '{ __typename databases { totalCount } orgLimits { nodes { name } } }';
+
+      expect(steps((await run(['api', 'query', document])).json)).toEqual(['constructive api search orgLimits']);
+      modules = ['orgLimits', 'databases'];
+      expect(steps((await run(['api', 'query', document])).json)).toEqual([`constructive api query '${document}' --json --plane modules`]);
+    });
+  });
 
   it.each([
     [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }, 'permission-denied'],
@@ -456,6 +597,17 @@ describe('api errors', () => {
     expect(code).toBe(1);
     expect(json.error).toMatchObject({ code: 'query-too-large', hint: expect.stringContaining('first:'), details: { context: { cost: 20, limit: 10 } } });
     expect(json.meta.next).toEqual([expect.objectContaining({ command: 'constructive api describe databases --plane modules' })]);
+  });
+
+  it('says what getOrganizationId takes when the backend answers ENTITY_TYPE_NOT_FOUND, and lists the organizations of the account', async () => {
+    reply = () => ({
+      body: { data: { getOrganizationId: null }, errors: [{ message: 'ENTITY_TYPE_NOT_FOUND', path: ['getOrganizationId'], extensions: { code: 'ENTITY_TYPE_NOT_FOUND', class: 'public' } }] }
+    });
+    const { code, json } = await run(['api', 'query', '{ getOrganizationId }']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'failed', hint: expect.stringMatching(/^getOrganizationId gives the organization that owns an entity, .* does not find the organization of the account\./) });
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1, 3).concat(step.argv.slice(4)))).toEqual([['api', 'query', '--plane', 'auth']]);
+    expect(json.meta.next[0].argv[3]).toMatch(/^query OrganizationsOfAccount \{ users\(where: \{ type: \{ equalTo: 2 \} \}\)/);
   });
 
   it('points a signed-out answer to the sign-in', async () => {
@@ -526,29 +678,49 @@ describe('api search and api describe', () => {
     reply = ({ body }) => (body.query.includes('__schema') ? { body: { data: SCHEMA } } : { body: { data: {} } });
   });
 
-  it('finds types and root fields before the fields of other types, exact names first, with the first line of each description', async () => {
-    const { code, json } = await run(['api', 'search', 'database']);
+  it('finds an exact name first, then the operations, then the types, then the fields of other types, with the first line of each description', async () => {
+    const { code, json } = await run(['api', 'search', 'database', '--plane', 'api']);
     expect(code).toBe(0);
     expect(json.data.total).toBe(6);
     expect(json.data.matches).toEqual([
       { kind: 'type', name: 'Database', typeKind: 'OBJECT', description: 'A database of an app.' },
       { kind: 'query', name: 'databases', type: 'DatabaseConnection', description: 'Reads the databases.' },
-      { kind: 'type', name: 'DatabaseConnection', typeKind: 'OBJECT' },
       { kind: 'mutation', name: 'createDatabase', type: 'CreateDatabasePayload', description: 'Creates a database.' },
+      { kind: 'type', name: 'DatabaseConnection', typeKind: 'OBJECT' },
       { kind: 'type', name: 'CreateDatabasePayload', typeKind: 'OBJECT' },
       { kind: 'field', name: 'CreateDatabasePayload.database', type: 'Database' }
     ]);
     expect(seen[0]).toMatchObject({ path: '/api/graphql', authorization: `Bearer ${API_KEY}` });
   });
 
-  it.each([
-    ['nothing matched', ['api', 'search', 'notes']],
-    ['the api plane has matches', ['api', 'search', 'database']]
-  ])('in a bound directory, points first to the API of the bound database, where its tables are: when %s', async (_when, argv) => {
-    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
-    const { code, json } = await run(argv);
+  it('lists the operations that hold the term inside their name before the types whose name starts with it', async () => {
+    const invites = {
+      __schema: {
+        ...SCHEMA.__schema,
+        types: [
+          object('Query', null, [field('invitesModules', named('InvitesModuleConnection')), field('orgInvites', named('OrgInviteConnection'))]),
+          object('Mutation', null, [field('createOrgInvite', named('CreateOrgInvitePayload'))]),
+          object('InvitesModule', null, []),
+          object('InvitesModuleConnection', null, []),
+          object('OrgInvite', null, [])
+        ]
+      }
+    };
+    reply = ({ body }) => (body.query.includes('__schema') ? { body: { data: invites } } : { body: { data: {} } });
+    const { json } = await run(['api', 'search', 'invite', '--plane', 'modules']);
+    expect(json.data.matches.map((match: { name: string }) => match.name)).toEqual(['invitesModules', 'orgInvites', 'createOrgInvite', 'InvitesModule', 'InvitesModuleConnection', 'OrgInvite']);
+  });
+
+  it.each(['organization', 'Organizations', 'team'])('says what an organization is in this API for %s, whose name no operation holds, and first finds its operations', async (term) => {
+    const { code, json } = await run(['api', 'search', term, '--plane', 'modules']);
     expect(code).toBe(0);
-    expect(json.meta.next[0].argv.slice(1).filter((word: string) => word !== '--json')).toEqual([...argv, '--plane', 'app']);
+    expect(json.meta.next.slice(0, 4).map((step: { command: string }) => step.command)).toEqual([
+      'constructive api describe createUser --plane auth',
+      'constructive api describe users --plane auth',
+      'constructive api describe createOrgInvite --plane admin',
+      'constructive api describe orgMemberships --plane admin'
+    ]);
+    expect(json.meta.warnings).toContainEqual(expect.stringMatching(/^An organization is a user of type 2 /));
   });
 
   it.each([[['api', 'search', 'database']], [['api', 'search', 'database', '--plane', 'modules']]])('does not point %j to the app plane when that is not the case', async (argv) => {
@@ -620,4 +792,218 @@ describe('api search and api describe', () => {
     expect(json.error.code).toBe('not-found');
     expect(json.meta.next[0].command).toBe('constructive api search Nope');
   });
+
+  it.each([
+    ['AuthzValueExistsParams', 'a rule type', 'constructive access types AuthzValueExists'],
+    ['AuthzDirectOwner', 'a rule type', 'constructive access types AuthzDirectOwner'],
+    ['DataDirectOwnerParams', 'a node type', 'constructive table nodes DataDirectOwner'],
+    ['CheckGreaterThan', 'a node type', 'constructive table nodes CheckGreaterThan']
+  ])('answers %s, a type of the node type registry that no schema has, with the command that shows it', async (name, what, step) => {
+    const { code, json } = await run(['api', 'describe', name, '--plane', 'modules']);
+    expect(code).toBe(1);
+    expect(json.error.code).toBe('not-found');
+    expect(json.error.message).toContain(`is ${what}, not a GraphQL type`);
+    expect(json.meta.next.map((next: { command: string }) => next.command)).toEqual([step]);
+  });
 });
+
+const DERIVED_PLANES = ['admin', 'usage', 'storage', 'objects', 'config', 'remote'];
+
+/** A context whose planes are hosts of their own, as the backend serves them (api.localhost, auth.localhost, ...), signed in and active. */
+function useHostPlanes(): (host: string) => string {
+  const port = (server.address() as AddressInfo).port;
+  const at = (host: string) => `http://${host}.localhost:${port}/graphql`;
+  const store = openStore(stash);
+  store.createContext('localhost', { endpoint: at('api'), targets: Object.fromEntries(PLANES.map((plane) => [plane, { endpoint: at(plane) }])) });
+  store.setCurrentContext('localhost');
+  storeSignedIn(store, 'localhost', { userId: 'user-1', accessToken: 'test-token', apiKey: API_KEY });
+  return at;
+}
+
+describe('the planes of a backend that its context does not store', () => {
+  let at: (host: string) => string;
+  beforeEach(() => {
+    at = useHostPlanes();
+  });
+
+  it.each(DERIVED_PLANES)('sends --plane %s to the host of that name beside the api host, with the session credential', async (plane) => {
+    const { code } = await run(['api', 'query', '{ a }', '--plane', plane]);
+    expect(code).toBe(0);
+    expect(seen).toEqual([expect.objectContaining({ host: `${plane}.localhost`, authorization: `Bearer ${API_KEY}` })]);
+  });
+
+  it('plans a mutation on such a plane, and stops it for approval in a run with no terminal', async () => {
+    const { code, json } = await run(['api', 'mutate', 'mutation { createOrgInvite(input: {}) { clientMutationId } }', '--plane', 'admin']);
+    expect(code).toBe(3);
+    expect(json.error.details.plan).toMatchObject({ plane: 'admin', target: { kind: 'account', apiEndpoint: at('admin') } });
+    expect(seen).toEqual([]);
+  });
+
+  it('refuses such a plane on a backend whose api host does not start with "api.", and sends nothing', async () => {
+    const { code, json } = await run(['api', 'query', '{ a }', '--plane', 'usage', '--context', 'fake.test']);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--plane' } });
+    expect(json.error.message).toContain('"api."');
+    expect(seen).toEqual([]);
+  });
+});
+
+describe('api search and api describe with no --plane', () => {
+  const schemaOf = (host: string): { __schema: Json } => ({
+    __schema: {
+      queryType: { name: 'Query' },
+      mutationType: { name: 'Mutation' },
+      subscriptionType: null,
+      types: [
+        object('Query', null, [field('ping', scalar('Boolean'))]),
+        object('Mutation', null, [
+          // The backend serves this mutation on every host.
+          field('provisionBucket', named('ProvisionBucketPayload')),
+          ...(host === 'admin.localhost' ? [field('createOrgInvite', named('CreateOrgInvitePayload'), 'Invites a person to an organization.')] : []),
+          ...(host === 'api-shop.localhost' ? [field('createNote', named('CreateNotePayload'))] : [])
+        ]),
+        scalar('Boolean')
+      ]
+    }
+  });
+
+  beforeEach(() => {
+    useHostPlanes();
+    reply = ({ host, body }) => {
+      if (host === 'remote.localhost') return { status: 503, body: { errors: [{ message: 'Service Unavailable' }] } };
+      return body.query.includes('__schema') ? { body: { data: schemaOf(host) } } : { body: { data: {} } };
+    };
+  });
+
+  it('searches every plane of the backend, names the plane of each match, and keeps the form of one plane for --plane', async () => {
+    const { code, json } = await run(['api', 'search', 'invite']);
+    expect(code).toBe(0);
+    expect(json.data.matches).toEqual([
+      { planes: ['admin'], kind: 'mutation', name: 'createOrgInvite', type: 'CreateOrgInvitePayload', description: 'Invites a person to an organization.' }
+    ]);
+    expect(new Set(seen.map((request) => request.host))).toEqual(new Set([...PLANES, ...DERIVED_PLANES].map((plane) => `${plane}.localhost`)));
+    expect(json.meta.next[0].argv.slice(1).filter((word: string) => word !== '--json')).toEqual(['api', 'describe', 'createOrgInvite', '--plane', 'admin']);
+    expect((await run(['api', 'search', 'invite', '--format', 'text'])).out).toMatch(/^admin +mutation +createOrgInvite: CreateOrgInvitePayload {2}Invites/m);
+
+    const one = await run(['api', 'search', 'invite', '--plane', 'admin']);
+    expect(one.json.data.matches).toEqual([{ kind: 'mutation', name: 'createOrgInvite', type: 'CreateOrgInvitePayload', description: 'Invites a person to an organization.' }]);
+  });
+
+  it('lists a match of several planes once, with each plane, and warns of a plane it could not read', async () => {
+    const { code, json } = await run(['api', 'search', 'provisionBucket']);
+    expect(code).toBe(0);
+    expect(json.data.matches[0]).toEqual({ planes: ['api', 'auth', 'modules', 'agent', 'compute', 'admin', 'usage', 'storage', 'objects', 'config'], kind: 'mutation', name: 'provisionBucket', type: 'ProvisionBucketPayload' });
+    expect(json.meta.warnings).toEqual([expect.stringContaining('remote')]);
+  });
+
+  it('on a backend on bare localhost, leaves out the planes of the app, which have no host there, and still reads the planes of the backend', async () => {
+    const bare = `http://localhost:${(server.address() as AddressInfo).port}/graphql`;
+    const store = openStore(stash);
+    store.createContext('bare', { endpoint: bare, targets: Object.fromEntries(PLANES.map((plane) => [plane, { endpoint: bare }])) });
+    store.setCurrentContext('bare');
+    storeSignedIn(store, 'bare', { userId: 'user-1', accessToken: 'test-token', apiKey: API_KEY });
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'bare');
+
+    const search = await run(['api', 'search', 'ping']);
+    expect(search.code).toBe(0);
+    expect(search.json.data.matches).toEqual([expect.objectContaining({ planes: ['api', 'auth', 'modules', 'agent', 'compute'], name: 'ping' })]);
+    expect(search.json.meta.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^The app, app-auth, app-admin, app-usage and app-storage planes were left out/)]));
+    const missing = await run(['api', 'describe', 'noSuchName']);
+    expect(missing.json.error.code).toBe('not-found');
+    expect(new Set(seen.map((request) => request.host))).toEqual(new Set(['localhost']));
+
+    const sent = seen.length;
+    const app = await run(['api', 'query', '{ a }', '--plane', 'app-admin']);
+    expect(app.code).toBe(2);
+    expect(app.json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--plane' } });
+    expect(seen).toHaveLength(sent);
+  });
+
+  it('in a bound directory, searches the planes of its app too, and sends the platform credential to none of them', async () => {
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'localhost');
+    const { code, json } = await run(['api', 'search', 'createNote']);
+    expect(code).toBe(0);
+    expect(json.data.matches).toEqual([{ planes: ['app'], kind: 'mutation', name: 'createNote', type: 'CreateNotePayload' }]);
+    const app = seen.filter((request) => request.host.endsWith('-shop.localhost'));
+    expect(app.map((request) => request.host).sort()).toEqual(['admin-shop.localhost', 'api-shop.localhost', 'auth-shop.localhost', 'storage-shop.localhost', 'usage-shop.localhost']);
+    expect(app.map((request) => request.authorization)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('points a describe of a name the api plane does not have to the plane that has it', async () => {
+    const { code, json } = await run(['api', 'describe', 'createOrgInvite']);
+    expect(code).toBe(1);
+    expect(json.error).toMatchObject({ code: 'not-found', message: expect.stringContaining('admin') });
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['api', 'describe', 'createOrgInvite', '--plane', 'admin']]);
+  });
+
+  it('says in the hint of a name no plane has that a plane it could not read may have it', async () => {
+    const { json } = await run(['api', 'describe', 'noSuchName']);
+    expect(json.error.code).toBe('not-found');
+    expect(json.error.hint).toMatch(/The remote plane could not be read, so it may have it: .*503/);
+  });
+
+  describe('as an agent, in a bound directory', () => {
+    const LENT = ['app-auth', 'app-admin', 'app-usage', 'app-storage'];
+    const appHosts = () => seen.map((request) => request.host).filter((host) => host.endsWith('-shop.localhost'));
+
+    beforeEach(() => {
+      storeAgent('localhost', 'helper');
+      writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'localhost');
+    });
+
+    it.each(LENT)('refuses --plane %s before anything is sent, with the same command as the person as its step', async (plane) => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'query', '{ a }', '--plane', plane]);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--as' } });
+      expect(seen).toEqual([]);
+      const [step] = json.meta.next;
+      expect(step.argv).toEqual(expect.arrayContaining(['api', 'query', '{ a }', '--plane', plane]));
+      expect(step.argv).not.toContain('--as');
+    });
+
+    it.each([['--yes'], ['--approve', 'plan-1']])('drops %s from the step of a refused change, so the person sees the plan first', async (...approval) => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'mutate', 'mutation { a }', '--plane', 'app-admin', ...approval]);
+      expect(code).toBe(2);
+      expect(seen).toEqual([]);
+      const [step] = json.meta.next;
+      expect(step.argv).toEqual(expect.arrayContaining(['api', 'mutate', 'mutation { a }', '--plane', 'app-admin']));
+      expect(step.argv).not.toEqual(expect.arrayContaining([expect.stringMatching(/^--(as|yes|approve)/)]));
+    });
+
+    it('searches every plane but those four, and says that it left them out', async () => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'search', 'createNote']);
+      expect(code).toBe(0);
+      expect(json.data.matches).toEqual([{ planes: ['app'], kind: 'mutation', name: 'createNote', type: 'CreateNotePayload' }]);
+      expect(appHosts()).toEqual(['api-shop.localhost']);
+      expect(json.meta.warnings.filter((warning: string) => warning.includes('app-auth, app-admin, app-usage and app-storage'))).toHaveLength(1);
+    });
+
+    it('says in the hint of a describe that finds nothing that it left those four out', async () => {
+      const { code, json } = await run(['--as', 'helper', 'api', 'describe', 'noSuchName']);
+      expect(code).toBe(1);
+      expect(json.error.hint).toContain('app-auth, app-admin, app-usage and app-storage');
+      expect(appHosts()).toEqual(['api-shop.localhost']);
+    });
+  });
+});
+
+/** The agent `name` of the person under `context`, issued for its endpoints, with a token that lasts an hour, so --as mints none. */
+function storeAgent(context: string, name: string): void {
+  const store = openSourceStore(stash);
+  const backend = readBackend(openStore(stash), context);
+  if (backend?.status !== 'complete') throw new Error(`The test context "${context}" is not a complete backend, so no agent can be stored for it.`);
+  const keyId = 'agent-key-1';
+  writeAgent(store, {
+    name,
+    context,
+    principalId: 'agent-principal-1',
+    ownerId: 'user-1',
+    schemaChanges: false,
+    createdAt: new Date().toISOString(),
+    issuedFor: backend.backend,
+    apiKey: 'agent-api-key',
+    keyId,
+    keyExpiresAt: new Date(Date.now() + 86_400_000).toISOString()
+  });
+  writeCachedToken(store, context, name, { keyId, accessToken: 'agent-token', accessExpiresAt: new Date(Date.now() + 3_600_000).toISOString() });
+}

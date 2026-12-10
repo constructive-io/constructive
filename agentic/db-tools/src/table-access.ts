@@ -15,6 +15,7 @@ import {
   defaultFills,
   explainPolicy,
   fieldsAddedByNodes,
+  granted,
   type TableAccessInput,
   type TableField,
   type TablePolicy,
@@ -31,6 +32,9 @@ export type SchemaField = {
   type: string;
   isRequired: boolean;
   defaultValue: string | null;
+  min?: number;
+  max?: number;
+  regexp?: string;
 };
 
 /** One access rule of a table: the policy rows that differ only by privilege, as one. */
@@ -48,10 +52,25 @@ export type SchemaPolicy = {
 
 export type TableGrants = NonNullable<TableAccessInput['grants']>;
 
+/** The table a node of which made another table (a history table, for example), the backend's kind of it, and that node. */
+export type TableSource = { table: string; kind: string; node?: string };
+
+const NODE_OF_KIND: Record<string, string> = { history: 'DataHistory', i18n: 'DataI18n', realtime: 'DataRealtime', embedding_chunks: 'ProcessChunks' };
+
+/** Who made a table for another table: "the DataHistory node of posts". */
+export const madeBy = (source: TableSource): string => (source.node ? `the ${source.node} node of ${source.table}` : `a node of ${source.table}`);
+
+/** Where the rules of a table a node made come from. */
+export const copiedRules = (table: string): string => `the backend copies the rules of ${table} to it and keeps the copies in step`;
+
 export type TableRecord = {
   id: string;
   name: string;
   schemaId: string;
+  /** Set when a node of another table made this table. */
+  derivedFrom?: TableSource;
+  /** Set when this is the entity table of an entity type: the name of that type. */
+  entityType?: string;
   fields: SchemaField[];
   policyRules: SchemaPolicy[];
   /** The names of its policy rows: PostgreSQL keeps a policy name unique per table. */
@@ -140,16 +159,20 @@ const groupBy = <T extends { tableId: string }>(rows: T[]): Map<string, T[]> => 
   return groups;
 };
 
-/** The application tables of the bound database (every one, or those named), with all their access parts. */
+/**
+ * The application tables of the bound database (every one, or those named), with all their access parts: the app
+ * tables, and in the app's own schema also the tables a node made for another table and the entity tables of entity
+ * types. The backend's own tables in that schema stay out.
+ */
 export async function readTables(context: ProjectContext, names?: string[]): Promise<Result<TableRecord[]>> {
-  const { api, databaseId } = context;
+  const { api, modules, databaseId, schemaId } = context;
   try {
     const tablesResult = await api.table
       .findMany({
         select: { id: true, name: true, schemaId: true, category: true, useRls: true },
         where: {
           databaseId: { equalTo: databaseId },
-          or: [{ category: { equalTo: 'APP' } }, { name: { equalTo: 'users' } }],
+          or: [{ category: { equalTo: 'APP' } }, { name: { equalTo: 'users' } }, { schemaId: { equalTo: schemaId } }],
           ...(names ? { name: { in: names } } : {}),
         },
         orderBy: ['NAME_ASC'],
@@ -161,9 +184,9 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     if (tableIds.length === 0) return { kind: 'ok', value: [] };
 
     const where = { tableId: { in: tableIds } };
-    const [fieldsResult, policiesResult, grantsResult] = await Promise.all([
+    const [fieldsResult, policiesResult, grantsResult, derivesResult] = await Promise.all([
       api.field
-        .findMany({ select: { id: true, name: true, type: true, isRequired: true, defaultValue: true, tableId: true }, where })
+        .findMany({ select: { id: true, name: true, type: true, isRequired: true, defaultValue: true, min: true, max: true, regexp: true, tableId: true }, where })
         .execute(),
       api.policy
         .findMany({
@@ -172,10 +195,26 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
         })
         .execute(),
       api.tableGrant.findMany({ select: { tableId: true, privilege: true, granteeName: true, fieldIds: true, isGrant: true }, where }).execute(),
+      api.derive.findMany({ select: { tableId: true, kind: true, sourceTable: { select: { name: true } } }, where }).execute(),
     ]);
     if (!fieldsResult.ok) return { kind: 'failed', failure: failureFromErrors(fieldsResult.errors, 'Failed to read fields') };
     if (!policiesResult.ok) return { kind: 'failed', failure: failureFromErrors(policiesResult.errors, 'Failed to read policies') };
     if (!grantsResult.ok) return { kind: 'failed', failure: failureFromErrors(grantsResult.errors, 'Failed to read grants') };
+    if (!derivesResult.ok) return { kind: 'failed', failure: failureFromErrors(derivesResult.errors, 'Failed to read the tables nodes made') };
+    const sources = new Map(
+      derivesResult.data.derives.nodes.flatMap((row): Array<[string, TableSource]> =>
+        row.sourceTable ? [[row.tableId, { table: row.sourceTable.name, kind: row.kind, ...(NODE_OF_KIND[row.kind] ? { node: NODE_OF_KIND[row.kind] } : {}) }]] : [],
+      ),
+    );
+    const unexplained = tableNodes.filter((table) => table.schemaId === schemaId && table.category !== 'APP' && !sources.has(table.id));
+    const entityTypes = new Map<string, string>();
+    if (unexplained.length) {
+      const entityResult = await modules.entityTypeProvision
+        .findMany({ select: { name: true, outEntityTableId: true }, where: { databaseId: { equalTo: databaseId } } })
+        .execute();
+      if (!entityResult.ok) return { kind: 'failed', failure: failureFromErrors(entityResult.errors, 'Failed to read the entity types') };
+      for (const row of entityResult.data.entityTypeProvisions.nodes) if (row.outEntityTableId) entityTypes.set(row.outEntityTableId, row.name);
+    }
 
     const fieldRows = fieldsResult.data.fields.nodes;
     const fieldNames = new Map(fieldRows.map((field) => [field.id, field.name]));
@@ -184,15 +223,20 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     const grants = groupBy(grantsResult.data.tableGrants.nodes as GrantRow[]);
     return {
       kind: 'ok',
-      value: tableNodes.map((table) => ({
+      value: tableNodes.filter((table) => !unexplained.includes(table) || entityTypes.has(table.id)).map((table) => ({
         id: table.id,
         name: table.name,
         schemaId: table.schemaId,
+        ...(sources.has(table.id) ? { derivedFrom: sources.get(table.id) } : {}),
+        ...(entityTypes.has(table.id) ? { entityType: entityTypes.get(table.id) } : {}),
         fields: (fields.get(table.id) ?? []).map((field) => ({
           name: field.name,
           type: fieldTypeToTypeName(field.type),
           isRequired: Boolean(field.isRequired),
           defaultValue: toDefaultValueString(field.defaultValue),
+          ...(field.min == null ? {} : { min: field.min }),
+          ...(field.max == null ? {} : { max: field.max }),
+          ...(field.regexp == null ? {} : { regexp: field.regexp }),
         })),
         policyRules: policyRules(policies.get(table.id) ?? []),
         policyNames: (policies.get(table.id) ?? []).flatMap((row) => (row.name ? [row.name] : [])),
@@ -233,10 +277,39 @@ export async function readTable(context: ProjectContext, name: string): Promise<
 
 /**
  * A table whose rules a change may replace or add to: one of the app's own schema, which is where a change sends its
- * rules. A listed table outside it, such as the users table of its module, is `unsupported`.
+ * rules. A listed table outside it, such as the users table of its module, is `unsupported`, and so is a table a node
+ * of another table made, whose rules the backend copies from that table, and the entity table of an entity type,
+ * whose rules the type made.
  */
 export async function readOwnTable(context: ProjectContext, name: string): Promise<Result<TableRecord>> {
   const read = await readTable(context, name);
+  if (read.kind === 'ok' && read.value.entityType) {
+    const { entityType } = read.value;
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'unsupported',
+        message: `The entity type ${entityType} made "${name}" (its entity table) and its rules, and this tool does not change them.`,
+        hint: 'Read its rules, and the entity type that made them.',
+        calls: [
+          suggest('explain_access', { table_name: name }, `See the rules of ${name}`),
+          suggest('list_entity_types', {}, `See the entity type ${entityType}`),
+        ],
+      },
+    };
+  }
+  if (read.kind === 'ok' && read.value.derivedFrom) {
+    const { table } = read.value.derivedFrom;
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'unsupported',
+        message: `"${name}" is made by ${madeBy(read.value.derivedFrom)}, and ${copiedRules(table)}.`,
+        hint: `Change the rules of ${table}.`,
+        calls: [suggest('explain_access', { table_name: table }, `See the rules of ${table}, which ${name} copies`)],
+      },
+    };
+  }
   if (read.kind === 'failed' || read.value.schemaId === context.schemaId) return read;
   return {
     kind: 'failed',
@@ -256,7 +329,7 @@ const notOwn = (name: string) => `"${name}" is not one of the app's own tables: 
  * another schema (the users table of its module), or null when every name is the app's own or no listed table. `change`
  * says what the change reaches. For users, the call describes the owner column that links a table of the app's own to it.
  */
-export async function notOwnTables(context: ProjectContext, schema: ResolvedSchema, names: readonly string[], change: string, toUsers = ''): Promise<ToolFailure | null> {
+export async function notOwnTables(context: ProjectContext, schema: ResolvedSchema, names: readonly string[], change: string): Promise<ToolFailure | null> {
   const missing = names.filter((name) => !schema.tables.some((table) => table.name === name));
   if (missing.length === 0) return null;
   const read = await readTables(context, missing);
@@ -268,7 +341,7 @@ export async function notOwnTables(context: ProjectContext, schema: ResolvedSche
     code: 'unsupported',
     message: `${notOwn(other.name)} ${change}`,
     hint: users
-      ? `Keep data about each user in a table of the app's own: the DataDirectOwner node gives it an owner_id column that points at the user.${toUsers && ` ${toUsers}`}`
+      ? 'Keep data about each user in a table of the app\'s own: the DataDirectOwner node gives it an owner_id column that points at the user.'
       : 'Only the app\'s own tables change here.',
     ...(users ? { calls: [suggest('describe_policy_type', { type: 'AuthzDirectOwner' }, 'See the rule that gives each user only their own rows, and the owner column it needs')] } : {}),
   };
@@ -388,15 +461,28 @@ export function asWritten(policy: TablePolicy): WrittenRule {
   };
 }
 
-/** One rule as a plan names it, under the keys a caller writes: its own sentence, and for an update rule with its own check of the changed row, that one too. */
-export function planRule(policy: TablePolicy, related?: TableAccessInput['related']): PlanRule {
+// What a rule that reaches people who are not signed in (for anonymous, or for public, which holds anonymous) lets them
+// do: the privileges of the rule the grants give them.
+function notSignedInWords(policy: TablePolicy, grants: TableAccessInput['grants']): string {
+  if ((policy.role !== 'anonymous' && policy.role !== 'public') || policy.permissive === false) return '';
+  const given = policy.privileges.map((privilege) => privilege.toLowerCase() as TablePrivilege).filter((privilege) => granted({ grants }, 'anonymous', privilege));
+  return given.length
+    ? ` People who are not signed in get ${listed(given)} on the rows this rule lets in.`
+    : ' People who are not signed in pass this rule, but the table grants them none of its operations, so it lets them do nothing.';
+}
+
+/**
+ * One rule as a plan names it, under the keys a caller writes: its own sentence, for an update rule with its own check
+ * of the changed row that one too, and for a rule for people who are not signed in, what the grants let them do.
+ */
+export function planRule(policy: TablePolicy, related?: TableAccessInput['related'], grants?: TableAccessInput['grants']): PlanRule {
   const check = policy.with_check ? ` A changed row must pass instead: ${ruleWords(policy.with_check.type, policy.with_check.data ?? {}, related)}` : '';
   const rule: PlanRule = {
     $type: policy.type,
     privileges: policy.privileges,
     permissive: policy.permissive !== false,
     policy_role: policy.role || 'authenticated',
-    words: `${ruleWords(policy.type, policy.data, related)}${check}`,
+    words: `${ruleWords(policy.type, policy.data, related)}${check}${notSignedInWords(policy, grants)}`,
   };
   return Object.defineProperty(rule, 'comparisonKey', { value: part(policy).key });
 }
@@ -422,7 +508,7 @@ export function grantWords(grants: TableAccessInput['grants']): string[] {
 
 /** A table's access at one moment, as a plan names it. */
 export const accessState = (input: TableAccessInput): PlanAccessState => ({
-  rules: input.policies.map((policy) => planRule(policy, input.related)),
+  rules: input.policies.map((policy) => planRule(policy, input.related, input.grants)),
   grants: grantWords(input.grants),
   rowSecurity: input.rls_enabled !== false,
 });

@@ -61,6 +61,7 @@ import type { Writable } from 'stream';
 import { z } from 'zod';
 
 import type { CliCode } from './errors';
+import { sdk, sendTyped, type TypedRequest } from './typed';
 
 export const CLI_NAME = 'constructive';
 
@@ -81,8 +82,28 @@ export function changeExamples(words: string, options: { plan?: string; secret?:
 
 const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
-/** The step that signs in to the app of the bound database, which the record commands act as. */
-export const APP_SIGN_IN_HINT = `Run \`${CLI_NAME} app login --email <email> --password-stdin\` with an account of the app: your own email and password, for a database you created.`;
+/** What signs in to the app of the bound database, which the record commands and the owner's commands act as. */
+export const APP_SIGN_IN_HINT =
+  `The app needs the person's own sign-in: \`${CLI_NAME} app login --email <email>\` with their email and password (for a database they created, those of their account). ` +
+  'Only the person has the password: they run it in their own terminal, which asks for it, or name the variable or file that holds it for --password-stdin.';
+
+/** The condition of the app sign-in step on a run that cannot prompt. */
+const PERSON_SIGNS_IN =
+  "Only with the person's own password: they run it in their own terminal, which asks for it, or name the variable or file that holds it for --password-stdin";
+
+/** The condition of a step that acts as the app sign-in while there is none. */
+export const AFTER_APP_SIGN_IN = 'Only once the person is signed in to the app, with the app login step';
+
+/** The step that signs the person in to the app of this directory: their own email and password, which only they give. */
+export function appSignInStep(ctx: CommandContext, email: string | undefined, why: string): NextStep {
+  const step = ctx.next(['app', 'login', '--email', email ?? placeholder('email'), ...passwordWords(ctx.interactive)], why, AS_PERSON);
+  return ctx.interactive ? step : { ...step, when: PERSON_SIGNS_IN };
+}
+
+/** How a person tests the rules of a table for real, in the words explain_access ends with. */
+const TEST_RULES_HINT =
+  'Test these rules for real as two users of the app, trying the table as each in turn: with the person\'s own app sign-in as the owner (app login), ' +
+  `\`${CLI_NAME} app members add <email> --save-password "$HOME"/test-user.pw\` makes one, and \`cat "$HOME"/test-user.pw | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;
@@ -419,6 +440,7 @@ export function configureTools(session: Session, stderr?: Writable): void {
       ...(session.agent ? { agent: session.agent } : {})
     }),
     prewarmApp: false,
+    testRulesHint: TEST_RULES_HINT,
     endpointMissingHint: `Run \`${CLI_NAME} db use <database> --yes\` to bind this directory to the database again.`,
     reprovisionHint:
       `Run \`${CLI_NAME} db recreate <name>\` to bind this directory to a new database. ` +
@@ -460,7 +482,11 @@ export function activeAccount(session: Session): ActiveAccount | null {
   return {
     userId: account.userId,
     ...(account.email ? { email: account.email } : {}),
-    credential: { kind, source: state.source === 'env' ? 'environment' : state.source === 'agent' ? 'agent' : 'session', ...(expiresAt ? { expiresAt } : {}) }
+    credential: {
+      kind,
+      source: state.source === 'env' ? 'environment' : state.source === 'agent' ? 'agent' : 'session',
+      ...(expiresAt ? { expiresAt } : {})
+    }
   };
 }
 
@@ -787,6 +813,31 @@ export function backendError(response: HttpGraphQLResponse<unknown>, action: str
 
 
 /**
+ * One request to the auth plane with the person's credential: the backend's public code when it refused, or the
+ * `result` of its one root field. A failed transport or a lost answer is no refusal, so it is the command's error, which
+ * says when the change may have been made. A check of the password (`verifyPassword`) or of a mailed code
+ * (`verifyCode`) makes the credential's own session fresh for the backend's step-up window, so a change sent after it
+ * passes.
+ */
+export async function authStep(session: Session, request: TypedRequest<Record<string, { result?: unknown } | null>>): Promise<{ code: string } | { result: unknown }> {
+  const backend = activeBackend(session)!;
+  const response = await sendTyped({ endpoint: backend.authEndpoint, bearer: controlPlane(session).bearer }, request);
+  const code = response.errors[0]?.extensions?.code;
+  if (typeof code === 'string' && !transportFailure(response.errors)) return { code };
+  if (response.errors.length > 0) throw backendError(response, `The request to ${backend.authEndpoint}`, session);
+  return { result: Object.values(response.data ?? {})[0]?.result };
+}
+
+/** The step that turns email codes on, for a change that asks for a mailed code: the person's own, in their own terminal. */
+export const emailCodesStep = (ctx: CommandContext): NextStep => ctx.next(['mfa', 'add', 'email'], 'The person turns email codes on, in their own terminal', AS_PERSON);
+
+const RESULT = { select: { result: true } } as const;
+
+export const verifyPassword = (password: string) => sdk.auth.mutation.verifyPassword({ input: { password } }, RESULT);
+export const sendCode = () => sdk.auth.mutation.sendStepUpCode({ input: { method: 'email' } }, RESULT);
+export const verifyCode = (code: string) => sdk.auth.mutation.verifyStepUpCode({ input: { code } }, RESULT);
+
+/**
  * A value of the project binding: absent, one that passes its check, or one that does not. The binding of a cloned
  * project is not the person's text, so a value that fails its check is never shown or put into a step, and a binding
  * file with any such value counts as invalid as a whole.
@@ -814,7 +865,7 @@ export async function boundDatabaseId(cwd: string, session: Session): Promise<Bo
   if (!file.value?.id) return { status: 'absent' };
   const network = session.context;
   if (!network) return { status: 'invalid', problem: 'No backend context is chosen, so the database link of this directory cannot be resolved.' };
-  const binding = projectBindingFromFile(file.value, network, session.store);
+  const binding = projectBindingFromFile(file.value, network, session.store, cwd);
   if (binding.kind === 'ok') {
     const dataEndpoint = binding.value.api.endpoints.find((endpoint) => endpoint.name === 'app')?.url;
     return { status: 'valid', value: binding.value.databaseId, ...(dataEndpoint ? { dataEndpoint } : {}) };
@@ -926,9 +977,28 @@ const refusesRules = (failure: ToolFailure): boolean =>
  * decision that the CLI adds none. A new code does not compile until it has an
  * entry.
  */
+/**
+ * The step that provisions the module a failed build needs, by the code of the backend's error. No command makes a
+ * module: the modules plane takes the mutation, with the database id the error gives.
+ */
+function moduleProvision(ctx: CommandContext, failure: ToolFailure): NextStep[] {
+  const { code, database_id: databaseId } = failure.context ?? {};
+  if (code !== 'DATA_I18N_MODULE_NOT_PROVISIONED' || typeof databaseId !== 'string') return [];
+  return [
+    ctx.next(
+      [
+        'api', 'mutate', 'mutation($i: CreateI18NModuleInput!) { createI18NModule(input: $i) { i18NModule { id } } }',
+        '--variables', JSON.stringify({ i: { i18NModule: { databaseId } } }), '--plane', 'modules'
+      ],
+      'Provision the i18n module of the database, which DataI18n needs; then run the same command again'
+    )
+  ];
+}
+
 export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure: ToolFailure, command: string) => NextStep[]> = {
   'invalid-input': (ctx, failure, command) => [
     ...(refusesRules(failure) ? [ctx.next(['help', 'rules'], 'Read the shape of a rule: its type, privileges, role and data')] : []),
+    ...(command === 'blueprint apply' ? [ctx.next(['help', 'blueprint-shape'], 'Read every key of a blueprint, after a valid example')] : []),
     ctx.next([...command.split(' '), '--schema'], 'See every input property')
   ],
   'query-too-large': steps(),
@@ -947,10 +1017,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'limit-reached': steps(DB_LIST, DB_DELETE),
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
-  'app-signed-out': (ctx) => [
-    ctx.next(['app', 'login', '--email', placeholder('email'), '--password-stdin'], 'Sign in to the app with one of its accounts: your own email and password, for a database you created', AS_PERSON),
-    ctx.next(['app', 'signup', '--email', placeholder('email'), '--password-stdin'], 'Or add a user to the app first', AS_PERSON)
-  ],
+  'app-signed-out': (ctx) => [appSignInStep(ctx, undefined, "Sign in to the app with the person's own email and password, for a database they created")],
   'not-bound': steps(DB_USE, DB_LIST),
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),
@@ -976,7 +1043,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   // The tool made its plan again at apply and it is not the approved one: the dry run shows the new plan and its step.
   'not-approved': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the plan again', drop: ['yes', 'approve'] })],
   'plan-changed': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the new plan to the person', drop: ['yes', 'approve'] })],
-  failed: steps()
+  failed: moduleProvision
 };
 
 /**
@@ -1066,20 +1133,30 @@ export const resendStep = (next: NextBuilder, command: SignUpCommand, email: str
   next([...command.split(' '), ...(apiEndpoint ? ['--api-endpoint', apiEndpoint] : []), '--email', email, '--resend'], 'Send the confirmation email again', AS_PERSON);
 
 /**
- * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. A
- * sign-in the backend refused because the address is not confirmed says where the link is, and `confirm` adds the step
- * that sends it again.
+ * What helps the account a sign-in was for: the command that signs it up and the step that sends its confirmation
+ * email again, and for a password the backend refused, what resets a forgotten one.
  */
-export function signInFailed(error: SignInError, next?: NextStep[], confirm?: { command: SignUpCommand; step: NextStep }): CliError {
+export type AccountSteps = { command: SignUpCommand; resend: NextStep; forgotten: { hint: string; next: NextStep[] } };
+
+/**
+ * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. With
+ * `account`, a sign-in the backend refused because the address is not confirmed says where the link is and steps to
+ * send it again, and a refused password steps to the reset; neither says whether the address has an account.
+ */
+export function signInFailed(error: SignInError, next?: NextStep[], account?: AccountSteps): CliError {
   const failure = SIGN_IN_FAILURE[error.kind];
   const unconfirmed = error.code === 'EMAIL_NOT_VERIFIED';
-  const steps = unconfirmed && confirm ? [confirm.step, ...(next ?? [])] : next;
+  const forgotten = account && error.kind === 'invalid-credentials' ? account.forgotten : undefined;
+  const own = unconfirmed && account ? [account.resend] : (forgotten?.next ?? []);
+  const steps = own.length ? [...own, ...(next ?? [])] : next;
   return new CliError<CliCode>({
     code: failure.code,
     message: error.message,
     hint: unconfirmed
-      ? `Open the link in the confirmation email the backend sent to that address, or give it to \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have it sent again, run \`${CLI_NAME} ${confirm?.command ?? 'signup'} --email <email> --resend\`.`
-      : failure.hint,
+      ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
+      : forgotten
+        ? `${failure.hint} ${forgotten.hint}`
+        : failure.hint,
     ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
     ...(unconfirmed ? { userActionRequired: true } : {}),
@@ -1132,7 +1209,7 @@ export async function runSignUp(
         code: 'confirmation-refused',
         message: `The server at ${authEndpoint} did not confirm the address, and does not say why.`,
         cause: 'The password is not the one the account signed up with, or the link was used already, was replaced by a later one, or has expired.',
-        hint: `Check the password. Else have a new link sent with \`${CLI_NAME} ${step.command} --email <email> --resend\`, and confirm with that one.`,
+        hint: `Run \`${CLI_NAME} ${step.command} --email <email> --confirm\` again with the link of the newest email to that address, since a --resend makes the earlier links stop working, and check the password. Else have a new link sent with \`${CLI_NAME} ${step.command} --email <email> --resend\`, wait some seconds for its email, and confirm with that link.`,
         next: [resendStep(ctx.next, step.command, input.email.trim(), step.apiEndpoint)]
       });
     }
@@ -1154,7 +1231,7 @@ export function signUpText(data: SignUpData, resend: boolean | undefined, where:
   if (data.confirmation === 'confirmed') return `${where} confirmed the address of ${data.email}. The account can sign in now.`;
   if (resend) {
     return data.confirmation === 'sent'
-      ? `Sent the confirmation email of ${data.email} again. Open its link, or give the link to --confirm, then sign in.`
+      ? `Sent a new confirmation email to ${data.email}. The links of earlier emails stop working, and the new one can take some seconds to come: give the link of the newest email to --confirm, then sign in.`
       : `${where} sent no confirmation email to ${data.email}: it sends none to an address with no account, to one already confirmed, or shortly after the last one. Try to sign in, or wait a little and send it again.`;
   }
   return `Asked ${where} for an account of ${data.email}. An address that had no account gets a confirmation email: open its link, or give the link to --confirm, then sign in. An address that has one already gets nothing new, and signs in with the password it had.`;
@@ -1173,11 +1250,17 @@ type Secret = { flag: 'password-stdin' | 'code-stdin' | 'confirm'; what: string;
 const PASSWORD: Secret = { flag: 'password-stdin', what: "the person's password", pipe: '"$PASSWORD"' };
 const CODE: Secret = { flag: 'code-stdin', what: 'the code', pipe: '"$CODE"' };
 
+/** A read of two values from stdin, one line each: what the two lines hold, and the shell words of an example pipe. */
+export type TwoLines = { holds: string; pipe: string };
+
+type SecretOptions = { stdin: boolean | undefined; command: string; prompt: string; cause: string; two?: TwoLines };
+
 /**
  * A secret, from stdin with its flag or from a prompt on a terminal; never a flag value. `command` names the command in
- * the error, `prompt` is what the prompt asks, and `cause` says what the secret is for.
+ * the error, `prompt` is what the prompt asks, and `cause` says what the secret is for. Piped, a value is one line, and
+ * `two` reads two; a line more is refused, so it never becomes part of a secret.
  */
-async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause }: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> {
+async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command, prompt, cause, two }: SecretOptions): Promise<string> {
   const flag = `--${secret.flag}`;
   if (stdin) {
     // A terminal would show the secret as it is typed, and only Ctrl-D would end the read.
@@ -1192,13 +1275,19 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
       });
     }
     const value = (await readStdin(ctx.stdin)).replace(/\r?\n$/, '');
-    if (value) return value;
+    const lines = value.split(/\r?\n/).length;
+    if (value && lines <= (two ? 2 : 1)) return value;
+    const again = ctx.followUp([], { why: `Run it again with ${two ? `the two lines` : secret.what} piped to stdin` });
+    const reads = `${flag} reads ${two ? `two lines from stdin, ${two.holds}` : `${secret.what} from stdin as one line`}`;
+    const example = `printf ${two ? `'%s\\n%s' ${two.pipe}` : `%s ${secret.pipe}`} | ${again.command}`;
     throw new CliError<CliCode>({
       code: 'invalid-input',
-      message: `${flag} read nothing from stdin.`,
-      hint: `Pipe ${secret.what} into the command, for example: printf %s ${secret.pipe} | ${CLI_NAME} ${command} ${flag}.`,
+      message: `${reads}, and stdin ${value ? `held ${lines} lines` : 'was empty'}, so nothing was sent.`,
+      ...(value ? {} : { cause: 'A variable that is unset or empty, or an empty file, pipes nothing.' }),
+      hint: `Pipe ${two ? 'those two lines' : secret.what} and nothing else, for example: ${example}.`,
       exitCode: ExitCode.usage,
-      details: { flag }
+      details: { flag },
+      next: [again]
     });
   }
   if (!ctx.interactive) {
@@ -1228,7 +1317,7 @@ const LINK: Secret = { flag: 'confirm', what: 'the link of the confirmation emai
 export async function readConfirmation(ctx: CommandContext, { stdin, command, cause }: { stdin: boolean | undefined; command: string; cause: string }): Promise<{ link: string; password: string }> {
   const prompt = 'Password the account signed up with';
   if (stdin || !ctx.interactive) {
-    const piped = await readPassword(ctx, { stdin, command, prompt, cause });
+    const piped = await readPassword(ctx, { stdin, command, prompt, cause, two: { holds: 'the link of the confirmation email once (the email may show it twice), then the password', pipe: '"$LINK" "$PASSWORD"' } });
     const end = piped.indexOf('\n');
     if (end < 0) {
       throw new CliError<CliCode>({
@@ -1246,11 +1335,11 @@ export async function readConfirmation(ctx: CommandContext, { stdin, command, ca
 }
 
 /** The person's password, from stdin with --password-stdin or from a prompt on a terminal; never a flag value. */
-export const readPassword = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+export const readPassword = (ctx: CommandContext, options: SecretOptions): Promise<string> =>
   readSecret(ctx, PASSWORD, options);
 
 /** A code the person was sent or shown, from stdin with --code-stdin or from a prompt on a terminal. */
-export const readCode = (ctx: CommandContext, options: { stdin: boolean | undefined; command: string; prompt: string; cause: string }): Promise<string> =>
+export const readCode = (ctx: CommandContext, options: SecretOptions): Promise<string> =>
   readSecret(ctx, CODE, options);
 
 /** The flag that gives the code of a second factor, on the run after the one that stopped for it. */

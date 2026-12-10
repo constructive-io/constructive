@@ -15,6 +15,7 @@ import { alignColumns as columns, findingLine } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import { changeExamples, CLI_NAME } from '../session';
+import { testUserSteps } from './app-members';
 
 type PolicyTypeDetails = Awaited<ReturnType<typeof describePolicyTypeTool.execute>>['details'];
 
@@ -86,15 +87,35 @@ const ownOwnerColumn: FindingFix = (table, ctx, finding) => {
   ];
 };
 
+// A table that lets anyone who can use it make a change may be what it is for (a wiki, a shared list), so the step shows a
+// plan and changes nothing.
+const closeToAnyone: FindingFix = (table, ctx) => [
+  ctx.next(
+    ['access', 'set', table.name, '--rule', { placeholder: 'rule' }, '--dry-run'],
+    'Only if not everyone who can use the table should make this change: see the plan of rules that check who the person is; nothing changes'
+  ),
+  accessTypesStep(ctx)
+];
+
+// access set of the rules the table has keeps them, and grants each role the operations they let it do where the table
+// grants it none.
+const grantRules: FindingFix = (table, ctx) => [
+  ctx.next(
+    ['access', 'set', table.name, ...table.rules.flatMap(({ words: _words, risks: _risks, ...rule }) => ['--rule', JSON.stringify(rule)]), '--dry-run'],
+    'See the plan that keeps the rules of the table and grants each role what its rules let it do; nothing changes'
+  )
+];
+
 /** The commands that carry out the fix of a finding, by its id; a finding whose fix no command makes has none. */
 const FINDING_FIXES: Record<string, FindingFix> = {
   'owner-outlives-membership': replaceRules,
   'app-membership-on-team-rows': replaceRules,
-  'anyone-can-change': replaceRules,
+  'anyone-can-change': closeToAnyone,
   'limit-blocks-outside-grant': replaceRules,
   'write-without-read': replaceRules,
   'raw-part-may-widen': replaceRules,
   'new-app-members-refused': ownOwnerColumn,
+  'policy-without-grant': grantRules,
   'granted-without-policy': (table, ctx) => [
     ctx.nextFor('access add', { table_name: table.name, rule: { placeholder: 'rule' } }, 'Add a rule for the operation no one can do'),
     accessTypesStep(ctx)
@@ -113,9 +134,15 @@ const FINDING_FIXES: Record<string, FindingFix> = {
 export const findingWarnings = (findings: readonly TableFinding[]): string[] =>
   findings.map((finding) => `${finding.table}: ${findingLine(finding)}`);
 
-/** The commands that fix the findings of the tables, each command once. */
+/**
+ * The commands that fix the findings of the tables, each command once. A table a node of another table made gets the
+ * explain of that table, whose rules it copies, since its own rules do not change.
+ */
 export function explainNext(details: { tables: ExplainedTable[] }, ctx: CommandContext): NextStep[] {
-  const steps = details.tables.flatMap((table) => table.findings.flatMap((finding) => FINDING_FIXES[finding.id]?.(table, ctx, finding) ?? []));
+  const steps = details.tables.flatMap((table) =>
+    table.derivedFrom
+      ? [ctx.nextFor('access explain', { table_name: table.derivedFrom.table }, `See the rules of ${table.derivedFrom.table}, which ${table.name} copies; change them there`)]
+      : table.findings.flatMap((finding) => FINDING_FIXES[finding.id]?.(table, ctx, finding) ?? []));
   return steps.filter((step, index) => steps.findIndex((other) => other.command === step.command) === index);
 }
 
@@ -129,8 +156,17 @@ const NEEDS: Record<TableKind, string> = {
 };
 
 
-type ParameterSchema = { type?: string | string[]; format?: string; enum?: unknown[]; items?: ParameterSchema; default?: unknown; description?: string };
-type NodeSchema = { properties?: Record<string, ParameterSchema>; required?: string[] };
+type ParameterSchema = {
+  type?: string | string[];
+  format?: string;
+  enum?: unknown[];
+  items?: ParameterSchema;
+  default?: unknown;
+  description?: string;
+  properties?: Record<string, ParameterSchema>;
+  required?: string[];
+};
+type NodeSchema = Pick<ParameterSchema, 'properties' | 'required'>;
 
 function typeWords(schema: ParameterSchema): string {
   if (schema.format === 'column-ref') return 'column';
@@ -156,26 +192,56 @@ function neededColumns(type: NonNullable<PolicyTypeDetails['type']>, properties:
   return named.length ? named : [type.tableKind ? NEEDS[type.tableKind] : 'not known'];
 }
 
-/** With no type, a table of every rule type with its risks under its row; with one, its words, its parameters, and the columns it needs. */
+// Each parameter of `schema` as a row, with the parts of an object, or of the items of a list, as rows under it named by their path.
+function parameterRows(schema: NodeSchema, path: string): string[][] {
+  const required = new Set(schema.required ?? []);
+  return Object.entries(schema.properties ?? {}).flatMap(([name, parameter]) => [
+    [
+      `    ${path}${name}`,
+      typeWords(parameter),
+      parameter.default === undefined ? '' : `default ${valueWords(parameter.default)}`,
+      required.has(name) ? 'required' : '',
+      parameter.description ?? ''
+    ],
+    ...(parameter.properties ? parameterRows(parameter, `${path}${name}.`) : []),
+    ...(parameter.items?.properties ? parameterRows(parameter.items, `${path}${name}[].`) : [])
+  ]);
+}
+
+/** Each parameter of a node's JSON Schema as an aligned row: its name, type, default, whether it is required, and its description. */
+export function parameterLines(parameterSchema: unknown): string[] {
+  const parameters = parameterRows((parameterSchema ?? {}) as NodeSchema, '');
+  return parameters.length ? columns(parameters) : ['    none'];
+}
+
+const takesConditions = (schema: NodeSchema): boolean =>
+  Object.entries(schema.properties ?? {}).some(([name, parameter]) => name === 'conditions' || takesConditions(parameter));
+
+// The registry leaves the shape of a condition open: these are the forms the backend's condition builder takes.
+const CONDITION_FORMS = [
+  '{"field": <column>, "op": <op>, "value": <value>}, on a column of the table the conditions apply to.',
+  'op is one of =, !=, >, <, >=, <=, LIKE, NOT LIKE, IS NULL and IS NOT NULL; the last two take no value.',
+  'value is a constant, or a function call: {"schema": "jwt_public", "function": "current_user_id"} is the signed-in person.',
+  '"ref": {"field": <column>} in place of "value" compares with another column of that table.',
+  'A list of conditions must all hold; {"AND": [...]}, {"OR": [...]} and {"NOT": {...}} combine them.'
+];
+
+// The backend keeps one rule of a type with the same data whatever its role, so the rule for the signed-in must differ.
+const SIGNED_IN_OR_NOT =
+  'Signed in or not: give one rule with "policy_role": "anonymous", and for the signed-in the same check inside an AuthzComposite, ' +
+  'such as {"$type": "AuthzComposite", "privileges": ["select"], "data": {"AuthzAllowAll": {}}}; a table keeps only one rule of a type with the same data.';
+
+/** With no type, a table of every rule type with its risks under its row, then how to let people in signed in or not; with one, its words, its parameters, and the columns it needs. */
 export function typesText(details: PolicyTypeDetails): string {
   if (!details.type) {
     const types = details.types ?? [];
     const rows = types.map((type) => [type.name, type.ontoExistingTable ?? 'not known', type.summary ?? '']);
     const [header, ...lines] = columns([['TYPE', 'ONTO AN EXISTING TABLE', 'WHO IT LETS IN'], ...rows]);
-    return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)])].join('\n');
+    return [header, ...lines.flatMap((line, index) => [line, ...types[index].risks.map((risk) => `  risk: ${risk}`)]), SIGNED_IN_OR_NOT].join('\n');
   }
   const { type } = details;
-  const schema = (type.parameterSchema ?? {}) as NodeSchema;
-  const properties = schema.properties ?? {};
-  const required = new Set(schema.required ?? []);
+  const properties = ((type.parameterSchema ?? {}) as NodeSchema).properties ?? {};
   const label = (name: string, lines: string[]) => lines.map((line) => `  ${name.padEnd(11)} ${line}`);
-  const parameters = Object.entries(properties).map(([name, parameter]) => [
-    `    ${name}`,
-    typeWords(parameter),
-    parameter.default === undefined ? '' : `default ${valueWords(parameter.default)}`,
-    required.has(name) ? 'required' : '',
-    parameter.description ?? ''
-  ]);
   return [
     type.name,
     ...(type.summary ? [`  ${type.summary}`] : []),
@@ -184,7 +250,8 @@ export function typesText(details: PolicyTypeDetails): string {
     ...label('avoid when', type.avoidWhen),
     ...label('risk', type.risks),
     '  parameters',
-    ...(parameters.length ? columns(parameters) : ['    none']),
+    ...parameterLines(type.parameterSchema),
+    ...(takesConditions((type.parameterSchema ?? {}) as NodeSchema) ? ['  a condition', ...CONDITION_FORMS.map((form) => `    ${form}`)] : []),
     '  needs on the table',
     ...neededColumns(type, properties).map((line) => `    ${line}`)
   ].join('\n');
@@ -214,7 +281,7 @@ export const accessEntries = [
     ],
     notes: ['It says what each stored rule checks, not who passes it: a finding fires when the structure may let in more people than meant, or lock out people who should pass.'],
     empty: (details) => details.tables.length === 0,
-    next: (details, _params, ctx) => explainNext(details, ctx)
+    next: async (details, _params, ctx) => [...explainNext(details, ctx), ...(details.tables.length ? await testUserSteps(ctx) : [])]
   }),
   toolCommand(setAccessTool, {
     name: 'access set',
@@ -225,7 +292,7 @@ export const accessEntries = [
     toInput: rulesInput,
     examples: changeExamples(`access set tasks --rule '${JSON.stringify(OWNER_ONLY_RULE)}'`, { plan: 'See the rules now and after, in words; nothing changes' }),
     notes: [RULE_TYPES_NOTE],
-    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now')]
+    next: async (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), ...(await testUserSteps(ctx))]
   }),
   toolCommand(addPoliciesTool, {
     name: 'access add',
@@ -239,6 +306,6 @@ export const accessEntries = [
       plan: 'See the plan that also lets every member of the app read the rows'
     }),
     warnings: ({ findings }) => findingWarnings(findings),
-    next: (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now')]
+    next: async (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), ...(await testUserSteps(ctx))]
   })
 ];

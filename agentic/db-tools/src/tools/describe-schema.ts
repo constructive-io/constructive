@@ -1,10 +1,10 @@
-import { alignColumns, type HarnessTool, type HarnessToolResult, identifierParam, strictObject } from '@agentic-kit/harness';
+import { alignColumns, fieldLimits, type HarnessTool, type HarnessToolResult, identifierParam, strictObject } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { ProjectContext } from '../context';
 import { failedResult, failureFromError, type Result } from '../failure';
 import { projectReady } from '../ready';
-import { accessInputOf, asWritten, defaultText, readTable, readTables, type SchemaField, type TableRecord, type WrittenRule } from '../table-access';
+import { accessInputOf, asWritten, defaultText, madeBy, readTable, readTables, type SchemaField, type TableRecord, type TableSource, type WrittenRule } from '../table-access';
 
 const ParamZod = strictObject('the input', {
   table_name: identifierParam().describe('Show only this table (snake_case); leave it out for every table.').optional(),
@@ -13,6 +13,10 @@ type Params = z.infer<typeof ParamZod>;
 
 type SchemaTable = {
   name: string;
+  /** Set when a node of another table made this table. */
+  derivedFrom?: TableSource;
+  /** Set when this is the entity table of an entity type: the name of that type. */
+  entityType?: string;
   fields: SchemaField[];
   /** Every policy type of the table, each once. */
   policies: string[];
@@ -36,8 +40,12 @@ function formatText(details: DescribeSchemaDetails): string {
   const indent = (lines: string[]) => lines.map((line) => `  ${line}`);
   return details.tables
     .map((table) => [
-      table.name,
-      ...indent(alignColumns(table.fields.map((field) => [field.name, field.type, field.isRequired ? 'required' : '', defaultText(field.defaultValue)]))),
+      table.derivedFrom
+        ? `${table.name}  (made by ${madeBy(table.derivedFrom)})`
+        : table.entityType
+          ? `${table.name}  (made by the entity type ${table.entityType})`
+          : table.name,
+      ...indent(alignColumns(table.fields.map((field) => [field.name, field.type, field.isRequired ? 'required' : '', defaultText(field.defaultValue), fieldLimits(field)]))),
       ...indent(alignColumns(table.policyRules.map(ruleCells)))
     ].join('\n'))
     .join('\n\n');
@@ -47,7 +55,7 @@ export const describeSchemaTool: HarnessTool<typeof ParamZod, DescribeSchemaDeta
   name: 'describe_schema',
   label: 'Describe schema',
   description:
-    'Inspect the current Constructive database schema for this project: application tables with their fields (name, type, required, default) and every access rule that applies to each table, in the shape a rule is written, without the parts the backend sets. Give table_name for one table. Read-only.',
+    'Inspect the current Constructive database schema for this project: application tables with their fields (name, type, required, default, and min, max and regexp when set) and every access rule that applies to each table, in the shape a rule is written, without the parts the backend sets. Give table_name for one table. Read-only.',
   promptSnippet:
     'describe_schema: list the project database tables and their fields. Read-only — call before modifying schema.',
   parameters: ParamZod,
@@ -69,7 +77,14 @@ async function describeTables(context: ProjectContext, tableName: string | undef
   if (read.kind === 'failed') return failedResult(read.failure, { tables: [] });
   const tables: SchemaTable[] = read.value.map((table) => {
     const policyRules = accessInputOf(table).policies.map(asWritten);
-    return { name: table.name, fields: table.fields, policies: [...new Set(policyRules.map((rule) => rule.$type))], policyRules };
+    return {
+      name: table.name,
+      ...(table.derivedFrom ? { derivedFrom: table.derivedFrom } : {}),
+      ...(table.entityType ? { entityType: table.entityType } : {}),
+      fields: table.fields,
+      policies: [...new Set(policyRules.map((rule) => rule.$type))],
+      policyRules,
+    };
   });
   const details: DescribeSchemaDetails = { tables };
   return { content: [{ type: 'text', text: formatText(details) }], details };

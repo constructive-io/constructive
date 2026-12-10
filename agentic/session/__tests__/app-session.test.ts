@@ -6,9 +6,9 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { openStore, saveSession, storeDirs } from '../src/account-store';
-import { appSignIn, appSignOut } from '../src/app-session';
+import { appAuthEndpoint, appEndpoint, appSignIn, appSignOut } from '../src/app-session';
 import { SignInError } from '../src/auth-error';
-import { addBackend, type BackendConfig, backendFromEndpoints, selectBackend } from '../src/backend-store';
+import { addBackend, type BackendConfig, backendFromEndpoints, EndpointError, selectBackend } from '../src/backend-store';
 import { sessionToolsHost } from '../src/tools-host';
 
 const DATABASE = { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' };
@@ -91,5 +91,26 @@ describe('an app sign-in', () => {
       kind: 'invalid-credentials'
     } satisfies Partial<SignInError>);
     expect(await host().previewToken({ databaseId: DATABASE.id, databaseName: DATABASE.name })).toBeNull();
+  });
+});
+
+describe('the endpoints of an app', () => {
+  it('keep the query string of the auth endpoint on the auth plane of the app', () => {
+    const configured = backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://auth.example.com/graphql?tenant=a' });
+    expect(appAuthEndpoint(configured, 'shop')).toBe('https://auth-shop.example.com/graphql?tenant=a');
+    expect(appEndpoint(configured, 'shop', 'admin')).toBe('https://admin-shop.example.com/graphql');
+  });
+
+  it.each(['api', 'auth', 'admin', 'usage', 'storage'] as const)('refuse the %s plane of a backend on bare localhost, whose derived host is not this machine', (plane) => {
+    const bare = 'http://localhost:3000/graphql';
+    const local = backendFromEndpoints({ api: bare, auth: bare, modules: bare, agent: bare, compute: bare });
+    expect(() => appEndpoint(local, 'shop', plane)).toThrow(EndpointError);
+  });
+
+  it('refuse a backend on an IP address, which has no host label to replace', () => {
+    const ip = 'http://127.0.0.1:3000/graphql';
+    const local = backendFromEndpoints({ api: ip, auth: ip, modules: ip, agent: ip, compute: ip });
+    expect(() => appEndpoint(local, 'shop', 'api')).toThrow(EndpointError);
+    expect(() => appAuthEndpoint(local, 'shop')).toThrow(EndpointError);
   });
 });
