@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.40.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.40.2...@constructive-io/graphql-server@5.40.3) (2026-12-11)
+
+### Bug Fixes
+
+- **server:** keep idle HTTP connections open longer than the proxy does ([#2156](https://github.com/constructive-io/constructive/issues/2156)) ([b491bca](https://github.com/constructive-io/constructive/commit/b491bca9c9da90404e54a54a63482b7f656e6c9e))
+- **server:** reconnect realtime clients when their PostgreSQL listener is lost ([#2157](https://github.com/constructive-io/constructive/issues/2157)) ([b2f5ac3](https://github.com/constructive-io/constructive/commit/b2f5ac3e832878e832e9ef6228c3da1294a5fade)), closes [#2137](https://github.com/constructive-io/constructive/issues/2137) [constructive-db-integration-tests#141](https://github.com/constructive-db-integration-tests/issues/141)
+
 ## [5.40.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.40.1...@constructive-io/graphql-server@5.40.2) (2026-12-09)
 
 **Note:** Version bump only for package @constructive-io/graphql-server

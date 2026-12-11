@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/session",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "the shared Constructive sign-in: backend contexts, email and password sign-in, the stored session, agent credentials and the CONSTRUCTIVE_* environment overrides, for every binary",
   "main": "index.js",

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.19.10](https://github.com/constructive-io/constructive/compare/supabase-test@3.19.9...supabase-test@3.19.10) (2026-12-11)
+
+**Note:** Version bump only for package supabase-test
+
 ## [3.19.9](https://github.com/constructive-io/constructive/compare/supabase-test@3.19.8...supabase-test@3.19.9) (2026-12-09)
 
 **Note:** Version bump only for package supabase-test

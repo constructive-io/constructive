@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.13.7](https://github.com/constructive-io/constructive/compare/graphile-realtime-subscriptions@1.13.6...graphile-realtime-subscriptions@1.13.7) (2026-12-11)
+
+**Note:** Version bump only for package graphile-realtime-subscriptions
+
 ## [1.13.6](https://github.com/constructive-io/constructive/compare/graphile-realtime-subscriptions@1.13.5...graphile-realtime-subscriptions@1.13.6) (2026-12-04)
 
 **Note:** Version bump only for package graphile-realtime-subscriptions

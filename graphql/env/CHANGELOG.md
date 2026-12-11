@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.38.11](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.38.10...@constructive-io/graphql-env@3.38.11) (2026-12-11)
+
+### Bug Fixes
+
+- **server:** keep idle HTTP connections open longer than the proxy does ([#2156](https://github.com/constructive-io/constructive/issues/2156)) ([b491bca](https://github.com/constructive-io/constructive/commit/b491bca9c9da90404e54a54a63482b7f656e6c9e))
+
 ## [3.38.10](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.38.9...@constructive-io/graphql-env@3.38.10) (2026-12-09)
 
 **Note:** Version bump only for package @constructive-io/graphql-env

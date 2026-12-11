@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.30.9](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.30.8...graphile-presigned-url-plugin@1.30.9) (2026-12-11)
+
+**Note:** Version bump only for package graphile-presigned-url-plugin
+
 ## [1.30.8](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.30.7...graphile-presigned-url-plugin@1.30.8) (2026-12-09)
 
 **Note:** Version bump only for package graphile-presigned-url-plugin

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.22.14](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-explorer@5.22.13...@constructive-io/graphql-explorer@5.22.14) (2026-12-11)
+
+### Bug Fixes
+
+- **server:** keep idle HTTP connections open longer than the proxy does ([#2156](https://github.com/constructive-io/constructive/issues/2156)) ([b491bca](https://github.com/constructive-io/constructive/commit/b491bca9c9da90404e54a54a63482b7f656e6c9e))
+
 ## [5.22.13](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-explorer@5.22.12...@constructive-io/graphql-explorer@5.22.13) (2026-12-09)
 
 **Note:** Version bump only for package @constructive-io/graphql-explorer
