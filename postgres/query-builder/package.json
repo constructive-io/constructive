@@ -40,9 +40,9 @@
     "pgsql-test": "workspace:^"
   },
   "dependencies": {
-    "@pgsql/quotes": "^18.2.6",
+    "@pgsql/quotes": "^18.2.7",
     "pg-ast": "workspace:^",
-    "pgsql-deparser": "^18.5.8",
+    "pgsql-deparser": "^18.5.10",
     "query-spec": "workspace:^"
   }
 }
