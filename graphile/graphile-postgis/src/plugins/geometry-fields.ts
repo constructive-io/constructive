@@ -110,7 +110,7 @@ type GetTypeByGeometryType = GraphileBuild.Build['getPostgisTypeByGeometryType']
 
 function addPointFields(
   fields: FieldsMap,
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   codecName: string,
   hasZ: boolean,
   GraphQLNonNull: typeof import('graphql').GraphQLNonNull,
@@ -166,7 +166,7 @@ function addPointFields(
 
 function addLineStringFields(
   fields: FieldsMap,
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   codecName: string,
   hasZ: boolean,
   hasM: boolean,
@@ -201,7 +201,7 @@ function addLineStringFields(
 
 function addPolygonFields(
   fields: FieldsMap,
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   codecName: string,
   hasZ: boolean,
   hasM: boolean,
@@ -250,7 +250,7 @@ function addPolygonFields(
 
 function addMultiPointFields(
   fields: FieldsMap,
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   codecName: string,
   hasZ: boolean,
   hasM: boolean,
@@ -285,7 +285,7 @@ function addMultiPointFields(
 
 function addMultiLineStringFields(
   fields: FieldsMap,
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   codecName: string,
   hasZ: boolean,
   hasM: boolean,
@@ -320,7 +320,7 @@ function addMultiLineStringFields(
 
 function addMultiPolygonFields(
   fields: FieldsMap,
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   codecName: string,
   hasZ: boolean,
   hasM: boolean,
@@ -355,7 +355,7 @@ function addMultiPolygonFields(
 
 function addGeometryCollectionFields(
   fields: FieldsMap,
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   codecName: string,
   hasZ: boolean,
   hasM: boolean,

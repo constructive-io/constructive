@@ -1,23 +1,69 @@
-import type {
-  GraphileOptions,
-  PgScopedIntrospectionConfig
-} from '@constructive-io/graphql-types';
+import type { GraphileOptions } from '@constructive-io/graphql-types';
 import { type GraphileConfig, resolvePreset } from 'graphile-config';
-import { ScopedIntrospectionPreset } from 'graphile-scoped-introspection';
 import { makePgService } from 'graphile-settings';
 import type { Pool } from 'pg';
 
 import { IdleReleasingPgSubscriber } from './pg-subscriber';
 
 export interface IntrospectionWiring {
-  presets: GraphileConfig.Preset[];
   pgService: GraphileConfig.PgServiceConfiguration;
-  pgScopedIntrospection: PgScopedIntrospectionConfig;
+  /** Value for `preset.gather.pgMultipassIntrospection`; the server always uses multipass. */
+  pgMultipassIntrospection: true;
+  /** Plugins the handler preset must include. */
+  plugins: GraphileConfig.Plugin[];
 }
 
-const SERVICE_NAME = 'main';
-
 type ResolvedCallerPreset = GraphileConfig.ResolvedPreset | undefined;
+
+/**
+ * An API exposes only user schemas: reject empty names, NUL bytes and
+ * PostgreSQL's system schemas (`information_schema` and the reserved `pg_`
+ * prefix) before any introspection runs.
+ */
+const assertExposableSchemas = (schemas: string[]): void => {
+  for (const schema of schemas) {
+    if (typeof schema !== 'string' || schema.length === 0) {
+      throw new Error('API schemas must be non-empty strings');
+    }
+    if (schema.includes('\0')) {
+      throw new Error('API schemas must not contain NUL bytes');
+    }
+    if (schema === 'information_schema' || schema.startsWith('pg_')) {
+      throw new Error(`Cannot expose system schema '${schema}'`);
+    }
+  }
+};
+
+/**
+ * Fails the build when introspection did not return every API schema, instead
+ * of caching a schema that silently lacks it. Multipass returns the namespace
+ * of every exposed schema, including empty ones, so a missing namespace means
+ * the schema does not exist or the introspection result is incomplete.
+ */
+export const makeIntrospectedSchemasPlugin = (
+  serviceName: string,
+  schemas: readonly string[]
+): GraphileConfig.Plugin => ({
+  name: 'IntrospectedSchemasPlugin',
+  version: '1.0.0',
+  description: 'Fails the build when introspection did not return every API schema',
+  gather: {
+    hooks: {
+      pgIntrospection_introspection(_info, event) {
+        if (event.serviceName !== serviceName) return;
+        const returned = new Set(
+          event.introspection.namespaces.map((namespace) => namespace.nspname)
+        );
+        const missing = schemas.filter((schema) => !returned.has(schema));
+        if (missing.length > 0) {
+          throw new Error(
+            `Introspection did not return API schema(s): ${missing.join(', ')}`
+          );
+        }
+      }
+    }
+  }
+});
 
 /**
  * Resolve caller-provided Graphile configuration with the same `extends`
@@ -34,14 +80,14 @@ export const resolveCallerPreset = (
   return presets.length > 0 ? resolvePreset({ extends: presets }) : undefined;
 };
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
 /**
- * Every server handler introspects only its API's schemas and their dependency
- * closure. Stock introspection reads the whole database into each cached
- * handler, so it is not an option here: `main: false` is rejected. Caller
- * options for `main` (catalog policy, capability extensions) are kept.
+ * Every server handler uses PostGraphile's multipass introspection, which
+ * fetches only the catalog entries reachable from the API's schemas. Upstream
+ * leaves it off by default, and single-pass introspection reads the whole
+ * database into each cached handler, so the server always turns it on and
+ * rejects `gather.pgMultipassIntrospection: false`. Comparisons with
+ * whole-database introspection belong outside the server (graphile-schema,
+ * the perf harness).
  */
 export const makeIntrospectionWiring = (
   pool: Pool,
@@ -49,6 +95,18 @@ export const makeIntrospectionWiring = (
   graphileOptions: GraphileOptions | undefined,
   introspectionRole?: string
 ): IntrospectionWiring => {
+  const configured = resolveCallerPreset(graphileOptions)?.gather?.pgMultipassIntrospection;
+
+  if (configured !== undefined && typeof configured !== 'boolean') {
+    throw new Error('gather.pgMultipassIntrospection must be a boolean');
+  }
+  if (configured === false) {
+    throw new Error(
+      'Multipass introspection cannot be disabled for the server: whole-database introspection retains the entire catalog in every cached handler'
+    );
+  }
+  assertExposableSchemas(schemas);
+
   const pgSettingsForIntrospection = introspectionRole ? { role: introspectionRole } : undefined;
   const pgSubscriber = new IdleReleasingPgSubscriber(pool);
   const pgService = makePgService({ pool, schemas, pgSettingsForIntrospection, pgSubscriber });
@@ -57,25 +115,10 @@ export const makeIntrospectionWiring = (
     pgSubscriber.release();
     await release?.();
   };
-  const configured = resolveCallerPreset(graphileOptions)?.gather?.pgScopedIntrospection;
-
-  if (configured !== undefined && !isPlainObject(configured)) {
-    throw new Error(
-      'pgScopedIntrospection must be an object keyed by PostgreSQL service name'
-    );
-  }
-  if (configured?.[SERVICE_NAME] === false) {
-    throw new Error(
-      `Schema-scoped introspection cannot be disabled for the server's '${SERVICE_NAME}' service: stock introspection retains the whole database in every cached handler`
-    );
-  }
 
   return {
-    presets: [ScopedIntrospectionPreset],
     pgService,
-    pgScopedIntrospection: {
-      ...configured,
-      [SERVICE_NAME]: configured?.[SERVICE_NAME] ?? true
-    }
+    pgMultipassIntrospection: true,
+    plugins: [makeIntrospectedSchemasPlugin(pgService.name ?? 'main', schemas)]
   };
 };
