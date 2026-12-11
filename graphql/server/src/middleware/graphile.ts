@@ -31,6 +31,7 @@ import { getOperationAST, GraphQLError, parse } from 'graphql';
 import type { IncomingMessage } from 'http';
 
 import { isGraphqlObservabilityEnabled } from '../diagnostics/observability';
+import { getPerfRequest } from '../diagnostics/perf-trace';
 import errorPage404Message from '../errors/404-message';
 import { HandlerCreationError } from '../errors/api-errors';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
@@ -654,6 +655,8 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         queueLimit: buildLimits.queueMax,
         queueWaitMs: buildLimits.queueWaitMs
       });
+      const trace = opts.perfRunId ? getPerfRequest(req) : undefined;
+      trace?.('slot', { queuedMs: slot.queuedMs, granted: slot.granted });
       if (!slot.granted) {
         log.warn(
           `${label} PostGraphile[${key}] build refused: ${slot.refusal} after ${slot.queuedMs}ms ` +
@@ -661,12 +664,16 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         );
         throw errors.SCHEMA_BUILD_UNAVAILABLE();
       }
+      const buildStarted = trace ? performance.now() : 0;
       try {
         // The service changed while this build waited for a slot: the handler
         // would be discarded at admission, so the requests resolve it again now.
         if (generationOf(key) !== startedUnder) throw new ServiceInvalidatedError(key);
-        return await buildHandler();
+        const entry = await buildHandler();
+        trace?.('build', { ok: true, durationMs: performance.now() - buildStarted });
+        return entry;
       } catch (error) {
+        trace?.('build', { ok: false, durationMs: performance.now() - buildStarted });
         // The database was unreachable or dropped the connection: nothing about
         // the request has to change for a later attempt to succeed, so every
         // request waiting on this build is told to retry instead of rebuilding.
