@@ -1,6 +1,6 @@
 import { getEnvOptions, normalizeServerShutdown } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
-import { SERVER_SHUTDOWN_CLEANUP_MS, serverShutdownDefaults } from '@constructive-io/graphql-types';
+import { SERVER_SHUTDOWN_CLEANUP_MS, serverHttpDefaults, serverShutdownDefaults } from '@constructive-io/graphql-types';
 import { middleware as parseDomains } from '@constructive-io/url-domains';
 import { cors, healthz, poweredBy, RequestDrain, stopOnSignals } from '@pgpmjs/server-utils';
 import express, { Express, NextFunction, Request, Response } from 'express';
@@ -194,6 +194,8 @@ export const GraphQLExplorer = (rawOpts: ConstructiveOptions = {}): Express => {
   const httpServer = app.listen(server.port, server.host, () => {
     console.log(`app listening at http://${server.host}:${server.port}`);
   });
+  // As in the GraphQL server: outlive the idle connections of the proxy in front.
+  httpServer.keepAliveTimeout = server.http?.keepAliveTimeoutMs ?? serverHttpDefaults.keepAliveTimeoutMs;
 
   // Same shutdown as the GraphQL server (they share a pod in deployments):
   // keep serving through the delay, drain, then close the Graphile instances

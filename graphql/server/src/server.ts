@@ -4,6 +4,7 @@ import type { RefusalRecorder } from '@constructive-io/express-context';
 import { createContextMiddleware, createDefaultRegistry, requestIdMiddleware } from '@constructive-io/express-context';
 import { getEnvOptions } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
+import { serverHttpDefaults } from '@constructive-io/graphql-types';
 import { middleware as parseDomains } from '@constructive-io/url-domains';
 import { Logger } from '@pgpmjs/logger';
 import { healthz, poweredBy, refuseUpgrade, RequestDrain, svcCache, trustProxy } from '@pgpmjs/server-utils';
@@ -298,6 +299,9 @@ class Server {
     const httpServer = this.app.listen(server?.port, server?.host, () =>
       log.info(`listening at http://${server?.host}:${server?.port}`)
     );
+    // Node would close idle connections after 5 s, before the proxy in front
+    // does, and fail the request the proxy may be sending on one with a 502.
+    httpServer.keepAliveTimeout = server?.http?.keepAliveTimeoutMs ?? serverHttpDefaults.keepAliveTimeoutMs;
 
     const requestDrain = new RequestDrain(httpServer, this.webSockets);
     httpServer.on('upgrade', (req, socket, head) => {

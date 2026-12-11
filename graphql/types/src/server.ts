@@ -41,8 +41,30 @@ export const serverWebSocketDefaults: Readonly<Required<ServerWebSocketOptions>>
   credentialRecheckMs: 60_000
 });
 
-/** HTTP server options, plus how the GraphQL server shuts down and treats WebSockets. */
+/** How the GraphQL server treats HTTP connections. */
+export interface ServerHttpOptions {
+  /**
+   * How long an idle keep-alive connection stays open after its last response,
+   * in milliseconds; 0 never closes one. It must be longer than the time a
+   * proxy in front of the server keeps idle connections to it. A proxy does
+   * not retry a POST on a connection the server closed under it, and answers
+   * 502 instead.
+   */
+  keepAliveTimeoutMs?: number;
+}
+
+/**
+ * Default HTTP settings: idle connections outlast the proxies that usually
+ * pool them (Traefik 90 s, AWS ALB and nginx 60 s), so the proxy closes first.
+ * Node's own default, 5 s, is shorter than all of them.
+ */
+export const serverHttpDefaults: Readonly<Required<ServerHttpOptions>> = Object.freeze({
+  keepAliveTimeoutMs: 95_000
+});
+
+/** HTTP server options, plus how the GraphQL server treats connections, shuts down and treats WebSockets. */
 export interface ConstructiveServerOptions extends ServerOptions {
+  http?: ServerHttpOptions;
   shutdown?: ServerShutdownOptions;
   websockets?: ServerWebSocketOptions;
 }

@@ -39,6 +39,8 @@ export {
 export {
   ConstructiveServerOptions,
   SERVER_SHUTDOWN_CLEANUP_MS,
+  serverHttpDefaults,
+  ServerHttpOptions,
   serverShutdownDefaults,
   ServerShutdownOptions,
   serverWebSocketDefaults,
