@@ -264,8 +264,9 @@ const CARRIED_BY_A_PASSWORD = new Set(['password', 'password_or_mfa', 'fresh_aut
  */
 export function passwordMeetsStepUp(context: unknown): boolean {
   const { attribute, methods } = (context ?? {}) as { attribute?: unknown; methods?: unknown };
+  if (Array.isArray(methods)) return methods.includes('password');
   if (typeof attribute !== 'string') return true;
-  return CARRIED_BY_A_PASSWORD.has(attribute) && (methods === undefined || (Array.isArray(methods) && methods.includes('password')));
+  return CARRIED_BY_A_PASSWORD.has(attribute);
 }
 
 /** The meaning of a public code from the server's registry (packages/errors/src/registry.ts). */

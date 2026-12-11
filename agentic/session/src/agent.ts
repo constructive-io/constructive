@@ -115,7 +115,7 @@ function agentFailure(err: unknown, what: string, endpoint: string, status: numb
   }
   const code = errorCodes(err)[0];
   if (!code) return new AgentError('server-error', `${what} failed: ${describeAuthError(err)}. Retry later, or check the backend logs.`);
-  if (code.startsWith('STEP_UP_REQUIRED')) {
+  if (code === 'STEP_UP_REQUIRED') {
     const context = errorContext(err, code);
     const demand = stepUpWords(context);
     const next = passwordMeetsStepUp(context) ? SIGN_IN_AGAIN : PASSWORD_ALONE_WILL_NOT_MEET;

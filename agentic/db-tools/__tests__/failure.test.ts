@@ -262,6 +262,7 @@ describe('a step-up refusal', () => {
     ['meets', 'no attribute', undefined],
     ['meets', 'the password attribute', { attribute: 'password', methods: ['password'] }],
     ['meets', 'password or mfa', { attribute: 'password_or_mfa', methods: ['password', 'totp'] }],
+    ['meets', 'a new attribute whose methods list a password', { attribute: 'new_attribute', methods: ['password'] }],
     ['meets', 'a fresh sign-in and no list of methods', { attribute: 'fresh_auth' }],
     ['does not meet', 'mfa met by totp alone', { attribute: 'mfa', methods: ['totp'] }],
     ['does not meet', 'a fresh sign-in met by an emailed code alone', { attribute: 'fresh_auth', methods: ['email_code'] }],

@@ -129,7 +129,6 @@ describe('db use', () => {
 
 describe('db delete', () => {
   it.each<[string, { code: string; context?: Record<string, unknown> }]>([
-    ['the old code, with no context', { code: 'STEP_UP_REQUIRED_MFA' }],
     ['STEP_UP_REQUIRED, with email_code among its methods', { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['email_code'] } }]
   ])('checks the password, emails a code when the backend refuses with %s, and deletes on the run that gives it, leaving the store alone', async (_shape, stepUp) => {
     await signIn();
@@ -173,6 +172,8 @@ describe('db delete', () => {
 
   it.each<[string[], string, string]>([
     [['totp'], 'attribute mfa, met by totp', ' Meet it with your authenticator app instead.'],
+    [['sms_code'], 'attribute mfa, met by sms_code', ' Meet it with a texted code instead.'],
+    [['webauthn_uv'], 'attribute mfa, met by webauthn_uv', ' Meet it with a passkey instead.'],
     [[], 'attribute mfa, met by no method for this session', '']
   ])('asks for no emailed code, deletes nothing, and ends with a next step, when the refusal offers %j', async (methods, demand, way) => {
     await signIn();

@@ -197,14 +197,10 @@ async function targetDatabase(database: string | undefined, plane: ControlPlane,
   });
 }
 
-// A backend that predates STEP_UP_REQUIRED still answers this code, which meant an emailed code.
-const OLD_STEP_UP_CODE = 'STEP_UP_REQUIRED_MFA';
-
 function stepUpRefusal(
   errors: readonly { extensions?: { code?: unknown; context?: unknown } }[] | undefined,
 ): { code: string; context: Record<string, unknown> } | undefined {
   const extensions = errors?.[0]?.extensions;
-  if (extensions?.code === OLD_STEP_UP_CODE) return { code: extensions.code, context: { methods: ['email_code'] } };
   if (extensions?.code !== 'STEP_UP_REQUIRED') return undefined;
   const { context } = extensions as { context?: unknown };
   return { code: extensions.code, context: context && typeof context === 'object' ? (context as Record<string, unknown>) : {} };
@@ -214,12 +210,20 @@ function offersEmailedCode(context: Record<string, unknown>): boolean {
   return Array.isArray(context.methods) && context.methods.includes('email_code');
 }
 
-const METHOD_WORDS: Record<string, string> = { totp: 'your authenticator app' };
+const METHOD_WORDS = new Map<string, string>([
+  ['totp', 'your authenticator app'],
+  ['email_code', 'an emailed code'],
+  ['sms_code', 'a texted code'],
+  ['backup_code', 'a backup code'],
+  ['webauthn_uv', 'a passkey'],
+  ['identity_mfa', 'your company login'],
+  ['password', 'your password']
+]);
 
 function stepUpWithoutEmailedCode(label: string, refusal: { code: string; context: Record<string, unknown> }): CliError {
   const methods: unknown[] = Array.isArray(refusal.context.methods) ? refusal.context.methods : [];
   const named = methods.flatMap((method): string[] => {
-    const word = METHOD_WORDS[String(method)];
+    const word = METHOD_WORDS.get(String(method));
     return word ? [word] : [];
   });
   const way = named.length ? ` Meet it with ${listed(named, 'or')} instead.` : '';
