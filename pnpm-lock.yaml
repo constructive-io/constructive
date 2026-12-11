@@ -561,8 +561,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/quotes':
-        specifier: ^18.2.6
-        version: 18.2.6
+        specifier: ^18.2.7
+        version: 18.2.7
       grafast:
         specifier: 1.1.2
         version: 1.1.2(graphql@16.13.0)
@@ -796,8 +796,8 @@ importers:
         specifier: 16.13.0
         version: 16.13.0
       plpgsql-parser:
-        specifier: ^18.6.15
-        version: 18.6.15
+        specifier: ^18.6.17
+        version: 18.6.17
       postgraphile:
         specifier: 5.1.4
         version: 5.1.4(abb1e7d37c806d345dec450464477780)
@@ -1192,8 +1192,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/quotes':
-        specifier: ^18.2.6
-        version: 18.2.6
+        specifier: ^18.2.7
+        version: 18.2.7
       grafast:
         specifier: 1.1.2
         version: 1.1.2(graphql@16.13.0)
@@ -1280,8 +1280,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/quotes':
-        specifier: ^18.2.6
-        version: 18.2.6
+        specifier: ^18.2.7
+        version: 18.2.7
       grafast:
         specifier: 1.1.2
         version: 1.1.2(graphql@16.13.0)
@@ -1533,8 +1533,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/types/dist
       '@pgsql/quotes':
-        specifier: ^18.2.6
-        version: 18.2.6
+        specifier: ^18.2.7
+        version: 18.2.7
       cors:
         specifier: ^2.8.6
         version: 2.8.6
@@ -1667,11 +1667,11 @@ importers:
         specifier: 16.13.0
         version: 16.13.0
       pgsql-deparser:
-        specifier: ^18.5.8
-        version: 18.5.8
+        specifier: ^18.5.10
+        version: 18.5.10
       pgsql-parser:
-        specifier: ^18.4.8
-        version: 18.4.8
+        specifier: ^18.4.10
+        version: 18.4.10
     devDependencies:
       '@types/node':
         specifier: ^22.19.11
@@ -2264,8 +2264,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/types/dist
       '@pgsql/quotes':
-        specifier: ^18.2.6
-        version: 18.2.6
+        specifier: ^18.2.7
+        version: 18.2.7
       '@simplewebauthn/server':
         specifier: 13.3.2
         version: 13.3.2
@@ -2854,8 +2854,8 @@ importers:
         specifier: ^18.0.0
         version: 18.0.0
       '@pgsql/utils':
-        specifier: ^18.3.15
-        version: 18.3.15
+        specifier: ^18.3.17
+        version: 18.3.17
       csv-parser:
         specifier: ^3.2.1
         version: 3.2.1
@@ -2866,8 +2866,8 @@ importers:
         specifier: ^4.1.0
         version: 4.1.1
       pgsql-deparser:
-        specifier: ^18.5.8
-        version: 18.5.8
+        specifier: ^18.5.10
+        version: 18.5.10
     devDependencies:
       '@types/js-yaml':
         specifier: ^4.0.9
@@ -2876,8 +2876,8 @@ importers:
         specifier: ^0.8.0
         version: 0.8.0
       pgsql-parser:
-        specifier: ^18.4.8
-        version: 18.4.8
+        specifier: ^18.4.10
+        version: 18.4.10
     publishDirectory: dist
 
   packages/errors:
@@ -3082,11 +3082,11 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/lint':
-        specifier: ^18.3.17
-        version: 18.3.17
+        specifier: ^18.3.19
+        version: 18.3.19
       '@pgsql/traverse':
-        specifier: ^18.8.15
-        version: 18.8.15
+        specifier: ^18.8.17
+        version: 18.8.17
       '@pgsql/types':
         specifier: ^18.0.0
         version: 18.0.0
@@ -3106,11 +3106,11 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.8
-        version: 18.5.8
+        specifier: ^18.5.10
+        version: 18.5.10
       pgsql-parser:
-        specifier: ^18.4.8
-        version: 18.4.8
+        specifier: ^18.4.10
+        version: 18.4.10
       yanse:
         specifier: ^0.2.2
         version: 0.2.2
@@ -3293,8 +3293,8 @@ importers:
         specifier: workspace:^
         version: link:../types/dist
       '@pgsql/quotes':
-        specifier: ^18.2.6
-        version: 18.2.6
+        specifier: ^18.2.7
+        version: 18.2.7
       appstash:
         specifier: ^0.11.0
         version: 0.11.0
@@ -3320,8 +3320,8 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.8
-        version: 18.5.8
+        specifier: ^18.5.10
+        version: 18.5.10
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -3424,11 +3424,11 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.8
-        version: 18.5.8
+        specifier: ^18.5.10
+        version: 18.5.10
       pgsql-parser:
-        specifier: ^18.4.8
-        version: 18.4.8
+        specifier: ^18.4.10
+        version: 18.4.10
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -3622,8 +3622,8 @@ importers:
         specifier: ^10.2.6
         version: 10.2.6
       plpgsql-parser:
-        specifier: ^18.6.15
-        version: 18.6.15
+        specifier: ^18.6.17
+        version: 18.6.17
     devDependencies:
       makage:
         specifier: ^0.8.0
@@ -3639,17 +3639,17 @@ importers:
         specifier: workspace:^
         version: link:../naming-spec/dist
       '@pgsql/scripts':
-        specifier: ^18.5.15
-        version: 18.5.15
+        specifier: ^18.5.17
+        version: 18.5.17
       '@pgsql/semantics':
-        specifier: ^18.2.15
-        version: 18.2.15
+        specifier: ^18.2.17
+        version: 18.2.17
       '@pgsql/transform':
-        specifier: ^18.18.15
-        version: 18.18.15
+        specifier: ^18.18.17
+        version: 18.18.17
       plpgsql-parser:
-        specifier: ^18.6.15
-        version: 18.6.15
+        specifier: ^18.6.17
+        version: 18.6.17
     devDependencies:
       '@pgpmjs/bundle':
         specifier: workspace:^
@@ -3780,8 +3780,8 @@ importers:
         specifier: ^1.32.10
         version: 1.32.10
       pgsql-deparser:
-        specifier: ^18.5.8
-        version: 18.5.8
+        specifier: ^18.5.10
+        version: 18.5.10
     publishDirectory: dist
 
   postgres/pg-cache:
@@ -4062,14 +4062,14 @@ importers:
   postgres/query-builder:
     dependencies:
       '@pgsql/quotes':
-        specifier: ^18.2.6
-        version: 18.2.6
+        specifier: ^18.2.7
+        version: 18.2.7
       pg-ast:
         specifier: workspace:^
         version: link:../pg-ast/dist
       pgsql-deparser:
-        specifier: ^18.5.8
-        version: 18.5.8
+        specifier: ^18.5.10
+        version: 18.5.10
       query-spec:
         specifier: workspace:^
         version: link:../../packages/query-spec/dist
@@ -6071,30 +6071,30 @@ packages:
     resolution: {integrity: sha512-C2Xj8FZ0uHWeCXXqX5B4/gVFQmtSkiuOolzAgutjTfseNOHT3pUjljDZsTSxXFGgio54bCzVFqmEOUrIVk8RDA==}
     engines: {node: '>=20.0.0'}
 
-  '@pgsql/lint@18.3.17':
-    resolution: {integrity: sha512-29FxAkAAdyNoWcOsOGWtEmnA/h5QH6oCQHiCikdfLWQqeeejnxPVkQc9Z3GgF4PMWIxYmI0E5/nuQut3fzW3VQ==}
+  '@pgsql/lint@18.3.19':
+    resolution: {integrity: sha512-2hmIyhcrxX8Y6mgw9L4YDyuY7DySzkcTYr165P5cCoV73SQ1SK/YQ7aylZLHIuQAz+4EZGQaZIWDgRrhcA3EcQ==}
     hasBin: true
 
-  '@pgsql/quotes@18.2.6':
-    resolution: {integrity: sha512-sSgfoskjN0aJ3Jk4q9y8j0UEICXrk74GCPJJAbbhI5+VLkWR24+494y9KQPg1h+O8Juf2FMAmEIc1MUAPxD+UQ==}
+  '@pgsql/quotes@18.2.7':
+    resolution: {integrity: sha512-XChWDlMX4VxrlfDcO78loHJre5fHDN+u14gUK9scvUX3ZqX7ZuCEqdulnBr/6MNBRkb764zBkXxKDtdkGur0wQ==}
 
-  '@pgsql/scripts@18.5.15':
-    resolution: {integrity: sha512-Xbmo40QpjfPw8dxzgZ6edNnrY75kARQ1FJD99NwlH87Z35rLNQhGb/D9AfNSQXnzvh5Y0ZF1nCv4EqLtoVZpZw==}
+  '@pgsql/scripts@18.5.17':
+    resolution: {integrity: sha512-jdVpMFfx3+fsqH8Yipo5ToaZzFwTTHJQRfavbtXz88musqt/K90Z8dN4znBTyakXzro6BKe6j33j7oF/Bn5mXQ==}
 
-  '@pgsql/semantics@18.2.15':
-    resolution: {integrity: sha512-IX4s69t7Ktyxk0OIskgBycyNkZNzPYvFJ2Q/kV/cbBzL3rgdmc1zUhfkB33/nvKFYtDELZnXuBMM6TU2UU+Xbg==}
+  '@pgsql/semantics@18.2.17':
+    resolution: {integrity: sha512-encTpATR8wgDByIvgGVRcJVJN4e522+5MmxE9aRRocM8KVAt9HqdzvA+VO9KVMI9uINlISVgmTFk3iYpYmB5sA==}
 
-  '@pgsql/transform@18.18.15':
-    resolution: {integrity: sha512-Ufz7t0yNG8Mb7wEhoKWLLIm/oPiiNYWN//kC9jRMDuD8oxyFlf36j6OtCCXzn6qy4OAMQwiY9e/YzEUXH/fcrQ==}
+  '@pgsql/transform@18.18.17':
+    resolution: {integrity: sha512-2OdYm1R1RFv12fAMSgN51Is2lhDenu0cRYcdqTX11IS4Ve20YVeNv1pregyLbEpZTeivqPZrUGeM0KZnRjcjuA==}
 
-  '@pgsql/traverse@18.8.15':
-    resolution: {integrity: sha512-9WJu2vlV48BvuRpHp5oVvfYHEgA3jqoPffkhy3y5RUEXSGf5peHD4KrTrrCC9rH2s87qvEIq+cV5h7TPdHmm1w==}
+  '@pgsql/traverse@18.8.17':
+    resolution: {integrity: sha512-RKPEm2stzEPiKhj+1+TLFrejEOQLsdwZ5z/VejR0BL2qklPMdgXCkGkRSZpLLbZFvN3H1hMX3roNQKONtyJnvg==}
 
   '@pgsql/types@18.0.0':
     resolution: {integrity: sha512-jtAY4JU7jdVYZ/Vv3zlZqVP+FRWZokyCLKPPCnAApiaJAElpyyiMC3HRiquBu29kSrVs+rkqZD50SUIb/zyEGw==}
 
-  '@pgsql/utils@18.3.15':
-    resolution: {integrity: sha512-zHI3v8wp43c7bNoTNXY1P2GtPeG7FxFXMe28qjJ6gkmgr69YcrHpGKVLSv4riNQLjxb48qwlolyhUqnebLcZ+w==}
+  '@pgsql/utils@18.3.17':
+    resolution: {integrity: sha512-3xqrHk050ICIHJCeKkMPSvlvbt6kdb7Wg1nnAegQSzZZr6iSOXywxA7j7VWRmFgWfl5gCDJppi6E5cTFZnrdEA==}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -10231,11 +10231,11 @@ packages:
   pgpass@1.0.5:
     resolution: {integrity: sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==}
 
-  pgsql-deparser@18.5.8:
-    resolution: {integrity: sha512-OT7V+5ZulEAynwRpshd2qNMLc7yxnMl0xHrVhApNWmOi+9jFZ9sNG5rSgy+WAv1UEmyKW+Qi1V495q9+imWmqQ==}
+  pgsql-deparser@18.5.10:
+    resolution: {integrity: sha512-hHkpP7n22TMLy8r6DjGcuih4CEF6OQyhR20GrjtGYxfutf0CAoIPuHkGHnMpwlV1CqkAv6SbmzyxLbVSj5tHGw==}
 
-  pgsql-parser@18.4.8:
-    resolution: {integrity: sha512-CUtzYN4DDmCYH8XIWrLV8YPo5vZ1ZuRyytxyY5miLJl+mBs7/1Mudd1wHmGDMZE0t6cNu4MnAtBdrhtTI33D6g==}
+  pgsql-parser@18.4.10:
+    resolution: {integrity: sha512-LilZh0ExCS6A1mq/XcDjsEpkvn+WaIcUS7KUI2DVP2j2Wj53WhFjryumOk4au5wHt4QA5Xf7hDhGfibkttFuSg==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -10294,11 +10294,11 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  plpgsql-deparser@18.3.14:
-    resolution: {integrity: sha512-KXhjV9XFKiAbXIFFfHrOOoCIThPcj35noF27RQR8B4WtGOBhSxUV2xCM7LCs2WzdzJNgow6NpoDfe0gazQTjfw==}
+  plpgsql-deparser@18.3.16:
+    resolution: {integrity: sha512-kfinULr7R+39T8q+xMh1S/rl9ACLRENAQ+AOzv7Y98Ic/PPL4IJhWf52br6EYtMwM1qg2fJ8yHjFIzAvpElSsg==}
 
-  plpgsql-parser@18.6.15:
-    resolution: {integrity: sha512-v5e4bp6oI/5N/m3NVoGLvSHJXOZdVjTw16Uqm6JMflWR3xa1GValwXXmPd/UWQDrVA29M8NzmGJEG+Yh+5TkIg==}
+  plpgsql-parser@18.6.17:
+    resolution: {integrity: sha512-HJAVFN3b0Hd8AZjsdSSbN36QH7MDXufzz7aYTSn8c+euYRNw/1d3+KQBTKaYzpPkSR4ZcxK84l8SOtLBVPuY1Q==}
 
   pluralize@7.0.0:
     resolution: {integrity: sha512-ARhBOdzS3e41FbkW/XWrTEtukqqLoK5+Z/4UeDaLuSW+39JPeFgs4gCGqsrJHVZX0fUrx//4OF0K1CUGwlIFow==}
@@ -14134,43 +14134,43 @@ snapshots:
       tslib: 2.8.1
       tsyringe: 4.10.0
 
-  '@pgsql/lint@18.3.17':
+  '@pgsql/lint@18.3.19':
     dependencies:
-      '@pgsql/traverse': 18.8.15
+      '@pgsql/traverse': 18.8.17
       chalk: 4.1.2
       git-changed: 0.3.0
       libpg-query: 18.3.0
       minimist: 1.2.8
-      pgsql-parser: 18.4.8
+      pgsql-parser: 18.4.10
 
-  '@pgsql/quotes@18.2.6': {}
+  '@pgsql/quotes@18.2.7': {}
 
-  '@pgsql/scripts@18.5.15':
+  '@pgsql/scripts@18.5.17':
     dependencies:
-      '@pgsql/quotes': 18.2.6
-      '@pgsql/transform': 18.18.15
-      plpgsql-parser: 18.6.15
+      '@pgsql/quotes': 18.2.7
+      '@pgsql/transform': 18.18.17
+      plpgsql-parser: 18.6.17
 
-  '@pgsql/semantics@18.2.15':
+  '@pgsql/semantics@18.2.17':
     dependencies:
-      '@pgsql/traverse': 18.8.15
-      plpgsql-parser: 18.6.15
+      '@pgsql/traverse': 18.8.17
+      plpgsql-parser: 18.6.17
 
-  '@pgsql/transform@18.18.15':
+  '@pgsql/transform@18.18.17':
     dependencies:
-      '@pgsql/quotes': 18.2.6
-      '@pgsql/semantics': 18.2.15
-      '@pgsql/traverse': 18.8.15
-      plpgsql-parser: 18.6.15
+      '@pgsql/quotes': 18.2.7
+      '@pgsql/semantics': 18.2.17
+      '@pgsql/traverse': 18.8.17
+      plpgsql-parser: 18.6.17
 
-  '@pgsql/traverse@18.8.15':
+  '@pgsql/traverse@18.8.17':
     dependencies:
       '@pgsql/types': 18.0.0
-      plpgsql-deparser: 18.3.14
+      plpgsql-deparser: 18.3.16
 
   '@pgsql/types@18.0.0': {}
 
-  '@pgsql/utils@18.3.15':
+  '@pgsql/utils@18.3.17':
     dependencies:
       '@pgsql/types': 18.0.0
       nested-obj: 0.2.3
@@ -19011,16 +19011,16 @@ snapshots:
     dependencies:
       split2: 4.2.0
 
-  pgsql-deparser@18.5.8:
+  pgsql-deparser@18.5.10:
     dependencies:
-      '@pgsql/quotes': 18.2.6
+      '@pgsql/quotes': 18.2.7
       '@pgsql/types': 18.0.0
 
-  pgsql-parser@18.4.8:
+  pgsql-parser@18.4.10:
     dependencies:
       '@pgsql/types': 18.0.0
       libpg-query: 18.3.0
-      pgsql-deparser: 18.5.8
+      pgsql-deparser: 18.5.10
 
   picocolors@1.1.1: {}
 
@@ -19056,19 +19056,19 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.2
 
-  plpgsql-deparser@18.3.14:
+  plpgsql-deparser@18.3.16:
     dependencies:
       '@pgsql/types': 18.0.0
       libpg-query: 18.3.0
-      pgsql-deparser: 18.5.8
+      pgsql-deparser: 18.5.10
 
-  plpgsql-parser@18.6.15:
+  plpgsql-parser@18.6.17:
     dependencies:
-      '@pgsql/traverse': 18.8.15
+      '@pgsql/traverse': 18.8.17
       '@pgsql/types': 18.0.0
       libpg-query: 18.3.0
-      pgsql-deparser: 18.5.8
-      plpgsql-deparser: 18.3.14
+      pgsql-deparser: 18.5.10
+      plpgsql-deparser: 18.3.16
 
   pluralize@7.0.0: {}
 

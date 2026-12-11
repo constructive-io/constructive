@@ -59,16 +59,16 @@
   "dependencies": {
     "@inquirerer/utils": "^3.3.16",
     "@pgpmjs/logger": "workspace:^",
-    "@pgsql/lint": "^18.3.17",
-    "@pgsql/traverse": "^18.8.15",
+    "@pgsql/lint": "^18.3.19",
+    "@pgsql/traverse": "^18.8.17",
     "@pgsql/types": "^18.0.0",
     "confstash": "^0.1.2",
     "inquirerer": "^4.9.8",
     "libpg-query": "^18.3.0",
     "pg": "^8.21.0",
     "pg-env": "workspace:^",
-    "pgsql-deparser": "^18.5.8",
-    "pgsql-parser": "^18.4.8",
+    "pgsql-deparser": "^18.5.10",
+    "pgsql-parser": "^18.4.10",
     "yanse": "^0.2.2"
   },
   "peerDependencies": {
