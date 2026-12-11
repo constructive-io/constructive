@@ -78,18 +78,35 @@ export function closeRetiredSockets(entry: GraphileCacheEntry): number {
   const sockets = socketsByEntry.get(entry);
   socketsByEntry.delete(entry);
   if (!sockets) return 0;
-  for (const forwarded of sockets) {
-    const { socket, webSocket } = forwarded;
-    forget(forwarded);
-    try {
-      if (webSocket) webSocket.close(SERVICE_RESTART_CLOSE_CODE, 'Service Restart');
-      else socket.destroy();
-    } catch {
-      socket.destroy();
-    }
-  }
+  for (const forwarded of sockets) closeForRestart(forwarded);
   return sockets.size;
 }
+
+/**
+ * Close the subscribed sockets of a handler that keeps running, so that their
+ * clients reconnect and subscribe again: the PostgreSQL connection their
+ * subscriptions listened on is gone, and no subscription survives that. A
+ * socket that has not subscribed is not affected and stays open.
+ *
+ * @returns how many sockets were closed
+ */
+export function restartSubscribedSockets(entry: GraphileCacheEntry): number {
+  // Closing takes a round trip, so a socket already being closed may still be on record.
+  const subscribed = [...(socketsByEntry.get(entry) ?? [])].filter(({ webSocket, closed }) => webSocket && !closed);
+  for (const forwarded of subscribed) closeForRestart(forwarded);
+  return subscribed.length;
+}
+
+const closeForRestart = (forwarded: ForwardedSocket): void => {
+  const { socket, webSocket } = forwarded;
+  forget(forwarded);
+  try {
+    if (webSocket) webSocket.close(SERVICE_RESTART_CLOSE_CODE, 'Service Restart');
+    else socket.destroy();
+  } catch {
+    socket.destroy();
+  }
+};
 
 const forget = (forwarded: ForwardedSocket): void => {
   forwarded.closed = true;

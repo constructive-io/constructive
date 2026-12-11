@@ -98,6 +98,14 @@ while disconnected. In-flight lookups and handler builds from before the
 invalidation cannot repopulate those caches; affected requests resolve again.
 Recovery can therefore cause a temporary burst of schema rebuilds.
 
+## Realtime subscriptions
+
+An API's subscriptions listen on one PostgreSQL connection, shared by all of
+them. When PostgreSQL drops it (a restart, a failover, a terminated backend),
+the server closes the API's subscribed WebSockets with 1012 (Service Restart),
+so graphql-ws clients reconnect and subscribe again. Changes committed while a
+client is disconnected are not delivered, as after any reconnect.
+
 A `connected and listening for changes; invalidated all services` log confirms
 successful subscription and invalidation. Subsequent `schema:update` messages
 use the normal per-database flush. If that flush fails, all caches are

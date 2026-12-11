@@ -162,6 +162,45 @@ it('returns clients after iterator errors and rejects subscriptions after servic
   expect(() => service.pgSubscriber!.subscribe('released_topic')).toThrow('PgSubscriber is released');
 });
 
+it('reports a lost listener connection once, and lets its subscriptions end and start again', async () => {
+  const service = makeIntrospectionWiring(pool, ['interrupted'], undefined).pgService as Service;
+  services.push(service);
+  const subscriber = service.pgSubscriber as IdleReleasingPgSubscriber;
+  const interrupted = jest.fn();
+  subscriber.onInterrupted = interrupted;
+  // Four subscriptions wait for an event; PgSubscriber ends every other one.
+  const waiting = await Promise.all([1, 2, 3, 4].map(() => subscriber.subscribe('interrupted_topic')));
+  const outcomes = waiting.map(stream => stream.next().then(() => 'ended', () => 'interrupted'));
+  // A fifth is busy with its last event: the error reaches it, but nobody is waiting for it.
+  const busy = await subscriber.subscribe('interrupted_topic');
+  await waitForCommand('LISTEN', 2);
+
+  await connections.pg.query('SELECT pg_stat_clear_snapshot()');
+  const { rows } = await connections.pg.query(`SELECT count(pg_terminate_backend(pid))::int AS killed
+    FROM pg_stat_activity WHERE datname = current_database() AND application_name = $1
+      AND query LIKE 'LISTEN "interrupted_topic"%'`, ['subscriber-pool-lifecycle']);
+  expect(rows[0].killed).toBe(1);
+
+  await until(() => interrupted.mock.calls.length > 0);
+  await delay(100);
+  expect(interrupted).toHaveBeenCalledTimes(1);
+  // When a WebSocket closes, graphql-ws ends its subscriptions and does not
+  // catch a failure: ending an interrupted one must not reject.
+  for (const stream of [...waiting, busy]) {
+    await expect(stream.return!()).resolves.toEqual({ done: true, value: undefined });
+  }
+  expect(await Promise.all(outcomes)).toEqual(['interrupted', 'ended', 'interrupted', 'ended']);
+  await until(() => pool.totalCount - pool.idleCount === 1);
+
+  const resumed = await subscriber.subscribe('interrupted_topic');
+  await waitForCommand('LISTEN', 2);
+  await pool.query('SELECT pg_notify($1, $2)', ['interrupted_topic', 'again']);
+  expect(await resumed.next()).toEqual({ done: false, value: 'again' });
+  await resumed.return!();
+  await service.release!();
+  expect(interrupted).toHaveBeenCalledTimes(1);
+});
+
 it('does not acquire a listener for an unused service', async () => {
   const service = makeIntrospectionWiring(pool, ['unused'], undefined).pgService as Service;
   services.push(service);

@@ -41,9 +41,21 @@ function subscriberPool(pool: Pool): Pool {
 }
 
 export class IdleReleasingPgSubscriber implements GrafastSubscriber<Record<string, string>> {
+  /**
+   * Called once each time the connection the subscriptions listen on is lost.
+   *
+   * PgSubscriber then ends subscriptions with an error, but not all of them:
+   * it removes each one from the list it walks, so on every topic only about
+   * half get the error, and the rest stay open and hear nothing. Neither kind
+   * recovers, so the owner has to make every client subscribe again.
+   */
+  onInterrupted?: () => void;
+
   private current: PgSubscriber | null = null;
   private subscriptions = 0;
   private closed = false;
+  /** What the last lost connection ended subscriptions with; the same error for every one of them. */
+  private interruption: unknown;
 
   readonly eventEmitter = {
     emit: (event: string, payload: string): boolean => {
@@ -62,6 +74,13 @@ export class IdleReleasingPgSubscriber implements GrafastSubscriber<Record<strin
     const source = subscriber.subscribe(topic);
     this.subscriptions++;
     let finished = false;
+    let thrown = false;
+    const interrupted = (error: unknown): void => {
+      // An error thrown in by the consumer is not the connection's.
+      if (thrown || this.closed || error === this.interruption) return;
+      this.interruption = error;
+      this.onInterrupted?.();
+    };
     const finish = () => {
       if (finished) return;
       finished = true;
@@ -80,17 +99,25 @@ export class IdleReleasingPgSubscriber implements GrafastSubscriber<Record<strin
           return result;
         } catch (error) {
           finish();
+          interrupted(error);
           throw error;
         }
       },
       async return(value) {
         try {
           return await source.return!(value);
+        } catch {
+          // Only an interrupted subscription fails here, with the error it
+          // ended with. Ending it must not fail: when a WebSocket closes,
+          // graphql-ws awaits this for each of its subscriptions, and nothing
+          // catches a rejection there, which would end the process.
+          return { done: true, value };
         } finally {
           finish();
         }
       },
       async throw(error) {
+        thrown = true;
         try {
           return await source.throw!(error);
         } finally {
