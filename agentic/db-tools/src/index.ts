@@ -99,7 +99,7 @@ export {
   probeDatabaseSchemas,
   type UnreachableCause,
 } from './db-probe';
-export { failureFromErrors,type FailureMeaning } from './failure';
+export { failureFromErrors,type FailureMeaning,passwordMeetsStepUp,stepUpWords } from './failure';
 export { constructiveGateDeps, type ConstructiveGateResolvers } from './gate';
 export {
   answerText,

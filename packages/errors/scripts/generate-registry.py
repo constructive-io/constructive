@@ -62,20 +62,10 @@ def add_copy(code, msg):
 
 pair_re = re.compile(r"\b([A-Z][A-Z0-9_]+)\s*:\s*(['\"])((?:\\.|(?!\2).)*)\2")
 
-# Copy that must not depend on a dashboard checkout being present. The step-up
-# codes tell the client which re-verification to prompt for, so humanizing the
-# code ("Step up required mfa.") would ship the wrong instruction to users.
-# The dashboard still wins where it has its own wording.
+# Copy that must not depend on a dashboard checkout being present. Humanizing
+# the code ("Step up invalid type.") tells a person nothing about what to do.
+# The dashboard's wording wins when it is longer.
 BASE_COPY = {
-    'STEP_UP_REQUIRED_PASSWORD':
-        'Please re-enter your password to continue.',
-    'STEP_UP_REQUIRED_MFA':
-        'Please enter a code from your authenticator app to continue.',
-    'STEP_UP_REQUIRED_FRESH_AUTH':
-        'Please verify your identity to continue.',
-    'STEP_UP_REQUIRED_PASSWORD_OR_MFA':
-        'Please re-enter your password or enter a code from your '
-        'authenticator app to continue.',
     'STEP_UP_INVALID_TYPE':
         'This action requires verification that is not configured correctly. '
         'Please contact support.',
@@ -121,8 +111,7 @@ PUBLIC_EXPLICIT = {
     'SMS_SIGN_IN_DISABLED', 'SMS_SIGN_UP_DISABLED', 'CSRF_TOKEN_REQUIRED', 'INVALID_CSRF_TOKEN',
     'TOO_MANY_REQUESTS', 'PASSWORD_RESET_LOCKED_EXCEED_ATTEMPTS', 'TOTP_NOT_ENABLED',
     'TOTP_ALREADY_ENABLED', 'TOTP_SETUP_NOT_INITIATED', 'MFA_REQUIRED', 'MFA_CHALLENGE_EXPIRED',
-    'INVALID_MFA_CHALLENGE', 'STEP_UP_REQUIRED', 'STEP_UP_REQUIRED_PASSWORD',
-    'STEP_UP_REQUIRED_PASSWORD_OR_MFA', 'SESSION_NOT_FOUND', 'API_KEY_NOT_FOUND',
+    'INVALID_MFA_CHALLENGE', 'STEP_UP_REQUIRED', 'SESSION_NOT_FOUND', 'API_KEY_NOT_FOUND',
     'CANNOT_DISCONNECT_LAST_AUTH_METHOD', 'CANNOT_REVOKE_CURRENT_SESSION', 'NOT_FOUND',
     'NULL_VALUES_DISALLOWED', 'OBJECT_NOT_FOUND', 'OBJECT_NO_UPDATE', 'LIMIT_REACHED',
     'REQUIRES_ONE_OWNER', 'DELETE_FIRST', 'REF_NOT_FOUND', 'CROSS_DATABASE_REF',

@@ -1,6 +1,6 @@
 import type { ToolFailureCode } from '@agentic-kit/harness';
 
-import { failureFromError, failureFromErrors } from '../src/failure';
+import { failureFromError, failureFromErrors, passwordMeetsStepUp } from '../src/failure';
 import { classifyBackendErrors, type GraphQLError, NoAnswerError, transportFailure } from '../src/graphql-http';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
@@ -236,13 +236,40 @@ describe('request protection, and the status inside the error', () => {
 
 describe('a step-up refusal', () => {
   it('asks for a fresh sign-in, not for a different account', () => {
-    // packages/errors/src/registry.ts STEP_UP_REQUIRED, as the server at main sends it.
     const stepUp = answer('Additional verification is required to continue.', { code: 'STEP_UP_REQUIRED', class: 'public', http: 403 });
     expect(failureFromErrors([stepUp], 'Failed to create API key "ci"')).toEqual({
       code: 'step-up-required',
       message: 'Failed to create API key "ci": this change needs a recent sign-in.',
       hint: 'Sign in again, then retry.',
     });
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['its attribute and its methods', { attribute: 'mfa', methods: ['totp', 'email_code'] }, 'attribute mfa, met by totp or email_code'],
+    ['an attribute no method meets', { attribute: 'human', methods: [] }, 'attribute human, met by no method for this session'],
+    ['an attribute and no list of methods', { attribute: 'fresh_auth' }, 'attribute fresh_auth'],
+  ])('names what the refusal asks for: %s', (_what, context, demand) => {
+    const stepUp = answer('STEP_UP_REQUIRED', { code: 'STEP_UP_REQUIRED', class: 'public', context });
+    expect(failureFromErrors([stepUp], 'Failed to create API key "ci"')).toEqual({
+      code: 'step-up-required',
+      message: `Failed to create API key "ci": this change needs a recent sign-in: ${demand}.`,
+      hint: 'Sign in again, then retry.',
+      context,
+    });
+  });
+
+  it.each<[string, string, unknown]>([
+    ['meets', 'no attribute', undefined],
+    ['meets', 'the password attribute', { attribute: 'password', methods: ['password'] }],
+    ['meets', 'password or mfa', { attribute: 'password_or_mfa', methods: ['password', 'totp'] }],
+    ['meets', 'a new attribute whose methods list a password', { attribute: 'new_attribute', methods: ['password'] }],
+    ['meets', 'a fresh sign-in and no list of methods', { attribute: 'fresh_auth' }],
+    ['does not meet', 'mfa met by totp alone', { attribute: 'mfa', methods: ['totp'] }],
+    ['does not meet', 'a fresh sign-in met by an emailed code alone', { attribute: 'fresh_auth', methods: ['email_code'] }],
+    ['does not meet', 'mfa and no list of methods', { attribute: 'mfa' }],
+    ['does not meet', 'the human attribute, met by no method', { attribute: 'human', methods: [] }]
+  ])('a password %s a step-up refusal for %s', (meets, _what, context) => {
+    expect(passwordMeetsStepUp(context)).toBe(meets === 'meets');
   });
 });
 

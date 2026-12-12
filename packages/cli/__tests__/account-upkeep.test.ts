@@ -53,10 +53,13 @@ const OPS = [
   'forgotPassword', 'resetPassword', 'revokeApiKey', 'signOut', 'databases', 'currentUser'
 ];
 
-const stepUpError = (code: string) => ({ errors: [{ message: code, extensions: { code, class: 'public' } }] });
+const apiError = (code: string, context?: Record<string, unknown>) => ({
+  errors: [{ message: code, extensions: { code, class: 'public', ...(context && { context }) } }]
+});
+const stepUpError = (attribute: string, methods: string[]) => apiError('STEP_UP_REQUIRED', { attribute, methods });
 
 function answer(op: string, input: Record<string, unknown> = {}, variables: Record<string, unknown> = {}): unknown {
-  const fresh = (data: unknown) => (account.fresh ? { data } : stepUpError('STEP_UP_REQUIRED_FRESH_AUTH'));
+  const fresh = (data: unknown) => (account.fresh ? { data } : stepUpError('fresh_auth', ['password']));
   switch (op) {
   case 'getMfaStatus':
     return { data: { getMfaStatus: { totpEnabled: account.app, emailMfaEnabled: account.emailCodes, smsMfaEnabled: false, backupCodesCount: account.backupCodes } } };
@@ -72,7 +75,7 @@ function answer(op: string, input: Record<string, unknown> = {}, variables: Reco
     if (account.fresh) account.emailCodes = true;
     return fresh({ enableEmailMfa: { result: true } });
   case 'disableEmailMfa':
-    if (!account.mfaFresh) return stepUpError('STEP_UP_REQUIRED_MFA');
+    if (!account.mfaFresh) return stepUpError('mfa', ['email_code']);
     account.emailCodes = false;
     return { data: { disableEmailMfa: { result: true } } };
   case 'enableTotp':
@@ -83,7 +86,7 @@ function answer(op: string, input: Record<string, unknown> = {}, variables: Reco
     account.app = true;
     return { data: { confirmTotpSetup: { result: true } } };
   case 'disableTotp':
-    if (!account.app) return stepUpError('TOTP_NOT_ENABLED');
+    if (!account.app) return apiError('TOTP_NOT_ENABLED');
     if (input.totpValue !== APP_CODE) return { data: { disableTotp: { result: false } } };
     account.app = false;
     return { data: { disableTotp: { result: true } } };
@@ -91,7 +94,7 @@ function answer(op: string, input: Record<string, unknown> = {}, variables: Reco
     if (account.fresh) account.backupCodes = 3;
     return fresh({ generateBackupCodes: { result: BACKUP_CODES } });
   case 'sendStepUpCode':
-    if (!account.emailCodes) return stepUpError('MFA_METHOD_NOT_ENABLED');
+    if (!account.emailCodes) return apiError('MFA_METHOD_NOT_ENABLED');
     account.sentCode = '123456';
     return { data: { sendStepUpCode: { result: 'email' } } };
   case 'verifyStepUpCode':
@@ -99,8 +102,8 @@ function answer(op: string, input: Record<string, unknown> = {}, variables: Reco
     account.fresh = account.mfaFresh = true;
     return { data: { verifyStepUpCode: { result: true } } };
   case 'setPassword':
-    if (!account.fresh) return stepUpError('STEP_UP_REQUIRED_FRESH_AUTH');
-    if (input.currentPassword !== account.password) return stepUpError('INCORRECT_PASSWORD');
+    if (!account.fresh) return stepUpError('fresh_auth', ['password']);
+    if (input.currentPassword !== account.password) return apiError('INCORRECT_PASSWORD');
     account.password = String(input.newPassword);
     return { data: { setPassword: { result: true } } };
   case 'sendAccountDeletionEmail':
@@ -119,7 +122,7 @@ function answer(op: string, input: Record<string, unknown> = {}, variables: Reco
     delete account.resetToken;
     return { data: { resetPassword: { result: true } } };
   case 'revokeApiKey':
-    return account.deleted ? stepUpError('UNAUTHENTICATED') : { data: { revokeApiKey: { result: true } } };
+    return account.deleted ? apiError('UNAUTHENTICATED') : { data: { revokeApiKey: { result: true } } };
   case 'databases': {
     // The account sees a first page of 100 databases of others, and owns one more.
     const owned = [{ id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: OWNER, createdAt: '2026-12-01T00:00:00Z' }];
