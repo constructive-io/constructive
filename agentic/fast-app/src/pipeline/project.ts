@@ -11,7 +11,8 @@ import {
 import path from 'node:path';
 
 import type { AppSpec } from '../app-spec/types';
-import { fetchLiveMeta, type LiveMetaTable } from '../meta/live-meta';
+import { generatedMetaTables } from '../blueprints/generated-tables';
+import { fetchLiveMeta, isPlatformTable, type LiveMetaTable } from '../meta/live-meta';
 import { APP_SUBDIR } from '../template/init';
 
 export const PROJECT_CONSTRUCTIVE_DIR = '.constructive';
@@ -171,7 +172,11 @@ export async function fetchAndSaveLiveMeta(
   projectDir: string,
   options: { dataEndpoint: string; bearer?: string }
 ): Promise<{ metaFile: string; tables: LiveMetaTable[] }> {
-  const tables = await fetchLiveMeta(options.dataEndpoint, options.bearer);
+  const allTables = await fetchLiveMeta(options.dataEndpoint, options.bearer);
+  const generated = generatedMetaTables(allTables);
+  const tables = allTables
+    .filter((table) => !isPlatformTable(table) && !generated.has(table))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const appDir = appDirOf(projectDir);
   const metaFile = path.join(appDir, APP_META_RELATIVE);
   mkdirSync(path.dirname(metaFile), { recursive: true });

@@ -123,7 +123,7 @@ export async function generateApp(
           `Cannot run gen:resources: ${effectiveMeta} is missing. Provide live endpoints or generate meta.json first.`
         );
       }
-      const args = ['run', 'gen:resources', '--', '--meta', APP_META_RELATIVE];
+      const args = ['--silent', 'gen:resources', '--meta', APP_META_RELATIVE];
       const effectiveSpec = path.join(appDir, APP_SPEC_RELATIVE);
       if (existsSync(effectiveSpec)) {
         args.push('--spec', APP_SPEC_RELATIVE);
