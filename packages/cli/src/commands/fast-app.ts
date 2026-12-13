@@ -644,7 +644,10 @@ const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknow
         `Typecheck: ${result.typecheck.ran ? 'ok' : 'skipped'} | Routes: ${routeSummary || 'skipped'} | ${cdpNote}` +
         (result.staticBuild.ran ? ` | Static build: ok (${result.staticBuild.outDir})` : ''),
       next: [
-        ctx.next(['app', 'deploy'], 'Publish the verified static app live'),
+        ctx.next(
+          result.staticBuild.ran ? ['app', 'deploy', '--skip-build'] : ['app', 'deploy'],
+          'Publish the verified static app live'
+        ),
         ctx.next(['app', 'doctor'], 'Verify CORS and storage allowed origins')
       ]
     };

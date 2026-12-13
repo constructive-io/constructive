@@ -34,8 +34,8 @@ export type UploadFileTicket = {
 export type UnconfirmedFile = { file: StaticFile; message: string };
 
 const UPLOAD_BATCH_SIZE = 100;
-const UPLOAD_WAVE_SIZE = 4;
-const UPLOAD_CONCURRENCY = 4;
+const UPLOAD_WAVE_SIZE = 12;
+const UPLOAD_CONCURRENCY = 2;
 const CONFIRM_TIMEOUT_MS = 240_000;
 const CONFIRM_STALL_MS = 90_000;
 const CONFIRM_POLL_MS = 1_500;
@@ -43,7 +43,7 @@ const BUCKET_RECONCILE_TIMEOUT_MS = 30_000;
 const BUCKET_RECONCILE_POLL_MS = 750;
 const PUT_TIMEOUT_MS = 30_000;
 const PUT_FLOOR_BYTES_PER_MS = 64;
-const PUT_RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 5_000, 5_000];
+const PUT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 6_000, 8_000];
 
 const UPLOAD_SITE_FILES = `
   mutation UploadSiteFiles($input: UploadSiteFileBulkInput!) {
