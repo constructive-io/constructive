@@ -45,10 +45,11 @@ export const DataLock: NodeTypeDefinition = {
       },
       step_up_type: {
         type: 'string',
-        enum: ['password', 'mfa', 'fresh_auth', 'password_or_mfa'],
+        pattern: '^[a-z][a-z0-9_]*$',
         description:
-          'Verification method satisfying the step-up requirement, for the ' +
-          'guarded verbs in step_up mode and for clearing the lock',
+          'The attribute a recent proof must carry, for the guarded verbs in ' +
+          'step_up mode and for clearing the lock. An attribute is a row of ' +
+          'step_up_attributes in the target database, as for GuardStepUp.',
         default: 'fresh_auth'
       },
       guard_unlock: {

@@ -21,7 +21,7 @@ description: Field reference for principals and principal_entities tables — co
 
 **RLS:** `AuthzDirectOwner` on `owner_id` — users can only SELECT their own principals.
 
-**Mutations:** `create_principal` and `delete_principal` (both AuthzHumanOnly, SECURITY DEFINER).
+**Mutations:** `create_principal` and `delete_principal` (both AuthzNoPrincipal, SECURITY DEFINER).
 
 ## `principal_entities` table
 
@@ -51,7 +51,7 @@ description: Field reference for principals and principal_entities tables — co
 
 **Returns:** The created principal record.
 
-**Guards:** AuthzHumanOnly — only callable by human sessions.
+**Guards:** AuthzNoPrincipal — only callable by human sessions.
 
 **Side effects:**
 1. Creates a `users` row with `type = 3`
@@ -66,6 +66,6 @@ description: Field reference for principals and principal_entities tables — co
 
 **Returns:** Success indicator.
 
-**Guards:** AuthzHumanOnly + ownership check (must own the principal).
+**Guards:** AuthzNoPrincipal + ownership check (must own the principal).
 
 **Side effects:** CASCADE deletes the principal's `users` row, `principal_entities` rows, precomputed permission entries, and any associated credentials/sessions.

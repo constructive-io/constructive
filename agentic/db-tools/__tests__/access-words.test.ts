@@ -223,7 +223,7 @@ const CASES: [string, Record<string, unknown>, string][] = [
       'Shares are read from the path_shares table. The shares table is in the files_public schema.'
   ],
   [
-    'AuthzHumanOnly',
+    'AuthzNoPrincipal',
     {},
     'Only a person signed in as themselves, with a session or their own API key; an agent key with its own identity does not pass.'
   ],

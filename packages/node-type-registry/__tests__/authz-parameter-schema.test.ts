@@ -26,14 +26,14 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
   AuthzAppMemberOwner: { owner_field: 'owner_id' },
   AuthzAppMembership: {},
   AuthzColumnSecurity: { columns: ['is_shared'], rule: 'immutable' },
-  AuthzComposite: { AND: [{ AuthzEntityMembership: { entity_field: 'entity_id', membership_type: 2 } }, { AuthzHumanOnly: {} }] },
+  AuthzComposite: { AND: [{ AuthzEntityMembership: { entity_field: 'entity_id', membership_type: 2 } }, { AuthzNoPrincipal: {} }] },
   AuthzDatabaseClaim: {},
   AuthzDenyAll: {},
   AuthzDirectOwner: { entity_field: 'owner_id' },
   AuthzDirectOwnerAny: { entity_fields: ['sender_id'] },
   AuthzEntityMembership: { entity_field: 'entity_id', membership_type: 2 },
   AuthzFilePath: { capability_field: 'can_read', shares_schema: 'app', shares_table: 'path_shares', files_schema: 'app', files_table: 'files' },
-  AuthzHumanOnly: {},
+  AuthzNoPrincipal: {},
   AuthzMemberList: { array_field: 'member_ids' },
   AuthzMemberOwner: { owner_field: 'owner_id', entity_field: 'entity_id', entity_type: 'org' },
   AuthzNotReadOnly: { entity_field: 'entity_id', membership_type: 2 },
@@ -111,12 +111,12 @@ describe('a closed parameter_schema for each Authz node', () => {
     expect(validates('AuthzComposite', { or: [{ AuthzAllowAll: {} }] })).toBe(false);
     expect(validates('AuthzComposite', { OR: [{ AuthzComposite: { NOT: { AuthzAllowAll: {} } } }] })).toBe(false);
     expect(validates('AuthzComposite', { OR: [{ AuthzColumnSecurity: { columns: ['a'], rule: 'immutable' } }] })).toBe(false);
-    expect(validates('AuthzColumnSecurity', { columns: ['role'], rule: 'set_values', values: ['owner'], authz: { NOT: { AuthzHumanOnly: {} } } })).toBe(true);
+    expect(validates('AuthzColumnSecurity', { columns: ['role'], rule: 'set_values', values: ['owner'], authz: { NOT: { AuthzNoPrincipal: {} } } })).toBe(true);
   });
 
   test('the backend\'s own rules beside the keys', () => {
-    expect(validates('AuthzColumnSecurity', { columns: ['role'], rule: 'not_values', values: ['member'], authz: { AuthzHumanOnly: {} } })).toBe(true);
-    expect(validates('AuthzColumnSecurity', { columns: ['role'], rule: 'transition', authz: { AuthzHumanOnly: {} } })).toBe(false);
+    expect(validates('AuthzColumnSecurity', { columns: ['role'], rule: 'not_values', values: ['member'], authz: { AuthzNoPrincipal: {} } })).toBe(true);
+    expect(validates('AuthzColumnSecurity', { columns: ['role'], rule: 'transition', authz: { AuthzNoPrincipal: {} } })).toBe(false);
     expect(validates('AuthzColumnSecurity', { columns: [], rule: 'immutable' })).toBe(false);
     expect(validates('AuthzValueExists', { ref_schema: 'app', ref_table: 'grants' })).toBe(false);
     expect(validates('AuthzRelatedEntityMembership', { entity_field: 'project_id', membership_type: 2, obj_schema: 'app', obj_table: 'projects' })).toBe(false);

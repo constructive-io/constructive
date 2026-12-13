@@ -194,7 +194,7 @@ export const POLICY_WORDS: Record<string, PolicyWordsTemplate> = {
       { when: 'files_schema', text: 'The files table is in the {files_schema} schema.' }
     ]
   },
-  AuthzHumanOnly: {
+  AuthzNoPrincipal: {
     text: 'Only a person signed in as themselves, with a session or their own API key; an agent key with its own identity does not pass.'
   },
   AuthzMemberList: { text: 'People whose id is listed in the row\'s {array_field} column.' },
