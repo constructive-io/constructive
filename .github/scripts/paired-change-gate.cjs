@@ -306,12 +306,17 @@ async function inspectRunForPair(run, expectedConstructiveSha, acceptedDbShas, g
   if (run.status !== 'completed' || run.conclusion !== 'success') {
     return { ok: false, reason: `run ${run.id} is ${run.status}/${run.conclusion}` };
   }
-  const jobsRes = await gh.apiJson(
-    `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/jobs?per_page=100`,
-  );
-  const summaryAll = (jobsRes.jobs || []).find(
-    j => j.name === 'summary · all' && j.conclusion === 'success',
-  );
+  // A full run has more jobs than one page holds, and the summary job is last.
+  let summaryAll;
+  for (let page = 1, seen = 0; !summaryAll; page += 1) {
+    const jobsRes = await gh.apiJson(
+      `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/jobs?per_page=100&page=${page}`,
+    );
+    const jobs = jobsRes.jobs || [];
+    summaryAll = jobs.find(j => j.name === 'summary · all' && j.conclusion === 'success');
+    seen += jobs.length;
+    if (jobs.length === 0 || seen >= (jobsRes.total_count || 0)) break;
+  }
   if (!summaryAll) {
     return { ok: false, reason: `run ${run.id} did not complete 'summary · all' cleanly` };
   }
