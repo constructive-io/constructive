@@ -34,7 +34,8 @@ export type UploadFileTicket = {
 export type UnconfirmedFile = { file: StaticFile; message: string };
 
 const UPLOAD_BATCH_SIZE = 100;
-const UPLOAD_CONCURRENCY = 2;
+const UPLOAD_WAVE_SIZE = 8;
+const UPLOAD_CONCURRENCY = 4;
 const CONFIRM_TIMEOUT_MS = 180_000;
 const CONFIRM_STALL_MS = 45_000;
 const CONFIRM_POLL_MS = 1_500;
@@ -375,6 +376,7 @@ export type DeploySiteByRouteOptions = {
   confirmPollMs?: number;
   bucketReconcileTimeoutMs?: number;
   bucketReconcilePollMs?: number;
+  waveSize?: number;
 };
 
 /**
@@ -401,47 +403,61 @@ export async function deploySiteByRoute(options: DeploySiteByRouteOptions): Prom
     };
   }
 
-  const tickets = await requestRouteUploadTickets(options.api, options.siteId, files, false, {
-    timeoutMs: options.bucketReconcileTimeoutMs,
-    pollMs: options.bucketReconcilePollMs,
-    signal: options.signal
-  });
-  const ticketByKey = new Map(files.map((file, i) => [file.key, tickets[i]]));
-  const changed = files.filter((file) => Boolean(ticketByKey.get(file.key)?.uploadUrl));
-  const skipped = files.length - changed.length;
-
   const put = options.putFile ?? defaultPutRouteFile;
+  const waveSize = Math.max(1, Math.min(UPLOAD_BATCH_SIZE, options.waveSize ?? UPLOAD_WAVE_SIZE));
   let uploaded = 0;
+  let skipped = 0;
   let bytesUploaded = 0;
   const uploadedKeys = new Set<string>();
+  const pendingKeys = new Set<string>();
   const failures: Array<{ key: string; message: string }> = [];
 
-  let cursor = 0;
-  const workerCount = Math.min(UPLOAD_CONCURRENCY, Math.max(1, changed.length));
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (cursor < changed.length) {
-        if (options.signal?.aborted) {
-          throw new Error('Static site upload was canceled.');
-        }
-        const index = cursor;
-        cursor += 1;
-        const file = changed[index];
-        const ticket = ticketByKey.get(file.key)!;
-        try {
-          await put(file, ticket, options.signal);
-          uploaded += 1;
-          bytesUploaded += file.size;
-          uploadedKeys.add(file.key);
-        } catch (err) {
-          if (options.signal?.aborted) throw err;
-          failures.push({ key: file.key, message: err instanceof Error ? err.message : String(err) });
-        }
-      }
-    })
-  );
+  // Request tickets and PUT in small waves so each file's bytes land before its
+  // backend confirmation job backs off or saturates object storage polling.
+  for (let offset = 0; offset < files.length; offset += waveSize) {
+    if (options.signal?.aborted) {
+      throw new Error('Static site upload was canceled.');
+    }
+    const wave = files.slice(offset, offset + waveSize);
+    const tickets = await requestRouteUploadTickets(options.api, options.siteId, wave, false, {
+      timeoutMs: options.bucketReconcileTimeoutMs,
+      pollMs: options.bucketReconcilePollMs,
+      signal: options.signal
+    });
+    const ticketByKey = new Map(wave.map((file, i) => [file.key, tickets[i]]));
+    const changed = wave.filter((file) => Boolean(ticketByKey.get(file.key)?.uploadUrl));
+    skipped += wave.length - changed.length;
+    for (const file of wave) {
+      if (ticketByKey.get(file.key)?.pending) pendingKeys.add(file.key);
+    }
 
-  const sent = files.filter((file) => uploadedKeys.has(file.key) || Boolean(ticketByKey.get(file.key)?.pending));
+    let cursor = 0;
+    const workerCount = Math.min(UPLOAD_CONCURRENCY, Math.max(1, changed.length));
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (cursor < changed.length) {
+          if (options.signal?.aborted) {
+            throw new Error('Static site upload was canceled.');
+          }
+          const index = cursor;
+          cursor += 1;
+          const file = changed[index];
+          const ticket = ticketByKey.get(file.key)!;
+          try {
+            await put(file, ticket, options.signal);
+            uploaded += 1;
+            bytesUploaded += file.size;
+            uploadedKeys.add(file.key);
+          } catch (err) {
+            if (options.signal?.aborted) throw err;
+            failures.push({ key: file.key, message: err instanceof Error ? err.message : String(err) });
+          }
+        }
+      })
+    );
+  }
+
+  const sent = files.filter((file) => uploadedKeys.has(file.key) || pendingKeys.has(file.key));
   if (sent.length > 0) {
     const unconfirmed = await waitForUploadConfirmation(sent, {
       check: (waiting) => requestRouteUploadTickets(options.api, options.siteId, waiting, true),
