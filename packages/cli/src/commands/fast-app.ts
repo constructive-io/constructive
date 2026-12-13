@@ -872,6 +872,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     return {
       data: {
         site: deployed.site,
+        mode: deployed.mode,
         commitId: deployed.deploy.commitId,
         fileCount: deployed.deploy.manifest.file_count,
         totalBytes: deployed.deploy.manifest.total_bytes,
@@ -881,7 +882,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         ...(deployed.liveCheck ? { liveCheck: deployed.liveCheck } : {})
       },
       text:
-        `Deployed "${deployed.site.siteName}" to ${deployed.site.siteUrl} (commit ${deployed.deploy.commitId}, ` +
+        `Deployed "${deployed.site.siteName}" to ${deployed.site.siteUrl} (${deployed.mode}, ${deployed.deploy.commitId}, ` +
         `${deployed.deploy.manifest.file_count} files, ${deployed.deploy.uploaded} uploaded / ${deployed.deploy.skipped} deduplicated). ${liveNote}.`,
       next: [ctx.next(['app', 'doctor', '--site', deployed.site.siteUrl], 'Verify CORS and storage origins for the deployed site')]
     };

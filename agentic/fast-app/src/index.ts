@@ -95,6 +95,10 @@ export type {
 } from './blueprints';
 export {
   authSiteApi,
+  collectStaticFiles,
+  contentTypeFor,
+  defaultPutRouteFile,
+  deploySiteByRoute,
   deployStaticApp,
   ensureAuthSite,
   extraSitesMessage,
@@ -103,19 +107,29 @@ export {
   isPlaceholderSite,
   makeSiteName,
   provisionStaticSite,
+  requestRouteUploadTickets,
   siteUrlFor,
   slugifySiteName,
-  updateSiteWebConfig
+  supportsCasSiteReleases,
+  updateSiteWebConfig,
+  waitForUploadConfirmation
 } from './deploy';
 export type {
   AuthSite,
   AuthSiteApi,
   AuthSiteInput,
+  DeployMode,
+  DeploySiteByRouteOptions,
   DeployStaticAppOptions,
   DeployStaticAppResult,
   LiveCheckResult,
+  PutRouteFile,
   SiteRow,
-  SiteWebConfigRow
+  SiteWebConfigRow,
+  StaticFile,
+  UnconfirmedFile,
+  UploadFileInput,
+  UploadFileTicket
 } from './deploy';
 export {
   createApiClient,

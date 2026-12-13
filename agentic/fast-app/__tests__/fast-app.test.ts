@@ -8,7 +8,9 @@ import {
   assertToolchain,
   type AuthSiteApi,
   BUNDLED_APP_SPEC_SCHEMA,
+  collectStaticFiles,
   CURATED_BLUEPRINTS,
+  deploySiteByRoute,
   discoverAppRoutes,
   ensureAppOrigins,
   ensureAuthSite,
@@ -18,6 +20,7 @@ import {
   planAppSpec,
   readBuildRecord,
   type SiteRow,
+  supportsCasSiteReleases,
   ToolchainError,
   unpackTemplateTarball,
   withProjectLock,
@@ -314,6 +317,109 @@ describe('@agentic-kit/fast-app', () => {
         await expect(withProjectLock(tmp, async () => {})).rejects.toThrow(/already running/i);
       });
       expect(existsSync(path.join(tmp, '.constructive', '.lock'))).toBe(false);
+    });
+  });
+
+  describe('route-based static site deploy & capability detection', () => {
+    it('detects CAS release support from SiteRelease introspection', async () => {
+      expect(
+        await supportsCasSiteReleases(async () => ({
+          __type: { fields: [{ name: 'id' }, { name: 'commitId' }] }
+        }))
+      ).toBe(true);
+
+      expect(
+        await supportsCasSiteReleases(async () => ({
+          __type: { fields: [{ name: 'id' }, { name: 'manifest' }] }
+        }))
+      ).toBe(false);
+
+      expect(
+        await supportsCasSiteReleases(async () => {
+          throw new Error('introspection disabled');
+        })
+      ).toBe(false);
+    });
+
+    it('uploads changed static files via uploadSiteFiles, skips dotfiles & deduplicated files, and waits for confirmation', async () => {
+      const outDir = path.join(tmp, 'out');
+      mkdirSync(path.join(outDir, 'assets'), { recursive: true });
+      mkdirSync(path.join(outDir, '.well-known'), { recursive: true });
+      writeFileSync(path.join(outDir, 'index.html'), '<html>ok</html>', 'utf8');
+      writeFileSync(path.join(outDir, 'assets', 'app.js'), 'console.log(1);', 'utf8');
+      writeFileSync(path.join(outDir, '.well-known', 'security.txt'), 'hidden', 'utf8');
+
+      const collected = await collectStaticFiles(outDir);
+      expect(collected.map((f) => f.key)).toEqual(['assets/app.js', 'index.html']);
+
+      const putKeys: string[] = [];
+      let checkRound = 0;
+
+      const result = await deploySiteByRoute({
+        api: async (_query, variables) => {
+          const input = variables.input as {
+            siteId: string;
+            checkOnly?: boolean;
+            files: Array<{ route: string }>;
+          };
+          if (!input.checkOnly) {
+            return {
+              uploadSiteFiles: {
+                files: input.files.map((f) =>
+                  f.route === 'assets/app.js'
+                    ? {
+                        uploadUrl: null,
+                        uploadHeaders: null,
+                        fileId: 'f-js',
+                        key: f.route,
+                        logicalKey: f.route,
+                        deduplicated: true,
+                        pending: false
+                      }
+                    : {
+                        uploadUrl: `https://storage.example/${f.route}`,
+                        uploadHeaders: { 'content-type': 'text/html' },
+                        fileId: 'f-html',
+                        key: f.route,
+                        logicalKey: f.route,
+                        deduplicated: false,
+                        pending: true
+                      }
+                )
+              }
+            };
+          }
+          checkRound += 1;
+          return {
+            uploadSiteFiles: {
+              files: input.files.map((f) => ({
+                uploadUrl: null as string | null,
+                uploadHeaders: null as Record<string, string> | null,
+                fileId: 'f-html',
+                key: f.route,
+                logicalKey: f.route,
+                deduplicated: checkRound >= 2,
+                pending: checkRound < 2
+              }))
+            }
+          };
+        },
+        siteId: 'site-1',
+        outDir,
+        confirmPollMs: 5,
+        putFile: async (file) => {
+          putKeys.push(file.key);
+        }
+      });
+
+      expect(putKeys).toEqual(['index.html']);
+      expect(checkRound).toBe(2);
+      expect(result.files).toBe(2);
+      expect(result.uploaded).toBe(1);
+      expect(result.skipped).toBe(1);
+      expect(result.published).toBe(true);
+      expect(result.manifest.file_count).toBe(2);
+      expect(result.commitId).toHaveLength(16);
     });
   });
 });

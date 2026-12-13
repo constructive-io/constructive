@@ -1,13 +1,19 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { type DeployProgress, deploySite, type DeploySiteResult } from '@constructive-io/site-deploy';
+import {
+  type DeployProgress,
+  deploySite,
+  type DeploySiteResult,
+  type GraphQLExecutor
+} from '@constructive-io/site-deploy';
 
 import { createGraphQLExecutor } from '../graphql';
 import { ensureAppOrigins, type OriginFinding, type OriginsBackend } from '../origins/ensure-origins';
 import { type AppOrigins, originOf } from '../origins/origins';
 import { type AuthSite, ensureAuthSite } from './auth-site';
 import { authSiteApi } from './auth-site-gql';
+import { deploySiteByRoute, type PutRouteFile } from './route-upload';
 import { makeSiteName, siteUrlFor } from './site-name';
 
 export type DeployStaticAppOptions = {
@@ -43,6 +49,8 @@ export type DeployStaticAppOptions = {
   onProgress?: (event: DeployProgress) => void;
   /** Cancellation signal. */
   signal?: AbortSignal;
+  /** Optional custom PUT implementation (used in tests or route-based fallback). */
+  putRouteFile?: PutRouteFile;
 };
 
 export type LiveCheckResult = {
@@ -52,12 +60,35 @@ export type LiveCheckResult = {
   error?: string;
 };
 
+export type DeployMode = 'cas' | 'route';
+
 export type DeployStaticAppResult = {
   site: AuthSite;
   deploy: DeploySiteResult;
+  mode: DeployMode;
   origins?: OriginFinding[];
   liveCheck?: LiveCheckResult;
 };
+
+const SITE_RELEASE_CAPABILITY_QUERY = `
+  query SiteReleaseCapabilities {
+    __type(name: "SiteRelease") {
+      fields { name }
+    }
+  }
+`;
+
+export async function supportsCasSiteReleases(api: GraphQLExecutor): Promise<boolean> {
+  try {
+    const data = (await api(SITE_RELEASE_CAPABILITY_QUERY, {})) as {
+      __type?: { fields?: Array<{ name?: string }> | null } | null;
+    };
+    const fields = data.__type?.fields ?? [];
+    return fields.some((field) => field?.name === 'commitId');
+  } catch {
+    return false;
+  }
+}
 
 async function probeLiveSite(url: string, attempts = 5, gapMs = 1_200): Promise<LiveCheckResult> {
   let lastStatus: number | null = null;
@@ -101,19 +132,41 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
   });
 
   const apiExecutor = createGraphQLExecutor(options.dataEndpoint, options.ownerBearer);
-  const deploy = await deploySite({
-    api: apiExecutor,
-    siteId: site.siteId,
-    databaseId: options.databaseId,
-    source: resolvedOut,
-    publish: options.publish !== false,
-    preview: options.preview,
-    skipIfUnchanged: options.skipIfUnchanged !== false,
-    dryRun: options.dryRun,
-    ignore: (logicalPath) => logicalPath === '.well-known' || logicalPath.startsWith('.well-known/'),
-    onProgress: options.onProgress,
-    signal: options.signal
-  });
+  const ignore = (logicalPath: string) =>
+    logicalPath === '.well-known' || logicalPath.startsWith('.well-known/');
+
+  const casSupported = await supportsCasSiteReleases(apiExecutor);
+  let deploy: DeploySiteResult;
+  const mode: DeployMode = casSupported ? 'cas' : 'route';
+
+  if (casSupported) {
+    deploy = await deploySite({
+      api: apiExecutor,
+      siteId: site.siteId,
+      databaseId: options.databaseId,
+      source: resolvedOut,
+      publish: options.publish !== false,
+      preview: options.preview,
+      skipIfUnchanged: options.skipIfUnchanged !== false,
+      dryRun: options.dryRun,
+      ignore,
+      onProgress: options.onProgress,
+      signal: options.signal
+    });
+  } else {
+    if (options.preview) {
+      throw new Error('Preview releases require CAS site releases (SiteRelease.commitId) on the target backend.');
+    }
+    deploy = await deploySiteByRoute({
+      api: apiExecutor,
+      siteId: site.siteId,
+      outDir: resolvedOut,
+      dryRun: options.dryRun,
+      ignore,
+      signal: options.signal,
+      putFile: options.putRouteFile
+    });
+  }
 
   let originFindings: OriginFinding[] | undefined;
   if (options.originsBackend && !options.dryRun) {
@@ -133,6 +186,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
   return {
     site,
     deploy,
+    mode,
     ...(originFindings ? { origins: originFindings } : {}),
     ...(liveCheck ? { liveCheck } : {})
   };
