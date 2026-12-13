@@ -59,7 +59,7 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['update_template', { templateName: 'CRM', patch: { description: 'Contacts' } }, 'write'],
   ['delete_template', { templateName: 'CRM' }, 'destructive'],
   ['add_records', { table_name: 'posts', records: [{ title: 'Hello' }] }, 'write'],
-  ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'destructive'],
+  ['update_records', { table_name: 'posts', records: [{ id: UUID, title: 'Hello' }] }, 'write'],
   ['delete_records', { tables: [{ table_name: 'posts', sample: true }] }, 'destructive'],
   ['list_records', { table_name: 'posts', where: { title: 'Hello' }, limit: 10 }, 'read'],
   ['list_entity_types', {}, 'read'],
@@ -69,7 +69,7 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['run_codegen', {}, 'write'],
   ['get_endpoints', {}, 'read'],
   ['explain_access', { table_name: 'posts' }, 'read'],
-  ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'destructive'],
+  ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'write'],
   ['describe_policy_type', { type: 'AuthzMemberOwner' }, 'read'],
   ['describe_node_type', { type: 'DataDirectOwner' }, 'read'],
 ];

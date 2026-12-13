@@ -1,5 +1,5 @@
 import { type HttpGraphQLResponse, postGraphQL } from '@agentic-kit/db-tools';
-import { admin, api, auth } from '@constructive-io/sdk';
+import { admin, api, auth, modules } from '@constructive-io/sdk';
 
 /** A request the generated SDK built: its document, its variables and the type of its answer. */
 export interface TypedRequest<T> {
@@ -16,7 +16,12 @@ const adapter = {
 };
 
 /** The generated SDK of each plane this CLI writes requests for. */
-export const sdk = { admin: admin.createClient({ adapter }), api: api.createClient({ adapter }), auth: auth.createClient({ adapter }) };
+export const sdk = {
+  admin: admin.createClient({ adapter }),
+  api: api.createClient({ adapter }),
+  auth: auth.createClient({ adapter }),
+  modules: modules.createClient({ adapter })
+};
 
 export const sendTyped = <T>(to: { endpoint: string; bearer?: string }, request: TypedRequest<T>): Promise<HttpGraphQLResponse<T>> =>
   postGraphQL<T>({

@@ -102,8 +102,8 @@ describe('the registry', () => {
     const manifest = createConstructiveCli().manifest();
     const planned = manifest.commands.filter((command) => command.effect !== 'read' && !command.immediate && !command.passthrough && !command.stdout);
     expect(planned.filter((command) => command.effect === 'destructive').map((command) => command.name).sort()).toEqual([
-      'access set', 'account delete', 'agent delete', 'agent grant', 'api mutate', 'app members approve', 'app members defaults', 'db delete', 'db recreate', 'entity-type delete',
-      'field delete', 'field retype', 'records delete', 'records update', 'setup agent', 'table delete', 'template delete'
+      'account delete', 'agent delete', 'agent grant', 'app members approve', 'app members defaults', 'db delete', 'db recreate', 'entity-type delete',
+      'field delete', 'field retype', 'records delete', 'setup agent', 'table delete', 'template delete'
     ]);
   });
 
@@ -1018,10 +1018,11 @@ describe('tool commands', () => {
     expect(json.data).toMatchObject({ applied: false, plan: { title: expect.any(String) } });
   });
 
-  it('stops db recreate for approval like any other change', async () => {
+  it('hard-blocks db recreate with person-required (exit 4) when not interactive', async () => {
     const { code, json } = await run(['db', 'recreate', 'shop']);
-    expect(code).toBe(3);
-    expect(json.meta.next).toEqual([expect.objectContaining({ command: `constructive db recreate shop --json --approve ${json.error.details.planId}` })]);
+    expect(code).toBe(4);
+    expect(json.error).toMatchObject({ code: 'person-required', userActionRequired: true, details: { destructive: true } });
+    expect(json.meta.next).toEqual([expect.objectContaining({ command: 'constructive db recreate shop' })]);
   });
 
   it('names commands, not tools, in the help of a tool command', async () => {
@@ -1325,12 +1326,17 @@ describe('every change command', () => {
         }
       }
       // Their apply signs in with the person's password and never sends the stored key, so it works all the same.
-      const afresh = ['agent add', 'agent renew', 'setup agent'];
+      const afresh = ['agent add', 'agent renew'];
+      const afreshDestructive = ['setup agent'];
       // They act as the owner of the app on its admin plane, and the fake backend is at an IP address, which has no planes of an app.
       const asAppOwner = ['app members add', 'app members approve', 'app members defaults'];
       const outcome = (name: string): unknown[] => (asAppOwner.includes(name) ? [2] : [4, 'signed-out', 'login']);
       expect(outcomes).toEqual(Object.fromEntries(Object.keys(RUNS).filter((name) => !local.includes(name)).flatMap((name) =>
-        afresh.includes(name) ? [[name, [3]], [`${name} --dry-run`, [0]]] : [[name, outcome(name)], [`${name} --dry-run`, outcome(name)]])));
+        afresh.includes(name)
+          ? [[name, [3]], [`${name} --dry-run`, [0]]]
+          : afreshDestructive.includes(name)
+            ? [[name, [4, 'person-required', 'setup']], [`${name} --dry-run`, [0]]]
+            : [[name, outcome(name)], [`${name} --dry-run`, outcome(name)]])));
     } finally {
       await backend.close();
     }

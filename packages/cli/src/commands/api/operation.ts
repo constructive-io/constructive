@@ -441,13 +441,19 @@ const apiQuery: ReadCommand<typeof DOCUMENT_INPUT, unknown> = {
 /** The approved mutation: what is sent, where, and to whom the plan said. */
 type MutationPlanned = Planned & StoredCredentialUse & Awaited<ReturnType<typeof request>>;
 
+const DESTRUCTIVE_MUTATION = /^(?:delete|drop|destroy|purge|truncate|remove|revoke|confirmDelete|reset)/i;
+
+const isDestructiveOperation = (operation: Operation): boolean =>
+  operation.fields.some((field) => DESTRUCTIVE_MUTATION.test(field.name));
+
 const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> = {
   name: 'api mutate',
   summary: 'Run a GraphQL mutation',
   description:
     'Sends a GraphQL document with a mutation or a subscription to a plane (api by default), with the credential api query sends there. ' +
-    'It is a change: without --yes it stops with the plan (the endpoint, the account, each root field with its arguments, and the variables) until a person approves it.',
-  effect: 'destructive',
+    'It is a change: without --yes it stops with the plan (the endpoint, the account, each root field with its arguments, and the variables) until a person approves it. ' +
+    'Deletion mutations (delete*, drop*, remove*, revoke*, purge*, destroy*, truncate*, reset*) are treated as destructive and require interactive terminal confirmation.',
+  effect: 'write',
   input: DOCUMENT_INPUT,
   positionals: ['query'],
   examples: changeExamples('api mutate @create.graphql --variables @vars.json', { plan: 'See the plan; nothing is sent' }),
@@ -456,8 +462,10 @@ const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> 
     const requested = await request(input, ctx, 'api mutate', (selected) => {
       if (!isChange(selected)) throw otherCommand(ctx, 'api mutate', 'api query', 'the operation that runs only reads');
     });
+    const destructive = isDestructiveOperation(requested.operation);
     return {
       plan: planOf(requested.operation, requested.target, requested.read),
+      ...(destructive ? { destructive: true } : {}),
       ...(requested.target.credential.kind === 'session' ? {} : { sendsStoredCredential: false as const }),
       ...requested
     };

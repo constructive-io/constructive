@@ -98,3 +98,50 @@ export function checkWrites(root: string, files: string[]): void {
     if (problem) throw writeRefusal(problem, root);
   }
 }
+
+/**
+ * Checks a single write target both inside and outside `root`. Inside `root`, uses `checkWrites(root, [target])`
+ * (allowing symlinks that stay inside `root`). Outside `root`, refuses writing through any symlink at `target`
+ * or escaping `path.dirname(target)`, as well as dangling symlinks or non-directory parents.
+ */
+export function checkWriteTarget(root: string, target: string): void {
+  const resolved = path.resolve(root, target);
+  if (within(root, resolved)) {
+    checkWrites(root, [resolved]);
+    return;
+  }
+  const parent = path.dirname(resolved);
+  // Check whether `resolved` itself is a symlink (even pointing into parent or elsewhere) or whether an ancestor
+  // under `parent` is a dangling/escaping symlink or a regular file.
+  try {
+    const stat = fs.lstatSync(resolved);
+    if (stat.isSymbolicLink()) {
+      let to: string;
+      try {
+        to = path.resolve(parent, fs.readlinkSync(resolved));
+      } catch {
+        to = resolved;
+      }
+      let exists = true;
+      try {
+        fs.realpathSync(resolved);
+      } catch {
+        exists = false;
+      }
+      throw writeRefusal({ kind: exists ? 'link-leaves' : 'link-dangles', link: resolved, to }, root);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error;
+  }
+  // Check parent chain up from the deepest existing ancestor.
+  let existing = parent;
+  while (existing !== path.dirname(existing)) {
+    try {
+      fs.lstatSync(existing);
+      break;
+    } catch {
+      existing = path.dirname(existing);
+    }
+  }
+  checkWrites(existing, [resolved]);
+}

@@ -180,6 +180,11 @@ export interface Planned {
    * secret a terminal would ask for. The layer adds them to the step it gives after --dry-run and after exit 3.
    */
   needs?: string[];
+  /**
+   * Set by a command whose destructiveness depends on its input (for example a raw GraphQL deletion mutation),
+   * so the approval layer applies the same guard as `effect: 'destructive'`.
+   */
+  destructive?: boolean;
 }
 
 /**
@@ -255,6 +260,7 @@ export const COMMAND_ERROR_CODES = {
   'dry-run-unsupported': 'The command changes at once or serves a protocol, so it has no plan and no dry run: run it without --dry-run.',
   'approval-required': 'There is no approval and no prompt can ask, so nothing changed: show error.details.plan to the person, then run the --approve step.',
   'plan-changed': 'The plan is no longer the one the --approve id names, so nothing changed: show the new error.details.plan to the person, then run its --approve step.',
+  'person-required': 'Only a person at an interactive terminal may confirm this step (a destructive change, a plan with a high-severity security finding, or second-factor setup): nothing changed; hand the step in meta.next to the person.',
   cancelled: 'The person stopped the command at a prompt (Ctrl-C, the end of the input) or declined the plan, so nothing changed: exit 130.',
   interrupted: 'The run got SIGINT, SIGTERM or SIGHUP (exit 130, 143 or 129). Unless the message says nothing ran or nothing changed, a change may be partly made: check the state before you rerun.',
   failed: 'An unexpected error: the message is its own, and DEBUG=1 adds the stack to error.details.'

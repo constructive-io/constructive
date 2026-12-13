@@ -1,4 +1,4 @@
-export { type Approval, decideApproval, type PlanData } from './approval';
+export { allowUnsafeApproval, type Approval, decideApproval, PERSON_TERMINAL_WHEN, type PlanData, UNSAFE_APPROVAL_ENV } from './approval';
 export { AGENT_VARIABLES, createCli } from './cli';
 export { renderReference } from './help';
 export { flagName, visibleText } from './input';

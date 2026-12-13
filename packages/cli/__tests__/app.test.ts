@@ -389,7 +389,7 @@ describe('the members of the app of this directory', () => {
     const { code, json } = await run(['app', 'members']);
     expect(code).toBe(0);
     expect(json.meta.warnings).toEqual([expect.stringMatching(/^buyer@example\.com is not the owner or an admin of the app shop, so the list holds only the members that user may see\./)]);
-    expect(stepWords(json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+    expect(stepWords(json)).toEqual([['app', 'login', '--email', 'dev@example.com']]);
   });
 
   it("refuses with no app sign-in before it sends anything to the app, and its step signs in to the app with the person's own email", async () => {
@@ -399,7 +399,7 @@ describe('the members of the app of this directory', () => {
       const { code, json } = await run(argv, 'test-pw');
       expect(code).toBe(4);
       expect(json.error.code).toBe('app-signed-out');
-      expect(stepWords(json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+      expect(stepWords(json)).toEqual([['app', 'login', '--email', 'dev@example.com']]);
       expect(json.meta.next[0].when).toMatch(/^Only with the person's own password/);
     }
     expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
@@ -452,7 +452,7 @@ describe('the members of the app of this directory', () => {
 
     const refused = await run(['app', 'members', 'add', 'refused@example.com', '--password-stdin', '--yes'], 'pw-12345678');
     expect(refused.json.error.code).toBe('permission-denied');
-    expect(stepWords(refused.json)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin']]);
+    expect(stepWords(refused.json)).toEqual([['app', 'login', '--email', 'dev@example.com']]);
   });
 
   it('writes no password file inside the project, also through a link, and names a file outside it', async () => {
@@ -532,6 +532,7 @@ describe('the members of the app of this directory', () => {
 
   it('approves a member who waits by user id, says so of one approved already, and names no member it does not find', async () => {
     await signedInToApp();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     const approved = await run(['app', 'members', 'approve', WAITING, '--yes']);
     expect(approved.code).toBe(0);
     expect(seen.at(-1)).toMatchObject({ host: 'admin-shop.localhost', bearer: 'app-token', query: expect.stringContaining('updateAppMembership'), input: { id: `m-${WAITING}` } });
@@ -551,6 +552,7 @@ describe('the members of the app of this directory', () => {
 
   it('sets what a new member starts with, changes nothing when it is so already, and needs a flag', async () => {
     await signedInToApp();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     const set = await run(['app', 'members', 'defaults', '--approved', '--yes']);
     expect(set.code).toBe(0);
     expect(seen.at(-1).input).toEqual({ id: 'd-1', appMembershipDefaultPatch: { isApproved: true } });
@@ -729,7 +731,7 @@ describe('records list', () => {
   it('says of a sign-in refused for an address not confirmed yet where the link is, and gives the step that sends it again; --resend reads no password', async () => {
     await addContext();
     const refused = await run(['app', 'login', '--email', 'new@example.com', '--password-stdin'], 'pw');
-    expect(refused.code).toBe(1);
+    expect(refused.code).toBe(4);
     expect(refused.json.error).toMatchObject({ code: 'sign-in-refused', userActionRequired: true, details: { serverCode: 'EMAIL_NOT_VERIFIED' } });
     expect(refused.json.error.hint).toMatch(/confirmation email.*constructive app signup --email <email> --resend/);
     expect(refused.json.error.hint).toMatch(/^Give the link of the newest confirmation email .*--confirm`/);
@@ -752,7 +754,7 @@ describe('records list', () => {
     storeSignedIn(openStore(stash));
     const { json } = await run(['records', 'list', 'notes']);
     expect(json.error).toMatchObject({ code: 'app-signed-out', hint: expect.stringMatching(/^The app needs the person's own sign-in: .*Only the person has the password/) });
-    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['app', 'login', '--email', '<email>', '--password-stdin']]);
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['app', 'login', '--email', '<email>']]);
     expect(json.meta.next[0].when).toMatch(/^Only with the person's own password/);
   });
 });
@@ -766,7 +768,7 @@ describe('the steps that act as the app sign-in', () => {
     await addContext();
     storeSignedIn(openStore(stash));
     const { ctx } = await commandContext([], { env: process.env, cwd: project });
-    const signIn = ['app', 'login', '--email', 'dev@example.com', '--password-stdin'];
+    const signIn = ['app', 'login', '--email', 'dev@example.com'];
     const testUser = [['app', 'members', 'add', '<email>', '--save-password', HOME_PASSWORD_FILE], ['app', 'login', '--email', '<email>', '--password-stdin']];
 
     for (const name of ['access explain', 'access set', 'access add']) {
@@ -797,7 +799,7 @@ describe('the steps that act as the app sign-in', () => {
     expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
     const { ctx } = await commandContext([], { env: process.env, cwd: project });
     const added = await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx);
-    expect(words(added).slice(-2)).toEqual([['app', 'login', '--email', 'dev@example.com', '--password-stdin'], ['records', 'add', 'notes', '--records', '<json>']]);
+    expect(words(added).slice(-2)).toEqual([['app', 'login', '--email', 'dev@example.com'], ['records', 'add', 'notes', '--records', '<json>']]);
     expect(added.at(-1).when).toMatch(/^Only once the person is signed in to the app/);
   });
 
@@ -825,8 +827,8 @@ describe('signup', () => {
     expect((await run(['status'])).json.data.account).toBeNull();
 
     const refused = await run(['login', '--api-endpoint', at('api'), '--email', 'new@example.com', '--password-stdin'], 'new-pw');
-    expect(refused.code).toBe(1);
-    expect(refused.json.error).toMatchObject({ code: 'sign-in-refused', details: { serverCode: 'EMAIL_NOT_VERIFIED' } });
+    expect(refused.code).toBe(4);
+    expect(refused.json.error).toMatchObject({ code: 'sign-in-refused', userActionRequired: true, details: { serverCode: 'EMAIL_NOT_VERIFIED' } });
     expect(refused.json.error.hint).toMatch(/constructive signup --email <email> --resend/);
     expect(refused.json.meta.next[0].argv.slice(1, 7)).toEqual(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--resend']);
   });

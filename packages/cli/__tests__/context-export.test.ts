@@ -165,18 +165,33 @@ describe('context export', () => {
     expect(result.json.data.context.metadata).toEqual({ databaseId: 'd0000000-0000-4000-8000-000000000002', network: 'localnet' });
   });
 
-  it('writes the file with context export --out, the documented interface', async () => {
+  it('refuses --out on read-only context export and writes nothing to disk', async () => {
     writeApp(writeNetwork());
 
     const result = await run(['context', 'export', '--out', 'packages/app/node_modules/.cache/constructive/endpoints.json']);
 
-    expect(result.code).toBe(0);
-    expect(result.json.data.out).toBe('packages/app/node_modules/.cache/constructive/endpoints.json');
-    expect(JSON.parse(fs.readFileSync(outPath(), 'utf8'))).toMatchObject({
-      name: 'localnet',
-      endpoint: 'http://api-shop.localhost:3000/graphql',
-      metadata: { databaseId: DATABASE_ID, network: 'localnet' }
-    });
+    expect(result.code).toBe(2);
+    expect(result.json.error.code).toBe('unknown-flag');
+    expect(fs.existsSync(outPath())).toBe(false);
+  });
+
+  it('refuses writing through a symlink outside cwd on context export-file', async () => {
+    writeApp(writeNetwork());
+    const externalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-ext-'));
+    try {
+      const target = path.join(externalDir, 'real.json');
+      fs.writeFileSync(target, '{"kept":true}');
+      const link = path.join(externalDir, 'escape.json');
+      fs.symlinkSync(target, link);
+
+      const result = await run(['context', 'export-file', link, '--yes']);
+
+      expect(result.code).toBe(1);
+      expect(result.json.error.code).toBe('unsafe-path');
+      expect(fs.readFileSync(target, 'utf8')).toBe('{"kept":true}');
+    } finally {
+      fs.rmSync(externalDir, { recursive: true, force: true });
+    }
   });
 
   it('writes the file and reports the path it wrote', async () => {

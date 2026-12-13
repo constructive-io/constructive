@@ -93,7 +93,7 @@ describe('api query and api mutate', () => {
   it('declares one effect per command', async () => {
     const { json } = await run(['--llms', '--json']);
     const effects = Object.fromEntries(json.commands.map((command: { name: string; effect: string }) => [command.name, command.effect]));
-    expect(effects).toMatchObject({ 'api query': 'read', 'api mutate': 'destructive', 'api search': 'read', 'api describe': 'read' });
+    expect(effects).toMatchObject({ 'api query': 'read', 'api mutate': 'write', 'api search': 'read', 'api describe': 'read' });
   });
 
   it('runs a query at once on the api plane, with the session credential', async () => {
@@ -339,7 +339,16 @@ describe('the plan of api mutate', () => {
     expect(json.data.plan.message).not.toContain('db-42');
   });
 
+  it('hard-blocks destructive delete mutations without a terminal unless CI break-glass is set, while applying safe writes', async () => {
+    const del = 'mutation { deleteDatabase(input: {id: "db-42"}) { clientMutationId } }';
+    const blocked = await run(['api', 'mutate', del, '--yes']);
+    expect(blocked.code).toBe(4);
+    expect(blocked.json.error).toMatchObject({ code: 'person-required', userActionRequired: true, details: { destructive: true } });
+    expect(seen).toEqual([]);
+  });
+
   it('applies an approval only to the values the file or stdin gave when the plan was shown', async () => {
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     const document = 'mutation ($id: UUID!) { deleteDatabase(input: {id: $id}) { clientMutationId } }';
     fs.writeFileSync(path.join(project, 'vars.json'), '{"id":"db-42"}');
     const fromFile = await run(['api', 'mutate', document, '--variables', '@vars.json', '--dry-run']);

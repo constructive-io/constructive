@@ -412,7 +412,8 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
           code: 'step-up-required',
           message: waiting,
           hint: 'Run the same command again with the token on stdin and --code-stdin.',
-          exitCode: ExitCode.approvalRequired,
+          exitCode: ExitCode.signInRequired,
+          userActionRequired: true,
           next: [ctx.followUp(['--code-stdin'], { why: 'Give the token from the email' })]
         });
       }

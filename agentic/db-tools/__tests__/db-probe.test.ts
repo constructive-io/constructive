@@ -121,12 +121,12 @@ describe('probeDatabaseDataPlane', () => {
     await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toEqual({ status: 'phantom' });
   });
 
-  it('reads the masked internal error of a schema that cannot build as a phantom', async () => {
+  it('leaves an HTTP 200 masked internal error unknown so transient failures are not called a phantom', async () => {
     mockPost.mockResolvedValue(
       failed('An unexpected error occurred.', { code: 'INTERNAL_FAILURE', class: 'internal', http: 500 }, 200),
     );
 
-    await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toEqual({ status: 'phantom' });
+    await expect(probeDatabaseDataPlane('http://api-myapp.localhost/graphql')).resolves.toMatchObject({ status: 'unknown' });
   });
 
   it.each([
@@ -152,6 +152,16 @@ describe('probeDatabaseSchemas', () => {
     await expect(probeDatabaseSchemas('db-1', { dataEndpoint: 'http://api-myapp.localhost/graphql' })).resolves.toEqual({ status: 'phantom' });
     expect(mockPost).toHaveBeenCalledTimes(1);
     expect(mockPost.mock.calls[0][0]).toMatchObject({ endpoint: 'http://api-myapp.localhost/graphql', query: '{ __typename }' });
+  });
+
+  it('does not classify an HTTP 200 masked internal error on the app endpoint as phantom', async () => {
+    configureHost({ account: () => null, backendConfig: () => undefined });
+    mockPost.mockResolvedValueOnce(
+      failed('An unexpected error occurred.', { code: 'INTERNAL_FAILURE', class: 'internal', http: 500 }, 200),
+    );
+
+    const result = await probeDatabaseSchemas('db-1', { dataEndpoint: 'http://api-myapp.localhost/graphql' });
+    expect(result.status).toBe('unknown');
   });
 });
 

@@ -122,7 +122,7 @@ let moving = 'before';
 const deploy: ChangeCommand<z.ZodObject<{ target: z.ZodString; from_stdin: z.ZodOptional<z.ZodBoolean> }>, unknown, { plan: ConfirmPrompt; target: string; needs?: string[] }> = {
   name: 'deploy',
   summary: 'Deploy a target',
-  effect: 'destructive',
+  effect: 'write',
   positionals: ['target'],
   input: z.object({ target: z.string().describe('What to deploy'), from_stdin: z.boolean().optional().meta({ description: 'Read the key from stdin', 'x-delivery': true }) }),
   plan: ({ target, from_stdin }, ctx) => {
@@ -133,6 +133,22 @@ const deploy: ChangeCommand<z.ZodObject<{ target: z.ZodString; from_stdin: z.Zod
   apply: (_input, { target }) => {
     applied.push(target);
     return { data: { deployed: target } };
+  }
+};
+
+const destroy: ChangeCommand<z.ZodObject<{ target: z.ZodString }>, unknown, { plan: ConfirmPrompt; target: string }> = {
+  name: 'destroy',
+  summary: 'Destroy a target',
+  effect: 'destructive',
+  positionals: ['target'],
+  input: z.object({ target: z.string().describe('What to destroy') }),
+  plan: ({ target }, ctx) => {
+    seen.push({ input: { target }, ctx });
+    return { plan: planOf(target), target };
+  },
+  apply: (_input, { target }) => {
+    applied.push(target);
+    return { data: { destroyed: target } };
   }
 };
 
@@ -197,6 +213,7 @@ const cli = createCli({
       }
     },
     deploy,
+    destroy,
     {
       name: 'bump',
       summary: 'Bump a counter at once',
@@ -734,7 +751,8 @@ describe('help, --schema and --llms', () => {
     const result = await exec(cli, ['--llms'], { raw: true });
     expect(result.stdout).toContain('# demo\n');
     expect(result.stdout).toContain('- `demo table add <table-name>` (read): Add a table\n');
-    expect(result.stdout).toContain('- `demo deploy <target>` (destructive): Deploy a target\n');
+    expect(result.stdout).toContain('- `demo deploy <target>` (write): Deploy a target\n');
+    expect(result.stdout).toContain('- `demo destroy <target>` (destructive): Destroy a target\n');
     expect(result.stdout).toContain('## Notes\n\n- Pass --json for machine output.\n');
     expect(result.stdout).not.toContain('boom');
   });
@@ -742,12 +760,13 @@ describe('help, --schema and --llms', () => {
   it('prints the full manifest with --llms --json', async () => {
     const manifest = (await exec(cli, ['--llms', '--json'])).json();
     expect(manifest).toEqual(JSON.parse(JSON.stringify(cli.manifest())));
-    expect(manifest.commands.map((command: { name: string }) => command.name)).toEqual(['table add', 'table list', 'status', 'setup', 'login', 'deploy', 'bump', 'server', 'help']);
+    expect(manifest.commands.map((command: { name: string }) => command.name)).toEqual(['table add', 'table list', 'status', 'setup', 'login', 'deploy', 'destroy', 'bump', 'server', 'help']);
     const add = manifest.commands[0];
     expect(Object.keys(add)).toEqual(['name', 'summary', 'effect', 'positionals', 'input', 'examples', 'notes']);
     expect(add.examples).toEqual([{ command: 'demo table add users --kind audit', description: 'Add users' }]);
-    expect(manifest.commands[6]).toMatchObject({ name: 'bump', effect: 'write', immediate: true });
-    expect(manifest.commands[7]).toMatchObject({ name: 'server', effect: 'write', passthrough: true });
+    expect(manifest.commands[6]).toMatchObject({ name: 'destroy', effect: 'destructive' });
+    expect(manifest.commands[7]).toMatchObject({ name: 'bump', effect: 'write', immediate: true });
+    expect(manifest.commands[8]).toMatchObject({ name: 'server', effect: 'write', passthrough: true });
     expect(Object.keys(manifest.globals.properties)).toEqual(expect.arrayContaining(['context', 'json', 'input', 'no_input']));
   });
 });
@@ -968,7 +987,7 @@ describe('layer prompts', () => {
   it.each([
     ['a text prompt', ['table', 'add'], { tty: true, answers: [['Name of the table', 'users\n']] }, 0],
     ['a list and a confirm', ['setup'], { tty: true, answers: [['audit', '\u001b[B'], ['> audit', '\r'], ['Continue?', 'y\n']] }, 0],
-    ['the approval of a change', ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] }, 0],
+    ['the approval of a change', ['destroy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] }, 0],
     ['ctx.prompter without a terminal', ['ask', '--json'], {}, ExitCode.failure]
   ] as Array<[string, string[], RunOptions, number]>)('never reset the terminal: %s', async (_name, argv, options, code) => {
     const result = await exec(cli, argv, options);
@@ -1538,16 +1557,28 @@ describe('the approval of a change', () => {
   });
 
   it('shows the plan on a terminal and applies it when the person says yes', async () => {
-    const result = await exec(cli, ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] });
+    const result = await exec(cli, ['destroy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] });
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('Change web.');
     expect(applied).toEqual(['web']);
   });
 
+  it('hard-blocks a destructive change without a terminal even with --yes, and allows CI break-glass', async () => {
+    const blocked = await exec(cli, ['destroy', 'web', '--yes', '--json']);
+    expect(blocked.code).toBe(ExitCode.signInRequired);
+    expect(blocked.json().error).toMatchObject({ code: 'person-required', userActionRequired: true, details: { destructive: true, highFinding: false } });
+    expect(blocked.json().meta.next[0].argv).toEqual(['demo', 'destroy', 'web']);
+    expect(applied).toEqual([]);
+
+    const allowed = await exec(cli, ['destroy', 'web', '--yes', '--json'], { env: { CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL: '1' } });
+    expect(allowed.code).toBe(0);
+    expect(applied).toEqual(['web']);
+  });
+
   it('labels a change by its effect alone in --schema, the manifest and help', async () => {
-    expect((await exec(cli, ['deploy', '--schema'])).json()).toMatchObject({ name: 'deploy', effect: 'destructive' });
-    expect((await exec(cli, ['deploy', '--help'])).stdout).toContain('Effect: destructive');
-    expect((await exec(cli, ['--help'])).stdout).toMatch(/deploy +Deploy a target +destructive\n/);
+    expect((await exec(cli, ['destroy', '--schema'])).json()).toMatchObject({ name: 'destroy', effect: 'destructive' });
+    expect((await exec(cli, ['destroy', '--help'])).stdout).toContain('Effect: destructive');
+    expect((await exec(cli, ['--help'])).stdout).toMatch(/destroy +Destroy a target +destructive\n/);
     expect((await exec(cli, ['--help'])).stdout).toMatch(/server +Run the server +own flags\n/);
   });
 });
@@ -2036,7 +2067,7 @@ describe('the run modes: interaction, format and consent are resolved apart', ()
     });
 
     it('asks before a destructive change at a terminal, with the action as the question', async () => {
-      const result = await exec(cli, ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] });
+      const result = await exec(cli, ['destroy', 'web'], { tty: true, answers: [['(y/n)', 'y\n']] });
       expect(result.code).toBe(0);
       expect(result.stderr).toContain('Change web?');
       expect(result.stderr).not.toContain('Apply?');
@@ -2044,7 +2075,7 @@ describe('the run modes: interaction, format and consent are resolved apart', ()
     });
 
     it('cancels with exit 130 when the person declines', async () => {
-      const result = await exec(cli, ['deploy', 'web'], { tty: true, answers: [['(y/n)', 'n\n']] });
+      const result = await exec(cli, ['destroy', 'web'], { tty: true, answers: [['(y/n)', 'n\n']] });
       expect(result.code).toBe(ExitCode.interrupted);
       expect(result.stderr).toMatch(/Canceled\. Nothing changed\.\n$/);
       expect(applied).toEqual([]);
@@ -2362,7 +2393,8 @@ describe('the root help', () => {
     const root = (await exec(cli, ['--help'])).stdout;
     expect(root).toMatch(/\n {2}table +add, list\n/);
     expect(root).not.toMatch(/\n {2}table add +Add a table/);
-    expect(root).toMatch(/\n {2}deploy +Deploy a target +destructive\n/);
+    expect(root).toMatch(/\n {2}deploy +Deploy a target +write\n/);
+    expect(root).toMatch(/\n {2}destroy +Destroy a target +destructive\n/);
     expect(root.indexOf('Commands:')).toBeLessThan(root.indexOf('Global flags:'));
     expect(root).toContain('Run "demo <group> --help" for the commands of a group');
   });

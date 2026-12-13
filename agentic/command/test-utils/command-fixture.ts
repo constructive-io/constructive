@@ -77,6 +77,16 @@ const cli = createCli({
       })
     },
     {
+      name: 'save',
+      summary: 'Write something after the approval of its plan',
+      effect: 'write',
+      plan: () => ({ plan: { title: 'Change it?', message: 'Change the fixture.', target: { kind: 'workspace', cwd: process.cwd() } } }),
+      apply: (_input, _planned, ctx) => {
+        ctx.stderr.write('applied\n');
+        return { data: { applied: true } };
+      }
+    },
+    {
       name: 'approve',
       summary: 'Change something after the approval of its plan',
       effect: 'destructive',

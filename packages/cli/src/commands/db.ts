@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import {
+  activeBackend,
   authStep,
   backendError,
   bindTools,
@@ -28,7 +29,8 @@ import {
   sendCode,
   type Session,
   verifyCode,
-  verifyPassword
+  verifyPassword,
+  verifyTotp
 } from '../session';
 import { sdk, sendTyped } from '../typed';
 
@@ -165,18 +167,61 @@ const dbUse: ChangeCommand<typeof DbUseInput, unknown, Planned & { database: Dat
   }
 };
 
-const dbStatus: ReadCommand<InputSchema, DatabaseState> = {
+/** Best-effort check for whether the bound database has site-hosting modules (`site_surface_module`) installed. */
+async function probeSiteHosting(session: Session, databaseId: string): Promise<boolean | undefined> {
+  const backend = activeBackend(session);
+  if (!backend?.modulesEndpoint) return undefined;
+  try {
+    const plane = controlPlane(session);
+    const response = await sendTyped(
+      { endpoint: backend.modulesEndpoint, bearer: plane.bearer },
+      sdk.modules.siteSurfaceModule.findMany({ first: 1, where: { databaseId: { equalTo: databaseId } }, select: { id: true } })
+    );
+    if (response.errors.length > 0 || !response.data?.siteSurfaceModules) return undefined;
+    return (response.data.siteSurfaceModules.nodes?.length ?? 0) > 0;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Best-effort MFA status read on the auth plane, for planning and step-up method selection. */
+async function readMfaMethods(session: Session): Promise<{ email: boolean; totp: boolean } | undefined> {
+  const backend = activeBackend(session);
+  if (!backend?.authEndpoint) return undefined;
+  try {
+    const plane = controlPlane(session);
+    const response = await sendTyped(
+      { endpoint: backend.authEndpoint, bearer: plane.bearer },
+      sdk.auth.query.getMfaStatus({ select: { emailMfaEnabled: true, totpEnabled: true } })
+    );
+    const mfa = response.data?.getMfaStatus;
+    if (response.errors.length > 0 || !mfa) return undefined;
+    return { email: mfa.emailMfaEnabled === true, totp: mfa.totpEnabled === true };
+  } catch {
+    return undefined;
+  }
+}
+
+type DbStatusData = DatabaseState & { siteHosting?: boolean };
+
+const dbStatus: ReadCommand<InputSchema, DbStatusData> = {
   name: 'db status',
   summary: 'Show whether the bound database is live',
   description:
-    'Reads the binding of this directory (.constructive/project.json and the shared project store) and asks the backend about its database: found, suspended, missing (deleted, or access lost) or unreachable. ' +
+    'Reads the binding of this directory (.constructive/project.json and the shared project store) and asks the backend about its database: found, suspended, missing (deleted, or access lost) or unreachable, and whether static site hosting is enabled. ' +
     'A binding with a value that is not of its form is invalid, and it is neither sent nor shown.',
   effect: 'read',
   async run(_input, ctx) {
     const session = await openSession(ctx);
     bindTools(session);
     const state = await databaseState(ctx.cwd, session);
-    return { data: state, text: alignColumns([['database', databaseText(state)]]).join('\n'), next: databaseNext(state, session) };
+    const siteHosting = state.status === 'found' ? await probeSiteHosting(session, state.databaseId) : undefined;
+    const data: DbStatusData = siteHosting === undefined ? state : { ...state, siteHosting };
+    const rows: string[][] = [['database', databaseText(state)]];
+    if (siteHosting !== undefined) {
+      rows.push(['site hosting', siteHosting ? 'enabled (ready for static app deploy)' : 'not enabled (use db create/recreate --with-site for static app deploy)']);
+    }
+    return { data, text: alignColumns(rows).join('\n'), next: databaseNext(state, session) };
   }
 };
 
@@ -208,6 +253,10 @@ function stepUpRefusal(
 
 function offersEmailedCode(context: Record<string, unknown>): boolean {
   return Array.isArray(context.methods) && context.methods.includes('email_code');
+}
+
+function offersTotp(context: Record<string, unknown>): boolean {
+  return Array.isArray(context.methods) && context.methods.includes('totp');
 }
 
 const METHOD_WORDS = new Map<string, string>([
@@ -242,18 +291,18 @@ const DbDeleteInput = z.object({
   code_stdin: z.boolean().optional().meta({ description: 'Read the code the backend emailed you from stdin; on a terminal it is asked for', 'x-delivery': true })
 });
 
-const STEP_UP_WORDS = 'It needs your password, and a code the backend emails you: deleting a database asks for both.';
+const STEP_UP_WORDS = 'It needs your password and a second-factor code (email codes or authenticator app): deleting a database asks for both.';
 
 const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { database: DatabaseRow }> = {
   name: 'db delete',
   summary: 'Delete a database and everything in it',
   description:
     'Deletes the database the name or ID gives (default: the one this directory is bound to), with its tables, rows and files. This is a platform operation only: the shared project store is not changed, so a project that used the database keeps its cached endpoints, and resolution names the phantom. ' +
-    `${STEP_UP_WORDS} The password comes from a prompt or --password-stdin; the code from a prompt, or from a second run with --code-stdin. The account must have email codes on (mfa add email).`,
+    `${STEP_UP_WORDS} The password comes from a prompt or --password-stdin; the code from a prompt, or from a second run with --code-stdin. The account must have a second factor on (mfa add email or mfa add app).`,
   effect: 'destructive',
   input: DbDeleteInput,
   positionals: ['database'],
-  examples: changeExamples('db delete old-app', { plan: 'See what it deletes; nothing changes', secret: true, scriptNote: 'it emails a code, then says the second step' }),
+  examples: changeExamples('db delete old-app', { plan: 'See what it deletes; nothing changes', secret: true, scriptNote: 'it emails a code or asks for an authenticator code, then says the second step' }),
   async plan({ database }, ctx) {
     const session = await openSession(ctx);
     bindTools(session);
@@ -262,13 +311,18 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
     if (!target.yours) {
       throw new CliError<CliCode>({ code: 'permission-denied', message: `${databaseLabel(target.name, target.id)} belongs to another account, so this account can't delete it.` });
     }
+    const mfa = await readMfaMethods(session);
+    const mfaNotice = mfa && !mfa.email && !mfa.totp
+      ? [`! This account has no second factor enabled yet. Turn on email codes (\`${CLI_NAME} mfa add email\`) or an authenticator app (\`${CLI_NAME} mfa add app\`) in your own terminal before deleting this database.`]
+      : [];
     return {
       plan: {
         title: `Delete database ${target.name || target.id}`,
         message: [
           `- database  ${databaseLabel(target.name, target.id)}, with its tables, rows and files`,
           '! This cannot be undone.',
-          `! ${STEP_UP_WORDS}`
+          `! ${STEP_UP_WORDS}`,
+          ...mfaNotice
         ].join('\n'),
         target: { kind: 'database', database: { name: target.name, id: target.id }, apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
@@ -278,15 +332,27 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
   async apply(input, { database: target }, ctx) {
     const session = await openSession(ctx);
     const label = databaseLabel(target.name, target.id);
-    const code = (stdin: boolean | undefined) => readCode(ctx, { stdin, command: 'db delete', prompt: 'Code from your email', cause: `the deletion of ${label}` });
+    const readMfaCode = (stdin: boolean | undefined, prompt: string) =>
+      readCode(ctx, { stdin, command: 'db delete', prompt, cause: `the deletion of ${label}` });
     // A step that did not answer true: the backend's code when it refused, else a wrong password or code.
     const check = (answer: { code: string } | { result: unknown }, step: string): void => {
       if ('result' in answer && answer.result === true) return;
       if ('code' in answer) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused the ${step} (${answer.code}), so nothing was deleted.` });
       throw new CliError<CliCode>({ code: 'invalid-credentials', message: `The backend did not accept the ${step}, so nothing was deleted.`, hint: 'Check it, then run db delete again.', exitCode: ExitCode.signInRequired });
     };
+    const mfa = await readMfaMethods(session);
     if (input.code_stdin) {
-      check(await authStep(session, verifyCode(await code(true))), 'code');
+      const submitted = (await readMfaCode(true, 'Code from your email or authenticator app')).trim();
+      if (mfa?.totp && !mfa.email) {
+        check(await authStep(session, verifyTotp(submitted)), 'authenticator code');
+      } else {
+        const answer = await authStep(session, verifyCode(submitted));
+        if (!('result' in answer && answer.result === true) && mfa?.totp) {
+          check(await authStep(session, verifyTotp(submitted)), 'authenticator code');
+        } else {
+          check(answer, 'code');
+        }
+      }
     } else {
       const password = await readPassword(ctx, { stdin: input.password_stdin, command: 'db delete', prompt: 'Password', cause: `the deletion of ${label}` });
       check(await authStep(session, verifyPassword(password)), 'password');
@@ -294,31 +360,67 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
     const remove = () => sendTyped(controlPlane(session), sdk.api.database.delete({ where: { id: target.id }, select: { id: true } }));
     let response = await remove();
     const refusal = stepUpRefusal(response.errors);
-    if (refusal && !offersEmailedCode(refusal.context)) throw stepUpWithoutEmailedCode(label, refusal);
+    const canEmail = refusal ? offersEmailedCode(refusal.context) : false;
+    const canTotp = refusal ? offersTotp(refusal.context) && Boolean(mfa?.totp) : false;
+    if (refusal && !canEmail && !canTotp) throw stepUpWithoutEmailedCode(label, refusal);
     if (refusal && !input.code_stdin) {
-      const sent = await authStep(session, sendCode());
-      if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
-        throw new CliError<CliCode>({
-          code: 'step-up-required',
-          message: `Deleting ${label} needs a code the backend emails you, and this account has no email codes on, so nothing was deleted.`,
-          hint: `Ask the person to turn email codes on in their own terminal, with \`${CLI_NAME} mfa add email\`, then run db delete again.`,
-          exitCode: ExitCode.signInRequired,
-          userActionRequired: true,
-          next: [emailCodesStep(ctx), ctx.followUp([], { why: 'Then delete the database again' })]
-        });
+      if (canTotp && (!canEmail || !mfa?.email)) {
+        if (!session.interactive) {
+          throw new CliError<CliCode>({
+            code: 'step-up-required',
+            message: `Deleting ${label} needs a code from your authenticator app, so nothing was deleted yet.`,
+            hint: 'Run the same command again with the authenticator code on stdin and --code-stdin.',
+            exitCode: ExitCode.signInRequired,
+            userActionRequired: true,
+            next: [ctx.followUp(['--code-stdin'], { why: 'Give the code from your authenticator app', drop: ['password-stdin'] })]
+          });
+        }
+        const totpCode = (await readMfaCode(false, 'Code from your authenticator app')).trim();
+        check(await authStep(session, verifyTotp(totpCode)), 'authenticator code');
+        response = await remove();
+      } else {
+        const sent = await authStep(session, sendCode());
+        if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
+          if (canTotp) {
+            if (!session.interactive) {
+              throw new CliError<CliCode>({
+                code: 'step-up-required',
+                message: `Deleting ${label} needs a code from your authenticator app, so nothing was deleted yet.`,
+                hint: 'Run the same command again with the authenticator code on stdin and --code-stdin.',
+                exitCode: ExitCode.signInRequired,
+                userActionRequired: true,
+                next: [ctx.followUp(['--code-stdin'], { why: 'Give the code from your authenticator app', drop: ['password-stdin'] })]
+              });
+            }
+            const totpCode = (await readMfaCode(false, 'Code from your authenticator app')).trim();
+            check(await authStep(session, verifyTotp(totpCode)), 'authenticator code');
+            response = await remove();
+          } else {
+            throw new CliError<CliCode>({
+              code: 'step-up-required',
+              message: `Deleting ${label} needs a second-factor code (email codes or an authenticator app), and this account has none enabled, so nothing was deleted.`,
+              hint: `Ask the person to turn on email codes (\`${CLI_NAME} mfa add email\`) or an authenticator app (\`${CLI_NAME} mfa add app\`) in their own terminal, then run db delete again.`,
+              exitCode: ExitCode.signInRequired,
+              userActionRequired: true,
+              next: [emailCodesStep(ctx), ctx.followUp([], { why: 'Then delete the database again' })]
+            });
+          }
+        } else {
+          if ('code' in sent) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused to email a code (${sent.code}), so nothing was deleted.` });
+          if (!session.interactive) {
+            throw new CliError<CliCode>({
+              code: 'step-up-required',
+              message: `Deleting ${label} needs the code the backend just emailed you, so nothing was deleted yet.`,
+              hint: 'Run the same command again with the code on stdin and --code-stdin, within 10 minutes.',
+              exitCode: ExitCode.signInRequired,
+              userActionRequired: true,
+              next: [ctx.followUp(['--code-stdin'], { why: 'Give the code from your email', drop: ['password-stdin'] })]
+            });
+          }
+          check(await authStep(session, verifyCode((await readMfaCode(false, 'Code from your email')).trim())), 'code');
+          response = await remove();
+        }
       }
-      if ('code' in sent) throw new CliError<CliCode>({ code: 'failed', message: `The backend refused to email a code (${sent.code}), so nothing was deleted.` });
-      if (!session.interactive) {
-        throw new CliError<CliCode>({
-          code: 'step-up-required',
-          message: `Deleting ${label} needs the code the backend just emailed you, so nothing was deleted yet.`,
-          hint: 'Run the same command again with the code on stdin and --code-stdin, within 10 minutes.',
-          exitCode: ExitCode.approvalRequired,
-          next: [ctx.followUp(['--code-stdin'], { why: 'Give the code from your email', drop: ['password-stdin'] })]
-        });
-      }
-      check(await authStep(session, verifyCode(await code(false))), 'code');
-      response = await remove();
     }
     if (response.errors.length > 0) throw backendError(response, `Deleting ${label}`, session);
     // A platform operation only: the shared store is not scanned and nothing is cleaned up. A project that used the
