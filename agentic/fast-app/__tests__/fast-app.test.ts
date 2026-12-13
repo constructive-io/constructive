@@ -353,6 +353,7 @@ describe('@agentic-kit/fast-app', () => {
       expect(collected.map((f) => f.key)).toEqual(['assets/app.js', 'index.html']);
 
       const putKeys: string[] = [];
+      let initialAttempt = 0;
       let checkRound = 0;
 
       const result = await deploySiteByRoute({
@@ -363,6 +364,10 @@ describe('@agentic-kit/fast-app', () => {
             files: Array<{ route: string }>;
           };
           if (!input.checkOnly) {
+            initialAttempt += 1;
+            if (initialAttempt === 1) {
+              throw new Error('STORAGE_BUCKET_NOT_RECONCILED: bucket has not yet been reconciled');
+            }
             return {
               uploadSiteFiles: {
                 files: input.files.map((f) =>
@@ -407,11 +412,13 @@ describe('@agentic-kit/fast-app', () => {
         siteId: 'site-1',
         outDir,
         confirmPollMs: 5,
+        bucketReconcilePollMs: 5,
         putFile: async (file) => {
           putKeys.push(file.key);
         }
       });
 
+      expect(initialAttempt).toBe(2);
       expect(putKeys).toEqual(['index.html']);
       expect(checkRound).toBe(2);
       expect(result.files).toBe(2);

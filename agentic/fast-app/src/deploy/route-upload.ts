@@ -37,6 +37,8 @@ const UPLOAD_BATCH_SIZE = 100;
 const CONFIRM_TIMEOUT_MS = 120_000;
 const CONFIRM_STALL_MS = 30_000;
 const CONFIRM_POLL_MS = 1_000;
+const BUCKET_RECONCILE_TIMEOUT_MS = 30_000;
+const BUCKET_RECONCILE_POLL_MS = 750;
 const PUT_TIMEOUT_MS = 30_000;
 const PUT_FLOOR_BYTES_PER_MS = 64;
 const PUT_RETRIES = 2;
@@ -142,6 +144,30 @@ function isKeyRefusedError(err: unknown): boolean {
   return KEY_REFUSED_CODES.has(err.message.split(':')[0]);
 }
 
+export function isBucketNotReconciledError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return err.message.includes('STORAGE_BUCKET_NOT_RECONCILED');
+}
+
+async function waitWhileBucketReconciles<T>(
+  op: () => Promise<T>,
+  options: { timeoutMs?: number; pollMs?: number; signal?: AbortSignal } = {}
+): Promise<T> {
+  const timeoutMs = options.timeoutMs ?? BUCKET_RECONCILE_TIMEOUT_MS;
+  const pollMs = options.pollMs ?? BUCKET_RECONCILE_POLL_MS;
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return await op();
+    } catch (err) {
+      if (!isBucketNotReconciledError(err) || options.signal?.aborted || Date.now() >= deadline) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  }
+}
+
 async function requestTicketBatch(
   api: GraphQLExecutor,
   siteId: string,
@@ -185,10 +211,14 @@ export async function requestRouteUploadTickets(
   api: GraphQLExecutor,
   siteId: string,
   files: StaticFile[],
-  checkOnly?: boolean
+  checkOnly?: boolean,
+  reconcileOptions?: { timeoutMs?: number; pollMs?: number; signal?: AbortSignal }
 ): Promise<UploadFileTicket[]> {
   try {
-    return await requestTicketBatch(api, siteId, files, checkOnly);
+    return await waitWhileBucketReconciles(
+      () => requestTicketBatch(api, siteId, files, checkOnly),
+      reconcileOptions
+    );
   } catch (err) {
     if (!isKeyRefusedError(err)) throw err;
     const refused = await findRefusedFiles(files, (some) => requestTicketBatch(api, siteId, some, true));
@@ -317,6 +347,8 @@ export type DeploySiteByRouteOptions = {
   confirmTimeoutMs?: number;
   confirmStallMs?: number;
   confirmPollMs?: number;
+  bucketReconcileTimeoutMs?: number;
+  bucketReconcilePollMs?: number;
 };
 
 /**
@@ -343,7 +375,11 @@ export async function deploySiteByRoute(options: DeploySiteByRouteOptions): Prom
     };
   }
 
-  const tickets = await requestRouteUploadTickets(options.api, options.siteId, files);
+  const tickets = await requestRouteUploadTickets(options.api, options.siteId, files, false, {
+    timeoutMs: options.bucketReconcileTimeoutMs,
+    pollMs: options.bucketReconcilePollMs,
+    signal: options.signal
+  });
   const ticketByKey = new Map(files.map((file, i) => [file.key, tickets[i]]));
   const changed = files.filter((file) => Boolean(ticketByKey.get(file.key)?.uploadUrl));
   const skipped = files.length - changed.length;

@@ -13,7 +13,7 @@ import { ensureAppOrigins, type OriginFinding, type OriginsBackend } from '../or
 import { type AppOrigins, originOf } from '../origins/origins';
 import { type AuthSite, ensureAuthSite } from './auth-site';
 import { authSiteApi } from './auth-site-gql';
-import { deploySiteByRoute, type PutRouteFile } from './route-upload';
+import { deploySiteByRoute, isBucketNotReconciledError, type PutRouteFile } from './route-upload';
 import { makeSiteName, siteUrlFor } from './site-name';
 
 export type DeployStaticAppOptions = {
@@ -140,19 +140,30 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
   const mode: DeployMode = casSupported ? 'cas' : 'route';
 
   if (casSupported) {
-    deploy = await deploySite({
-      api: apiExecutor,
-      siteId: site.siteId,
-      databaseId: options.databaseId,
-      source: resolvedOut,
-      publish: options.publish !== false,
-      preview: options.preview,
-      skipIfUnchanged: options.skipIfUnchanged !== false,
-      dryRun: options.dryRun,
-      ignore,
-      onProgress: options.onProgress,
-      signal: options.signal
-    });
+    const casDeadline = Date.now() + 30_000;
+    for (;;) {
+      try {
+        deploy = await deploySite({
+          api: apiExecutor,
+          siteId: site.siteId,
+          databaseId: options.databaseId,
+          source: resolvedOut,
+          publish: options.publish !== false,
+          preview: options.preview,
+          skipIfUnchanged: options.skipIfUnchanged !== false,
+          dryRun: options.dryRun,
+          ignore,
+          onProgress: options.onProgress,
+          signal: options.signal
+        });
+        break;
+      } catch (err) {
+        if (!isBucketNotReconciledError(err) || options.signal?.aborted || Date.now() >= casDeadline) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 750));
+      }
+    }
   } else {
     if (options.preview) {
       throw new Error('Preview releases require CAS site releases (SiteRelease.commitId) on the target backend.');
