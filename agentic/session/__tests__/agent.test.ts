@@ -159,7 +159,7 @@ describe('createAgent', () => {
 
   it.each<[string, string, string]>([
     ['a principal credential', 'PRINCIPAL_CANNOT_CREATE_PRINCIPAL', 'not-a-person'],
-    ['an old sign-in', 'STEP_UP_REQUIRED_FRESH_AUTH', 'step-up-required'],
+    ['an old sign-in', 'STEP_UP_REQUIRED', 'step-up-required'],
     ['an expired sign-in', 'UNAUTHENTICATED', 'sign-in-required']
   ])('refuses %s with a failure that names the sign-in step, and stores nothing', async (_name, code, kind) => {
     auth.fail.createPrincipal = { code };
@@ -170,6 +170,25 @@ describe('createAgent', () => {
     if (kind !== 'not-a-person') expect(error.message).toContain('Sign in again');
     expect(auth.ops()).toEqual(['signIn', 'createPrincipal', 'signOut']);
     expect(auth.liveSignIns()).toBe(0);
+    expect(fs.existsSync(agentFile('helper'))).toBe(false);
+  });
+
+  it('names the attribute and the methods a step-up refusal asks for', async () => {
+    auth.fail.createPrincipal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'fresh_auth', methods: ['password'] } };
+    const error = await create('helper').catch((err) => err);
+    expect(error).toMatchObject({ kind: 'step-up-required', code: 'STEP_UP_REQUIRED' });
+    expect(error.message).toContain('attribute fresh_auth, met by password');
+    expect(fs.existsSync(agentFile('helper'))).toBe(false);
+  });
+
+  it.each<[string, Record<string, unknown> | undefined, string]>([
+    ['a password', { attribute: 'fresh_auth', methods: ['password'] }, 'Creating the agent needs a recent sign-in (attribute fresh_auth, met by password). Sign in again with your password, then retry.'],
+    ['no attribute', undefined, 'Creating the agent needs a recent sign-in (STEP_UP_REQUIRED). Sign in again with your password, then retry.'],
+    ['totp alone', { attribute: 'mfa', methods: ['totp'] }, 'Creating the agent needs a recent sign-in (attribute mfa, met by totp). Signing in again with your password alone will not meet it.']
+  ])('ends a step-up message by what meets the refusal, which names %s', async (_what, context, message) => {
+    auth.fail.createPrincipal = { code: 'STEP_UP_REQUIRED', ...(context ? { context } : {}) };
+    const error = await create('helper').catch((err) => err);
+    expect(error).toMatchObject({ kind: 'step-up-required', code: 'STEP_UP_REQUIRED', message });
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
   });
 
@@ -611,10 +630,13 @@ describe('schema changes and removal', () => {
     expect(fs.existsSync(agentFile('helper'))).toBe(false);
   });
 
-  it('names the sign-in step when a scope change needs a fresh sign-in', async () => {
+  it('refuses a scope change that needs a step-up sign-in, naming the attribute and its methods', async () => {
     await create('helper');
-    auth.fail.setPrincipalScope = { code: 'STEP_UP_REQUIRED_MFA' };
-    await expect(grantSchemaChanges({ store, session: personSession(), name: 'helper' })).rejects.toMatchObject({ kind: 'step-up-required' });
+    auth.fail.setPrincipalScope = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['totp'] } };
+    await expect(grantSchemaChanges({ store, session: personSession(), name: 'helper' })).rejects.toMatchObject({
+      kind: 'step-up-required',
+      message: expect.stringContaining('attribute mfa, met by totp'),
+    });
     expect(readAgent('helper').schemaChanges).toBe(false);
   });
 

@@ -187,13 +187,13 @@ describe('the next steps of access explain', () => {
 
     it('gives first the access set that checks the owner column in place of the app membership, keeps the other rules, and it parses as a dry run', async () => {
       const { ctx: real } = await commandContext([], { env, cwd: stash });
-      const human = rule('AuthzHumanOnly', {}, { privileges: ['insert'], permissive: false });
+      const human = rule('AuthzNoPrincipal', {}, { privileges: ['insert'], permissive: false });
       const steps = explainNext(lockedOut([rule('AuthzAppMemberOwner', { owner_field: 'author_id' }), human]), real);
 
       expect(steps[0].argv.slice(1)).toEqual([
         'access', 'set', 'notes',
         '--rule', JSON.stringify({ $type: 'AuthzDirectOwner', privileges: ALL, permissive: true, policy_role: 'authenticated', data: { entity_field: 'author_id' } }),
-        '--rule', JSON.stringify({ $type: 'AuthzHumanOnly', privileges: ['insert'], permissive: false, policy_role: 'authenticated', data: {} }),
+        '--rule', JSON.stringify({ $type: 'AuthzNoPrincipal', privileges: ['insert'], permissive: false, policy_role: 'authenticated', data: {} }),
         '--dry-run'
       ]);
       expect(steps[0].why).toMatch(/their own rows/);

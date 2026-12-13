@@ -21,6 +21,7 @@ let server: http.Server;
 let endpoint: string;
 let ops: string[];
 let codesOn: boolean;
+let refusal: { code: string; context?: Record<string, unknown> };
 let mfaVerified: boolean;
 let deleted: boolean;
 let deleteStatus: number | undefined;
@@ -33,10 +34,10 @@ beforeEach(async () => {
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   ops = [];
   codesOn = true;
+  refusal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['email_code'] } };
   mfaVerified = false;
   deleted = false;
   deleteStatus = undefined;
-  // The backend's step-up, as it answers: a password step meets fresh_auth, and the delete then asks for a code.
   server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
@@ -64,7 +65,7 @@ beforeEach(async () => {
           res.statusCode = deleteStatus;
           return res.end();
         }
-        if (!mfaVerified) return answer({ data: { deleteDatabase: null }, errors: [{ message: 'STEP_UP_REQUIRED_MFA', path: ['deleteDatabase'], extensions: { code: 'STEP_UP_REQUIRED_MFA', class: 'public' } }] });
+        if (!mfaVerified) return answer({ data: { deleteDatabase: null }, errors: [{ message: refusal.code, path: ['deleteDatabase'], extensions: { ...refusal, class: 'public' } }] });
         deleted = true;
         return answer({ data: { deleteDatabase: { database: { id: DATABASE.id } } } });
       default:
@@ -127,8 +128,11 @@ describe('db use', () => {
 });
 
 describe('db delete', () => {
-  it('checks the password, emails a code when the backend asks for one, and deletes on the run that gives it, leaving the store alone', async () => {
+  it.each<[string, { code: string; context?: Record<string, unknown> }]>([
+    ['STEP_UP_REQUIRED, with email_code among its methods', { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['email_code'] } }]
+  ])('checks the password, emails a code when the backend refuses with %s, and deletes on the run that gives it, leaving the store alone', async (_shape, stepUp) => {
     await signIn();
+    refusal = stepUp;
 
     const plan = await run(['db', 'delete', '--dry-run']);
     expect(plan.json.data.plan.message).toMatch(/^- database {2}shop \(d0000000\), with its tables, rows and files$/m);
@@ -163,6 +167,25 @@ describe('db delete', () => {
       ['mfa', 'add', 'email'],
       ['db', 'delete', '--yes', '--password-stdin', '--json']
     ]);
+    expect(deleted).toBe(false);
+  });
+
+  it.each<[string[], string, string]>([
+    [['totp'], 'attribute mfa, met by totp', ' Meet it with your authenticator app instead.'],
+    [['sms_code'], 'attribute mfa, met by sms_code', ' Meet it with a texted code instead.'],
+    [['webauthn_uv'], 'attribute mfa, met by webauthn_uv', ' Meet it with a passkey instead.'],
+    [[], 'attribute mfa, met by no method for this session', '']
+  ])('asks for no emailed code, deletes nothing, and ends with a next step, when the refusal offers %j', async (methods, demand, way) => {
+    await signIn();
+    refusal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods } };
+    const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
+    expect(result.code).toBe(4);
+    expect(result.json.error).toMatchObject({
+      code: 'step-up-required',
+      message: `Deleting shop (d0000000) needs ${demand}, so nothing was deleted. This CLI can only take an emailed code for a step-up.${way}`,
+      details: { serverCode: 'STEP_UP_REQUIRED' }
+    });
+    expect(ops.filter((op) => op !== 'databases' && op !== 'currentUser')).toEqual(['verifyPassword', 'deleteDatabase']);
     expect(deleted).toBe(false);
   });
 

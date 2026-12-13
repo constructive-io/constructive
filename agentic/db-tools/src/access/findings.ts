@@ -60,7 +60,7 @@ export const ACCESS_CHECKS: Record<string, AccessCheck> = {
   AuthzDirectOwnerAny: { person: 'named', owner: 'entity_fields' },
   AuthzEntityMembership: { person: 'member', scope: 'row', team: 'entity_field' },
   AuthzFilePath: { person: 'shared' },
-  AuthzHumanOnly: { person: 'session', limit: true },
+  AuthzNoPrincipal: { person: 'session', limit: true },
   AuthzMemberList: { person: 'named' },
   AuthzMemberOwner: { person: 'member', scope: 'row', owner: 'owner_field', team: 'entity_field' },
   AuthzNotReadOnly: { person: 'member', scope: 'row', team: 'entity_field', limit: true },

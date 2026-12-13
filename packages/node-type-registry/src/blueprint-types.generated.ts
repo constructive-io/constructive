@@ -370,8 +370,8 @@ export interface DataLockParams {
   events?: ('UPDATE' | 'DELETE')[];
   /* How a guarded verb is stopped while locked. step_up requires recent strong verification (needs a provisioned user_auth_module); block refuses the verb outright with ROW_LOCKED until unlocked. */
   enforcement?: 'step_up' | 'block';
-  /* Verification method satisfying the step-up requirement, for the guarded verbs in step_up mode and for clearing the lock */
-  step_up_type?: 'password' | 'mfa' | 'fresh_auth' | 'password_or_mfa';
+  /* The attribute a recent proof must carry, for the guarded verbs in step_up mode and for clearing the lock. An attribute is a row of step_up_attributes in the target database, as for GuardStepUp. */
+  step_up_type?: string;
   /* Require step-up to change the lock column itself, so a locked row cannot be quietly unlocked and then deleted. Redundant (and therefore skipped) in step_up mode when UPDATE is already guarded. */
   guard_unlock?: boolean;
   /* For a guarded UPDATE, restrict the guard to changes touching these columns. Empty guards the whole row. */
@@ -587,8 +587,8 @@ export interface EventTrackerParams {
 ;
 /** Attaches a BEFORE trigger that calls require_step_up() to enforce recent strong verification (password, MFA, or identity-provider assertion) before allowing mutations. Requires a provisioned sessions_module (with app_settings_auth) for the target database. The step_up_window is read from app_settings_auth at runtime (default 30 minutes). Supports compound conditions (AND/OR/NOT), watch_fields (fire only when specific fields change), and simple condition_field/condition_value leaf conditions. */
 export interface GuardStepUpParams {
-  /* Which recent proof satisfies the step-up requirement: password (password re-entry), mfa (second factor), password_or_mfa (either factor; an SSO sign-in alone does not count), or fresh_auth (any recent sign-in or re-verification, including SSO, magic link and OTP) */
-  step_up_type?: 'password' | 'mfa' | 'fresh_auth' | 'password_or_mfa';
+  /* The attribute a recent proof must carry, such as mfa or fresh_auth, named as a lowercase identifier. Each attribute is a row of step_up_attributes in the target database, and require_step_up refuses a name that has no row when the guard runs. */
+  step_up_type?: string;
   /* Which DML events require step-up verification */
   events?: ('INSERT' | 'UPDATE' | 'DELETE')[];
   /* Column name for conditional WHEN clause (fires only when field equals condition_value) */
@@ -1424,8 +1424,6 @@ export interface AuthzFilePathParams {
   /* Ltree column on the files table representing the file path */
   path_field?: string;
 }
-/** Passes only for human sessions: compares the session's principal claim to its user claim, so service principals (API keys, agents) are excluded. Typically applied as a restrictive policy alongside a permissive membership policy. */
-export type AuthzHumanOnlyParams = {};
 /** Check if current user is in an array column on the same row. */
 export interface AuthzMemberListParams {
   /* Column name containing the array of user IDs */
@@ -1462,6 +1460,8 @@ export interface AuthzMemberOwnerParams {
   /* The width the mask is padded to; by default the length of the mask. */
   bitlen?: number;
 }
+/** Compares the session's principal claim to its user claim to refuse callers acting as a separate principal. It does not refuse user-bound API keys. Typically applied as a restrictive policy alongside a permissive membership policy. */
+export type AuthzNoPrincipalParams = {};
 /** Blocks changes by users marked read-only in the member list. Pair it with AuthzEntityMembership to check that the user is a member in the first place. */
 export interface AuthzNotReadOnlyParams {
   /* Column name referencing the entity (e.g., entity_id, org_id) */
@@ -1987,14 +1987,14 @@ export interface BlueprintField {
 /** A WITH CHECK override node for an UPDATE policy. Its expression governs the resulting row while the main policy node governs the targeted row. */
 export interface BlueprintPolicyWithCheck {
   /** Authz* policy type name for the WITH CHECK expression. */
-  $type: 'AuthzAllowAll' | 'AuthzAppMemberOwner' | 'AuthzAppMembership' | 'AuthzComposite' | 'AuthzDatabaseClaim' | 'AuthzDenyAll' | 'AuthzDirectOwner' | 'AuthzDirectOwnerAny' | 'AuthzEntityMembership' | 'AuthzFilePath' | 'AuthzHumanOnly' | 'AuthzMemberList' | 'AuthzMemberOwner' | 'AuthzNotReadOnly' | 'AuthzOrgHierarchy' | 'AuthzPeerOwnership' | 'AuthzPublishable' | 'AuthzRelatedEntityMembership' | 'AuthzRelatedMemberList' | 'AuthzRelatedMemberOwner' | 'AuthzRelatedPeerOwnership' | 'AuthzSystemOnly' | 'AuthzTemporal' | 'AuthzValueAllowed' | 'AuthzValueExists' | 'AuthzValueMatch';
+  $type: 'AuthzAllowAll' | 'AuthzAppMemberOwner' | 'AuthzAppMembership' | 'AuthzComposite' | 'AuthzDatabaseClaim' | 'AuthzDenyAll' | 'AuthzDirectOwner' | 'AuthzDirectOwnerAny' | 'AuthzEntityMembership' | 'AuthzFilePath' | 'AuthzMemberList' | 'AuthzMemberOwner' | 'AuthzNoPrincipal' | 'AuthzNotReadOnly' | 'AuthzOrgHierarchy' | 'AuthzPeerOwnership' | 'AuthzPublishable' | 'AuthzRelatedEntityMembership' | 'AuthzRelatedMemberList' | 'AuthzRelatedMemberOwner' | 'AuthzRelatedPeerOwnership' | 'AuthzSystemOnly' | 'AuthzTemporal' | 'AuthzValueAllowed' | 'AuthzValueExists' | 'AuthzValueMatch';
   /** Policy-specific data (structure varies by policy type). */
   data?: Record<string, unknown>;
 }
 /** An RLS policy entry for a blueprint table. Uses $type to match the blueprint JSON convention. */
 export interface BlueprintPolicy {
   /** Authz* policy type name (e.g., "AuthzDirectOwner", "AuthzAllowAll"). */
-  $type: 'AuthzAllowAll' | 'AuthzAppMemberOwner' | 'AuthzAppMembership' | 'AuthzComposite' | 'AuthzDatabaseClaim' | 'AuthzDenyAll' | 'AuthzDirectOwner' | 'AuthzDirectOwnerAny' | 'AuthzEntityMembership' | 'AuthzFilePath' | 'AuthzHumanOnly' | 'AuthzMemberList' | 'AuthzMemberOwner' | 'AuthzNotReadOnly' | 'AuthzOrgHierarchy' | 'AuthzPeerOwnership' | 'AuthzPublishable' | 'AuthzRelatedEntityMembership' | 'AuthzRelatedMemberList' | 'AuthzRelatedMemberOwner' | 'AuthzRelatedPeerOwnership' | 'AuthzSystemOnly' | 'AuthzTemporal' | 'AuthzValueAllowed' | 'AuthzValueExists' | 'AuthzValueMatch';
+  $type: 'AuthzAllowAll' | 'AuthzAppMemberOwner' | 'AuthzAppMembership' | 'AuthzComposite' | 'AuthzDatabaseClaim' | 'AuthzDenyAll' | 'AuthzDirectOwner' | 'AuthzDirectOwnerAny' | 'AuthzEntityMembership' | 'AuthzFilePath' | 'AuthzMemberList' | 'AuthzMemberOwner' | 'AuthzNoPrincipal' | 'AuthzNotReadOnly' | 'AuthzOrgHierarchy' | 'AuthzPeerOwnership' | 'AuthzPublishable' | 'AuthzRelatedEntityMembership' | 'AuthzRelatedMemberList' | 'AuthzRelatedMemberOwner' | 'AuthzRelatedPeerOwnership' | 'AuthzSystemOnly' | 'AuthzTemporal' | 'AuthzValueAllowed' | 'AuthzValueExists' | 'AuthzValueMatch';
   /** Privileges this policy applies to (e.g., ["select"], ["insert", "update", "delete"]). */
   privileges?: string[];
   /** Whether this policy is permissive (true) or restrictive (false). Defaults to true. */
@@ -2366,7 +2366,7 @@ export interface BlueprintEntityType {
  */
 ;
 /** String shorthand -- just the node type name. */
-export type BlueprintNodeShorthand = 'AuthzAllowAll' | 'AuthzAppMemberOwner' | 'AuthzAppMembership' | 'AuthzComposite' | 'AuthzDatabaseClaim' | 'AuthzDenyAll' | 'AuthzHumanOnly' | 'AuthzMemberOwner' | 'AuthzPublishable' | 'AuthzSystemOnly' | 'AuthzTemporal' | 'CheckGreaterThan' | 'CheckLessThan' | 'DataArchivable' | 'DataBulk' | 'DataCapabilities' | 'DataDirectOwner' | 'DataEntityMembership' | 'DataForceCurrentUser' | 'DataHistory' | 'DataId' | 'DataJsonb' | 'DataLock' | 'DataMemberOwner' | 'DataOwnershipInEntity' | 'DataPeoplestamps' | 'DataPrincipalstamps' | 'DataPublishable' | 'DataRealtime' | 'DataSlug' | 'DataSoftDelete' | 'DataStatusField' | 'DataTags' | 'DataTimestamps' | 'SearchSpatial' | 'SearchUnified' | 'SearchVector' | 'TableOrganizationSettings' | 'TableUserProfiles' | 'TableUserSettings' | 'GuardStepUp' | 'ProcessChunks' | 'ProcessExtraction' | 'ProcessFileEmbedding' | 'ProcessImageEmbedding' | 'ProcessImageVersions';
+export type BlueprintNodeShorthand = 'AuthzAllowAll' | 'AuthzAppMemberOwner' | 'AuthzAppMembership' | 'AuthzComposite' | 'AuthzDatabaseClaim' | 'AuthzDenyAll' | 'AuthzMemberOwner' | 'AuthzNoPrincipal' | 'AuthzPublishable' | 'AuthzSystemOnly' | 'AuthzTemporal' | 'CheckGreaterThan' | 'CheckLessThan' | 'DataArchivable' | 'DataBulk' | 'DataCapabilities' | 'DataDirectOwner' | 'DataEntityMembership' | 'DataForceCurrentUser' | 'DataHistory' | 'DataId' | 'DataJsonb' | 'DataLock' | 'DataMemberOwner' | 'DataOwnershipInEntity' | 'DataPeoplestamps' | 'DataPrincipalstamps' | 'DataPublishable' | 'DataRealtime' | 'DataSlug' | 'DataSoftDelete' | 'DataStatusField' | 'DataTags' | 'DataTimestamps' | 'SearchSpatial' | 'SearchUnified' | 'SearchVector' | 'TableOrganizationSettings' | 'TableUserProfiles' | 'TableUserSettings' | 'GuardStepUp' | 'ProcessChunks' | 'ProcessExtraction' | 'ProcessFileEmbedding' | 'ProcessImageEmbedding' | 'ProcessImageVersions';
 /** Object form -- { $type, data } with typed parameters. */
 export type BlueprintNodeObject = {
   $type: 'AuthzAllowAll';
@@ -2402,14 +2402,14 @@ export type BlueprintNodeObject = {
   $type: 'AuthzFilePath';
   data: AuthzFilePathParams;
 } | {
-  $type: 'AuthzHumanOnly';
-  data?: Record<string, never>;
-} | {
   $type: 'AuthzMemberList';
   data: AuthzMemberListParams;
 } | {
   $type: 'AuthzMemberOwner';
   data: AuthzMemberOwnerParams;
+} | {
+  $type: 'AuthzNoPrincipal';
+  data?: Record<string, never>;
 } | {
   $type: 'AuthzNotReadOnly';
   data: AuthzNotReadOnlyParams;

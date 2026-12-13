@@ -243,6 +243,32 @@ function measured(context: Context, keys: string[]): string {
   return parts.length > 0 ? ` (${parts.join(', ')})` : '';
 }
 
+/**
+ * What a step-up refusal asks for, in the words a failure names it: `attribute mfa, met by totp or email_code`, or
+ * `met by no method for this session` for an empty list. A context that sends no `methods` says nothing about them. A
+ * context that names neither says nothing at all.
+ */
+export function stepUpWords(context: unknown): string {
+  const { attribute, methods } = (context ?? {}) as { attribute?: unknown; methods?: unknown };
+  const named = typeof attribute === 'string' ? attribute : undefined;
+  const offered = Array.isArray(methods) ? methods.filter((method): method is string => typeof method === 'string') : undefined;
+  const met = offered === undefined ? undefined : offered.length > 0 ? `met by ${listed(offered, 'or')}` : 'met by no method for this session';
+  return [named && `attribute ${named}`, met].filter(Boolean).join(', ');
+}
+
+const CARRIED_BY_A_PASSWORD = new Set(['password', 'password_or_mfa', 'fresh_auth']);
+
+/**
+ * Whether a password check meets a step-up refusal. A context that names no attribute is met by one, because nothing
+ * in it says a password fails.
+ */
+export function passwordMeetsStepUp(context: unknown): boolean {
+  const { attribute, methods } = (context ?? {}) as { attribute?: unknown; methods?: unknown };
+  if (Array.isArray(methods)) return methods.includes('password');
+  if (typeof attribute !== 'string') return true;
+  return CARRIED_BY_A_PASSWORD.has(attribute);
+}
+
 /** The meaning of a public code from the server's registry (packages/errors/src/registry.ts). */
 function byCode(code: string, meaning: FailureMeaning, context: Context): Why | undefined {
   if (isSignedOutCode(code)) return { code: 'signed-out', hint: 'Sign in again, then retry.' };
@@ -259,8 +285,10 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
     return rateLimited(undefined);
   case 'NONEXISTENT_TYPE':
     return unknownType(context);
-  case 'STEP_UP_REQUIRED':
-    return { code: 'step-up-required', message: 'this change needs a recent sign-in.', hint: 'Sign in again, then retry.' };
+  case 'STEP_UP_REQUIRED': {
+    const demand = stepUpWords(context);
+    return { code: 'step-up-required', message: `this change needs a recent sign-in${demand ? `: ${demand}` : ''}.`, hint: 'Sign in again, then retry.' };
+  }
   case 'UNIQUE_VIOLATION':
     return duplicate(meaning);
   case 'EXCLUSION_VIOLATION':

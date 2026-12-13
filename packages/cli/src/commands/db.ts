@@ -1,6 +1,6 @@
 import { type ChangeCommand, CliError, type CommandContext, ExitCode, type InputSchema, type Planned, type ReadCommand } from '@agentic-kit/command';
-import { PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails } from '@agentic-kit/db-tools';
-import { alignColumns } from '@agentic-kit/harness';
+import { PROJECT_FILE, provisionDatabase, type ProvisionDatabaseDetails, stepUpWords } from '@agentic-kit/db-tools';
+import { alignColumns, listed } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
@@ -197,6 +197,44 @@ async function targetDatabase(database: string | undefined, plane: ControlPlane,
   });
 }
 
+function stepUpRefusal(
+  errors: readonly { extensions?: { code?: unknown; context?: unknown } }[] | undefined,
+): { code: string; context: Record<string, unknown> } | undefined {
+  const extensions = errors?.[0]?.extensions;
+  if (extensions?.code !== 'STEP_UP_REQUIRED') return undefined;
+  const { context } = extensions as { context?: unknown };
+  return { code: extensions.code, context: context && typeof context === 'object' ? (context as Record<string, unknown>) : {} };
+}
+
+function offersEmailedCode(context: Record<string, unknown>): boolean {
+  return Array.isArray(context.methods) && context.methods.includes('email_code');
+}
+
+const METHOD_WORDS = new Map<string, string>([
+  ['totp', 'your authenticator app'],
+  ['email_code', 'an emailed code'],
+  ['sms_code', 'a texted code'],
+  ['backup_code', 'a backup code'],
+  ['webauthn_uv', 'a passkey'],
+  ['identity_mfa', 'your company login'],
+  ['password', 'your password']
+]);
+
+function stepUpWithoutEmailedCode(label: string, refusal: { code: string; context: Record<string, unknown> }): CliError {
+  const methods: unknown[] = Array.isArray(refusal.context.methods) ? refusal.context.methods : [];
+  const named = methods.flatMap((method): string[] => {
+    const word = METHOD_WORDS.get(String(method));
+    return word ? [word] : [];
+  });
+  const way = named.length ? ` Meet it with ${listed(named, 'or')} instead.` : '';
+  return new CliError<CliCode>({
+    code: 'step-up-required',
+    message: `Deleting ${label} needs ${stepUpWords(refusal.context) || 'a step-up'}, so nothing was deleted. This CLI can only take an emailed code for a step-up.${way}`,
+    exitCode: ExitCode.signInRequired,
+    details: { serverCode: refusal.code }
+  });
+}
+
 
 const DbDeleteInput = z.object({
   database: z.string().optional().describe('The name or ID of the database to delete (default: the one this directory is bound to)'),
@@ -255,7 +293,9 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
     }
     const remove = () => sendTyped(controlPlane(session), sdk.api.database.delete({ where: { id: target.id }, select: { id: true } }));
     let response = await remove();
-    if (response.errors[0]?.extensions?.code === 'STEP_UP_REQUIRED_MFA' && !input.code_stdin) {
+    const refusal = stepUpRefusal(response.errors);
+    if (refusal && !offersEmailedCode(refusal.context)) throw stepUpWithoutEmailedCode(label, refusal);
+    if (refusal && !input.code_stdin) {
       const sent = await authStep(session, sendCode());
       if ('code' in sent && sent.code === 'MFA_METHOD_NOT_ENABLED') {
         throw new CliError<CliCode>({

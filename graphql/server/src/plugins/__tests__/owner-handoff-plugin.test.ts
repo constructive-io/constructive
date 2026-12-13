@@ -91,7 +91,7 @@ describe('mintTenantOwnerHandoff', () => {
     expect(spend.values).toEqual([userId]);
   });
 
-  it('reports a missing proof as STEP_UP_REQUIRED that reaches the client extensions.code', async () => {
+  it('reports a missing proof as STEP_UP_REQUIRED for fresh_auth, and both reach the client extensions', async () => {
     const client = fakeClient(ownerRow, { rows: [] });
 
     const refusal = await mintTenantOwnerHandoff(client, input()).then(
@@ -101,14 +101,14 @@ describe('mintTenantOwnerHandoff', () => {
       (error: Error & { extensions?: Record<string, unknown> }) => error
     );
 
-    expect(refusal).toMatchObject({ extensions: { code: 'STEP_UP_REQUIRED' } });
+    expect(refusal).toMatchObject({ extensions: { code: 'STEP_UP_REQUIRED', context: { attribute: 'fresh_auth' } } });
     const formatted = formatError(
       new GraphQLError(refusal.message, {
         path: ['mintTenantOwnerHandoff'],
         originalError: refusal
       })
     );
-    expect(formatted.extensions?.code).toBe('STEP_UP_REQUIRED');
+    expect(formatted.extensions).toMatchObject({ code: 'STEP_UP_REQUIRED', context: { attribute: 'fresh_auth' } });
   });
 
   it('refuses an MFA challenge minted for another tenant user', async () => {

@@ -244,9 +244,9 @@ describe('write-without-read', () => {
   });
 
   test('a write rule for anyone, and a read rule that names people', () => {
-    const human = [policy('AuthzEntityMembership', ['select', 'insert'], TEAM), policy('AuthzHumanOnly', ['update', 'delete'])];
+    const human = [policy('AuthzEntityMembership', ['select', 'insert'], TEAM), policy('AuthzNoPrincipal', ['update', 'delete'])];
     expect(fired(on(human))).toEqual([['write-without-read', ['update', 'delete']]]);
-    expect(fired(on([...TEAM_RULES, policy('AuthzHumanOnly', CHANGES, {}, { permissive: false })]))).toEqual([]);
+    expect(fired(on([...TEAM_RULES, policy('AuthzNoPrincipal', CHANGES, {}, { permissive: false })]))).toEqual([]);
   });
 });
 

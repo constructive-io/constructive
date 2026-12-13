@@ -24519,8 +24519,7 @@ type Session {
   ip: InternetAddress
   uagent: String
   fingerprintMode: String!
-  lastPasswordVerified: Datetime
-  lastMfaVerified: Datetime
+  proofs: JSON
   csrfSecret: String
   createdAt: Datetime
   updatedAt: Datetime

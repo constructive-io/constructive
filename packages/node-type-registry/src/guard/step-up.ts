@@ -20,12 +20,12 @@ export const GuardStepUp: NodeTypeDefinition = {
     properties: {
       step_up_type: {
         type: 'string',
-        enum: ['password', 'mfa', 'fresh_auth', 'password_or_mfa'],
+        pattern: '^[a-z][a-z0-9_]*$',
         description:
-          'Which recent proof satisfies the step-up requirement: password ' +
-          '(password re-entry), mfa (second factor), password_or_mfa (either ' +
-          'factor; an SSO sign-in alone does not count), or fresh_auth (any ' +
-          'recent sign-in or re-verification, including SSO, magic link and OTP)',
+          'The attribute a recent proof must carry, such as mfa or fresh_auth, ' +
+          'named as a lowercase identifier. Each attribute is a row of ' +
+          'step_up_attributes in the target database, and require_step_up ' +
+          'refuses a name that has no row when the guard runs.',
         default: 'fresh_auth',
       },
       events: {

@@ -440,7 +440,7 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
 
   it.each<[string, string, string, number]>([
     ['a credential of a principal', 'PRINCIPAL_CANNOT_CREATE_PRINCIPAL', 'not-a-person', 2],
-    ['an old sign-in', 'STEP_UP_REQUIRED_FRESH_AUTH', 'step-up-required', 4],
+    ['an old sign-in', 'STEP_UP_REQUIRED', 'step-up-required', 4],
     ['an expired sign-in', 'UNAUTHENTICATED', 'signed-out', 4]
   ])('refuses to add an agent with %s, and gives the sign-in step', async (_what, serverCode, code, exit) => {
     auth.fail.createPrincipal = { code: serverCode };

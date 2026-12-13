@@ -10,6 +10,11 @@ export interface PrincipalCall {
   query: string;
 }
 
+interface Refusal {
+  code: string;
+  context?: Record<string, unknown>;
+}
+
 interface Key {
   id: string;
   secret: string;
@@ -33,6 +38,8 @@ const DAY_MS = 24 * 3600 * 1000;
 const intervalMs = (interval: any): number =>
   ((interval?.years ?? 0) * 365 + (interval?.days ?? 0)) * DAY_MS + (interval?.seconds ?? 0) * 1000;
 
+const refusal = (code: string, context?: Record<string, unknown>): Refusal => (context ? { code, context } : { code });
+
 /**
  * An auth plane that keeps the person's password sign-ins, principals, their
  * keys and their token sessions the way the backend does: a key needs a live
@@ -55,10 +62,11 @@ export class FakePrincipals {
   /** Answer an op with this data instead of its normal behavior, as a server that does not confirm the change. */
   answers: Record<string, unknown> = {};
   /**
-   * Answer an op with a GraphQL error code (or an HTTP status) instead of its normal behavior; `hang` never answers,
-   * `reset` closes the connection with no answer and applies nothing, and `reset-after` applies the op, then closes it.
+   * Answer an op with a GraphQL error code and the context beside it (or an HTTP status) instead of its normal behavior;
+   * `hang` never answers, `reset` closes the connection with no answer and applies nothing, and `reset-after` applies
+   * the op, then closes it.
    */
-  fail: Record<string, { code: string; message?: string } | { status: number } | 'hang' | 'reset' | 'reset-after'> = {};
+  fail: Record<string, { code: string; message?: string; context?: Record<string, unknown> } | { status: number } | 'hang' | 'reset' | 'reset-after'> = {};
   /** Delay before each answer. */
   delayMs = 0;
   /** Hold every answer of `op` until `count` requests of it have arrived, so a test can prove they were in flight together. */
@@ -105,9 +113,10 @@ export class FakePrincipals {
         return;
       }
       const refused = this.refuses(op, bearer, input);
-      const code = failure && 'code' in failure ? failure.code : refused;
+      const code = failure && 'code' in failure ? failure.code : refused?.code;
       const message = failure && 'code' in failure ? (failure.message ?? code) : code;
-      const answer = code ? { errors: [{ message, extensions: { code } }] } : { data: op in this.answers ? this.answers[op] : this.handle(op, input, bearer, variables) };
+      const context = failure && 'code' in failure ? failure.context : refused?.context;
+      const answer = code ? { errors: [{ message, extensions: { code, ...(context ? { context } : {}) } }] } : { data: op in this.answers ? this.answers[op] : this.handle(op, input, bearer, variables) };
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify(answer));
     });
@@ -132,24 +141,23 @@ export class FakePrincipals {
     return key && !key.revoked && key.expiresAt > Date.now() && this.principals.has(key.principalId) ? key : undefined;
   }
 
-  /** The error code the backend answers for a credential it does not accept here, if any. */
-  private refuses(op: string, bearer: string | undefined, input: any): string | undefined {
+  private refuses(op: string, bearer: string | undefined, input: any): Refusal | undefined {
     const fresh = !!bearer && this.signIns.get(bearer) === true;
     const person = fresh || (!!bearer && this.personBearers.has(bearer));
-    if (op === 'sendMfaChallengeCode') return this.challenges.has(input.mfaChallengeToken) ? (input.mfaMethod === this.secondFactor?.method ? undefined : 'MFA_METHOD_NOT_ENABLED') : 'INVALID_MFA_CHALLENGE';
-    if (op === 'completeMfaChallenge') return this.challenges.has(input.mfaChallengeToken) ? undefined : 'INVALID_MFA_CHALLENGE';
-    if (op === 'databases') return person || (bearer && this.live(bearer)) ? undefined : 'UNAUTHENTICATED';
-    if (op === 'signOut') return fresh ? undefined : 'UNAUTHENTICATED';
+    if (op === 'sendMfaChallengeCode') return this.challenges.has(input.mfaChallengeToken) ? (input.mfaMethod === this.secondFactor?.method ? undefined : refusal('MFA_METHOD_NOT_ENABLED')) : refusal('INVALID_MFA_CHALLENGE');
+    if (op === 'completeMfaChallenge') return this.challenges.has(input.mfaChallengeToken) ? undefined : refusal('INVALID_MFA_CHALLENGE');
+    if (op === 'databases') return person || (bearer && this.live(bearer)) ? undefined : refusal('UNAUTHENTICATED');
+    if (op === 'signOut') return fresh ? undefined : refusal('UNAUTHENTICATED');
     if (op === 'createApiKey') {
-      if (!fresh) return person ? 'STEP_UP_REQUIRED_FRESH_AUTH' : 'UNAUTHENTICATED';
-      return input.principalId && !this.principals.has(input.principalId) ? 'PRINCIPAL_NOT_OWNED' : undefined;
+      if (!fresh) return person ? refusal('STEP_UP_REQUIRED', { attribute: 'fresh_auth', methods: ['password'] }) : refusal('UNAUTHENTICATED');
+      return input.principalId && !this.principals.has(input.principalId) ? refusal('PRINCIPAL_NOT_OWNED') : undefined;
     }
-    if (['createPrincipal', 'setPrincipalScope', 'updatePrincipal', 'deletePrincipal', 'revokeApiKey', 'principals'].includes(op)) return person ? undefined : 'UNAUTHENTICATED';
+    if (['createPrincipal', 'setPrincipalScope', 'updatePrincipal', 'deletePrincipal', 'revokeApiKey', 'principals'].includes(op)) return person ? undefined : refusal('UNAUTHENTICATED');
     if (op === 'mintAccessToken') {
       if (person) return undefined;
       const key = this.liveKey(bearer);
-      if (!key) return 'UNAUTHENTICATED';
-      return key.principalId === input.principalId ? undefined : 'PRINCIPAL_NOT_FOUND';
+      if (!key) return refusal('UNAUTHENTICATED');
+      return key.principalId === input.principalId ? undefined : refusal('PRINCIPAL_NOT_FOUND');
     }
     return undefined;
   }

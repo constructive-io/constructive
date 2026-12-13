@@ -1,4 +1,4 @@
-import { allCodes, classify, ConstructiveError, errors, format, parse, registerCatalog, toError } from '../src';
+import { allCodes, classify, ConstructiveError, errors, format, getDefinition, parse, registerCatalog, toError } from '../src';
 import {
   GENERATED_CODE_COUNT,
   GENERATED_CODE_META,
@@ -235,24 +235,16 @@ describe('generated registry (full constructive-db audit)', () => {
     expect(err.isPublic).toBe(true);
   });
 
-  it('carries every step-up factor a guard can demand', () => {
-    // require_step_up() raises one code per factor so the client knows which
-    // re-verification to prompt for; a humanized code would prompt for the
-    // wrong one, so each needs its own copy.
-    const factors = [
-      'STEP_UP_REQUIRED_PASSWORD',
-      'STEP_UP_REQUIRED_MFA',
-      'STEP_UP_REQUIRED_PASSWORD_OR_MFA',
-      'STEP_UP_REQUIRED_FRESH_AUTH'
-    ];
-    for (const code of factors) {
-      expect(classify(code)).toBe('public');
-      expect(generatedRegistry[code].http).toBe(403);
-      expect(format(code)).not.toMatch(/^Step up required/);
-    }
-    expect(new Set(factors.map((code) => format(code))).size).toBe(
-      factors.length
-    );
+  it('reads STEP_UP_REQUIRED as a known public refusal and hands its context back unchanged', () => {
+    // The registry's own sentence, and not the code turned into words.
+    expect(classify('STEP_UP_REQUIRED')).toBe('public');
+    expect(getDefinition('STEP_UP_REQUIRED')?.http).toBe(403);
+    expect(format('STEP_UP_REQUIRED')).not.toMatch(/^Step up required/);
+
+    const context = { attribute: 'mfa', methods: ['totp', 'email_code'] };
+    const refusal = parse({ message: 'STEP_UP_REQUIRED', extensions: { code: 'STEP_UP_REQUIRED', context } });
+    expect(refusal).toMatchObject({ code: 'STEP_UP_REQUIRED', class: 'public', known: true });
+    expect(refusal.context).toEqual(context);
     // An unrecognized posture fails closed rather than passing the mutation.
     expect(classify('STEP_UP_INVALID_TYPE')).toBe('public');
   });

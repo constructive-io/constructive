@@ -79,7 +79,7 @@ export const TABLE_NEEDS: Record<string, { kind: TableKind; data_node?: DataNode
     data_node: { type: 'DataEntityMembership', columns: { entity_field: { param: 'entity_field_name' } } }
   },
   AuthzFilePath: { kind: 'needs-table' },
-  AuthzHumanOnly: { kind: 'no-fields' },
+  AuthzNoPrincipal: { kind: 'no-fields' },
   AuthzMemberList: { kind: 'needs-fields' },
   AuthzMemberOwner: {
     kind: 'has-module',

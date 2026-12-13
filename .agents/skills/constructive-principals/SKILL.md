@@ -1,6 +1,6 @@
 ---
 name: constructive-principals
-description: "Principal identity system at the application layer — ORM, CLI, and hooks usage for creating/managing principals (scoped sub-identities). Covers the dual-claim JWT model, principal lifecycle via SDK, org scoping with principal_entities, and AuthzHumanOnly enforcement. Use when asked to 'create a principal', 'manage API agents', 'scope an API key', 'use principals', or when building principal management features."
+description: "Principal identity system at the application layer — ORM, CLI, and hooks usage for creating/managing principals (scoped sub-identities). Covers the dual-claim JWT model, principal lifecycle via SDK, org scoping with principal_entities, and AuthzNoPrincipal enforcement. Use when asked to 'create a principal', 'manage API agents', 'scope an API key', 'use principals', or when building principal management features."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -42,9 +42,9 @@ When authenticating with a principal's API key, `user_id` stays the human owner 
 3 = Principal (scoped sub-identity)
 ```
 
-### AuthzHumanOnly
+### AuthzNoPrincipal
 
-All principal management mutations (`create_principal`, `delete_principal`) are guarded by `AuthzHumanOnly` — only the owning human can call them. A principal session cannot create or delete other principals.
+All principal management mutations (`create_principal`, `delete_principal`) are guarded by `AuthzNoPrincipal` — only the owning human can call them. A principal session cannot create or delete other principals.
 
 ### Org Scoping
 
@@ -242,8 +242,8 @@ if (!principal) {
 | Error | Cause |
 |-------|-------|
 | `NOT_AUTHENTICATED` | No valid session |
-| `PRINCIPAL_CANNOT_CREATE_PRINCIPAL` | A principal session tried to create another principal (AuthzHumanOnly) |
-| `PRINCIPAL_CANNOT_DELETE_PRINCIPAL` | A principal session tried to delete a principal (AuthzHumanOnly) |
+| `PRINCIPAL_CANNOT_CREATE_PRINCIPAL` | A principal session tried to create another principal (AuthzNoPrincipal) |
+| `PRINCIPAL_CANNOT_DELETE_PRINCIPAL` | A principal session tried to delete a principal (AuthzNoPrincipal) |
 | `PRINCIPAL_NOT_FOUND` | The principal ID doesn't exist |
 | `NOT_OWNER` | Caller doesn't own the principal |
 
@@ -275,5 +275,5 @@ const apiKey = (await db.createApiKey({
 ## References
 
 - `constructive-db-principals` skill — SQL-level internals (module generator, permission lookup tables, RLS policies)
-- `constructive-db-security` skill — AuthzHumanOnly policy details
+- `constructive-db-security` skill — AuthzNoPrincipal policy details
 - `references/principal-fields.md` — Field reference for principals and principal_entities tables

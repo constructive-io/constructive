@@ -23,7 +23,7 @@ const AUTHZ_ROWS: Array<[string, string, string | null]> = [
   ['AuthzDirectOwnerAny', 'needs-fields', null],
   ['AuthzEntityMembership', 'has-module', 'DataEntityMembership'],
   ['AuthzFilePath', 'needs-table', null],
-  ['AuthzHumanOnly', 'no-fields', null],
+  ['AuthzNoPrincipal', 'no-fields', null],
   ['AuthzMemberList', 'needs-fields', null],
   ['AuthzMemberOwner', 'has-module', 'DataOwnershipInEntity'],
   ['AuthzNotReadOnly', 'has-module', 'DataEntityMembership'],
