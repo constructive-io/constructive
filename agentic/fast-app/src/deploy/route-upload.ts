@@ -34,14 +34,15 @@ export type UploadFileTicket = {
 export type UnconfirmedFile = { file: StaticFile; message: string };
 
 const UPLOAD_BATCH_SIZE = 100;
-const CONFIRM_TIMEOUT_MS = 120_000;
-const CONFIRM_STALL_MS = 30_000;
-const CONFIRM_POLL_MS = 1_000;
+const UPLOAD_CONCURRENCY = 2;
+const CONFIRM_TIMEOUT_MS = 180_000;
+const CONFIRM_STALL_MS = 45_000;
+const CONFIRM_POLL_MS = 1_500;
 const BUCKET_RECONCILE_TIMEOUT_MS = 30_000;
 const BUCKET_RECONCILE_POLL_MS = 750;
 const PUT_TIMEOUT_MS = 30_000;
 const PUT_FLOOR_BYTES_PER_MS = 64;
-const PUT_RETRIES = 2;
+const PUT_RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 5_000, 5_000];
 
 const UPLOAD_SITE_FILES = `
   mutation UploadSiteFiles($input: UploadSiteFileBulkInput!) {
@@ -235,38 +236,63 @@ export async function requestRouteUploadTickets(
 
 export type PutRouteFile = (file: StaticFile, ticket: UploadFileTicket, signal?: AbortSignal) => Promise<void>;
 
+class NonRetryablePutError extends Error {}
+
+function isRetryablePutStatus(status: number, contentType: string, bodySnippet: string): boolean {
+  if (status >= 500 || status === 429 || status === 408) return true;
+  if (status === 404) {
+    // An S3/RustFS XML NoSuchBucket error is permanent; a non-XML 404 from an
+    // ingress or gateway during brief backend endpoint turnover is transient.
+    const isS3Xml =
+      contentType.includes('xml') &&
+      (bodySnippet.includes('<Code>NoSuchBucket</Code>') || bodySnippet.includes('<Code>NoSuchKey</Code>'));
+    return !isS3Xml;
+  }
+  return false;
+}
+
 export async function defaultPutRouteFile(
   file: StaticFile,
   ticket: UploadFileTicket,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: { retryDelaysMs?: number[]; fetchImpl?: typeof fetch } = {}
 ): Promise<void> {
   if (!ticket.uploadUrl) return;
   const bytes = await fs.readFile(file.absPath);
   const timeoutMs = PUT_TIMEOUT_MS + Math.ceil(file.size / PUT_FLOOR_BYTES_PER_MS);
+  const retryDelays = options.retryDelaysMs ?? PUT_RETRY_DELAYS_MS;
+  const fetchFn = options.fetchImpl ?? fetch;
   let lastError: Error | null = null;
-  for (let attempt = 0; attempt <= PUT_RETRIES; attempt += 1) {
+
+  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
     const timeout = AbortSignal.timeout(timeoutMs);
     const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
-      const res = await fetch(ticket.uploadUrl, {
+      const res = await fetchFn(ticket.uploadUrl, {
         method: 'PUT',
         headers: ticket.uploadHeaders ?? { 'content-type': file.contentType },
         body: new Uint8Array(bytes),
         signal: combinedSignal
       });
       if (res.ok) return;
-      lastError = new Error(`PUT ${file.key} failed with HTTP ${res.status}`);
-      if (res.status < 500 && res.status !== 429) throw lastError;
+      const contentType = res.headers?.get?.('content-type') ?? '';
+      const bodySnippet = await res.text().catch(() => '').then((t) => t.slice(0, 200));
+      const message = `PUT ${file.key} failed with HTTP ${res.status}`;
+      if (!isRetryablePutStatus(res.status, contentType, bodySnippet)) {
+        throw new NonRetryablePutError(message);
+      }
+      lastError = new Error(message);
     } catch (err) {
+      if (err instanceof NonRetryablePutError) throw err;
       if (signal?.aborted) throw err;
       lastError = timeout.aborted
         ? new Error(`Upload stalled for ${file.key}. Check your connection and retry.`)
         : err instanceof Error
           ? err
           : new Error(String(err));
-      if (attempt === PUT_RETRIES) throw lastError;
     }
-    await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+    if (attempt === retryDelays.length) throw lastError ?? new Error(`PUT ${file.key} failed`);
+    await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
   }
   if (lastError) throw lastError;
 }
@@ -390,20 +416,30 @@ export async function deploySiteByRoute(options: DeploySiteByRouteOptions): Prom
   const uploadedKeys = new Set<string>();
   const failures: Array<{ key: string; message: string }> = [];
 
-  for (const file of changed) {
-    if (options.signal?.aborted) {
-      throw new Error('Static site upload was canceled.');
-    }
-    const ticket = ticketByKey.get(file.key)!;
-    try {
-      await put(file, ticket, options.signal);
-      uploaded += 1;
-      bytesUploaded += file.size;
-      uploadedKeys.add(file.key);
-    } catch (err) {
-      failures.push({ key: file.key, message: err instanceof Error ? err.message : String(err) });
-    }
-  }
+  let cursor = 0;
+  const workerCount = Math.min(UPLOAD_CONCURRENCY, Math.max(1, changed.length));
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < changed.length) {
+        if (options.signal?.aborted) {
+          throw new Error('Static site upload was canceled.');
+        }
+        const index = cursor;
+        cursor += 1;
+        const file = changed[index];
+        const ticket = ticketByKey.get(file.key)!;
+        try {
+          await put(file, ticket, options.signal);
+          uploaded += 1;
+          bytesUploaded += file.size;
+          uploadedKeys.add(file.key);
+        } catch (err) {
+          if (options.signal?.aborted) throw err;
+          failures.push({ key: file.key, message: err instanceof Error ? err.message : String(err) });
+        }
+      }
+    })
+  );
 
   const sent = files.filter((file) => uploadedKeys.has(file.key) || Boolean(ticketByKey.get(file.key)?.pending));
   if (sent.length > 0) {

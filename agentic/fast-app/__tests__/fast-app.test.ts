@@ -10,6 +10,7 @@ import {
   BUNDLED_APP_SPEC_SCHEMA,
   collectStaticFiles,
   CURATED_BLUEPRINTS,
+  defaultPutRouteFile,
   deploySiteByRoute,
   discoverAppRoutes,
   ensureAppOrigins,
@@ -427,6 +428,58 @@ describe('@agentic-kit/fast-app', () => {
       expect(result.published).toBe(true);
       expect(result.manifest.file_count).toBe(2);
       expect(result.commitId).toHaveLength(16);
+    });
+
+    it('retries transient gateway 404s on PUT but fails immediately on 403', async () => {
+      const filePath = path.join(tmp, 'hello.html');
+      writeFileSync(filePath, '<html>ok</html>', 'utf8');
+      const staticFile = {
+        key: 'hello.html',
+        absPath: filePath,
+        size: 15,
+        contentHash: createHash('sha256').update('<html>ok</html>').digest('hex'),
+        contentType: 'text/html'
+      };
+      const ticket = {
+        uploadUrl: 'http://s3.localhost/bucket/key',
+        uploadHeaders: { 'content-type': 'text/html' },
+        fileId: 'f1',
+        key: 'originals/1',
+        logicalKey: 'hello.html',
+        deduplicated: false,
+        pending: false
+      };
+
+      let calls = 0;
+      await defaultPutRouteFile(staticFile, ticket, undefined, {
+        retryDelaysMs: [1, 1, 1],
+        fetchImpl: (async () => {
+          calls += 1;
+          if (calls < 3) {
+            return new Response('<html>Not Found</html>', {
+              status: 404,
+              headers: { 'content-type': 'text/html' }
+            });
+          }
+          return new Response('', { status: 200 });
+        }) as typeof fetch
+      });
+      expect(calls).toBe(3);
+
+      let forbiddenCalls = 0;
+      await expect(
+        defaultPutRouteFile(staticFile, ticket, undefined, {
+          retryDelaysMs: [1, 1, 1],
+          fetchImpl: (async () => {
+            forbiddenCalls += 1;
+            return new Response('<Error><Code>AccessDenied</Code></Error>', {
+              status: 403,
+              headers: { 'content-type': 'application/xml' }
+            });
+          }) as typeof fetch
+        })
+      ).rejects.toThrow(/HTTP 403/);
+      expect(forbiddenCalls).toBe(1);
     });
   });
 });
