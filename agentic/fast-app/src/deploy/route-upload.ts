@@ -34,10 +34,10 @@ export type UploadFileTicket = {
 export type UnconfirmedFile = { file: StaticFile; message: string };
 
 const UPLOAD_BATCH_SIZE = 100;
-const UPLOAD_WAVE_SIZE = 8;
+const UPLOAD_WAVE_SIZE = 4;
 const UPLOAD_CONCURRENCY = 4;
-const CONFIRM_TIMEOUT_MS = 180_000;
-const CONFIRM_STALL_MS = 45_000;
+const CONFIRM_TIMEOUT_MS = 240_000;
+const CONFIRM_STALL_MS = 90_000;
 const CONFIRM_POLL_MS = 1_500;
 const BUCKET_RECONCILE_TIMEOUT_MS = 30_000;
 const BUCKET_RECONCILE_POLL_MS = 750;
