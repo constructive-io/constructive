@@ -140,7 +140,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
   const mode: DeployMode = casSupported ? 'cas' : 'route';
 
   if (casSupported) {
-    const casDeadline = Date.now() + 30_000;
+    const casDeadline = Date.now() + 90_000;
     for (;;) {
       try {
         deploy = await deploySite({
@@ -161,7 +161,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
         if (!isBucketNotReconciledError(err) || options.signal?.aborted || Date.now() >= casDeadline) {
           throw err;
         }
-        await new Promise((resolve) => setTimeout(resolve, 750));
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
       }
     }
   } else {
