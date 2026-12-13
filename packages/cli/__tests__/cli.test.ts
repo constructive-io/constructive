@@ -21,7 +21,9 @@ const IN_SCOPE = [
   'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
-  'app login', 'app signup', 'app logout', 'app members', 'app members add', 'app members approve', 'app members defaults', 'records add', 'records update', 'records delete', 'records list',
+  'app login', 'app signup', 'app logout', 'app members', 'app members add', 'app members approve', 'app members defaults',
+  'app spec-schema', 'app blueprints', 'app init', 'app plan', 'app apply', 'app generate', 'app verify', 'app doctor', 'app deploy',
+  'records add', 'records update', 'records delete', 'records list',
   'schema show', 'table add', 'table nodes', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
   'access types', 'access explain', 'access set', 'access add',
@@ -1252,6 +1254,11 @@ describe('every change command', () => {
     'app members add': [['app', 'members', 'add', 'tester@example.com', '--save-password', '../tester.pw']],
     'app members approve': [['app', 'members', 'approve', uuid]],
     'app members defaults': [['app', 'members', 'defaults', '--approved']],
+    'app init': [['app', 'init', '--no-install']],
+    'app apply': [['app', 'apply', '--spec', '{"version":1,"name":"Demo","backend":{"kind":"custom","entities":[{"name":"items","fields":[{"name":"title","type":"text","required":true}]}]}}', '--skip-init', '--skip-generate']],
+    'app generate': [['app', 'generate']],
+    'app doctor': [['app', 'doctor']],
+    'app deploy': [['app', 'deploy', '--skip-build']],
     'records add': [['records', 'add', 'notes', '--records', '[{"title":"a"}]']],
     'records update': [['records', 'update', 'notes', '--records', '[{"id":"00000000-0000-4000-8000-000000000003","title":"b"}]']],
     'records delete': [['records', 'delete', 'notes', '--all']],
@@ -1316,8 +1323,8 @@ describe('every change command', () => {
       const helper = { name: 'helper', context: 'fake.test', principalId: 'p1', ownerId: 'u1', schemaChanges: false, createdAt: '2026-01-01T00:00:00Z', issuedFor, apiKey: 'agent-key', keyId: 'agent-kid', keyExpiresAt: '2099-01-01T00:00:00Z' };
       fs.writeFileSync(path.join(agents, 'helper.json'), JSON.stringify(helper), { mode: 0o600 });
       const outcomes: Record<string, unknown> = {};
-      // A local change: it reads the project entry and writes a file, so a revoked key does not stop it.
-      const local = ['context export-file'];
+      // Local changes: they do not send the stored key, so a revoked key does not stop them.
+      const local = ['context export-file', 'app init'];
       for (const [name, [argv, input]] of Object.entries(RUNS)) {
         if (local.includes(name)) continue;
         for (const flags of [[], ['--dry-run']]) {

@@ -10,6 +10,7 @@ import { appCommands } from './commands/app';
 import { appMemberCommands } from './commands/app-members';
 import { contextCommands } from './commands/context';
 import { dbCommands } from './commands/db';
+import { fastAppCommands } from './commands/fast-app';
 import { mcpCommand } from './commands/mcp';
 import { passthroughCommands } from './commands/passthrough';
 import { setupCommands } from './commands/setup';
@@ -150,6 +151,7 @@ function commandsWith(tools: CommandDefinition[]): CommandDefinition[] {
     ...dbCommands,
     ...appCommands,
     ...appMemberCommands,
+    ...fastAppCommands,
     ...tools,
     ...apiCommands,
     mcpCommand,

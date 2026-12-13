@@ -271,6 +271,28 @@ importers:
         version: 4.4.3
     publishDirectory: dist
 
+  agentic/fast-app:
+    dependencies:
+      '@agentic-kit/db-tools':
+        specifier: workspace:^
+        version: link:../db-tools/dist
+      '@agentic-kit/harness':
+        specifier: workspace:^
+        version: link:../harness/dist
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
+      '@constructive-io/site-deploy':
+        specifier: workspace:^
+        version: link:../../packages/site-deploy/dist
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    publishDirectory: dist
+
   agentic/harness:
     dependencies:
       '@agentic-kit/permissions':
@@ -2710,6 +2732,9 @@ importers:
       '@agentic-kit/db-tools':
         specifier: workspace:^
         version: link:../../agentic/db-tools/dist
+      '@agentic-kit/fast-app':
+        specifier: workspace:^
+        version: link:../../agentic/fast-app/dist
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../../agentic/harness/dist
