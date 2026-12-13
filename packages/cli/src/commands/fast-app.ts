@@ -432,11 +432,29 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       databaseName = bound.name;
     }
 
+    const {
+      name: bpName,
+      display_name: _bpDisplayName,
+      description: bpDescription,
+      ...rawDefinition
+    } = planned.blueprintDefinition as Record<string, unknown>;
+    const cleanDefinition: Record<string, unknown> = {
+      tables: rawDefinition.tables,
+      ...(Array.isArray(rawDefinition.relations) && rawDefinition.relations.length > 0
+        ? { relations: rawDefinition.relations }
+        : {}),
+      ...(Array.isArray(rawDefinition.storage) && rawDefinition.storage.length > 0
+        ? { storage: rawDefinition.storage }
+        : {}),
+      ...(Array.isArray(rawDefinition.entity_types) && rawDefinition.entity_types.length > 0
+        ? { entity_types: rawDefinition.entity_types }
+        : {})
+    };
     const bpRes = await provisionBlueprintTool.execute(
       {
-        name: String(planned.blueprintDefinition.name || 'app'),
-        description: String(planned.blueprintDefinition.description || planned.specName),
-        definition: planned.blueprintDefinition as never
+        name: String(bpName || 'app'),
+        description: String(bpDescription || planned.specName),
+        definition: cleanDefinition as never
       },
       { cwd: ctx.cwd, signal: ctx.signal }
     );
