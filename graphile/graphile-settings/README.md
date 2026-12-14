@@ -183,55 +183,24 @@ const { schema } = await makeSchema(preset);
 const sdl = printSchema(schema);
 ```
 
-## Opt-in Scoped Introspection
+## Multipass Introspection
 
-`ConstructivePreset` and `makePgService` retain PostGraphile's upstream
-introspection behavior. Applications that explicitly opt into schema-scoped
-introspection add the independently owned replacement preset and configure the
-service by name in the Graphile gather options:
-
-```typescript
-import { ScopedIntrospectionPreset } from 'graphile-scoped-introspection';
-import { ConstructivePreset, makePgService } from 'graphile-settings';
-
-const preset = {
-  extends: [ConstructivePreset, ScopedIntrospectionPreset],
-  gather: {
-    pgScopedIntrospection: {
-      main: true,
-    },
-  },
-  pgServices: [
-    makePgService({
-      connectionString: 'postgres://user:pass@localhost/mydb',
-      schemas: ['app_public'],
-    }),
-  ],
-};
-```
-
-Use an options object when a service needs a specific catalog policy or
-extension capability:
+`ConstructivePreset` turns on PostGraphile's multipass introspection
+(`gather.pgMultipassIntrospection: true`): introspection fetches only the
+catalog entries reachable from the service's schemas instead of the whole
+database. Upstream leaves it off by default; Constructive turns it on so the
+GraphQL server and the build-from-database path (`graphile-schema`, codegen)
+produce the same schema. Outside the GraphQL server, which rejects `false`,
+set it to `false` in your own preset to compare with whole-database
+introspection:
 
 ```typescript
 const preset = {
-  extends: [ConstructivePreset, ScopedIntrospectionPreset],
-  gather: {
-    pgScopedIntrospection: {
-      main: {
-        catalogTypes: 'dependency-closure',
-        capabilityExtensions: ['pg_trgm'],
-      },
-    },
-  },
+  extends: [ConstructivePreset],
+  gather: { pgMultipassIntrospection: false },
+  pgServices: [makePgService({ connectionString, schemas: ['app_public'] })],
 };
 ```
-
-The map is keyed by the final PostgreSQL service name. `true` enables scoped
-defaults, `false` keeps stock introspection, and an omitted service keeps stock
-introspection. The Constructive GraphQL server always installs the scoped
-preset for its `main` service and accepts the same options under
-`graphile.preset.gather`; it rejects `main: false`.
 
 ## Smart Tags Reference
 

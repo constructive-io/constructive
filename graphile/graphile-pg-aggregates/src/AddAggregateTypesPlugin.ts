@@ -57,7 +57,7 @@ declare global {
 const version = '1.0.0';
 
 const isSuitableSource = (
-  build: GraphileBuild.Build,
+  build: GraphileBuild.ScopedBuild<never>,
   resource: PgResource<any, any, any, any>
 ): boolean => {
   if (resource.parameters || !resource.codec.attributes) {

@@ -142,7 +142,7 @@ describe('graphile handler build limits', () => {
     mockCacheGet.mockReset().mockReturnValue(undefined);
     mockCacheGraphileInstance.mockReset().mockResolvedValue(undefined);
     mockCreateGraphileInstance.mockReset();
-    mockMakeIntrospectionWiring.mockReset().mockReturnValue({ presets: [], pgService: {} });
+    mockMakeIntrospectionWiring.mockReset().mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
     mockGetApiConfig.mockReset();
     logSpies = (['info', 'warn', 'error'] as const).map((level) =>
       jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined)

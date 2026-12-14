@@ -81,14 +81,12 @@ may be visible to other local processes.
 The PostgreSQL fixture command only creates a previously absent schema whose
 name starts with `cperf_`; it never drops or replaces schemas.
 
-## Scoped introspection comparison
+## Multipass introspection comparison
 
-`makeScopedIntrospectionSuite({ schemas })` compares stock introspection with
-`gather.pgScopedIntrospection.main: true` using `scoped-introspection-worker.js`.
-Both cases use the same upstream service factory and its default session settings.
-The scoped case uses the copied CNC plugin and its default `catalogTypes: 'all'`;
-there is no legacy mode, dependency-schema allowlist, or performance-only tuning.
-The stock case does not load the scoped plugin.
+`makeMultipassIntrospectionSuite({ schemas })` compares stock (single-pass)
+introspection with `gather.pgMultipassIntrospection: true` using
+`multipass-introspection-worker.js`. Both cases use the same upstream service
+factory and its default session settings; only the gather option differs.
 
 Pass an optional `runtimeCheck: { query, expectedData }` to the suite to verify
 actual table, relation, or function results after each build. A result mismatch
@@ -104,9 +102,9 @@ versions and catalog sizes; runtime validation and process startup are outside
 `buildMs`. `processPeakRss` is the worker peak measured after runtime validation,
 before service release.
 
-The [default scoped comparison](benchmarks/scoped-introspection.md) records the
-historical method, summarized results, limitations, and a reproduction command
-for the typed runner. Generated reports and per-sample results stay local.
+[benchmarks/multipass-introspection.md](benchmarks/multipass-introspection.md)
+describes the method and a reproduction command for the typed runner. Generated
+reports and per-sample results stay local.
 
 ## Cache capacity experiments
 

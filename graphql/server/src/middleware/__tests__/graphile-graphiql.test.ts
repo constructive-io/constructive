@@ -80,9 +80,9 @@ describe('graphile preset grafserv.graphiql wiring', () => {
       handler: jest.fn()
     });
     mockMakeIntrospectionWiring.mockReset().mockReturnValue({
-      presets: [],
       pgService: {},
-      pgScopedIntrospection: { main: true }
+      pgMultipassIntrospection: true,
+      plugins: []
     });
     mockCreateGrafastCacheLimitsPreset.mockReset().mockReturnValue({});
   });

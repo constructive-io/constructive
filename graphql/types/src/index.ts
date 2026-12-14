@@ -8,11 +8,7 @@ export {
   graphileDefaults,
   graphileFeatureDefaults,
   GraphileFeatureOptions,
-  GraphileOptions,
-  PgScopedIntrospectionConfig,
-  PgScopedIntrospectionServiceConfig,
-  SchemaScopedIntrospectionOptions,
-  ScopedCatalogTypes,
+  GraphileOptions
 } from './graphile';
 
 // Export Constructive combined types
