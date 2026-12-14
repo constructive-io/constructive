@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.11.16](https://github.com/constructive-io/constructive/compare/@agentic-kit/dsh@0.11.15...@agentic-kit/dsh@0.11.16) (2026-12-14)
+
+**Note:** Version bump only for package @agentic-kit/dsh
+
 ## [0.11.15](https://github.com/constructive-io/constructive/compare/@agentic-kit/dsh@0.11.14...@agentic-kit/dsh@0.11.15) (2026-12-11)
 
 **Note:** Version bump only for package @agentic-kit/dsh

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.1](https://github.com/constructive-io/constructive/compare/node-type-registry@2.1.0...node-type-registry@2.1.1) (2026-12-14)
+
+**Note:** Version bump only for package node-type-registry
+
 # [2.1.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.0.2...node-type-registry@2.1.0) (2026-12-09)
 
 ### Features
