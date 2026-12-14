@@ -514,7 +514,7 @@ describe('entity types', () => {
     ]);
 
     expect(result.content).toContain('export interface UserRelations {');
-    expect(result.content).toContain('posts?: ConnectionResult<Post>;');
+    expect(result.content).toContain('posts?: ConnectionResult<PostWithRelations>;');
   });
 
   it('generates WithRelations type alias', () => {

@@ -121,7 +121,6 @@ const client = createClient({ endpoint: 'http://localhost/graphql' });
   void _userId;
 
   // Level 2: Database scalar fields — fully typed
-  // (ownedDatabases is ConnectionResult<Database>, so scalar fields resolve)
   type DbConn = UserNode['ownedDatabases'];
   type DbNode = DbConn['nodes'][0];
   const _dbId: AssertNotAny<DbNode['id']> = '' as string;
@@ -129,12 +128,11 @@ const client = createClient({ endpoint: 'http://localhost/graphql' });
   void _dbId;
   void _dbName;
 
-  // Level 3+: Known limitation — relation fields on nested entities resolve to `never`
-  // because ConnectionResult uses base entity types (e.g., ConnectionResult<Database>)
-  // rather than WithRelations variants (ConnectionResult<DatabaseWithRelations>).
-  // The SELECT shape is still validated by StrictSelect/DeepExact (see @ts-expect-error
-  // tests below), but InferSelectResult can't infer typed results beyond level 2 relations.
-  // Runtime data is still returned correctly — this is purely a type inference limitation.
+  // Level 3: relations of a nested entity infer too
+  // (ownedDatabases is ConnectionResult<DatabaseWithRelations>)
+  type SchemaNode = DbNode['schemas']['nodes'][0];
+  const _schemaId: AssertNotAny<SchemaNode['id']> = '' as string;
+  void _schemaId;
 
   // @ts-expect-error — excess property at level 2 (inside ownedDatabases.select)
   client.user.findMany({

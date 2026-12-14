@@ -69,3 +69,77 @@ describe('generated ORM for a table without a create mutation', () => {
     expect(typeCheck(files)).toEqual([]);
   });
 });
+
+describe('generated ORM select across two relation levels', () => {
+  const query = (one: string, all: string, type: string) => ({
+    all,
+    one,
+    create: `create${type}`,
+    update: `update${type}`,
+    delete: `delete${type}`
+  });
+  const fields = [
+    { name: 'id', type: uuid },
+    { name: 'title', type: string }
+  ];
+  const none = { belongsTo: [] as any[], hasOne: [] as any[], hasMany: [] as any[], manyToMany: [] as any[] };
+  const hasMany = (fieldName: string, referencedByTable: string) => ({
+    fieldName,
+    isUnique: false,
+    referencedByTable,
+    type: null as string | null,
+    keys: [] as any[]
+  });
+  const belongsTo = (fieldName: string, referencesTable: string) => ({
+    fieldName,
+    isUnique: false,
+    referencesTable,
+    type: null as string | null,
+    keys: [] as any[]
+  });
+  const tables: Table[] = [
+    {
+      name: 'Book',
+      fields,
+      relations: { ...none, hasMany: [hasMany('chapters', 'Chapter')] },
+      query: query('book', 'books', 'Book')
+    },
+    {
+      name: 'Chapter',
+      fields,
+      relations: {
+        ...none,
+        belongsTo: [belongsTo('book', 'Book')],
+        hasMany: [hasMany('notes', 'Note')]
+      },
+      query: query('chapter', 'chapters', 'Chapter')
+    },
+    {
+      name: 'Note',
+      fields,
+      relations: { ...none, belongsTo: [belongsTo('chapter', 'Chapter')] },
+      query: query('note', 'notes', 'Note')
+    }
+  ];
+  const { files } = generateOrm({ tables, config: {} as any });
+
+  it('infers the second level instead of never', () => {
+    const usage = {
+      path: 'usage.ts',
+      content: `
+import type { InferSelectResult } from './select-types';
+import type { BookSelect, BookWithRelations } from './input-types';
+const select = {
+  id: true,
+  chapters: { select: { id: true, book: { select: { title: true } }, notes: { select: { title: true } } } }
+} satisfies BookSelect;
+declare const book: InferSelectResult<BookWithRelations, typeof select>;
+export const noteTitle: string = book.chapters.nodes[0].notes.nodes[0].title;
+export const bookTitle: string = book.chapters.nodes[0].book.title;
+// @ts-expect-error a field the select left out is not on the result
+export const missing = book.chapters.nodes[0].notes.nodes[0].id;
+`
+    };
+    expect(typeCheck([...files, usage])).toEqual([]);
+  });
+});
