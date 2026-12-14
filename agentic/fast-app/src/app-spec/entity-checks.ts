@@ -17,6 +17,47 @@ import {
 /** The platform's own tables; an entity can't take their names. */
 export const RESERVED_TABLES = new Set(['users']);
 
+/**
+ * The tables the storage and site-hosting modules put in the app's own API. A
+ * table of the app with one of these names is refused by the backend
+ * (API_TABLE_NAME_COLLISION), but only in the schema phase, after the database
+ * is made. Module tables served by the other APIs (auth, admin, usage) share
+ * no API with the app's tables, so their names stay free.
+ */
+export const MODULE_TABLES = new Set([
+  'app_buckets',
+  'app_files',
+  'buckets',
+  'files',
+  'domain_events',
+  'domain_verifications',
+  'domains',
+  'hostname_bindings',
+  'managed_domains',
+  'redirects',
+  'route_bindings',
+  'routes',
+  'site_app_links',
+  'site_deep_links',
+  'site_error_pages',
+  'site_metadata',
+  'site_modules',
+  'site_releases',
+  'site_themes',
+  'site_web_configs',
+  'sites',
+]);
+
+/** Why a table of the app can't be named `name`, when a module's table has the name. */
+export function moduleTableProblem(name: string, what: 'entity' | 'link'): string | null {
+  if (!MODULE_TABLES.has(name)) return null;
+  const rename =
+    what === 'entity'
+      ? `rename the entity for what it holds, such as "team_${name}"`
+      : `give the link another name, such as "team_${name}"`;
+  return `"${name}" is a table the platform already serves in the app's API; ${rename}`;
+}
+
 // The backend keeps a table's field names unique after it drops a key suffix
 // from uuid columns (metaschema's databases_field_uniq_names_idx), so "owner"
 // can't sit beside owner_id, nor "room" beside the key room_id. The build
@@ -150,6 +191,8 @@ export function checkEntities(
         message: `"${entity.name}" is the platform's own table; name the entity for what it holds, such as "members"`,
       });
     }
+    const moduleTable = moduleTableProblem(entity.name, 'entity');
+    if (moduleTable) errors.push({ path: `${at}.name`, message: moduleTable });
     const fields = new Map<string, number>();
     entity.fields.forEach((field, j) => {
       if (fields.has(field.name)) {
@@ -249,6 +292,8 @@ export function checkLinks(
         message: `the link table "${name}" clashes with another table; give the link its own name`,
       });
     }
+    const moduleTable = moduleTableProblem(name, 'link');
+    if (moduleTable) errors.push({ path: `${at}.name`, message: moduleTable });
     tables.set(name, i);
   });
 }
