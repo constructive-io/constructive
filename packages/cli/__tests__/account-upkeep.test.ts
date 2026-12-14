@@ -388,8 +388,17 @@ describe('password reset', () => {
 });
 
 describe('account delete', () => {
+  it('hard-blocks non-TTY self-approval with person-required (exit 4) when CI break-glass is not set', async () => {
+    await signIn();
+    const blocked = await run(['account', 'delete', '--yes']);
+    expect(blocked.code).toBe(4);
+    expect(blocked.json.error).toMatchObject({ code: 'person-required', userActionRequired: true, details: { destructive: true } });
+    expect(account.deleted).toBe(false);
+  });
+
   it('plans the deletion, emails a token on the first run, deletes on the run that gives it, and signs this computer out', async () => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
 
     const plan = await run(['account', 'delete', '--dry-run']);
     expect(plan.json.data.plan.message).toContain(`- account  ${EMAIL}`);
@@ -397,8 +406,8 @@ describe('account delete', () => {
     expect(ops()).toEqual(['databases']);
 
     const first = await run(['account', 'delete', '--yes']);
-    expect(first.code).toBe(3);
-    expect(first.json.error.code).toBe('step-up-required');
+    expect(first.code).toBe(4);
+    expect(first.json.error).toMatchObject({ code: 'step-up-required', userActionRequired: true });
     expect(argvOf(first.json)[0]).toEqual(expect.arrayContaining(['account', 'delete', '--code-stdin']));
     expect(account.deleted).toBe(false);
 
@@ -421,6 +430,7 @@ describe('account delete', () => {
 
   it('deletes the account of the plan, and leaves a sign-in stored after the plan as it is', async () => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     account.deletionToken = 'feedc0de';
     onRequest = (op) => {
       if (op !== 'currentUser') return;
@@ -436,6 +446,7 @@ describe('account delete', () => {
 
   it('says a deletion whose answer was lost may have been made, never that nothing was deleted', async () => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     account.deletionToken = 'feedc0de';
     lose = 'confirmDeleteAccount';
     const { code, json } = await run(['account', 'delete', '--yes', '--code-stdin'], 'feedc0de\n');

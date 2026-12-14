@@ -587,7 +587,29 @@ export function accessFindings(input: TableAccessInput): AccessFinding[] {
   };
   const findings: AccessFinding[] = Object.entries(rules).flatMap(([id, fires]) => {
     const operations = OPERATIONS.filter((operation) => fires(partsOf(PRIVILEGE[operation]), operation));
-    return operations.length ? [{ id, ...FINDINGS[id], operations }] : [];
+    if (!operations.length) return [];
+    const base = FINDINGS[id];
+    const opNames = operations.map((op) => PRIVILEGE[op]);
+    const opList = opNames.length < 2 ? opNames[0] : `${opNames.slice(0, -1).join(', ')} and ${opNames[opNames.length - 1]}`;
+    const pronoun = opNames.length === 1 ? 'it' : 'them';
+    if (id === 'granted-without-policy') {
+      return [{
+        id,
+        ...base,
+        summary: `The table grants ${opList}, but no rule lets anyone do ${pronoun}, so the database refuses ${pronoun}.`,
+        operations
+      }];
+    }
+    if (id === 'granted-role-without-policy') {
+      return [{
+        id,
+        ...base,
+        summary:
+          `The table grants ${opList} to a role that no rule names, so the database refuses ${pronoun} for that role unless the role is a member of a role a rule names; the signed-in ("authenticated") and the signed-out ("anonymous") are not members of each other.`,
+        operations
+      }];
+    }
+    return [{ id, ...base, operations }];
   });
   const fields = readableFields(input.fields);
   const stranded = strandedColumns({ ...input, fields });

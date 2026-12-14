@@ -189,6 +189,7 @@ const FAILURE_EXIT_CODES: Partial<Record<ToolFailureCode, number>> = {
   'step-up-required': ExitCode.signInRequired,
   'app-signed-out': ExitCode.signInRequired,
   'no-backend': ExitCode.signInRequired,
+  'person-required': ExitCode.signInRequired,
   'invalid-input': ExitCode.usage
 };
 

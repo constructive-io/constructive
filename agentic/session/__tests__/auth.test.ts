@@ -347,8 +347,9 @@ describe('signUp and resendConfirmation', () => {
 
   const EMAIL_ID = '0f0e0d0c-0000-4000-8000-000000000001';
 
-  it('reads the address id and the token of a confirmation link, and nothing from a value that is not one', () => {
+  it('reads the address id and the token of a confirmation link, including HTML-escaped &amp;, and nothing from a value that is not one', () => {
     expect(parseConfirmationLink(` https://app.example.com/verify-email?email_id=${EMAIL_ID}&verification_token=t%2B1&type=sign_up `)).toEqual({ emailId: EMAIL_ID, token: 't+1' });
+    expect(parseConfirmationLink(`https://app.example.com/verify-email?email_id=${EMAIL_ID}&amp;verification_token=tok-html&amp;type=sign_up`)).toEqual({ emailId: EMAIL_ID, token: 'tok-html' });
     expect(parseConfirmationLink(`https://app.example.com/verify-email?email_id=${EMAIL_ID}`)).toBeNull();
     expect(parseConfirmationLink('https://app.example.com/verify-email?email_id=me&verification_token=t')).toBeNull();
     expect(parseConfirmationLink('t+1')).toBeNull();

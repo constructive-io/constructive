@@ -52,6 +52,7 @@ import {
   requestDatabaseProvision,
 } from './request-database';
 import { type ProvisionOverlay, resolveProvisionModules } from './resolve';
+import { SITE_HOSTING_MODULES } from './presets';
 
 
 export type ProvisionInput = {
@@ -70,6 +71,12 @@ export type ProvisionInput = {
    * active, without requesting one (recovery after `name-taken`).
    */
   adopt?: string;
+  /**
+   * Include tenant static site-hosting modules (`storage_module`, `domain_module`,
+   * `route_module`, `site_surface_module` scoped to `database` / `api_name: 'api'`)
+   * so `constructive app deploy` can publish static builds directly to this database.
+   */
+  withSite?: boolean;
 };
 
 export type ProvisionFailureCode =
@@ -353,7 +360,7 @@ export async function provisionDatabase(
  * reprovisioning off.
  */
 export async function provisionFromTool(
-  input: Pick<ProvisionInput, 'databaseName' | 'mode' | 'replaces'>,
+  input: Pick<ProvisionInput, 'databaseName' | 'mode' | 'replaces' | 'withSite'>,
   ctx: { cwd: string; signal?: AbortSignal },
   exec: RunCommand = run,
 ): Promise<{ details: Details; failure?: ToolFailure }> {
@@ -684,6 +691,7 @@ async function requestAndBind(
     const layers: ProvisionOverlay[] = [];
     const hostOverlay = await r.host.provisionOverlay?.();
     if (hostOverlay) layers.push(hostOverlay);
+    if (input.withSite) layers.push({ add: SITE_HOSTING_MODULES });
     const projectOverlay = await loadProvisionManifest(r.cwd);
     if (projectOverlay) layers.push(projectOverlay);
     modules = resolveProvisionModules(layers);

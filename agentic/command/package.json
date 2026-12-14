@@ -39,5 +39,8 @@
     "cli",
     "tools",
     "inquirerer"
-  ]
+  ],
+  "devDependencies": {
+    "fast-check": "^4.11.0"
+  }
 }

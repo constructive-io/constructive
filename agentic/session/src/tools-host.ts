@@ -80,6 +80,8 @@ export function sessionToolsHost({
       return context ?? currentContextName(openStore(stashBaseDir(stash))) ?? undefined;
     },
     async previewToken({ databaseId }) {
+      // An agent has no app sign-in of its own, so never lend the person's app owner token to --as <agent>.
+      if (agent !== undefined) return null;
       const stash = env ?? getConstructiveEnv();
       const session = resolveSession({ context, env: stash });
       const name = 'context' in session ? session.context : null;

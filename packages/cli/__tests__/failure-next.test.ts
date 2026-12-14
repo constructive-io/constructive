@@ -111,7 +111,7 @@ describe('the next steps of a failure', () => {
 
   it('signs in to the app after app-signed-out, with an account of the app', () => {
     const [step] = FAILURE_NEXT['app-signed-out'](fakeContext(), failureOf('app-signed-out'), 'table add');
-    expect(step.argv).toEqual(['constructive', 'app', 'login', '--email', '<email>', '--password-stdin']);
+    expect(step.argv).toEqual(['constructive', 'app', 'login', '--email', '<email>']);
   });
 
   it('points a refusal of a rule the call wrote to the shape of a rule, which names its privileges', async () => {

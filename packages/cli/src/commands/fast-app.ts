@@ -1,0 +1,1037 @@
+import {
+  type ChangeCommand,
+  CliError,
+  type CommandDefinition,
+  ExitCode,
+  type Planned,
+  type ReadCommand
+} from '@agentic-kit/command';
+import {
+  provisionBlueprintTool,
+  provisionDatabaseTool
+} from '@agentic-kit/db-tools';
+import {
+  appDirOf,
+  type AppEndpointsConfig,
+  assertToolchain,
+  createOriginsBackend,
+  deployStaticApp,
+  generateApp,
+  initAppProject,
+  listCuratedBlueprints,
+  loadAppSpecSchemaWithSource,
+  originOf,
+  planAppSpec,
+  readAppSpecFile,
+  readBuildRecord,
+  runAppDoctor,
+  runSubcommand,
+  ToolchainError,
+  verifyApp,
+  writeBuildRecord
+} from '@agentic-kit/fast-app';
+import {
+  type AnyHarnessTool,
+  defineHarnessTool,
+  failureText,
+  type HarnessToolResult,
+  type ToolFailure
+} from '@agentic-kit/harness';
+import { appEndpoint, loadAppSession } from '@agentic-kit/session';
+import * as fs from 'fs';
+import * as path from 'path';
+import { z } from 'zod';
+
+import type { CliCode } from '../errors';
+import {
+  activeAccount,
+  activeBackend,
+  appSignInStep,
+  bindTools,
+  boundDatabaseId,
+  changeExamples,
+  CLI_NAME,
+  controlPlane,
+  openSession,
+  signedOutError,
+  type StoredCredentialUse
+} from '../session';
+import { sdk, sendTyped } from '../typed';
+import { boundApp } from './app';
+import { readBoundDatabase } from './bound-database';
+
+function okTool(text: string, details?: unknown): HarnessToolResult {
+  return { content: [{ type: 'text', text }], details };
+}
+
+function failTool(failure: ToolFailure): HarnessToolResult {
+  return { content: [{ type: 'text', text: failureText(failure) }], details: undefined, failure };
+}
+
+function loadSpecInput(specFlag: string | undefined, cwd: string): unknown {
+  if (!specFlag) {
+    const existing = readAppSpecFile(cwd);
+    if (!existing) {
+      throw new CliError<CliCode>({
+        code: 'missing-input',
+        message: 'No AppSpec provided and packages/app/.constructive/app-spec.json does not exist.',
+        hint: `Pass --spec @app-spec.json or inline JSON, or run "${CLI_NAME} app spec-schema" to inspect the schema.`,
+        exitCode: ExitCode.usage,
+        details: { flag: '--spec' }
+      });
+    }
+    return existing;
+  }
+  const raw = specFlag.startsWith('@')
+    ? fs.readFileSync(path.resolve(cwd, specFlag.slice(1)), 'utf8')
+    : specFlag;
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: `Could not parse AppSpec JSON: ${err instanceof Error ? err.message : String(err)}`,
+      exitCode: ExitCode.usage,
+      details: { flag: '--spec' }
+    });
+  }
+}
+
+function mapToolchainError(err: unknown): never {
+  if (err instanceof ToolchainError) {
+    throw new CliError<CliCode>({
+      code: 'unsupported',
+      message: err.message,
+      hint: err.fix,
+      exitCode: ExitCode.failure,
+      details: { toolchain: err.code }
+    });
+  }
+  throw err;
+}
+
+function appEndpointsOf(
+  backend: NonNullable<ReturnType<typeof activeBackend>>,
+  databaseName: string,
+  databaseId?: string
+): AppEndpointsConfig {
+  const safeEndpoint = (plane: 'api' | 'auth' | 'admin' | 'storage'): string | undefined => {
+    try {
+      return appEndpoint(backend, databaseName, plane);
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    databaseName,
+    ...(databaseId ? { databaseId } : {}),
+    appEndpoint: appEndpoint(backend, databaseName, 'api'),
+    authEndpoint: appEndpoint(backend, databaseName, 'auth'),
+    adminEndpoint: safeEndpoint('admin'),
+    storageEndpoint: safeEndpoint('storage')
+  };
+}
+
+const EmptyInput = z.object({});
+
+const appSpecSchemaCommand: ReadCommand<typeof EmptyInput, { source: string; file?: string; schema: Record<string, unknown> }> = {
+  name: 'app spec-schema',
+  summary: 'Show the AppSpec JSON Schema for fast-app building',
+  description:
+    'Returns the AppSpec JSON Schema contract used by app plan and app apply. Reads the project copy when present and falls back to the bundled schema shipped with the CLI.',
+  effect: 'read',
+  input: EmptyInput,
+  examples: [{ command: `${CLI_NAME} app spec-schema`, description: 'Print the AppSpec JSON Schema' }],
+  async run(_input, ctx) {
+    const loaded = await loadAppSpecSchemaWithSource(ctx.cwd, { env: ctx.env });
+    return {
+      data: { source: loaded.source, ...(loaded.file ? { file: loaded.file } : {}), schema: loaded.schema },
+      text: `AppSpec schema (${loaded.source}${loaded.file ? `: ${loaded.file}` : ''})\n${JSON.stringify(loaded.schema, null, 2)}`,
+      next: [
+        ctx.next(['app', 'blueprints'], 'List available curated blueprints'),
+        ctx.next(['app', 'plan', '--spec', { placeholder: '@app-spec.json' }], 'Validate an AppSpec before applying')
+      ]
+    };
+  }
+};
+
+const appBlueprintsCommand: ReadCommand<typeof EmptyInput, { blueprints: ReturnType<typeof listCuratedBlueprints> }> = {
+  name: 'app blueprints',
+  summary: 'List curated fast-app blueprints',
+  description:
+    'Lists the curated blueprints shipped with Constructive fast-app (agent, agentic_crm, data_room, fundraise) and the tables each provides.',
+  effect: 'read',
+  input: EmptyInput,
+  examples: [{ command: `${CLI_NAME} app blueprints`, description: 'List curated blueprints' }],
+  async run(_input, ctx) {
+    const blueprints = listCuratedBlueprints();
+    const lines = blueprints.map(
+      (bp) => `${bp.slug}\t${bp.displayName}\t${bp.tables.length} tables (${bp.tables.slice(0, 6).join(', ')}${bp.tables.length > 6 ? ', ...' : ''})`
+    );
+    return {
+      data: { blueprints },
+      text: lines.join('\n'),
+      next: [
+        ctx.next(['app', 'spec-schema'], 'Inspect the AppSpec JSON Schema'),
+        ctx.next(['app', 'plan', '--spec', { placeholder: '@app-spec.json' }], 'Validate an AppSpec')
+      ]
+    };
+  }
+};
+
+const AppInitInput = z.object({
+  archive: z.string().optional().describe('Path to a pre-composed Next.js app template .tgz archive (or set CONSTRUCTIVE_TEMPLATE_ARCHIVE)'),
+  sha256: z.string().optional().describe('Expected SHA-256 hex digest of the template archive'),
+  template_dir: z.string().optional().describe('Path to a sandbox-templates checkout containing scripts/compose.ts'),
+  no_install: z.boolean().optional().describe('Skip running pnpm install inside packages/app'),
+  force: z.boolean().optional().describe('Re-unpack into packages/app even if package.json already exists')
+});
+
+type AppInitPlan = Planned & StoredCredentialUse & { projectDir: string; appDir: string };
+
+const appInitCommand: ChangeCommand<
+  typeof AppInitInput,
+  { projectDir: string; appDir: string; mode: string; source: string; installed: boolean },
+  AppInitPlan
+> = {
+  name: 'app init',
+  summary: 'Scaffold a fast-app Next.js project in packages/app',
+  description:
+    'Verifies Node.js >= 22.19.0 and pnpm on PATH, then scaffolds the Constructive Next.js app template into packages/app/ and .constructive/ from a pre-composed template archive or template checkout.',
+  effect: 'write',
+  input: AppInitInput,
+  examples: changeExamples('app init --archive template.tgz', { plan: 'Check toolchain and see what will be created' }),
+  async plan(input, ctx) {
+    try {
+      assertToolchain({ env: ctx.env, requirePnpm: !input.no_install || Boolean(input.template_dir || ctx.env.CONSTRUCTIVE_TEMPLATE_DIR) });
+    } catch (err) {
+      mapToolchainError(err);
+    }
+    const appDir = appDirOf(ctx.cwd);
+    const exists = fs.existsSync(path.join(appDir, 'package.json'));
+    const lines = [
+      exists && !input.force
+        ? '= packages/app  already initialized'
+        : '+ packages/app  scaffold Next.js fast-app template',
+      ...(input.no_install ? [] : ['+ dependencies  run pnpm install in packages/app'])
+    ];
+    return {
+      sendsStoredCredential: false,
+      plan: {
+        title: `${exists && !input.force ? 'Keep existing' : 'Scaffold'} fast-app project in packages/app/`,
+        message: lines.join('\n'),
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      projectDir: ctx.cwd,
+      appDir
+    };
+  },
+  async apply(input, _planned, ctx) {
+    try {
+      const result = initAppProject(ctx.cwd, {
+        archivePath: input.archive,
+        expectedSha256: input.sha256,
+        templateDir: input.template_dir,
+        install: !input.no_install,
+        force: Boolean(input.force),
+        env: ctx.env
+      });
+      writeBuildRecord(ctx.cwd, { steps: { init: 'done' } });
+      return {
+        data: {
+          projectDir: result.projectDir,
+          appDir: result.appDir,
+          mode: result.mode,
+          source: result.source,
+          installed: result.installed
+        },
+        text: `Initialized fast-app in ${result.appDir} (${result.mode}${result.installed ? ', dependencies installed' : ''}).`,
+        next: [
+          ctx.next(['app', 'plan', '--spec', { placeholder: '@app-spec.json' }], 'Validate your AppSpec'),
+          ctx.next(['app', 'apply', '--spec', { placeholder: '@app-spec.json' }], 'Provision database, apply schema, and generate screens')
+        ]
+      };
+    } catch (err) {
+      mapToolchainError(err);
+    }
+  }
+};
+
+const AppPlanInput = z.object({
+  spec: z.string().optional().describe('AppSpec JSON or @path/to/app-spec.json (defaults to packages/app/.constructive/app-spec.json)')
+});
+
+const appPlanCommand: ReadCommand<typeof AppPlanInput, { schemaSource: string; summary: Record<string, unknown>; warnings: string[]; blueprintDefinition: Record<string, unknown> }> = {
+  name: 'app plan',
+  summary: 'Validate an AppSpec and preview its schema plan',
+  description:
+    'Validates an AppSpec against the AppSpec JSON Schema and reference rules, then translates it into the Constructive blueprint tables and relations without modifying any database or files.',
+  effect: 'read',
+  input: AppPlanInput,
+  examples: [{ command: `${CLI_NAME} app plan --spec @app-spec.json`, description: 'Validate an AppSpec file' }],
+  async run(input, ctx) {
+    const raw = loadSpecInput(input.spec, ctx.cwd);
+    const plan = await planAppSpec(ctx.cwd, raw, { schema: { env: ctx.env } });
+    if ('errors' in plan) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `AppSpec validation failed:\n${plan.formattedErrors}`,
+        hint: `Inspect the contract with "${CLI_NAME} app spec-schema" and fix the reported paths.`,
+        exitCode: ExitCode.usage,
+        details: { errors: plan.errors, schemaSource: plan.schemaSource }
+      });
+    }
+    return {
+      data: {
+        schemaSource: plan.schemaSource,
+        summary: plan.summary,
+        warnings: plan.warnings,
+        blueprintDefinition: plan.blueprintDefinition
+      },
+      text:
+        `AppSpec "${plan.summary.name}" is valid (${plan.summary.backendKind}, schema: ${plan.schemaSource}).\n` +
+        `Tables (${plan.summary.tables.length}): ${plan.summary.tables.join(', ')}\n` +
+        `Relations: ${plan.summary.relationsCount} | Seed rows: ${plan.summary.seedRows}`,
+      next: [
+        ctx.next(['app', 'apply', ...(input.spec ? ['--spec', input.spec] : [])], 'Apply this AppSpec end-to-end (provisions DB with static site hosting, schema, and UI)')
+      ]
+    };
+  }
+};
+
+const AppApplyInput = z.object({
+  spec: z.string().optional().describe('AppSpec JSON or @path/to/app-spec.json (defaults to packages/app/.constructive/app-spec.json)'),
+  database_name: z.string().optional().describe('Database name to create if this directory is not bound to one yet'),
+  archive: z.string().optional().describe('Pre-composed template .tgz archive path when scaffolding packages/app'),
+  template_dir: z.string().optional().describe('Template repo checkout path when scaffolding packages/app'),
+  skip_init: z.boolean().optional().describe('Skip scaffolding packages/app (apply database schema only)'),
+  skip_generate: z.boolean().optional().describe('Skip running pnpm codegen and pnpm gen:resources'),
+  no_install: z.boolean().optional().describe('Skip pnpm install if scaffolding packages/app')
+});
+
+type AppApplyPlan = Planned & {
+  specName: string;
+  willInit: boolean;
+  willProvision: boolean;
+  databaseName?: string;
+  tables: string[];
+  relationsCount: number;
+  blueprintDefinition: Record<string, unknown>;
+  spec: Record<string, unknown>;
+};
+
+const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknown>, AppApplyPlan> = {
+  name: 'app apply',
+  summary: 'Build a full Constructive fast-app end-to-end from an AppSpec',
+  description:
+    'Validates an AppSpec, scaffolds packages/app/ if needed, provisions a database with static site hosting enabled (or reuses the bound database), applies the schema blueprint, writes packages/app/.env.local, and runs codegen + resource UI generation.',
+  effect: 'write',
+  input: AppApplyInput,
+  examples: changeExamples('app apply --spec @app-spec.json', { plan: 'Preview database, schema, and UI generation steps' }),
+  async plan(input, ctx) {
+    const raw = loadSpecInput(input.spec, ctx.cwd);
+    const plan = await planAppSpec(ctx.cwd, raw, { schema: { env: ctx.env } });
+    if ('errors' in plan) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `AppSpec validation failed:\n${plan.formattedErrors}`,
+        hint: `Inspect the contract with "${CLI_NAME} app spec-schema" and fix the reported paths.`,
+        exitCode: ExitCode.usage,
+        details: { errors: plan.errors }
+      });
+    }
+
+    const appExists = fs.existsSync(path.join(appDirOf(ctx.cwd), 'package.json'));
+    const willInit = !appExists && !input.skip_init;
+    if (!input.skip_generate || willInit) {
+      try {
+        assertToolchain({ env: ctx.env });
+      } catch (err) {
+        mapToolchainError(err);
+      }
+    }
+
+    const session = await openSession(ctx);
+    controlPlane(session);
+    const bound = await boundDatabaseId(ctx.cwd, session);
+    const hasDb = bound.status === 'valid';
+    const dbName = input.database_name || plan.blueprintDefinition.name;
+
+    const lines: string[] = [];
+    if (willInit) lines.push('+ packages/app  scaffold Next.js fast-app template');
+    if (!hasDb) {
+      lines.push(`+ database  provision "${dbName}" with static site hosting enabled`);
+    } else {
+      lines.push(`= database  reuse bound database (${bound.value})`);
+    }
+    lines.push(`+ schema  apply ${plan.summary.tables.length} tables and ${plan.summary.relationsCount} relations`);
+    if (!input.skip_generate) {
+      lines.push('~ codegen & UI  write .env.local, fetch _meta, run codegen + gen:resources');
+    }
+
+    return {
+      plan: {
+        title: `Build fast-app "${plan.summary.name}"`,
+        message: lines.join('\n'),
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      specName: plan.summary.name,
+      willInit,
+      willProvision: !hasDb,
+      databaseName: dbName,
+      tables: plan.summary.tables,
+      relationsCount: plan.summary.relationsCount,
+      blueprintDefinition: plan.blueprintDefinition,
+      spec: plan.spec as unknown as Record<string, unknown>
+    };
+  },
+  async apply(input, planned, ctx) {
+    const session = await openSession(ctx);
+    controlPlane(session);
+    bindTools(session);
+    const backend = activeBackend(session);
+    if (!backend) throw signedOutError(session);
+
+    let initResult: ReturnType<typeof initAppProject> | undefined;
+    if (planned.willInit) {
+      try {
+        initResult = initAppProject(ctx.cwd, {
+          archivePath: input.archive,
+          templateDir: input.template_dir,
+          install: !input.no_install,
+          env: ctx.env
+        });
+        writeBuildRecord(ctx.cwd, { steps: { init: 'done' } });
+      } catch (err) {
+        mapToolchainError(err);
+      }
+    }
+
+    let databaseId: string | undefined;
+    let databaseName: string | undefined;
+    if (planned.willProvision) {
+      const provRes = await provisionDatabaseTool.execute(
+        { database_name: planned.databaseName, with_site: true },
+        { cwd: ctx.cwd, signal: ctx.signal }
+      );
+      if (provRes.failure) {
+        throw new CliError<CliCode>({
+          code: provRes.failure.code,
+          message: provRes.failure.message,
+          hint: provRes.failure.hint,
+          exitCode: ExitCode.failure
+        });
+      }
+      const provDetails = provRes.details as { databaseId?: string; databaseName?: string } | undefined;
+      databaseId = provDetails?.databaseId;
+      databaseName = provDetails?.databaseName ?? planned.databaseName;
+      writeBuildRecord(ctx.cwd, { databaseId, databaseName, steps: { provision: 'done' } });
+    } else {
+      const bound = await readBoundDatabase(ctx);
+      databaseId = bound.id;
+      databaseName = bound.name;
+    }
+
+    const {
+      name: bpName,
+      display_name: _bpDisplayName,
+      description: bpDescription,
+      ...rawDefinition
+    } = planned.blueprintDefinition as Record<string, unknown>;
+    const cleanDefinition: Record<string, unknown> = {
+      tables: rawDefinition.tables,
+      ...(Array.isArray(rawDefinition.relations) && rawDefinition.relations.length > 0
+        ? { relations: rawDefinition.relations }
+        : {}),
+      ...(Array.isArray(rawDefinition.storage) && rawDefinition.storage.length > 0
+        ? { storage: rawDefinition.storage }
+        : {}),
+      ...(Array.isArray(rawDefinition.entity_types) && rawDefinition.entity_types.length > 0
+        ? { entity_types: rawDefinition.entity_types }
+        : {})
+    };
+    const bpRes = await provisionBlueprintTool.execute(
+      {
+        name: String(bpName || 'app'),
+        description: String(bpDescription || planned.specName),
+        definition: cleanDefinition as never
+      },
+      { cwd: ctx.cwd, signal: ctx.signal }
+    );
+    if (bpRes.failure) {
+      throw new CliError<CliCode>({
+        code: bpRes.failure.code,
+        message: bpRes.failure.message,
+        hint: bpRes.failure.hint,
+        exitCode: ExitCode.failure
+      });
+    }
+    writeBuildRecord(ctx.cwd, {
+      databaseId,
+      databaseName,
+      specName: planned.specName,
+      steps: { schema: 'done' }
+    });
+
+    let generated: Awaited<ReturnType<typeof generateApp>> | undefined;
+    if (!input.skip_generate && databaseName && fs.existsSync(path.join(appDirOf(ctx.cwd), 'package.json'))) {
+      const endpoints = appEndpointsOf(backend, databaseName, databaseId);
+      const appSignIn = session.context && databaseId ? loadAppSession(session.store, session.context, databaseId) : null;
+      generated = await generateApp(ctx.cwd, {
+        endpoints,
+        spec: planned.spec as never,
+        bearer: appSignIn?.accessToken,
+        env: ctx.env,
+        signal: ctx.signal
+      });
+    }
+
+    return {
+      data: {
+        specName: planned.specName,
+        database: { id: databaseId, name: databaseName, siteHosting: planned.willProvision ? true : undefined },
+        tables: planned.tables,
+        ...(initResult ? { init: { mode: initResult.mode, appDir: initResult.appDir } } : {}),
+        ...(generated ? { generated: { tablesDiscovered: generated.tablesDiscovered, codegenRan: generated.codegenRan, resourcesRan: generated.resourcesRan } } : {})
+      },
+      text:
+        `Built fast-app "${planned.specName}" on database ${databaseName} (${planned.tables.length} tables).` +
+        (generated ? ` Codegen and resource screens generated in ${generated.appDir}.` : ''),
+      next: [
+        ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally'),
+        ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
+      ]
+    };
+  }
+};
+
+const AppGenerateInput = z.object({
+  skip_meta: z.boolean().optional().describe('Use existing packages/app/.constructive/meta.json instead of fetching live _meta'),
+  skip_codegen: z.boolean().optional().describe('Skip running pnpm run codegen'),
+  skip_resources: z.boolean().optional().describe('Skip running pnpm run gen:resources')
+});
+
+type AppGeneratePlan = Planned & { databaseName: string };
+
+const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, unknown>, AppGeneratePlan> = {
+  name: 'app generate',
+  summary: 'Generate typed GraphQL SDK and Next.js resource screens from live schema',
+  description:
+    'Writes packages/app/.env.local from the bound database endpoints, fetches live _meta into packages/app/.constructive/meta.json, and runs pnpm codegen + pnpm gen:resources.',
+  effect: 'write',
+  input: AppGenerateInput,
+  examples: changeExamples('app generate', { plan: 'Preview codegen and UI generation' }),
+  async plan(_input, ctx) {
+    try {
+      assertToolchain({ env: ctx.env });
+    } catch (err) {
+      mapToolchainError(err);
+    }
+    const db = await readBoundDatabase(ctx);
+    return {
+      plan: {
+        title: `Generate GraphQL SDK and Next.js screens for ${db.name}`,
+        message: [
+          `~ packages/app/.env.local  endpoints for ${db.name}`,
+          '~ SDK & screens  pnpm codegen + pnpm gen:resources'
+        ].join('\n'),
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      databaseName: db.name
+    };
+  },
+  async apply(input, _planned, ctx) {
+    const session = await openSession(ctx);
+    const backend = activeBackend(session);
+    if (!backend) throw signedOutError(session);
+    const db = await readBoundDatabase(ctx);
+    const endpoints = appEndpointsOf(backend, db.name, db.id);
+    const appSignIn = session.context ? loadAppSession(session.store, session.context, db.id) : null;
+    const res = await generateApp(ctx.cwd, {
+      endpoints,
+      bearer: appSignIn?.accessToken,
+      skipMetaFetch: Boolean(input.skip_meta),
+      skipCodegen: Boolean(input.skip_codegen),
+      skipResources: Boolean(input.skip_resources),
+      env: ctx.env,
+      signal: ctx.signal
+    });
+    return {
+      data: res as unknown as Record<string, unknown>,
+      text: `Generated app code for ${db.name} in ${res.appDir} (${res.tablesDiscovered ?? 0} _meta tables).`,
+      next: [
+        ctx.next(['app', 'verify'], 'Typecheck and verify routes locally'),
+        ctx.next(['app', 'deploy'], 'Build static bundle and deploy live')
+      ]
+    };
+  }
+};
+
+const AppVerifyInput = z.object({
+  route: z.array(z.string()).optional().describe('Specific route paths to verify (defaults to all static routes under packages/app/src/app)'),
+  skip_typecheck: z.boolean().optional().describe('Skip running tsc --noEmit'),
+  skip_routes: z.boolean().optional().describe('Skip starting the ephemeral Next.js dev server and route checks'),
+  skip_cdp: z.boolean().optional().describe('Skip headless Chromium CDP render checks'),
+  build: z.boolean().optional().describe('Also run pnpm build and verify static out/index.html')
+});
+
+const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknown>> = {
+  name: 'app verify',
+  summary: 'Typecheck, render-check, and optionally static-build the fast-app',
+  description:
+    'Runs tsc --noEmit, starts an ephemeral Next.js dev server on a free port, checks HTTP 200 and error boundaries on every static route, runs pure-Node CDP rendering checks when Chromium is installed, and tears down all child processes cleanly.',
+  effect: 'read',
+  input: AppVerifyInput,
+  examples: [
+    { command: `${CLI_NAME} app verify`, description: 'Typecheck and verify all routes' },
+    { command: `${CLI_NAME} app verify --build`, description: 'Also verify static production build output' }
+  ],
+  async run(input, ctx) {
+    let renderAccount: { userId: string; token: string; expiresAt: number } | null = null;
+    try {
+      const session = await openSession(ctx);
+      const bound = await boundDatabaseId(ctx.cwd, session);
+      const dbId = bound.status === 'valid' ? bound.value : undefined;
+      const appSignIn = session.context && dbId ? loadAppSession(session.store, session.context, dbId) : null;
+      if (appSignIn) {
+        renderAccount = {
+          userId: appSignIn.userId,
+          token: appSignIn.accessToken,
+          expiresAt: appSignIn.accessTokenExpiresAt
+            ? Date.parse(appSignIn.accessTokenExpiresAt)
+            : Date.now() + 3_600_000
+        };
+      }
+    } catch {
+      // Unauthenticated local verify still checks typecheck, HTTP 200, and unauth routes.
+    }
+
+    let result: Awaited<ReturnType<typeof verifyApp>>;
+    try {
+      result = await verifyApp(ctx.cwd, {
+        routes: input.route,
+        renderAccount,
+        typecheck: !input.skip_typecheck,
+        routesCheck: !input.skip_routes,
+        cdpCheck: !input.skip_cdp,
+        staticBuild: Boolean(input.build),
+        env: ctx.env,
+        signal: ctx.signal
+      });
+    } catch (err) {
+      mapToolchainError(err);
+    }
+
+    if (!result.ok) {
+      throw new CliError<CliCode>({
+        code: 'backend-error',
+        message: `Fast-app verification failed (${result.failures.length} issue(s)):\n- ${result.failures.join('\n- ')}`,
+        exitCode: ExitCode.failure,
+        details: result as unknown as Record<string, unknown>
+      });
+    }
+
+    const routeSummary = result.routes.map((r) => `${r.route} (${r.status})`).join(', ');
+    const cdpNote = result.render?.skipped
+      ? `CDP skipped: ${result.render.skipped}`
+      : result.render
+        ? `CDP checked ${result.render.pages} page(s), 0 failures`
+        : 'CDP disabled';
+    return {
+      data: result as unknown as Record<string, unknown>,
+      text:
+        `Verification passed in ${result.appDir}.\n` +
+        `Typecheck: ${result.typecheck.ran ? 'ok' : 'skipped'} | Routes: ${routeSummary || 'skipped'} | ${cdpNote}` +
+        (result.staticBuild.ran ? ` | Static build: ok (${result.staticBuild.outDir})` : ''),
+      next: [
+        ctx.next(
+          result.staticBuild.ran ? ['app', 'deploy', '--skip-build'] : ['app', 'deploy'],
+          'Publish the verified static app live'
+        ),
+        ctx.next(['app', 'doctor'], 'Verify CORS and storage allowed origins')
+      ]
+    };
+  }
+};
+
+const AppDoctorInput = z.object({
+  preview: z.string().optional().describe('Local dev/preview origin to check and allow (e.g. https://preview.example.com)'),
+  site: z.string().optional().describe('Deployed site origin to check and allow (defaults to last deployed siteUrl)'),
+  dashboard: z.string().optional().describe('Platform dashboard origin to keep listed on storage buckets'),
+  check_only: z.boolean().optional().describe('Probe CORS without writing changes to the backend')
+});
+
+type AppDoctorPlan = Planned & { databaseName: string; checkOnly: boolean };
+
+const appDoctorCommand: ChangeCommand<typeof AppDoctorInput, Record<string, unknown>, AppDoctorPlan> = {
+  name: 'app doctor',
+  summary: 'Check and repair app CORS and storage allowed origins',
+  description:
+    'Probes browser CORS preflight against the bound database api, auth, and admin endpoints, additively updates cors_settings and storage_module allowed_origins, and refreshes the GraphQL server cache.',
+  effect: 'write',
+  input: AppDoctorInput,
+  examples: changeExamples('app doctor --site https://app.example.com', { plan: 'Check CORS origins to inspect or repair' }),
+  async plan(input, ctx) {
+    const db = await readBoundDatabase(ctx);
+    const checkOnly = Boolean(input.check_only);
+    return {
+      plan: {
+        title: `${checkOnly ? 'Check' : 'Check and repair'} CORS origins for ${db.name}`,
+        message: [
+          `${checkOnly ? '=' : '~'} cors_settings  ensure app origins for ${db.name}`,
+          `${checkOnly ? '=' : '~'} storage_module  ensure bucket allowed_origins`
+        ].join('\n'),
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      databaseName: db.name,
+      checkOnly
+    };
+  },
+  async apply(input, _planned, ctx) {
+    const session = await openSession(ctx);
+    const cp = controlPlane(session);
+    const backend = activeBackend(session);
+    if (!backend) throw signedOutError(session);
+    const db = await readBoundDatabase(ctx);
+    const endpoints = appEndpointsOf(backend, db.name, db.id);
+    const build = readBuildRecord(ctx.cwd);
+    const appSignIn = session.context ? loadAppSession(session.store, session.context, db.id) : null;
+
+    const originsBackend = createOriginsBackend({
+      apiEndpoint: backend.apiEndpoint,
+      modulesEndpoint: backend.modulesEndpoint,
+      platformBearer: cp.bearer,
+      databaseId: db.id,
+      dataEndpoint: endpoints.appEndpoint,
+      getOwnerToken: async () => appSignIn?.accessToken ?? null
+    });
+
+    const result = await runAppDoctor({
+      backend: originsBackend,
+      endpoints: {
+        api: endpoints.appEndpoint,
+        auth: endpoints.authEndpoint,
+        ...(endpoints.adminEndpoint ? { admin: endpoints.adminEndpoint } : {})
+      },
+      origins: {
+        preview: originOf(input.preview ?? null),
+        site: originOf(input.site ?? build?.siteUrl ?? null),
+        dashboard: originOf(input.dashboard ?? null)
+      },
+      fix: !input.check_only
+    });
+
+    return {
+      data: result as unknown as Record<string, unknown>,
+      text: result.text,
+      next: [ctx.next(['app', 'verify'], 'Verify app routes and rendering')]
+    };
+  }
+};
+
+const AppDeployInput = z.object({
+  out_dir: z.string().optional().describe('Static output directory to publish (defaults to packages/app/out)'),
+  skip_build: z.boolean().optional().describe('Skip running pnpm build before uploading'),
+  preview: z.string().optional().describe('Also point preview/<name> at this release'),
+  no_publish: z.boolean().optional().describe('Upload and commit the release without moving the live activeCommitId'),
+  skip_live_check: z.boolean().optional().describe('Skip HTTP 200 verification of the deployed site URL'),
+  preview_origin: z.string().optional().describe('Optional local dev origin to keep listed in CORS alongside the deployed site')
+});
+
+type AppDeployPlan = Planned & { databaseName: string; outDir: string; willBuild: boolean };
+
+const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unknown>, AppDeployPlan> = {
+  name: 'app deploy',
+  summary: 'Build and publish the static fast-app to Constructive site hosting',
+  description:
+    'Builds the static Next.js export (packages/app/out), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL.',
+  effect: 'write',
+  input: AppDeployInput,
+  examples: changeExamples('app deploy', { plan: 'Preview static build and site publish plan' }),
+  async plan(input, ctx) {
+    const db = await readBoundDatabase(ctx);
+    const outDir = path.resolve(ctx.cwd, input.out_dir ?? path.join('packages', 'app', 'out'));
+    if (!input.skip_build) {
+      try {
+        assertToolchain({ env: ctx.env });
+      } catch (err) {
+        mapToolchainError(err);
+      }
+    }
+    const lines = [
+      ...(input.skip_build ? [] : ['~ static build  pnpm run build -> packages/app/out']),
+      `~ site release  ensureAuthSite + publish immutable CAS release on ${db.name}`,
+      '~ CORS origins  add deployed site origin to cors_settings and storage_module'
+    ];
+    return {
+      plan: {
+        title: `Deploy static site for database ${db.name}`,
+        message: lines.join('\n'),
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      databaseName: db.name,
+      outDir,
+      willBuild: !input.skip_build
+    };
+  },
+  async apply(input, planned, ctx) {
+    const session = await openSession(ctx);
+    const cp = controlPlane(session);
+    const app = await boundApp(session, ctx);
+    if (!app.signIn) {
+      throw new CliError<CliCode>({
+        code: 'app-signed-out',
+        message: `Deploying the site for "${app.database.name}" requires an app owner sign-in on auth-${app.database.name}.`,
+        hint: `Sign in to the app as its owner in a terminal first, then re-run "${CLI_NAME} app deploy".`,
+        exitCode: ExitCode.signInRequired,
+        userActionRequired: true,
+        next: [appSignInStep(ctx, activeAccount(session)?.email, `Sign in to app ${app.database.name} as its owner`)]
+      });
+    }
+
+    // Check site-hosting capability before spending time on pnpm build.
+    const siteCheck = await sendTyped(
+      { endpoint: app.backend.modulesEndpoint, bearer: cp.bearer },
+      sdk.modules.siteSurfaceModule.findMany({
+        where: { databaseId: { equalTo: app.database.id } },
+        select: { id: true }
+      })
+    );
+    const hasSiteModule =
+      !siteCheck.errors?.length && (siteCheck.data?.siteSurfaceModules?.nodes?.length ?? 0) > 0;
+    if (!siteCheck.errors?.length && !hasSiteModule) {
+      throw new CliError<CliCode>({
+        code: 'unsupported',
+        message: `Database "${app.database.name}" does not have static site hosting enabled.`,
+        hint: `Provision a site-enabled database with "${CLI_NAME} db create --with-site" (or "${CLI_NAME} app apply").`,
+        exitCode: ExitCode.failure,
+        next: [ctx.next(['db', 'create', '--with-site'], 'Provision a database with static site hosting enabled')]
+      });
+    }
+
+    if (planned.willBuild) {
+      const appDir = appDirOf(ctx.cwd);
+      const build = await runSubcommand('pnpm', ['run', 'build'], {
+        cwd: appDir,
+        env: ctx.env,
+        timeoutMs: 180_000,
+        signal: ctx.signal
+      });
+      if (build.code !== 0) {
+        throw new CliError<CliCode>({
+          code: 'backend-error',
+          message: `Static build failed (exit ${build.code}):\n${(build.stderr || build.stdout).trim().slice(-2_000)}`,
+          exitCode: ExitCode.failure
+        });
+      }
+    }
+
+    const endpoints = appEndpointsOf(app.backend, app.database.name, app.database.id);
+    const existingBuild = readBuildRecord(ctx.cwd);
+    const originsBackend = createOriginsBackend({
+      apiEndpoint: app.backend.apiEndpoint,
+      modulesEndpoint: app.backend.modulesEndpoint,
+      platformBearer: cp.bearer,
+      databaseId: app.database.id,
+      dataEndpoint: endpoints.appEndpoint,
+      getOwnerToken: async () => app.signIn?.accessToken ?? null
+    });
+
+    const deployed = await deployStaticApp({
+      outDir: planned.outDir,
+      databaseId: app.database.id,
+      databaseName: app.database.name,
+      dataEndpoint: endpoints.appEndpoint,
+      ownerBearer: app.signIn.accessToken,
+      projectName: existingBuild?.specName ?? app.database.name,
+      boundSite:
+        existingBuild?.siteName && existingBuild?.siteUrl
+          ? { siteName: existingBuild.siteName, siteUrl: existingBuild.siteUrl }
+          : null,
+      originsBackend,
+      origins: { preview: originOf(input.preview_origin ?? null) },
+      publish: !input.no_publish,
+      preview: input.preview,
+      verifyLive: !input.skip_live_check,
+      signal: ctx.signal
+    });
+
+    writeBuildRecord(ctx.cwd, {
+      databaseId: app.database.id,
+      databaseName: app.database.name,
+      siteId: deployed.site.siteId,
+      siteName: deployed.site.siteName,
+      siteUrl: deployed.site.siteUrl,
+      lastCommitId: deployed.deploy.commitId,
+      steps: { deploy: 'done' }
+    });
+
+    const liveNote = deployed.liveCheck
+      ? deployed.liveCheck.ok
+        ? `Live check OK (HTTP ${deployed.liveCheck.status})`
+        : `Live check failed (${deployed.liveCheck.error ?? deployed.liveCheck.status})`
+      : 'Live check skipped';
+
+    return {
+      data: {
+        site: deployed.site,
+        mode: deployed.mode,
+        commitId: deployed.deploy.commitId,
+        fileCount: deployed.deploy.manifest.file_count,
+        totalBytes: deployed.deploy.manifest.total_bytes,
+        uploaded: deployed.deploy.uploaded,
+        skipped: deployed.deploy.skipped,
+        ...(deployed.origins ? { origins: deployed.origins } : {}),
+        ...(deployed.liveCheck ? { liveCheck: deployed.liveCheck } : {})
+      },
+      text:
+        `Deployed "${deployed.site.siteName}" to ${deployed.site.siteUrl} (${deployed.mode}, ${deployed.deploy.commitId}, ` +
+        `${deployed.deploy.manifest.file_count} files, ${deployed.deploy.uploaded} uploaded / ${deployed.deploy.skipped} deduplicated). ${liveNote}.`,
+      next: [ctx.next(['app', 'doctor', '--site', deployed.site.siteUrl], 'Verify CORS and storage origins for the deployed site')]
+    };
+  }
+};
+
+export const fastAppCommands: CommandDefinition[] = [
+  appSpecSchemaCommand,
+  appBlueprintsCommand,
+  appInitCommand,
+  appPlanCommand,
+  appApplyCommand,
+  appGenerateCommand,
+  appVerifyCommand,
+  appDoctorCommand,
+  appDeployCommand
+];
+
+const getAppSpecSchemaTool = defineHarnessTool({
+  name: 'get_app_spec_schema',
+  label: 'Get AppSpec Schema',
+  description: 'Returns the AppSpec JSON Schema contract used by plan_app.',
+  effect: 'read',
+  parameters: z.object({}),
+  async execute(_params, context) {
+    const loaded = await loadAppSpecSchemaWithSource(context.cwd);
+    return okTool(
+      `AppSpec schema (${loaded.source})\n${JSON.stringify(loaded.schema, null, 2)}`,
+      { source: loaded.source, schema: loaded.schema }
+    );
+  }
+});
+
+const listCuratedBlueprintsTool = defineHarnessTool({
+  name: 'list_curated_blueprints',
+  label: 'List Curated Blueprints',
+  description: 'Lists curated Constructive fast-app blueprints (agent, agentic_crm, data_room, fundraise) and their tables.',
+  effect: 'read',
+  parameters: z.object({}),
+  async execute() {
+    const blueprints = listCuratedBlueprints();
+    return okTool(
+      blueprints.map((b) => `- ${b.slug} (${b.displayName}): ${b.tables.join(', ')}`).join('\n'),
+      { blueprints }
+    );
+  }
+});
+
+const planAppTool = defineHarnessTool({
+  name: 'plan_app',
+  label: 'Plan AppSpec',
+  description: 'Validates an AppSpec and translates it into Constructive blueprint tables and relations without mutating the database.',
+  effect: 'read',
+  parameters: z.object({
+    spec: z.record(z.string(), z.unknown()).describe('AppSpec JSON object conforming to get_app_spec_schema')
+  }),
+  async execute(params, context) {
+    const plan = await planAppSpec(context.cwd, params.spec);
+    if ('errors' in plan) {
+      return failTool({
+        code: 'invalid-input',
+        message: `AppSpec validation failed:\n${plan.formattedErrors}`,
+        hint: 'Call get_app_spec_schema and fix the reported paths.',
+        retryable: false
+      });
+    }
+    return okTool(
+      `AppSpec "${plan.summary.name}" is valid (${plan.summary.tables.length} tables, ${plan.summary.relationsCount} relations).`,
+      { summary: plan.summary, warnings: plan.warnings, blueprintDefinition: plan.blueprintDefinition }
+    );
+  }
+});
+
+const initAppTool = defineHarnessTool({
+  name: 'init_app',
+  label: 'Initialize Fast-App',
+  description: 'Scaffolds a Constructive Next.js fast-app into packages/app/ after checking Node >= 22.19.0 and pnpm.',
+  effect: 'write',
+  parameters: z.object({
+    archive: z.string().optional().describe('Path to a pre-composed template .tgz archive'),
+    template_dir: z.string().optional().describe('Path to a sandbox-templates checkout'),
+    no_install: z.boolean().optional().describe('Skip pnpm install'),
+    force: z.boolean().optional().describe('Re-unpack even if packages/app/package.json exists')
+  }),
+  async execute(params, context) {
+    try {
+      const res = initAppProject(context.cwd, {
+        archivePath: params.archive,
+        templateDir: params.template_dir,
+        install: !params.no_install,
+        force: Boolean(params.force)
+      });
+      writeBuildRecord(context.cwd, { steps: { init: 'done' } });
+      return okTool(`Initialized fast-app in ${res.appDir} (${res.mode}).`, res);
+    } catch (err) {
+      return failTool({
+        code: err instanceof ToolchainError ? 'unsupported' : 'backend-error',
+        message: err instanceof Error ? err.message : String(err),
+        hint: err instanceof ToolchainError ? err.fix : undefined,
+        retryable: false
+      });
+    }
+  }
+});
+
+const verifyAppTool = defineHarnessTool({
+  name: 'verify_app',
+  label: 'Verify Fast-App',
+  description: 'Typechecks packages/app, checks rendered routes on an ephemeral Next.js server (plus optional CDP render check), and optionally runs static build.',
+  effect: 'read',
+  parameters: z.object({
+    routes: z.array(z.string()).optional().describe('Route paths to check'),
+    build: z.boolean().optional().describe('Also run pnpm build and check out/index.html'),
+    skip_cdp: z.boolean().optional().describe('Skip headless Chromium CDP render checks')
+  }),
+  async execute(params, context) {
+    try {
+      const res = await verifyApp(context.cwd, {
+        routes: params.routes,
+        staticBuild: Boolean(params.build),
+        cdpCheck: !params.skip_cdp,
+        signal: context.signal
+      });
+      if (!res.ok) {
+        return failTool({
+          code: 'backend-error',
+          message: `Verification failed:\n- ${res.failures.join('\n- ')}`,
+          retryable: false
+        });
+      }
+      return okTool(`Verification passed in ${res.appDir} (${res.routes.length} routes checked).`, res);
+    } catch (err) {
+      return failTool({
+        code: err instanceof ToolchainError ? 'unsupported' : 'backend-error',
+        message: err instanceof Error ? err.message : String(err),
+        hint: err instanceof ToolchainError ? err.fix : undefined,
+        retryable: false
+      });
+    }
+  }
+});
+
+export const fastAppMcpTools: AnyHarnessTool[] = [
+  getAppSpecSchemaTool,
+  listCuratedBlueprintsTool,
+  planAppTool,
+  initAppTool,
+  verifyAppTool
+];

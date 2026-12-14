@@ -7,9 +7,10 @@ const rows: Row[] = [
   [true, true, true, true, true, 'show-plan'],
   [true, false, false, false, false, 'show-plan'],
   [false, true, true, true, true, 'apply'],
-  [false, true, false, true, true, 'apply'],
+  [false, true, false, false, true, 'apply'],
+  [false, true, false, true, true, 'person-required'],
   [false, false, false, false, false, 'approval-required'],
-  [false, false, false, true, true, 'approval-required'],
+  [false, false, false, true, true, 'person-required'],
   [false, false, true, false, false, 'apply'],
   [false, false, true, true, false, 'ask'],
   [false, false, true, false, true, 'ask'],
@@ -19,6 +20,20 @@ const rows: Row[] = [
 describe('decideApproval', () => {
   it.each(rows)('dry-run %s, yes %s, interactive %s, destructive %s, for an agent %s: %s', (dryRun, yes, interactive, destructive, forAgent, expected) => {
     expect(decideApproval({ dryRun, yes, interactive, destructive, forAgent })).toBe(expected);
+  });
+
+  it('hard-blocks high-severity findings non-interactively even with --yes or --approve', () => {
+    expect(decideApproval({ dryRun: false, yes: true, interactive: false, destructive: false, forAgent: false, highFinding: true })).toBe('person-required');
+    expect(decideApproval({ dryRun: false, yes: false, approve: 'abc123', interactive: false, destructive: false, forAgent: false, highFinding: true })).toBe('person-required');
+  });
+
+  it('asks at an interactive terminal when a non-destructive write introduces a high-severity finding', () => {
+    expect(decideApproval({ dryRun: false, yes: false, interactive: true, destructive: false, forAgent: false, highFinding: true })).toBe('ask');
+  });
+
+  it('allows explicit CI break-glass when allowUnsafe is true', () => {
+    expect(decideApproval({ dryRun: false, yes: true, interactive: false, destructive: true, forAgent: false, allowUnsafe: true })).toBe('apply');
+    expect(decideApproval({ dryRun: false, yes: false, approve: 'abc123', interactive: false, destructive: false, forAgent: false, highFinding: true, allowUnsafe: true })).toBe('apply-if-same');
   });
 });
 

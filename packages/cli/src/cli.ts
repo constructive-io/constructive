@@ -10,6 +10,7 @@ import { appCommands } from './commands/app';
 import { appMemberCommands } from './commands/app-members';
 import { contextCommands } from './commands/context';
 import { dbCommands } from './commands/db';
+import { fastAppCommands } from './commands/fast-app';
 import { mcpCommand } from './commands/mcp';
 import { passthroughCommands } from './commands/passthrough';
 import { setupCommands } from './commands/setup';
@@ -150,6 +151,7 @@ function commandsWith(tools: CommandDefinition[]): CommandDefinition[] {
     ...dbCommands,
     ...appCommands,
     ...appMemberCommands,
+    ...fastAppCommands,
     ...tools,
     ...apiCommands,
     mcpCommand,
@@ -185,14 +187,14 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
     start: [
       `Run "${CLI_NAME} status" first: it says what is set up and what is missing, and its next steps name the commands for it.`,
       `Agents: run "${CLI_NAME} --llms" for the command index and the notes for agents.`,
-      'An agent shows the plan of a change to the person and applies it with --approve <id> once they agree; --yes applies any plan without showing it to anyone.'
+      'An agent shows the plan of a change to the person and applies ordinary writes with --approve <id> once they agree (--yes applies safe writes without showing a plan); destructive changes and plans with high-severity findings always require interactive terminal confirmation (exit 4, person-required).'
     ],
     notes: [
       `Sign in first with "${CLI_NAME} login", after "${CLI_NAME} signup" when you have no account yet; "${CLI_NAME} status" names whatever is still missing.`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
       `"${CLI_NAME} help blueprint-shape" gives the whole shape of a blueprint, a valid example first and then every key of a table, a field, a relation, an index, a constraint and a rule: write a blueprint from it. "${CLI_NAME} blueprint apply --schema" gives the same keys as a JSON Schema.`,
       `An organization is a user of type 2, and no command manages one: "${CLI_NAME} org" gives the operations that make one, find its id, invite a member and see the members, in that order, and the api commands run them.`,
-      'Every change has a plan: on exit 3 the plan, with what it acts on, where and as whom, is in error.details.plan. Show it to the person, and once they approve, run the --approve <id> step in meta.next: it applies that plan and no other.',
+      'Every change has a plan: on exit 3 the plan, with what it acts on, where and as whom, is in error.details.plan. Show it to the person, and once they approve, run the --approve <id> step in meta.next: it applies that plan and no other. Destructive changes and plans introducing high-severity security findings cannot be self-approved non-interactively (exit 4, person-required): hand the interactive command in meta.next to the person.',
       `These have no plan, so they change at once and refuse --dry-run: ${noPlan.join(', ')}. ` +
         "They change only the person's sign-in or stored contexts, ask a backend or an app for a new account, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",
       `Pass --json: every command then prints one JSON envelope on stdout, but ${passthrough.join(', ')}, which take their own flags and print their own output. ` +

@@ -441,13 +441,51 @@ const apiQuery: ReadCommand<typeof DOCUMENT_INPUT, unknown> = {
 /** The approved mutation: what is sent, where, and to whom the plan said. */
 type MutationPlanned = Planned & StoredCredentialUse & Awaited<ReturnType<typeof request>>;
 
+const DESTRUCTIVE_MUTATION = /^(?:delete|drop|destroy|purge|truncate|remove|revoke|confirmDelete|reset)/i;
+
+/** Words of a root field that destroy something wherever they stand in its name (platformDeleteSitePreview, secretsDel). */
+const DESTRUCTIVE_WORDS = new Set(['delete', 'del', 'drop', 'destroy', 'purge', 'truncate', 'remove', 'revoke', 'reset', 'uninstall', 'rollback', 'suspend']);
+
+/** Words of a root field that change who may reach what: rules, grants, row security, roles, members, keys and second factors. */
+const ACCESS_WORDS = new Set([
+  'policy', 'policies', 'grant', 'grants', 'privilege', 'privileges', 'rls', 'security', 'secure', 'role', 'roles',
+  'membership', 'memberships', 'principal', 'principals', 'blueprint', 'disable', 'mint'
+]);
+
+/** The words of a camelCase field name, lowercased: createApiKey is create, api, key. */
+const wordsOf = (name: string): string[] => (name.match(/[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])/g) ?? []).map((word) => word.toLowerCase());
+
+/**
+ * The data API of an app names its root fields after the app's own tables (an insurance app has createPolicy),
+ * so only the start of a name is read there; every other plane is the platform's, whose names are known.
+ */
+const readsWholeName = (plane: Plane): boolean => plane !== 'app';
+
+const isDestructiveOperation = (operation: Operation, plane: Plane): boolean =>
+  operation.fields.some(
+    (field) => DESTRUCTIVE_MUTATION.test(field.name) || (readsWholeName(plane) && wordsOf(field.name).some((word) => DESTRUCTIVE_WORDS.has(word)))
+  );
+
+/** The root fields that change access on a platform plane; the typed commands show their findings, a raw document shows none. */
+function accessFields(operation: Operation, plane: Plane): string[] {
+  if (!readsWholeName(plane)) return [];
+  const names = operation.fields
+    .filter((field) => {
+      const words = wordsOf(field.name);
+      return words.some((word) => ACCESS_WORDS.has(word)) || words.some((word, at) => word === 'api' && /^keys?$/.test(words[at + 1] ?? ''));
+    })
+    .map((field) => field.name);
+  return [...new Set(names)];
+}
+
 const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> = {
   name: 'api mutate',
   summary: 'Run a GraphQL mutation',
   description:
     'Sends a GraphQL document with a mutation or a subscription to a plane (api by default), with the credential api query sends there. ' +
-    'It is a change: without --yes it stops with the plan (the endpoint, the account, each root field with its arguments, and the variables) until a person approves it.',
-  effect: 'destructive',
+    'It is a change: without --yes it stops with the plan (the endpoint, the account, each root field with its arguments, and the variables) until a person approves it. ' +
+    'Deletion mutations (delete*, drop*, remove*, revoke*, purge*, destroy*, truncate*, reset*) are treated as destructive, and on every plane but app so is a mutation that changes access (rules, grants, row security, roles, members, keys, a blueprint): both require interactive terminal confirmation.',
+  effect: 'write',
   input: DOCUMENT_INPUT,
   positionals: ['query'],
   examples: changeExamples('api mutate @create.graphql --variables @vars.json', { plan: 'See the plan; nothing is sent' }),
@@ -456,8 +494,14 @@ const apiMutate: ChangeCommand<typeof DOCUMENT_INPUT, unknown, MutationPlanned> 
     const requested = await request(input, ctx, 'api mutate', (selected) => {
       if (!isChange(selected)) throw otherCommand(ctx, 'api mutate', 'api query', 'the operation that runs only reads');
     });
+    const destructive = isDestructiveOperation(requested.operation, requested.target.plane);
+    const access = accessFields(requested.operation, requested.target.plane);
+    const plan = planOf(requested.operation, requested.target, requested.read);
+    // A raw document is not checked the way access set or blueprint apply are, so a change of access is itself the finding.
+    if (access.length > 0) plan.message += `\nfinding (high): ${access.join(', ')} changes who can reach data or act, and a raw mutation is not checked for what it opens.`;
     return {
-      plan: planOf(requested.operation, requested.target, requested.read),
+      plan,
+      ...(destructive ? { destructive: true } : {}),
       ...(requested.target.credential.kind === 'session' ? {} : { sendsStoredCredential: false as const }),
       ...requested
     };

@@ -22,6 +22,7 @@ let endpoint: string;
 let ops: string[];
 let codesOn: boolean;
 let refusal: { code: string; context?: Record<string, unknown> };
+let totpOn: boolean;
 let mfaVerified: boolean;
 let deleted: boolean;
 let deleteStatus: number | undefined;
@@ -35,6 +36,7 @@ beforeEach(async () => {
   ops = [];
   codesOn = true;
   refusal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['email_code'] } };
+  totpOn = false;
   mfaVerified = false;
   deleted = false;
   deleteStatus = undefined;
@@ -43,7 +45,7 @@ beforeEach(async () => {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = /(ProbeDatabase|databases|verifyPassword|sendStepUpCode|verifyStepUpCode|deleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
+      const op = /(ProbeDatabase|databases|getMfaStatus|verifyPassword|sendStepUpCode|verifyStepUpCode|verifyTotp|deleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
       ops.push(op);
       const answer = (data: unknown) => res.end(JSON.stringify(data));
       res.setHeader('content-type', 'application/json');
@@ -51,6 +53,8 @@ beforeEach(async () => {
       case 'databases':
       case 'ProbeDatabase':
         return answer({ data: { databases: { nodes: deleted ? [] : [{ ...DATABASE, createdAt: '2026-12-01T00:00:00Z' }] } } });
+      case 'getMfaStatus':
+        return answer({ data: { getMfaStatus: { emailMfaEnabled: codesOn, totpEnabled: totpOn } } });
       case 'verifyPassword':
         return answer({ data: { verifyPassword: { result: variables.input.password === 'pw' } } });
       case 'sendStepUpCode':
@@ -58,6 +62,9 @@ beforeEach(async () => {
       case 'verifyStepUpCode':
         mfaVerified = variables.input.code === '123456';
         return answer({ data: { verifyStepUpCode: { result: mfaVerified } } });
+      case 'verifyTotp':
+        mfaVerified = variables.input.totpValue === '654321';
+        return answer({ data: { verifyTotp: { result: mfaVerified } } });
       case 'currentUser':
         return answer({ data: { currentUser: { id: OWNER } } });
       case 'deleteDatabase':
@@ -128,10 +135,20 @@ describe('db use', () => {
 });
 
 describe('db delete', () => {
+  it('hard-blocks non-TTY self-approval with person-required (exit 4) when CI break-glass is not set', async () => {
+    await signIn();
+    const blocked = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
+    expect(blocked.code).toBe(4);
+    expect(blocked.json.error).toMatchObject({ code: 'person-required', userActionRequired: true, details: { destructive: true } });
+    expect(blocked.json.meta.next[0].argv).not.toContain('--password-stdin');
+    expect(deleted).toBe(false);
+  });
+
   it.each<[string, { code: string; context?: Record<string, unknown> }]>([
     ['STEP_UP_REQUIRED, with email_code among its methods', { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['email_code'] } }]
   ])('checks the password, emails a code when the backend refuses with %s, and deletes on the run that gives it, leaving the store alone', async (_shape, stepUp) => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     refusal = stepUp;
 
     const plan = await run(['db', 'delete', '--dry-run']);
@@ -139,8 +156,8 @@ describe('db delete', () => {
     expect(plan.json.data.plan.message).toContain('! This cannot be undone.');
 
     const first = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
-    expect(first.code).toBe(3);
-    expect(first.json.error.code).toBe('step-up-required');
+    expect(first.code).toBe(4);
+    expect(first.json.error).toMatchObject({ code: 'step-up-required', userActionRequired: true });
     const [step] = first.json.meta.next;
     expect(step.argv).toContain('--code-stdin');
     expect(step.argv).not.toContain('--password-stdin');
@@ -154,11 +171,31 @@ describe('db delete', () => {
     // A platform operation only: the project entry keeps its cached link, and resolution names the phantom later.
     const projectId = readBinding(project)!.id as string;
     expect(openStore(stash).getProject(projectId)?.apis.find((api) => api.network === 'dev')?.app).toBe(DATABASE.id);
-    expect(ops.filter((op) => op !== 'databases' && op !== 'currentUser')).toEqual(['verifyPassword', 'deleteDatabase', 'sendStepUpCode', 'verifyStepUpCode', 'deleteDatabase']);
+    expect(ops.filter((op) => op !== 'databases' && op !== 'currentUser' && op !== 'getMfaStatus')).toEqual(['verifyPassword', 'deleteDatabase', 'sendStepUpCode', 'verifyStepUpCode', 'deleteDatabase']);
   });
 
-  it('deletes nothing for an account without email codes, and gives the person the step that turns them on', async () => {
+  it('supports TOTP authenticator-app step-up when email codes are disabled', async () => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
+    refusal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods: ['totp'] } };
+    codesOn = false;
+    totpOn = true;
+
+    const first = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
+    expect(first.code).toBe(4);
+    expect(first.json.error).toMatchObject({ code: 'step-up-required', userActionRequired: true });
+    expect(first.json.error.message).toContain('authenticator app');
+    expect(ops).not.toContain('sendStepUpCode');
+
+    const second = await run(['db', 'delete', '--yes', '--code-stdin'], '654321');
+    expect(second.code).toBe(0);
+    expect(deleted).toBe(true);
+    expect(ops).toContain('verifyTotp');
+  });
+
+  it('deletes nothing for an account without email codes or TOTP, and gives the person the step that turns them on', async () => {
+    await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     codesOn = false;
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
     expect(result.code).toBe(4);
@@ -177,6 +214,7 @@ describe('db delete', () => {
     [[], 'attribute mfa, met by no method for this session', '']
   ])('asks for no emailed code, deletes nothing, and ends with a next step, when the refusal offers %j', async (methods, demand, way) => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     refusal = { code: 'STEP_UP_REQUIRED', context: { attribute: 'mfa', methods } };
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
     expect(result.code).toBe(4);
@@ -185,12 +223,13 @@ describe('db delete', () => {
       message: `Deleting shop (d0000000) needs ${demand}, so nothing was deleted. This CLI can only take an emailed code for a step-up.${way}`,
       details: { serverCode: 'STEP_UP_REQUIRED' }
     });
-    expect(ops.filter((op) => op !== 'databases' && op !== 'currentUser')).toEqual(['verifyPassword', 'deleteDatabase']);
+    expect(ops.filter((op) => op !== 'databases' && op !== 'currentUser' && op !== 'getMfaStatus')).toEqual(['verifyPassword', 'deleteDatabase']);
     expect(deleted).toBe(false);
   });
 
   it('says a delete that ended with HTTP 503 may have been applied, and is not to be retried as is', async () => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     deleteStatus = 503;
 
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'pw');
@@ -205,6 +244,7 @@ describe('db delete', () => {
 
   it('sends no delete when the backend does not accept the password', async () => {
     await signIn();
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     const result = await run(['db', 'delete', '--yes', '--password-stdin'], 'wrong');
     expect(result.code).toBe(4);
     expect(result.json.error.code).toBe('invalid-credentials');

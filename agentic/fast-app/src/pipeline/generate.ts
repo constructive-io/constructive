@@ -1,0 +1,164 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+import type { AppSpec } from '../app-spec/types';
+import { runSubcommand } from '../headless/process';
+import { assertToolchain } from '../template/toolchain';
+import {
+  APP_META_RELATIVE,
+  APP_SPEC_RELATIVE,
+  appDirOf,
+  type AppEndpointsConfig,
+  fetchAndSaveLiveMeta,
+  withProjectLock,
+  writeAppEnvLocal,
+  writeAppSpecFile,
+  writeBuildRecord
+} from './project';
+
+export type GenerateAppOptions = {
+  endpoints?: AppEndpointsConfig;
+  spec?: AppSpec;
+  /** Bearer token for `_meta` introspection (optional; anonymous works for public schemas). */
+  bearer?: string;
+  /** Skip fetching live `_meta` (use existing `packages/app/.constructive/meta.json`). */
+  skipMetaFetch?: boolean;
+  /** Skip running `pnpm codegen`. */
+  skipCodegen?: boolean;
+  /** Skip running `pnpm gen:resources`. */
+  skipResources?: boolean;
+  env?: NodeJS.ProcessEnv;
+  signal?: AbortSignal;
+};
+
+export type GenerateAppResult = {
+  appDir: string;
+  envFile?: string;
+  metaFile?: string;
+  specFile?: string;
+  tablesDiscovered?: number;
+  codegenRan: boolean;
+  resourcesRan: boolean;
+  resourcesOutput?: string;
+};
+
+/**
+ * Generates typed GraphQL SDKs (`pnpm codegen`) and Next.js CRUD screens (`pnpm gen:resources`)
+ * inside `<projectDir>/packages/app/` from the live database schema and AppSpec.
+ */
+export async function generateApp(
+  projectDir: string,
+  options: GenerateAppOptions = {}
+): Promise<GenerateAppResult> {
+  const env = options.env ?? process.env;
+  assertToolchain({ env });
+
+  const resolvedProject = path.resolve(projectDir);
+  const appDir = appDirOf(resolvedProject);
+  if (!existsSync(path.join(appDir, 'package.json'))) {
+    throw new Error(
+      `No fast-app project found at ${appDir}. Run "constructive app init" first.`
+    );
+  }
+
+  return withProjectLock(resolvedProject, async () => {
+    let envFile: string | undefined;
+    if (options.endpoints) {
+      envFile = writeAppEnvLocal(resolvedProject, options.endpoints);
+    }
+
+    let specFile: string | undefined;
+    if (options.spec) {
+      specFile = writeAppSpecFile(resolvedProject, options.spec);
+    }
+
+    let metaFile: string | undefined;
+    let tablesDiscovered: number | undefined;
+    if (!options.skipMetaFetch && options.endpoints?.appEndpoint) {
+      const fetched = await fetchAndSaveLiveMeta(resolvedProject, {
+        dataEndpoint: options.endpoints.appEndpoint,
+        bearer: options.bearer
+      });
+      metaFile = fetched.metaFile;
+      tablesDiscovered = fetched.tables.length;
+    } else if (existsSync(path.join(appDir, APP_META_RELATIVE))) {
+      metaFile = path.join(appDir, APP_META_RELATIVE);
+    }
+
+    const codegenEnv: NodeJS.ProcessEnv = {
+      ...env,
+      ...(options.endpoints
+        ? {
+            CODEGEN_APP_ENDPOINT: options.endpoints.appEndpoint,
+            CODEGEN_AUTH_ENDPOINT: options.endpoints.authEndpoint,
+            NEXT_PUBLIC_DB_NAME: options.endpoints.databaseName,
+            NEXT_PUBLIC_APP_ENDPOINT: options.endpoints.appEndpoint,
+            NEXT_PUBLIC_AUTH_ENDPOINT: options.endpoints.authEndpoint
+          }
+        : {})
+    };
+
+    let codegenRan = false;
+    if (!options.skipCodegen) {
+      const codegen = await runSubcommand('pnpm', ['run', 'codegen'], {
+        cwd: appDir,
+        env: codegenEnv,
+        timeoutMs: 120_000,
+        signal: options.signal
+      });
+      if (codegen.code !== 0) {
+        throw new Error(
+          `pnpm run codegen failed (exit ${codegen.code}):\n${(codegen.stderr || codegen.stdout).trim()}`
+        );
+      }
+      codegenRan = true;
+    }
+
+    let resourcesRan = false;
+    let resourcesOutput: string | undefined;
+    if (!options.skipResources) {
+      const effectiveMeta = path.join(appDir, APP_META_RELATIVE);
+      if (!existsSync(effectiveMeta)) {
+        throw new Error(
+          `Cannot run gen:resources: ${effectiveMeta} is missing. Provide live endpoints or generate meta.json first.`
+        );
+      }
+      const args = ['--silent', 'gen:resources', '--meta', APP_META_RELATIVE];
+      const effectiveSpec = path.join(appDir, APP_SPEC_RELATIVE);
+      if (existsSync(effectiveSpec)) {
+        args.push('--spec', APP_SPEC_RELATIVE);
+      }
+      const gen = await runSubcommand('pnpm', args, {
+        cwd: appDir,
+        env: codegenEnv,
+        timeoutMs: 120_000,
+        signal: options.signal
+      });
+      if (gen.code !== 0) {
+        throw new Error(
+          `pnpm run gen:resources failed (exit ${gen.code}):\n${(gen.stderr || gen.stdout).trim()}`
+        );
+      }
+      resourcesRan = true;
+      resourcesOutput = gen.stdout.trim();
+    }
+
+    writeBuildRecord(resolvedProject, {
+      ...(options.endpoints?.databaseId ? { databaseId: options.endpoints.databaseId } : {}),
+      ...(options.endpoints?.databaseName ? { databaseName: options.endpoints.databaseName } : {}),
+      ...(options.spec?.name ? { specName: options.spec.name } : {}),
+      steps: { generate: 'done' }
+    });
+
+    return {
+      appDir,
+      ...(envFile ? { envFile } : {}),
+      ...(metaFile ? { metaFile } : {}),
+      ...(specFile ? { specFile } : {}),
+      ...(tablesDiscovered !== undefined ? { tablesDiscovered } : {}),
+      codegenRan,
+      resourcesRan,
+      ...(resourcesOutput ? { resourcesOutput } : {})
+    };
+  });
+}

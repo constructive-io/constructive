@@ -1,25 +1,52 @@
-import { approvalId, type ConfirmPrompt, renderPlan } from '@agentic-kit/harness';
+import { approvalId, type ConfirmPrompt, hasHighFinding, renderPlan } from '@agentic-kit/harness';
 
 import { canceled, visibleText } from './input';
 import { type ChangeCommand, CliError, type CommandContext, type CommandErrorCode, type CommandResult, ExitCode, type NextWord } from './types';
 
 /** What the layer does with a planned change, from the flags and the terminal of the run alone. */
-export type Approval = 'show-plan' | 'apply' | 'apply-if-same' | 'ask' | 'approval-required';
+export type Approval = 'show-plan' | 'apply' | 'apply-if-same' | 'ask' | 'approval-required' | 'person-required';
 
 /** The condition on every --approve step: an agent must not run it on its own. */
 export const APPROVAL_WHEN = 'Only after a person approves this plan';
 
+/** The condition on a destructive or high-finding handoff step: only the person at an interactive terminal may confirm it. */
+export const PERSON_TERMINAL_WHEN = 'Only the person may run this in their own interactive terminal';
+
 /**
- * --dry-run shows the plan, --approve <id> applies it only if it is still that plan, and --yes approves any plan. A
- * run that cannot prompt stops before the change. At a terminal, the person's own ordinary write applies at once, and
- * a destructive change, or any change made for an agent, asks first.
+ * Environment break-glass for trusted CI pipelines that intentionally run destructive or high-finding plans
+ * non-interactively. Never advertised as a CLI flag to agents.
  */
-export function decideApproval(run: { dryRun: boolean; yes: boolean; interactive: boolean; approve?: string; destructive: boolean; forAgent: boolean }): Approval {
+export const UNSAFE_APPROVAL_ENV = 'CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL';
+
+export function allowUnsafeApproval(env: NodeJS.ProcessEnv): boolean {
+  const value = env[UNSAFE_APPROVAL_ENV]?.trim().toLowerCase();
+  return value === '1' || value === 'true';
+}
+
+/**
+ * --dry-run shows the plan, --approve <id> applies it only if it is still that plan, and --yes approves any plan.
+ * Destructive changes and plans that introduce a high-severity security finding cannot be self-approved when no
+ * interactive terminal can confirm them (unless the explicit CI env break-glass is set): they stop with
+ * `person-required` (exit 4). At a terminal, the person's own ordinary write applies at once, while a destructive
+ * change, a high-finding plan, or any change made for an agent asks first.
+ */
+export function decideApproval(run: {
+  dryRun: boolean;
+  yes: boolean;
+  interactive: boolean;
+  approve?: string;
+  destructive: boolean;
+  forAgent: boolean;
+  highFinding?: boolean;
+  allowUnsafe?: boolean;
+}): Approval {
   if (run.dryRun) return 'show-plan';
+  const unsafe = run.destructive || run.highFinding === true;
+  if (!run.interactive && unsafe && !run.allowUnsafe) return 'person-required';
   if (run.approve !== undefined) return 'apply-if-same';
   if (run.yes) return 'apply';
   if (!run.interactive) return 'approval-required';
-  return run.destructive || run.forAgent ? 'ask' : 'apply';
+  return unsafe || run.forAgent ? 'ask' : 'apply';
 }
 
 /** The data of a `--dry-run`: nothing was changed, this is what would be, and the id that approves exactly this. */
@@ -69,6 +96,10 @@ export async function runChange(
     cwd: ctx.cwd,
     plan
   });
+  const destructive = command.effect === 'destructive' || planned.destructive === true;
+  const highFinding = hasHighFinding(plan);
+  const unsafe = destructive || highFinding;
+  const allowUnsafe = allowUnsafeApproval(ctx.env);
   const needs = ctx.interactive ? [] : planned.needs ?? [];
   const approve: NextWord[] = [...needs, '--approve', planId];
   if (run.inputFromStdin) approve.unshift('--input', { placeholder: '@file-with-original-json' });
@@ -88,6 +119,19 @@ export async function runChange(
     }),
     when: APPROVAL_WHEN
   });
+  const inputProps = (run.schema.input as { properties?: Record<string, unknown> } | undefined)?.properties ?? {};
+  const secretDrops = [
+    ...(Object.prototype.hasOwnProperty.call(inputProps, 'password_stdin') ? ['password-stdin'] : []),
+    ...(Object.prototype.hasOwnProperty.call(inputProps, 'code_stdin') ? ['code-stdin'] : [])
+  ];
+  // Human-safe interactive command: no --yes, --approve, --dry-run, --json, --no-input, or piped-secret flags.
+  const personStep = (drop: string[]) => ({
+    ...ctx.followUp(run.inputFromStdin ? ['--input', { placeholder: '@file-with-original-json' }] : [], {
+      drop: [...drop, 'yes', 'approve', 'json', 'format', 'no-input', 'tty', ...secretDrops, ...replaced, ...(run.inputFromStdin ? ['input'] : [])],
+      why: `The person reviews the plan and confirms it in their own terminal (in ${ctx.cwd})`
+    }),
+    when: PERSON_TERMINAL_WHEN
+  });
   const stop = (code: CommandErrorCode, message: string): CliError<CommandErrorCode> => {
     if (ctx.format === 'text') ctx.stderr.write(`${visibleText(shown())}\n\n`);
     return new CliError<CommandErrorCode>({
@@ -99,11 +143,39 @@ export async function runChange(
       details: { plan, planId }
     });
   };
-  const decided = decideApproval({ dryRun, yes: ctx.yes, interactive: ctx.interactive, approve: ctx.approve, destructive: command.effect === 'destructive', forAgent: run.forAgent });
+  const stopPersonRequired = (): CliError<CommandErrorCode> => {
+    if (ctx.format === 'text') ctx.stderr.write(`${visibleText(shown())}\n\n`);
+    const reason = highFinding && destructive
+      ? 'This change is destructive and introduces a high-severity security finding'
+      : highFinding
+        ? 'This plan introduces a high-severity security finding'
+        : 'This change is destructive';
+    return new CliError<CommandErrorCode>({
+      code: 'person-required',
+      message: `Nothing changed. ${reason}, so only a person at an interactive terminal may approve and apply it.`,
+      ...(run.blocker ? { cause: `This run cannot prompt a person: ${run.blocker}.` } : {}),
+      hint: `Show the plan to the person and ask them to run the command in their own interactive terminal (in ${ctx.cwd}).`,
+      next: [personStep([])],
+      exitCode: ExitCode.signInRequired,
+      userActionRequired: true,
+      details: { plan, planId, destructive, highFinding }
+    });
+  };
+  const decided = decideApproval({
+    dryRun,
+    yes: ctx.yes,
+    interactive: ctx.interactive,
+    approve: ctx.approve,
+    destructive,
+    forAgent: run.forAgent,
+    highFinding,
+    allowUnsafe
+  });
   switch (decided) {
   case 'show-plan': {
     const data: PlanData = { applied: false, plan, planId };
-    return { data, text: renderPlan(plan), next: [approveStep(['dry-run'])] };
+    const nextStep = !ctx.interactive && unsafe && !allowUnsafe ? personStep(['dry-run']) : approveStep(['dry-run']);
+    return { data, text: renderPlan(plan), next: [nextStep] };
   }
   case 'apply-if-same':
     if (ctx.approve === planId) return apply();
@@ -115,5 +187,7 @@ export async function runChange(
     throw canceled();
   case 'approval-required':
     throw stop('approval-required', `Nothing changed. The plan needs a person's approval, and no prompt can ask: ${run.blocker}.`);
+  case 'person-required':
+    throw stopPersonRequired();
   }
 }

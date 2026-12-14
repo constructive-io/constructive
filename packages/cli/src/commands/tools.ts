@@ -257,6 +257,7 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'Create a database and bind to it',
     description:
       'Provisions a database under the signed-in account, writes the project id to .constructive/project.json, and writes the database link to the shared project store. ' +
+      'By default this uses the fast b2b:storage warm pool; pass --with-site to include static site-hosting modules for web app deployment. ' +
       'A directory already bound to a live database of this account keeps it. When a call returns while the database is still provisioning, run it again with the same name to keep waiting; ' +
       'a different name starts a second database. To replace a database that is gone, use db recreate.',
     positionals: ['database_name'],
@@ -269,6 +270,7 @@ export const toolEntries: ToolCommandEntry[] = [
     summary: 'Bind to a new, empty database',
     description:
       'Provisions a new database and binds this directory to it, for a database that is gone, that belongs to another account, or for a clean rebuild. ' +
+      'Pass --with-site to include static site-hosting modules for web app deployment. ' +
       'The old database is kept on the backend, but its tables and records do not carry over.',
     positionals: ['database_name'],
     examples: changeExamples('db recreate my-app'),

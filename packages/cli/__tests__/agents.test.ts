@@ -68,7 +68,13 @@ async function run(argv: string[], { stdin = '', extraEnv = {} }: { stdin?: stri
   const stderr = new Writable({ write(chunk, _encoding, done) { err += chunk; done(); } });
   const input = new PassThrough();
   input.end(stdin);
-  const code = await createConstructiveCli().run(jsonArgv(argv), { stdin: input, stdout, stderr, env: { ...env, ...extraEnv }, cwd: project });
+  const code = await createConstructiveCli().run(jsonArgv(argv), {
+    stdin: input,
+    stdout,
+    stderr,
+    env: { CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL: '1', ...env, ...extraEnv },
+    cwd: project
+  });
   return { code, out, err, json: out.trimStart().startsWith('{') ? JSON.parse(out) : undefined };
 }
 
@@ -957,7 +963,7 @@ describe('a change of an agent stopped after it was stored', () => {
     const stdout = new Writable({ write(chunk, _encoding, done) { out += chunk; done(); } });
     const stdin = new PassThrough();
     stdin.end(`${auth.password}\n`);
-    const io = { stdin, stdout, stderr: new Writable({ write(_chunk, _encoding, done) { done(); } }), env, cwd: project, exit: (): void => undefined };
+    const io = { stdin, stdout, stderr: new Writable({ write(_chunk, _encoding, done) { done(); } }), env: { CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL: '1', ...env }, cwd: project, exit: (): void => undefined };
     const running = createConstructiveCli().run(jsonArgv([...argv, '--password-stdin', '--yes']), io);
     while (auth.ops().filter((sent) => sent === op).length === before) await new Promise((resolve) => setTimeout(resolve, 5));
     process.emit('SIGINT');

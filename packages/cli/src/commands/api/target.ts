@@ -91,11 +91,13 @@ function backendTarget(plane: Exclude<Plane, AppPlane>, backend: ActiveBackend, 
  * A plane of the app, with the app sign-in. Its auth plane is the one app login signs in at. Throws `EndpointError`
  * when the plane's endpoint fails the check of a context's endpoint, before any credential is attached.
  */
-function appTarget(plane: AppPlane, app: BoundApp): Target {
+function appTarget(plane: AppPlane, app: BoundApp, lendAppSignIn: boolean): Target {
   const endpoint = plane === 'app-auth' ? appAuthEndpoint(app.backend, app.database.name) : appEndpoint(app.backend, app.database.name, APP_ENDPOINT[plane]);
-  const credential: TargetCredential = app.signIn
-    ? { kind: 'app', bearer: app.signIn.accessToken, account: { userId: app.signIn.userId, email: app.signIn.email } }
-    : { kind: 'none', why: `No one is signed in to the app ${app.database.name}, so no credential was sent ("${CLI_NAME} app login" signs in).` };
+  const credential: TargetCredential = !lendAppSignIn
+    ? { kind: 'none', why: `An agent (--as) has no app sign-in of its own, so the CLI did not lend the person's app sign-in on the ${plane} plane (run without --as to act as the person).` }
+    : app.signIn
+      ? { kind: 'app', bearer: app.signIn.accessToken, account: { userId: app.signIn.userId, email: app.signIn.email } }
+      : { kind: 'none', why: `No one is signed in to the app ${app.database.name}, so no credential was sent ("${CLI_NAME} app login" signs in).` };
   return { plane, endpoint: endpoint as string as PlaneEndpoint, credential, database: app.database };
 }
 
@@ -133,7 +135,7 @@ export async function resolveTarget(input: TargetInput, session: Session, ctx: C
   if (isAppPlane(plane)) {
     const app = await boundApp(session, ctx);
     try {
-      return appTarget(plane, app);
+      return appTarget(plane, app, !session.agent);
     } catch (error) {
       if (!(error instanceof EndpointError)) throw error;
       throw usageError(`The ${plane} plane cannot be used on this backend: ${error.message}`, noAppHostHint, '--plane');
@@ -166,7 +168,7 @@ export async function reachableTargets(session: Session, ctx: CommandContext): P
     const unusable: Array<{ plane: AppPlane; error: EndpointError }> = [];
     for (const plane of planes) {
       try {
-        targets.push(appTarget(plane, app));
+        targets.push(appTarget(plane, app, !session.agent));
       } catch (error) {
         if (!(error instanceof EndpointError)) throw error;
         unusable.push({ plane, error });

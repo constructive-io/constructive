@@ -304,3 +304,14 @@ export function planBody(prompt: Pick<ConfirmPrompt, 'message' | 'target'>): str
 export function renderPlan(prompt: ConfirmPrompt): string {
   return `${prompt.title}\n${planBody(prompt)}`;
 }
+
+/**
+ * True when the plan introduces at least one high-severity security finding (such as opening writes to anyone,
+ * owner access outliving membership, or rules with row security disabled).
+ */
+export function hasHighFinding(prompt: Pick<ConfirmPrompt, 'access' | 'message'>): boolean {
+  if (prompt.access?.some((table) => table.findingsAdded.some((finding) => finding.level === 'high'))) {
+    return true;
+  }
+  return /\bfinding \(high\):/i.test(prompt.message);
+}

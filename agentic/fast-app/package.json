@@ -1,0 +1,45 @@
+{
+  "name": "@agentic-kit/fast-app",
+  "version": "0.1.0",
+  "author": "Constructive <developers@constructive.io>",
+  "description": "Host-neutral Constructive fast-app kit — AppSpec validation/translation/delta, curated blueprints, CORS/origins doctor, static site deploy, template preflight/unpack, and headless verification shared by CLI, MCP, and Desktop",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "homepage": "https://github.com/constructive-io/constructive",
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/constructive"
+  },
+  "bugs": {
+    "url": "https://github.com/constructive-io/constructive/issues"
+  },
+  "scripts": {
+    "clean": "makage clean",
+    "prepack": "npm run build",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "lint": "eslint . --fix",
+    "test": "jest",
+    "test:watch": "jest --watch"
+  },
+  "dependencies": {
+    "@agentic-kit/db-tools": "workspace:^",
+    "@agentic-kit/harness": "workspace:^",
+    "@constructive-io/sdk": "workspace:^",
+    "@constructive-io/site-deploy": "workspace:^",
+    "ajv": "^8.20.0",
+    "zod": "4.4.3"
+  },
+  "keywords": [
+    "agentic-kit",
+    "fast-app",
+    "app-spec",
+    "constructive"
+  ]
+}

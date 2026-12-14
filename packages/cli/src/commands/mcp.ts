@@ -7,11 +7,12 @@ import { z } from 'zod';
 import type { CliCode } from '../errors';
 import { activeAccount, agentStep, CLI_NAME, configureTools, controlPlane, newTokenWords, openSession, type Session } from '../session';
 import { mayWords } from './agents';
+import { fastAppMcpTools } from './fast-app';
 import { WRITES_BY_HAND } from './setup';
 import { gate, toolEntries } from './tools';
 
 /** The tools the CLI binds to commands, each once: the agent gets what a person gets, and no more. */
-export const mcpTools = (): AnyHarnessTool[] => [...new Set(toolEntries.map((entry) => entry.tool))];
+export const mcpTools = (): AnyHarnessTool[] => [...new Set([...toolEntries.map((entry) => entry.tool), ...fastAppMcpTools])];
 
 const withFailure = (result: HarnessToolResult, failure: ToolFailure): HarnessToolResult => ({ ...result, failure, content: [{ type: 'text', text: failureText(failure) }] });
 

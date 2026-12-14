@@ -74,10 +74,17 @@ describe('the command layer in a child process', () => {
     expect(exit.ms).toBeLessThan(5000);
   });
 
-  it.each(['closed', 'open'] as const)('exits 3 with the plan, and waits for nothing, when a change has no --yes and stdin is %s', async (stdin) => {
-    const exit = await runFixture(['approve', '--json'], { stdin });
+  it.each(['closed', 'open'] as const)('exits 3 with the plan, and waits for nothing, when a write has no --yes and stdin is %s', async (stdin) => {
+    const exit = await runFixture(['save', '--json'], { stdin });
     expect(exit.code).toBe(3);
     expect(JSON.parse(exit.stdout)).toMatchObject({ ok: false, error: { code: 'approval-required', details: { plan: { title: 'Change it?' } } } });
+    expect(exit.stderr).not.toContain('applied');
+  });
+
+  it('exits 4 with person-required when a destructive change runs without a terminal even with --yes', async () => {
+    const exit = await runFixture(['approve', '--yes', '--json'], { stdin: 'closed' });
+    expect(exit.code).toBe(4);
+    expect(JSON.parse(exit.stdout)).toMatchObject({ ok: false, error: { code: 'person-required', userActionRequired: true, details: { destructive: true } } });
     expect(exit.stderr).not.toContain('applied');
   });
 
