@@ -31,6 +31,18 @@ describe('scalars', () => {
       expect(SCALAR_TS_MAP.Inet).toBe('string');
       expect(SCALAR_TS_MAP.TsVector).toBe('string');
     });
+
+    it('maps Constructive string-backed domain scalars to string while leaving JSONB domains custom', () => {
+      expect(SCALAR_TS_MAP.ConstructiveInternalTypeEmail).toBe('string');
+      expect(SCALAR_TS_MAP.ConstructiveInternalTypeUrl).toBe('string');
+      expect(SCALAR_TS_MAP.ConstructiveInternalTypeHostname).toBe('string');
+      expect(SCALAR_TS_MAP.ConstructiveInternalTypeOrigin).toBe('string');
+      expect(SCALAR_TS_MAP.ConstructiveInternalTypeAttachment).toBe('string');
+      expect(SCALAR_NAMES.has('ConstructiveInternalTypeImage')).toBe(false);
+      expect(SCALAR_NAMES.has('ConstructiveInternalTypeUpload')).toBe(false);
+      expect(BASE_FILTER_TYPE_NAMES.has('ConstructiveInternalTypeEmailFilter')).toBe(false);
+      expect(BASE_FILTER_TYPE_NAMES.has('ConstructiveInternalTypeOriginFilter')).toBe(false);
+    });
   });
 
   describe('SCALAR_FILTER_MAP', () => {

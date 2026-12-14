@@ -17,12 +17,31 @@ export const NON_SELECT_TYPES = new Set<string>([
 ]);
 
 /**
+ * Unwrap NON_NULL and LIST wrappers to get the underlying GraphQL type kind.
+ */
+export function getTypeBaseKind(
+  typeRef: Argument['type'],
+): Argument['type']['kind'] {
+  if (
+    (typeRef.kind === 'NON_NULL' || typeRef.kind === 'LIST') &&
+    typeRef.ofType
+  ) {
+    return getTypeBaseKind(typeRef.ofType as Argument['type']);
+  }
+  return typeRef.kind;
+}
+
+/**
  * Get the Select type name for a return type.
- * Returns null for scalar types, Connection types, and root types.
+ * Returns null for scalar types, enum types, Connection types, and root types.
  */
 export function getSelectTypeName(
   returnType: Argument['type'],
 ): string | null {
+  const baseKind = getTypeBaseKind(returnType);
+  if (baseKind === 'SCALAR' || baseKind === 'ENUM') {
+    return null;
+  }
   const baseName = getTypeBaseName(returnType);
   if (
     baseName &&

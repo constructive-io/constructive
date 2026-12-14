@@ -42,6 +42,13 @@ export const SCALAR_TS_MAP: Record<string, string> = {
   // Vector types (pgvector) — serialized as [Float] in GraphQL
   Vector: 'number[]',
 
+  // Constructive string-backed domain scalars (@pgpm/types)
+  ConstructiveInternalTypeEmail: 'string',
+  ConstructiveInternalTypeUrl: 'string',
+  ConstructiveInternalTypeHostname: 'string',
+  ConstructiveInternalTypeOrigin: 'string',
+  ConstructiveInternalTypeAttachment: 'string',
+
   // File upload
   Upload: 'File',
 };

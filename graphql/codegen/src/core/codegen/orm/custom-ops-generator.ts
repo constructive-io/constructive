@@ -8,7 +8,11 @@ import * as t from '@babel/types';
 
 import type { Argument, Operation } from '../../../types/schema';
 import { addJSDocComment, generateCode } from '../babel-ast';
-import { getSelectTypeName,NON_SELECT_TYPES } from '../select-helpers';
+import {
+  getSelectTypeName,
+  getTypeBaseKind,
+  NON_SELECT_TYPES,
+} from '../select-helpers';
 import {
   getTypeBaseName,
   isTypeRequired,
@@ -49,7 +53,7 @@ function collectInputTypeNamesFromOps(operations: Operation[]): string[] {
 
 /**
  * Collect all payload/return type names from operations (for Select types)
- * Filters out scalar types
+ * Filters out scalar, enum, and Connection types
  */
 function collectPayloadTypeNamesFromOps(
   operations: Operation[],
@@ -57,12 +61,9 @@ function collectPayloadTypeNamesFromOps(
   const payloadTypes = new Set<string>();
 
   for (const op of operations) {
+    if (!getSelectTypeName(op.returnType)) continue;
     const baseName = getTypeBaseName(op.returnType);
-    if (
-      baseName &&
-      !baseName.endsWith('Connection') &&
-      !NON_SELECT_TYPES.has(baseName)
-    ) {
+    if (baseName) {
       payloadTypes.add(baseName);
     }
   }
@@ -71,18 +72,19 @@ function collectPayloadTypeNamesFromOps(
 }
 
 /**
- * Collect Connection and other non-scalar return type names that need importing
- * (for typing QueryBuilder results on scalar/Connection operations)
+ * Collect Connection and enum return type names that need importing
+ * (for typing QueryBuilder results on raw non-selected operations)
  */
 function collectRawReturnTypeNames(operations: Operation[]): string[] {
   const types = new Set<string>();
 
   for (const op of operations) {
     const baseName = getTypeBaseName(op.returnType);
+    const baseKind = getTypeBaseKind(op.returnType);
     if (
       baseName &&
       !NON_SELECT_TYPES.has(baseName) &&
-      baseName.endsWith('Connection')
+      (baseName.endsWith('Connection') || baseKind === 'ENUM')
     ) {
       types.add(baseName);
     }

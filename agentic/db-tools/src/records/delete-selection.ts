@@ -103,13 +103,31 @@ const NONE_LEFT = {
 
 const selectorOf = (input: DeleteTableInput) => SELECTORS.find((selector) => input[selector] !== undefined) ?? 'all';
 
-const READABLE_TYPES = new Set(['String', 'Int', 'Float', 'BigFloat', 'BigInt', 'Boolean', 'Date', 'Datetime']);
+const TEXT_SCALAR_TYPES = new Set([
+  'String',
+  'ConstructiveInternalTypeEmail',
+  'ConstructiveInternalTypeUrl',
+  'ConstructiveInternalTypeHostname',
+  'ConstructiveInternalTypeOrigin',
+  'ConstructiveInternalTypeAttachment',
+]);
+
+const READABLE_TYPES = new Set([
+  ...TEXT_SCALAR_TYPES,
+  'Int',
+  'Float',
+  'BigFloat',
+  'BigInt',
+  'Boolean',
+  'Date',
+  'Datetime',
+]);
 
 /** Up to three columns that tell rows apart on the card, text first; keys of other rows say nothing to a person. */
 function readableFields(table: RawMetaTable, key: RawField): RawField[] {
   return fieldsOf(table)
     .filter((field) => field !== key && !field.type.isArray && READABLE_TYPES.has(field.type.gqlType) && !/Id$/.test(field.name))
-    .sort((a, b) => Number(b.type.gqlType === 'String') - Number(a.type.gqlType === 'String'))
+    .sort((a, b) => Number(TEXT_SCALAR_TYPES.has(b.type.gqlType)) - Number(TEXT_SCALAR_TYPES.has(a.type.gqlType)))
     .slice(0, 3);
 }
 
