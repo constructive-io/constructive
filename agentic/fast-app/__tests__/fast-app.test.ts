@@ -161,6 +161,35 @@ describe('@agentic-kit/fast-app', () => {
       expect(plan.blueprintDefinition.tables).toHaveLength(2);
     });
 
+    it('refuses entities named like module tables in the app API before provisioning (constructive-planning#2666)', async () => {
+      const entity = (name: string) => ({
+        name,
+        fields: [{ name: 'label', type: 'text' }]
+      });
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Shared Uploads',
+        tagline: 'Upload and share spreadsheets',
+        // `emails` is an auth-API table: no API serves it beside the app's tables.
+        backend: { kind: 'custom', entities: [entity('files'), entity('buckets'), entity('emails')] }
+      });
+
+      expect(plan.ok).toBe(false);
+      if (!('errors' in plan)) return;
+      expect(plan.errors).toEqual([
+        {
+          path: 'backend.entities[0].name',
+          message:
+            '"files" is a table the platform already serves in the app\'s API; rename the entity for what it holds, such as "team_files"'
+        },
+        {
+          path: 'backend.entities[1].name',
+          message:
+            '"buckets" is a table the platform already serves in the app\'s API; rename the entity for what it holds, such as "team_buckets"'
+        }
+      ]);
+    });
+
     it('reports structured path errors on an invalid AppSpec', async () => {
       const plan = await planAppSpec(tmp, { version: 1, name: '', backend: { kind: 'custom', entities: [] } });
       expect(plan.ok).toBe(false);
