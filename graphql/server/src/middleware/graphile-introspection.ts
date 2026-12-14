@@ -16,11 +16,15 @@ export interface IntrospectionWiring {
 type ResolvedCallerPreset = GraphileConfig.ResolvedPreset | undefined;
 
 /**
- * An API exposes only user schemas: reject empty names, NUL bytes and
+ * An API exposes at least one user schema: reject an empty list (multipass
+ * would build an empty API from it), empty names, NUL bytes and
  * PostgreSQL's system schemas (`information_schema` and the reserved `pg_`
  * prefix) before any introspection runs.
  */
 const assertExposableSchemas = (schemas: string[]): void => {
+  if (!Array.isArray(schemas) || schemas.length === 0) {
+    throw new Error('An API must expose at least one schema');
+  }
   for (const schema of schemas) {
     if (typeof schema !== 'string' || schema.length === 0) {
       throw new Error('API schemas must be non-empty strings');

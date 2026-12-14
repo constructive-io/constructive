@@ -75,6 +75,13 @@ describe('Graphile introspection wiring', () => {
     expect(makePgService).not.toHaveBeenCalled();
   });
 
+  it('rejects an API with no schemas before creating a service', () => {
+    expect(() => makeIntrospectionWiring(pool, [], undefined)).toThrow(
+      'An API must expose at least one schema'
+    );
+    expect(makePgService).not.toHaveBeenCalled();
+  });
+
   it('accepts user schemas whose names only start like system schemas', () => {
     expect(() =>
       makeIntrospectionWiring(pool, ['pgpm_migrate', 'information_schema_copy'], undefined)
