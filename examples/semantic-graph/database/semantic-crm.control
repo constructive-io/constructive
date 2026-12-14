@@ -1,0 +1,3 @@
+comment = 'Synthetic CRM and its caller-visible RDF projection'
+default_version = '0.1.0'
+relocatable = false

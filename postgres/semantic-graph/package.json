@@ -1,0 +1,20 @@
+{
+  "name": "@constructive-io/semantic-graph",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compile bounded semantic graph requests to PostgreSQL and export JSON-LD",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "publishConfig": {
+    "directory": "dist"
+  },
+  "license": "MIT",
+  "scripts": {
+    "build": "makage build",
+    "build:dev": "makage build --dev"
+  },
+  "devDependencies": {
+    "makage": "^0.8.0"
+  }
+}
