@@ -167,6 +167,7 @@ export {
   getModulePreset,
   type ModulePreset,
   type ProvisionModule,
+  SITE_HOSTING_MODULES,
 } from './provision-database/presets';
 export {
   provisionDatabase,
@@ -218,6 +219,7 @@ export { type AddRelationDetails } from './tools/add-relation';
 export { type CreateApiKeyDetails } from './tools/create-api-key';
 export { type DescribeSchemaDetails } from './tools/describe-schema';
 export { type EntityTypesDetails, type EntityTypeSummary } from './tools/entity-types';
+export { TABLE_NODE_TYPES } from './tools/node-types';
 export { checkRowsOrWhere, type ListRecordsDetails, ROWS_OR_WHERE } from './tools/list-records';
 export { type MutationDetails } from './tools/mutations';
 export { type ProvisionBlueprintDetails } from './tools/provision-blueprint';

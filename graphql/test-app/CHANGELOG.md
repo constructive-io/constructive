@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.19](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.18...@constructive-io/test-codegen-app@2.21.19) (2026-12-14)
+
+### Bug Fixes
+
+- **codegen:** infer ORM selects past the first relation level ([#2163](https://github.com/constructive-io/constructive/issues/2163)) ([6d05f0a](https://github.com/constructive-io/constructive/commit/6d05f0a573fffaef4755d6f292258ef185074365))
+
+## [2.21.18](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.17...@constructive-io/test-codegen-app@2.21.18) (2026-12-14)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
 ## [2.21.17](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.16...@constructive-io/test-codegen-app@2.21.17) (2026-12-11)
 
 **Note:** Version bump only for package @constructive-io/test-codegen-app

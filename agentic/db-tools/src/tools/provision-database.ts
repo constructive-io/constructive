@@ -21,6 +21,12 @@ const ProvisionDatabaseZod = strictObject('the input', {
     .describe(
       '3 to 63 characters: a letter, then letters, digits, _ or -. It becomes the subdomain (api-<name>.<domain>), so keep it short and lowercase.',
     ),
+  with_site: z
+    .boolean()
+    .optional()
+    .describe(
+      'Include static site-hosting modules (storage, domain, route, site_surface) so web apps can deploy static builds to this database. Omit for the faster default warm pool.',
+    ),
 });
 
 type Params = z.infer<typeof ProvisionDatabaseZod>;
@@ -41,7 +47,11 @@ export function createProvisionDatabaseTool(
     parameters: ProvisionDatabaseZod,
     effect: 'write',
     async execute(params: Params, ctx): Promise<ToolResult> {
-      const { details, failure } = await provisionFromTool({ databaseName: params.database_name, mode: 'ensure' }, ctx, exec);
+      const { details, failure } = await provisionFromTool(
+        { databaseName: params.database_name, mode: 'ensure', ...(params.with_site ? { withSite: true } : {}) },
+        ctx,
+        exec,
+      );
       return { content: [{ type: 'text', text: details.message }], details, ...(failure ? { failure } : {}) };
     },
   };
@@ -68,7 +78,11 @@ export function createReplaceDatabaseTool(
       const network = host.endpointNetwork?.();
       const binding = store && network ? await readProjectBinding(ctx.cwd, network, store) : null;
       const replaces = binding?.kind === 'ok' ? binding.value.databaseId : null;
-      const { details, failure } = await provisionFromTool({ databaseName: params.database_name, mode: 'replace', replaces }, ctx, exec);
+      const { details, failure } = await provisionFromTool(
+        { databaseName: params.database_name, mode: 'replace', replaces, ...(params.with_site ? { withSite: true } : {}) },
+        ctx,
+        exec,
+      );
       return { content: [{ type: 'text', text: details.message }], details, ...(failure ? { failure } : {}) };
     },
   };

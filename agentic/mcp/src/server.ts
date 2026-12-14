@@ -6,6 +6,7 @@ import {
   type ConfirmPrompt,
   failureText,
   type GatePolicy,
+  hasHighFinding,
   type HarnessToolContent,
   type HarnessToolResult,
   normalizeToolParams,
@@ -190,7 +191,12 @@ type Shown = { approval: string };
 
 const CHANGED = 'The plan changed after it was shown, so this is the new plan.';
 
-const NO_FORM = 'This host cannot show the plan of a change for the person to approve, so nothing changed.';
+const NO_FORM_UNSAFE = (destructive: boolean, highFinding: boolean): string =>
+  highFinding && destructive
+    ? 'This change is destructive and introduces a high-severity security finding, and this host cannot show an approval form, so nothing changed.'
+    : highFinding
+      ? 'This plan introduces a high-severity security finding, and this host cannot show an approval form, so nothing changed.'
+      : 'This change is destructive, and this host cannot show an approval form, so nothing changed.';
 
 async function previewQuestion(plan: ConfirmPrompt, approval: string, codec: RequestStateCodec<Shown>, changed = false): Promise<InputRequiredResult> {
   return inputRequired({
@@ -256,8 +262,8 @@ function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOp
     if (change.effect === 'read') return run();
     if (change.decision.kind === 'blocked') return failed(change.decision.failure);
     const plan = change.decision.prompt;
+    const approval = approvalId({ action: tool.name, input: change.decision.input, cwd: options.cwd, plan });
     if (supportsFormElicitation(clientCapabilities(server, ctx))) {
-      const approval = approvalId({ action: tool.name, input: change.decision.input, cwd: options.cwd, plan });
       const answer = previewAnswer(ctx);
       if (!answer) return previewQuestion(plan, approval, codec);
       if (!answer.apply) {
@@ -267,7 +273,21 @@ function handlerFor(tool: AnyHarnessTool, server: McpServer, options: McpToolsOp
       if (ctx.mcpReq.requestState<Shown>()?.approval !== approval) return previewQuestion(plan, approval, codec, true);
       return withPlan(await run(approval), plan);
     }
-    return withPlan(failed({ code: 'unsupported', message: NO_FORM, hint: 'Tell the person this plan, so that they can make the change themselves.' }), plan);
+    // Host lacks form elicitation (e.g. OpenCode, Codex, Cursor): allow ordinary safe writes,
+    // while hard-blocking destructive tools and plans introducing high-severity security findings.
+    const destructive = tool.effect === 'destructive';
+    const highFinding = hasHighFinding(plan);
+    if (destructive || highFinding) {
+      return withPlan(
+        failed({
+          code: 'person-required',
+          message: NO_FORM_UNSAFE(destructive, highFinding),
+          hint: `Show this plan to the person and ask them to confirm and run it in their own interactive terminal (in ${options.cwd}).`
+        }),
+        plan
+      );
+    }
+    return withPlan(await run(approval), plan);
   };
 }
 

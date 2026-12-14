@@ -25,7 +25,7 @@ import path from 'path';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { checkWrites } from '../project-files';
+import { checkWriteTarget } from '../project-files';
 import { changeExamples, CLI_NAME, contextNameInput, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
 import { readBoundDatabase } from './bound-database';
 
@@ -336,8 +336,7 @@ const contextRemove: ImmediateCommand<typeof NAME_INPUT, ContextRemoveData> = {
 
 
 const ContextExportInput = z.object({
-  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the chosen context)'),
-  out: z.string().optional().describe('File to write the endpoints context to; without it, the context is printed')
+  network: z.string().optional().describe('Network context to read the app entry from (default: --context, else the chosen context)')
 });
 
 const ContextExportFileInput = z.object({
@@ -346,11 +345,6 @@ const ContextExportFileInput = z.object({
 });
 
 type ContextExportData = { network: string; database: string; out?: string; context: EndpointsCache };
-
-const within = (root: string, target: string): boolean => {
-  const relative = path.relative(root, target);
-  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
-};
 
 interface ExportResolution {
   network: string;
@@ -400,7 +394,7 @@ async function resolveExport(network: string | undefined, ctx: CommandContext): 
 
 function writeExportFile(inputOut: string, resolved: ExportResolution, ctx: CommandContext): ContextExportData & { text: string } {
   const out = path.resolve(ctx.cwd, inputOut);
-  if (within(ctx.cwd, out)) checkWrites(ctx.cwd, [out]);
+  checkWriteTarget(ctx.cwd, out);
   // The build reads this file, so a concurrent build must see the whole file or none: write and rename.
   const temporary = `${out}.${process.pid}.${Date.now()}.tmp`;
   try {
@@ -431,20 +425,13 @@ const contextExport: ReadCommand<typeof ContextExportInput, ContextExportData> =
   summary: 'Print the endpoints context of this directory',
   description:
     'Prints the app entry of the bound database from a network context of the shared Constructive stash as the endpoints context a build reads (name, endpoint, targets). ' +
-    'It reads no session and asks nothing of the backend. --network picks the context; without it, --context or the active context is used. --out writes the context to that file; without it, the context is printed.',
+    `It reads no session, writes no file, and asks nothing of the backend. --network picks the context; without it, --context or the active context is used. To write the context to a file, use "${CLI_NAME} context export-file <path>".`,
   effect: 'read',
   input: ContextExportInput,
-  examples: [{ command: `${CLI_NAME} context export` }, { command: `${CLI_NAME} context export --out packages/app/node_modules/.cache/constructive/endpoints.json` }],
+  examples: [{ command: `${CLI_NAME} context export` }],
   async run(input, ctx) {
     personOnly(ctx, 'context export');
     const resolved = await resolveExport(input.network, ctx);
-    if (input.out !== undefined) {
-      const written = writeExportFile(input.out, resolved, ctx);
-      return {
-        data: { network: written.network, database: written.database, out: written.out, context: written.context },
-        text: written.text
-      };
-    }
     return { data: { network: resolved.network, database: resolved.database.name, context: resolved.context }, text: resolved.json.trimEnd() };
   }
 };

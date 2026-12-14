@@ -1,6 +1,6 @@
 {
   "name": "introspectron",
-  "version": "5.22.17",
+  "version": "5.22.19",
   "description": "introspect your Postgres database and generate an SDK",
   "author": "Constructive <developers@constructive.io>",
   "main": "index.js",

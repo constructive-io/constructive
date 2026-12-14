@@ -53,12 +53,13 @@ Each command has one effect: `read` changes nothing, `write` changes something, 
 | Agents | `agent list` | `agent add <name>`, `agent renew <name>`, `agent revoke <name> --schema-changes` | `agent grant <name> --schema-changes`, `agent delete <name>` |
 | Backends | `context list` | `context add <api-endpoint>`, `context use <name>`, `context remove <name>`, `context export`, `context export-file <path>` | |
 | Database | `db list`, `db status`, `endpoints` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>`, `db delete [name-or-id]` |
-| App and rows | `app members`, `records list <table>` | `app login`, `app signup`, `app logout`, `app members add <email>`, `records add <table>` | `app members approve <user-id>`, `app members defaults`, `records update <table>`, `records delete <table>` |
+| App and rows | `app members`, `records list <table>` | `app login`, `app signup`, `app logout`, `app members add <email>`, `records add <table>`, `records update <table>` | `app members approve <user-id>`, `app members defaults`, `records delete <table>` |
+| Fast-app | `app spec-schema`, `app blueprints`, `app plan`, `app verify` | `app init`, `app apply`, `app generate`, `app doctor`, `app deploy` | |
 | Schema | `schema show [table]`, `table nodes [type]` | `table add <name> --rule <rule>`, `field add <table> <name>`, `field update <table> <name>`, `relation add <source> <target>`, `blueprint apply` | `table delete <name>`, `field retype <table> <name> --type <type>`, `field delete <table> <name>` |
-| Access | `access types [type]`, `access explain [table]` | `access add <table> --rule <rule>` | `access set <table> --rule <rule>` |
+| Access | `access types [type]`, `access explain [table]` | `access add <table> --rule <rule>`, `access set <table> --rule <rule>` | |
 | Entity types | `entity-type list` | `entity-type create <name>` | `entity-type delete <id>` |
 | Templates | `template list` | `template create <name>`, `template apply <name>`, `template update <name>` | `template delete <name>` |
-| GraphQL | `api query <document>`, `api search <term>`, `api describe <name>` | | `api mutate <document>` |
+| GraphQL | `api query <document>`, `api search <term>`, `api describe <name>` | `api mutate <document>` | |
 | Agent host | | `mcp` | `setup agent [name]` |
 | Self-host | `server`, `explorer` | `codegen` | |
 
@@ -171,6 +172,7 @@ A failed database command has the code of the tool behind it. `meta.next` starts
 | `query-too-large` | `api describe <field>` from `api query`; none from other commands |
 | `invalid-credentials` | from `login`, `password reset --email <email>`; from `app login`, `api describe forgotPassword --plane app-auth` (the app's own reset, which emails a link) and `app members`; neither says whether the address has an account |
 | `app-signed-out` | `app login --email <email> --password-stdin`, with the person's own email and password (for a database they created, those of their account); on a run that cannot prompt, its `when` says that only the person gives that password. No step goes around it |
+| `person-required` | run the same command in a person's interactive terminal (no `--yes` or `--approve`): destructive changes and plans with high-severity security findings require interactive person confirmation |
 | `not-found`, `name-taken`, `no-rows-changed`, `pending-other`, `provision-pending`, `ticket-lost`, `plan-required`, `conflict`, `unsupported`, `unverified`, `rate-limited`, `backend-error`, `failed` | none of its own: the tool's calls, the message and the hint say what to do |
 
 A step repeats `--context` and `--cwd` when the run had them, so it acts on the same backend and directory.

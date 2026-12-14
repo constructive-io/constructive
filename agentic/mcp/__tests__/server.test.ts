@@ -110,12 +110,12 @@ const gate: GatePolicy = {
 
 type Elicit = (message: string) => { action: 'accept' | 'decline' | 'cancel'; content?: Record<string, boolean> };
 
-async function connect(options: { era?: 'legacy' | 'modern'; elicit?: Elicit; readOnly?: boolean; tools?: typeof tools; instructions?: string } = {}) {
+async function connect(options: { era?: 'legacy' | 'modern'; elicit?: Elicit; readOnly?: boolean; tools?: typeof tools; gate?: GatePolicy; instructions?: string } = {}) {
   const factory = createMcpServerFactory({
     name: 'test-server',
     version: '1.0.0',
     tools: options.tools ?? tools,
-    gate,
+    gate: options.gate ?? gate,
     cwd,
     readOnly: options.readOnly === true,
     instructions: options.instructions
@@ -216,12 +216,47 @@ describe('a read', () => {
 });
 
 describe('a change on a connection without elicitation', () => {
-  it('is refused with its plan, since no one can approve it there, and nothing runs', async () => {
+  it('applies an ordinary safe write with its plan when the host lacks form elicitation', async () => {
     const client = await open();
     const result = await client.callTool({ name: 'create_thing', arguments: { thing_name: 'a' } });
+    expect(result.isError).toBeFalsy();
+    expect(envelope(result)).toMatchObject({ ok: true, plan: planOf({ thing_name: 'a' }) });
+    expect(runs).toEqual([{ tool: 'create_thing', params: { thing_name: 'a' }, cwd }]);
+  });
+
+  it('hard-blocks a destructive tool with person-required and its plan, and nothing runs', async () => {
+    const client = await open();
+    const result = await client.callTool({ name: 'delete_thing', arguments: { thing_name: 'a' } });
     expect(result.isError).toBe(true);
-    expect(envelope(result)).toMatchObject({ ok: false, error: { code: 'unsupported' }, plan: planOf({ thing_name: 'a' }) });
+    expect(envelope(result)).toMatchObject({ ok: false, error: { code: 'person-required' }, plan: planOf({ thing_name: 'a' }) });
     expect(text(result)).toContain('Change {"thing_name":"a"}.');
+    expect(runs).toEqual([]);
+  });
+
+  it('hard-blocks a write whose plan introduces a high-severity finding with person-required, and nothing runs', async () => {
+    const highFindingGate: GatePolicy = {
+      isGated: (event) => gate.isGated(event),
+      resolvePrompt: async (event, dir) => {
+        const decision = await gate.resolvePrompt(event, dir);
+        if (decision.kind !== 'ask') return decision;
+        return {
+          ...decision,
+          prompt: {
+            ...decision.prompt,
+            access: [{
+              table: 'greetings',
+              after: { rules: [], grants: [], rowSecurity: true },
+              findingsAdded: [{ id: 'anyone-can-change', level: 'high', summary: 'Anyone can change rows.' }],
+              findingsRemoved: []
+            }]
+          }
+        };
+      }
+    };
+    const client = await open({ gate: highFindingGate });
+    const result = await client.callTool({ name: 'create_thing', arguments: { thing_name: 'a' } });
+    expect(result.isError).toBe(true);
+    expect(envelope(result)).toMatchObject({ ok: false, error: { code: 'person-required' } });
     expect(runs).toEqual([]);
   });
 });

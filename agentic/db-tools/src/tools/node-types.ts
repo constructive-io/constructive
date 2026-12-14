@@ -5,67 +5,46 @@ import { z } from 'zod';
 import { fieldsAddedByNodes } from '../access/provisioning';
 import { failedResult, suggest } from '../failure';
 
-// The node types the backend's table builder takes in the nodes of a table. It refuses any other type, and the whole
-// build with it, so this list follows that builder and not the registry, which has more: a check is a constraint of
-// its own, and some types no table takes.
-const TABLE_NODE_TYPES = new Set([
+// Categories of `node-type-registry` that the backend's table builder takes in a table's `nodes` array.
+const TABLE_NODE_CATEGORIES = new Set([
+  'data',
+  'search',
+  'event',
+  'guard',
+  'job',
+  'limit_enforce',
+  'limit_track',
+  'limit_warning',
+  'process',
+]);
+
+// Data-category registry entries that the backend's table builder does not take as table nodes
+// (bulk/denormalized helpers and module-level tables).
+const NON_TABLE_DATA_NODES = new Set([
+  'DataBulk',
+  'DataDenormalized',
+  'TableOrganizationSettings',
+  'TableUserProfiles',
+  'TableUserSettings',
+]);
+
+// Nodes from other categories (authz/check) that the backend's table builder explicitly takes in `nodes`.
+const EXTRA_TABLE_NODES = new Set([
   'AuthzColumnSecurity',
   'CheckOwnedRelation',
-  'DataArchivable',
-  'DataCapabilities',
-  'DataCompositeField',
-  'DataDirectOwner',
-  'DataEntityMembership',
-  'DataFileRef',
-  'DataForceCurrentUser',
-  'DataGenerated',
-  'DataHistory',
-  'DataI18n',
-  'DataId',
-  'DataIdentity',
-  'DataImmutableFields',
-  'DataInflection',
-  'DataInheritFromParent',
-  'DataJsonb',
-  'DataLock',
-  'DataMemberOwner',
-  'DataOwnedFields',
-  'DataOwnershipInEntity',
-  'DataPeoplestamps',
-  'DataPrincipalstamps',
-  'DataPublishable',
-  'DataRealtime',
-  'DataSlug',
-  'DataSoftDelete',
-  'DataStatusField',
-  'DataTags',
-  'DataTimestamps',
-  'EventReferral',
-  'EventTracker',
-  'GuardStepUp',
-  'JobTrigger',
-  'LimitEnforceAggregate',
-  'LimitEnforceCounter',
-  'LimitEnforceFeature',
-  'LimitEnforceRate',
-  'LimitTrackUsage',
-  'LimitWarningAggregate',
-  'LimitWarningCounter',
-  'LimitWarningRate',
-  'ProcessChunks',
-  'ProcessCustom',
-  'ProcessExtraction',
-  'ProcessFileEmbedding',
-  'ProcessImageEmbedding',
-  'ProcessImageVersions',
-  'SearchBm25',
-  'SearchFullText',
-  'SearchSpatial',
-  'SearchSpatialAggregate',
-  'SearchTrgm',
-  'SearchUnified',
-  'SearchVector',
 ]);
+
+// Derived mechanically from `node-type-registry` so new data/search/event/guard/job/limit/process
+// nodes flow through automatically without hand-maintaining a 56-item allowlist.
+export const TABLE_NODE_TYPES: ReadonlySet<string> = new Set(
+  allNodeTypes
+    .filter(
+      (node) =>
+        EXTRA_TABLE_NODES.has(node.name) ||
+        (TABLE_NODE_CATEGORIES.has(node.category) && !NON_TABLE_DATA_NODES.has(node.name)),
+    )
+    .map((node) => node.name),
+);
 
 const REGISTRY = new Map(allNodeTypes.map((node) => [node.name, node]));
 const POLICY_TYPES = new Set(policyNodeTypes.map((node) => node.name));

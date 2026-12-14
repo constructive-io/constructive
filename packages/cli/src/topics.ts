@@ -109,10 +109,12 @@ function approval(commands: CommandDefinition[]): string {
 
 ${block([
     'command -> plan -+-> --dry-run ........ print the plan and its id, change nothing',
+    '                 +-> destructive or high-severity finding without a terminal',
+    '                 |                      stop: exit 4 (person-required); hand the step to the person',
     '                 +-> --approve <id> ... apply, while the plan has that id',
-    '                 +-> --yes, -y ........ apply any plan',
+    '                 +-> --yes, -y ........ apply any safe write plan',
     '                 +-> your terminal .... a write: apply, and print a receipt',
-    '                 |                      destructive, or --as an agent: ask; n cancels (exit 130)',
+    '                 |                      destructive, high-finding, or --as an agent: ask; n cancels (exit 130)',
     '                 +-> anything else .... stop: exit 3, the plan in error.details.plan'
   ])}
 
@@ -158,7 +160,7 @@ ${list([
 
 \`${CLI_NAME} setup agent [name]\` sets a project up for the agent hosts it finds (${and(hosts.map((host) => host.label))}) in one plan: it adds the agent or keeps it, writes its name to \`.constructive/project.json\`, and gives each host the MCP entry \`${CLI_NAME} mcp --as <name> --read-only\`. It creates a host's file only where there is none, and never edits one. It finds a host by a file only that host writes (${hosts.map((host) => `${host.label}: ${host.found.map(code).join(' or ')}`).join('; ')}); with none, name the host with \`--host\`. It installs no skill; its next step is \`${SKILLS.command}\`. \`agent grant\` and \`agent revoke\` change only the agent's right and write no file; \`setup agent\` is the command that writes the host files and the binding.
 
-\`${CLI_NAME} mcp\` serves the tools behind the database commands to an agent host, over MCP on stdin and stdout. With \`--as <name>\` it serves the tools that write only when the agent may change the schema and \`--read-only\` is not given. Without \`--as\` it acts as you and serves only the tools that read, unless \`--write\`. Each change, a delete among them, shows you its plan in a form, and runs only when you accept it; a host that cannot show the form gets the plan back, and nothing changes.
+\`${CLI_NAME} mcp\` serves the tools behind the database commands to an agent host, over MCP on stdin and stdout. With \`--as <name>\` it serves the tools that write only when the agent may change the schema and \`--read-only\` is not given. Without \`--as\` it acts as you and serves only the tools that read, unless \`--write\`. On a host with form elicitation, each change shows you its plan in a form and runs only when you accept it; on a host without form elicitation, ordinary safe writes apply with their plan returned, while destructive calls and plans with high-severity findings stop with \`person-required\` and nothing changes.
 
 ${and(asking)} shows that form, so for an agent that may change the schema, its entry leaves out \`--read-only\`, and \`setup agent\` allows the server's tools in its \`.claude/settings.local.json\`, so the form is the one question. The entries of ${and(others)} keep \`--read-only\`, because the CLI cannot tell that those hosts show it; ${WRITES_BY_HAND}.`;
 }

@@ -9,6 +9,7 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
+import { fastAppMcpTools } from '../src/commands/fast-app';
 import { mcpOptions } from '../src/commands/mcp';
 import { configureTools } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
@@ -19,7 +20,7 @@ import { storeSignedIn } from '../test-utils/sessions';
 // A new API key is a secret in the result.
 const NOT_SERVED = ['create_api_key'];
 const BINDING = { database: { id: '00000000-0000-4000-8000-000000000001', name: 'demo' } };
-const bound = constructiveDbTools.filter((tool) => !NOT_SERVED.includes(tool.name));
+const bound = [...constructiveDbTools.filter((tool) => !NOT_SERVED.includes(tool.name)), ...fastAppMcpTools];
 const reads = bound.filter((tool) => tool.effect === 'read').map((tool) => tool.name).sort();
 const writes = bound.filter((tool) => tool.effect !== 'read').map((tool) => tool.name).sort();
 

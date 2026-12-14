@@ -166,8 +166,9 @@ export async function probeDatabaseDataPlane(dataEndpoint: string): Promise<Data
     // The endpoint answered: the schema is there, and the refusal is about the caller or the hold.
     return { status: 'present' };
   case 'server':
-    // The app's GraphQL layer answers HTTP 200 with a masked internal error when it cannot build the schema.
-    return answer.httpStatus === 200 ? { status: 'phantom' } : { status: 'unknown', detail: answerText(answer.errors) };
+    // An HTTP 200 masked internal error can be a transient backend/pool failure, not a dropped schema;
+    // leave it unknown so callers fall back to platform schema metadata rather than advising db recreate.
+    return { status: 'unknown', detail: answerText(answer.errors) };
   default:
     return { status: 'unknown', detail: answerText(answer.errors) };
   }

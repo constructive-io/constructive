@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.29.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.29.4...@constructive-io/graphql-codegen@5.29.5) (2026-12-14)
+
+### Bug Fixes
+
+- **codegen:** infer ORM selects past the first relation level ([#2163](https://github.com/constructive-io/constructive/issues/2163)) ([6d05f0a](https://github.com/constructive-io/constructive/commit/6d05f0a573fffaef4755d6f292258ef185074365))
+
+## [5.29.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.29.3...@constructive-io/graphql-codegen@5.29.4) (2026-12-14)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
 ## [5.29.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.29.2...@constructive-io/graphql-codegen@5.29.3) (2026-12-11)
 
 **Note:** Version bump only for package @constructive-io/graphql-codegen

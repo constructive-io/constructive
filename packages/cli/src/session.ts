@@ -96,8 +96,11 @@ export const AFTER_APP_SIGN_IN = 'Only once the person is signed in to the app, 
 
 /** The step that signs the person in to the app of this directory: their own email and password, which only they give. */
 export function appSignInStep(ctx: CommandContext, email: string | undefined, why: string): NextStep {
-  const step = ctx.next(['app', 'login', '--email', email ?? placeholder('email'), ...passwordWords(ctx.interactive)], why, AS_PERSON);
-  return ctx.interactive ? step : { ...step, when: PERSON_SIGNS_IN };
+  // Hand off the interactive form (never --password-stdin) so a person running it at their own terminal is prompted cleanly.
+  const step = ctx.next(['app', 'login', '--email', email ?? placeholder('email')], why, AS_PERSON);
+  return ctx.interactive
+    ? step
+    : { ...step, when: `${PERSON_SIGNS_IN} (run in ${ctx.cwd})` };
 }
 
 /** How a person tests the rules of a table for real, in the words explain_access ends with. */
@@ -434,7 +437,9 @@ export function configureTools(session: Session, stderr?: Writable): void {
     ...(stderr ? { provisionProgress: (database: string, stage: ProvisionStage) => stderr.write(`${visibleText(PROVISION_STAGE[stage](database))}\n`) } : {}),
     ...sessionToolsHost({
       signInHint: session.agent ? agentCheckHint(session.agent) : SIGN_IN_HINT,
-      appSignInHint: APP_SIGN_IN_HINT,
+      appSignInHint: session.agent
+        ? `An agent (--as ${session.agent}) has no app sign-in of its own, and the CLI does not lend the person's app sign-in to an agent. Run without --as as the person.`
+        : APP_SIGN_IN_HINT,
       ...(session.namedContext ? { context: session.namedContext } : {}),
       env: session.env,
       ...(session.agent ? { agent: session.agent } : {})
@@ -836,6 +841,7 @@ const RESULT = { select: { result: true } } as const;
 export const verifyPassword = (password: string) => sdk.auth.mutation.verifyPassword({ input: { password } }, RESULT);
 export const sendCode = () => sdk.auth.mutation.sendStepUpCode({ input: { method: 'email' } }, RESULT);
 export const verifyCode = (code: string) => sdk.auth.mutation.verifyStepUpCode({ input: { code } }, RESULT);
+export const verifyTotp = (totpValue: string) => sdk.auth.mutation.verifyTotp({ input: { totpValue } }, RESULT);
 
 /**
  * A value of the project binding: absent, one that passes its check, or one that does not. The binding of a cloned
@@ -1043,6 +1049,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   // The tool made its plan again at apply and it is not the approved one: the dry run shows the new plan and its step.
   'not-approved': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the plan again', drop: ['yes', 'approve'] })],
   'plan-changed': (ctx) => [ctx.followUp(['--dry-run'], { why: 'Show the new plan to the person', drop: ['yes', 'approve'] })],
+  'person-required': (ctx) => [ctx.followUp([], { why: `The person reviews and confirms this in their own terminal (in ${ctx.cwd})`, drop: ['yes', 'approve', 'dry-run', 'json', 'format', 'no-input', 'tty'] })],
   failed: moduleProvision
 };
 
@@ -1157,7 +1164,7 @@ export function signInFailed(error: SignInError, next?: NextStep[], account?: Ac
       : forgotten
         ? `${failure.hint} ${forgotten.hint}`
         : failure.hint,
-    ...(failure.exitCode ? { exitCode: failure.exitCode } : {}),
+    ...(unconfirmed ? { exitCode: ExitCode.signInRequired } : failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
     ...(unconfirmed ? { userActionRequired: true } : {}),
     ...(error.code ? { details: { serverCode: error.code } } : {}),

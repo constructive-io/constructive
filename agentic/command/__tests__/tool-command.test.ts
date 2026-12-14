@@ -195,7 +195,7 @@ function capture(onWrite?: (text: string) => void) {
  * `answers`: when stderr contains the first string, type the second into stdin. `tty`: stdin, stdout and stderr are
  * terminals. A run with no terminal is a program's: unless it picks a format, it asks for JSON, as a program does.
  */
-async function run(given: string[], options: { tty?: boolean; answers?: Array<[string, string]> } = {}) {
+async function run(given: string[], options: { tty?: boolean; answers?: Array<[string, string]>; env?: NodeJS.ProcessEnv } = {}) {
   const argv = options.tty || given.some((word) => word === '--json' || word === '--format') ? given : [...given, '--json'];
   const stdin = new PassThrough();
   const stdout = capture();
@@ -211,7 +211,7 @@ async function run(given: string[], options: { tty?: boolean; answers?: Array<[s
     Object.assign(stdout.stream, { isTTY: true });
     Object.assign(stderr.stream, { isTTY: true });
   }
-  const code = await cli.run(argv, { stdin, stdout: stdout.stream, stderr: stderr.stream, env: {}, cwd, exit: () => undefined });
+  const code = await cli.run(argv, { stdin, stdout: stdout.stream, stderr: stderr.stream, env: options.env ?? {}, cwd, exit: () => undefined });
   return { code, stdout: stdout.text(), stderr: stderr.text(), json: () => JSON.parse(stdout.text()) };
 }
 
@@ -252,31 +252,42 @@ describe('a read', () => {
 });
 
 describe('a change', () => {
-  it('stops with approval-required, the plan and its --approve step when it is not interactive and has no approval', async () => {
-    const result = await run(['thing', 'delete', 'posts']);
+  it('stops a safe write with approval-required, the plan and its --approve step when it is not interactive and has no approval', async () => {
+    const result = await run(['thing', 'create', 'posts']);
     expect(result.code).toBe(3);
     const { error, meta } = result.json();
     expect(error.code).toBe('approval-required');
     expect(error.details).toEqual({ plan, planId: expect.stringMatching(/^[0-9a-f]{12}$/) });
     expect(error.hint).toMatch(/plan/);
     const id = error.details.planId;
-    expect(meta.next).toEqual([{ command: `demo thing delete posts --json --approve ${id}`, argv: ['demo', 'thing', 'delete', 'posts', '--json', '--approve', id], why: expect.any(String), when: 'Only after a person approves this plan' }]);
+    expect(meta.next).toEqual([{ command: `demo thing create posts --json --approve ${id}`, argv: ['demo', 'thing', 'create', 'posts', '--json', '--approve', id], why: expect.any(String), when: 'Only after a person approves this plan' }]);
+    expect(calls).toEqual([]);
+  });
+
+  it('hard-blocks a destructive change with person-required (exit 4) even with --yes when not interactive', async () => {
+    const result = await run(['thing', 'delete', 'posts', '--yes']);
+    expect(result.code).toBe(4);
+    const { error, meta } = result.json();
+    expect(error.code).toBe('person-required');
+    expect(error.userActionRequired).toBe(true);
+    expect(error.details).toMatchObject({ plan, destructive: true, highFinding: false });
+    expect(meta.next[0].argv).toEqual(['demo', 'thing', 'delete', 'posts']);
     expect(calls).toEqual([]);
   });
 
   it('prints the plan above the approval-required error in text format', async () => {
-    const result = await run(['thing', 'delete', 'posts', '--format', 'text']);
+    const result = await run(['thing', 'create', 'posts', '--format', 'text']);
     expect(result.code).toBe(3);
     expect(result.stderr).toMatch(/^Change thing\?\n {2}Change the thing "posts"\.\n\n {2}At \S+, as user user-1\n\nError \(approval-required\)/);
     expect(calls).toEqual([]);
   });
 
   it('returns the plan for --dry-run, offers the real run, and changes nothing', async () => {
-    const result = await run(['thing', 'delete', 'posts', '--dry-run', '--yes']);
+    const result = await run(['thing', 'create', 'posts', '--dry-run', '--yes']);
     expect(result.code).toBe(0);
     const id = result.json().data.planId;
     expect(result.json().data).toEqual({ applied: false, plan, planId: id });
-    expect(result.json().meta.next).toEqual([{ command: `demo thing delete posts --json --approve ${id}`, argv: ['demo', 'thing', 'delete', 'posts', '--json', '--approve', id], why: expect.any(String), when: 'Only after a person approves this plan' }]);
+    expect(result.json().meta.next).toEqual([{ command: `demo thing create posts --json --approve ${id}`, argv: ['demo', 'thing', 'create', 'posts', '--json', '--approve', id], why: expect.any(String), when: 'Only after a person approves this plan' }]);
     expect(calls).toEqual([]);
   });
 
@@ -293,18 +304,18 @@ describe('a change', () => {
   });
 
   it('runs with --yes', async () => {
-    const result = await run(['thing', 'delete', 'posts', '--yes']);
+    const result = await run(['thing', 'create', 'posts', '--yes']);
     expect(result.code).toBe(0);
-    expect(result.json().data).toEqual({ deleted: 'posts' });
-    expect(calls).toEqual([{ tool: 'delete_thing', params: { thing_name: 'posts' }, cwd }]);
+    expect(result.json().data).toEqual({ created: 'posts' });
+    expect(calls).toEqual([{ tool: 'create_thing', params: { thing_name: 'posts' }, cwd }]);
   });
 
   it.each([
-    ['--yes', ['--yes'], {}],
-    ['a yes on a terminal', [], { tty: true, answers: [['(y/n)', 'y\n']] as Array<[string, string]> }]
-  ])('applies the approved plan through the tool\'s own check (%s), and refuses when the plan changes before apply', async (_how, flags, options) => {
+    ['--yes with CI break-glass', ['thing', 'delete', 'posts', '--yes'], { env: { CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL: '1' } }],
+    ['a yes on a terminal', ['thing', 'delete', 'posts'], { tty: true, answers: [['(y/n)', 'y\n']] as Array<[string, string]> }]
+  ])('applies the approved plan through the tool\'s own check (%s), and refuses when the plan changes before apply', async (_how, argv, options) => {
     target = TABLE_TARGET;
-    expect((await run(['thing', 'delete', 'posts', ...flags], options)).code).toBe(0);
+    expect((await run(argv, options)).code).toBe(0);
     expect(calls).toEqual([{ tool: 'delete_thing', params: { thing_name: 'posts' }, cwd }]);
     calls.length = 0;
     // The table is replaced while the person reads the plan: the tool makes the plan again at apply and refuses.
@@ -317,7 +328,7 @@ describe('a change', () => {
       return realResolve(event, gateCwd);
     };
     try {
-      const result = await run(['thing', 'delete', 'posts', ...flags], options);
+      const result = await run(argv, options);
       expect(result.code).toBe(1);
       expect(result.stdout + result.stderr).toContain('plan-changed');
       expect(calls).toEqual([]);

@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/cli",
-  "version": "10.4.1",
+  "version": "10.5.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive CLI",
   "main": "index.js",
@@ -8,6 +8,9 @@
   "types": "index.d.ts",
   "homepage": "https://github.com/constructive-io/constructive",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "publishConfig": {
     "access": "public",
     "directory": "dist"
@@ -53,6 +56,7 @@
   "dependencies": {
     "@agentic-kit/command": "workspace:^",
     "@agentic-kit/db-tools": "workspace:^",
+    "@agentic-kit/fast-app": "workspace:^",
     "@agentic-kit/harness": "workspace:^",
     "@agentic-kit/mcp": "workspace:^",
     "@agentic-kit/session": "workspace:^",
@@ -76,7 +80,7 @@
     "pgpm": "workspace:^",
     "shelljs": "^0.10.0",
     "smol-toml": "1.9.1",
-    "zod": "^4.4.3"
+    "zod": "4.4.3"
   },
   "keywords": [
     "cli",

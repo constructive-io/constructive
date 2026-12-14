@@ -85,6 +85,7 @@ export const TOOL_FAILURE_CODES = [
   'unverified',
   'not-approved',
   'plan-changed',
+  'person-required',
   'failed'
 ] as const;
 
@@ -135,6 +136,7 @@ export const TOOL_FAILURE_MEANINGS: Record<ToolFailureCode, string> = {
   unverified: 'The backend says the change applied, but reading it back failed: read the state before anything else.',
   'not-approved': 'No approval of this call is waiting, so nothing changed: show the plan to the person, and try again once they approve it.',
   'plan-changed': 'The plan is no longer the one the person approved, so nothing changed: show the new plan to the person, and try again once they approve it.',
+  'person-required': 'This change is destructive or introduces a high-severity security finding, so an agent may not apply it without a person confirming it directly.',
   failed: 'A failure no other code covers: read the message, and give its error id to the backend operator.'
 };
 

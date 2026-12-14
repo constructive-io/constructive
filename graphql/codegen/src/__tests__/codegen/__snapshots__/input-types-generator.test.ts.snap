@@ -272,16 +272,16 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface UserRelations {
-  posts?: ConnectionResult<Post>;
-  comments?: ConnectionResult<Comment>;
+  posts?: ConnectionResult<PostWithRelations>;
+  comments?: ConnectionResult<CommentWithRelations>;
 }
 export interface PostRelations {
-  author?: User | null;
-  comments?: ConnectionResult<Comment>;
+  author?: UserWithRelations | null;
+  comments?: ConnectionResult<CommentWithRelations>;
 }
 export interface CommentRelations {
-  post?: Post | null;
-  author?: User | null;
+  post?: PostWithRelations | null;
+  author?: UserWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type UserWithRelations = User & UserRelations;
@@ -1720,11 +1720,11 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface UserRelations {
-  profile?: Profile | null;
+  profile?: ProfileWithRelations | null;
   posts?: ConnectionResult<Post>;
 }
 export interface ProfileRelations {
-  user?: User | null;
+  user?: UserWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type UserWithRelations = User & UserRelations;
@@ -2114,7 +2114,7 @@ export interface PostRelations {
   comments?: ConnectionResult<Comment>;
 }
 export interface CategoryRelations {
-  posts?: ConnectionResult<Post>;
+  posts?: ConnectionResult<PostWithRelations>;
 }
 // ============ Entity Types With Relations ============
 export type PostWithRelations = Post & PostRelations;

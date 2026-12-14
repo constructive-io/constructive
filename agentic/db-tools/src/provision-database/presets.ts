@@ -22,4 +22,16 @@ export type ProvisionModule = string | [string, Record<string, unknown>];
 // the drift the old hand-copied list caused (a dropped, then bare/unscoped, set).
 export const DEFAULT_PROVISION_PRESET = PresetB2bStorage.name;
 
+/**
+ * Provision overlay that enables tenant-side static site hosting (`sitesProvisionStaticSite`
+ * and immutable CAS releases on `api-<db>`). Keeps default `db create` on the fast `b2b:storage`
+ * warm pool unless `--with-site` or an app workflow requests site hosting.
+ */
+export const SITE_HOSTING_MODULES: ProvisionModule[] = [
+  ['storage_module', { scope: 'database', api_name: 'api' }],
+  ['domain_module', { scope: 'database', api_name: 'api' }],
+  ['route_module', { scope: 'database', api_name: 'api' }],
+  ['site_surface_module', { scope: 'database', api_name: 'api' }],
+];
+
 export { allModulePresets, getModulePreset, type ModulePreset };

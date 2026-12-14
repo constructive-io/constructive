@@ -85,6 +85,12 @@ describe('an app sign-in', () => {
     expect(await appSignOut({ store, context: 'local', backend, databaseId: DATABASE.id })).toBe(false);
   });
 
+  it('never lends the person app sign-in to an agent host (--as)', async () => {
+    await appSignIn({ store, context: 'local', backend, database: DATABASE, email: 'buyer@example.com', password: 'app-pw' });
+    const agentHost = sessionToolsHost({ signInHint: 'sign in', context: 'local', env: { CONSTRUCTIVE_STASH_DIR: home } as never, agent: 'helper' });
+    expect(await agentHost.previewToken!({ databaseId: DATABASE.id, databaseName: DATABASE.name })).toBeNull();
+  });
+
   it('stores nothing when the app refuses the email or the password', async () => {
     password = 'other';
     await expect(appSignIn({ store, context: 'local', backend, database: DATABASE, email: 'buyer@example.com', password: 'app-pw' })).rejects.toMatchObject({

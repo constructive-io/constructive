@@ -313,12 +313,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The address id and the token of a confirmation link, read from its `email_id` and `verification_token` parameters;
- * null when `link` is no URL or lacks either. Only the two parameters are read: the page the link opens is not asked.
+ * null when `link` is no URL or lacks either. A link copied from the HTML part of the mail writes `&amp;` between them.
+ * Only the two parameters are read: the page the link opens is not asked.
  */
 export function parseConfirmationLink(link: string): EmailConfirmation | null {
   let url: URL;
   try {
-    url = new URL(link.trim());
+    url = new URL(link.trim().replaceAll('&amp;', '&'));
   } catch {
     return null;
   }
