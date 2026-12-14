@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.3.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.2.2...@agentic-kit/fast-app@0.3.0) (2026-12-14)
+
+### Features
+
+- **fast-app,cli:** zero-config remote templates and multi-framework React support (Next.js, Vite, TanStack) ([#2165](https://github.com/constructive-io/constructive/issues/2165)) ([f24e63c](https://github.com/constructive-io/constructive/commit/f24e63cfba094be38f5116d562ea4f752f8fbb15))
+
 ## [0.2.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.2.1...@agentic-kit/fast-app@0.2.2) (2026-12-14)
 
 ### Bug Fixes
