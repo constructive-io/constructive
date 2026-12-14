@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-query@4.27.4...@constructive-io/graphql-query@4.28.0) (2026-12-14)
+
+### Features
+
+- **graphile:** replace CNC scoped introspection with PostGraphile 5.3 multipass introspection ([#2113](https://github.com/constructive-io/constructive/issues/2113)) ([2b9dbfd](https://github.com/constructive-io/constructive/commit/2b9dbfdba22f52ac2127b6f6d6519216a6a59f1b)), closes [#1910](https://github.com/constructive-io/constructive/issues/1910) [graphile/crystal#3288](https://github.com/graphile/crystal/issues/3288) [#3288](https://github.com/constructive-io/constructive/issues/3288) [#3288](https://github.com/constructive-io/constructive/issues/3288)
+
 ## [4.27.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-query@4.27.3...@constructive-io/graphql-query@4.27.4) (2026-12-14)
 
 **Note:** Version bump only for package @constructive-io/graphql-query
