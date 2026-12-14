@@ -754,6 +754,17 @@ function getRelatedFilterName(
   return relatedTable ? getFilterTypeName(relatedTable) : `${tableName}Filter`;
 }
 
+/** The related entity with its own relations, so a nested select infers past the first level. */
+function getRelatedEntityTypeName(
+  tableName: string,
+  tableByName: Map<string, Table>,
+): string {
+  const relatedTable = tableByName.get(tableName);
+  return relatedTable
+    ? `${getTableNames(relatedTable).typeName}WithRelations`
+    : tableName;
+}
+
 /**
  * Build properties for entity relations interface
  */
@@ -765,7 +776,7 @@ function buildEntityRelationProperties(
 
   for (const relation of table.relations.belongsTo) {
     if (!relation.fieldName) continue;
-    const relatedTypeName = getRelatedTypeName(
+    const relatedTypeName = getRelatedEntityTypeName(
       relation.referencesTable,
       tableByName,
     );
@@ -778,7 +789,7 @@ function buildEntityRelationProperties(
 
   for (const relation of table.relations.hasOne) {
     if (!relation.fieldName) continue;
-    const relatedTypeName = getRelatedTypeName(
+    const relatedTypeName = getRelatedEntityTypeName(
       relation.referencedByTable,
       tableByName,
     );
@@ -791,7 +802,7 @@ function buildEntityRelationProperties(
 
   for (const relation of table.relations.hasMany) {
     if (!relation.fieldName) continue;
-    const relatedTypeName = getRelatedTypeName(
+    const relatedTypeName = getRelatedEntityTypeName(
       relation.referencedByTable,
       tableByName,
     );
@@ -804,7 +815,7 @@ function buildEntityRelationProperties(
 
   for (const relation of table.relations.manyToMany) {
     if (!relation.fieldName) continue;
-    const relatedTypeName = getRelatedTypeName(
+    const relatedTypeName = getRelatedEntityTypeName(
       relation.rightTable,
       tableByName,
     );
