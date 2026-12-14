@@ -120,7 +120,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     throw new Error(`Static build output directory does not exist: ${resolvedOut}. Run "pnpm build" first.`);
   }
   if (!existsSync(path.join(resolvedOut, 'index.html'))) {
-    throw new Error(`Static build output is missing index.html at ${resolvedOut}. Ensure next.config uses output: "export".`);
+    throw new Error(`Static build output is missing index.html at ${resolvedOut}. Run "pnpm build" and check your framework's static build output directory.`);
   }
 
   const siteApi = authSiteApi(options.dataEndpoint, options.ownerBearer, options.databaseId);

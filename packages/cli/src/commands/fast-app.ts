@@ -11,16 +11,22 @@ import {
   provisionDatabaseTool
 } from '@agentic-kit/db-tools';
 import {
+  APP_FRAMEWORKS,
   appDirOf,
   type AppEndpointsConfig,
+  type AppFramework,
   assertToolchain,
   createOriginsBackend,
   deployStaticApp,
+  detectAppOutDir,
+  frameworkDescriptor,
   generateApp,
   initAppProject,
+  listAppFrameworks,
   listCuratedBlueprints,
   loadAppSpecSchemaWithSource,
   originOf,
+  parseAppFramework,
   planAppSpec,
   readAppSpecFile,
   readBuildRecord,
@@ -179,73 +185,123 @@ const appBlueprintsCommand: ReadCommand<typeof EmptyInput, { blueprints: ReturnT
   }
 };
 
+const appFrameworksCommand: ReadCommand<
+  typeof EmptyInput,
+  { frameworks: Array<{ id: AppFramework; displayName: string; description: string; outDir: string; templatePath: string }> }
+> = {
+  name: 'app frameworks',
+  summary: 'List supported React frameworks for fast-app building',
+  description:
+    'Lists the React frameworks supported by constructive app init and constructive app apply (nextjs, vite, tanstack) along with their static build output directories.',
+  effect: 'read',
+  input: EmptyInput,
+  examples: [{ command: `${CLI_NAME} app frameworks`, description: 'List supported fast-app React frameworks' }],
+  async run(_input, ctx) {
+    const frameworks = listAppFrameworks().map((fw) => ({
+      id: fw.id,
+      displayName: fw.displayName,
+      description: fw.description,
+      outDir: fw.defaultOutDir,
+      templatePath: fw.templatePath
+    }));
+    const lines = frameworks.map((fw) => `${fw.id}\t${fw.displayName}\t${fw.outDir}/\t${fw.description}`);
+    return {
+      data: { frameworks },
+      text: lines.join('\n'),
+      next: [
+        ctx.next(['app', 'blueprints'], 'List available curated blueprints'),
+        ctx.next(['app', 'apply', '--spec', { placeholder: '@app-spec.json' }, '--framework', 'vite'], 'Build a fast-app with Vite + React Router')
+      ]
+    };
+  }
+};
+
+const FrameworkSchema = z
+  .enum(APP_FRAMEWORKS)
+  .optional()
+  .describe('React framework to scaffold: nextjs (default), vite (Vite + React Router), or tanstack (Vite + TanStack Router)');
+
 const AppInitInput = z.object({
-  archive: z.string().optional().describe('Path to a pre-composed Next.js app template .tgz archive (or set CONSTRUCTIVE_TEMPLATE_ARCHIVE)'),
+  framework: FrameworkSchema,
+  archive: z.string().optional().describe('Optional local pre-composed template .tgz archive path (otherwise auto-fetched and cached)'),
   sha256: z.string().optional().describe('Expected SHA-256 hex digest of the template archive'),
-  template_dir: z.string().optional().describe('Path to a sandbox-templates checkout containing scripts/compose.ts'),
+  template_dir: z.string().optional().describe('Optional local sandbox-templates checkout containing scripts/compose.ts'),
+  refresh: z.boolean().optional().describe('Re-fetch the remote template archive instead of using the local cache'),
   no_install: z.boolean().optional().describe('Skip running pnpm install inside packages/app'),
   force: z.boolean().optional().describe('Re-unpack into packages/app even if package.json already exists')
 });
 
-type AppInitPlan = Planned & StoredCredentialUse & { projectDir: string; appDir: string };
+type AppInitPlan = Planned & StoredCredentialUse & { projectDir: string; appDir: string; framework: AppFramework };
 
 const appInitCommand: ChangeCommand<
   typeof AppInitInput,
-  { projectDir: string; appDir: string; mode: string; source: string; installed: boolean },
+  { projectDir: string; appDir: string; framework: AppFramework; outDir: string; mode: string; source: string; installed: boolean },
   AppInitPlan
 > = {
   name: 'app init',
-  summary: 'Scaffold a fast-app Next.js project in packages/app',
+  summary: 'Scaffold a fast-app React project (Next.js, Vite, or TanStack) in packages/app',
   description:
-    'Verifies Node.js >= 22.19.0 and pnpm on PATH, then scaffolds the Constructive Next.js app template into packages/app/ and .constructive/ from a pre-composed template archive or template checkout.',
+    'Verifies Node.js >= 22.19.0 and pnpm on PATH, then scaffolds a Constructive React fast-app template (nextjs, vite, or tanstack) into packages/app/ and .constructive/. Auto-fetches and caches the template when no local --archive or --template-dir is provided.',
   effect: 'write',
   input: AppInitInput,
-  examples: changeExamples('app init --archive template.tgz', { plan: 'Check toolchain and see what will be created' }),
+  examples: changeExamples('app init --framework vite', { plan: 'Check toolchain and see what will be created' }),
   async plan(input, ctx) {
     try {
       assertToolchain({ env: ctx.env, requirePnpm: !input.no_install || Boolean(input.template_dir || ctx.env.CONSTRUCTIVE_TEMPLATE_DIR) });
     } catch (err) {
       mapToolchainError(err);
     }
+    const framework = input.framework ?? parseAppFramework(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
+    const fw = frameworkDescriptor(framework);
     const appDir = appDirOf(ctx.cwd);
     const exists = fs.existsSync(path.join(appDir, 'package.json'));
     const lines = [
       exists && !input.force
         ? '= packages/app  already initialized'
-        : '+ packages/app  scaffold Next.js fast-app template',
+        : `+ packages/app  scaffold ${fw.displayName} fast-app template`,
       ...(input.no_install ? [] : ['+ dependencies  run pnpm install in packages/app'])
     ];
     return {
       sendsStoredCredential: false,
       plan: {
-        title: `${exists && !input.force ? 'Keep existing' : 'Scaffold'} fast-app project in packages/app/`,
+        title: `${exists && !input.force ? 'Keep existing' : 'Scaffold'} ${fw.displayName} fast-app project in packages/app/`,
         message: lines.join('\n'),
         target: { kind: 'workspace', cwd: ctx.cwd }
       },
       projectDir: ctx.cwd,
-      appDir
+      appDir,
+      framework
     };
   },
-  async apply(input, _planned, ctx) {
+  async apply(input, planned, ctx) {
     try {
-      const result = initAppProject(ctx.cwd, {
+      const result = await initAppProject(ctx.cwd, {
+        framework: planned.framework,
         archivePath: input.archive,
         expectedSha256: input.sha256,
         templateDir: input.template_dir,
+        refreshTemplate: Boolean(input.refresh),
         install: !input.no_install,
         force: Boolean(input.force),
-        env: ctx.env
+        env: ctx.env,
+        signal: ctx.signal
       });
-      writeBuildRecord(ctx.cwd, { steps: { init: 'done' } });
+      writeBuildRecord(ctx.cwd, {
+        framework: result.framework,
+        outDir: result.outDir,
+        steps: { init: 'done' }
+      });
       return {
         data: {
           projectDir: result.projectDir,
           appDir: result.appDir,
+          framework: result.framework,
+          outDir: result.outDir,
           mode: result.mode,
           source: result.source,
           installed: result.installed
         },
-        text: `Initialized fast-app in ${result.appDir} (${result.mode}${result.installed ? ', dependencies installed' : ''}).`,
+        text: `Initialized ${frameworkDescriptor(result.framework).displayName} fast-app in ${result.appDir} (${result.mode}${result.installed ? ', dependencies installed' : ''}).`,
         next: [
           ctx.next(['app', 'plan', '--spec', { placeholder: '@app-spec.json' }], 'Validate your AppSpec'),
           ctx.next(['app', 'apply', '--spec', { placeholder: '@app-spec.json' }], 'Provision database, apply schema, and generate screens')
@@ -302,8 +358,10 @@ const appPlanCommand: ReadCommand<typeof AppPlanInput, { schemaSource: string; s
 const AppApplyInput = z.object({
   spec: z.string().optional().describe('AppSpec JSON or @path/to/app-spec.json (defaults to packages/app/.constructive/app-spec.json)'),
   database_name: z.string().optional().describe('Database name to create if this directory is not bound to one yet'),
-  archive: z.string().optional().describe('Pre-composed template .tgz archive path when scaffolding packages/app'),
-  template_dir: z.string().optional().describe('Template repo checkout path when scaffolding packages/app'),
+  framework: FrameworkSchema,
+  archive: z.string().optional().describe('Optional local pre-composed template .tgz archive path when scaffolding packages/app'),
+  template_dir: z.string().optional().describe('Optional local sandbox-templates checkout path when scaffolding packages/app'),
+  refresh: z.boolean().optional().describe('Re-fetch the remote template archive instead of using the local cache'),
   skip_init: z.boolean().optional().describe('Skip scaffolding packages/app (apply database schema only)'),
   skip_generate: z.boolean().optional().describe('Skip running pnpm codegen and pnpm gen:resources'),
   no_install: z.boolean().optional().describe('Skip pnpm install if scaffolding packages/app')
@@ -311,6 +369,7 @@ const AppApplyInput = z.object({
 
 type AppApplyPlan = Planned & {
   specName: string;
+  framework: AppFramework;
   willInit: boolean;
   willProvision: boolean;
   databaseName?: string;
@@ -357,8 +416,10 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     const hasDb = bound.status === 'valid';
     const dbName = input.database_name || plan.blueprintDefinition.name;
 
+    const framework = input.framework ?? parseAppFramework(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
+    const fw = frameworkDescriptor(framework);
     const lines: string[] = [];
-    if (willInit) lines.push('+ packages/app  scaffold Next.js fast-app template');
+    if (willInit) lines.push(`+ packages/app  scaffold ${fw.displayName} fast-app template`);
     if (!hasDb) {
       lines.push(`+ database  provision "${dbName}" with static site hosting enabled`);
     } else {
@@ -376,6 +437,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         target: { kind: 'workspace', cwd: ctx.cwd }
       },
       specName: plan.summary.name,
+      framework,
       willInit,
       willProvision: !hasDb,
       databaseName: dbName,
@@ -392,16 +454,23 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     const backend = activeBackend(session);
     if (!backend) throw signedOutError(session);
 
-    let initResult: ReturnType<typeof initAppProject> | undefined;
+    let initResult: Awaited<ReturnType<typeof initAppProject>> | undefined;
     if (planned.willInit) {
       try {
-        initResult = initAppProject(ctx.cwd, {
+        initResult = await initAppProject(ctx.cwd, {
+          framework: planned.framework,
           archivePath: input.archive,
           templateDir: input.template_dir,
+          refreshTemplate: Boolean(input.refresh),
           install: !input.no_install,
-          env: ctx.env
+          env: ctx.env,
+          signal: ctx.signal
         });
-        writeBuildRecord(ctx.cwd, { steps: { init: 'done' } });
+        writeBuildRecord(ctx.cwd, {
+          framework: initResult.framework,
+          outDir: initResult.outDir,
+          steps: { init: 'done' }
+        });
       } catch (err) {
         mapToolchainError(err);
       }
@@ -491,7 +560,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         specName: planned.specName,
         database: { id: databaseId, name: databaseName, siteHosting: planned.willProvision ? true : undefined },
         tables: planned.tables,
-        ...(initResult ? { init: { mode: initResult.mode, appDir: initResult.appDir } } : {}),
+        ...(initResult ? { init: { mode: initResult.mode, framework: initResult.framework, outDir: initResult.outDir, appDir: initResult.appDir } } : {}),
         ...(generated ? { generated: { tablesDiscovered: generated.tablesDiscovered, codegenRan: generated.codegenRan, resourcesRan: generated.resourcesRan } } : {})
       },
       text:
@@ -515,7 +584,7 @@ type AppGeneratePlan = Planned & { databaseName: string };
 
 const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, unknown>, AppGeneratePlan> = {
   name: 'app generate',
-  summary: 'Generate typed GraphQL SDK and Next.js resource screens from live schema',
+  summary: 'Generate typed GraphQL SDK and React resource screens from live schema',
   description:
     'Writes packages/app/.env.local from the bound database endpoints, fetches live _meta into packages/app/.constructive/meta.json, and runs pnpm codegen + pnpm gen:resources.',
   effect: 'write',
@@ -530,7 +599,7 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
     const db = await readBoundDatabase(ctx);
     return {
       plan: {
-        title: `Generate GraphQL SDK and Next.js screens for ${db.name}`,
+        title: `Generate GraphQL SDK and React screens for ${db.name}`,
         message: [
           `~ packages/app/.env.local  endpoints for ${db.name}`,
           '~ SDK & screens  pnpm codegen + pnpm gen:resources'
@@ -568,18 +637,18 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
 };
 
 const AppVerifyInput = z.object({
-  route: z.array(z.string()).optional().describe('Specific route paths to verify (defaults to all static routes under packages/app/src/app)'),
+  route: z.array(z.string()).optional().describe('Specific route paths to verify (defaults to all static routes discovered for the app framework)'),
   skip_typecheck: z.boolean().optional().describe('Skip running tsc --noEmit'),
-  skip_routes: z.boolean().optional().describe('Skip starting the ephemeral Next.js dev server and route checks'),
+  skip_routes: z.boolean().optional().describe('Skip starting the ephemeral dev server and route checks'),
   skip_cdp: z.boolean().optional().describe('Skip headless Chromium CDP render checks'),
-  build: z.boolean().optional().describe('Also run pnpm build and verify static out/index.html')
+  build: z.boolean().optional().describe('Also run pnpm build and verify static index.html output (out/ or dist/)')
 });
 
 const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknown>> = {
   name: 'app verify',
   summary: 'Typecheck, render-check, and optionally static-build the fast-app',
   description:
-    'Runs tsc --noEmit, starts an ephemeral Next.js dev server on a free port, checks HTTP 200 and error boundaries on every static route, runs pure-Node CDP rendering checks when Chromium is installed, and tears down all child processes cleanly.',
+    'Runs tsc --noEmit, starts an ephemeral dev server (Next.js or Vite) on a free port, checks HTTP 200 and error boundaries on every static route, runs pure-Node CDP rendering checks when Chromium is installed, and tears down all child processes cleanly.',
   effect: 'read',
   input: AppVerifyInput,
   examples: [
@@ -730,7 +799,7 @@ const appDoctorCommand: ChangeCommand<typeof AppDoctorInput, Record<string, unkn
 };
 
 const AppDeployInput = z.object({
-  out_dir: z.string().optional().describe('Static output directory to publish (defaults to packages/app/out)'),
+  out_dir: z.string().optional().describe('Static output directory to publish (auto-detected: packages/app/out for Next.js, packages/app/dist for Vite/TanStack)'),
   skip_build: z.boolean().optional().describe('Skip running pnpm build before uploading'),
   preview: z.string().optional().describe('Also point preview/<name> at this release'),
   no_publish: z.boolean().optional().describe('Upload and commit the release without moving the live activeCommitId'),
@@ -744,13 +813,15 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
   name: 'app deploy',
   summary: 'Build and publish the static fast-app to Constructive site hosting',
   description:
-    'Builds the static Next.js export (packages/app/out), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL.',
+    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL.',
   effect: 'write',
   input: AppDeployInput,
   examples: changeExamples('app deploy', { plan: 'Preview static build and site publish plan' }),
   async plan(input, ctx) {
     const db = await readBoundDatabase(ctx);
-    const outDir = path.resolve(ctx.cwd, input.out_dir ?? path.join('packages', 'app', 'out'));
+    const appDir = appDirOf(ctx.cwd);
+    const detectedOut = detectAppOutDir(appDir);
+    const outDir = path.resolve(ctx.cwd, input.out_dir ?? path.join('packages', 'app', detectedOut));
     if (!input.skip_build) {
       try {
         assertToolchain({ env: ctx.env });
@@ -759,7 +830,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       }
     }
     const lines = [
-      ...(input.skip_build ? [] : ['~ static build  pnpm run build -> packages/app/out']),
+      ...(input.skip_build ? [] : [`~ static build  pnpm run build -> packages/app/${detectedOut}`]),
       `~ site release  ensureAuthSite + publish immutable CAS release on ${db.name}`,
       '~ CORS origins  add deployed site origin to cors_settings and storage_module'
     ];
@@ -895,6 +966,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
 export const fastAppCommands: CommandDefinition[] = [
   appSpecSchemaCommand,
   appBlueprintsCommand,
+  appFrameworksCommand,
   appInitCommand,
   appPlanCommand,
   appApplyCommand,
@@ -959,27 +1031,57 @@ const planAppTool = defineHarnessTool({
   }
 });
 
+const listAppFrameworksTool = defineHarnessTool({
+  name: 'list_app_frameworks',
+  label: 'List App Frameworks',
+  description: 'Lists supported React frameworks for fast-app building (nextjs, vite, tanstack) and their static build output directories.',
+  effect: 'read',
+  parameters: z.object({}),
+  async execute() {
+    const frameworks = listAppFrameworks().map((fw) => ({
+      id: fw.id,
+      displayName: fw.displayName,
+      description: fw.description,
+      outDir: fw.defaultOutDir,
+      templatePath: fw.templatePath
+    }));
+    return okTool(
+      frameworks.map((fw) => `- ${fw.id} (${fw.displayName}, ${fw.outDir}/): ${fw.description}`).join('\n'),
+      { frameworks }
+    );
+  }
+});
+
 const initAppTool = defineHarnessTool({
   name: 'init_app',
   label: 'Initialize Fast-App',
-  description: 'Scaffolds a Constructive Next.js fast-app into packages/app/ after checking Node >= 22.19.0 and pnpm.',
+  description: 'Scaffolds a Constructive React fast-app (nextjs, vite, or tanstack) into packages/app/ after checking Node >= 22.19.0 and pnpm. Auto-fetches and caches the template when no local archive or template_dir is provided.',
   effect: 'write',
   parameters: z.object({
-    archive: z.string().optional().describe('Path to a pre-composed template .tgz archive'),
-    template_dir: z.string().optional().describe('Path to a sandbox-templates checkout'),
+    framework: FrameworkSchema,
+    archive: z.string().optional().describe('Optional local pre-composed template .tgz archive path'),
+    template_dir: z.string().optional().describe('Optional local sandbox-templates checkout path'),
+    refresh: z.boolean().optional().describe('Force re-fetching remote template instead of using local cache'),
     no_install: z.boolean().optional().describe('Skip pnpm install'),
     force: z.boolean().optional().describe('Re-unpack even if packages/app/package.json exists')
   }),
   async execute(params, context) {
     try {
-      const res = initAppProject(context.cwd, {
+      const res = await initAppProject(context.cwd, {
+        framework: params.framework,
         archivePath: params.archive,
         templateDir: params.template_dir,
+        refreshTemplate: Boolean(params.refresh),
         install: !params.no_install,
-        force: Boolean(params.force)
+        force: Boolean(params.force),
+        signal: context.signal
       });
-      writeBuildRecord(context.cwd, { steps: { init: 'done' } });
-      return okTool(`Initialized fast-app in ${res.appDir} (${res.mode}).`, res);
+      writeBuildRecord(context.cwd, {
+        framework: res.framework,
+        outDir: res.outDir,
+        steps: { init: 'done' }
+      });
+      return okTool(`Initialized ${res.framework} fast-app in ${res.appDir} (${res.mode}).`, res);
     } catch (err) {
       return failTool({
         code: err instanceof ToolchainError ? 'unsupported' : 'backend-error',
@@ -994,11 +1096,11 @@ const initAppTool = defineHarnessTool({
 const verifyAppTool = defineHarnessTool({
   name: 'verify_app',
   label: 'Verify Fast-App',
-  description: 'Typechecks packages/app, checks rendered routes on an ephemeral Next.js server (plus optional CDP render check), and optionally runs static build.',
+  description: 'Typechecks packages/app, checks rendered routes on an ephemeral dev server (Next.js or Vite, plus optional CDP render check), and optionally runs static build.',
   effect: 'read',
   parameters: z.object({
     routes: z.array(z.string()).optional().describe('Route paths to check'),
-    build: z.boolean().optional().describe('Also run pnpm build and check out/index.html'),
+    build: z.boolean().optional().describe('Also run pnpm build and check static index.html output'),
     skip_cdp: z.boolean().optional().describe('Skip headless Chromium CDP render checks')
   }),
   async execute(params, context) {
@@ -1016,7 +1118,7 @@ const verifyAppTool = defineHarnessTool({
           retryable: false
         });
       }
-      return okTool(`Verification passed in ${res.appDir} (${res.routes.length} routes checked).`, res);
+      return okTool(`Verification passed in ${res.appDir} (${res.framework}, ${res.routes.length} routes checked).`, res);
     } catch (err) {
       return failTool({
         code: err instanceof ToolchainError ? 'unsupported' : 'backend-error',
@@ -1031,6 +1133,7 @@ const verifyAppTool = defineHarnessTool({
 export const fastAppMcpTools: AnyHarnessTool[] = [
   getAppSpecSchemaTool,
   listCuratedBlueprintsTool,
+  listAppFrameworksTool,
   planAppTool,
   initAppTool,
   verifyAppTool
