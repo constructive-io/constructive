@@ -347,6 +347,47 @@ describe('the plan of api mutate', () => {
     expect(seen).toEqual([]);
   });
 
+  it.each([
+    ['api', 'mutation { createPolicy(input: {policy: {tableId: "t1"}}) { clientMutationId } }', 'createPolicy'],
+    ['api', 'mutation { updateRlsSetting(input: {id: "s1", patch: {}}) { clientMutationId } }', 'updateRlsSetting'],
+    ['api', 'mutation { a: createTableGrant(input: {}) { clientMutationId } }', 'createTableGrant'],
+    ['api', 'mutation { applyRls(input: {}) { clientMutationId } }', 'applyRls'],
+    ['api', 'mutation { constructBlueprint(input: {}) { clientMutationId } }', 'constructBlueprint'],
+    ['auth', 'mutation { createApiKey(input: {}) { clientMutationId } }', 'createApiKey'],
+    ['modules', 'mutation { createOrgAdminGrant(input: {}) { clientMutationId } }', 'createOrgAdminGrant']
+  ])('hard-blocks a mutation on the %s plane that changes access (%s) without a terminal, as a high finding', async (plane, document, field) => {
+    for (const approval of [['--yes'], ['--approve', 'any']]) {
+      const blocked = await run(['api', 'mutate', document, '--plane', plane, ...approval]);
+      expect(blocked.code).toBe(4);
+      expect(blocked.json.error).toMatchObject({ code: 'person-required', userActionRequired: true, details: { destructive: false, highFinding: true } });
+      expect(blocked.json.error.details.plan.message).toContain(`finding (high): ${field}`);
+    }
+    expect(seen).toEqual([]);
+
+    process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
+    expect((await run(['api', 'mutate', document, '--plane', plane, '--yes'])).code).toBe(0);
+    expect(seen).toHaveLength(1);
+  });
+
+  it.each([
+    ['modules', 'mutation { platformSecretsDel(input: {}) { clientMutationId } }'],
+    ['api', 'mutation { platformDeleteSitePreview(input: {}) { clientMutationId } }'],
+    ['api', 'mutation { suspendDatabase(input: {}) { clientMutationId } }']
+  ])('hard-blocks a mutation on the %s plane whose name destroys something past its first word (%s)', async (plane, document) => {
+    const blocked = await run(['api', 'mutate', document, '--plane', plane, '--yes']);
+    expect(blocked.code).toBe(4);
+    expect(blocked.json.error).toMatchObject({ code: 'person-required', details: { destructive: true } });
+    expect(seen).toEqual([]);
+  });
+
+  it('still applies an ordinary write with --yes, and reads no finding into a field that only resembles one', async () => {
+    for (const document of ['mutation { createTable(input: {}) { clientMutationId } }', 'mutation { createApiary(input: {}) { clientMutationId } }']) {
+      const sent = await run(['api', 'mutate', document, '--yes']);
+      expect(sent.code).toBe(0);
+    }
+    expect(seen).toHaveLength(2);
+  });
+
   it('applies an approval only to the values the file or stdin gave when the plan was shown', async () => {
     process.env.CONSTRUCTIVE_ALLOW_UNSAFE_APPROVAL = '1';
     const document = 'mutation ($id: UUID!) { deleteDatabase(input: {id: $id}) { clientMutationId } }';
