@@ -9,6 +9,11 @@ import {
   type RenderAccount,
   type RenderCheckResult
 } from '../headless/render-check';
+import {
+  type AppFramework,
+  detectAppFramework,
+  detectAppOutDir
+} from '../template/frameworks';
 import { assertToolchain } from '../template/toolchain';
 import { appDirOf, discoverAppRoutes, writeBuildRecord } from './project';
 
@@ -41,6 +46,7 @@ export type VerifyAppOptions = {
 export type VerifyAppResult = {
   ok: boolean;
   appDir: string;
+  framework: AppFramework;
   typecheck: { ran: boolean; ok: boolean; output?: string };
   routes: RouteHttpCheck[];
   render?: RenderCheckResult;
@@ -50,6 +56,7 @@ export type VerifyAppResult = {
 
 const ERROR_BODY_PATTERNS = [
   /__next_error__/i,
+  /<vite-error-overlay/i,
   /Application error: a client-side exception/i,
   /data-app-error=/i
 ];
@@ -69,7 +76,7 @@ async function checkRouteHttp(baseUrl: string, route: string): Promise<RouteHttp
           route,
           status: res.status,
           ok: false,
-          error: `Rendered Next.js error boundary (${pattern.source})`
+          error: `Rendered error boundary (${pattern.source})`
         };
       }
     }
@@ -103,6 +110,8 @@ export async function verifyApp(
   if (!existsSync(path.join(appDir, 'package.json'))) {
     throw new Error(`No fast-app project found at ${appDir}. Run "constructive app init" first.`);
   }
+  const framework = detectAppFramework(appDir);
+  const outDirName = detectAppOutDir(appDir);
 
   const failures: string[] = [];
   const typecheckResult: VerifyAppResult['typecheck'] = { ran: false, ok: true };
@@ -127,7 +136,7 @@ export async function verifyApp(
 
   if (options.routesCheck !== false) {
     const routes = options.routes?.length ? options.routes : discoverAppRoutes(resolvedProject);
-    const server = await startDevServer({ appDir, env, signal: options.signal });
+    const server = await startDevServer({ appDir, framework, env, signal: options.signal });
     try {
       for (const route of routes) {
         const check = await checkRouteHttp(server.url, route);
@@ -172,7 +181,7 @@ export async function verifyApp(
 
   if (options.staticBuild) {
     staticBuildResult.ran = true;
-    const outDir = path.join(appDir, 'out');
+    const outDir = path.join(appDir, outDirName);
     const build = await runSubcommand('pnpm', ['run', 'build'], {
       cwd: appDir,
       env,
@@ -199,6 +208,7 @@ export async function verifyApp(
   return {
     ok,
     appDir,
+    framework,
     typecheck: typecheckResult,
     routes: routeChecks,
     ...(renderResult ? { render: renderResult } : {}),

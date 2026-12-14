@@ -1,9 +1,33 @@
 export {
+  APP_FRAMEWORKS,
+  type AppFramework,
+  detectAppFramework,
+  detectAppOutDir,
+  type FrameworkDescriptor,
+  frameworkDescriptor,
+  isAppFramework,
+  listAppFrameworks,
+  parseAppFramework
+} from './frameworks';
+export {
   APP_SUBDIR,
   initAppProject,
+  type InitAppProjectMode,
   type InitAppProjectOptions,
   type InitAppProjectResult
 } from './init';
+export {
+  DEFAULT_TEMPLATE_REF,
+  DEFAULT_TEMPLATE_RELEASE_TAG,
+  DEFAULT_TEMPLATE_REPO,
+  downloadAndPackFromSource,
+  readCachedArchive,
+  type ResolvedTemplateArchive,
+  type ResolveRemoteTemplateOptions,
+  resolveZeroConfigTemplateArchive,
+  templateCacheDir,
+  tryDownloadReleaseArchive
+} from './source';
 export {
   assertToolchain,
   type AssertToolchainOptions,
@@ -16,7 +40,6 @@ export {
   type ToolchainInfo
 } from './toolchain';
 export {
-  unpackTemplateTarball,
   type UnpackTarballOptions,
-  type UnpackTarballResult
-} from './unpack';
+  type UnpackTarballResult,
+  unpackTemplateTarball} from './unpack';

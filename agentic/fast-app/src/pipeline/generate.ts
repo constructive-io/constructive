@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import type { AppSpec } from '../app-spec/types';
 import { runSubcommand } from '../headless/process';
+import { detectAppFramework, detectAppOutDir, frameworkDescriptor } from '../template/frameworks';
 import { assertToolchain } from '../template/toolchain';
 import {
   APP_META_RELATIVE,
@@ -85,16 +86,19 @@ export async function generateApp(
       metaFile = path.join(appDir, APP_META_RELATIVE);
     }
 
+    const framework = detectAppFramework(appDir);
+    const outDir = detectAppOutDir(appDir);
+    const envPrefix = frameworkDescriptor(framework).envPrefix;
     const codegenEnv: NodeJS.ProcessEnv = {
       ...env,
       ...(options.endpoints
         ? {
-            CODEGEN_APP_ENDPOINT: options.endpoints.appEndpoint,
-            CODEGEN_AUTH_ENDPOINT: options.endpoints.authEndpoint,
-            NEXT_PUBLIC_DB_NAME: options.endpoints.databaseName,
-            NEXT_PUBLIC_APP_ENDPOINT: options.endpoints.appEndpoint,
-            NEXT_PUBLIC_AUTH_ENDPOINT: options.endpoints.authEndpoint
-          }
+          CODEGEN_APP_ENDPOINT: options.endpoints.appEndpoint,
+          CODEGEN_AUTH_ENDPOINT: options.endpoints.authEndpoint,
+          [`${envPrefix}DB_NAME`]: options.endpoints.databaseName,
+          [`${envPrefix}APP_ENDPOINT`]: options.endpoints.appEndpoint,
+          [`${envPrefix}AUTH_ENDPOINT`]: options.endpoints.authEndpoint
+        }
         : {})
     };
 
@@ -144,6 +148,8 @@ export async function generateApp(
     }
 
     writeBuildRecord(resolvedProject, {
+      framework,
+      outDir,
       ...(options.endpoints?.databaseId ? { databaseId: options.endpoints.databaseId } : {}),
       ...(options.endpoints?.databaseName ? { databaseName: options.endpoints.databaseName } : {}),
       ...(options.spec?.name ? { specName: options.spec.name } : {}),

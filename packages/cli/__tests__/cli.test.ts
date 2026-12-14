@@ -22,7 +22,7 @@ const IN_SCOPE = [
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
   'app login', 'app signup', 'app logout', 'app members', 'app members add', 'app members approve', 'app members defaults',
-  'app spec-schema', 'app blueprints', 'app init', 'app plan', 'app apply', 'app generate', 'app verify', 'app doctor', 'app deploy',
+  'app spec-schema', 'app blueprints', 'app frameworks', 'app init', 'app plan', 'app apply', 'app generate', 'app verify', 'app doctor', 'app deploy',
   'records add', 'records update', 'records delete', 'records list',
   'schema show', 'table add', 'table nodes', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',

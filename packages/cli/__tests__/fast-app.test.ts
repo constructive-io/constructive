@@ -131,8 +131,38 @@ describe('headless fast-app CLI commands', () => {
     const res = await run(['app', 'init', '--archive', archive, '--no-install', '--yes']);
     expect(res.code).toBe(0);
     expect(res.json.data.mode).toBe('option-b-archive');
+    expect(res.json.data.framework).toBe('nextjs');
+    expect(res.json.data.outDir).toBe('out');
     expect(fs.existsSync(path.join(project, 'packages', 'app', 'package.json'))).toBe(true);
     expect(fs.existsSync(path.join(project, 'packages', 'app', 'scripts', 'gen', 'app-spec.schema.json'))).toBe(true);
     expect(fs.existsSync(path.join(project, '.constructive', 'build.json'))).toBe(true);
+  });
+
+  it('lists supported React frameworks via app frameworks', async () => {
+    const res = await run(['app', 'frameworks']);
+    expect(res.code).toBe(0);
+    expect(res.json.data.frameworks.map((f: { id: string; outDir: string }) => `${f.id}:${f.outDir}`)).toEqual([
+      'nextjs:out',
+      'vite:dist',
+      'tanstack:dist'
+    ]);
+  });
+
+  it('scaffolds a Vite fast-app archive and records framework/outDir in build.json', async () => {
+    const archive = path.join(project, 'vite-template.tgz');
+    const tgz = gzipSync(Buffer.concat([
+      makeTarEntry('package.json', Buffer.from('{"name":"app","dependencies":{"vite":"^8.0.0","react-router":"^7.0.0"},"scripts":{"build":"vite build"}}\n')),
+      makeTarEntry('.constructive/compose.json', Buffer.from('{"template":"vite/app","framework":"vite","outDir":"dist"}\n')),
+      Buffer.alloc(1024, 0)
+    ]));
+    fs.writeFileSync(archive, tgz);
+
+    const res = await run(['app', 'init', '--framework', 'vite', '--archive', archive, '--no-install', '--yes']);
+    expect(res.code).toBe(0);
+    expect(res.json.data.framework).toBe('vite');
+    expect(res.json.data.outDir).toBe('dist');
+    const buildJson = JSON.parse(fs.readFileSync(path.join(project, '.constructive', 'build.json'), 'utf8'));
+    expect(buildJson.framework).toBe('vite');
+    expect(buildJson.outDir).toBe('dist');
   });
 });

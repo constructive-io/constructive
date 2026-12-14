@@ -1,40 +1,3 @@
-export {
-  accessPolicy,
-  APP_SPEC_SCHEMA_FILE,
-  APP_SPEC_SCHEMA_FILE_IN_PROJECT,
-  BUNDLED_APP_SPEC_SCHEMA,
-  columnNamed,
-  CURRENT_USER_ID,
-  decodeLanded,
-  detectBlueprint,
-  diffSnapshots,
-  encodeLanded,
-  formatAppSpecErrors,
-  linkKey,
-  linkTableName,
-  liveColumns,
-  liveSpec,
-  loadAppSpecSchema,
-  loadAppSpecSchemaWithSource,
-  mergeLiveModel,
-  normalizeKey,
-  outsideLine,
-  overlayOf,
-  parseSeedRef,
-  planDelta,
-  plannedScopeTree,
-  scopeColumn,
-  scopeOfAccess,
-  scopeTreeFrom,
-  seedPlan,
-  SeedPlanError,
-  snapshotOf,
-  specModel,
-  tableNamed,
-  tableWithId,
-  TEMPLATE_SPEC_SCHEMA_FILE,
-  validateAppSpec
-} from './app-spec';
 export type {
   Addition,
   AppSpec,
@@ -75,6 +38,49 @@ export type {
   ViewInput
 } from './app-spec';
 export {
+  accessPolicy,
+  APP_SPEC_SCHEMA_FILE,
+  APP_SPEC_SCHEMA_FILE_IN_PROJECT,
+  BUNDLED_APP_SPEC_SCHEMA,
+  columnNamed,
+  CURRENT_USER_ID,
+  decodeLanded,
+  detectBlueprint,
+  diffSnapshots,
+  encodeLanded,
+  formatAppSpecErrors,
+  linkKey,
+  linkTableName,
+  liveColumns,
+  liveSpec,
+  loadAppSpecSchema,
+  loadAppSpecSchemaWithSource,
+  mergeLiveModel,
+  normalizeKey,
+  outsideLine,
+  overlayOf,
+  parseSeedRef,
+  planDelta,
+  plannedScopeTree,
+  scopeColumn,
+  scopeOfAccess,
+  scopeTreeFrom,
+  seedPlan,
+  SeedPlanError,
+  snapshotOf,
+  specModel,
+  tableNamed,
+  tableWithId,
+  TEMPLATE_SPEC_SCHEMA_FILE,
+  validateAppSpec
+} from './app-spec';
+export type {
+  BlueprintEntry,
+  BlueprintSummary,
+  CuratedBlueprint,
+  CuratedTable
+} from './blueprints';
+export {
   blueprintEntries,
   CURATED_BLUEPRINTS,
   curatedDefaultBucket,
@@ -88,11 +94,22 @@ export {
   SET_FOR_YOU
 } from './blueprints';
 export type {
-  BlueprintEntry,
-  BlueprintSummary,
-  CuratedBlueprint,
-  CuratedTable
-} from './blueprints';
+  AuthSite,
+  AuthSiteApi,
+  AuthSiteInput,
+  DeployMode,
+  DeploySiteByRouteOptions,
+  DeployStaticAppOptions,
+  DeployStaticAppResult,
+  LiveCheckResult,
+  PutRouteFile,
+  SiteRow,
+  SiteWebConfigRow,
+  StaticFile,
+  UnconfirmedFile,
+  UploadFileInput,
+  UploadFileTicket
+} from './deploy';
 export {
   authSiteApi,
   collectStaticFiles,
@@ -114,23 +131,7 @@ export {
   updateSiteWebConfig,
   waitForUploadConfirmation
 } from './deploy';
-export type {
-  AuthSite,
-  AuthSiteApi,
-  AuthSiteInput,
-  DeployMode,
-  DeploySiteByRouteOptions,
-  DeployStaticAppOptions,
-  DeployStaticAppResult,
-  LiveCheckResult,
-  PutRouteFile,
-  SiteRow,
-  SiteWebConfigRow,
-  StaticFile,
-  UnconfirmedFile,
-  UploadFileInput,
-  UploadFileTicket
-} from './deploy';
+export type { OrmExecutable } from './graphql';
 export {
   createApiClient,
   createGraphQLExecutor,
@@ -138,7 +139,17 @@ export {
   errorMessage,
   runOrm
 } from './graphql';
-export type { OrmExecutable } from './graphql';
+export type {
+  Browser,
+  CdpEvent,
+  CdpTransport,
+  CommandResult,
+  EphemeralDevServer,
+  LaunchOptions,
+  RenderAccount,
+  RenderCheckResult,
+  RenderFailure
+} from './headless';
 export {
   AUTH_TOKEN_STORAGE_KEY,
   CdpConnection,
@@ -161,32 +172,6 @@ export {
   STEP_TIMEOUT_MS
 } from './headless';
 export type {
-  Browser,
-  CdpEvent,
-  CdpTransport,
-  CommandResult,
-  EphemeralDevServer,
-  LaunchOptions,
-  RenderAccount,
-  RenderCheckResult,
-  RenderFailure
-} from './headless';
-export {
-  buildLiveMetaQuery,
-  createGraphqlExecute,
-  fetchLiveMeta,
-  FIELD_EXTRA_SELECTIONS,
-  graphqlErrorText,
-  introspectMetaContract,
-  isPlatformTable,
-  META_FIELD_TYPE_NAME,
-  META_TABLE_TYPE_NAME,
-  parseLiveMetaTables,
-  resolveLiveMetaQuery,
-  TABLE_FIELD_SELECTIONS,
-  TYPE_FIELDS_QUERY
-} from './meta/live-meta';
-export type {
   GraphqlErrorLike,
   GraphqlExecute,
   GraphqlResult,
@@ -203,28 +188,27 @@ export type {
   MetaContract
 } from './meta/live-meta';
 export {
+  buildLiveMetaQuery,
+  createGraphqlExecute,
+  fetchLiveMeta,
+  FIELD_EXTRA_SELECTIONS,
+  graphqlErrorText,
+  introspectMetaContract,
+  isPlatformTable,
+  META_FIELD_TYPE_NAME,
+  META_TABLE_TYPE_NAME,
+  parseLiveMetaTables,
+  resolveLiveMetaQuery,
+  TABLE_FIELD_SELECTIONS,
+  TYPE_FIELDS_QUERY
+} from './meta/live-meta';
+export type { FieldHint, FieldRules } from './meta/live-meta-index';
+export {
   columnNameOf,
   MetaIndex,
   sqlTableName,
   tableKeys
 } from './meta/live-meta-index';
-export type { FieldHint, FieldRules } from './meta/live-meta-index';
-export {
-  apiOrigins,
-  APP_DATA,
-  createOriginsBackend,
-  doctorReport,
-  ensureAppOrigins,
-  filesSurface,
-  originOf,
-  preflight,
-  probeOrigins,
-  refreshNote,
-  refreshServerCopy,
-  runAppDoctor,
-  storageOrigins,
-  withOrigins
-} from './origins';
 export type {
   AppDoctorOptions,
   AppDoctorResult,
@@ -242,6 +226,33 @@ export type {
   ServerRefresh,
   StorageModuleRow
 } from './origins';
+export {
+  apiOrigins,
+  APP_DATA,
+  createOriginsBackend,
+  doctorReport,
+  ensureAppOrigins,
+  filesSurface,
+  originOf,
+  preflight,
+  probeOrigins,
+  refreshNote,
+  refreshServerCopy,
+  runAppDoctor,
+  storageOrigins,
+  withOrigins
+} from './origins';
+export type {
+  AppEndpointsConfig,
+  BuildStepState,
+  FastAppBuildRecord,
+  GenerateAppOptions,
+  GenerateAppResult,
+  PlanAppResult,
+  RouteHttpCheck,
+  VerifyAppOptions,
+  VerifyAppResult
+} from './pipeline';
 export {
   APP_ENV_RELATIVE,
   APP_META_RELATIVE,
@@ -263,33 +274,42 @@ export {
   writeBuildRecord
 } from './pipeline';
 export type {
-  AppEndpointsConfig,
-  BuildStepState,
-  FastAppBuildRecord,
-  GenerateAppOptions,
-  GenerateAppResult,
-  PlanAppResult,
-  RouteHttpCheck,
-  VerifyAppOptions,
-  VerifyAppResult
-} from './pipeline';
-export {
-  APP_SUBDIR,
-  assertToolchain,
-  initAppProject,
-  isAtLeast,
-  MIN_NODE_VERSION,
-  MIN_NODE_VERSION_STR,
-  parseSemver,
-  ToolchainError,
-  unpackTemplateTarball
-} from './template';
-export type {
+  AppFramework,
   AssertToolchainOptions,
+  FrameworkDescriptor,
+  InitAppProjectMode,
   InitAppProjectOptions,
   InitAppProjectResult,
+  ResolvedTemplateArchive,
+  ResolveRemoteTemplateOptions,
   ToolchainErrorCode,
   ToolchainInfo,
   UnpackTarballOptions,
   UnpackTarballResult
+} from './template';
+export {
+  APP_FRAMEWORKS,
+  APP_SUBDIR,
+  assertToolchain,
+  DEFAULT_TEMPLATE_REF,
+  DEFAULT_TEMPLATE_RELEASE_TAG,
+  DEFAULT_TEMPLATE_REPO,
+  detectAppFramework,
+  detectAppOutDir,
+  downloadAndPackFromSource,
+  frameworkDescriptor,
+  initAppProject,
+  isAppFramework,
+  isAtLeast,
+  listAppFrameworks,
+  MIN_NODE_VERSION,
+  MIN_NODE_VERSION_STR,
+  parseAppFramework,
+  parseSemver,
+  readCachedArchive,
+  resolveZeroConfigTemplateArchive,
+  templateCacheDir,
+  ToolchainError,
+  tryDownloadReleaseArchive,
+  unpackTemplateTarball
 } from './template';

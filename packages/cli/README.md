@@ -54,7 +54,7 @@ Each command has one effect: `read` changes nothing, `write` changes something, 
 | Backends | `context list` | `context add <api-endpoint>`, `context use <name>`, `context remove <name>`, `context export`, `context export-file <path>` | |
 | Database | `db list`, `db status`, `endpoints` | `db create <name>`, `db use <name-or-id>`, `db codegen` | `db recreate <name>`, `db delete [name-or-id]` |
 | App and rows | `app members`, `records list <table>` | `app login`, `app signup`, `app logout`, `app members add <email>`, `records add <table>`, `records update <table>` | `app members approve <user-id>`, `app members defaults`, `records delete <table>` |
-| Fast-app | `app spec-schema`, `app blueprints`, `app plan`, `app verify` | `app init`, `app apply`, `app generate`, `app doctor`, `app deploy` | |
+| Fast-app | `app spec-schema`, `app blueprints`, `app frameworks`, `app plan`, `app verify` | `app init`, `app apply`, `app generate`, `app doctor`, `app deploy` | |
 | Schema | `schema show [table]`, `table nodes [type]` | `table add <name> --rule <rule>`, `field add <table> <name>`, `field update <table> <name>`, `relation add <source> <target>`, `blueprint apply` | `table delete <name>`, `field retype <table> <name> --type <type>`, `field delete <table> <name>` |
 | Access | `access types [type]`, `access explain [table]` | `access add <table> --rule <rule>`, `access set <table> --rule <rule>` | |
 | Entity types | `entity-type list` | `entity-type create <name>` | `entity-type delete <id>` |

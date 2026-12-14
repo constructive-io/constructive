@@ -5,6 +5,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import {
+  APP_FRAMEWORKS,
   assertToolchain,
   type AuthSiteApi,
   BUNDLED_APP_SPEC_SCHEMA,
@@ -12,17 +13,24 @@ import {
   CURATED_BLUEPRINTS,
   defaultPutRouteFile,
   deploySiteByRoute,
+  detectAppFramework,
+  detectAppOutDir,
   discoverAppRoutes,
   ensureAppOrigins,
   ensureAuthSite,
+  initAppProject,
+  listAppFrameworks,
   listCuratedBlueprints,
   loadAppSpecSchemaWithSource,
   type OriginsBackend,
+  parseAppFramework,
   planAppSpec,
   readBuildRecord,
+  resolveZeroConfigTemplateArchive,
   type SiteRow,
   supportsCasSiteReleases,
   ToolchainError,
+  tryDownloadReleaseArchive,
   unpackTemplateTarball,
   withProjectLock,
   writeAppEnvLocal,
@@ -403,23 +411,23 @@ describe('@agentic-kit/fast-app', () => {
                 files: input.files.map((f) =>
                   f.route === 'assets/app.js'
                     ? {
-                        uploadUrl: null,
-                        uploadHeaders: null,
-                        fileId: 'f-js',
-                        key: f.route,
-                        logicalKey: f.route,
-                        deduplicated: true,
-                        pending: false
-                      }
+                      uploadUrl: null,
+                      uploadHeaders: null,
+                      fileId: 'f-js',
+                      key: f.route,
+                      logicalKey: f.route,
+                      deduplicated: true,
+                      pending: false
+                    }
                     : {
-                        uploadUrl: `https://storage.example/${f.route}`,
-                        uploadHeaders: { 'content-type': 'text/html' },
-                        fileId: 'f-html',
-                        key: f.route,
-                        logicalKey: f.route,
-                        deduplicated: false,
-                        pending: true
-                      }
+                      uploadUrl: `https://storage.example/${f.route}`,
+                      uploadHeaders: { 'content-type': 'text/html' },
+                      fileId: 'f-html',
+                      key: f.route,
+                      logicalKey: f.route,
+                      deduplicated: false,
+                      pending: true
+                    }
                 )
               }
             };
@@ -509,6 +517,160 @@ describe('@agentic-kit/fast-app', () => {
         })
       ).rejects.toThrow(/HTTP 403/);
       expect(forbiddenCalls).toBe(1);
+    });
+  });
+
+  describe('multi-framework support & zero-config template resolution', () => {
+    it('enumerates and parses supported React frameworks and detects framework/outDir', () => {
+      expect(APP_FRAMEWORKS).toEqual(['nextjs', 'vite', 'tanstack']);
+      expect(listAppFrameworks().map((f) => `${f.id}:${f.defaultOutDir}`)).toEqual([
+        'nextjs:out',
+        'vite:dist',
+        'tanstack:dist'
+      ]);
+      expect(parseAppFramework('vite')).toBe('vite');
+      expect(parseAppFramework('TANSTACK')).toBe('tanstack');
+      expect(parseAppFramework(undefined)).toBe('nextjs');
+      expect(() => parseAppFramework('svelte')).toThrow(/Unsupported app framework/);
+
+      const viteDir = path.join(tmp, 'vite-app');
+      mkdirSync(path.join(viteDir, '.constructive'), { recursive: true });
+      writeFileSync(
+        path.join(viteDir, '.constructive', 'compose.json'),
+        JSON.stringify({ template: 'vite/app', framework: 'vite', outDir: 'dist' })
+      );
+      expect(detectAppFramework(viteDir)).toBe('vite');
+      expect(detectAppOutDir(viteDir)).toBe('dist');
+
+      const tanstackDir = path.join(tmp, 'tanstack-app');
+      mkdirSync(tanstackDir, { recursive: true });
+      writeFileSync(
+        path.join(tanstackDir, 'package.json'),
+        JSON.stringify({ dependencies: { '@tanstack/react-router': '^1.171.0', vite: '^8.0.0' } })
+      );
+      expect(detectAppFramework(tanstackDir)).toBe('tanstack');
+      expect(detectAppOutDir(tanstackDir)).toBe('dist');
+    });
+
+    it('writes VITE_ env vars and discovers STATIC_ROUTES for Vite/TanStack apps', () => {
+      const appDir = path.join(tmp, 'packages', 'app');
+      mkdirSync(path.join(appDir, 'src'), { recursive: true });
+      writeFileSync(
+        path.join(appDir, 'package.json'),
+        JSON.stringify({ dependencies: { react: '^19.0.0', 'react-router': '^7.0.0', vite: '^8.0.0' } })
+      );
+      writeFileSync(
+        path.join(appDir, 'src', 'routes.generated.tsx'),
+        'export const STATIC_ROUTES: readonly string[] = [\n  \'/\',\n  \'/deals\',\n  \'/deals/view\',\n  \'/sign-in\'\n];\n'
+      );
+
+      const envFile = writeAppEnvLocal(tmp, {
+        databaseName: 'crm',
+        appEndpoint: 'http://api-crm.localhost/graphql',
+        authEndpoint: 'http://auth-crm.localhost/graphql'
+      });
+      const envText = readFileSync(envFile, 'utf8');
+      expect(envText).toContain('VITE_APP_ENDPOINT=http://api-crm.localhost/graphql');
+      expect(envText).toContain('VITE_AUTH_ENDPOINT=http://auth-crm.localhost/graphql');
+      expect(envText).not.toContain('NEXT_PUBLIC_');
+
+      const routes = discoverAppRoutes(tmp);
+      expect(routes).toEqual(expect.arrayContaining(['/', '/deals', '/deals/view', '/sign-in', '/access', '/account']));
+    });
+
+    it('invokes Option A scripts/compose.ts with --template <fw>/app --out <appDir> --no-install --force', async () => {
+      const fakeRepo = path.join(tmp, 'sandbox-templates');
+      const capturedArgsFile = path.join(tmp, 'captured-args.json');
+      mkdirSync(path.join(fakeRepo, 'scripts'), { recursive: true });
+      writeFileSync(
+        path.join(fakeRepo, 'scripts', 'compose.ts'),
+        `import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const args = process.argv.slice(2);
+writeFileSync(${JSON.stringify(capturedArgsFile)}, JSON.stringify(args));
+const outIdx = args.indexOf('--out');
+const outDir = args[outIdx + 1];
+mkdirSync(path.join(outDir, '.constructive'), { recursive: true });
+writeFileSync(path.join(outDir, 'package.json'), JSON.stringify({ name: 'app', dependencies: { vite: '^8.0.0', 'react-router': '^7.0.0' } }));
+writeFileSync(path.join(outDir, '.constructive', 'compose.json'), JSON.stringify({ template: 'vite/app', framework: 'vite', outDir: 'dist' }));
+`
+      );
+
+      const proj = path.join(tmp, 'proj-option-a');
+      const result = await initAppProject(proj, {
+        framework: 'vite',
+        templateDir: fakeRepo,
+        install: false,
+        skipToolchainCheck: true,
+        env: { ...process.env, CONSTRUCTIVE_STASH_DIR: path.join(tmp, 'stash-a') }
+      });
+
+      const captured = JSON.parse(readFileSync(capturedArgsFile, 'utf8')) as string[];
+      expect(captured).toEqual([
+        '--template',
+        'vite/app',
+        '--out',
+        path.join(proj, 'packages', 'app'),
+        '--no-install',
+        '--force'
+      ]);
+      expect(result.mode).toBe('option-a-compose');
+      expect(result.framework).toBe('vite');
+      expect(result.outDir).toBe('dist');
+    });
+
+    it('downloads, verifies SHA-256, and caches zero-config GitHub Release archives', async () => {
+      const tgz = makeTgz([
+        { name: 'package.json', content: '{"name":"app","dependencies":{"@tanstack/react-router":"^1.171.0","vite":"^8.0.0"}}\n' },
+        { name: '.constructive/compose.json', content: '{"template":"tanstack/app","framework":"tanstack","outDir":"dist"}\n' }
+      ]);
+      const sha256 = createHash('sha256').update(tgz).digest('hex');
+      const stashDir = path.join(tmp, 'stash-remote');
+      const env = { ...process.env, CONSTRUCTIVE_STASH_DIR: stashDir };
+      let fetchCalls = 0;
+
+      const mockFetch = (async (input: string | URL) => {
+        fetchCalls += 1;
+        const url = String(input);
+        if (url.endsWith('/tanstack-app.meta.json')) {
+          return new Response(JSON.stringify({ sha256, template: 'tanstack/app', framework: 'tanstack', outDir: 'dist' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' }
+          });
+        }
+        if (url.endsWith('/tanstack-app.tgz')) {
+          return new Response(new Uint8Array(tgz), { status: 200 });
+        }
+        return new Response('not found', { status: 404 });
+      }) as typeof fetch;
+
+      const first = await tryDownloadReleaseArchive('tanstack', { env, fetchImpl: mockFetch });
+      expect(first).not.toBeNull();
+      expect(first?.mode).toBe('option-b-remote-release');
+      expect(first?.sha256).toBe(sha256);
+      expect(fetchCalls).toBe(2);
+
+      // Second resolution hits the local cache with zero network calls.
+      const second = await resolveZeroConfigTemplateArchive('tanstack', {
+        env,
+        fetchImpl: (async () => {
+          throw new Error('should not fetch when cached');
+        }) as typeof fetch
+      });
+      expect(second.mode).toBe('option-b-archive');
+      expect(second.sha256).toBe(sha256);
+
+      // End-to-end initAppProject without --archive or --template-dir uses the cache seamlessly.
+      const proj = path.join(tmp, 'proj-zero-config');
+      const initRes = await initAppProject(proj, {
+        framework: 'tanstack',
+        install: false,
+        skipToolchainCheck: true,
+        env
+      });
+      expect(initRes.framework).toBe('tanstack');
+      expect(initRes.outDir).toBe('dist');
+      expect(existsSync(path.join(proj, 'packages', 'app', 'package.json'))).toBe(true);
     });
   });
 });

@@ -1,6 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import net from 'node:net';
 
+import { type AppFramework, detectAppFramework, frameworkDescriptor } from '../template/frameworks';
+
 export const PAGE_TIMEOUT_MS = 15_000;
 export const STEP_TIMEOUT_MS = 10_000;
 export const RENDER_SETUP_BUDGET_MS = 20_000;
@@ -83,18 +85,18 @@ export async function runSubcommand(
 
     const timer = options.timeoutMs
       ? setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          stopChild();
-          cleanup();
-          reject(
-            new Error(
-              `Command "${command} ${args.join(' ')}" timed out after ${Math.round(
+        if (settled) return;
+        settled = true;
+        stopChild();
+        cleanup();
+        reject(
+          new Error(
+            `Command "${command} ${args.join(' ')}" timed out after ${Math.round(
                 options.timeoutMs! / 1000
-              )}s.`
-            )
-          );
-        }, options.timeoutMs)
+            )}s.`
+          )
+        );
+      }, options.timeoutMs)
       : undefined;
     timer?.unref();
 
@@ -149,6 +151,7 @@ export type EphemeralDevServer = {
 
 export async function startDevServer(options: {
   appDir: string;
+  framework?: AppFramework;
   port?: number;
   env?: NodeJS.ProcessEnv;
   readyTimeoutMs?: number;
@@ -156,7 +159,10 @@ export async function startDevServer(options: {
 }): Promise<EphemeralDevServer> {
   const port = options.port ?? (await findFreePort());
   const url = `http://${LOOPBACK_HOST}:${port}`;
-  const child: ChildProcess = spawn('pnpm', ['exec', 'next', 'dev', '--port', String(port), '--hostname', LOOPBACK_HOST], {
+  const framework = options.framework ?? detectAppFramework(options.appDir);
+  const descriptor = frameworkDescriptor(framework);
+  const [command, args] = descriptor.devCommand(port, LOOPBACK_HOST);
+  const child: ChildProcess = spawn(command, args, {
     cwd: options.appDir,
     env: childEnv(options.env),
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -200,7 +206,7 @@ export async function startDevServer(options: {
     while (Date.now() < deadline) {
       if (options.signal?.aborted) throw new Error('Dev server startup aborted.');
       if (child.exitCode !== null || child.signalCode !== null) {
-        throw new Error(`Next.js dev server exited early (code ${child.exitCode ?? child.signalCode}).\n${logs}`);
+        throw new Error(`${descriptor.displayName} dev server exited early (code ${child.exitCode ?? child.signalCode}).\n${logs}`);
       }
       try {
         const res = await fetch(url, { signal: AbortSignal.timeout(2_000) });
@@ -212,7 +218,7 @@ export async function startDevServer(options: {
       }
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
-    throw new Error(`Next.js dev server did not become ready at ${url} within ${Math.round(timeoutMs / 1000)}s.\n${logs}`);
+    throw new Error(`${descriptor.displayName} dev server did not become ready at ${url} within ${Math.round(timeoutMs / 1000)}s.\n${logs}`);
   } catch (err) {
     await stop();
     throw err;
