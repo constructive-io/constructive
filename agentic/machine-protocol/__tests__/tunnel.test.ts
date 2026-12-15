@@ -185,4 +185,30 @@ describe('machine-protocol v2 tunnel codec', () => {
       )
     ).toThrow(/exceeds/);
   });
+
+  test('path parsers answer null for a malformed percent escape instead of throwing', () => {
+    expect(parseTunnelRpcPath('/v2/databases/%zz/machines/m-1/rpc/x')).toBeNull();
+    expect(parseTunnelStreamPath('/v2/databases/db-1/machines/%E0%A4%A/stream')).toBeNull();
+    expect(parseTunnelStatusPath('/v2/databases/%/machines/m-1/status')).toBeNull();
+  });
+
+  test('size caps count encoded bytes, not UTF-16 units', () => {
+    // 3 bytes each in UTF-8, 1 UTF-16 unit: under the cap by length, over it by bytes.
+    const wide = '\u20ac'.repeat(Math.floor(MAX_HOST_FACTS_BYTES / 2));
+    expect(() =>
+      decodeTunnelFrame(
+        JSON.stringify({
+          type: 'host_facts',
+          facts: {
+            hostname: wide,
+            platform: 'darwin',
+            arch: 'arm64',
+            version: '1.0.0',
+            kind: 'desktop',
+            workspaces: []
+          }
+        })
+      )
+    ).toThrow(/exceeds/);
+  });
 });
