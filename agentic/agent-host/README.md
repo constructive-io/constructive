@@ -12,10 +12,14 @@ the relay carry none of it.
 constructive-agent-host --run <run_id> [--harness <name>] [--cwd <dir>] [--config <file>]
 ```
 
-The runner appends `--run <run_id>` and, when the client asked for a directory,
-`--cwd <dir>` to whatever arguments the session was opened with (`--harness pi`,
-typically). The run must already exist and be a `placement: 'local'` run the
-credential can see; the host adopts it, never creates one.
+The relay folds the session's binding into its arguments — `--run <run_id>`, and
+`--cwd <dir>` when the client asked for a directory — and the runner passes
+those arguments through unchanged. The runner does start the host in a
+directory of the caller's choosing, though: the session's `cwd` is the policy
+root or a folder under it, so the directory the host is started in, and the
+`--cwd` it resolves, are both confined to the policy. The run must already
+exist and be a `placement: 'local'` run the credential can see; the host adopts
+it, never creates one.
 
 ## The pipe contract
 
@@ -86,8 +90,14 @@ credential the `constructive` CLI and the Desktop use**: appstash's
 
 The **model key is pi's own**: pi reads its auth storage under its agent
 directory (`agentDir` in the host config, or pi's default) and nothing in this
-package reads, holds or logs it. No credential of either kind is ever written
-to stdout, so none reaches the relay's ledger.
+package reads, holds or logs it. The host writes no credential of its own to
+stdout, so none of its own reaches the relay's ledger.
+
+It cannot promise more than that. What a tool returns is forwarded as the
+tool's output, so a gate rule that allows the agent to read pi's auth file, or
+to print the environment the runner let through, can put a credential in the run
+log. The gate's rules are the control for that: an `allow` on `read` or `bash`
+is also a decision about what may reach the relay.
 
 Because the runner passes only allow-listed environment variables to what it
 spawns, a machine policy that runs this host must allow at least `HOME`
