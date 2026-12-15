@@ -139,12 +139,12 @@ importers:
       '@agentic-kit/run-log-gate':
         specifier: workspace:^
         version: link:../run-log-gate/dist
-      '@constructive-db/harness-registry':
-        specifier: workspace:^
-        version: link:../harness-registry/dist
       '@constructive-db/machine-protocol':
         specifier: workspace:^
         version: link:../machine-protocol/dist
+      '@constructive-fn/harness-registry':
+        specifier: workspace:^
+        version: link:../harness-registry/dist
       appstash:
         specifier: ^0.8.0
         version: 0.8.2
