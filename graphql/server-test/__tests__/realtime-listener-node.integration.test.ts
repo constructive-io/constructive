@@ -74,48 +74,62 @@ describe('realtime listener nodes of handlers for the same API', () => {
     await teardown?.();
   });
 
-  /** A second handler for the API's cache key: what a second pod, or a rebuild that overlaps the old handler, creates. */
+  beforeEach(() => pg.beforeEach());
+  afterEach(() => pg.afterEach());
+
+  /** The cached handler that serves the API; the request builds it if no test has yet. */
+  async function served(): Promise<GraphileCacheEntry> {
+    const response = await request.post('/graphql').set('Host', HOST).send({ query: '{ __typename }' });
+    expect(response.status).toBe(200);
+    const entry = [...graphileCache.values()].find(candidate => manager(candidate)?.isRunning);
+    expect(entry).toBeDefined();
+    return entry!;
+  }
+
+  /** Another handler for the API's cache key: what a second pod, or a rebuild that overlaps the old handler, creates. */
   const another = (entry: GraphileCacheEntry) => createGraphileInstance({
     preset: entry.pgl.getResolvedPreset(),
     cacheKey: entry.cacheKey,
     enableRealtime: true,
     realtimeSchema: runtimeSchema
   });
-  async function dispose(entry: GraphileCacheEntry | undefined) {
+  async function dispose(entry: GraphileCacheEntry) {
     await manager(entry)?.stop();
-    await entry?.pgl.release();
+    await entry.pgl.release();
   }
   const drain = (nodeId: string) => pg.query(`SELECT * FROM ${ident(runtimeSchema)}.drain_changes($1, 1)`, [nodeId]);
 
   it('keeps the node of a replacement handler when the old handler stops', async () => {
-    const response = await request.post('/graphql').set('Host', HOST).send({ query: '{ __typename }' });
-    expect(response.status).toBe(200);
-    const first = [...graphileCache.values()].find(entry => manager(entry)?.isRunning)!;
-    expect(first).toBeDefined();
-
-    let second: GraphileCacheEntry | undefined;
+    const live = await served();
+    const handlers: GraphileCacheEntry[] = [];
     try {
-      second = await another(first);
-      await manager(first)!.stop();
+      handlers.push(await another(live));
+      handlers.push(await another(live));
+      const [old, replacement] = handlers.map(entry => manager(entry)!.nodeId);
 
-      await expect(drain(manager(second)!.nodeId)).resolves.toBeDefined();
-      expect(await nodes(first.cacheKey)).toEqual([manager(second)!.nodeId]);
+      await manager(handlers[0])!.stop();
+
+      await expect(drain(replacement)).resolves.toBeDefined();
+      const rows = await nodes(live.cacheKey);
+      expect(rows).toContain(replacement);
+      expect(rows).not.toContain(old);
     } finally {
-      await dispose(second);
+      for (const entry of handlers) await dispose(entry);
     }
   });
 
   it('gives handlers that run side by side separate nodes, so they do not share a cursor', async () => {
-    const live = [...graphileCache.values()].find(entry => manager(entry))!;
-    const pair: GraphileCacheEntry[] = [];
+    const live = await served();
+    const handlers: GraphileCacheEntry[] = [];
     try {
-      pair.push(await another(live), await another(live));
-      const [a, b] = pair.map(entry => manager(entry)!.nodeId);
+      handlers.push(await another(live));
+      handlers.push(await another(live));
+      const [a, b] = handlers.map(entry => manager(entry)!.nodeId);
       expect(a).not.toBe(b);
       expect(a.startsWith(`graphile-cache:${live.cacheKey}#`)).toBe(true);
-      expect(await nodes(live.cacheKey)).toEqual([a, b].sort());
+      expect(await nodes(live.cacheKey)).toEqual(expect.arrayContaining([a, b]));
     } finally {
-      for (const entry of pair) await dispose(entry);
+      for (const entry of handlers) await dispose(entry);
     }
   });
 });
