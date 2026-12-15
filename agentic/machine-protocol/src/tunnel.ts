@@ -54,6 +54,29 @@ export function tunnelCredentialFromSubprotocols(header: string | undefined): st
   return values[1];
 }
 
+/**
+ * The two id segments of a tunnel URL, percent-decoded. Null on a malformed
+ * escape (`%zz`): a path that does not parse is not a tunnel route, and the
+ * parsers run on unauthenticated input, so they answer null rather than throw.
+ */
+function decodeMachineAddress(
+  databaseId: string,
+  machineId: string
+): { databaseId: string; machineId: string } | null {
+  try {
+    return {
+      databaseId: decodeURIComponent(databaseId),
+      machineId: decodeURIComponent(machineId)
+    };
+  } catch (err) {
+    if (err instanceof URIError) return null;
+    throw err;
+  }
+}
+
+/** Encoded size in bytes: the caps bound memory and wire size, not UTF-16 units. */
+const utf8ByteLength = (value: string): number => new TextEncoder().encode(value).length;
+
 export interface ParsedTunnelRpcPath {
   databaseId: string;
   machineId: string;
@@ -65,11 +88,8 @@ export function parseTunnelRpcPath(pathname: string): ParsedTunnelRpcPath | null
   if (!match) return null;
   const routePath = match[3];
   if (!isSafeTunnelRoutePath(routePath)) return null;
-  return {
-    databaseId: decodeURIComponent(match[1]),
-    machineId: decodeURIComponent(match[2]),
-    routePath
-  };
+  const ids = decodeMachineAddress(match[1], match[2]);
+  return ids ? { ...ids, routePath } : null;
 }
 
 export function parseTunnelStreamPath(
@@ -77,10 +97,7 @@ export function parseTunnelStreamPath(
 ): { databaseId: string; machineId: string } | null {
   const match = /^\/v2\/databases\/([^/]+)\/machines\/([^/]+)\/stream$/.exec(pathname);
   if (!match) return null;
-  return {
-    databaseId: decodeURIComponent(match[1]),
-    machineId: decodeURIComponent(match[2])
-  };
+  return decodeMachineAddress(match[1], match[2]);
 }
 
 export function parseTunnelStatusPath(
@@ -88,10 +105,7 @@ export function parseTunnelStatusPath(
 ): { databaseId: string; machineId: string } | null {
   const match = /^\/v2\/databases\/([^/]+)\/machines\/([^/]+)\/status$/.exec(pathname);
   if (!match) return null;
-  return {
-    databaseId: decodeURIComponent(match[1]),
-    machineId: decodeURIComponent(match[2])
-  };
+  return decodeMachineAddress(match[1], match[2]);
 }
 
 /** Validate an internal daemon route path (pathname + optional query). */
@@ -366,7 +380,7 @@ function assertHostFacts(raw: unknown): void {
     }
   }
   const serialized = JSON.stringify(raw);
-  if (serialized.length > MAX_HOST_FACTS_BYTES) {
+  if (utf8ByteLength(serialized) > MAX_HOST_FACTS_BYTES) {
     throw new Error(
       `machine-protocol: 'host_facts' exceeds ${MAX_HOST_FACTS_BYTES} bytes`
     );
@@ -453,7 +467,7 @@ export function decodeTunnelFrame(raw: string): TunnelFrame {
     if (!isNonEmptyString(frame.streamId) || typeof frame.data !== 'string') {
       throw new Error("machine-protocol: 'stream_data' missing streamId/data");
     }
-    if (frame.data.length > MAX_TUNNEL_CHUNK_BYTES) {
+    if (utf8ByteLength(frame.data) > MAX_TUNNEL_CHUNK_BYTES) {
       throw new Error(`machine-protocol: 'stream_data' chunk exceeds ${MAX_TUNNEL_CHUNK_BYTES}`);
     }
     assertOptionalEncoding(frame.encoding, "'stream_data' encoding");
