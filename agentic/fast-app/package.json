@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/fast-app",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Host-neutral Constructive fast-app kit — AppSpec validation/translation/delta, curated blueprints, CORS/origins doctor, static site deploy, template preflight/unpack, and headless verification shared by CLI, MCP, and Desktop",
   "main": "index.js",

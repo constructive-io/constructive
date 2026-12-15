@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/test-codegen-app",
-  "version": "2.21.20",
+  "version": "2.21.21",
   "private": true,
   "type": "module",
   "scripts": {

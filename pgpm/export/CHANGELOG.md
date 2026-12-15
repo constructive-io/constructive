@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.26.18](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.17...@pgpmjs/export@1.26.18) (2026-12-15)
+
+**Note:** Version bump only for package @pgpmjs/export
+
 ## [1.26.17](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.16...@pgpmjs/export@1.26.17) (2026-12-14)
 
 **Note:** Version bump only for package @pgpmjs/export

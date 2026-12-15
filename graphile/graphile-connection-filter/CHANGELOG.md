@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.1](https://github.com/constructive-io/constructive/compare/graphile-connection-filter@2.21.0...graphile-connection-filter@2.21.1) (2026-12-15)
+
+### Bug Fixes
+
+- **codegen,connection-filter,db-tools:** support PostGraphile 5.3 ConstructiveInternalType* domain scalars ([#2166](https://github.com/constructive-io/constructive/issues/2166)) ([b3bc2ed](https://github.com/constructive-io/constructive/commit/b3bc2ed3b3f5f1122f8ee9d4a58bb939f090b30b))
+
 # [2.21.0](https://github.com/constructive-io/constructive/compare/graphile-connection-filter@2.20.13...graphile-connection-filter@2.21.0) (2026-12-14)
 
 ### Features

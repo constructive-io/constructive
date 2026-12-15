@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.21](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.20...@constructive-io/test-codegen-app@2.21.21) (2026-12-15)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
 ## [2.21.20](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.19...@constructive-io/test-codegen-app@2.21.20) (2026-12-14)
 
 **Note:** Version bump only for package @constructive-io/test-codegen-app

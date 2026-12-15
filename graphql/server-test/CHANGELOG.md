@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.48.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.0...graphql-server-test@3.48.1) (2026-12-15)
+
+### Bug Fixes
+
+- **graphile-cache:** give each realtime manager its own listener node ([#2167](https://github.com/constructive-io/constructive/issues/2167)) ([d949215](https://github.com/constructive-io/constructive/commit/d94921536b197d49ee68109c2e9add20b4d2279b))
+
 # [3.48.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.47.7...graphql-server-test@3.48.0) (2026-12-14)
 
 ### Features

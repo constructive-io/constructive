@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.20.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.20.2...@agentic-kit/db-tools@0.20.3) (2026-12-15)
+
+### Bug Fixes
+
+- **codegen,connection-filter,db-tools:** support PostGraphile 5.3 ConstructiveInternalType* domain scalars ([#2166](https://github.com/constructive-io/constructive/issues/2166)) ([b3bc2ed](https://github.com/constructive-io/constructive/commit/b3bc2ed3b3f5f1122f8ee9d4a58bb939f090b30b))
+
 ## [0.20.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.20.1...@agentic-kit/db-tools@0.20.2) (2026-12-14)
 
 **Note:** Version bump only for package @agentic-kit/db-tools
