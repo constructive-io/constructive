@@ -1,0 +1,36 @@
+{
+  "name": "@constructive-fn/harness-registry",
+  "version": "0.1.0",
+  "description": "The harness names Constructive's coding agent runs on and how a host resolves a request to one of them — shared by the agent:code_task pod and the machine's constructive-agent-host so the two carry one registry and differ only in where they run.",
+  "author": "Constructive <developers@constructive.io>",
+  "license": "MIT",
+  "homepage": "https://github.com/constructive-io/constructive",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/constructive",
+    "directory": "agentic/harness-registry"
+  },
+  "bugs": {
+    "url": "https://github.com/constructive-io/constructive/issues"
+  },
+  "keywords": [
+    "agent",
+    "harness",
+    "registry"
+  ],
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "scripts": {
+    "prepack": "npm run build",
+    "build": "makage build && cp LICENSE dist/LICENSE",
+    "build:dev": "makage build --dev && cp LICENSE dist/LICENSE",
+    "clean": "makage clean",
+    "lint": "eslint . --fix",
+    "test": "jest"
+  }
+}

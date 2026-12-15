@@ -1,0 +1,57 @@
+{
+  "name": "@constructive-db/agent-host",
+  "version": "0.1.0",
+  "description": "constructive-agent-host: the coding agent as a child process on a user's own machine. Harness-neutral — a registry of @agentic-kit/harness adapters, pi first — with the run log, the run gate and the working directory attached here, so the machine runner that spawns it relays pipes and knows nothing about agents.",
+  "author": "Constructive <developers@constructive.io>",
+  "license": "MIT",
+  "homepage": "https://github.com/constructive-io/constructive",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/constructive",
+    "directory": "agentic/agent-host"
+  },
+  "bugs": {
+    "url": "https://github.com/constructive-io/constructive/issues"
+  },
+  "keywords": [
+    "agent",
+    "harness",
+    "pi",
+    "run-log"
+  ],
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "bin": {
+    "constructive-agent-host": "run.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "scripts": {
+    "prepack": "npm run build",
+    "build": "makage build && cp LICENSE dist/LICENSE && node scripts/prepare-dist-manifest.mjs",
+    "build:dev": "makage build --dev && cp LICENSE dist/LICENSE && node scripts/prepare-dist-manifest.mjs",
+    "clean": "makage clean",
+    "lint": "eslint . --fix",
+    "start": "node dist/run.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@agentic-kit/harness": "workspace:^",
+    "@agentic-kit/pi": "workspace:^",
+    "@agentic-kit/run-log": "workspace:^",
+    "@agentic-kit/run-log-client": "workspace:^",
+    "@agentic-kit/run-log-gate": "workspace:^",
+    "@constructive-db/machine-protocol": "workspace:^",
+    "@constructive-fn/harness-registry": "workspace:^",
+    "appstash": "^0.8.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=0.79.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.7.0"
+  }
+}
