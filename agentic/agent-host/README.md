@@ -1,4 +1,4 @@
-# @constructive-db/agent-host
+# @constructive-io/agent-host
 
 `constructive-agent-host`: the coding agent as a child process on a user's own
 machine. The machine runner (`@constructive-db/machine-runner`) spawns it for a
@@ -38,7 +38,7 @@ it, never creates one.
 ## Harnesses
 
 The host is a registry of `HarnessAdapter`s from `@agentic-kit/harness`, keyed
-by the names in `@constructive-fn/harness-registry` — the same names and the
+by the names in `@constructive-io/harness-registry` — the same names and the
 same resolution `agent:code_task` uses for its Kubernetes Job pods, so a run
 asks for `pi` and gets pi whether it lands in a pod or on a machine. Only the
 placement differs: the pod restores a workspace and reads a Job environment;

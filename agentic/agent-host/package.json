@@ -1,5 +1,5 @@
 {
-  "name": "@constructive-db/agent-host",
+  "name": "@constructive-io/agent-host",
   "version": "0.1.0",
   "description": "constructive-agent-host: the coding agent as a child process on a user's own machine. Harness-neutral — a registry of @agentic-kit/harness adapters, pi first — with the run log, the run gate and the working directory attached here, so the machine runner that spawns it relays pipes and knows nothing about agents.",
   "author": "Constructive <developers@constructive.io>",
@@ -45,7 +45,7 @@
     "@agentic-kit/run-log-client": "workspace:^",
     "@agentic-kit/run-log-gate": "workspace:^",
     "@constructive-db/machine-protocol": "workspace:^",
-    "@constructive-fn/harness-registry": "workspace:^",
+    "@constructive-io/harness-registry": "workspace:^",
     "appstash": "^0.8.0"
   },
   "peerDependencies": {

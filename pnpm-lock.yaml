@@ -142,7 +142,7 @@ importers:
       '@constructive-db/machine-protocol':
         specifier: workspace:^
         version: link:../machine-protocol/dist
-      '@constructive-fn/harness-registry':
+      '@constructive-io/harness-registry':
         specifier: workspace:^
         version: link:../harness-registry/dist
       appstash:

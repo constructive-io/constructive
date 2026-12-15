@@ -1,11 +1,11 @@
 // The harnesses this host carries, by the shared name. The names and the
-// resolution are `@constructive-fn/harness-registry`, the same ones
+// resolution are `@constructive-io/harness-registry`, the same ones
 // `agent:code_task` keys its runners by; what is here is only what a name
 // means on a user's machine. Adding a harness is one entry in `HOST_HARNESSES`
 // — the runner that spawns this binary never changes.
 
-import type { Harness, HarnessSubset } from '@constructive-fn/harness-registry';
-import { carriedHarnesses, resolveHarness } from '@constructive-fn/harness-registry';
+import type { Harness, HarnessSubset } from '@constructive-io/harness-registry';
+import { carriedHarnesses, resolveHarness } from '@constructive-io/harness-registry';
 
 import type { AnyHostHarness } from './harness';
 import { piHostHarness } from './harnesses/pi';
