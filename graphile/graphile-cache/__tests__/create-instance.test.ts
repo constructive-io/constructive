@@ -33,6 +33,17 @@ it('passes the registered physical schema to the manager', async () => {
   expect(entry.realtimeManager).toEqual({ start, stop });
 });
 
+it('gives every manager its own listener node, even for the same cache key', async () => {
+  const options = { preset, cacheKey: 'api.example.com', enableRealtime: true, realtimeSchema: 'rt_tenant_123' };
+  await createGraphileInstance(options);
+  await createGraphileInstance(options);
+  const nodeIds = (RealtimeManager as jest.Mock).mock.calls.map(([managerOptions]) => managerOptions.nodeId);
+  for (const nodeId of nodeIds) {
+    expect(nodeId).toMatch(/^graphile-cache:api\.example\.com#[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  }
+  expect(new Set(nodeIds).size).toBe(2);
+});
+
 it.each([
   { enableRealtime: true },
   { enableRealtime: false, realtimeSchema: 'rt_tenant_123' }

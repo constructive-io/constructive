@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 import { Logger } from '@pgpmjs/logger';
@@ -11,6 +12,15 @@ import { disposeUncachedEntry, type GraphileCacheEntry, MIN_ENTRY_HEAP_BYTES } f
 import { createPresetServicesReleaser } from './preset-services';
 
 const log = new Logger('graphile-cache:create');
+
+/**
+ * The listener node of one RealtimeManager. The database keys a node's cursor
+ * and its subscriber rows by this id, and a stopping manager deletes them, so
+ * no two managers may share it: not the pods of a deployment, and not an old
+ * and a new handler for the same key in one process. The cache key keeps logs
+ * readable; the suffix after `#` makes the id unique.
+ */
+const realtimeNodeId = (cacheKey: string): string => `graphile-cache:${cacheKey}#${randomUUID()}`;
 
 interface GraphileInstanceOptions {
   preset: any;
@@ -124,7 +134,7 @@ export const createGraphileInstance = async (
         const manager = new RealtimeManager({
           pgSubscriber,
           pool,
-          nodeId: `graphile-cache:${cacheKey}`,
+          nodeId: realtimeNodeId(cacheKey),
           schema: realtimeSchema,
         });
 
