@@ -1,4 +1,4 @@
-// @constructive-io/agent-host — the coding agent as an ordinary child process
+// @constructive-db/agent-host — the coding agent as an ordinary child process
 // on a user's machine. The bin is `constructive-agent-host`; this module is the
 // same host as a library, for tests and for whoever embeds it elsewhere.
 

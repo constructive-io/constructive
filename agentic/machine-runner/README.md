@@ -13,7 +13,7 @@ The runner knows nothing about what it runs. It has no notion of agents,
 Claude, Codex, runs, approvals or events; it never reads a byte of a
 command's output. Everything agentic sits *above* it, as ordinary commands
 (`constructive-agent-cli` from `@constructive-db/agent-cli`,
-`constructive-agent-host` from `@constructive-io/agent-host`) that the relay
+`constructive-agent-host` from `@constructive-db/agent-host`) that the relay
 asks it to run and whose stdout the relay interprets. Keep it that way.
 
 ## Install
