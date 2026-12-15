@@ -105,6 +105,48 @@ describe('pi registry entry', () => {
     expect(session.aborts).toBe(1);
   });
 
+  it('reports a turn pi ended on an error or an abort as a failed result, and the next turn as success', async () => {
+    const session = fakeSession();
+    const host = attachPiSession(session);
+    const events: AgentEvent[] = [];
+    host.onEvent(event => events.push(event));
+
+    session.fire({ type: 'agent_start' });
+    session.fire({
+      type: 'message_end',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'partial' }],
+        stopReason: 'error',
+        errorMessage: 'provider overloaded'
+      }
+    });
+    session.fire({ type: 'agent_end' });
+
+    session.fire({ type: 'agent_start' });
+    session.fire({
+      type: 'message_end',
+      message: { role: 'assistant', content: [{ type: 'text', text: 'x' }], stopReason: 'aborted' }
+    });
+    session.fire({ type: 'agent_end' });
+
+    session.fire({ type: 'agent_start' });
+    session.fire({
+      type: 'message_end',
+      message: { role: 'assistant', content: [{ type: 'text', text: 'done' }], stopReason: 'stop' }
+    });
+    session.fire({ type: 'agent_end' });
+
+    expect(events).toEqual([
+      { kind: 'text', text: 'partial' },
+      { kind: 'result', ok: false, summary: 'provider overloaded' },
+      { kind: 'text', text: 'x' },
+      { kind: 'result', ok: false, summary: 'turn ended: aborted' },
+      { kind: 'text', text: 'done' },
+      { kind: 'result', ok: true }
+    ]);
+  });
+
   it('refuses a session pi opened with no model, naming the credential bootstrap', () => {
     const harness = createPiHostHarness({ loadPi: async () => ({}) as never });
     const run = { session: { ...fakeSession(), model: undefined } } as never;

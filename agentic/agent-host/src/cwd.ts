@@ -56,7 +56,11 @@ export function resolveHostCwd(root: string, requested: string | undefined): str
   if (requested === undefined) return realRoot;
   const resolved = realPath(path.resolve(root, requested));
   const relative = path.relative(realRoot, resolved);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  // A parent is `..` itself or a path through one; a child whose own name
+  // begins with two dots (`..cache`) is still a child.
+  const outside =
+    relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+  if (outside) {
     throw new Error(
       `agent-host: requested cwd '${requested}' is outside the working directory '${root}'`
     );

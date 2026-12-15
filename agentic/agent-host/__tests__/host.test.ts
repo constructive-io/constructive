@@ -353,6 +353,49 @@ describe('runAgentHost', () => {
     expect(io.err.join('')).toContain('close failed: transcript not flushed');
   });
 
+  it('does not dispatch a queued prompt once shutdown has started', async () => {
+    const fake = fakeHarness();
+    let releaseFirst!: () => void;
+    const slow = defineHostHarness<FakeStart, FakeRun>({
+      adapter: fake.adapter,
+      compose: async lanes => ({ lanes }),
+      attach(run) {
+        const session = fake.harness.attach(run);
+        const held = new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
+        return {
+          ...session,
+          async prompt(text: string) {
+            await session.prompt(text);
+            if (text === 'first') await held;
+          }
+        };
+      }
+    });
+    const runId = randomUUID();
+    const io = pipes();
+    const stop = new AbortController();
+    const exit = runAgentHost({
+      args: { runId },
+      config,
+      registry: { pi: slow },
+      runLog: fakeRunLog(runId),
+      root,
+      io,
+      signal: stop.signal
+    });
+    const run = await started(fake.runs);
+    io.stdin.write('first\n');
+    io.stdin.write('second\n');
+    for (let i = 0; i < 50 && run.prompts.length < 1; i++) await settle();
+    stop.abort();
+    await settle();
+    releaseFirst();
+    expect(await exit).toBe(0);
+    expect(run.prompts).toEqual(['first']);
+  });
+
   it('absorbs a second signal while winding down and still records the terminal state', async () => {
     const fake = fakeHarness();
     const runId = randomUUID();

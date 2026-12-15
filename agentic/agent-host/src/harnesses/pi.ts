@@ -54,7 +54,13 @@ type PiSessionEvent =
   | { type: 'agent_end'; willRetry?: boolean }
   | {
       type: 'message_end';
-      message: { role: string; content: readonly { type: string; text?: string }[] };
+      message: {
+        role: string;
+        content: readonly { type: string; text?: string }[];
+        /** pi's `StopReason`: `stop`, `length`, `toolUse`, `error`, `aborted`, … */
+        stopReason?: string;
+        errorMessage?: string;
+      };
     }
   | { type: 'tool_execution_start'; toolCallId: string; toolName: string; args: unknown }
   | { type: 'tool_execution_end'; toolCallId: string; result: unknown; isError?: boolean }
@@ -66,6 +72,18 @@ export interface PiSessionLike {
   prompt(text: string, options?: { streamingBehavior: 'followUp' }): Promise<void>;
   subscribe(listener: (event: PiSessionEvent) => void): void;
   abort(): Promise<void>;
+}
+
+/**
+ * The line a failed turn is reported with, or undefined when the turn ended
+ * well. pi's `stop` and `length` are answers; `error` and `aborted` are not.
+ */
+function failureOf(ended: { stopReason?: string; errorMessage?: string } | undefined): string | undefined {
+  if (ended === undefined) return undefined;
+  const { stopReason, errorMessage } = ended;
+  if (stopReason !== 'error' && stopReason !== 'aborted') return undefined;
+  if (errorMessage !== undefined && errorMessage.length > 0) return errorMessage;
+  return `turn ended: ${stopReason}`;
 }
 
 /** pi's session as a host session: prompts in, `AgentEvent`s out. */
@@ -83,15 +101,22 @@ export function attachPiSession(
   };
   let turnRunning = false;
   let queuedFallback = modelFallbackMessage;
+  // How the last assistant message of this turn ended, so `agent_end` can say
+  // whether the turn succeeded: pi ends a turn on a model error or an abort the
+  // same way it ends a good one, and a client told `ok: true` after a failure
+  // has no way to know it should retry.
+  let ended: { stopReason?: string; errorMessage?: string } | undefined;
 
   session.subscribe(event => {
     switch (event.type) {
     case 'agent_start':
+      ended = undefined;
       turnRunning = true;
       return;
     case 'message_end': {
       const { message } = event as Extract<PiSessionEvent, { type: 'message_end' }>;
       if (message.role !== 'assistant') return;
+      ended = { stopReason: message.stopReason, errorMessage: message.errorMessage };
       const text = message.content
         .filter(part => part.type === 'text' && typeof part.text === 'string')
         .map(part => part.text)
@@ -117,7 +142,11 @@ export function attachPiSession(
     case 'agent_end': {
       const end = event as Extract<PiSessionEvent, { type: 'agent_end' }>;
       turnRunning = false;
-      if (!end.willRetry) emit({ kind: 'result', ok: true });
+      if (end.willRetry) return;
+      const failure = failureOf(ended);
+      ended = undefined;
+      if (failure !== undefined) emit({ kind: 'result', ok: false, summary: failure });
+      else emit({ kind: 'result', ok: true });
       return;
     }
     case 'auto_retry_start': {

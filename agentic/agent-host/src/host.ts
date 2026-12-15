@@ -148,12 +148,15 @@ export async function runAgentHost(options: RunAgentHostOptions): Promise<number
   note(`run ${runId} started on ${selected.name} in ${cwd}`);
 
   // Prompts are turns, taken in order; a turn that fails is reported as a
-  // result the client sees, and the session stays up for the next one.
+  // result the client sees, and the session stays up for the next one. Once a
+  // stop has begun the queue is dropped rather than drained: the turn in
+  // flight is aborted, and starting the next one would hold the close open for
+  // work the client already asked to end.
   let turns: Promise<void> = Promise.resolve();
   let stopped = false;
   const prompt = (text: string): void => {
     turns = turns
-      .then(() => session.prompt(text))
+      .then(() => (stopped ? undefined : session.prompt(text)))
       .catch((err: unknown) => {
         if (stopped) return;
         const message = describe(err);

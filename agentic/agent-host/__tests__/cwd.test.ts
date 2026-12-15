@@ -43,8 +43,19 @@ describe('resolveHostCwd', () => {
     );
   });
 
+  it('honours a folder inside the root whose name begins with two dots', () => {
+    mkdirSync(path.join(base, '..cache'));
+    expect(resolveHostCwd(base, '..cache')).toBe(path.join(realpathSync(base), '..cache'));
+    expect(resolveHostCwd(base, path.join('..cache', 'work'))).toBe(
+      path.join(realpathSync(base), '..cache', 'work')
+    );
+  });
+
   it('refuses a folder outside the root', () => {
     expect(() => resolveHostCwd(base, '../elsewhere')).toThrow(/outside the working directory/);
+    expect(() => resolveHostCwd(base, path.join('work', '..', '..', 'elsewhere'))).toThrow(
+      /outside the working directory/
+    );
   });
 
   it('refuses a symlink inside the root that points out of it', () => {
