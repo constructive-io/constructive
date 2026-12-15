@@ -329,11 +329,19 @@ export function buildSearchExamples(
   const specialFieldNames = new Set(
     specialGroups.flatMap((g) => g.fields.map((f) => f.name)),
   );
+  const displayTextScalars = new Set([
+    'String',
+    'ConstructiveInternalTypeEmail',
+    'ConstructiveInternalTypeUrl',
+    'ConstructiveInternalTypeHostname',
+    'ConstructiveInternalTypeOrigin',
+    'ConstructiveInternalTypeAttachment',
+  ]);
   const displayField =
     ['title', 'name', 'displayName', 'label'].find((n) => allFieldNames.has(n)) ??
     table?.fields.find(
       (f) =>
-        f.type.gqlType === 'String' &&
+        displayTextScalars.has(f.type.gqlType) &&
         !f.type.isArray &&
         !(f.args && f.args.length > 0) &&
         !specialFieldNames.has(f.name),

@@ -289,25 +289,68 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
         };
 
+        // Pattern-matching operators (LIKE/ILIKE) wrap the caller's substring with
+        // `%` wildcards. When filtering a PostgreSQL DOMAIN with a CHECK constraint
+        // (e.g., `email` requiring `@`, `url`/`origin`/`attachment` requiring
+        // `https?://...`), binding the pattern with the domain codec forces Postgres
+        // to validate the wildcard substring against the domain's CHECK constraint
+        // and throws 23514. Always bind pattern values with the underlying base codec.
+        const makePatternSqlValue = (
+          wrap?: (escapeLikeWildcards: any) => (input: any) => string
+        ) =>
+          wrap
+            ? EXPORTABLE(
+              (
+                escapeLikeWildcards: any,
+                resolveDomains: any,
+                sqlValueWithCodec: any,
+                wrap: any
+              ) =>
+                function (_unused: any, input: any, inputCodec: any) {
+                  return sqlValueWithCodec(
+                    wrap(escapeLikeWildcards)(input),
+                    resolveDomains(inputCodec)
+                  );
+                },
+              [escapeLikeWildcards, resolveDomains, sqlValueWithCodec, wrap]
+            )
+            : EXPORTABLE(
+              (resolveDomains: any, sqlValueWithCodec: any) =>
+                function (_unused: any, input: any, inputCodec: any) {
+                  return sqlValueWithCodec(input, resolveDomains(inputCodec));
+                },
+              [resolveDomains, sqlValueWithCodec]
+            );
+
+        const wrapContains = EXPORTABLE(
+          () => (escape: any) => (input: any) => `%${escape(input)}%`,
+          []
+        );
+        const wrapStartsWith = EXPORTABLE(
+          () => (escape: any) => (input: any) => `${escape(input)}%`,
+          []
+        );
+        const wrapEndsWith = EXPORTABLE(
+          () => (escape: any) => (input: any) => `%${escape(input)}`,
+          []
+        );
+
+        const resolveContainsSqlValue = makePatternSqlValue(wrapContains);
+        const resolveStartsWithSqlValue = makePatternSqlValue(wrapStartsWith);
+        const resolveEndsWithSqlValue = makePatternSqlValue(wrapEndsWith);
+        const resolveLikeSqlValue = makePatternSqlValue();
+
         const patternMatchingOperators: Record<string, any> = {
           includes: {
             description: 'Contains the specified string (case-sensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveContainsSqlValue,
             resolveInputCodec: resolveInputCodecSensitive,
             resolveSqlIdentifier: resolveSqlIdentifierSensitive,
             resolve: EXPORTABLE((sql: any) => (i: any, v: any) => sql`${i} LIKE ${v}`, [sql]),
           },
           notIncludes: {
             description: 'Does not contain the specified string (case-sensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveContainsSqlValue,
             resolveInputCodec: resolveInputCodecSensitive,
             resolveSqlIdentifier: resolveSqlIdentifierSensitive,
             resolve: EXPORTABLE(
@@ -317,11 +360,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           includesInsensitive: {
             description: 'Contains the specified string (case-insensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveContainsSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} ILIKE ${v}`,
               [sql]
@@ -331,11 +370,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           notIncludesInsensitive: {
             description: 'Does not contain the specified string (case-insensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveContainsSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} NOT ILIKE ${v}`,
               [sql]
@@ -345,22 +380,14 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           startsWith: {
             description: 'Starts with the specified string (case-sensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveStartsWithSqlValue,
             resolveInputCodec: resolveInputCodecSensitive,
             resolveSqlIdentifier: resolveSqlIdentifierSensitive,
             resolve: EXPORTABLE((sql: any) => (i: any, v: any) => sql`${i} LIKE ${v}`, [sql]),
           },
           notStartsWith: {
             description: 'Does not start with the specified string (case-sensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveStartsWithSqlValue,
             resolveInputCodec: resolveInputCodecSensitive,
             resolveSqlIdentifier: resolveSqlIdentifierSensitive,
             resolve: EXPORTABLE(
@@ -370,11 +397,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           startsWithInsensitive: {
             description: 'Starts with the specified string (case-insensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveStartsWithSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} ILIKE ${v}`,
               [sql]
@@ -384,11 +407,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           notStartsWithInsensitive: {
             description: 'Does not start with the specified string (case-insensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `${escapeLikeWildcards(input)}%`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveStartsWithSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} NOT ILIKE ${v}`,
               [sql]
@@ -398,22 +417,14 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           endsWith: {
             description: 'Ends with the specified string (case-sensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveEndsWithSqlValue,
             resolveInputCodec: resolveInputCodecSensitive,
             resolveSqlIdentifier: resolveSqlIdentifierSensitive,
             resolve: EXPORTABLE((sql: any) => (i: any, v: any) => sql`${i} LIKE ${v}`, [sql]),
           },
           notEndsWith: {
             description: 'Does not end with the specified string (case-sensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveEndsWithSqlValue,
             resolveInputCodec: resolveInputCodecSensitive,
             resolveSqlIdentifier: resolveSqlIdentifierSensitive,
             resolve: EXPORTABLE(
@@ -423,11 +434,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           endsWithInsensitive: {
             description: 'Ends with the specified string (case-insensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveEndsWithSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} ILIKE ${v}`,
               [sql]
@@ -437,11 +444,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           },
           notEndsWithInsensitive: {
             description: 'Does not end with the specified string (case-insensitive).',
-            resolveInput: EXPORTABLE(
-              (escapeLikeWildcards: any) => (input: any) =>
-                `%${escapeLikeWildcards(input)}`,
-              [escapeLikeWildcards]
-            ),
+            resolveSqlValue: resolveEndsWithSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} NOT ILIKE ${v}`,
               [sql]
@@ -452,6 +455,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           like: {
             description:
               'Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters.',
+            resolveSqlValue: resolveLikeSqlValue,
             resolve: EXPORTABLE((sql: any) => (i: any, v: any) => sql`${i} LIKE ${v}`, [sql]),
             resolveInputCodec: resolveInputCodecSensitive,
             resolveSqlIdentifier: resolveSqlIdentifierSensitive,
@@ -459,6 +463,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           notLike: {
             description:
               'Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters.',
+            resolveSqlValue: resolveLikeSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} NOT LIKE ${v}`,
               [sql]
@@ -469,6 +474,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           likeInsensitive: {
             description:
               'Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters.',
+            resolveSqlValue: resolveLikeSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} ILIKE ${v}`,
               [sql]
@@ -479,6 +485,7 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           notLikeInsensitive: {
             description:
               'Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters.',
+            resolveSqlValue: resolveLikeSqlValue,
             resolve: EXPORTABLE(
               (sql: any) => (i: any, v: any) => sql`${i} NOT ILIKE ${v}`,
               [sql]
@@ -637,22 +644,22 @@ export const ConnectionFilterOperatorsPlugin: GraphileConfig.Plugin = {
           );
 
           const resolveSqlValue = EXPORTABLE(
-            (TYPES: any, name: string, sql: any, sqlValueWithCodec: any) =>
+            (TYPES: any, name: string, resolveDomains: any, sql: any, sqlValueWithCodec: any) =>
               function (_unused: any, input: any, inputCodec: any) {
                 if (name === 'in' || name === 'notIn') {
                   const sqlList = sqlValueWithCodec(input, inputCodec);
-                  if (inputCodec.arrayOfCodec === TYPES.citext) {
+                  if (resolveDomains(inputCodec.arrayOfCodec) === TYPES.citext) {
                     return sqlList;
                   }
                   return sql`(select lower(t) from unnest(${sqlList}) t)`;
                 }
                 const sqlValue = sqlValueWithCodec(input, inputCodec);
-                if (inputCodec === TYPES.citext) {
+                if (resolveDomains(inputCodec) === TYPES.citext) {
                   return sqlValue;
                 }
                 return sql`lower(${sqlValue})`;
               },
-            [TYPES, name, sql, sqlValueWithCodec]
+            [TYPES, name, resolveDomains, sql, sqlValueWithCodec]
           );
 
           const resolveInputCodec = EXPORTABLE(

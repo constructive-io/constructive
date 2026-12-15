@@ -532,3 +532,29 @@ describe('a table whose name has a digit before a letter', () => {
     expect(ready(picked).target).toMatchObject({ rows: [{ tableName: 's3fabcde', keys: ['x1'] }] });
   });
 });
+
+describe('a table with ConstructiveInternalType* string domain columns', () => {
+  beforeEach(() => {
+    TABLES.push(
+      appTable('Member', 'members', 'members', [
+        field('score', 'score', { type: { gqlType: 'Int', isArray: false } }),
+        field('email', 'email', { type: { gqlType: 'ConstructiveInternalTypeEmail', isArray: false, pgType: 'email' } }),
+        field('website', 'website', { type: { gqlType: 'ConstructiveInternalTypeUrl', isArray: false, pgType: 'url' } }),
+      ]) as never,
+    );
+    MODEL.tables.push({ id: 't-members', name: 'members', category: 'APP' });
+    rows.members = [{ id: 'm1', score: 42, email: 'ada@example.com', website: 'https://example.com' }];
+  });
+
+  it('includes ConstructiveInternalType* text columns ahead of numeric columns in delete_records previews', async () => {
+    const { preview } = ready(await precondition([{ table_name: 'members', all: true }]));
+    const query = appRequests().at(-1)?.query ?? '';
+    expect(query).toMatch(/\bemail\b/);
+    expect(query).toMatch(/\bwebsite\b/);
+    expect(preview).toMatchObject({
+      kind: 'delete-records',
+      tables: [{ tableName: 'members', count: 1 }],
+    });
+    expect(JSON.stringify(preview)).toContain('ada@example.com');
+  });
+});

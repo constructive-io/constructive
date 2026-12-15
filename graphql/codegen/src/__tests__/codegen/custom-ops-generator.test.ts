@@ -91,4 +91,51 @@ describe('custom-ops-generator', () => {
       'recentUsers: (InferSelectResult<User, S> | null)[];',
     );
   });
+
+  it('treats ConstructiveInternalType* and unmapped SCALAR return types as non-selectable', () => {
+    const operations: Operation[] = [
+      {
+        name: 'currentOrigin',
+        kind: 'query',
+        args: [],
+        returnType: createTypeRef('SCALAR', 'ConstructiveInternalTypeOrigin'),
+      },
+      {
+        name: 'contactEmail',
+        kind: 'query',
+        args: [
+          {
+            name: 'email',
+            type: createTypeRef(
+              'NON_NULL',
+              null,
+              createTypeRef('SCALAR', 'ConstructiveInternalTypeEmail'),
+            ),
+          },
+        ],
+        returnType: createTypeRef(
+          'NON_NULL',
+          null,
+          createTypeRef('SCALAR', 'ConstructiveInternalTypeEmail'),
+        ),
+      },
+      {
+        name: 'customToken',
+        kind: 'query',
+        args: [],
+        returnType: createTypeRef('SCALAR', 'CustomDomainScalar'),
+      },
+    ];
+
+    const result = generateCustomQueryOpsFile(operations);
+
+    expect(result.content).not.toContain('ConstructiveInternalTypeOriginSelect');
+    expect(result.content).not.toContain('ConstructiveInternalTypeEmailSelect');
+    expect(result.content).not.toContain('CustomDomainScalarSelect');
+    expect(result.content).toMatch(/currentOrigin:\s*string\s*\|\s*null;/);
+    expect(result.content).toMatch(/contactEmail:\s*string;/);
+    expect(result.content).toMatch(/customToken:\s*unknown\s*\|\s*null;/);
+    expect(result.content).toMatch(/email:\s*string;/);
+    expect(result.content).toContain('type: "ConstructiveInternalTypeEmail!"');
+  });
 });

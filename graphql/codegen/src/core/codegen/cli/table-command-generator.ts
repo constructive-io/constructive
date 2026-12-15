@@ -61,6 +61,11 @@ const KNOWN_SCALARS = new Set([
   'String', 'Boolean', 'Int', 'BigInt', 'Float', 'UUID',
   'JSON', 'GeoJSON', 'Datetime', 'Date', 'Time', 'Cursor',
   'BigFloat', 'Interval',
+  'ConstructiveInternalTypeEmail',
+  'ConstructiveInternalTypeUrl',
+  'ConstructiveInternalTypeHostname',
+  'ConstructiveInternalTypeOrigin',
+  'ConstructiveInternalTypeAttachment',
 ]);
 
 /**
