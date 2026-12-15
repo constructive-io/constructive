@@ -45,7 +45,7 @@
     "@agentic-kit/run-log-client": "workspace:^",
     "@agentic-kit/run-log-gate": "workspace:^",
     "@constructive-db/machine-protocol": "workspace:^",
-    "@constructive-fn/harness-registry": "workspace:^",
+    "@constructive-db/harness-registry": "workspace:^",
     "appstash": "^0.8.0"
   },
   "peerDependencies": {

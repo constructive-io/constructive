@@ -2,7 +2,7 @@
   <img height="250" src="https://raw.githubusercontent.com/constructive-io/constructive/refs/heads/main/assets/outline-logo.svg" />
 </p>
 
-# @constructive-fn/harness-registry
+# @constructive-db/harness-registry
 
 The harness names Constructive's coding agent runs on, and how a host resolves a
 request to one of them. Two hosts import it and carry one registry between them:
@@ -13,7 +13,7 @@ request to one of them. Two hosts import it and carry one registry between them:
 | `compute/lib/agent-host` (`constructive-agent-host`) | the user's own machine, over the machine relay | `pi` |
 
 ```ts
-import { HARNESSES, resolveHarness, type HarnessRegistry } from '@constructive-fn/harness-registry';
+import { HARNESSES, resolveHarness, type HarnessRegistry } from '@constructive-db/harness-registry';
 
 // A host that carries every harness: the record is exhaustive by type.
 const RUNNERS: HarnessRegistry<Runner> = { pi: runPi, agentic: runAgentic };
