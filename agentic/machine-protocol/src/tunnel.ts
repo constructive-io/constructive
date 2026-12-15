@@ -387,7 +387,18 @@ function assertHostFacts(raw: unknown): void {
   }
 }
 
+function assertStreamDataSize(data: string): void {
+  if (utf8ByteLength(data) > MAX_TUNNEL_CHUNK_BYTES) {
+    throw new Error(`machine-protocol: 'stream_data' chunk exceeds ${MAX_TUNNEL_CHUNK_BYTES}`);
+  }
+}
+
 export function encodeTunnelFrame(frame: TunnelFrame): string {
+  if (frame.type === 'host_facts') {
+    assertHostFacts(frame.facts);
+  } else if (frame.type === 'stream_data') {
+    assertStreamDataSize(frame.data);
+  }
   return JSON.stringify(frame);
 }
 
@@ -467,9 +478,7 @@ export function decodeTunnelFrame(raw: string): TunnelFrame {
     if (!isNonEmptyString(frame.streamId) || typeof frame.data !== 'string') {
       throw new Error("machine-protocol: 'stream_data' missing streamId/data");
     }
-    if (utf8ByteLength(frame.data) > MAX_TUNNEL_CHUNK_BYTES) {
-      throw new Error(`machine-protocol: 'stream_data' chunk exceeds ${MAX_TUNNEL_CHUNK_BYTES}`);
-    }
+    assertStreamDataSize(frame.data);
     assertOptionalEncoding(frame.encoding, "'stream_data' encoding");
     break;
   case 'stream_end':

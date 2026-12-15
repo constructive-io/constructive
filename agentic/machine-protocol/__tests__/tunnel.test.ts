@@ -3,6 +3,7 @@ import {
   encodeTunnelFrame,
   isSafeTunnelRoutePath,
   MAX_HOST_FACTS_BYTES,
+  MAX_TUNNEL_CHUNK_BYTES,
   parseTunnelRpcPath,
   parseTunnelStatusPath,
   parseTunnelStreamPath,
@@ -192,23 +193,63 @@ describe('machine-protocol v2 tunnel codec', () => {
     expect(parseTunnelStatusPath('/v2/databases/%/machines/m-1/status')).toBeNull();
   });
 
-  test('size caps count encoded bytes, not UTF-16 units', () => {
+  test('size caps count encoded bytes, not UTF-16 units, on both encode and decode', () => {
     // 3 bytes each in UTF-8, 1 UTF-16 unit: under the cap by length, over it by bytes.
-    const wide = '\u20ac'.repeat(Math.floor(MAX_HOST_FACTS_BYTES / 2));
+    const wideFacts = '\u20ac'.repeat(Math.floor(MAX_HOST_FACTS_BYTES / 2));
+    const overFactsFrame: TunnelFrame = {
+      type: 'host_facts',
+      facts: {
+        hostname: wideFacts,
+        platform: 'darwin',
+        arch: 'arm64',
+        version: '1.0.0',
+        kind: 'desktop',
+        workspaces: []
+      }
+    };
+    expect(() => encodeTunnelFrame(overFactsFrame)).toThrow(/exceeds/);
+    expect(() => decodeTunnelFrame(JSON.stringify(overFactsFrame))).toThrow(/exceeds/);
+
+    // Exact host_facts limit is accepted on both encode and decode; +1 byte is rejected.
+    const baseFacts = {
+      hostname: '',
+      platform: 'darwin',
+      arch: 'arm64',
+      version: '1.0.0',
+      kind: 'desktop' as const,
+      workspaces: [] as Array<{ id: string; name: string; cwd: string }>
+    };
+    const overhead = Buffer.byteLength(JSON.stringify(baseFacts), 'utf8');
+    const exactFactsFrame: TunnelFrame = {
+      type: 'host_facts',
+      facts: { ...baseFacts, hostname: 'a'.repeat(MAX_HOST_FACTS_BYTES - overhead) }
+    };
+    expect(decodeTunnelFrame(encodeTunnelFrame(exactFactsFrame))).toEqual(exactFactsFrame);
     expect(() =>
-      decodeTunnelFrame(
-        JSON.stringify({
-          type: 'host_facts',
-          facts: {
-            hostname: wide,
-            platform: 'darwin',
-            arch: 'arm64',
-            version: '1.0.0',
-            kind: 'desktop',
-            workspaces: []
-          }
-        })
-      )
+      encodeTunnelFrame({
+        type: 'host_facts',
+        facts: { ...baseFacts, hostname: 'a'.repeat(MAX_HOST_FACTS_BYTES - overhead + 1) }
+      })
     ).toThrow(/exceeds/);
+
+    // stream_data enforces UTF-8 byte cap on both encode and decode, accepting exact limit.
+    const exactChunk: TunnelFrame = {
+      type: 'stream_data',
+      streamId: 's1',
+      data: 'a'.repeat(MAX_TUNNEL_CHUNK_BYTES),
+      encoding: 'utf8'
+    };
+    expect(decodeTunnelFrame(encodeTunnelFrame(exactChunk))).toEqual(exactChunk);
+    expect(() =>
+      encodeTunnelFrame({ ...exactChunk, data: 'a'.repeat(MAX_TUNNEL_CHUNK_BYTES + 1) })
+    ).toThrow(/exceeds/);
+    const wideChunk: TunnelFrame = {
+      type: 'stream_data',
+      streamId: 's1',
+      data: '\u20ac'.repeat(Math.floor(MAX_TUNNEL_CHUNK_BYTES / 2)),
+      encoding: 'utf8'
+    };
+    expect(() => encodeTunnelFrame(wideChunk)).toThrow(/exceeds/);
+    expect(() => decodeTunnelFrame(JSON.stringify(wideChunk))).toThrow(/exceeds/);
   });
 });
