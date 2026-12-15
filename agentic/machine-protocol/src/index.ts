@@ -35,6 +35,8 @@
 // the tenant that issued it, and RLS decides everything after that. Addressing a
 // database you have no credential for is simply a refusal.
 
+export * from './tunnel';
+
 // Token hashing is deliberately NOT re-exported here: it needs node's `crypto`,
 // and this index is imported by the browser terminal. Node consumers reach it at
 // `@constructive-db/machine-protocol/token`.

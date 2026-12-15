@@ -1,0 +1,188 @@
+import {
+  decodeTunnelFrame,
+  encodeTunnelFrame,
+  isSafeTunnelRoutePath,
+  MAX_HOST_FACTS_BYTES,
+  parseTunnelRpcPath,
+  parseTunnelStatusPath,
+  parseTunnelStreamPath,
+  sanitizeTunnelHeaders,
+  TUNNEL_SUBPROTOCOL,
+  tunnelCredentialFromSubprotocols,
+  TunnelFrame,
+  tunnelRpcPath,
+  tunnelStatusPath,
+  tunnelStreamPath,
+  tunnelSubprotocols
+} from '../src/tunnel';
+
+describe('machine-protocol v2 tunnel codec', () => {
+  test('round-trips every v2 tunnel frame type', () => {
+    const frames: TunnelFrame[] = [
+      {
+        type: 'enrolled',
+        machineId: 'm1',
+        principalId: 'p1',
+        credential: 'cnc_lane_v1.tok',
+        expiresAt: 1700000000
+      },
+      {
+        type: 'host_facts',
+        facts: {
+          hostname: 'phat-macbook',
+          platform: 'darwin',
+          arch: 'arm64',
+          version: '0.2.0',
+          kind: 'desktop',
+          workspaces: [{ id: 'w1', name: 'my-app', cwd: '/Users/phat/my-app' }],
+          capabilities: ['fs', 'git', 'agent']
+        }
+      },
+      {
+        type: 'stream_open',
+        streamId: 's1',
+        clientId: 'c1',
+        kind: 'rpc',
+        method: 'POST',
+        path: '/chats/c1/prompt',
+        headers: { 'content-type': 'application/json' },
+        body: '{"text":"hello\\nworld"}',
+        encoding: 'utf8'
+      },
+      {
+        type: 'stream_open',
+        streamId: 's2',
+        clientId: 'c2',
+        kind: 'sse',
+        method: 'GET',
+        path: '/events/stream?after=42'
+      },
+      { type: 'stream_cancel', streamId: 's2', reason: 'client_closed' },
+      {
+        type: 'res_head',
+        streamId: 's1',
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      },
+      { type: 'stream_data', streamId: 's1', data: '{"ok":true}', encoding: 'utf8' },
+      { type: 'stream_end', streamId: 's1' },
+      { type: 'stream_reset', streamId: 's2', code: 'BACKPRESSURE', message: 'slow reader' },
+      { type: 'ping', ts: 123456 },
+      { type: 'pong', ts: 123456 },
+      { type: 'error', code: 'STREAM_LIMIT', message: 'too many streams', streamId: 's3' }
+    ];
+
+    for (const frame of frames) {
+      expect(decodeTunnelFrame(encodeTunnelFrame(frame))).toEqual(frame);
+    }
+  });
+
+  test('encodes and parses v2 paths and subprotocols', () => {
+    const rpc = tunnelRpcPath('db-1', 'm-1', '/chats/c1/prompt?wait=0');
+    expect(rpc).toBe('/v2/databases/db-1/machines/m-1/rpc/chats/c1/prompt?wait=0');
+    expect(parseTunnelRpcPath(rpc)).toEqual({
+      databaseId: 'db-1',
+      machineId: 'm-1',
+      routePath: '/chats/c1/prompt?wait=0'
+    });
+
+    const stream = tunnelStreamPath('db-1', 'm-1');
+    expect(stream).toBe('/v2/databases/db-1/machines/m-1/stream');
+    expect(parseTunnelStreamPath(stream)).toEqual({ databaseId: 'db-1', machineId: 'm-1' });
+
+    const status = tunnelStatusPath('db-1', 'm-1');
+    expect(status).toBe('/v2/databases/db-1/machines/m-1/status');
+    expect(parseTunnelStatusPath(status)).toEqual({ databaseId: 'db-1', machineId: 'm-1' });
+
+    const subs = tunnelSubprotocols('secret-token');
+    expect(subs).toEqual([TUNNEL_SUBPROTOCOL, 'secret-token']);
+    expect(tunnelCredentialFromSubprotocols(subs.join(', '))).toBe('secret-token');
+    expect(tunnelCredentialFromSubprotocols(TUNNEL_SUBPROTOCOL)).toBeNull();
+    expect(tunnelCredentialFromSubprotocols('other.v1, secret')).toBeNull();
+  });
+
+  test('rejects unsafe tunnel route paths', () => {
+    expect(isSafeTunnelRoutePath('/overview')).toBe(true);
+    expect(isSafeTunnelRoutePath('/events/stream?after=10&topic=chat')).toBe(true);
+    expect(isSafeTunnelRoutePath('//evil.com/x')).toBe(false);
+    expect(isSafeTunnelRoutePath('/../etc/passwd')).toBe(false);
+    expect(isSafeTunnelRoutePath('/a/%2e%2e/b')).toBe(false);
+    expect(isSafeTunnelRoutePath('relative')).toBe(false);
+    expect(isSafeTunnelRoutePath('/bad\r\nheader')).toBe(false);
+    expect(parseTunnelRpcPath('/v2/databases/db-1/machines/m-1/rpc/../secret')).toBeNull();
+  });
+
+  test('strips hop-by-hop and sensitive credential headers', () => {
+    const cleaned = sanitizeTunnelHeaders({
+      Authorization: 'Bearer secret',
+      Cookie: 'sid=abc',
+      Host: 'machines.localhost',
+      Origin: 'https://app.localhost',
+      Referer: 'https://app.localhost/chat',
+      'Sec-Fetch-Site': 'cross-site',
+      'X-Constructive-Remote': '0',
+      'Content-Type': 'application/json',
+      'Last-Event-ID': '42',
+      'X-Bad-Val': 'foo\r\nbar',
+      'x-machine-id': 'spoof'
+    });
+    expect(cleaned).toEqual({
+      'content-type': 'application/json',
+      'last-event-id': '42'
+    });
+  });
+
+  test('rejects malformed frames and oversized host facts', () => {
+    expect(() => decodeTunnelFrame('not-json')).toThrow(/not JSON/);
+    expect(() => decodeTunnelFrame('[]')).toThrow(/not an object/);
+    expect(() => decodeTunnelFrame('{"type":"unknown"}')).toThrow(/unknown tunnel frame type/);
+    expect(() =>
+      decodeTunnelFrame(
+        JSON.stringify({
+          type: 'stream_open',
+          streamId: 's1',
+          clientId: 'c1',
+          kind: 'rpc',
+          method: 'TRACE',
+          path: '/overview'
+        })
+      )
+    ).toThrow(/invalid method/);
+    expect(() =>
+      decodeTunnelFrame(
+        JSON.stringify({
+          type: 'stream_open',
+          streamId: 's1',
+          clientId: 'c1',
+          kind: 'rpc',
+          method: 'GET',
+          path: '/../etc/passwd'
+        })
+      )
+    ).toThrow(/unsafe path/);
+    expect(() =>
+      decodeTunnelFrame(
+        JSON.stringify({
+          type: 'res_head',
+          streamId: 's1',
+          status: 999
+        })
+      )
+    ).toThrow(/valid streamId\/status/);
+    expect(() =>
+      decodeTunnelFrame(
+        JSON.stringify({
+          type: 'host_facts',
+          facts: {
+            hostname: 'h',
+            platform: 'darwin',
+            arch: 'arm64',
+            version: '1.0',
+            kind: 'desktop',
+            capabilities: ['x'.repeat(MAX_HOST_FACTS_BYTES + 10)]
+          }
+        })
+      )
+    ).toThrow(/exceeds/);
+  });
+});
