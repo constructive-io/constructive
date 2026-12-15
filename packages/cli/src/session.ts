@@ -531,12 +531,18 @@ export function signInSteps(session: Session): NextStep[] {
   case 'invalid-backend':
     return [repairStep(session.store, state.context, session.next, state.plane)];
   case 'no-backend':
-    return [LOGIN_TO_BACKEND(session.next, session.interactive)];
+    return [
+      LOGIN_TO_BACKEND(session.next, session.interactive),
+      session.next(['login', '--api-endpoint', placeholder('url'), '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+    ];
   case 'issuer-mismatch':
   case 'signed-out':
   case 'signed-in':
     // The layer repeats a --context of this run in every step, and login signs in to the context the run resolved.
-    return [session.next(['login', '--email', placeholder('email'), ...passwordWords(session.interactive)], 'Sign in')];
+    return [
+      session.next(['login', '--email', placeholder('email'), ...passwordWords(session.interactive)], 'Sign in'),
+      session.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+    ];
   case 'agent-unusable':
     return [];
   default: {
@@ -1143,30 +1149,44 @@ export const resendStep = (next: NextBuilder, command: SignUpCommand, email: str
  * What helps the account a sign-in was for: the command that signs it up and the step that sends its confirmation
  * email again, and for a password the backend refused, what resets a forgotten one.
  */
-export type AccountSteps = { command: SignUpCommand; resend: NextStep; forgotten: { hint: string; next: NextStep[] } };
+export type AccountSteps = {
+  command: SignUpCommand;
+  resend: NextStep;
+  forgotten: { hint: string; next: NextStep[] };
+  /** Browser SSO step offered when the account enforces identity-provider sign-in (PRIMARY_AUTH_METHOD_MISMATCH). */
+  browser?: NextStep;
+};
 
 /**
  * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. With
  * `account`, a sign-in the backend refused because the address is not confirmed says where the link is and steps to
- * send it again, and a refused password steps to the reset; neither says whether the address has an account.
+ * send it again, a primary-method mismatch points to browser sign-in, and a refused password steps to the reset;
+ * neither says whether the address has an account.
  */
 export function signInFailed(error: SignInError, next?: NextStep[], account?: AccountSteps): CliError {
   const failure = SIGN_IN_FAILURE[error.kind];
   const unconfirmed = error.code === 'EMAIL_NOT_VERIFIED';
-  const forgotten = account && error.kind === 'invalid-credentials' ? account.forgotten : undefined;
-  const own = unconfirmed && account ? [account.resend] : (forgotten?.next ?? []);
+  const methodMismatch = error.code === 'PRIMARY_AUTH_METHOD_MISMATCH';
+  const forgotten = !methodMismatch && account && error.kind === 'invalid-credentials' ? account.forgotten : undefined;
+  const own = unconfirmed && account
+    ? [account.resend]
+    : methodMismatch && account?.browser
+      ? [account.browser]
+      : (forgotten?.next ?? []);
   const steps = own.length ? [...own, ...(next ?? [])] : next;
   return new CliError<CliCode>({
     code: failure.code,
     message: error.message,
     hint: unconfirmed
       ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
-      : forgotten
-        ? `${failure.hint} ${forgotten.hint}`
-        : failure.hint,
-    ...(unconfirmed ? { exitCode: ExitCode.signInRequired } : failure.exitCode ? { exitCode: failure.exitCode } : {}),
+      : methodMismatch
+        ? `This account signs in through a browser identity provider (such as Google), not with email and password. Run \`${account?.browser?.command ?? `${CLI_NAME} login --browser`}\` in a terminal instead.`
+        : forgotten
+          ? `${failure.hint} ${forgotten.hint}`
+          : failure.hint,
+    ...(unconfirmed || methodMismatch ? { exitCode: ExitCode.signInRequired } : failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
-    ...(unconfirmed ? { userActionRequired: true } : {}),
+    ...(unconfirmed || methodMismatch ? { userActionRequired: true } : {}),
     ...(error.code ? { details: { serverCode: error.code } } : {}),
     ...(steps ? { next: steps } : {})
   });

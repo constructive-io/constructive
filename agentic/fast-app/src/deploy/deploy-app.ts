@@ -25,7 +25,7 @@ export type DeployStaticAppOptions = {
   databaseName: string;
   /** Tenant app data GraphQL endpoint (`api-<db>.<domain>/graphql`). */
   dataEndpoint: string;
-  /** Tenant app owner bearer token (from `constructive app sign-in`). */
+  /** Tenant app owner bearer token (from `constructive app login`). */
   ownerBearer: string;
   /** Project name used for initial site slug if no site is bound yet. */
   projectName?: string;

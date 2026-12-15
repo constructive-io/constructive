@@ -1,12 +1,14 @@
 import {
   type ChangeCommand,
   CliError,
+  type CommandContext,
   type CommandDefinition,
   ExitCode,
   type Planned,
   type ReadCommand
 } from '@agentic-kit/command';
 import {
+  appTokenExpiry,
   provisionBlueprintTool,
   provisionDatabaseTool
 } from '@agentic-kit/db-tools';
@@ -53,17 +55,19 @@ import {
   activeAccount,
   activeBackend,
   appSignInStep,
+  AS_PERSON,
   bindTools,
   boundDatabaseId,
   changeExamples,
   CLI_NAME,
   controlPlane,
   openSession,
+  refuseRejectedCredential,
   signedOutError,
   type StoredCredentialUse
 } from '../session';
 import { sdk, sendTyped } from '../typed';
-import { boundApp } from './app';
+import { afterAppSignIn, boundApp } from './app';
 import { readBoundDatabase } from './bound-database';
 
 function okTool(text: string, details?: unknown): HarnessToolResult {
@@ -379,6 +383,65 @@ type AppApplyPlan = Planned & {
   spec: Record<string, unknown>;
 };
 
+async function assertSiteHostingEnabled(
+  modulesEndpoint: string,
+  bearer: string,
+  databaseId: string,
+  databaseName: string,
+  ctx: CommandContext,
+  purpose: 'deploy' | 'apply'
+): Promise<void> {
+  const siteCheck = await sendTyped(
+    { endpoint: modulesEndpoint, bearer },
+    sdk.modules.siteSurfaceModule.findMany({
+      where: { databaseId: { equalTo: databaseId } },
+      select: { id: true }
+    })
+  );
+  if (siteCheck.errors?.length) return;
+  const hasSiteModule = (siteCheck.data?.siteSurfaceModules?.nodes?.length ?? 0) > 0;
+  if (hasSiteModule) return;
+  throw new CliError<CliCode>({
+    code: 'unsupported',
+    message:
+      purpose === 'apply'
+        ? `Bound database "${databaseName}" does not have static site hosting enabled, so apps built on it cannot be deployed with "${CLI_NAME} app deploy".`
+        : `Database "${databaseName}" does not have static site hosting enabled.`,
+    hint:
+      purpose === 'apply'
+        ? `Recreate the bound database with "${CLI_NAME} db recreate ${databaseName} --with-site" before running "${CLI_NAME} app apply", or run "${CLI_NAME} app apply" in an unbound directory so it provisions a site-enabled database automatically.`
+        : `Recreate the database with "${CLI_NAME} db recreate ${databaseName} --with-site", or bind a new directory and run "${CLI_NAME} app apply".`,
+    exitCode: ExitCode.failure,
+    next: [
+      ctx.next(
+        ['db', 'recreate', databaseName, '--with-site'],
+        'Bind this directory to a new database with static site hosting enabled'
+      )
+    ]
+  });
+}
+
+function appSignedOutForDeploy(
+  ctx: CommandContext,
+  databaseName: string,
+  email: string | undefined,
+  expired: boolean
+): CliError {
+  return new CliError<CliCode>({
+    code: 'app-signed-out',
+    message: expired
+      ? `The app owner sign-in for "${databaseName}" has expired. Deploying the site requires a fresh app owner sign-in on auth-${databaseName}.`
+      : `Deploying the site for "${databaseName}" requires an app owner sign-in on auth-${databaseName}.`,
+    hint: `Sign in to the app as its owner first ("${CLI_NAME} app login --email <email>" for password accounts, or "${CLI_NAME} app login --browser" for Google/SSO accounts), then re-run "${CLI_NAME} app deploy".`,
+    exitCode: ExitCode.signInRequired,
+    userActionRequired: true,
+    next: [
+      appSignInStep(ctx, email, `Sign in to app ${databaseName} as its owner with email and password`),
+      ctx.next(['app', 'login', '--browser'], `Or sign in to app ${databaseName} as its owner through your browser (for Google/SSO accounts)`, AS_PERSON)
+    ]
+  });
+}
+
 const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknown>, AppApplyPlan> = {
   name: 'app apply',
   summary: 'Build a full Constructive fast-app end-to-end from an AppSpec',
@@ -411,9 +474,17 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     }
 
     const session = await openSession(ctx);
-    controlPlane(session);
+    const cp = controlPlane(session);
     const bound = await boundDatabaseId(ctx.cwd, session);
     const hasDb = bound.status === 'valid';
+    if (hasDb && !input.skip_generate) {
+      await refuseRejectedCredential(ctx);
+      const backend = activeBackend(session);
+      if (backend) {
+        const db = await readBoundDatabase(ctx);
+        await assertSiteHostingEnabled(backend.modulesEndpoint, cp.bearer, db.id, db.name, ctx, 'apply');
+      }
+    }
     const dbName = input.database_name || plan.blueprintDefinition.name;
 
     const framework = input.framework ?? parseAppFramework(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
@@ -568,7 +639,9 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         (generated ? ` Codegen and resource screens generated in ${generated.appDir}.` : ''),
       next: [
         ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally'),
-        ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
+        ...(await afterAppSignIn(ctx, [
+          ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
+        ]))
       ]
     };
   }
@@ -630,7 +703,9 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
       text: `Generated app code for ${db.name} in ${res.appDir} (${res.tablesDiscovered ?? 0} _meta tables).`,
       next: [
         ctx.next(['app', 'verify'], 'Typecheck and verify routes locally'),
-        ctx.next(['app', 'deploy'], 'Build static bundle and deploy live')
+        ...(await afterAppSignIn(ctx, [
+          ctx.next(['app', 'deploy'], 'Build static bundle and deploy live')
+        ]))
       ]
     };
   }
@@ -706,17 +781,27 @@ const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknow
       : result.render
         ? `CDP checked ${result.render.pages} page(s), 0 failures`
         : 'CDP disabled';
+    const warnings =
+      renderAccount === null && result.render && !result.render.skipped
+        ? [
+          `CDP verified unauthenticated routes only (no app owner sign-in found). Run \`${CLI_NAME} app login --email <email>\` to verify authenticated screens and enable \`${CLI_NAME} app deploy\`.`
+        ]
+        : undefined;
+    const deploySteps = await afterAppSignIn(ctx, [
+      ctx.next(
+        result.staticBuild.ran ? ['app', 'deploy', '--skip-build'] : ['app', 'deploy'],
+        'Publish the verified static app live'
+      )
+    ]);
     return {
       data: result as unknown as Record<string, unknown>,
       text:
         `Verification passed in ${result.appDir}.\n` +
         `Typecheck: ${result.typecheck.ran ? 'ok' : 'skipped'} | Routes: ${routeSummary || 'skipped'} | ${cdpNote}` +
         (result.staticBuild.ran ? ` | Static build: ok (${result.staticBuild.outDir})` : ''),
+      ...(warnings ? { warnings } : {}),
       next: [
-        ctx.next(
-          result.staticBuild.ran ? ['app', 'deploy', '--skip-build'] : ['app', 'deploy'],
-          'Publish the verified static app live'
-        ),
+        ...deploySteps,
         ctx.next(['app', 'doctor'], 'Verify CORS and storage allowed origins')
       ]
     };
@@ -813,12 +898,21 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
   name: 'app deploy',
   summary: 'Build and publish the static fast-app to Constructive site hosting',
   description:
-    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL.',
+    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL. ' +
+    `Requires a bound database with static site hosting enabled and an app owner sign-in ("${CLI_NAME} app login --email <email>").`,
   effect: 'write',
   input: AppDeployInput,
   examples: changeExamples('app deploy', { plan: 'Preview static build and site publish plan' }),
   async plan(input, ctx) {
-    const db = await readBoundDatabase(ctx);
+    const session = await openSession(ctx);
+    const cp = controlPlane(session);
+    await refuseRejectedCredential(ctx);
+    const app = await boundApp(session, ctx);
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
+    }
+    await assertSiteHostingEnabled(app.backend.modulesEndpoint, cp.bearer, app.database.id, app.database.name, ctx, 'deploy');
+
     const appDir = appDirOf(ctx.cwd);
     const detectedOut = detectAppOutDir(appDir);
     const outDir = path.resolve(ctx.cwd, input.out_dir ?? path.join('packages', 'app', detectedOut));
@@ -831,16 +925,16 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     }
     const lines = [
       ...(input.skip_build ? [] : [`~ static build  pnpm run build -> packages/app/${detectedOut}`]),
-      `~ site release  ensureAuthSite + publish immutable CAS release on ${db.name}`,
+      `~ site release  ensureAuthSite + publish immutable CAS release on ${app.database.name}`,
       '~ CORS origins  add deployed site origin to cors_settings and storage_module'
     ];
     return {
       plan: {
-        title: `Deploy static site for database ${db.name}`,
+        title: `Deploy static site for database ${app.database.name}`,
         message: lines.join('\n'),
         target: { kind: 'workspace', cwd: ctx.cwd }
       },
-      databaseName: db.name,
+      databaseName: app.database.name,
       outDir,
       willBuild: !input.skip_build
     };
@@ -849,36 +943,12 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     const session = await openSession(ctx);
     const cp = controlPlane(session);
     const app = await boundApp(session, ctx);
-    if (!app.signIn) {
-      throw new CliError<CliCode>({
-        code: 'app-signed-out',
-        message: `Deploying the site for "${app.database.name}" requires an app owner sign-in on auth-${app.database.name}.`,
-        hint: `Sign in to the app as its owner in a terminal first, then re-run "${CLI_NAME} app deploy".`,
-        exitCode: ExitCode.signInRequired,
-        userActionRequired: true,
-        next: [appSignInStep(ctx, activeAccount(session)?.email, `Sign in to app ${app.database.name} as its owner`)]
-      });
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
     }
 
     // Check site-hosting capability before spending time on pnpm build.
-    const siteCheck = await sendTyped(
-      { endpoint: app.backend.modulesEndpoint, bearer: cp.bearer },
-      sdk.modules.siteSurfaceModule.findMany({
-        where: { databaseId: { equalTo: app.database.id } },
-        select: { id: true }
-      })
-    );
-    const hasSiteModule =
-      !siteCheck.errors?.length && (siteCheck.data?.siteSurfaceModules?.nodes?.length ?? 0) > 0;
-    if (!siteCheck.errors?.length && !hasSiteModule) {
-      throw new CliError<CliCode>({
-        code: 'unsupported',
-        message: `Database "${app.database.name}" does not have static site hosting enabled.`,
-        hint: `Provision a site-enabled database with "${CLI_NAME} db create --with-site" (or "${CLI_NAME} app apply").`,
-        exitCode: ExitCode.failure,
-        next: [ctx.next(['db', 'create', '--with-site'], 'Provision a database with static site hosting enabled')]
-      });
-    }
+    await assertSiteHostingEnabled(app.backend.modulesEndpoint, cp.bearer, app.database.id, app.database.name, ctx, 'deploy');
 
     if (planned.willBuild) {
       const appDir = appDirOf(ctx.cwd);

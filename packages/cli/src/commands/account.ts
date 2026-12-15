@@ -4,6 +4,7 @@ import { alignColumns } from '@agentic-kit/harness';
 import {
   type AgentIdentity,
   type BackendConfig,
+  browserSignIn,
   checkContextName,
   checkedEndpoint,
   ContextInUseError,
@@ -81,7 +82,9 @@ const pairs = (rows: string[][]): string => alignColumns(rows).join('\n');
 
 export const LoginInput = z
   .object({
-    email: z.string().describe('Email of the account'),
+    email: z.string().optional().describe('Email of the account (required unless --browser is given)'),
+    browser: z.boolean().optional().describe('Sign in through your browser (for example with Google) instead of email and password'),
+    provider: z.string().optional().describe('Identity provider slug for --browser (for example google). Default: the provider enabled by the backend'),
     api_endpoint: z
       .string()
       .optional()
@@ -94,7 +97,8 @@ export const LoginInput = z
   })
   .superRefine(({ api_endpoint: api }, ctx) => {
     if (api !== undefined) refuseEndpoints(ctx, () => checkedEndpoint('api', api));
-  });
+  })
+  .meta({ anyOf: [{ required: ['email'] }, { properties: { browser: { const: true } }, required: ['browser'] }] });
 
 type LoginInput = z.output<typeof LoginInput>;
 
@@ -367,52 +371,118 @@ function whoamiData(session: Session, account: ActiveAccount, backend: ActiveBac
 
 const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
   name: 'login',
-  summary: 'Sign in with email and password',
+  summary: 'Sign in with email and password or through your browser',
   description:
     'Signs in, makes an API key that lasts 30 days, stores it in your store, and makes the backend the active context. ' +
-    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag. ' +
+    'Passing --api-endpoint creates or selects that context in one step. ' +
+    'Use --browser to sign in through your system browser (for example with Google), or pass --email for email and password sign-in. ' +
+    'For password sign-in, the password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag. ' +
     'An account with a second factor then needs its code: a terminal asks for it, and a script gives it on the run after, with --code-stdin.',
   effect: 'write',
   immediate: true,
   input: LoginInput,
   examples: [
+    { command: `${CLI_NAME} login --api-endpoint https://api.example.com/graphql --browser`, description: 'Sign in through your browser (for example with Google)' },
     { command: `${CLI_NAME} login --api-endpoint https://api.example.com/graphql --email you@example.com`, description: 'On a terminal: the password is prompted' },
     { command: `printf %s "$PASSWORD" | ${CLI_NAME} login --email you@example.com --password-stdin`, description: 'From a script or an agent' },
     { command: `printf %s "$CODE" | ${CLI_NAME} login --email you@example.com --code-stdin`, description: 'The run after, for an account with a second factor' }
   ],
   async run(input, ctx) {
     personOnly(ctx, 'login');
+    if (input.provider && !input.browser) {
+      throw usageError('invalid-input', '--provider is used only with --browser.', {
+        hint: `Run \`${CLI_NAME} login --browser --provider ${input.provider}\`.`,
+        flag: '--provider'
+      });
+    }
+    if (input.browser && (input.password_stdin || input.code_stdin)) {
+      throw usageError('invalid-input', '--browser cannot be combined with --password-stdin or --code-stdin.', {
+        hint: 'Use --browser on its own in a terminal, or use --email with --password-stdin.',
+        flag: '--browser'
+      });
+    }
+    if (!input.browser && !input.email) {
+      throw usageError('missing-input', `"${CLI_NAME} login" needs --email, or pass --browser to sign in through your browser.`, {
+        hint: `Pass --email <email>, or run \`${CLI_NAME} login --browser\`.`,
+        flag: '--email'
+      });
+    }
     const target = await loginTarget(input, ctx);
     const { backend } = target;
     const store = openCliStore(ctx);
-    const step = { store, context: target.context ?? contextNameFor(backend), authEndpoint: backend.authEndpoint, email: input.email, command: 'login', prompt: 'Password', cause: targetLine(target) };
+    const endpoint = target.named ? ['--api-endpoint', target.backend.apiEndpoint] : [];
     let result;
-    try {
-      result = await withSignInProof(ctx, input, step, (proof) =>
-        signIn({ store, backend, ...(target.context ? { context: target.context } : {}), email: input.email, signal: ctx.signal, ...proof })
-      );
-    } catch (error) {
-      if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-      if (error instanceof SignInError) {
-        const endpoint = target.named ? ['--api-endpoint', target.backend.apiEndpoint] : [];
-        throw signInFailed(error, undefined, {
-          command: 'signup',
-          resend: resendStep(ctx.next, 'signup', input.email, target.named ? target.backend.apiEndpoint : undefined),
-          forgotten: {
-            hint: `If the password is forgotten, \`${CLI_NAME} password reset --email <email>\` has a reset link emailed.`,
-            next: [ctx.next(['password', 'reset', ...endpoint, '--email', input.email], 'Have a reset link emailed, if the password is forgotten', AS_PERSON)]
-          }
+    if (input.browser) {
+      if (!ctx.interactive) {
+        throw new CliError<CliCode>({
+          code: 'person-required',
+          message: `"${CLI_NAME} login --browser" opens a browser and must be run by the person in their own terminal.`,
+          cause: NO_PROMPT_CAUSE,
+          hint: 'Hand the command in meta.next to the person to run in their terminal.',
+          exitCode: ExitCode.signInRequired,
+          userActionRequired: true,
+          next: [
+            ctx.followUp([], {
+              why: 'Run browser sign-in in your own terminal',
+              drop: ['json', 'format', 'no-input', 'tty']
+            })
+          ]
         });
       }
-      if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
-      throw error;
+      ctx.stderr.write(`${targetLine(target)}\n`);
+      try {
+        result = await browserSignIn({
+          store,
+          backend,
+          ...(target.context ? { context: target.context } : {}),
+          ...(input.provider ? { provider: input.provider } : {}),
+          signal: ctx.signal,
+          onUrl: ({ url, displayName, opened }) => {
+            ctx.stderr.write(
+              opened
+                ? `Opened ${displayName} sign-in in your browser.\n`
+                : `Open this URL in your browser to sign in with ${displayName}:\n`
+            );
+            ctx.stderr.write(`  ${url}\n`);
+            ctx.stderr.write('Finish signing in in the browser, then click the return button on the confirmation page to complete CLI login.\n');
+          }
+        });
+      } catch (error) {
+        if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
+        if (error instanceof SignInError) throw signInFailed(error);
+        if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
+        throw error;
+      }
+    } else {
+      const email = input.email as string;
+      const step = { store, context: target.context ?? contextNameFor(backend), authEndpoint: backend.authEndpoint, email, command: 'login', prompt: 'Password', cause: targetLine(target) };
+      try {
+        result = await withSignInProof(ctx, input, step, (proof) =>
+          signIn({ store, backend, ...(target.context ? { context: target.context } : {}), email, signal: ctx.signal, ...proof })
+        );
+      } catch (error) {
+        if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
+        if (error instanceof SignInError) {
+          throw signInFailed(error, undefined, {
+            command: 'signup',
+            resend: resendStep(ctx.next, 'signup', email, target.named ? target.backend.apiEndpoint : undefined),
+            browser: ctx.next(['login', ...endpoint, '--browser'], 'Sign in through your browser (for example with Google)', AS_PERSON),
+            forgotten: {
+              hint: `If the password is forgotten, \`${CLI_NAME} password reset --email <email>\` has a reset link emailed.`,
+              next: [ctx.next(['password', 'reset', ...endpoint, '--email', email], 'Have a reset link emailed, if the password is forgotten', AS_PERSON)]
+            }
+          });
+        }
+        if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
+        throw error;
+      }
     }
     const { session: signedIn, context, previousKey } = result;
     const expiresAt = signedIn.apiKey ? signedIn.apiKeyExpiresAt : signedIn.accessTokenExpiresAt;
     const data: WhoamiData = {
       context,
       apiEndpoint: backend.apiEndpoint,
-      account: { userId: signedIn.userId, email: signedIn.email },
+      account: { userId: signedIn.userId, ...(signedIn.email ? { email: signedIn.email } : {}) },
       credential: { kind: signedIn.apiKey ? 'api-key' : 'access-token', source: 'session', ...(expiresAt ? { expiresAt } : {}) },
       check: { kind: 'accepted' }
     };
@@ -420,7 +490,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
     if (ctx.signal.aborted) {
       throw new CliError<CliCode>({
         code: 'interrupted',
-        message: [`The sign-in was stored before the stop: ${input.email} is signed in under the context "${context}".`, ...warnings].join(' '),
+        message: [`The sign-in was stored before the stop: ${signedIn.email || signedIn.userId} is signed in under the context "${context}".`, ...warnings].join(' '),
         exitCode: ExitCode.interrupted,
         details: { signedIn: true, context }
       });
@@ -725,10 +795,13 @@ const status: ReadCommand<InputSchema, StatusData> = {
       ...(warning ? { warnings: [warning] } : {}),
       next: [
         ...statusNext(session, data),
+        ...(data.signedIn && data.check?.kind !== 'rejected' && data.database.status === 'unbound'
+          ? [ctx.next(['app', 'blueprints'], 'Build a full web app end-to-end: inspect curated blueprints, then run app apply --spec <@app-spec.json> (provisions a site-enabled database automatically)')]
+          : []),
         ...(data.projectAgent ? [projectAgentStep(ctx, 'status', data.projectAgent)] : []),
         ...(app?.user ? [ctx.next(['app', 'logout'], 'Sign the app user out of the app of this directory')] : []),
         ...(app && !app.user && data.database.status === 'found'
-          ? [appSignInStep(ctx, session.agent ? undefined : account?.email, `Sign in to the app ${app.database.name} as its owner, with the person's own email and password: app members and records act as that sign-in`)]
+          ? [appSignInStep(ctx, session.agent ? undefined : account?.email, `Sign in to the app ${app.database.name} as its owner, with the person's own email and password: app members, records, and app deploy act as that sign-in`)]
           : [])
       ]
     };

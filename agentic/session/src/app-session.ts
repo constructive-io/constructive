@@ -66,6 +66,13 @@ export function loadAppSession(store: ConfigStore, context: string, databaseId: 
   return value?.databaseId === databaseId && typeof value.accessToken === 'string' && typeof value.userId === 'string' ? (value as AppSession) : null;
 }
 
+/** Stores an app sign-in for `session.databaseId` under `context` (mode 0600, atomic replace). */
+export function saveAppSession(store: ConfigStore, context: string, session: AppSession): AppSession {
+  const file = appFile(store, context, session.databaseId);
+  writeAtomic(file, JSON.stringify(session), 'replace');
+  return session;
+}
+
 /**
  * Sign in to the app of `database` as one of its users, with the app's own email and password (or the code of the
  * challenge the password started), and store the sign-in under `context`, replacing the one there. A failed sign-in
@@ -85,18 +92,15 @@ export async function appSignIn({
   database: { id: string; name: string };
   email: string;
 } & SignInProof): Promise<AppSession> {
-  const file = appFile(store, context, database.id);
   const signedIn = await proofSignIn(appAuthEndpoint(backend, database.name), email, proof as SignInProof);
-  const session: AppSession = {
+  return saveAppSession(store, context, {
     databaseId: database.id,
     databaseName: database.name,
     userId: signedIn.userId,
     email: signedIn.email,
     accessToken: signedIn.accessToken,
     ...(signedIn.accessTokenExpiresAt ? { accessTokenExpiresAt: signedIn.accessTokenExpiresAt } : {})
-  };
-  writeAtomic(file, JSON.stringify(session), 'replace');
-  return session;
+  });
 }
 
 /**

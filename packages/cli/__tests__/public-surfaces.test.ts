@@ -84,6 +84,12 @@ const ALLOWED: ReadonlyArray<{ what: string; surface: RegExp; text: RegExp; why:
     surface: /\/provision-database\/provision\.js$/,
     text: /duplicate key value violates unique constraint/,
     why: "a failed provision ticket keeps only the job's error text, so the tool matches this pattern in it; the text is never shown"
+  },
+  {
+    what: 'the RFC 8252 browser sign-in loopback host',
+    surface: /^agentic\/session\/(?:esm\/)?browser-auth\.(?:js|d\.ts)$/,
+    text: /127\.0\.0\.1/,
+    why: 'RFC 8252 §7.3 loopback redirect host for local browser SSO callback listener'
   }
 ];
 

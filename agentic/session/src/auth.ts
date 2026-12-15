@@ -480,39 +480,31 @@ export interface SignInResult {
 }
 
 /**
- * Sign in to `backend` with email and password, and mint the person's 30-day API key inside the fresh step-up
- * window, as one operation (`Operation`):
+ * Shared atomic sign-in pipeline (`Operation`):
  *
- *   check the store -> sign in [undo: end it] -> make a key [undo: revoke it] -> store the endpoints [undo: put
+ *   check the store -> authenticate [undo: end it] -> make a key [undo: revoke it] -> store the endpoints [undo: put
  *   the old ones back] -> choose the context [undo: choose the old one] -> COMMIT: store the session
- *   -> revoke the replaced key -> end the password sign-in
- *
- * So it stores a new session with a new key, or changes nothing, and a key is revoked only after its replacement is
- * stored. A context the session cannot be filed under is refused before anything is sent (`ContextInUseError`). A
- * failed sign-in, or one that makes no key, throws a `SignInError`.
+ *   -> revoke the replaced key -> end the temporary sign-in
  */
-export async function signIn({
+export async function signInWithOperation({
   store,
   backend,
   context = contextNameFor(backend),
-  email,
   signal,
-  ...proof
+  authenticate
 }: {
   store: ConfigStore;
   backend: BackendConfig;
-  /** The context to file the session under. Default: `contextNameFor(backend)`. */
   context?: string;
-  email: string;
-  /** Once it aborts, nothing more is sent or stored: what was made on the backend is given back, and an `OperationStoppedError` says what is left. */
   signal?: AbortSignal;
-} & SignInProof): Promise<SignInResult> {
+  authenticate: () => Promise<PasswordSignIn>;
+}): Promise<SignInResult> {
   const { authEndpoint } = backend;
   const conflict = backendConflict(store, backend, context, { replacing: true });
   if (conflict) throw conflict;
   const op = new Operation((failure) => signInFailed(failure, authEndpoint, context), signal);
 
-  const signedIn = await op.step('sign in', () => proofSignIn(authEndpoint, email, proof as SignInProof), {
+  const signedIn = await op.step('sign in', authenticate, {
     run: (fresh) => endSignIn(authEndpoint, fresh.accessToken),
     undone: 'The sign-in was ended.',
     notUndone: (_fresh, reason) => `The sign-in could not be ended (${reason}); it ends by itself when its session expires.`
@@ -548,8 +540,45 @@ export async function signIn({
     const sameAccount = previous.userId === signedIn.userId && (previous.issuedFor?.authEndpoint ?? previous.authEndpoint) === authEndpoint;
     previousKey = sameAccount ? await revokeKey(previous.keyId, issuer.revoke) : await revokeStoredKey(previous);
   }
-  await op.settle('end the password sign-in', () => endSignIn(authEndpoint, signedIn.accessToken), (): void => undefined);
+  await op.settle('end the sign-in session', () => endSignIn(authEndpoint, signedIn.accessToken), (): void => undefined);
   return { session, context, previousKey };
+}
+
+/**
+ * Sign in to `backend` with email and password, and mint the person's 30-day API key inside the fresh step-up
+ * window, as one operation (`Operation`):
+ *
+ *   check the store -> sign in [undo: end it] -> make a key [undo: revoke it] -> store the endpoints [undo: put
+ *   the old ones back] -> choose the context [undo: choose the old one] -> COMMIT: store the session
+ *   -> revoke the replaced key -> end the password sign-in
+ *
+ * So it stores a new session with a new key, or changes nothing, and a key is revoked only after its replacement is
+ * stored. A context the session cannot be filed under is refused before anything is sent (`ContextInUseError`). A
+ * failed sign-in, or one that makes no key, throws a `SignInError`.
+ */
+export async function signIn({
+  store,
+  backend,
+  context = contextNameFor(backend),
+  email,
+  signal,
+  ...proof
+}: {
+  store: ConfigStore;
+  backend: BackendConfig;
+  /** The context to file the session under. Default: `contextNameFor(backend)`. */
+  context?: string;
+  email: string;
+  /** Once it aborts, nothing more is sent or stored: what was made on the backend is given back, and an `OperationStoppedError` says what is left. */
+  signal?: AbortSignal;
+} & SignInProof): Promise<SignInResult> {
+  return signInWithOperation({
+    store,
+    backend,
+    context,
+    signal,
+    authenticate: () => proofSignIn(backend.authEndpoint, email, proof as SignInProof)
+  });
 }
 
 // A challenge waits in the cache only for the run that gives its code: one file per context, by auth endpoint.

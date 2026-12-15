@@ -32,7 +32,7 @@ const DEFAULT_NEXT: Record<DoctorVerdict, string> = {
   'waiting-for-server':
     'The backend lists every origin, but its server is still answering from a cached copy. Wait up to 5 minutes and run app doctor again; do not work around CORS in app code or a proxy.',
   'needs-owner':
-    'The backend lists every origin, but refreshing the server copy requires an app owner session. Sign in to the app as its owner (e.g., `constructive app sign-in`) and run app doctor again.',
+    'The backend lists every origin, but refreshing the server copy requires an app owner session. Sign in to the app as its owner (e.g., `constructive app login`) and run app doctor again.',
   'needs-sign-in':
     'The backend asks for a fresh sign-in to change a CORS list older than 6 hours. Sign in again and re-run app doctor.',
   'signed-out':
@@ -69,11 +69,11 @@ function probeLines(probes: ProbeResult[]): string[] {
       refused.length === 0 && silent.length === 0
         ? 'allowed'
         : [
-            refused.length ? `refused by ${refused.join(', ')}` : '',
-            silent.length ? `no answer from ${silent.join(', ')}` : ''
-          ]
-            .filter(Boolean)
-            .join('; ');
+          refused.length ? `refused by ${refused.join(', ')}` : '',
+          silent.length ? `no answer from ${silent.join(', ')}` : ''
+        ]
+          .filter(Boolean)
+          .join('; ');
     return `- from ${origin}: ${state}`;
   });
 }

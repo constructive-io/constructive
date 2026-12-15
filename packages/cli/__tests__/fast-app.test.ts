@@ -1,5 +1,14 @@
-import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import {
+  addBackend,
+  backendFromEndpoints,
+  openStore,
+  OVERRIDE_ENV_VARS,
+  selectBackend,
+  storeDirs
+} from '@agentic-kit/session';
 import * as fs from 'fs';
+import * as http from 'http';
+import { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
@@ -7,6 +16,8 @@ import { gzipSync } from 'zlib';
 
 import { createConstructiveCli } from '../src/cli';
 import { jsonArgv } from '../test-utils/argv';
+import { writeBinding } from '../test-utils/binding';
+import { storeSignedIn } from '../test-utils/sessions';
 
 function makeTarEntry(name: string, content: Buffer): Buffer {
   const header = Buffer.alloc(512, 0);
@@ -44,13 +55,13 @@ describe('headless fast-app CLI commands', () => {
     fs.rmSync(project, { recursive: true, force: true });
   });
 
-  async function run(argv: string[], extraEnv: NodeJS.ProcessEnv = {}) {
+  async function run(argv: string[], extraEnv: NodeJS.ProcessEnv = {}, stdinText = '') {
     let out = '';
     let err = '';
     const stdout = new Writable({ write(chunk, _enc, done) { out += chunk; done(); } });
     const stderr = new Writable({ write(chunk, _enc, done) { err += chunk; done(); } });
     const stdin = new PassThrough();
-    stdin.end();
+    stdin.end(stdinText);
     const code = await createConstructiveCli().run(jsonArgv(argv), {
       stdin,
       stdout,
@@ -164,5 +175,147 @@ describe('headless fast-app CLI commands', () => {
     const buildJson = JSON.parse(fs.readFileSync(path.join(project, '.constructive', 'build.json'), 'utf8'));
     expect(buildJson.framework).toBe('vite');
     expect(buildJson.outDir).toBe('dist');
+  });
+
+  async function startFakeControlPlane(handler: (query: string) => unknown) {
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        const { query = '' } = JSON.parse(body || '{}');
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(handler(query)));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as AddressInfo).port;
+    const ep = `http://127.0.0.1:${port}/graphql`;
+    const store = openStore(stash);
+    const backend = backendFromEndpoints({ api: ep, auth: ep, modules: ep, agent: ep, compute: ep });
+    selectBackend(store, addBackend(store, backend, 'fake.test').name);
+    storeSignedIn(store, 'fake.test');
+    return {
+      ep,
+      store,
+      close: async () => {
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      }
+    };
+  }
+
+  function bindDatabase(id: string, name: string) {
+    writeBinding(project, { database: { id, name } }, 'fake.test', stash);
+  }
+
+  function saveAppOwnerSession(store: ReturnType<typeof openStore>, id: string, name: string, expiresAt?: string) {
+    const file = path.join(storeDirs(store).cache, 'apps', 'fake.test', `${id}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        databaseId: id,
+        databaseName: name,
+        userId: 'u1',
+        email: 'dev@example.com',
+        accessToken: 'app-owner-token',
+        ...(expiresAt ? { accessTokenExpiresAt: expiresAt } : {})
+      })
+    );
+  }
+
+  it('fails fast in app deploy --dry-run with app-signed-out (exit 4) when missing or expired app owner login', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000010';
+    bindDatabase(dbId, 'demoapp');
+    try {
+      const missing = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(missing.code).toBe(4);
+      expect(missing.json.error.code).toBe('app-signed-out');
+      expect(missing.json.error.userActionRequired).toBe(true);
+      expect(missing.json.meta.next[0].argv.slice(0, 3)).toEqual(['constructive', 'app', 'login']);
+      expect(missing.json.meta.next[1].argv).toEqual(['constructive', 'app', 'login', '--browser']);
+
+      const appBrowserNonInteractive = await run(['app', 'login', '--browser']);
+      expect(appBrowserNonInteractive.code).toBe(4);
+      expect(appBrowserNonInteractive.json.error.code).toBe('person-required');
+      expect(appBrowserNonInteractive.json.error.userActionRequired).toBe(true);
+      expect(appBrowserNonInteractive.json.meta.next[0].argv).toEqual(['constructive', 'app', 'login', '--browser']);
+
+      saveAppOwnerSession(fake.store, dbId, 'demoapp', '2020-01-01T00:00:00Z');
+      const expired = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(expired.code).toBe(4);
+      expect(expired.json.error.code).toBe('app-signed-out');
+      expect(expired.json.error.message).toContain('expired');
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('fails fast in app deploy --dry-run and app apply --dry-run when bound database lacks site hosting, suggesting db recreate --with-site', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) return { data: { siteSurfaceModules: { nodes: [] } } };
+      return { data: {} };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000011';
+    bindDatabase(dbId, 'nosite');
+    saveAppOwnerSession(fake.store, dbId, 'nosite', '2099-01-01T00:00:00Z');
+    try {
+      const deployRes = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(deployRes.code).toBe(1);
+      expect(deployRes.json.error.code).toBe('unsupported');
+      expect(deployRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite', '--with-site']);
+
+      const spec = JSON.stringify({
+        version: 1,
+        name: 'Demo',
+        backend: {
+          kind: 'custom',
+          entities: [{ name: 'items', fields: [{ name: 'title', type: 'text', required: true }] }]
+        }
+      });
+      const applyRes = await run(['app', 'apply', '--spec', spec, '--skip-init', '--dry-run']);
+      expect(applyRes.code).toBe(1);
+      expect(applyRes.json.error.code).toBe('unsupported');
+      expect(applyRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite', '--with-site']);
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('returns person-required (exit 4) for non-interactive login --browser and guides PRIMARY_AUTH_METHOD_MISMATCH to login --browser', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('signIn')) {
+        return { errors: [{ message: 'mismatch', extensions: { code: 'PRIMARY_AUTH_METHOD_MISMATCH' } }] };
+      }
+      return { data: {} };
+    });
+    try {
+      const browserRes = await run(['login', '--browser']);
+      expect(browserRes.code).toBe(4);
+      expect(browserRes.json.error.code).toBe('person-required');
+      expect(browserRes.json.error.userActionRequired).toBe(true);
+      expect(browserRes.json.meta.next[0].argv).toContain('--browser');
+
+      const mismatch = await run(['login', '--email', 'sso@example.com', '--password-stdin'], {}, 'pw\n');
+      expect(mismatch.code).toBe(4);
+      expect(mismatch.json.error.code).toBe('sign-in-refused');
+      expect(mismatch.json.error.details.serverCode).toBe('PRIMARY_AUTH_METHOD_MISMATCH');
+      expect(mismatch.json.error.hint).toContain('login --browser');
+      expect(mismatch.json.meta.next[0].argv).toEqual(['constructive', 'login', '--browser']);
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('supports context add --use to add and activate a context in one step', async () => {
+    const res = await run(['context', 'add', 'https://api.example.test/graphql', '--use']);
+    expect(res.code).toBe(0);
+    expect(res.json.data).toMatchObject({ name: 'example.test', current: true });
+    expect(res.json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
   });
 });

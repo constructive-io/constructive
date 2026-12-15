@@ -80,6 +80,7 @@ export {
   type Endpoint,
   EndpointError,
   type EndpointProblem,
+  hostedPagesOrigin,
   listBackends,
   type Plane,
   PLANES,
@@ -87,6 +88,20 @@ export {
   removeBackend,
   selectBackend
 } from './backend-store';
+export {
+  appBrowserSignIn,
+  type AppBrowserSignInOptions,
+  browserSignIn,
+  type BrowserSignInOptions,
+  createPkcePair,
+  exchangeNativeHandoff,
+  fetchSignInOptions,
+  openSystemBrowser,
+  type PkcePair,
+  providerStartUrl,
+  type SignInOptions,
+  type SignInProvider
+} from './browser-auth';
 export { type ConstructiveEnv, getConstructiveEnv } from './env';
 export { OperationStoppedError } from './operation';
 export {

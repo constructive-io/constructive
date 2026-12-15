@@ -195,6 +195,16 @@ function endpointGrid(config: BackendEndpoints): { scheme: string; suffix: strin
 }
 
 /**
+ * The origin of the realm's hosted web pages (`/auth/start` for browser SSO), on the same host grid as the five
+ * planes (`app.<suffix>`). Null when the backend's planes do not share one grid.
+ */
+export function hostedPagesOrigin(config: BackendEndpoints): string | null {
+  const grid = endpointGrid(config);
+  if (!grid) return null;
+  return `${grid.scheme}//app.${grid.suffix}${grid.port ? `:${grid.port}` : ''}`;
+}
+
+/**
  * A backend is a named context in the shared store. The two well-known endpoint
  * grids keep the names existing Desktop sessions and model keys already use:
  * localnet for `http://*.localhost/graphql` on port 80, devnet for

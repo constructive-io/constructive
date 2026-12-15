@@ -162,6 +162,7 @@ const ContextAddInput = z
   .object({
     api_endpoint: z.string().meta({ ...ENDPOINT, description: 'The api GraphQL endpoint, for example https://api.example.com/graphql. https, or http for localhost' }),
     name: contextNameInput().optional().describe('Name of the context. Default: the api host without its leading "api."'),
+    use: z.boolean().optional().describe('Also make this context active right away'),
     auth_endpoint: PLANE_INPUT('auth'),
     modules_endpoint: PLANE_INPUT('modules'),
     agent_endpoint: PLANE_INPUT('agent'),
@@ -213,13 +214,15 @@ const contextAdd: ImmediateCommand<typeof ContextAddInput, ContextRow> = {
   description:
     'Stores the backend under the name of its domain (api.example.com is "example.com"), or under --name. ' +
     'The auth, modules, agent and compute endpoints are derived from an api endpoint whose host starts with "api."; for any other host, give each with its flag. ' +
-    'A context of the same name is replaced and keeps its session; a context that holds a session other endpoints issued is left as it is, until you sign out of it. It does not make the context active.',
+    'A context of the same name is replaced and keeps its session; a context that holds a session other endpoints issued is left as it is, until you sign out of it. ' +
+    'It does not make the context active unless --use is given (or use login --api-endpoint <url> to add, activate, and sign in in one step).',
   effect: 'write',
   immediate: true,
   input: ContextAddInput,
   positionals: ['api_endpoint'],
   examples: [
     { command: `${CLI_NAME} context add https://api.example.com/graphql` },
+    { command: `${CLI_NAME} context add https://api.example.com/graphql --use`, description: 'Add the backend and make it active in one step' },
     {
       command:
         `${CLI_NAME} context add https://example.com/api/graphql --name dev --auth-endpoint https://example.com/auth/graphql ` +
@@ -238,9 +241,15 @@ const contextAdd: ImmediateCommand<typeof ContextAddInput, ContextRow> = {
       if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then store the endpoints again');
       throw error;
     }
+    if (input.use) selectBackend(store, added.name);
     const row = contextRow(store, added.name, builder(ctx));
     const next = row.current ? nextFor(store, row, ctx) : [ctx.next(['context', 'use', row.name], 'Make it the active context')];
-    return { data: row, text: `Added context ${row.name} (${backend.apiEndpoint}).`, id: row.name, next };
+    return {
+      data: row,
+      text: input.use ? `Added and activated context ${row.name} (${backend.apiEndpoint}).` : `Added context ${row.name} (${backend.apiEndpoint}).`,
+      id: row.name,
+      next
+    };
   }
 };
 
