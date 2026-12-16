@@ -215,7 +215,12 @@ function createMetaSchemaType(): GraphQLObjectType {
       referencedTable: { type: nn(GraphQLString) },
       referencedFields: { type: nnList(GraphQLString) },
       refFields: { type: new GraphQLList(nn(MetaFieldType)) },
-      refTable: { type: MetaRefTableType }
+      refTable: { type: MetaRefTableType },
+      deleteRule: {
+        type: GraphQLString,
+        description:
+          "What happens to this table's rows when the row they point at is deleted: CASCADE deletes them, SET NULL or SET DEFAULT replaces their key, RESTRICT or NO ACTION refuses the delete while any exist. Null when the database enforces no rule for this link."
+      }
     })
   });
 
@@ -287,6 +292,11 @@ function createMetaSchemaType(): GraphQLObjectType {
       remoteKeys: {
         type: nnList(MetaFieldType),
         description: 'Fields on the related table that point at this table, in the same order as keys'
+      },
+      deleteRule: {
+        type: GraphQLString,
+        description:
+          'What happens to the related rows when this row is deleted: CASCADE deletes them, SET NULL or SET DEFAULT replaces their key, RESTRICT or NO ACTION refuses the delete while any exist. Null when the database enforces no rule for this link.'
       },
       referencedBy: { type: nn(MetaRefTableType) }
     })
