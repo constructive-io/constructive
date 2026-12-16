@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.24.15](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.24.14...@constructive-io/sdk@1.24.15) (2026-12-16)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
 ## [1.24.14](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.24.13...@constructive-io/sdk@1.24.14) (2026-12-16)
 
 **Note:** Version bump only for package @constructive-io/sdk

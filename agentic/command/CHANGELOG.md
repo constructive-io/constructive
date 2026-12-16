@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/command@0.5.0...@agentic-kit/command@0.6.0) (2026-12-16)
+
+### Features
+
+- **cli,session:** add browser SSO login, env switching, and fail-fast fast-app deploy AX ([#2174](https://github.com/constructive-io/constructive/issues/2174)) ([acec7a5](https://github.com/constructive-io/constructive/commit/acec7a56479a585ac597159e710e2b6eec47622f))
+
 # [0.5.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/command@0.4.0...@agentic-kit/command@0.5.0) (2026-12-14)
 
 ### Features
