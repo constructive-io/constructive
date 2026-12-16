@@ -407,9 +407,21 @@ async function assertSiteHostingEnabled(
   );
   if (siteCheck.errors?.length) {
     const details = siteCheck.errors.map((err) => err.message).filter(Boolean).join('; ') || 'unknown error';
+    const isPermissionError = siteCheck.errors.some((err) => {
+      const code = String((err.extensions as { code?: unknown } | undefined)?.code ?? '');
+      return /FORBIDDEN|PERMISSION|NOT_AUTHORIZED/i.test(code) || /permission denied|forbidden/i.test(err.message);
+    });
+    if (isPermissionError) {
+      throw new CliError<CliCode>({
+        code: 'permission-denied',
+        message: `Could not check static site hosting for "${databaseName}": the modules plane denied access (${details}).`,
+        hint: 'Check that the active account or agent has permission to read database modules, or run as the database owner.',
+        exitCode: ExitCode.failure
+      });
+    }
     const isAuthError = siteCheck.errors.some((err) => {
       const code = String((err.extensions as { code?: unknown } | undefined)?.code ?? '');
-      return /UNAUTH|FORBIDDEN|JWT|TOKEN/i.test(code) || /unauthenticated|unauthorized|expired|jwt/i.test(err.message);
+      return /UNAUTH|JWT|TOKEN/i.test(code) || /unauthenticated|unauthorized|expired|jwt/i.test(err.message);
     });
     if (isAuthError) {
       throw new CliError<CliCode>({

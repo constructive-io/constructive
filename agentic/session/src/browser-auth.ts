@@ -262,7 +262,13 @@ async function startLoopbackListener(): Promise<LoopbackListener> {
   let loopbackBase = `http://${LOOPBACK_HOST}`;
 
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url ?? '/', loopbackBase);
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', loopbackBase);
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
     const code = url.searchParams.get('code');
     const error = url.searchParams.get('error');
     if (req.method !== 'GET' || url.pathname !== LOOPBACK_PATH || (!code && !error)) {

@@ -110,13 +110,14 @@ function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): 
 /** What to do with a context once it is chosen: repair it, sign in, or check the project. */
 function nextFor(store: ConfigStore, row: ContextRow, ctx: CommandContext): NextStep[] {
   if (row.status === 'incomplete' || row.status === 'invalid') return [row.repair];
+  const dropContext = { drop: ['--context'] };
   if (!store.getCredentials(row.name)) {
     return [
-      ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in with email and password'),
-      ctx.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+      ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in with email and password', dropContext),
+      ctx.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', { ...AS_PERSON, ...dropContext })
     ];
   }
-  return [ctx.next(['status'], 'Check the account and the project')];
+  return [ctx.next(['status'], 'Check the account and the project', dropContext)];
 }
 
 const NAME_INPUT = z.object({ name: contextNameInput().describe('Name of the context, as context list shows it') });
@@ -489,7 +490,7 @@ const envSet: ImmediateCommand<typeof EnvSetInput, ContextRow> = {
       if (resolved.kind === 'invalid-override') {
         overriddenByEnv = true;
         warnings.push(`CONSTRUCTIVE_API_ENDPOINT is set in this shell (${resolved.problem}) and takes precedence over "${row.name}" until unset.`);
-      } else if ('backend' in resolved && resolved.backend.apiEndpoint !== ('apiEndpoint' in row ? row.apiEndpoint : undefined)) {
+      } else if ('source' in resolved && resolved.source === 'env' && 'backend' in resolved) {
         overriddenByEnv = true;
         warnings.push(
           `CONSTRUCTIVE_API_ENDPOINT is set to ${resolved.backend.apiEndpoint} in this shell and takes precedence over "${row.name}" until you run: unset CONSTRUCTIVE_API_ENDPOINT.`
