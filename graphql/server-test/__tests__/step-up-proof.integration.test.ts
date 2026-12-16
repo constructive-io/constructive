@@ -286,6 +286,18 @@ const restorePlatformRole = async (): Promise<void> => {
  * schema/table grants everywhere EXCEPT the auth schemas. The only auth-private
  * privilege it holds is the generator's explicit EXECUTE on the procedure.
  */
+const cleanupPlatformLogin = async (database: string): Promise<void> => {
+  const client = new Client({ ...adminPgConfig(), database });
+  await client.connect();
+  try {
+    await client.query(`DROP OWNED BY ${PLATFORM_LOGIN}`);
+    const quoted = `"${database.replace(/"/g, '""')}"`;
+    await client.query(`REVOKE ALL ON DATABASE ${quoted} FROM ${PLATFORM_LOGIN}`);
+  } finally {
+    await client.end();
+  }
+};
+
 const grantPlatformLogin = async (client: PgTestClient): Promise<void> => {
   await client.query(
     `ALTER ROLE ${PLATFORM_LOGIN} LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${PLATFORM_PASSWORD}'`
@@ -325,7 +337,7 @@ const startServer = async (env: CaptchaEnvironment): Promise<void> => {
     ])
   ]);
   ({ pg, db } = suite);
-  const suitePg = pg;
+  const databaseName = String(pg.config.database);
   await grantPlatformLogin(pg);
   pgCache.delete(pg.config.database);
   await pgCache.waitForDisposals();
@@ -345,9 +357,9 @@ const startServer = async (env: CaptchaEnvironment): Promise<void> => {
   teardowns.push(async () => {
     await server.stop();
     try {
-      await suitePg.query(`DROP OWNED BY ${PLATFORM_LOGIN}`);
-      const database = `"${String(suitePg.config.database).replace(/"/g, '""')}"`;
-      await suitePg.query(`REVOKE ALL ON DATABASE ${database} FROM ${PLATFORM_LOGIN}`);
+      await cleanupPlatformLogin(databaseName);
+    } catch (error) {
+      if ((error as { code?: string }).code !== '3D000') throw error;
     } finally {
       await suite.teardown();
     }
