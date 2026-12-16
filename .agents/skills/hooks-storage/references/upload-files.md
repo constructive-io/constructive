@@ -7,7 +7,7 @@ Upload multiple files: resolves the bucket by key, creates file rows, and return
 ## Usage
 
 ```typescript
-const { mutate } = useUploadFilesMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { bucketKey: '<String>', databaseId: '<UUID>', files: '<UploadFileBulkFileInput>', isPublic: '<Boolean>' } });
+const { mutate } = useUploadFilesMutation({ selection: { fields: { files: { select: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } } } }); mutate({ input: { bucketKey: '<String>', databaseId: '<UUID>', files: '<UploadFileBulkFileInput>', isPublic: '<Boolean>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useUploadFilesMutation({ selection: { fields: { clientMutatio
 ### Use useUploadFilesMutation
 
 ```typescript
-const { mutate, isPending } = useUploadFilesMutation({ selection: { fields: { clientMutationId: true } } });
+const { mutate, isPending } = useUploadFilesMutation({ selection: { fields: { files: { select: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } } } });
 mutate({ input: { bucketKey: '<String>', databaseId: '<UUID>', files: '<UploadFileBulkFileInput>', isPublic: '<Boolean>' } });
 ```

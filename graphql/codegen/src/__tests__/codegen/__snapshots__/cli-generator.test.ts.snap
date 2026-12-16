@@ -1128,7 +1128,7 @@ export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirer
       process.exit(0);
     }
     const client = getClient();
-    const selectFields = buildSelectFromPaths(argv.select as string ?? "");
+    const selectFields = buildSelectFromPaths(argv.select as string ?? "id");
     const result = await client.query.currentUser({
       select: selectFields
     } as unknown as {

@@ -10,9 +10,10 @@ import {
   categorizeSpecialFields,
   fieldPlaceholder,
   formatArgType,
+  formatOperationSelectFields,
   getEditableFields,
   getExampleSelectFields,
-  getOperationSelectFieldNames,
+  getOperationSelectFields,
   getReadmeHeader,
   pkPlaceholder,
 } from '../docs-utils';
@@ -370,7 +371,7 @@ export function generateOrmSkills(
         : '';
     const hasSelection = getSelectTypeName(op.returnType) !== null;
     const selectOption = hasSelection
-      ? `${callArgs ? ', ' : ''}{ select: { ${getOperationSelectFieldNames(op, registry).map((name) => `${name}: true`).join(', ')} } }`
+      ? `${callArgs ? ', ' : ''}{ select: { ${formatOperationSelectFields(getOperationSelectFields(op, registry, tables))} } }`
       : '';
     const call = `db.${accessor}.${op.name}(${callArgs}${selectOption})`;
 

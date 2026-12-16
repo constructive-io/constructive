@@ -7,7 +7,7 @@ React Query query hook for currentUser
 ## Usage
 
 ```typescript
-useCurrentUserQuery({ selection: { fields: { createdAt: true, displayName: true, displayNameTrgmSimilarity: true, id: true, profilePicture: true, profilePictureUrl: true, searchScore: true, searchTsv: true, searchTsvRank: true, type: true, updatedAt: true, username: true } } })
+useCurrentUserQuery({ selection: { fields: { createdAt: true, displayName: true, displayNameTrgmSimilarity: true, id: true, profilePicture: true, searchScore: true, searchTsv: true, searchTsvRank: true, type: true, updatedAt: true, username: true } } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useCurrentUserQuery({ selection: { fields: { createdAt: true, displayName: true,
 ### Use useCurrentUserQuery
 
 ```typescript
-const { data, isPending } = useCurrentUserQuery({ selection: { fields: { createdAt: true, displayName: true, displayNameTrgmSimilarity: true, id: true, profilePicture: true, profilePictureUrl: true, searchScore: true, searchTsv: true, searchTsvRank: true, type: true, updatedAt: true, username: true } } });
+const { data, isPending } = useCurrentUserQuery({ selection: { fields: { createdAt: true, displayName: true, displayNameTrgmSimilarity: true, id: true, profilePicture: true, searchScore: true, searchTsv: true, searchTsvRank: true, type: true, updatedAt: true, username: true } } });
 ```

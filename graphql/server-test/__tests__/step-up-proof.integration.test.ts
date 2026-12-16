@@ -2,16 +2,17 @@
  * The server-verified step-up proof through the real server. The Turnstile
  * siteverify service is replaced at `fetch`, the server's only way to it.
  *
- * The server connects as the real NOBYPASSRLS `platform_service` login and the
- * fixture loads the generated `stamp_session_proof` body and its two grants.
- * The request roles hold no EXECUTE, and the procedure's API key and principal
- * refusals run for real.
+ * The fixture loads the generated `stamp_session_proof` body and its two
+ * grants to `platform_service`; the server connects through a disposable
+ * NOBYPASSRLS login that inherits that role. The request roles hold no EXECUTE,
+ * and the procedure's API key and principal refusals run for real.
  */
 
 import { getEnvOptions } from '@constructive-io/graphql-env';
 import { Server } from '@constructive-io/graphql-server';
+import { generateCreateUserSQL } from '@pgpmjs/core';
+import { randomBytes } from 'crypto';
 import path from 'path';
-import { Client } from 'pg';
 import { pgCache } from 'pg-cache';
 import type { PgTestClient } from 'pgsql-test';
 import { getConnections as getPgConnections } from 'pgsql-test';
@@ -40,7 +41,6 @@ const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
 const SITE_KEY = 'site-key';
 const PLATFORM_LOGIN = 'platform_service';
-const PLATFORM_PASSWORD = 'platform-login-test-password';
 const USER_ID = 'bbbbbbbb-0000-4000-8000-000000000002';
 const OTHER_SESSION_ID = 'cccccccc-0000-4000-8000-000000000009';
 const API_KEY_SESSION_ID = 'dddddddd-0000-4000-8000-000000000003';
@@ -90,6 +90,7 @@ const VERIFYING_SERVER: CaptchaEnvironment = {
 let request: supertest.Agent;
 let pg: PgTestClient;
 let db: PgTestClient;
+let serviceLogin = '';
 let fetchSpy: jest.SpyInstance;
 let verifications: Array<{ secret: string | null; response: string | null }>;
 let spent: Set<string>;
@@ -100,7 +101,12 @@ const saved: CaptchaEnvironment = {
   CAPTCHA_EXPECTED_HOSTNAMES: process.env.CAPTCHA_EXPECTED_HOSTNAMES,
   CAPTCHA_ALLOW_TESTING_KEY: process.env.CAPTCHA_ALLOW_TESTING_KEY
 };
-const teardowns: Array<() => Promise<void>> = [];
+interface SuiteTeardown {
+  stop: () => Promise<void>;
+  cleanup: () => Promise<void>;
+  teardown: () => Promise<void>;
+}
+const teardowns: SuiteTeardown[] = [];
 
 const CAPTCHA_VARIABLES: Array<keyof CaptchaEnvironment> = [
   'CAPTCHA_SECRET_KEY',
@@ -140,170 +146,9 @@ const stubVerifier = (): jest.SpyInstance =>
     );
   });
 
-interface PlatformRoleSnapshot {
-  exists: boolean;
-  attributes?: {
-    rolsuper: boolean;
-    rolinherit: boolean;
-    rolcreaterole: boolean;
-    rolcreatedb: boolean;
-    rolcanlogin: boolean;
-    rolreplication: boolean;
-    rolbypassrls: boolean;
-  };
-  password?: string | null;
-  membershipAnonymous?: boolean;
-  membershipAuthenticated?: boolean;
-}
-
-let platformRoleSnapshot: PlatformRoleSnapshot | null = null;
-
-const adminPgConfig = () => {
-  const { pg: config } = getEnvOptions({ pg: { database: 'postgres' } });
-  return {
-    host: config.host,
-    port: config.port,
-    user: config.user,
-    password: config.password,
-    database: 'postgres'
-  };
-};
-
-/**
- * The role is cluster-wide; remember its pre-test state before the fixture
- * creates it (NOLOGIN) or grantPlatformLogin alters it, so afterAll restores
- * exactly what it found instead of leaving a login behind.
- */
-const capturePlatformRole = async (): Promise<void> => {
-  if (platformRoleSnapshot) return;
-  const client = new Client(adminPgConfig());
-  await client.connect();
-  try {
-    const { rows } = await client.query(
-      `SELECT r.rolsuper, r.rolinherit, r.rolcreaterole, r.rolcreatedb,
-              r.rolcanlogin, r.rolreplication, r.rolbypassrls, a.rolpassword
-         FROM pg_catalog.pg_roles r
-         JOIN pg_catalog.pg_authid a ON a.oid = r.oid
-        WHERE r.rolname = $1`,
-      [PLATFORM_LOGIN]
-    );
-    if (rows.length === 0) {
-      platformRoleSnapshot = { exists: false };
-      return;
-    }
-    const row = rows[0];
-    const { rows: memberships } = await client.query(
-      `SELECT r.rolname
-         FROM pg_catalog.pg_auth_members m
-         JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
-         JOIN pg_catalog.pg_roles member ON member.oid = m.member
-        WHERE member.rolname = $1`,
-      [PLATFORM_LOGIN]
-    );
-    const names = new Set(memberships.map((membership: { rolname: string }) => membership.rolname));
-    platformRoleSnapshot = {
-      exists: true,
-      attributes: {
-        rolsuper: row.rolsuper,
-        rolinherit: row.rolinherit,
-        rolcreaterole: row.rolcreaterole,
-        rolcreatedb: row.rolcreatedb,
-        rolcanlogin: row.rolcanlogin,
-        rolreplication: row.rolreplication,
-        rolbypassrls: row.rolbypassrls
-      },
-      password: row.rolpassword ?? null,
-      membershipAnonymous: names.has('anonymous'),
-      membershipAuthenticated: names.has('authenticated')
-    };
-  } finally {
-    await client.end();
-  }
-};
-
-const restorePlatformRole = async (): Promise<void> => {
-  const snapshot = platformRoleSnapshot;
-  if (!snapshot) return;
-  const client = new Client(adminPgConfig());
-  await client.connect();
-  try {
-    if (!snapshot.exists) {
-      const { rows: memberships } = await client.query(
-        `SELECT r.rolname
-           FROM pg_catalog.pg_auth_members m
-           JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
-           JOIN pg_catalog.pg_roles member ON member.oid = m.member
-          WHERE member.rolname = $1`,
-        [PLATFORM_LOGIN]
-      );
-      for (const { rolname } of memberships as Array<{ rolname: string }>) {
-        const quoted = `"${rolname.replace(/"/g, '""')}"`;
-        await client.query(`REVOKE ${quoted} FROM ${PLATFORM_LOGIN}`);
-      }
-      try {
-        await client.query(`DROP ROLE IF EXISTS ${PLATFORM_LOGIN}`);
-      } catch (error) {
-        // Another test database can still hold the fixture's grants on this
-        // cluster-wide role while its own suite runs. Leave the role in the
-        // fixture's original NOLOGIN state instead of failing cleanup or
-        // leaving a usable login behind.
-        if ((error as { code?: string }).code !== '2BP01') throw error;
-        await client.query(
-          `ALTER ROLE ${PLATFORM_LOGIN} NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD NULL`
-        );
-      }
-      return;
-    }
-    const attributes = snapshot.attributes!;
-    const flags = [
-      attributes.rolsuper ? 'SUPERUSER' : 'NOSUPERUSER',
-      attributes.rolinherit ? 'INHERIT' : 'NOINHERIT',
-      attributes.rolcreaterole ? 'CREATEROLE' : 'NOCREATEROLE',
-      attributes.rolcreatedb ? 'CREATEDB' : 'NOCREATEDB',
-      attributes.rolcanlogin ? 'LOGIN' : 'NOLOGIN',
-      attributes.rolreplication ? 'REPLICATION' : 'NOREPLICATION',
-      attributes.rolbypassrls ? 'BYPASSRLS' : 'NOBYPASSRLS'
-    ];
-    const password = snapshot.password === null || snapshot.password === undefined
-      ? 'PASSWORD NULL'
-      : `PASSWORD '${String(snapshot.password).replace(/'/g, "''")}'`;
-    await client.query(`ALTER ROLE ${PLATFORM_LOGIN} ${flags.join(' ')} ${password}`);
-    for (const [role, had] of [
-      ['anonymous', snapshot.membershipAnonymous === true],
-      ['authenticated', snapshot.membershipAuthenticated === true]
-    ] as const) {
-      if (had) await client.query(`GRANT ${role} TO ${PLATFORM_LOGIN}`);
-      else await client.query(`REVOKE ${role} FROM ${PLATFORM_LOGIN}`);
-    }
-  } finally {
-    await client.end();
-  }
-};
-
-/**
- * Create the platform login's database grants the way production does: the
- * login itself is NOBYPASSRLS, inherits the request roles, and gets ordinary
- * schema/table grants everywhere EXCEPT the auth schemas. The only auth-private
- * privilege it holds is the generator's explicit EXECUTE on the procedure.
- */
-const cleanupPlatformLogin = async (database: string): Promise<void> => {
-  const client = new Client({ ...adminPgConfig(), database });
-  await client.connect();
-  try {
-    await client.query(`DROP OWNED BY ${PLATFORM_LOGIN}`);
-    const quoted = `"${database.replace(/"/g, '""')}"`;
-    await client.query(`REVOKE ALL ON DATABASE ${quoted} FROM ${PLATFORM_LOGIN}`);
-  } finally {
-    await client.end();
-  }
-};
-
-const grantPlatformLogin = async (client: PgTestClient): Promise<void> => {
-  await client.query(
-    `ALTER ROLE ${PLATFORM_LOGIN} LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${PLATFORM_PASSWORD}'`
-  );
-  await client.query(`GRANT anonymous, authenticated TO ${PLATFORM_LOGIN}`);
-  await client.query(`GRANT CONNECT ON DATABASE "${client.config.database}" TO ${PLATFORM_LOGIN}`);
+const grantServiceLogin = async (client: PgTestClient, login: string): Promise<void> => {
+  await client.query(`GRANT ${PLATFORM_LOGIN} TO "${login}"`);
+  await client.query(`GRANT CONNECT ON DATABASE "${client.config.database}" TO "${login}"`);
   await client.query(`
     DO $grant$
     DECLARE s text;
@@ -313,9 +158,9 @@ const grantPlatformLogin = async (client: PgTestClient): Promise<void> => {
         WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'
           AND nspname NOT IN ('constructive_auth_private', 'simple-pets-auth-private')
       LOOP
-        EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', s, '${PLATFORM_LOGIN}');
-        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', s, '${PLATFORM_LOGIN}');
-        EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %I TO %I', s, '${PLATFORM_LOGIN}');
+        EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', s, '${login}');
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', s, '${login}');
+        EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %I TO %I', s, '${login}');
       END LOOP;
     END
     $grant$;
@@ -323,7 +168,6 @@ const grantPlatformLogin = async (client: PgTestClient): Promise<void> => {
 };
 
 const startServer = async (env: CaptchaEnvironment): Promise<void> => {
-  await capturePlatformRole();
   await Server.closeCaches();
   fetchSpy?.mockRestore();
   setEnvironment(env);
@@ -337,13 +181,24 @@ const startServer = async (env: CaptchaEnvironment): Promise<void> => {
     ])
   ]);
   ({ pg, db } = suite);
-  const databaseName = String(pg.config.database);
-  await grantPlatformLogin(pg);
-  pgCache.delete(pg.config.database);
+  const suitePg = pg;
+  const login = `step_up_service_${randomBytes(8).toString('hex')}`;
+  const password = randomBytes(24).toString('base64url');
+  serviceLogin = login;
+  // A disposable login avoids altering the cluster-wide platform_service role;
+  // it inherits that role's grants and the request roles for ordinary schemas.
+  await suitePg.query(generateCreateUserSQL(
+    login,
+    password,
+    { anonymous: 'anonymous', authenticated: 'authenticated' },
+    { bypassRls: false }
+  ));
+  await grantServiceLogin(suitePg, login);
+  pgCache.delete(suitePg.config.database);
   await pgCache.waitForDisposals();
   const server = await createTestServer(
     getEnvOptions({
-      pg: { ...pg.config, user: PLATFORM_LOGIN, password: PLATFORM_PASSWORD },
+      pg: { ...suitePg.config, user: login, password },
       api: {
         isPublic: true,
         metaSchemas,
@@ -354,15 +209,12 @@ const startServer = async (env: CaptchaEnvironment): Promise<void> => {
     })
   );
   request = supertestAgent.agent(server.httpServer);
-  teardowns.push(async () => {
-    await server.stop();
-    try {
-      await cleanupPlatformLogin(databaseName);
-    } catch (error) {
-      if ((error as { code?: string }).code !== '3D000') throw error;
-    } finally {
-      await suite.teardown();
-    }
+  teardowns.push({
+    stop: () => server.stop(),
+    cleanup: async () => {
+      await suitePg.query(`DROP OWNED BY "${login}"; DROP ROLE "${login}"`);
+    },
+    teardown: () => suite.teardown()
   });
   fetchSpy = stubVerifier();
 };
@@ -438,13 +290,21 @@ afterEach(async () => {
 afterAll(async () => {
   fetchSpy?.mockRestore();
   setEnvironment(saved);
-  try {
-    for (const teardown of teardowns) {
-      await teardown();
+  const failures: unknown[] = [];
+  const settle = async (run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(error);
     }
-  } finally {
-    await restorePlatformRole();
-  }
+  };
+  // Stop servers and clean each disposable login while all suite clients are
+  // still open; the first suite teardown closes the shared connector.
+  for (const entry of teardowns) await settle(() => entry.stop());
+  for (const entry of teardowns) await settle(() => entry.cleanup());
+  for (const entry of teardowns) await settle(() => entry.teardown());
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, 'step-up suite teardown failed');
 });
 
 describe('the step-up proof mutation with a verification secret', () => {
@@ -470,7 +330,7 @@ describe('the step-up proof mutation with a verification secret', () => {
     expect(res.body.data).toEqual({ stepUpCaptchaSiteKey: SITE_KEY });
   });
 
-  it('stamps turnstile on the signed-in caller session as platform_service without touching another session or expiry', async () => {
+  it('stamps turnstile on the signed-in caller session as the service login without touching another session or expiry', async () => {
     const sessionId = await proofSessionId('session-token');
     const before = await sessionRow(sessionId);
     const otherBefore = await sessionRow(OTHER_SESSION_ID);
@@ -488,7 +348,7 @@ describe('the step-up proof mutation with a verification secret', () => {
     expect(await sessionRow(OTHER_SESSION_ID)).toEqual(otherBefore);
     expect(await auditRows(sessionId)).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        login: PLATFORM_LOGIN,
+        login: serviceLogin,
         user_id: USER_ID,
         principal_id: USER_ID,
         origin: ORIGIN
@@ -668,7 +528,7 @@ describe('the step-up proof mutation with testing keys allowed', () => {
     expect(verifications).toHaveLength(1);
     expect(Object.keys((await sessionRow(sessionId)).proofs)).toEqual(['turnstile']);
     expect(await auditRows(sessionId)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ login: PLATFORM_LOGIN })
+      expect.objectContaining({ login: serviceLogin })
     ]));
   });
 });

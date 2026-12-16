@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configure } from './hooks';
 
 configure({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 

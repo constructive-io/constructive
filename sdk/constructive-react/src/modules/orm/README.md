@@ -12,7 +12,7 @@
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 ```

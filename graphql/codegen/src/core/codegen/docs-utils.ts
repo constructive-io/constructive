@@ -93,35 +93,90 @@ export function getExampleSelectFields(table: Table, typeRegistry?: TypeRegistry
   return getScalarFields(table).filter((f) => isPlainSelectableField(f, typeRegistry));
 }
 
+/** One field in a custom-operation example selection; nested fields use `{ select: ... }`. */
+export interface OperationSelectField {
+  name: string;
+  nested?: OperationSelectField[];
+}
+
+const unwrapTypeRef = (typeRef: TypeRef): TypeRef => {
+  let current = typeRef;
+  while ((current.kind === 'NON_NULL' || current.kind === 'LIST') && current.ofType) {
+    current = current.ofType;
+  }
+  return current;
+};
+
+const isScalarType = (typeRef: TypeRef, typeRegistry?: TypeRegistry): boolean => {
+  const base = unwrapTypeRef(typeRef);
+  if (base.kind === 'SCALAR' || base.kind === 'ENUM') return true;
+  if (!base.name) return false;
+  const resolved = typeRegistry?.get(base.name);
+  return resolved?.kind === 'SCALAR' || resolved?.kind === 'ENUM';
+};
+
+const fieldsWithArguments = (tables: Table[] | undefined, typeName: string): Set<string> => {
+  const table = tables?.find((candidate) => candidate.name === typeName);
+  return new Set(
+    (table?.fields ?? [])
+      .filter((field) => !!(field.args && field.args.length > 0))
+      .map((field) => field.name),
+  );
+};
+
 /**
- * Top-level scalar/enum fields of a custom operation's payload for docs
- * examples, falling back to a common payload field when the fields are not
- * resolved. Only call this when the return type needs a selection.
+ * Build a valid example selection for a custom operation's return type.
+ * Fields that take arguments are skipped (their selection needs an args
+ * object), and an object-only payload recurses into its first selectable
+ * object field instead of inventing a field the schema does not have.
  */
-export function getOperationSelectFieldNames(
+export function getOperationSelectFields(
   operation: Operation,
   typeRegistry?: TypeRegistry,
-): string[] {
-  const unwrap = (typeRef: TypeRef): TypeRef => {
-    let current = typeRef;
-    while ((current.kind === 'NON_NULL' || current.kind === 'LIST') && current.ofType) {
-      current = current.ofType;
+  tables?: Table[],
+): OperationSelectField[] {
+  const seen = new Set<string>();
+  const build = (typeRef: TypeRef, depth: number): OperationSelectField[] => {
+    const base = unwrapTypeRef(typeRef);
+    const typeName = base.name;
+    if (!typeName || depth > 3 || seen.has(typeName)) return [];
+    let fields = base.fields;
+    if ((!fields || fields.length === 0) && typeRegistry) {
+      fields = typeRegistry.get(typeName)?.fields;
     }
-    return current;
+    if (!fields || fields.length === 0) return [];
+
+    const blocked = fieldsWithArguments(tables, typeName);
+    const candidates = fields.filter((field) => !blocked.has(field.name));
+    const scalarFields = candidates.filter((field) => isScalarType(field.type, typeRegistry));
+    if (scalarFields.length > 0) {
+      return scalarFields.map((field) => ({ name: field.name }));
+    }
+
+    seen.add(typeName);
+    try {
+      for (const field of candidates) {
+        const inner = unwrapTypeRef(field.type);
+        if (!inner.name) continue;
+        const nested = build(inner, depth + 1);
+        if (nested.length > 0) return [{ name: field.name, nested }];
+      }
+    } finally {
+      seen.delete(typeName);
+    }
+    return [];
   };
-  const base = unwrap(operation.returnType);
-  let fields = base.fields;
-  if ((!fields || fields.length === 0) && base.name && typeRegistry) {
-    fields = typeRegistry.get(base.name)?.fields;
-  }
-  const scalarFields = (fields ?? [])
-    .filter((field) => {
-      const inner = unwrap(field.type);
-      return inner.kind === 'SCALAR' || inner.kind === 'ENUM';
-    })
-    .map((field) => field.name);
-  if (scalarFields.length > 0) return scalarFields;
-  return operation.kind === 'mutation' ? ['clientMutationId'] : ['id'];
+  return build(operation.returnType, 0);
+};
+
+export function formatOperationSelectFields(fields: OperationSelectField[]): string {
+  return fields
+    .map((field) =>
+      field.nested && field.nested.length > 0
+        ? `${field.name}: { select: { ${formatOperationSelectFields(field.nested)} } }`
+        : `${field.name}: true`,
+    )
+    .join(', ');
 }
 
 export function getEditableFields(table: Table, typeRegistry?: TypeRegistry): Field[] {

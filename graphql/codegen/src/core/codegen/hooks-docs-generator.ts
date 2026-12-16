@@ -8,9 +8,10 @@ import {
   buildSkillReference,
   fieldPlaceholder,
   formatArgType,
+  formatOperationSelectFields,
   getEditableFields,
   getExampleSelectFields,
-  getOperationSelectFieldNames,
+  getOperationSelectFields,
   getReadmeHeader,
   pkPlaceholder,
 } from './docs-utils';
@@ -363,9 +364,7 @@ export function generateHooksSkills(
         : '';
     const hasSelection = getSelectTypeName(op.returnType) !== null;
     const selectFields = hasSelection
-      ? getOperationSelectFieldNames(op, registry)
-        .map((name) => `${name}: true`)
-        .join(', ')
+      ? formatOperationSelectFields(getOperationSelectFields(op, registry, tables))
       : '';
     const selection = hasSelection
       ? `selection: { fields: { ${selectFields} } }`
