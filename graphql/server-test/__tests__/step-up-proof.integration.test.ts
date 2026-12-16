@@ -228,7 +228,30 @@ const restorePlatformRole = async (): Promise<void> => {
   await client.connect();
   try {
     if (!snapshot.exists) {
-      await client.query(`DROP ROLE IF EXISTS ${PLATFORM_LOGIN}`);
+      const { rows: memberships } = await client.query(
+        `SELECT r.rolname
+           FROM pg_catalog.pg_auth_members m
+           JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
+           JOIN pg_catalog.pg_roles member ON member.oid = m.member
+          WHERE member.rolname = $1`,
+        [PLATFORM_LOGIN]
+      );
+      for (const { rolname } of memberships as Array<{ rolname: string }>) {
+        const quoted = `"${rolname.replace(/"/g, '""')}"`;
+        await client.query(`REVOKE ${quoted} FROM ${PLATFORM_LOGIN}`);
+      }
+      try {
+        await client.query(`DROP ROLE IF EXISTS ${PLATFORM_LOGIN}`);
+      } catch (error) {
+        // Another test database can still hold the fixture's grants on this
+        // cluster-wide role while its own suite runs. Leave the role in the
+        // fixture's original NOLOGIN state instead of failing cleanup or
+        // leaving a usable login behind.
+        if ((error as { code?: string }).code !== '2BP01') throw error;
+        await client.query(
+          `ALTER ROLE ${PLATFORM_LOGIN} NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD NULL`
+        );
+      }
       return;
     }
     const attributes = snapshot.attributes!;
@@ -302,6 +325,7 @@ const startServer = async (env: CaptchaEnvironment): Promise<void> => {
     ])
   ]);
   ({ pg, db } = suite);
+  const suitePg = pg;
   await grantPlatformLogin(pg);
   pgCache.delete(pg.config.database);
   await pgCache.waitForDisposals();
@@ -320,7 +344,13 @@ const startServer = async (env: CaptchaEnvironment): Promise<void> => {
   request = supertestAgent.agent(server.httpServer);
   teardowns.push(async () => {
     await server.stop();
-    await suite.teardown();
+    try {
+      await suitePg.query(`DROP OWNED BY ${PLATFORM_LOGIN}`);
+      const database = `"${String(suitePg.config.database).replace(/"/g, '""')}"`;
+      await suitePg.query(`REVOKE ALL ON DATABASE ${database} FROM ${PLATFORM_LOGIN}`);
+    } finally {
+      await suite.teardown();
+    }
   });
   fetchSpy = stubVerifier();
 };
