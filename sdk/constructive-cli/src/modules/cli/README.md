@@ -194,6 +194,7 @@ CRUD operations for AgentModule records.
 | `eventTableName` | String |
 | `hasAgents` | Boolean |
 | `hasAttachments` | Boolean |
+| `hasMachinePlacement` | Boolean |
 | `hasPlans` | Boolean |
 | `hasProjects` | Boolean |
 | `hasRepositoryResources` | Boolean |
@@ -235,7 +236,7 @@ CRUD operations for AgentModule records.
 | `workspaceTableName` | String |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasPlans`, `hasProjects`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `messageTableId`, `messageTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `projectTableId`, `projectTableName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
+**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasMachinePlacement`, `hasPlans`, `hasProjects`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `messageTableId`, `messageTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `projectTableId`, `projectTableName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
 
 ### `api-surface-module`
 

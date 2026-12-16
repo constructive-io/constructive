@@ -591,11 +591,13 @@ CRUD operations for AgentThread records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `agentId` | UUID | Yes |
+| `agentMode` | String | Yes |
 | `archivedAt` | Datetime | Yes |
 | `createdAt` | Datetime | No |
 | `databaseId` | UUID | Yes |
 | `id` | UUID | No |
 | `isArchived` | Boolean | Yes |
+| `machineId` | UUID | Yes |
 | `mode` | String | Yes |
 | `model` | String | Yes |
 | `ownerId` | UUID | Yes |
@@ -613,13 +615,13 @@ CRUD operations for AgentThread records.
 
 ```typescript
 // List all agentThread records
-const items = await db.agentThread.findMany({ select: { agentId: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.agentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.agentThread.findOne({ id: '<UUID>', select: { agentId: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.agentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.agentThread.create({ data: { agentId: '<UUID>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.agentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agentThread.update({ where: { id: '<UUID>' }, data: { agentId: '<UUID>' }, select: { id: true } }).execute();
@@ -1157,10 +1159,12 @@ CRUD operations for PlatformAgentThread records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `agentId` | UUID | Yes |
+| `agentMode` | String | Yes |
 | `archivedAt` | Datetime | Yes |
 | `createdAt` | Datetime | No |
 | `id` | UUID | No |
 | `isArchived` | Boolean | Yes |
+| `machineId` | UUID | Yes |
 | `mode` | String | Yes |
 | `model` | String | Yes |
 | `ownerId` | UUID | Yes |
@@ -1178,13 +1182,13 @@ CRUD operations for PlatformAgentThread records.
 
 ```typescript
 // List all platformAgentThread records
-const items = await db.platformAgentThread.findMany({ select: { agentId: true, archivedAt: true, createdAt: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.platformAgentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.platformAgentThread.findOne({ id: '<UUID>', select: { agentId: true, archivedAt: true, createdAt: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.platformAgentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.platformAgentThread.create({ data: { agentId: '<UUID>', archivedAt: '<Datetime>', isArchived: '<Boolean>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.platformAgentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformAgentThread.update({ where: { id: '<UUID>' }, data: { agentId: '<UUID>' }, select: { id: true } }).execute();

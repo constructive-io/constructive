@@ -244,6 +244,7 @@ export interface AgentModule {
   eventTableName?: string | null;
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
+  hasMachinePlacement?: boolean | null;
   hasPlans?: boolean | null;
   hasProjects?: boolean | null;
   hasRepositoryResources?: boolean | null;
@@ -2964,6 +2965,7 @@ export type AgentModuleSelect = {
   eventTableName?: boolean;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasMachinePlacement?: boolean;
   hasPlans?: boolean;
   hasProjects?: boolean;
   hasRepositoryResources?: boolean;
@@ -5186,6 +5188,8 @@ export interface AgentModuleFilter {
   hasAgents?: BooleanFilter;
   /** Filter by the object’s `hasAttachments` field. */
   hasAttachments?: BooleanFilter;
+  /** Filter by the object’s `hasMachinePlacement` field. */
+  hasMachinePlacement?: BooleanFilter;
   /** Filter by the object’s `hasPlans` field. */
   hasPlans?: BooleanFilter;
   /** Filter by the object’s `hasProjects` field. */
@@ -9667,6 +9671,8 @@ export type AgentModuleOrderBy =
   | 'HAS_AGENTS_DESC'
   | 'HAS_ATTACHMENTS_ASC'
   | 'HAS_ATTACHMENTS_DESC'
+  | 'HAS_MACHINE_PLACEMENT_ASC'
+  | 'HAS_MACHINE_PLACEMENT_DESC'
   | 'HAS_PLANS_ASC'
   | 'HAS_PLANS_DESC'
   | 'HAS_PROJECTS_ASC'
@@ -13586,6 +13592,7 @@ export interface CreateAgentModuleInput {
     eventTableName?: string;
     hasAgents?: boolean;
     hasAttachments?: boolean;
+    hasMachinePlacement?: boolean;
     hasPlans?: boolean;
     hasProjects?: boolean;
     hasRepositoryResources?: boolean;
@@ -13639,6 +13646,7 @@ export interface AgentModulePatch {
   eventTableName?: string | null;
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
+  hasMachinePlacement?: boolean | null;
   hasPlans?: boolean | null;
   hasProjects?: boolean | null;
   hasRepositoryResources?: boolean | null;
@@ -18869,6 +18877,7 @@ export interface AgentModuleInput {
   eventTableName?: string;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasMachinePlacement?: boolean;
   hasPlans?: boolean;
   hasProjects?: boolean;
   hasRepositoryResources?: boolean;

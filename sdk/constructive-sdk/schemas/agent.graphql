@@ -3641,6 +3641,11 @@ type AgentThread {
     where: AgentMessageFilter
   ): AgentMessageConnection!
 
+  """
+  Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent)
+  """
+  agentMode: String
+
   """Reads and enables pagination through a set of `AgentPlan`."""
   agentPlansByThreadId(
     """Read all values in the set after (below) this cursor."""
@@ -3739,6 +3744,9 @@ type AgentThread {
   """Whether this record has been archived by the user"""
   isArchived: Boolean!
 
+  """Machine this thread runs on; null runs where the client is"""
+  machineId: UUID
+
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String!
 
@@ -3830,6 +3838,9 @@ input AgentThreadFilter {
   """`agentMessagesByThreadId` exist."""
   agentMessagesByThreadIdExist: Boolean
 
+  """Filter by the object’s `agentMode` field."""
+  agentMode: StringFilter
+
   """Filter by the object’s `agentPlansByThreadId` relation."""
   agentPlansByThreadId: AgentThreadToManyAgentPlanFilter
 
@@ -3865,6 +3876,9 @@ input AgentThreadFilter {
 
   """Filter by the object’s `isArchived` field."""
   isArchived: BooleanFilter
+
+  """Filter by the object’s `machineId` field."""
+  machineId: UUIDFilter
 
   """Filter by the object’s `mode` field."""
   mode: StringFilter
@@ -3932,6 +3946,11 @@ input AgentThreadInput {
   """Agent instance assigned to this thread"""
   agentId: UUID
 
+  """
+  Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent)
+  """
+  agentMode: String
+
   """Timestamp when this record was archived, NULL if active"""
   archivedAt: Datetime
   createdAt: Datetime
@@ -3942,6 +3961,9 @@ input AgentThreadInput {
 
   """Whether this record has been archived by the user"""
   isArchived: Boolean
+
+  """Machine this thread runs on; null runs where the client is"""
+  machineId: UUID
 
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String
@@ -3984,6 +4006,8 @@ input AgentThreadInput {
 enum AgentThreadOrderBy {
   AGENT_ID_ASC
   AGENT_ID_DESC
+  AGENT_MODE_ASC
+  AGENT_MODE_DESC
   ARCHIVED_AT_ASC
   ARCHIVED_AT_DESC
   CREATED_AT_ASC
@@ -3994,6 +4018,8 @@ enum AgentThreadOrderBy {
   ID_DESC
   IS_ARCHIVED_ASC
   IS_ARCHIVED_DESC
+  MACHINE_ID_ASC
+  MACHINE_ID_DESC
   MODEL_ASC
   MODEL_DESC
   MODE_ASC
@@ -4030,6 +4056,11 @@ input AgentThreadPatch {
   """Agent instance assigned to this thread"""
   agentId: UUID
 
+  """
+  Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent)
+  """
+  agentMode: String
+
   """Timestamp when this record was archived, NULL if active"""
   archivedAt: Datetime
   createdAt: Datetime
@@ -4040,6 +4071,9 @@ input AgentThreadPatch {
 
   """Whether this record has been archived by the user"""
   isArchived: Boolean
+
+  """Machine this thread runs on; null runs where the client is"""
+  machineId: UUID
 
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String
@@ -10876,6 +10910,11 @@ type PlatformAgentThread {
   """Agent instance assigned to this thread"""
   agentId: UUID
 
+  """
+  Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent)
+  """
+  agentMode: String
+
   """Timestamp when this record was archived, NULL if active"""
   archivedAt: Datetime
   createdAt: Datetime
@@ -10883,6 +10922,9 @@ type PlatformAgentThread {
 
   """Whether this record has been archived by the user"""
   isArchived: Boolean!
+
+  """Machine this thread runs on; null runs where the client is"""
+  machineId: UUID
 
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String!
@@ -11093,6 +11135,9 @@ input PlatformAgentThreadFilter {
   """Filter by the object’s `agentId` field."""
   agentId: UUIDFilter
 
+  """Filter by the object’s `agentMode` field."""
+  agentMode: StringFilter
+
   """Checks for all expressions in this list."""
   and: [PlatformAgentThreadFilter!]
 
@@ -11107,6 +11152,9 @@ input PlatformAgentThreadFilter {
 
   """Filter by the object’s `isArchived` field."""
   isArchived: BooleanFilter
+
+  """Filter by the object’s `machineId` field."""
+  machineId: UUIDFilter
 
   """Filter by the object’s `mode` field."""
   mode: StringFilter
@@ -11200,6 +11248,11 @@ input PlatformAgentThreadInput {
   """Agent instance assigned to this thread"""
   agentId: UUID
 
+  """
+  Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent)
+  """
+  agentMode: String
+
   """Timestamp when this record was archived, NULL if active"""
   archivedAt: Datetime
   createdAt: Datetime
@@ -11207,6 +11260,9 @@ input PlatformAgentThreadInput {
 
   """Whether this record has been archived by the user"""
   isArchived: Boolean
+
+  """Machine this thread runs on; null runs where the client is"""
+  machineId: UUID
 
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String
@@ -11249,6 +11305,8 @@ input PlatformAgentThreadInput {
 enum PlatformAgentThreadOrderBy {
   AGENT_ID_ASC
   AGENT_ID_DESC
+  AGENT_MODE_ASC
+  AGENT_MODE_DESC
   ARCHIVED_AT_ASC
   ARCHIVED_AT_DESC
   CREATED_AT_ASC
@@ -11257,6 +11315,8 @@ enum PlatformAgentThreadOrderBy {
   ID_DESC
   IS_ARCHIVED_ASC
   IS_ARCHIVED_DESC
+  MACHINE_ID_ASC
+  MACHINE_ID_DESC
   MODEL_ASC
   MODEL_DESC
   MODE_ASC
@@ -11293,6 +11353,11 @@ input PlatformAgentThreadPatch {
   """Agent instance assigned to this thread"""
   agentId: UUID
 
+  """
+  Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent)
+  """
+  agentMode: String
+
   """Timestamp when this record was archived, NULL if active"""
   archivedAt: Datetime
   createdAt: Datetime
@@ -11300,6 +11365,9 @@ input PlatformAgentThreadPatch {
 
   """Whether this record has been archived by the user"""
   isArchived: Boolean
+
+  """Machine this thread runs on; null runs where the client is"""
+  machineId: UUID
 
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String
