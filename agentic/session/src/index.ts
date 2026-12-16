@@ -37,7 +37,18 @@ export {
 } from './agent';
 export { AGENT_NAME_RULE, checkAgentName } from './agent-store';
 export { keyEndsSoon, type KeyRevocation, SIGN_IN_AGAIN_WITHIN_MS } from './api-key';
-export { appAuthEndpoint, appEndpoint, type AppEndpointPlane, type AppSession, appSignIn, appSignOut, loadAppSession } from './app-session';
+export {
+  appAuthEndpoint,
+  appEndpoint,
+  type AppEndpointPlane,
+  type AppSession,
+  appSignIn,
+  appSignOut,
+  clearAppDeviceToken,
+  loadAppDeviceToken,
+  loadAppSession,
+  saveAppDeviceToken
+} from './app-session';
 export {
   clearSignInChallenge,
   type CodeMethod,

@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'crypto';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
 
-import { appAuthEndpoint, type AppSession, saveAppSession } from './app-session';
+import { appAuthEndpoint, type AppSession, loadAppDeviceToken, saveAppDeviceToken, saveAppSession } from './app-session';
 import { endSignIn, type PasswordSignIn, type SignInResult, signInWithOperation } from './auth';
 import { SignInError, type SignInErrorKind, signInFailure, trackedFetch } from './auth-error';
 import { type BackendConfig, backendConflict, contextNameFor, type Endpoint, hostedPagesOrigin } from './backend-store';
@@ -669,13 +669,49 @@ interface MintTenantOwnerHandoffRecord {
   mfaRequired?: boolean | null;
   mfaSetupRequired?: boolean | null;
   deviceApprovalRequired?: boolean | null;
+  deviceToken?: string | null;
+}
+
+const REQUEST_DEVICE_APPROVAL = `
+  mutation RequestDeviceApproval($input: RequestDeviceApprovalInput!) {
+    requestDeviceApproval(input: $input) {
+      result
+    }
+  }
+`;
+
+async function requestTenantDeviceApproval(
+  tenantAuthEndpoint: Endpoint,
+  userId: string,
+  deviceToken: string
+): Promise<boolean> {
+  try {
+    const httpClient = trackedFetch(tenantAuthEndpoint);
+    const response = await httpClient.fetch(tenantAuthEndpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        query: REQUEST_DEVICE_APPROVAL,
+        variables: { input: { userId, deviceToken } }
+      })
+    });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { data?: { requestDeviceApproval?: { result?: unknown } | null } } | null;
+    return body?.data?.requestDeviceApproval?.result === true;
+  } catch {
+    return false;
+  }
 }
 
 async function mintTenantOwnerHandoff(
   authEndpoint: Endpoint,
+  tenantAuthEndpoint: Endpoint,
+  store: ConfigStore,
+  context: string,
   platformBearer: string,
   databaseId: string,
-  codeChallenge: string
+  codeChallenge: string,
+  deviceToken?: string
 ): Promise<string> {
   const httpClient = trackedFetch(authEndpoint);
   let response: Response;
@@ -689,7 +725,13 @@ async function mintTenantOwnerHandoff(
       },
       body: JSON.stringify({
         query: MINT_TENANT_OWNER_HANDOFF,
-        variables: { input: { databaseId, codeChallenge } }
+        variables: {
+          input: {
+            databaseId,
+            codeChallenge,
+            ...(deviceToken ? { deviceToken } : {})
+          }
+        }
       })
     });
     body = (await response.json()) as unknown;
@@ -725,10 +767,23 @@ async function mintTenantOwnerHandoff(
     );
   }
   if (record.deviceApprovalRequired) {
+    const nextToken = typeof record.deviceToken === 'string' && record.deviceToken.length > 0 ? record.deviceToken : undefined;
+    let approvalSent = false;
+    if (nextToken) {
+      saveAppDeviceToken(store, context, databaseId, nextToken);
+      if (typeof record.userId === 'string' && record.userId.length > 0) {
+        approvalSent = await requestTenantDeviceApproval(tenantAuthEndpoint, record.userId, nextToken);
+      }
+    }
     throw browserSignInError(
       'refused',
-      'The app database requires device approval by email before issuing an owner session. Approve the device in the app and retry.'
+      approvalSent
+        ? 'The app database requires device approval before issuing an owner session. An approval email was sent — approve this device and retry.'
+        : 'The app database requires device approval by email before issuing an owner session. Approve this device and retry.'
     );
+  }
+  if (typeof record.deviceToken === 'string' && record.deviceToken.length > 0) {
+    saveAppDeviceToken(store, context, databaseId, record.deviceToken);
   }
   if (!record.code) {
     throw browserSignInError('refused', `The server at ${authEndpoint} returned no handoff code for the app database.`);
@@ -835,11 +890,16 @@ export async function appBrowserSignIn({
     return await runWithSignal(signal, async () => {
       if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
       const tenantPkce = createPkcePair();
+      const savedDeviceToken = loadAppDeviceToken(store, context, database.id);
       const handoffCode = await mintTenantOwnerHandoff(
         backend.authEndpoint,
+        tenantAuth,
+        store,
+        context,
         freshPlatform.accessToken,
         database.id,
-        tenantPkce.challenge
+        tenantPkce.challenge,
+        savedDeviceToken ?? undefined
       );
       if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
       const exchanged = await exchangeNativeHandoff(tenantAuth, {

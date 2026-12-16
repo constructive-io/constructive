@@ -44,6 +44,7 @@ class FakeBrowserAuth {
         [
           'signInOptions',
           'mintTenantOwnerHandoff',
+          'requestDeviceApproval',
           'exchangeNativeHandoff',
           'refreshAccessToken',
           'createApiKey',
@@ -915,5 +916,108 @@ describe('browser-auth', () => {
       })
     ).rejects.toBeInstanceOf(OperationStoppedError);
     expect(fake.calls.filter((c) => c.op === 'exchangeNativeHandoff')).toHaveLength(0);
+  });
+
+  it('persists deviceToken, triggers requestDeviceApproval, and forwards deviceToken on device-approval retry', async () => {
+    const tenant = new FakeBrowserAuth();
+    await tenant.start();
+    const dbId = 'd0000000-0000-4000-8000-000000000077';
+    try {
+      const mintInputs: Array<Record<string, unknown>> = [];
+      let deviceApproved = false;
+      let approvalRequested: Record<string, unknown> | null = null;
+
+      fake.replies.mintTenantOwnerHandoff = (call) => {
+        const input = (call.variables.input ?? {}) as Record<string, unknown>;
+        mintInputs.push(input);
+        if (!deviceApproved || input.deviceToken !== 'dev-tok-77') {
+          return {
+            data: {
+              mintTenantOwnerHandoff: {
+                code: null,
+                userId: 'u-sso-1',
+                mfaRequired: false,
+                mfaSetupRequired: false,
+                deviceApprovalRequired: true,
+                mfaChallengeToken: null as string | null,
+                deviceToken: 'dev-tok-77'
+              }
+            }
+          };
+        }
+        return {
+          data: {
+            mintTenantOwnerHandoff: {
+              code: 'tenant-approved-code-77',
+              userId: 'u-sso-1',
+              mfaRequired: false,
+              mfaSetupRequired: false,
+              deviceApprovalRequired: false,
+              mfaChallengeToken: null as string | null,
+              deviceToken: 'dev-tok-77'
+            }
+          }
+        };
+      };
+
+      tenant.replies.requestDeviceApproval = (call) => {
+        approvalRequested = (call.variables.input ?? {}) as Record<string, unknown>;
+        return { data: { requestDeviceApproval: { result: true } } };
+      };
+      tenant.replies.exchangeNativeHandoff = () => ({
+        data: { exchangeNativeHandoff: { result: { userId: 'u-sso-1', accessToken: 'tenant-rt-77' } } }
+      });
+      tenant.replies.refreshAccessToken = () => ({
+        data: {
+          refreshAccessToken: {
+            result: {
+              accessToken: 'tenant-at-77',
+              accessTokenExpiresAt: '2030-01-01T00:00:00Z'
+            }
+          }
+        }
+      });
+
+      const autoApproveBrowser = async (startUrl: string) => {
+        const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+        await getUrl(`${redirectUri}?code=platform-code-77`);
+        return true;
+      };
+
+      // First attempt: server requires device approval; CLI saves deviceToken and triggers approval email.
+      await expect(
+        appBrowserSignIn({
+          store,
+          context: 'sso.test',
+          backend: fake.backend(),
+          database: { id: dbId, name: 'myapp' },
+          siteOrigin: 'https://app.example.com',
+          tenantAuthEndpoint: tenant.endpoint as Endpoint,
+          openBrowser: autoApproveBrowser
+        })
+      ).rejects.toMatchObject({ kind: 'refused', message: expect.stringContaining('approval email was sent') });
+
+      expect(mintInputs).toHaveLength(1);
+      expect(mintInputs[0].deviceToken).toBeUndefined();
+      expect(approvalRequested).toEqual({ userId: 'u-sso-1', deviceToken: 'dev-tok-77' });
+
+      // Owner approves device out-of-band, then retries app login --browser: CLI forwards dev-tok-77.
+      deviceApproved = true;
+      const session = await appBrowserSignIn({
+        store,
+        context: 'sso.test',
+        backend: fake.backend(),
+        database: { id: dbId, name: 'myapp' },
+        siteOrigin: 'https://app.example.com',
+        tenantAuthEndpoint: tenant.endpoint as Endpoint,
+        openBrowser: autoApproveBrowser
+      });
+
+      expect(mintInputs).toHaveLength(2);
+      expect(mintInputs[1].deviceToken).toBe('dev-tok-77');
+      expect(session.accessToken).toBe('tenant-at-77');
+    } finally {
+      await tenant.stop();
+    }
   });
 });

@@ -32,6 +32,9 @@ function checkDatabaseId(id: string): string {
 const appFile = (store: ConfigStore, context: string, databaseId: string): string =>
   path.join(storeDirs(store).cache, 'apps', checkContextName(context), `${checkDatabaseId(databaseId)}.json`);
 
+const appDeviceFile = (store: ConfigStore, context: string, databaseId: string): string =>
+  path.join(storeDirs(store).cache, 'apps', checkContextName(context), `${checkDatabaseId(databaseId)}.device.json`);
+
 /** The planes the backend serves for each database, each on a host of its own. */
 export type AppEndpointPlane = 'api' | 'auth' | 'admin' | 'usage' | 'storage';
 
@@ -73,6 +76,32 @@ export function saveAppSession(store: ConfigStore, context: string, session: App
   return session;
 }
 
+/** The device token remembered for tenant owner handoff device-approval retries on `databaseId`, or null. */
+export function loadAppDeviceToken(store: ConfigStore, context: string, databaseId: string): string | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(appDeviceFile(store, context, databaseId), 'utf8')) as {
+      databaseId?: unknown;
+      deviceToken?: unknown;
+    };
+    return parsed?.databaseId === databaseId && typeof parsed.deviceToken === 'string' && parsed.deviceToken.length > 0
+      ? parsed.deviceToken
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Persists a pending/approved tenant device token for `databaseId` under `context` (mode 0600, atomic replace). */
+export function saveAppDeviceToken(store: ConfigStore, context: string, databaseId: string, deviceToken: string): void {
+  const file = appDeviceFile(store, context, databaseId);
+  writeAtomic(file, JSON.stringify({ databaseId, deviceToken }), 'replace');
+}
+
+/** Removes any stored tenant device token for `databaseId` under `context`. */
+export function clearAppDeviceToken(store: ConfigStore, context: string, databaseId: string): void {
+  fs.rmSync(appDeviceFile(store, context, databaseId), { force: true });
+}
+
 /**
  * Sign in to the app of `database` as one of its users, with the app's own email and password (or the code of the
  * challenge the password started), and store the sign-in under `context`, replacing the one there. A failed sign-in
@@ -112,5 +141,6 @@ export async function appSignOut({ store, context, backend, databaseId }: { stor
   if (!session) return false;
   await endSignIn(appAuthEndpoint(backend, session.databaseName), session.accessToken).catch((): void => undefined);
   fs.rmSync(appFile(store, context, databaseId), { force: true });
+  clearAppDeviceToken(store, context, databaseId);
   return true;
 }

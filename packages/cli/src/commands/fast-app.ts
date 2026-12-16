@@ -659,6 +659,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       const bound = await readBoundDatabase(ctx);
       databaseId = bound.id;
       databaseName = bound.name;
+      await assertSiteHostingEnabled(backend.modulesEndpoint, session, databaseId, databaseName, ctx, 'apply');
     }
 
     const {
