@@ -279,6 +279,28 @@ describe('verifyStepUpProof', () => {
     }
   );
 
+  it('allows only one verification per request state and stamps at most once', async () => {
+    const fetch = stubFetch(() => accepted());
+    const db = fakeDb();
+    const requestState = {};
+    const base = {
+      req: request(),
+      settings: settings(),
+      pgSettings: pgSettings(),
+      withPgClient: db.withPgClient,
+      requestState
+    };
+
+    await expect(
+      verifyStepUpProof({ ...base, input: { method: 'turnstile', token: 'first-token' } })
+    ).resolves.toEqual({ verified: true });
+    await expect(
+      codeOf(verifyStepUpProof({ ...base, input: { method: 'turnstile', token: 'second-token' } }))
+    ).resolves.toBe('CAPTCHA_FAILED');
+    expect(fetch.calls).toHaveLength(1);
+    expect(db.statements.filter((statement) => statement.text.includes('stamp_session_proof'))).toHaveLength(1);
+  });
+
   it('refuses a signed-out caller before verifying and stamps nothing', async () => {
     const fetch = stubFetch(() => accepted());
     const db = fakeDb();

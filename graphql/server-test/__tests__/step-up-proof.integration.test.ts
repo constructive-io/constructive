@@ -1,16 +1,25 @@
 /**
  * The server-verified step-up proof through the real server. The Turnstile
  * siteverify service is replaced at `fetch`, the server's only way to it.
+ *
+ * The server connects as the real NOBYPASSRLS `platform_service` login and the
+ * fixture loads the generated `stamp_session_proof` body and its two grants.
+ * The request roles hold no EXECUTE, and the procedure's API key and principal
+ * refusals run for real.
  */
 
+import { getEnvOptions } from '@constructive-io/graphql-env';
 import { Server } from '@constructive-io/graphql-server';
 import path from 'path';
+import { pgCache } from 'pg-cache';
 import type { PgTestClient } from 'pgsql-test';
+import { getConnections as getPgConnections } from 'pgsql-test';
 import type supertest from 'supertest';
+import supertestAgent from 'supertest';
 
-import { getConnections, seed } from '../src';
+import { createTestServer, seed } from '../src';
 
-jest.setTimeout(60000);
+jest.setTimeout(120000);
 
 const sharedSeedRoot = path.join(__dirname, '..', '..', '..', '__fixtures__', 'seed');
 const localSeeds = path.join(__dirname, '..', '__fixtures__', 'seed');
@@ -29,9 +38,22 @@ const ORIGIN = 'https://example.com';
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SECRET = 'test-secret';
 const SITE_KEY = 'site-key';
-const SESSION = { Authorization: 'Bearer session-token', Origin: ORIGIN };
+const PLATFORM_LOGIN = 'platform_service';
+const PLATFORM_PASSWORD = 'platform-login-test-password';
 const USER_ID = 'bbbbbbbb-0000-4000-8000-000000000002';
-const SESSION_ID = 'cccccccc-0000-4000-8000-000000000002';
+const OTHER_SESSION_ID = 'cccccccc-0000-4000-8000-000000000009';
+const API_KEY_SESSION_ID = 'dddddddd-0000-4000-8000-000000000003';
+const PRINCIPAL_SESSION_ID = 'eeeeeeee-0000-4000-8000-000000000004';
+const SQL_SESSION_ID = 'cccccccc-0000-4000-8000-000000000008';
+
+const sessionHeaders = (token: string, origin: string | null = ORIGIN) => ({
+  Authorization: `Bearer ${token}`,
+  ...(origin ? { Origin: origin } : {})
+});
+
+const SESSION = sessionHeaders('session-token');
+const API_KEY_SESSION = sessionHeaders('api-key-token', null);
+const PRINCIPAL_SESSION = sessionHeaders('principal-token');
 
 const VERIFY = `
   mutation VerifyStepUpProof($method: String!, $token: String!) {
@@ -39,8 +61,18 @@ const VERIFY = `
   }
 `;
 
+const ALIASED_VERIFY = `
+  mutation {
+    first: verifyStepUpProof(input: { method: "turnstile", token: "good-alias-1" }) { verified }
+    second: verifyStepUpProof(input: { method: "turnstile", token: "good-alias-2" }) { verified }
+  }
+`;
+
 const codes = (res: supertest.Response): string[] =>
   (res.body?.errors ?? []).map((e: { extensions?: { code?: string } }) => e.extensions?.code);
+
+const contexts = (res: supertest.Response): Array<Record<string, unknown>> =>
+  (res.body?.errors ?? []).map((e: { extensions?: { context?: Record<string, unknown> } }) => e.extensions?.context ?? {});
 
 type CaptchaEnvironment = {
   CAPTCHA_SECRET_KEY?: string;
@@ -56,6 +88,7 @@ const VERIFYING_SERVER: CaptchaEnvironment = {
 
 let request: supertest.Agent;
 let pg: PgTestClient;
+let db: PgTestClient;
 let fetchSpy: jest.SpyInstance;
 let verifications: Array<{ secret: string | null; response: string | null }>;
 let spent: Set<string>;
@@ -106,28 +139,70 @@ const stubVerifier = (): jest.SpyInstance =>
     );
   });
 
+/**
+ * Create the platform login's database grants the way production does: the
+ * login itself is NOBYPASSRLS, inherits the request roles, and gets ordinary
+ * schema/table grants everywhere EXCEPT the auth schemas. The only auth-private
+ * privilege it holds is the generator's explicit EXECUTE on the procedure.
+ */
+const grantPlatformLogin = async (client: PgTestClient): Promise<void> => {
+  await client.query(
+    `ALTER ROLE ${PLATFORM_LOGIN} LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${PLATFORM_PASSWORD}'`
+  );
+  await client.query(`GRANT anonymous, authenticated TO ${PLATFORM_LOGIN}`);
+  await client.query(`GRANT CONNECT ON DATABASE "${client.config.database}" TO ${PLATFORM_LOGIN}`);
+  await client.query(`
+    DO $grant$
+    DECLARE s text;
+    BEGIN
+      FOR s IN
+        SELECT nspname FROM pg_namespace
+        WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'
+          AND nspname NOT IN ('constructive_auth_private', 'simple-pets-auth-private')
+      LOOP
+        EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', s, '${PLATFORM_LOGIN}');
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', s, '${PLATFORM_LOGIN}');
+        EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %I TO %I', s, '${PLATFORM_LOGIN}');
+      END LOOP;
+    END
+    $grant$;
+  `);
+};
+
 const startServer = async (env: CaptchaEnvironment): Promise<void> => {
   await Server.closeCaches();
   fetchSpy?.mockRestore();
   setEnvironment(env);
-  const suite = await getConnections(
-    {
-      schemas,
-      authRole: 'anonymous',
-      server: { useRouting: true, api: { isPublic: true, metaSchemas } }
-    },
-    [
-      seed.pgpm(pgpmWorkspace),
-      seed.sqlfile([
-        path.join(sharedSeedRoot, 'app-schemas', 'simple-pets', 'schema.sql'),
-        path.join(sharedSeedRoot, 'scoped', 'test-data.sql'),
-        path.join(localSeeds, 'auth-cookie', 'schema.sql'),
-        path.join(localSeeds, 'captcha', 'schema.sql')
-      ])
-    ]
+  const suite = await getPgConnections({}, [
+    seed.pgpm(pgpmWorkspace),
+    seed.sqlfile([
+      path.join(sharedSeedRoot, 'app-schemas', 'simple-pets', 'schema.sql'),
+      path.join(sharedSeedRoot, 'scoped', 'test-data.sql'),
+      path.join(localSeeds, 'auth-cookie', 'schema.sql'),
+      path.join(localSeeds, 'captcha', 'schema.sql')
+    ])
+  ]);
+  ({ pg, db } = suite);
+  await grantPlatformLogin(pg);
+  pgCache.delete(pg.config.database);
+  await pgCache.waitForDisposals();
+  const server = await createTestServer(
+    getEnvOptions({
+      pg: { ...pg.config, user: PLATFORM_LOGIN, password: PLATFORM_PASSWORD },
+      api: {
+        isPublic: true,
+        metaSchemas,
+        exposedSchemas: schemas,
+        anonRole: 'anonymous',
+        roleName: 'anonymous'
+      }
+    })
   );
-  ({ request, pg } = suite);
-  teardowns.push(suite.teardown);
+  request = supertestAgent.agent(server.httpServer);
+  teardowns.push(async () => {
+    await server.stop();
+    await suite.teardown();
+  });
   fetchSpy = stubVerifier();
 };
 
@@ -144,24 +219,59 @@ const post = (
 const verify = (method: string, token: string, headers: Record<string, string> = SESSION) =>
   post(VERIFY, { method, token }, headers);
 
-const stampedProofs = async (): Promise<
-  Array<{ method: string; user_id: string | null; session_id: string | null; origin: string | null }>
-> => {
+const sessionRow = async (sessionId: string): Promise<{
+  proofs: Record<string, string>;
+  expires_at: string;
+}> => {
   const { rows } = await pg.query(
-    'SELECT method, user_id::text AS user_id, session_id::text AS session_id, origin FROM "simple-pets-auth-private".stamped_proofs ORDER BY id'
+    `SELECT proofs, expires_at::text AS expires_at
+       FROM constructive_auth_private.sessions WHERE id = $1`,
+    [sessionId]
+  );
+  return rows[0];
+};
+
+const proofSessionId = async (token: string): Promise<string> => {
+  const { rows } = await pg.query(
+    `SELECT session_id::text AS session_id
+       FROM constructive_auth_private.session_credentials WHERE token = $1`,
+    [token]
+  );
+  return rows[0].session_id;
+};
+
+const auditRows = async (sessionId: string): Promise<Array<{
+  login: string;
+  user_id: string | null;
+  principal_id: string | null;
+  origin: string | null;
+}>> => {
+  const { rows } = await pg.query(
+    `SELECT login::text AS login, user_id, principal_id, origin
+       FROM constructive_auth_private.proof_audit
+      WHERE session_id = $1
+      ORDER BY id`,
+    [sessionId]
   );
   return rows;
 };
 
-const clearStampedProofs = async (): Promise<void> => {
-  await pg.query('DELETE FROM "simple-pets-auth-private".stamped_proofs');
+const auditCount = async (): Promise<number> => {
+  const { rows } = await pg.query('SELECT count(*)::int AS count FROM constructive_auth_private.proof_audit');
+  return rows[0].count;
 };
 
 beforeEach(async () => {
+  await pg.beforeEach();
+  await db.beforeEach();
   verifications = [];
   spent = new Set();
   testingKey = false;
-  await clearStampedProofs();
+});
+
+afterEach(async () => {
+  await db.afterEach();
+  await pg.afterEach();
 });
 
 afterAll(async () => {
@@ -188,60 +298,161 @@ describe('the step-up proof mutation with a verification secret', () => {
     expect(direct.body.data ?? null).toBeNull();
   });
 
-  it('stamps turnstile on the signed-in caller session with its claims', async () => {
+  it('stamps turnstile on the signed-in caller session as platform_service without touching another session or expiry', async () => {
+    const sessionId = await proofSessionId('session-token');
+    const before = await sessionRow(sessionId);
+    const otherBefore = await sessionRow(OTHER_SESSION_ID);
+
     const res = await verify('turnstile', 'good-token');
 
     expect(res.body.errors).toBeUndefined();
     expect(res.body.data.verifyStepUpProof).toEqual({ verified: true });
     expect(verifications).toEqual([{ secret: SECRET, response: 'good-token' }]);
-    expect(await stampedProofs()).toEqual([
-      { method: 'turnstile', user_id: USER_ID, session_id: SESSION_ID, origin: ORIGIN }
-    ]);
+
+    const after = await sessionRow(sessionId);
+    expect(Object.keys(after.proofs)).toEqual(['turnstile']);
+    expect(Number.isNaN(Date.parse(after.proofs.turnstile))).toBe(false);
+    expect(after.expires_at).toBe(before.expires_at);
+    expect(await sessionRow(OTHER_SESSION_ID)).toEqual(otherBefore);
+    expect(await auditRows(sessionId)).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        login: PLATFORM_LOGIN,
+        user_id: USER_ID,
+        principal_id: USER_ID,
+        origin: ORIGIN
+      })
+    ]));
   });
 
   it('stamps nothing for an invalid token', async () => {
-    const res = await verify('turnstile', 'bad-token');
+    const sessionId = await proofSessionId('invalid-token-session');
+    const res = await verify('turnstile', 'bad-token', sessionHeaders('invalid-token-session'));
 
     expect(codes(res)).toEqual(['CAPTCHA_FAILED']);
     expect(res.body.data?.verifyStepUpProof ?? null).toBeNull();
     expect(verifications).toEqual([{ secret: SECRET, response: 'bad-token' }]);
-    expect(await stampedProofs()).toEqual([]);
+    expect((await sessionRow(sessionId)).proofs).toEqual({});
+    expect(await auditRows(sessionId)).toEqual([]);
   });
 
-  it('refuses a reused token and stamps only the first time', async () => {
-    expect((await verify('turnstile', 'good-once')).body.errors).toBeUndefined();
-    const replay = await verify('turnstile', 'good-once');
+  it('refuses a reused token and stamps only once', async () => {
+    const headers = sessionHeaders('replay-token-session');
+    const sessionId = await proofSessionId('replay-token-session');
+    expect((await verify('turnstile', 'good-once', headers)).body.errors).toBeUndefined();
+    const replay = await verify('turnstile', 'good-once', headers);
 
     expect(codes(replay)).toEqual(['CAPTCHA_FAILED']);
     expect(verifications).toHaveLength(2);
-    expect(await stampedProofs()).toEqual([
-      { method: 'turnstile', user_id: USER_ID, session_id: SESSION_ID, origin: ORIGIN }
-    ]);
+    expect(Object.keys((await sessionRow(sessionId)).proofs)).toEqual(['turnstile']);
+    expect(await auditRows(sessionId)).toHaveLength(1);
   });
 
   it('refuses an unknown method before calling the verifier and stamps nothing', async () => {
-    const res = await verify('totp', 'good-token');
+    const headers = sessionHeaders('unknown-method-session');
+    const sessionId = await proofSessionId('unknown-method-session');
+    const res = await verify('totp', 'good-token', headers);
 
     expect(codes(res)).toEqual(['CAPTCHA_FAILED']);
     expect(verifications).toEqual([]);
-    expect(await stampedProofs()).toEqual([]);
+    expect((await sessionRow(sessionId)).proofs).toEqual({});
+    expect(await auditRows(sessionId)).toEqual([]);
   });
 
   it('refuses a signed-out caller before calling the verifier and stamps nothing', async () => {
+    const before = await auditCount();
     const res = await verify('turnstile', 'good-token', {});
 
     expect(codes(res)).toEqual(['UNAUTHENTICATED']);
     expect(verifications).toEqual([]);
-    expect(await stampedProofs()).toEqual([]);
+    expect(await auditCount()).toBe(before);
   });
 
   it('refuses a token Cloudflare reports with a testing key by default and stamps nothing', async () => {
     testingKey = true;
-    const res = await verify('turnstile', 'good-testing');
+    const headers = sessionHeaders('testing-key-session');
+    const sessionId = await proofSessionId('testing-key-session');
+    const res = await verify('turnstile', 'good-testing', headers);
 
     expect(codes(res)).toEqual(['CAPTCHA_FAILED']);
     expect(verifications).toHaveLength(1);
-    expect(await stampedProofs()).toEqual([]);
+    expect((await sessionRow(sessionId)).proofs).toEqual({});
+    expect(await auditRows(sessionId)).toEqual([]);
+  });
+
+  it('refuses an API key session through the procedure and stamps nothing', async () => {
+    const res = await verify('turnstile', 'good-token', API_KEY_SESSION);
+
+    expect(codes(res)).toEqual(['FORBIDDEN']);
+    expect(contexts(res)).toEqual([{ reason: 'api_key_session' }]);
+    expect(verifications).toHaveLength(1);
+    expect((await sessionRow(API_KEY_SESSION_ID)).proofs).toEqual({});
+    expect(await auditRows(API_KEY_SESSION_ID)).toEqual([]);
+  });
+
+  it('refuses a principal caller through the procedure and stamps nothing', async () => {
+    const res = await verify('turnstile', 'good-token', PRINCIPAL_SESSION);
+
+    expect(codes(res)).toEqual(['FORBIDDEN']);
+    expect(contexts(res)).toEqual([{ reason: 'principal_caller' }]);
+    expect(verifications).toHaveLength(1);
+    expect((await sessionRow(PRINCIPAL_SESSION_ID)).proofs).toEqual({});
+    expect(await auditRows(PRINCIPAL_SESSION_ID)).toEqual([]);
+  });
+
+  it('bounds Siteverify to one call per request and stamps at most one aliased field', async () => {
+    const headers = sessionHeaders('alias-session-token');
+    const sessionId = await proofSessionId('alias-session-token');
+    const res = await post(ALIASED_VERIFY, {}, headers);
+
+    expect(verifications).toHaveLength(1);
+    expect(codes(res)).toEqual(['CAPTCHA_FAILED']);
+    expect(res.body.data.first).toEqual({ verified: true });
+    expect(res.body.data.second).toBeNull();
+    expect(Object.keys((await sessionRow(sessionId)).proofs)).toEqual(['turnstile']);
+    expect(await auditRows(sessionId)).toHaveLength(1);
+  });
+
+  it('grants EXECUTE on stamp_session_proof to platform_service only and refuses request roles', async () => {
+    const privilege = async (role: string) => (await pg.query(
+      `SELECT has_function_privilege($1, 'constructive_auth_private.stamp_session_proof(text)', 'EXECUTE') AS allowed`,
+      [role]
+    )).rows[0].allowed;
+
+    expect(await privilege(PLATFORM_LOGIN)).toBe(true);
+    expect(await privilege('anonymous')).toBe(false);
+    expect(await privilege('authenticated')).toBe(false);
+    expect(await privilege('authenticated_client')).toBe(false);
+    expect(await privilege('administrator')).toBe(false);
+
+    for (const role of ['anonymous', 'authenticated', 'authenticated_client', 'administrator']) {
+      await pg.query(`SET LOCAL ROLE "${role}"`);
+      await pg.expectError(
+        () => pg.query(`SELECT constructive_auth_private.stamp_session_proof('turnstile')`),
+        /permission denied/
+      );
+      await pg.query('RESET ROLE');
+    }
+    expect((await sessionRow(SQL_SESSION_ID)).proofs).toEqual({});
+  });
+
+  it('refuses a platform_service caller whose principal claim is absent', async () => {
+    await pg.query(`SET LOCAL ROLE ${PLATFORM_LOGIN}`);
+    await pg.query(
+      `SELECT set_config('jwt.claims.user_id', $1, true),
+              set_config('jwt.claims.session_id', $2, true),
+              set_config('jwt.claims.origin', $3, true),
+              set_config('jwt.claims.principal_id', '', true)`,
+      [USER_ID, SQL_SESSION_ID, ORIGIN]
+    );
+    const error = await pg.expectError(
+      () => pg.query(`SELECT constructive_auth_private.stamp_session_proof('turnstile')`),
+      /FORBIDDEN/
+    );
+    await pg.query('RESET ROLE');
+
+    expect(String((error as { detail?: string }).detail)).toContain('principal_caller');
+    expect((await sessionRow(SQL_SESSION_ID)).proofs).toEqual({});
+    expect(await auditRows(SQL_SESSION_ID)).toEqual([]);
   });
 });
 
@@ -249,11 +460,13 @@ describe('the step-up proof mutation without a captcha secret', () => {
   beforeAll(() => startServer({ CAPTCHA_SITE_KEY: SITE_KEY }));
 
   it('refuses before calling the verifier and stamps nothing', async () => {
+    const sessionId = await proofSessionId('session-token');
     const res = await verify('turnstile', 'good-token');
 
     expect(codes(res)).toEqual(['CAPTCHA_FAILED']);
     expect(verifications).toEqual([]);
-    expect(await stampedProofs()).toEqual([]);
+    expect((await sessionRow(sessionId)).proofs).toEqual({});
+    expect(await auditRows(sessionId)).toEqual([]);
   });
 });
 
@@ -268,13 +481,15 @@ describe('the step-up proof mutation with testing keys allowed', () => {
 
   it('stamps a token Cloudflare reports with a testing key when the option allows it', async () => {
     testingKey = true;
+    const sessionId = await proofSessionId('session-token');
     const res = await verify('turnstile', 'good-testing');
 
     expect(res.body.errors).toBeUndefined();
     expect(res.body.data.verifyStepUpProof).toEqual({ verified: true });
     expect(verifications).toHaveLength(1);
-    expect(await stampedProofs()).toEqual([
-      { method: 'turnstile', user_id: USER_ID, session_id: SESSION_ID, origin: ORIGIN }
-    ]);
+    expect(Object.keys((await sessionRow(sessionId)).proofs)).toEqual(['turnstile']);
+    expect(await auditRows(sessionId)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ login: PLATFORM_LOGIN })
+    ]));
   });
 });

@@ -39,9 +39,31 @@ type WithPgClient = <T>(pgSettings: Record<string, string> | null, cb: (client: 
 
 interface StepUpRequestContext {
   req?: Request;
+  /**
+   * One request may send several aliased verifyStepUpProof fields. Claim this
+   * slot synchronously before the outbound call so only one reaches Siteverify.
+   */
+  verificationStarted?: boolean;
 }
 
 const CONTEXT_KEY = 'constructiveStepUpProof';
+
+/**
+ * Per-HTTP-request state. Grafast may build the resolver context for each
+ * aliased field separately, so key the state by the Express request itself
+ * rather than a single context object.
+ */
+const requestStates = new WeakMap<Request, StepUpRequestContext>();
+
+const requestStateFor = (req: Request | undefined): StepUpRequestContext | undefined => {
+  if (!req) return undefined;
+  let state = requestStates.get(req);
+  if (!state) {
+    state = { req };
+    requestStates.set(req, state);
+  }
+  return state;
+};
 
 const getExpressRequest = (
   requestContext: Partial<Grafast.RequestContext> | undefined
@@ -115,6 +137,7 @@ export interface VerifyStepUpProofArgs {
   input?: VerifyStepUpProofInput | null;
   pgSettings: Record<string, string> | null;
   withPgClient: WithPgClient;
+  requestState?: StepUpRequestContext;
 }
 
 export interface VerifyStepUpProofResult {
@@ -130,7 +153,8 @@ export const verifyStepUpProof = async ({
   settings,
   input,
   pgSettings,
-  withPgClient
+  withPgClient,
+  requestState
 }: VerifyStepUpProofArgs): Promise<VerifyStepUpProofResult> => {
   const userId = pgSettings?.['jwt.claims.user_id'];
   if (!userId) {
@@ -156,6 +180,12 @@ export const verifyStepUpProof = async ({
     log.error('[captcha] the step-up proof request is missing its HTTP context; refusing');
     throw errors.CAPTCHA_FAILED();
   }
+  const state = requestState ?? requestStateFor(req);
+  if (state?.verificationStarted) {
+    log.warn('[captcha] refused a second step-up proof verification in one request');
+    return fail('CAPTCHA_FAILED', 'only one step-up proof verification is allowed per request');
+  }
+  if (state) state.verificationStarted = true;
 
   const verification = await verifier(req, settings, token);
   if (verification.outcome === 'refused') {
@@ -237,7 +267,8 @@ export const createStepUpProofPlugin = (settings?: CaptchaOptions): GraphileConf
               settings,
               input,
               pgSettings,
-              withPgClient
+              withPgClient,
+              requestState: stepUp
             })
           );
         }
@@ -251,7 +282,7 @@ export const createStepUpProofPlugin = (settings?: CaptchaOptions): GraphileConf
     middleware: {
       prepareArgs(next, event) {
         const req = getExpressRequest(event.args.requestContext);
-        const ctx: StepUpRequestContext = { req };
+        const ctx = requestStateFor(req) ?? { req };
         (event.args.contextValue as unknown as Record<string, unknown>)[CONTEXT_KEY] = ctx;
         return next();
       }
