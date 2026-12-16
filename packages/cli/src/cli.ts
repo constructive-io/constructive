@@ -91,14 +91,20 @@ const COMMAND_SYNONYMS: Record<string, string[]> = {
   'api mutate': ['mutate', 'mutation', 'api mutation'],
   'blueprint apply': ['blueprint create'],
   'setup agent': ['init'],
-  'db list': ['databases']
+  'db list': ['databases'],
+  env: ['env list', 'env show', 'env status', 'envs', 'environments'],
+  'env set': ['set env', 'env use', 'env switch', 'use env', 'switch env']
 };
 
 /** The flag names people and agents type for a flag of a command, by command and property, for "did you mean" only. */
 const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
-  login: { email: ['user', 'username'], api_endpoint: ['endpoint', 'url', 'api', 'server', 'host'], password_stdin: ['password', 'pass', 'p'], code_stdin: ['code', 'otp'] },
+  login: { email: ['user', 'username'], browser: ['sso', 'oauth', 'google', 'web'], provider: ['idp'], api_endpoint: ['endpoint', 'url', 'api', 'server', 'host'], password_stdin: ['password', 'pass', 'p'], code_stdin: ['code', 'otp'] },
+  'app login': { email: ['user', 'username'], browser: ['sso', 'oauth', 'google', 'web'], provider: ['idp'], password_stdin: ['password', 'pass', 'p'], code_stdin: ['code', 'otp'] },
+  'context add': { use: ['activate', 'select', 'switch'] },
+  'env set': { target: ['url', 'domain', 'endpoint', 'api-endpoint'], name: ['alias'] },
   'agent add': { organization: ['org'], password_stdin: ['password'] },
   'db create': { database_name: ['name', 'database', 'db'] },
+  'db recreate': { database_name: ['name', 'database', 'db'] },
   'table add': { name: ['table', 'title'], field: ['column', 'columns'], rule: ['policy', 'policies'] },
   'field add': { table_name: ['table'], field_name: ['name', 'column'], type: ['data-type'], is_required: ['required', 'not-null'], is_unique: ['unique'], default_value: ['default'] },
   'field update': { new_name: ['rename', 'to', 'name'], is_required: ['required', 'not-null'], is_unique: ['unique'], default_value: ['default'] },
@@ -190,7 +196,8 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
       'An agent shows the plan of a change to the person and applies ordinary writes with --approve <id> once they agree (--yes applies safe writes without showing a plan); destructive changes and plans with high-severity findings always require interactive terminal confirmation (exit 4, person-required).'
     ],
     notes: [
-      `Sign in first with "${CLI_NAME} login", after "${CLI_NAME} signup" when you have no account yet; "${CLI_NAME} status" names whatever is still missing.`,
+      `Set the active backend once with "${CLI_NAME} env set <domain-or-name>" (for example "${CLI_NAME} env set example.com" or "localnet", or check with "${CLI_NAME} env") so subsequent commands need no --api-endpoint. Then sign in with "${CLI_NAME} login --browser" (Google/browser SSO, in a terminal) or "${CLI_NAME} login --email <email>" (password, after "${CLI_NAME} signup" when you have no account yet); passing --api-endpoint to login also adds and activates the context in one step. "${CLI_NAME} status" names whatever is still missing.`,
+      `To build and deploy a full React web app end-to-end (nextjs, vite, or tanstack), inspect "${CLI_NAME} app blueprints" and "${CLI_NAME} app spec-schema", preview with "${CLI_NAME} app plan --spec @app-spec.json", then run "${CLI_NAME} app apply --spec @app-spec.json [--framework nextjs|vite|tanstack]" in an unbound directory (it provisions a site-enabled database automatically — do not run bare "${CLI_NAME} db create" without --with-site first). Verify with "${CLI_NAME} app verify", sign in to the app as its owner with "${CLI_NAME} app login --email <email>" (or "${CLI_NAME} app login --browser" for Google/SSO accounts), and publish live with "${CLI_NAME} app deploy".`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
       `"${CLI_NAME} help blueprint-shape" gives the whole shape of a blueprint, a valid example first and then every key of a table, a field, a relation, an index, a constraint and a rule: write a blueprint from it. "${CLI_NAME} blueprint apply --schema" gives the same keys as a JSON Schema.`,
       `An organization is a user of type 2, and no command manages one: "${CLI_NAME} org" gives the operations that make one, find its id, invite a member and see the members, in that order, and the api commands run them.`,
@@ -199,7 +206,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
         "They change only the person's sign-in or stored contexts, ask a backend or an app for a new account, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",
       `Pass --json: every command then prints one JSON envelope on stdout, but ${passthrough.join(', ')}, which take their own flags and print their own output. ` +
         'Without it a command prints text. meta.next lists the commands to run next, each with argv to run as it is and placeholders to fill first; ' +
-        'error.userActionRequired means the next step needs the person: their approval of the plan (exit 3), or their password to sign in (exit 4). ' +
+        'error.userActionRequired means the next step needs the person: their approval of the plan (exit 3), or their sign-in (browser SSO or password) or interactive confirmation of a destructive change (exit 4). ' +
         'Run the sign-in step only when the person asked you to and gave the secret in an environment variable or a file, piped to --password-stdin.',
       `"${CLI_NAME} setup agent" sets a project up for an agent host in one plan: an agent of the person, its name in the project binding (.constructive/project.json), and the MCP entry that runs the tools as that agent.`,
       'A command acts as the person who signed in unless it says --as <name>; then it acts as that agent of the person, with its own key, and it may not change the schema unless the person grants it.',

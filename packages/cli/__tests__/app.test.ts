@@ -753,9 +753,13 @@ describe('records list', () => {
     await addContext();
     storeSignedIn(openStore(stash));
     const { json } = await run(['records', 'list', 'notes']);
-    expect(json.error).toMatchObject({ code: 'app-signed-out', hint: expect.stringMatching(/^The app needs the person's own sign-in: .*Only the person has the password/) });
-    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['app', 'login', '--email', '<email>']]);
+    expect(json.error).toMatchObject({ code: 'app-signed-out', hint: expect.stringMatching(/^The app needs the person's own sign-in: .*Only the person has their password/) });
+    expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([
+      ['app', 'login', '--email', '<email>'],
+      ['app', 'login', '--browser']
+    ]);
     expect(json.meta.next[0].when).toMatch(/^Only with the person's own password/);
+    expect(json.meta.next[1].when).toMatch(/^Only in the person's own terminal/);
   });
 });
 
@@ -769,20 +773,23 @@ describe('the steps that act as the app sign-in', () => {
     storeSignedIn(openStore(stash));
     const { ctx } = await commandContext([], { env: process.env, cwd: project });
     const signIn = ['app', 'login', '--email', 'dev@example.com'];
+    const browserSignIn = ['app', 'login', '--browser'];
     const testUser = [['app', 'members', 'add', '<email>', '--save-password', HOME_PASSWORD_FILE], ['app', 'login', '--email', '<email>', '--password-stdin']];
 
     for (const name of ['access explain', 'access set', 'access add']) {
       const steps = await nextOf(name)({ tables: [notes] }, { table_name: 'notes' }, ctx);
       const first = steps.findIndex((step) => step.argv[1] === 'app');
-      expect(words(steps.slice(first))).toEqual([signIn, ...testUser]);
+      expect(words(steps.slice(first))).toEqual([signIn, browserSignIn, ...testUser]);
       expect(steps[first].when).toMatch(/^Only with the person's own password/);
-      expect(steps.slice(first + 1).map((step) => step.when)).toEqual([expect.stringMatching(/^Only once the person is signed in to the app/), expect.stringMatching(/^Only once/)]);
+      expect(steps[first + 1].when).toMatch(/^Only in the person's own terminal/);
+      expect(steps.slice(first + 2).map((step) => step.when)).toEqual([expect.stringMatching(/^Only once the person is signed in to the app/), expect.stringMatching(/^Only once/)]);
     }
     const added = await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx);
-    expect(words(added).slice(-2)).toEqual([signIn, ['records', 'add', 'notes', '--records', '<json>']]);
+    expect(words(added).slice(-3)).toEqual([signIn, browserSignIn, ['records', 'add', 'notes', '--records', '<json>']]);
     expect(added.at(-1).when).toMatch(/^Only once the person is signed in to the app/);
     const status = await run(['status']);
     expect(words(status.json.meta.next)).toContainEqual(signIn);
+    expect(words(status.json.meta.next)).toContainEqual(browserSignIn);
 
     await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
     const steps = await nextOf('access add')({ tables: [notes] }, { table_name: 'notes' }, ctx);
@@ -799,7 +806,7 @@ describe('the steps that act as the app sign-in', () => {
     expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
     const { ctx } = await commandContext([], { env: process.env, cwd: project });
     const added = await tableAddNext({ tables: [{ name: 'notes', fields: [] }] } as unknown as Parameters<typeof tableAddNext>[0], ctx);
-    expect(words(added).slice(-2)).toEqual([['app', 'login', '--email', 'dev@example.com'], ['records', 'add', 'notes', '--records', '<json>']]);
+    expect(words(added).slice(-3)).toEqual([['app', 'login', '--email', 'dev@example.com'], ['app', 'login', '--browser'], ['records', 'add', 'notes', '--records', '<json>']]);
     expect(added.at(-1).when).toMatch(/^Only once the person is signed in to the app/);
   });
 

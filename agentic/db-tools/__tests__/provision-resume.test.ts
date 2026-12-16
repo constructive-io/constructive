@@ -30,7 +30,7 @@ import type { RunCommand } from '../src/app-workspace';
 import { probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
-import { createProvisionDatabaseTool } from '../src/tools/provision-database';
+import { createProvisionDatabaseTool, createReplaceDatabaseTool } from '../src/tools/provision-database';
 import { memoryProjectStore, testEndpointHost } from './fake-backend';
 import { writeBinding } from './fake-backend';
 
@@ -288,5 +288,42 @@ describe('provision_database pending tickets', () => {
     expect(second.details.pending).toBe(true);
     expect(installs).toEqual(['pnpm install --frozen-lockfile --prefer-offline']);
     expect(existsSync(path.join(appDir, 'node_modules'))).toBe(false);
+  });
+
+  it('preserves with_site in suggested retry calls when provision_database or replace_database fails or stays pending', async () => {
+    const takenError = Object.assign(new Error('GraphQL Error: UNIQUE_VIOLATION'), {
+      errors: [{ message: 'already exists', extensions: { code: 'UNIQUE_VIOLATION', class: 'public' } }],
+    });
+    mockRequestDatabase.mockRejectedValueOnce(takenError);
+    const created = await createProvisionDatabaseTool(refuse).execute(
+      { database_name: 'my-app-site', with_site: true },
+      { cwd },
+    );
+    expect(created.details).toMatchObject({ success: false, code: 'name-taken' });
+    expect(created.failure?.calls).toEqual([
+      expect.objectContaining({ tool: 'provision_database', input: { with_site: true }, choose: ['database_name'] }),
+    ]);
+
+    mockRequestDatabase.mockRejectedValueOnce(takenError);
+    const replaced = await createReplaceDatabaseTool(refuse).execute(
+      { database_name: 'my-app-site', with_site: true },
+      { cwd },
+    );
+    expect(replaced.details).toMatchObject({ success: false, code: 'name-taken' });
+    expect(replaced.failure?.calls).toEqual([
+      expect.objectContaining({ tool: 'replace_database', input: { with_site: true }, choose: ['database_name'] }),
+    ]);
+
+    mockRequestDatabase.mockResolvedValueOnce(requested(pending('a0000000-0000-4000-8000-000000000009')));
+    mockFindTicket.mockResolvedValueOnce(ticketRead(pending('a0000000-0000-4000-8000-000000000009')));
+    const waiting = await createReplaceDatabaseTool(refuse).execute(
+      { database_name: 'my-app-site-2', with_site: true },
+      { cwd },
+    );
+    expect(waiting.details).toMatchObject({ success: false, pending: true });
+    expect(waiting.failure?.code).toBe('provision-pending');
+    expect(waiting.failure?.calls).toEqual([
+      expect.objectContaining({ tool: 'replace_database', input: { database_name: 'my-app-site-2', with_site: true } }),
+    ]);
   });
 });

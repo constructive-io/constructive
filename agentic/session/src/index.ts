@@ -37,7 +37,18 @@ export {
 } from './agent';
 export { AGENT_NAME_RULE, checkAgentName } from './agent-store';
 export { keyEndsSoon, type KeyRevocation, SIGN_IN_AGAIN_WITHIN_MS } from './api-key';
-export { appAuthEndpoint, appEndpoint, type AppEndpointPlane, type AppSession, appSignIn, appSignOut, loadAppSession } from './app-session';
+export {
+  appAuthEndpoint,
+  appEndpoint,
+  type AppEndpointPlane,
+  type AppSession,
+  appSignIn,
+  appSignOut,
+  clearAppDeviceToken,
+  loadAppDeviceToken,
+  loadAppSession,
+  saveAppDeviceToken
+} from './app-session';
 export {
   clearSignInChallenge,
   type CodeMethod,
@@ -64,7 +75,7 @@ export {
   signUp,
   verifySession
 } from './auth';
-export { SignInError, type SignInErrorKind } from './auth-error';
+export { SignInError, type SignInErrorKind, type SignInFlow } from './auth-error';
 export {
   addBackend,
   type BackendConfig,
@@ -80,13 +91,36 @@ export {
   type Endpoint,
   EndpointError,
   type EndpointProblem,
+  type EnvironmentProfile,
+  hostedPagesOrigin,
   listBackends,
+  listEnvironmentProfiles,
+  normalizeBackendTarget,
   type Plane,
   PLANES,
   readBackend,
   removeBackend,
+  type ResolvedEnvironmentTarget,
+  resolveEnvironmentTarget,
   selectBackend
 } from './backend-store';
+export {
+  appBrowserSignIn,
+  type AppBrowserSignInOptions,
+  type BrowserLaunchSpec,
+  browserLaunchSpec,
+  browserSignIn,
+  type BrowserSignInOptions,
+  createPkcePair,
+  exchangeNativeHandoff,
+  fetchSignInOptions,
+  openSystemBrowser,
+  type PkcePair,
+  providerStartUrl,
+  type SignInOptions,
+  type SignInProvider,
+  windowsCmdFallbackSpec
+} from './browser-auth';
 export { type ConstructiveEnv, getConstructiveEnv } from './env';
 export { OperationStoppedError } from './operation';
 export {

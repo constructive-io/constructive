@@ -183,15 +183,21 @@ export type SignInErrorKind =
   | 'backend-unreachable'
   | 'server-error';
 
+export type SignInFlow = 'password' | 'browser';
+
 /** A failed sign-in, by what the caller can do about it. `code` is the server's error code, when it gave one. */
 export class SignInError extends Error {
+  readonly flow: SignInFlow;
+
   constructor(
     readonly kind: SignInErrorKind,
     message: string,
-    readonly code?: string
+    readonly code?: string,
+    options?: { flow?: SignInFlow }
   ) {
     super(message);
     this.name = 'SignInError';
+    this.flow = options?.flow ?? 'password';
   }
 }
 
@@ -202,6 +208,7 @@ export const transportKind = (err: BackendStatusError): 'rate-limited' | 'server
 /** The kind of a sign-in the registry's HTTP status of a public code refuses. */
 function signInKind(refusal: PublicRefusal): SignInErrorKind {
   if (isUnavailable(refusal)) return 'server-error';
+  if (refusal.code === 'PRIMARY_AUTH_METHOD_MISMATCH') return 'refused';
   if (refusal.status === 401) return 'invalid-credentials';
   if (refusal.status === 400 || refusal.status === 413 || refusal.status === 415) return 'invalid-input';
   return 'refused';

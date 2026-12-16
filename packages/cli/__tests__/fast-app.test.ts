@@ -1,5 +1,14 @@
-import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import {
+  addBackend,
+  backendFromEndpoints,
+  openStore,
+  OVERRIDE_ENV_VARS,
+  selectBackend,
+  storeDirs
+} from '@agentic-kit/session';
 import * as fs from 'fs';
+import * as http from 'http';
+import { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
@@ -7,6 +16,8 @@ import { gzipSync } from 'zlib';
 
 import { createConstructiveCli } from '../src/cli';
 import { jsonArgv } from '../test-utils/argv';
+import { writeBinding } from '../test-utils/binding';
+import { storeSignedIn } from '../test-utils/sessions';
 
 function makeTarEntry(name: string, content: Buffer): Buffer {
   const header = Buffer.alloc(512, 0);
@@ -44,13 +55,13 @@ describe('headless fast-app CLI commands', () => {
     fs.rmSync(project, { recursive: true, force: true });
   });
 
-  async function run(argv: string[], extraEnv: NodeJS.ProcessEnv = {}) {
+  async function run(argv: string[], extraEnv: NodeJS.ProcessEnv = {}, stdinText = '') {
     let out = '';
     let err = '';
     const stdout = new Writable({ write(chunk, _enc, done) { out += chunk; done(); } });
     const stderr = new Writable({ write(chunk, _enc, done) { err += chunk; done(); } });
     const stdin = new PassThrough();
-    stdin.end();
+    stdin.end(stdinText);
     const code = await createConstructiveCli().run(jsonArgv(argv), {
       stdin,
       stdout,
@@ -164,5 +175,427 @@ describe('headless fast-app CLI commands', () => {
     const buildJson = JSON.parse(fs.readFileSync(path.join(project, '.constructive', 'build.json'), 'utf8'));
     expect(buildJson.framework).toBe('vite');
     expect(buildJson.outDir).toBe('dist');
+  });
+
+  async function startFakeControlPlane(handler: (query: string) => unknown) {
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        const { query = '' } = JSON.parse(body || '{}');
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(handler(query)));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as AddressInfo).port;
+    const ep = `http://127.0.0.1:${port}/graphql`;
+    const store = openStore(stash);
+    const backend = backendFromEndpoints({ api: ep, auth: ep, modules: ep, agent: ep, compute: ep });
+    selectBackend(store, addBackend(store, backend, 'fake.test').name);
+    storeSignedIn(store, 'fake.test');
+    return {
+      ep,
+      store,
+      close: async () => {
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      }
+    };
+  }
+
+  function bindDatabase(id: string, name: string) {
+    writeBinding(project, { database: { id, name } }, 'fake.test', stash);
+  }
+
+  function saveAppOwnerSession(store: ReturnType<typeof openStore>, id: string, name: string, expiresAt?: string) {
+    const file = path.join(storeDirs(store).cache, 'apps', 'fake.test', `${id}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        databaseId: id,
+        databaseName: name,
+        userId: 'u1',
+        email: 'dev@example.com',
+        accessToken: 'app-owner-token',
+        ...(expiresAt ? { accessTokenExpiresAt: expiresAt } : {})
+      })
+    );
+  }
+
+  it('fails fast in app deploy --dry-run with app-signed-out (exit 4) when missing or expired app owner login', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000010';
+    bindDatabase(dbId, 'demoapp');
+    try {
+      const missing = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(missing.code).toBe(4);
+      expect(missing.json.error.code).toBe('app-signed-out');
+      expect(missing.json.error.userActionRequired).toBe(true);
+      expect(missing.json.meta.next[0].argv.slice(0, 3)).toEqual(['constructive', 'app', 'login']);
+      expect(missing.json.meta.next[1].argv).toEqual(['constructive', 'app', 'login', '--browser']);
+
+      const appBrowserNonInteractive = await run(['app', 'login', '--browser']);
+      expect(appBrowserNonInteractive.code).toBe(4);
+      expect(appBrowserNonInteractive.json.error.code).toBe('person-required');
+      expect(appBrowserNonInteractive.json.error.userActionRequired).toBe(true);
+      expect(appBrowserNonInteractive.json.meta.next[0].argv).toEqual(['constructive', 'app', 'login', '--browser']);
+
+      saveAppOwnerSession(fake.store, dbId, 'demoapp', '2020-01-01T00:00:00Z');
+      const expired = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(expired.code).toBe(4);
+      expect(expired.json.error.code).toBe('app-signed-out');
+      expect(expired.json.error.message).toContain('expired');
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('fails fast in app deploy --dry-run and app apply --dry-run when bound database lacks site hosting, suggesting db recreate --with-site', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) return { data: { siteSurfaceModules: { nodes: [] } } };
+      return { data: {} };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000011';
+    bindDatabase(dbId, 'nosite');
+    saveAppOwnerSession(fake.store, dbId, 'nosite', '2099-01-01T00:00:00Z');
+    try {
+      const deployRes = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(deployRes.code).toBe(1);
+      expect(deployRes.json.error.code).toBe('unsupported');
+      expect(deployRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite-site', '--with-site']);
+
+      const spec = JSON.stringify({
+        version: 1,
+        name: 'Demo',
+        backend: {
+          kind: 'custom',
+          entities: [{ name: 'items', fields: [{ name: 'title', type: 'text', required: true }] }]
+        }
+      });
+      const applyRes = await run(['app', 'apply', '--spec', spec, '--skip-init', '--dry-run']);
+      expect(applyRes.code).toBe(1);
+      expect(applyRes.json.error.code).toBe('unsupported');
+      expect(applyRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite-site', '--with-site']);
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('returns person-required (exit 4) for non-interactive login --browser and guides PRIMARY_AUTH_METHOD_MISMATCH to login --browser', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('signIn')) {
+        return { errors: [{ message: 'mismatch', extensions: { code: 'PRIMARY_AUTH_METHOD_MISMATCH' } }] };
+      }
+      return { data: {} };
+    });
+    try {
+      const browserRes = await run(['login', '--browser']);
+      expect(browserRes.code).toBe(4);
+      expect(browserRes.json.error.code).toBe('person-required');
+      expect(browserRes.json.error.userActionRequired).toBe(true);
+      expect(browserRes.json.meta.next[0].argv).toContain('--browser');
+
+      const mismatch = await run(['login', '--email', 'sso@example.com', '--password-stdin'], {}, 'pw\n');
+      expect(mismatch.code).toBe(4);
+      expect(mismatch.json.error.code).toBe('sign-in-refused');
+      expect(mismatch.json.error.details.serverCode).toBe('PRIMARY_AUTH_METHOD_MISMATCH');
+      expect(mismatch.json.error.hint).toContain('login --browser');
+      expect(mismatch.json.meta.next[0].argv).toEqual(['constructive', 'login', '--browser']);
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('supports context add --use to add and activate a context in one step', async () => {
+    const res = await run(['context', 'add', 'https://api.example.test/graphql', '--use']);
+    expect(res.code).toBe(0);
+    expect(res.json.data).toMatchObject({ name: 'example.test', current: true });
+    expect(res.json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
+  });
+
+  it('switches active environments via env / env set and smart context use without repeating --api-endpoint', async () => {
+    const envFile = path.join(project, 'environments.json');
+    fs.writeFileSync(
+      envFile,
+      JSON.stringify({
+        environments: [{ name: 'preview', label: 'Preview', scheme: 'https', hostSuffix: 'preview.example.test' }]
+      })
+    );
+
+    const before = await run(['env'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
+    expect(before.code).toBe(0);
+    expect(before.json.data.active).toMatchObject({ source: 'none', name: null, apiEndpoint: null });
+    expect(before.json.data.environments.map((e: { name: string }) => e.name)).toEqual(['preview', 'localnet']);
+
+    const setDomain = await run(['env', 'set', 'example.test']);
+    expect(setDomain.code).toBe(0);
+    expect(setDomain.json.data).toMatchObject({
+      name: 'example.test',
+      current: true,
+      apiEndpoint: 'https://api.example.test/graphql'
+    });
+    expect(setDomain.json.meta.next[0].argv).not.toContain('--api-endpoint');
+    expect(setDomain.json.meta.next[1].argv).toEqual(['constructive', 'login', '--browser']);
+
+    const setAlias = await run(['env', 'set', 'https://app.staging.example.test/signup', '--name', 'staging']);
+    expect(setAlias.code).toBe(0);
+    expect(setAlias.json.data).toMatchObject({
+      name: 'staging',
+      current: true,
+      apiEndpoint: 'https://api.staging.example.test/graphql'
+    });
+
+    const setProfile = await run(['env', 'set', 'preview'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
+    expect(setProfile.code).toBe(0);
+    expect(setProfile.json.data).toMatchObject({
+      name: 'preview',
+      current: true,
+      apiEndpoint: 'https://api.preview.example.test/graphql'
+    });
+
+    const after = await run(['env'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
+    expect(after.code).toBe(0);
+    expect(after.json.data.active).toMatchObject({
+      source: 'context',
+      name: 'preview',
+      apiEndpoint: 'https://api.preview.example.test/graphql',
+      signedIn: false
+    });
+
+    const overridden = await run(['env'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
+    expect(overridden.code).toBe(0);
+    expect(overridden.json.data.active).toMatchObject({
+      source: 'environment',
+      apiEndpoint: 'https://api.override.test/graphql'
+    });
+
+    const setLocal = await run(['env', 'set', 'localnet']);
+    expect(setLocal.code).toBe(0);
+    expect(setLocal.json.data).toMatchObject({ name: 'localnet', current: true });
+
+    const typo = await run(['set', 'env', 'example.test']);
+    expect(typo.code).toBe(2);
+    expect(typo.json.error.code).toBe('unknown-command');
+    expect(typo.json.error.hint).toContain('env set');
+
+    const smartUse = await run(['context', 'use', 'other.example.test']);
+    expect(smartUse.code).toBe(0);
+    expect(smartUse.json.data).toMatchObject({
+      name: 'other.example.test',
+      current: true,
+      apiEndpoint: 'https://api.other.example.test/graphql'
+    });
+
+    const missing = await run(['context', 'use', 'nonexistent']);
+    expect(missing.code).toBe(1);
+    expect(missing.json.error.code).toBe('not-found');
+  });
+
+  it('fails closed on site-hosting preflight GraphQL errors instead of returning a deploy/apply plan', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) {
+        return { errors: [{ message: 'modules plane unavailable' }] };
+      }
+      return { data: {} };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000012';
+    bindDatabase(dbId, 'brokenmod');
+    saveAppOwnerSession(fake.store, dbId, 'brokenmod', '2099-01-01T00:00:00Z');
+    try {
+      const deployRes = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(deployRes.code).toBe(1);
+      expect(deployRes.json.error.code).toBe('backend-error');
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('guards login --browser before backend target lookup, maps invalid ports to exit 2, redacts override userinfo, warns on env set override, and preserves local app verify', async () => {
+    const freshBrowser = await run(['login', '--browser']);
+    expect(freshBrowser.code).toBe(4);
+    expect(freshBrowser.json.error.code).toBe('person-required');
+    expect(freshBrowser.json.error.userActionRequired).toBe(true);
+
+    const badPort = await run(['env', 'set', 'example.test:99999']);
+    expect(badPort.code).toBe(2);
+    expect(badPort.json.error.code).toBe('invalid-input');
+
+    const userinfoEnv = await run(['env'], {
+      CONSTRUCTIVE_API_ENDPOINT: 'https://user:supersecret@api.override.test/graphql'
+    });
+    expect(userinfoEnv.code).toBe(2);
+    expect(userinfoEnv.json.error.code).toBe('invalid-override');
+    expect(userinfoEnv.json.error.details?.variable).toBe('CONSTRUCTIVE_API_ENDPOINT');
+    expect(userinfoEnv.out).not.toContain('supersecret');
+
+    const envSetUnderOverride = await run(['env', 'set', 'second.example.test'], {
+      CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql'
+    });
+    expect(envSetUnderOverride.code).toBe(0);
+    expect(envSetUnderOverride.json.meta.warnings?.[0]).toContain('CONSTRUCTIVE_API_ENDPOINT');
+    expect(envSetUnderOverride.json.meta.next).toEqual([
+      expect.objectContaining({ argv: ['constructive', 'env'] })
+    ]);
+
+    // When CONSTRUCTIVE_API_ENDPOINT matches a signed-in stored backend, env aligns with status (source: 'context', signedIn: true).
+    const store = openStore(stash);
+    const matchingBackend = backendFromEndpoints({ api: 'https://api.match.test/graphql' });
+    selectBackend(store, addBackend(store, matchingBackend, 'match.test').name);
+    storeSignedIn(store, 'match.test');
+    const matchedEnv = await run(['env'], {
+      CONSTRUCTIVE_API_ENDPOINT: 'https://api.match.test/graphql'
+    });
+    expect(matchedEnv.code).toBe(0);
+    expect(matchedEnv.json.data.active).toMatchObject({
+      source: 'context',
+      name: 'match.test',
+      apiEndpoint: 'https://api.match.test/graphql',
+      signedIn: true
+    });
+
+    // Local app verify must succeed even when --context names a nonexistent context.
+    fs.mkdirSync(path.join(project, 'packages', 'app'), { recursive: true });
+    fs.writeFileSync(path.join(project, 'packages', 'app', 'package.json'), '{"name":"app"}\n');
+    const localVerify = await run(['app', 'verify', '--skip-typecheck', '--skip-routes', '--skip-cdp', '--context', 'nonexistent']);
+    expect(localVerify.code).toBe(0);
+    expect(localVerify.json.ok).toBe(true);
+  });
+
+  it('enforces red-team hardening across deploy ordering, SSO flags, env/context overrides, and usage error mapping', async () => {
+    // 1. Conflicting/empty SSO flags exit 2 invalid-input (never silently ignored).
+    const browserWithEmail = await run(['login', '--browser', '--email', 'wanted@example.test']);
+    expect(browserWithEmail.code).toBe(2);
+    expect(browserWithEmail.json.error.code).toBe('invalid-input');
+
+    const emptyProvider = await run(['login', '--browser', '--provider', '']);
+    expect(emptyProvider.code).toBe(2);
+    expect(emptyProvider.json.error.code).toBe('invalid-input');
+
+    const passwordEmptyProvider = await run(['login', '--email', 'a@b.test', '--provider', '', '--password-stdin'], {}, 'pw\n');
+    expect(passwordEmptyProvider.code).toBe(2);
+    expect(passwordEmptyProvider.json.error.code).toBe('invalid-input');
+
+    const nonGridBrowser = await run(['login', '--browser', '--api-endpoint', 'https://custom.corp.test/graphql']);
+    expect(nonGridBrowser.code).toBe(2);
+    expect(nonGridBrowser.json.error.code).toBe('invalid-input');
+
+    const appBrowserWithEmail = await run(['app', 'login', '--browser', '--email', 'a@b.test']);
+    expect(appBrowserWithEmail.code).toBe(2);
+    expect(appBrowserWithEmail.json.error.code).toBe('invalid-input');
+
+    const appEmptyProvider = await run(['app', 'login', '--browser', '--provider', '   ']);
+    expect(appEmptyProvider.code).toBe(2);
+    expect(appEmptyProvider.json.error.code).toBe('invalid-input');
+
+    // 2. context use accepts full URLs and mixed-case targets and warns on env overrides.
+    const urlUse = await run(['context', 'use', 'https://api.urluse.example.test/graphql']);
+    expect(urlUse.code).toBe(0);
+    expect(urlUse.json.data).toMatchObject({ name: 'urluse.example.test', apiEndpoint: 'https://api.urluse.example.test/graphql' });
+
+    const caseUse = await run(['context', 'use', 'LocalNet'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
+    expect(caseUse.code).toBe(0);
+    expect(caseUse.json.data).toMatchObject({ name: 'localnet' });
+    expect(caseUse.json.meta.warnings?.[0]).toContain('unset CONSTRUCTIVE_API_ENDPOINT');
+
+    const emptyOverrideWarn = await run(['env', 'set', 'localnet'], { CONSTRUCTIVE_API_ENDPOINT: '' });
+    expect(emptyOverrideWarn.code).toBe(0);
+    expect(emptyOverrideWarn.json.meta.warnings?.[0]).toContain('unset CONSTRUCTIVE_API_ENDPOINT');
+
+    const envDropCtx = await run(['env', '--context', 'nonexistent']);
+    expect(envDropCtx.code).toBe(0);
+    expect(envDropCtx.json.meta.next[0].argv).not.toContain('--context');
+
+    // 3. Usage error mapping for missing spec files, invalid CONSTRUCTIVE_APP_FRAMEWORK, and empty app verify.
+    const missingSpec = await run(['app', 'plan', '--spec', '@does-not-exist.json']);
+    expect(missingSpec.code).toBe(2);
+    expect(missingSpec.json.error.code).toBe('invalid-input');
+
+    const emptySpecPath = await run(['app', 'plan', '--spec', '@']);
+    expect(emptySpecPath.code).toBe(2);
+    expect(emptySpecPath.json.error.code).toBe('invalid-input');
+
+    const badFwEnv = await run(['app', 'init', '--dry-run'], { CONSTRUCTIVE_APP_FRAMEWORK: 'remix' });
+    expect(badFwEnv.code).toBe(2);
+    expect(badFwEnv.json.error.code).toBe('invalid-override');
+    expect(badFwEnv.json.error.details?.variable).toBe('CONSTRUCTIVE_APP_FRAMEWORK');
+
+    const emptyVerify = await run(['app', 'verify', '--skip-typecheck', '--skip-routes', '--skip-cdp']);
+    expect(emptyVerify.code).toBe(2);
+    expect(emptyVerify.json.error.code).toBe('invalid-input');
+
+    // 4. db recreate --name suggests --database-name.
+    const recreateSyn = await run(['db', 'recreate', '--name', 'foo-site', '--with-site', '--dry-run']);
+    expect(recreateSyn.code).toBe(2);
+    expect(recreateSyn.json.error.details?.suggestions).toContain('--database-name');
+
+    // 5. app deploy fails fast on non-site DB BEFORE app-signed-out, sanitizes suggested DB name,
+    // rejects --as <agent>, and uses shared backendError classification on modules errors.
+    let mode: 'no-site' | 'tls-expired' | 'forbidden' | 'unauth' = 'no-site';
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) {
+        if (mode === 'tls-expired') {
+          return { errors: [{ message: 'upstream TLS certificate expired', extensions: { code: 'INTERNAL_SERVER_ERROR', class: 'internal' } }] };
+        }
+        if (mode === 'forbidden') {
+          return { errors: [{ message: 'denied', extensions: { code: 'FORBIDDEN' } }] };
+        }
+        if (mode === 'unauth') {
+          return { errors: [{ message: 'bad token', extensions: { code: 'UNAUTHENTICATED' } }] };
+        }
+        return { data: { siteSurfaceModules: { nodes: [] } } };
+      }
+      return { data: {} };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000019';
+    bindDatabase(dbId, '123.app');
+    try {
+      // No app owner session stored! Must still fail with unsupported (not app-signed-out) and sanitized DB name.
+      const deployNoSiteNoAppLogin = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(deployNoSiteNoAppLogin.code).toBe(1);
+      expect(deployNoSiteNoAppLogin.json.error.code).toBe('unsupported');
+      expect(deployNoSiteNoAppLogin.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'app-123-app-site', '--with-site']);
+
+      // --as agent must be rejected by personOnly on app deploy.
+      const deployAsAgent = await run(['app', 'deploy', '--as', 'helper', '--skip-build', '--dry-run']);
+      expect(deployAsAgent.code).toBe(2);
+      expect(deployAsAgent.json.error.code).toBe('invalid-input');
+
+      mode = 'tls-expired';
+      const tlsErr = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(tlsErr.code).toBe(1);
+      expect(tlsErr.json.error.code).toBe('backend-error');
+
+      mode = 'forbidden';
+      const forbErr = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(forbErr.code).toBe(1);
+      expect(forbErr.json.error.code).toBe('permission-denied');
+
+      mode = 'unauth';
+      const unauthErr = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(unauthErr.code).toBe(4);
+      expect(unauthErr.json.error.code).toBe('signed-out');
+      expect(unauthErr.json.meta.next.some((s: { argv: string[] }) => s.argv.includes('--browser'))).toBe(true);
+
+      // Corrupted .constructive/project.json must fail app apply --dry-run with invalid-binding (exit 2).
+      fs.writeFileSync(path.join(project, '.constructive', 'project.json'), '{broken json!!!');
+      const spec = JSON.stringify({
+        version: 1,
+        name: 'Demo',
+        backend: { kind: 'custom', entities: [{ name: 'items', fields: [{ name: 'title', type: 'text', required: true }] }] }
+      });
+      const badBinding = await run(['app', 'apply', '--spec', spec, '--skip-init', '--dry-run']);
+      expect(badBinding.code).toBe(2);
+      expect(badBinding.json.error.code).toBe('invalid-binding');
+    } finally {
+      await fake.close();
+    }
   });
 });

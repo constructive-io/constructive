@@ -18,7 +18,7 @@ const IN_SCOPE = [
   'signup', 'login', 'logout', 'whoami', 'status',
   'mfa add', 'mfa remove', 'mfa backup-codes', 'password change', 'password reset', 'account delete',
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
-  'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
+  'env', 'env set', 'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
   'app login', 'app signup', 'app logout', 'app members', 'app members add', 'app members approve', 'app members defaults',
@@ -232,7 +232,7 @@ describe('context names and the steps built from them', () => {
     const { code, json } = await run(argv);
     expect(code).toBe(2);
     expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag } });
-    expect(json.error.message).toContain('letters, digits');
+    expect(json.error.message).toMatch(/letters, digits|valid context name, domain, or URL/);
     expect(snapshot()).toEqual(before);
   });
 
@@ -1285,7 +1285,7 @@ describe('every change command', () => {
   // the person typed and a script runs as it is, or only narrow what an agent may do.
   const AT_ONCE = [
     'signup', 'login', 'logout', 'mfa add', 'mfa remove', 'mfa backup-codes', 'password change', 'password reset',
-    'app login', 'app signup', 'app logout', 'agent revoke', 'context add', 'context use', 'context remove'
+    'app login', 'app signup', 'app logout', 'agent revoke', 'env set', 'context add', 'context use', 'context remove'
   ];
   // These own their stdio or their flags, so no plan of the layer's can stand before them: codegen takes its own
   // flags, and mcp speaks MCP on stdin and stdout, where its client approves each change.
@@ -1362,11 +1362,16 @@ describe('every change command', () => {
 });
 
 describe('the examples of a change', () => {
-  const changes = commands.filter((command) => 'plan' in command).map((command) => [command.name, command.examples ?? []] as const);
+  const writes = commands
+    .filter((command) => 'plan' in command && command.effect !== 'destructive')
+    .map((command) => [command.name, command.examples ?? []] as const);
+  const destructives = commands
+    .filter((command) => 'plan' in command && command.effect === 'destructive')
+    .map((command) => [command.name, command.examples ?? []] as const);
   const PIPE = /^printf %s "\$PASSWORD" \| /;
   const bare = (command: string) => command.replace(PIPE, '').replace(/ --password-stdin$/, '');
 
-  it.each(changes)('%s teaches the plan path first: its plan, then that plan applied, and --yes once, as the script form', (_name, examples) => {
+  it.each(writes)('%s teaches the plan path first: its plan, then that plan applied, and --yes once, as the script form', (_name, examples) => {
     expect(examples.length).toBeGreaterThanOrEqual(3);
     const [plan, approve] = examples;
     expect(plan.command).toMatch(/^constructive .+ --dry-run$/);
@@ -1375,6 +1380,14 @@ describe('the examples of a change', () => {
     expect(scripts).toHaveLength(1);
     expect(bare(scripts[0].command)).toBe(plan.command.replace(/ --dry-run$/, ' --yes'));
     expect(scripts[0].description).toMatch(/without showing a plan/);
+  });
+
+  it.each(destructives)('%s teaches --dry-run and interactive confirmation without suggesting --yes or --approve', (_name, examples) => {
+    expect(examples.length).toBeGreaterThanOrEqual(2);
+    const [plan, interactive] = examples;
+    expect(plan.command).toMatch(/^constructive .+ --dry-run$/);
+    expect(interactive.command).toBe(plan.command.replace(/ --dry-run$/, ''));
+    expect(examples.some((example) => / --(yes|approve)\b/.test(example.command))).toBe(false);
   });
 });
 
@@ -1415,7 +1428,7 @@ describe('the input schema of a command', () => {
     ['login', (schema) => refusesText(schema.properties.api_endpoint, 'https://'), ['login', '--email', 'dev@example.com', '--api-endpoint', 'https://', '--password-stdin']],
     ['context add', (schema) => refusesText(schema.properties.api_endpoint, 'not-a-url'), ['context', 'add', 'not-a-url']],
     ['context add', (schema) => refusesText(schema.properties.name, 'Prod'), ['context', 'add', 'https://api.example.com/graphql', '--name', 'Prod']],
-    ['context use', (schema) => refusesText(schema.properties.name, 'Prod'), ['context', 'use', 'Prod']],
+    ['context use', (schema) => refusesText(schema.properties.name, ' '), ['context', 'use', ' ']],
     ['context remove', (schema) => refusesText(schema.properties.name, 'Prod'), ['context', 'remove', 'Prod']],
     ['table add', needsList('rule'), ['table', 'add', 'tasks']],
     ['access set', needsList('rule'), ['access', 'set', 'tasks']],

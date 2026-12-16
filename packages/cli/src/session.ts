@@ -70,7 +70,16 @@ export const CLI_NAME = 'constructive';
  * script form, which applies whatever the plan is without showing it. `words` follow the CLI name; `secret` pipes in
  * the person's password, which the change needs to apply; `scriptNote` adds what the script form does next.
  */
-export function changeExamples(words: string, options: { plan?: string; secret?: boolean; scriptNote?: string } = {}): CommandExample[] {
+export function changeExamples(words: string, options: { plan?: string; secret?: boolean; scriptNote?: string; destructive?: boolean } = {}): CommandExample[] {
+  if (options.destructive) {
+    return [
+      { command: `${CLI_NAME} ${words} --dry-run`, description: options.plan ?? 'See the plan; nothing changes' },
+      {
+        command: `${CLI_NAME} ${words}`,
+        description: `In your own terminal: review the plan and confirm interactively (destructive changes cannot use --yes or --approve non-interactively)${options.scriptNote ? `; ${options.scriptNote}` : ''}`
+      }
+    ];
+  }
   const pipe = options.secret ? 'printf %s "$PASSWORD" | ' : '';
   const stdin = options.secret ? ' --password-stdin' : '';
   return [
@@ -84,8 +93,8 @@ const SIGN_IN_HINT = `Run \`${CLI_NAME} login\` to sign in.`;
 
 /** What signs in to the app of the bound database, which the record commands and the owner's commands act as. */
 export const APP_SIGN_IN_HINT =
-  `The app needs the person's own sign-in: \`${CLI_NAME} app login --email <email>\` with their email and password (for a database they created, those of their account). ` +
-  'Only the person has the password: they run it in their own terminal, which asks for it, or name the variable or file that holds it for --password-stdin.';
+  `The app needs the person's own sign-in: \`${CLI_NAME} app login --email <email>\` with their email and password (for a database they created, those of their account), or \`${CLI_NAME} app login --browser\` for Google/SSO database owners. ` +
+  'Only the person has their password or browser session: they run it in their own terminal, or name the variable or file that holds the password for --password-stdin.';
 
 /** The condition of the app sign-in step on a run that cannot prompt. */
 const PERSON_SIGNS_IN =
@@ -101,6 +110,22 @@ export function appSignInStep(ctx: CommandContext, email: string | undefined, wh
   return ctx.interactive
     ? step
     : { ...step, when: `${PERSON_SIGNS_IN} (run in ${ctx.cwd})` };
+}
+
+/** The step that signs the database owner in to the app of this directory through their browser (Google/SSO). */
+export function appBrowserSignInStep(ctx: CommandContext, why: string): NextStep {
+  const step = ctx.next(['app', 'login', '--browser'], why, AS_PERSON);
+  return ctx.interactive
+    ? step
+    : { ...step, when: `Only in the person's own terminal: browser sign-in opens their system browser (run in ${ctx.cwd})` };
+}
+
+/** Both app sign-in paths: email/password first, then browser SSO for Google/SSO database owners. */
+export function appSignInSteps(ctx: CommandContext, email: string | undefined, passwordWhy: string, browserWhy?: string): NextStep[] {
+  return [
+    appSignInStep(ctx, email, passwordWhy),
+    appBrowserSignInStep(ctx, browserWhy ?? 'Or sign in to the app as its database owner through your browser (for Google/SSO accounts)')
+  ];
 }
 
 /** How a person tests the rules of a table for real, in the words explain_access ends with. */
@@ -531,12 +556,19 @@ export function signInSteps(session: Session): NextStep[] {
   case 'invalid-backend':
     return [repairStep(session.store, state.context, session.next, state.plane)];
   case 'no-backend':
-    return [LOGIN_TO_BACKEND(session.next, session.interactive)];
+    return [
+      LOGIN_TO_BACKEND(session.next, session.interactive),
+      session.next(['login', '--api-endpoint', placeholder('url'), '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON),
+      session.next(['env', 'set', placeholder('domain-or-name')], 'Or set a default environment once so subsequent commands need no --api-endpoint')
+    ];
   case 'issuer-mismatch':
   case 'signed-out':
   case 'signed-in':
     // The layer repeats a --context of this run in every step, and login signs in to the context the run resolved.
-    return [session.next(['login', '--email', placeholder('email'), ...passwordWords(session.interactive)], 'Sign in')];
+    return [
+      session.next(['login', '--email', placeholder('email'), ...passwordWords(session.interactive)], 'Sign in'),
+      session.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+    ];
   case 'agent-unusable':
     return [];
   default: {
@@ -669,10 +701,11 @@ export type StoredCredentialUse = { sendsStoredCredential?: false };
  * --as got no new token for the one it refused, so no one is asked to approve a change that cannot run. No credential,
  * or no answer, lets the change go on: its own requests then say what is wrong.
  */
-export async function refuseRejectedCredential(ctx: CommandContext): Promise<void> {
+export async function refuseRejectedCredential(ctx: CommandContext): Promise<Session> {
   const { session, check } = await checkedCredential(ctx, await openSession(ctx));
   if (check?.kind === 'rejected') throw rejectedError(session, check);
   if (session.state.kind === 'agent-unusable') throw agentUnusableError(session, session.state);
+  return session;
 }
 
 /** What follows a change refused under --as once a new token was minted, in place of advice to renew the key. */
@@ -1023,7 +1056,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'limit-reached': steps(DB_LIST, DB_DELETE),
   'signed-out': signIn('Sign in'),
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
-  'app-signed-out': (ctx) => [appSignInStep(ctx, undefined, "Sign in to the app with the person's own email and password, for a database they created")],
+  'app-signed-out': (ctx) => appSignInSteps(ctx, undefined, "Sign in to the app with the person's own email and password, for a database they created"),
   'not-bound': steps(DB_USE, DB_LIST),
   'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
   'missing-credentials': steps(DB_USE, DB_LIST),
@@ -1143,30 +1176,62 @@ export const resendStep = (next: NextBuilder, command: SignUpCommand, email: str
  * What helps the account a sign-in was for: the command that signs it up and the step that sends its confirmation
  * email again, and for a password the backend refused, what resets a forgotten one.
  */
-export type AccountSteps = { command: SignUpCommand; resend: NextStep; forgotten: { hint: string; next: NextStep[] } };
+export type AccountSteps = {
+  command: SignUpCommand;
+  resend: NextStep;
+  forgotten: { hint: string; next: NextStep[] };
+  /** Browser SSO step offered when the account enforces identity-provider sign-in (PRIMARY_AUTH_METHOD_MISMATCH). */
+  browser?: NextStep;
+};
 
 /**
  * A failed password sign-in (of login, or the fresh one a key for an agent needs) as the error of the command. With
  * `account`, a sign-in the backend refused because the address is not confirmed says where the link is and steps to
- * send it again, and a refused password steps to the reset; neither says whether the address has an account.
+ * send it again, a primary-method mismatch points to browser sign-in, and a refused password steps to the reset;
+ * neither says whether the address has an account.
  */
-export function signInFailed(error: SignInError, next?: NextStep[], account?: AccountSteps): CliError {
+export function signInFailed(
+  error: SignInError,
+  next?: NextStep[],
+  account?: AccountSteps,
+  options?: { browser?: boolean }
+): CliError {
   const failure = SIGN_IN_FAILURE[error.kind];
-  const unconfirmed = error.code === 'EMAIL_NOT_VERIFIED';
-  const forgotten = account && error.kind === 'invalid-credentials' ? account.forgotten : undefined;
-  const own = unconfirmed && account ? [account.resend] : (forgotten?.next ?? []);
+  const isBrowser = Boolean(options?.browser || error.flow === 'browser');
+  const unconfirmed = !isBrowser && error.code === 'EMAIL_NOT_VERIFIED';
+  const methodMismatch = error.code === 'PRIMARY_AUTH_METHOD_MISMATCH';
+  const forgotten = !isBrowser && !methodMismatch && account && error.kind === 'invalid-credentials' ? account.forgotten : undefined;
+  const own = unconfirmed && account
+    ? [account.resend]
+    : !isBrowser && methodMismatch && account?.browser
+      ? [account.browser]
+      : (forgotten?.next ?? []);
   const steps = own.length ? [...own, ...(next ?? [])] : next;
+  let hint: string;
+  if (unconfirmed) {
+    hint = `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`;
+  } else if (methodMismatch) {
+    hint = isBrowser
+      ? 'The backend reported an authentication method mismatch for this account or app database. Verify which account is signed in, or complete sign-in in the web app.'
+      : `This account signs in through a browser identity provider (such as Google), not with email and password. Run \`${account?.browser?.command ?? `${CLI_NAME} login --browser`}\` in a terminal instead.`;
+  } else if (isBrowser && error.kind === 'invalid-input') {
+    hint = 'Pass a valid provider slug with --provider <slug>, or omit --provider to use the default browser provider.';
+  } else if (isBrowser && error.kind === 'invalid-credentials') {
+    hint = 'The browser sign-in handoff expired or was rejected. Retry the browser sign-in command in your terminal.';
+  } else if (isBrowser && error.kind === 'refused' && /hosted web origin|api\.<domain>|standard Constructive/i.test(error.message)) {
+    hint = 'Browser sign-in requires a standard Constructive backend (api.<domain>). For a custom endpoint, sign in with --email and --password-stdin.';
+  } else if (forgotten) {
+    hint = `${failure.hint} ${forgotten.hint}`;
+  } else {
+    hint = failure.hint;
+  }
   return new CliError<CliCode>({
     code: failure.code,
     message: error.message,
-    hint: unconfirmed
-      ? `Give the link of the newest confirmation email to that address to \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --confirm\`, which reads it, then sign in again. To have a new link sent, run \`${CLI_NAME} ${account?.command ?? 'signup'} --email <email> --resend\`: the links of earlier emails then stop working.`
-      : forgotten
-        ? `${failure.hint} ${forgotten.hint}`
-        : failure.hint,
-    ...(unconfirmed ? { exitCode: ExitCode.signInRequired } : failure.exitCode ? { exitCode: failure.exitCode } : {}),
+    hint,
+    ...(unconfirmed || methodMismatch ? { exitCode: ExitCode.signInRequired } : failure.exitCode ? { exitCode: failure.exitCode } : {}),
     ...(failure.retryable ? { retryable: true } : {}),
-    ...(unconfirmed ? { userActionRequired: true } : {}),
+    ...(unconfirmed || methodMismatch ? { userActionRequired: true } : {}),
     ...(error.code ? { details: { serverCode: error.code } } : {}),
     ...(steps ? { next: steps } : {})
   });

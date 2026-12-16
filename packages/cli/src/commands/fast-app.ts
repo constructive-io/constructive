@@ -1,12 +1,14 @@
 import {
   type ChangeCommand,
   CliError,
+  type CommandContext,
   type CommandDefinition,
   ExitCode,
   type Planned,
   type ReadCommand
 } from '@agentic-kit/command';
 import {
+  appTokenExpiry,
   provisionBlueprintTool,
   provisionDatabaseTool
 } from '@agentic-kit/db-tools';
@@ -52,18 +54,22 @@ import type { CliCode } from '../errors';
 import {
   activeAccount,
   activeBackend,
-  appSignInStep,
+  appSignInSteps,
+  backendError,
   bindTools,
   boundDatabaseId,
   changeExamples,
   CLI_NAME,
   controlPlane,
   openSession,
+  personOnly,
+  refuseRejectedCredential,
+  type Session,
   signedOutError,
   type StoredCredentialUse
 } from '../session';
 import { sdk, sendTyped } from '../typed';
-import { boundApp } from './app';
+import { afterAppSignIn, boundApp } from './app';
 import { readBoundDatabase } from './bound-database';
 
 function okTool(text: string, details?: unknown): HarnessToolResult {
@@ -76,7 +82,18 @@ function failTool(failure: ToolFailure): HarnessToolResult {
 
 function loadSpecInput(specFlag: string | undefined, cwd: string): unknown {
   if (!specFlag) {
-    const existing = readAppSpecFile(cwd);
+    let existing: unknown;
+    try {
+      existing = readAppSpecFile(cwd);
+    } catch (err) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `Could not read packages/app/.constructive/app-spec.json: ${err instanceof Error ? err.message : String(err)}`,
+        hint: `Fix the JSON in packages/app/.constructive/app-spec.json or pass --spec @app-spec.json.`,
+        exitCode: ExitCode.usage,
+        details: { flag: '--spec' }
+      });
+    }
     if (!existing) {
       throw new CliError<CliCode>({
         code: 'missing-input',
@@ -88,9 +105,32 @@ function loadSpecInput(specFlag: string | undefined, cwd: string): unknown {
     }
     return existing;
   }
-  const raw = specFlag.startsWith('@')
-    ? fs.readFileSync(path.resolve(cwd, specFlag.slice(1)), 'utf8')
-    : specFlag;
+  let raw: string;
+  if (specFlag.startsWith('@')) {
+    const filePath = specFlag.slice(1);
+    if (!filePath) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: 'No file path given after "@" in --spec.',
+        hint: 'Pass --spec @app-spec.json or inline JSON.',
+        exitCode: ExitCode.usage,
+        details: { flag: '--spec' }
+      });
+    }
+    try {
+      raw = fs.readFileSync(path.resolve(cwd, filePath), 'utf8');
+    } catch (err) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `Could not read AppSpec file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,
+        hint: 'Check that the path exists and is a readable JSON file.',
+        exitCode: ExitCode.usage,
+        details: { flag: '--spec' }
+      });
+    }
+  } else {
+    raw = specFlag;
+  }
   try {
     return JSON.parse(raw);
   } catch (err) {
@@ -99,6 +139,20 @@ function loadSpecInput(specFlag: string | undefined, cwd: string): unknown {
       message: `Could not parse AppSpec JSON: ${err instanceof Error ? err.message : String(err)}`,
       exitCode: ExitCode.usage,
       details: { flag: '--spec' }
+    });
+  }
+}
+
+function resolveFrameworkFromEnv(envValue: string | undefined, fallback: AppFramework): AppFramework {
+  try {
+    return parseAppFramework(envValue, fallback);
+  } catch (err) {
+    throw new CliError<CliCode>({
+      code: 'invalid-override',
+      message: err instanceof Error ? err.message : String(err),
+      hint: `Set CONSTRUCTIVE_APP_FRAMEWORK to one of: ${APP_FRAMEWORKS.join(', ')}, or unset it.`,
+      exitCode: ExitCode.usage,
+      details: { variable: 'CONSTRUCTIVE_APP_FRAMEWORK' }
     });
   }
 }
@@ -251,7 +305,7 @@ const appInitCommand: ChangeCommand<
     } catch (err) {
       mapToolchainError(err);
     }
-    const framework = input.framework ?? parseAppFramework(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
+    const framework = input.framework ?? resolveFrameworkFromEnv(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
     const fw = frameworkDescriptor(framework);
     const appDir = appDirOf(ctx.cwd);
     const exists = fs.existsSync(path.join(appDir, 'package.json'));
@@ -379,6 +433,96 @@ type AppApplyPlan = Planned & {
   spec: Record<string, unknown>;
 };
 
+function suggestedSiteDatabaseName(databaseName: string): string {
+  const cleaned = databaseName
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[-_]+|[-_]+$/g, '');
+  const base = cleaned
+    ? (/^[a-z]/.test(cleaned) ? cleaned : `app-${cleaned}`)
+    : 'app';
+  const suffix = /-site$/i.test(base) ? '-2' : '-site';
+  const maxBase = Math.max(1, 63 - suffix.length);
+  const trimmed = base.slice(0, maxBase).replace(/[-_]+$/, '') || 'app';
+  return `${trimmed}${suffix}`;
+}
+
+async function assertSiteHostingEnabled(
+  modulesEndpoint: string,
+  session: Session,
+  databaseId: string,
+  databaseName: string,
+  ctx: CommandContext,
+  purpose: 'deploy' | 'apply'
+): Promise<void> {
+  const cp = controlPlane(session);
+  const siteCheck = await sendTyped(
+    { endpoint: modulesEndpoint, bearer: cp.bearer },
+    sdk.modules.siteSurfaceModule.findMany({
+      where: { databaseId: { equalTo: databaseId } },
+      select: { id: true }
+    })
+  );
+  if (siteCheck.errors?.length) {
+    throw backendError(siteCheck, `Checking static site hosting for "${databaseName}"`, session);
+  }
+  const nodes = siteCheck.data?.siteSurfaceModules?.nodes;
+  if (!Array.isArray(nodes)) {
+    throw new CliError<CliCode>({
+      code: 'backend-error',
+      message: `Could not verify whether database "${databaseName}" has static site hosting enabled: the modules plane returned no site hosting module list.`,
+      hint: 'Check backend connectivity and permissions, then retry.',
+      exitCode: ExitCode.failure,
+      retryable: true,
+      next: [ctx.next(['status'], 'Check backend connectivity and account status')]
+    });
+  }
+  if (nodes.length > 0) return;
+  const nextName = suggestedSiteDatabaseName(databaseName);
+  throw new CliError<CliCode>({
+    code: 'unsupported',
+    message:
+      purpose === 'apply'
+        ? `Bound database "${databaseName}" does not have static site hosting enabled, so apps built on it cannot be deployed with "${CLI_NAME} app deploy".`
+        : `Database "${databaseName}" does not have static site hosting enabled.`,
+    hint:
+      purpose === 'apply'
+        ? `Rebind this directory to a new site-enabled database with "${CLI_NAME} db recreate ${nextName} --with-site" (use a new name — "${databaseName}" stays on the backend), or run "${CLI_NAME} app apply" in an unbound directory so it provisions one automatically.`
+        : `Rebind this directory to a new site-enabled database with "${CLI_NAME} db recreate ${nextName} --with-site" (use a new name — "${databaseName}" stays on the backend), or bind a new directory and run "${CLI_NAME} app apply".`,
+    exitCode: ExitCode.failure,
+    next: [
+      ctx.next(
+        ['db', 'recreate', nextName, '--with-site'],
+        'Bind this directory to a new database with static site hosting enabled'
+      )
+    ]
+  });
+}
+
+function appSignedOutForDeploy(
+  ctx: CommandContext,
+  databaseName: string,
+  email: string | undefined,
+  expired: boolean
+): CliError {
+  return new CliError<CliCode>({
+    code: 'app-signed-out',
+    message: expired
+      ? `The app owner sign-in for "${databaseName}" has expired. Deploying the site requires a fresh app owner sign-in on auth-${databaseName}.`
+      : `Deploying the site for "${databaseName}" requires an app owner sign-in on auth-${databaseName}.`,
+    hint: `Sign in to the app as its owner first ("${CLI_NAME} app login --email <email>" for password accounts, or "${CLI_NAME} app login --browser" for Google/SSO accounts), then re-run "${CLI_NAME} app deploy".`,
+    exitCode: ExitCode.signInRequired,
+    userActionRequired: true,
+    next: appSignInSteps(
+      ctx,
+      email,
+      `Sign in to app ${databaseName} as its owner with email and password`,
+      `Or sign in to app ${databaseName} as its owner through your browser (for Google/SSO accounts)`
+    )
+  });
+}
+
 const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknown>, AppApplyPlan> = {
   name: 'app apply',
   summary: 'Build a full Constructive fast-app end-to-end from an AppSpec',
@@ -410,13 +554,29 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       }
     }
 
-    const session = await openSession(ctx);
+    let session = await openSession(ctx);
     controlPlane(session);
     const bound = await boundDatabaseId(ctx.cwd, session);
+    if (bound.status === 'invalid') {
+      throw new CliError<CliCode>({
+        code: 'invalid-binding',
+        message: bound.problem,
+        hint: `Fix or remove .constructive/project.json, or rebind with "${CLI_NAME} db use <name-or-id>".`,
+        exitCode: ExitCode.usage
+      });
+    }
     const hasDb = bound.status === 'valid';
+    if (hasDb) {
+      session = await refuseRejectedCredential(ctx);
+      const backend = activeBackend(session);
+      if (backend) {
+        const db = await readBoundDatabase(ctx);
+        await assertSiteHostingEnabled(backend.modulesEndpoint, session, db.id, db.name, ctx, 'apply');
+      }
+    }
     const dbName = input.database_name || plan.blueprintDefinition.name;
 
-    const framework = input.framework ?? parseAppFramework(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
+    const framework = input.framework ?? resolveFrameworkFromEnv(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
     const fw = frameworkDescriptor(framework);
     const lines: string[] = [];
     if (willInit) lines.push(`+ packages/app  scaffold ${fw.displayName} fast-app template`);
@@ -499,6 +659,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       const bound = await readBoundDatabase(ctx);
       databaseId = bound.id;
       databaseName = bound.name;
+      await assertSiteHostingEnabled(backend.modulesEndpoint, session, databaseId, databaseName, ctx, 'apply');
     }
 
     const {
@@ -545,7 +706,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     let generated: Awaited<ReturnType<typeof generateApp>> | undefined;
     if (!input.skip_generate && databaseName && fs.existsSync(path.join(appDirOf(ctx.cwd), 'package.json'))) {
       const endpoints = appEndpointsOf(backend, databaseName, databaseId);
-      const appSignIn = session.context && databaseId ? loadAppSession(session.store, session.context, databaseId) : null;
+      const appSignIn = !session.agent && session.context && databaseId ? loadAppSession(session.store, session.context, databaseId) : null;
       generated = await generateApp(ctx.cwd, {
         endpoints,
         spec: planned.spec as never,
@@ -568,7 +729,9 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         (generated ? ` Codegen and resource screens generated in ${generated.appDir}.` : ''),
       next: [
         ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally'),
-        ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
+        ...(await afterAppSignIn(ctx, [
+          ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
+        ]))
       ]
     };
   }
@@ -615,7 +778,7 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
     if (!backend) throw signedOutError(session);
     const db = await readBoundDatabase(ctx);
     const endpoints = appEndpointsOf(backend, db.name, db.id);
-    const appSignIn = session.context ? loadAppSession(session.store, session.context, db.id) : null;
+    const appSignIn = !session.agent && session.context ? loadAppSession(session.store, session.context, db.id) : null;
     const res = await generateApp(ctx.cwd, {
       endpoints,
       bearer: appSignIn?.accessToken,
@@ -630,7 +793,9 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
       text: `Generated app code for ${db.name} in ${res.appDir} (${res.tablesDiscovered ?? 0} _meta tables).`,
       next: [
         ctx.next(['app', 'verify'], 'Typecheck and verify routes locally'),
-        ctx.next(['app', 'deploy'], 'Build static bundle and deploy live')
+        ...(await afterAppSignIn(ctx, [
+          ctx.next(['app', 'deploy'], 'Build static bundle and deploy live')
+        ]))
       ]
     };
   }
@@ -661,7 +826,7 @@ const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknow
       const session = await openSession(ctx);
       const bound = await boundDatabaseId(ctx.cwd, session);
       const dbId = bound.status === 'valid' ? bound.value : undefined;
-      const appSignIn = session.context && dbId ? loadAppSession(session.store, session.context, dbId) : null;
+      const appSignIn = !session.agent && session.context && dbId ? loadAppSession(session.store, session.context, dbId) : null;
       if (appSignIn) {
         renderAccount = {
           userId: appSignIn.userId,
@@ -673,6 +838,16 @@ const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknow
       }
     } catch {
       // Unauthenticated local verify still checks typecheck, HTTP 200, and unauth routes.
+    }
+
+    const appDir = appDirOf(ctx.cwd);
+    if (!fs.existsSync(path.join(appDir, 'package.json'))) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `No fast-app project found in ${appDir} (missing package.json).`,
+        hint: `Run "${CLI_NAME} app init" or "${CLI_NAME} app apply --spec @app-spec.json" first.`,
+        exitCode: ExitCode.usage
+      });
     }
 
     let result: Awaited<ReturnType<typeof verifyApp>>;
@@ -693,7 +868,7 @@ const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknow
 
     if (!result.ok) {
       throw new CliError<CliCode>({
-        code: 'backend-error',
+        code: 'unverified',
         message: `Fast-app verification failed (${result.failures.length} issue(s)):\n- ${result.failures.join('\n- ')}`,
         exitCode: ExitCode.failure,
         details: result as unknown as Record<string, unknown>
@@ -706,17 +881,33 @@ const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknow
       : result.render
         ? `CDP checked ${result.render.pages} page(s), 0 failures`
         : 'CDP disabled';
+    const warnings =
+      renderAccount === null && result.render && !result.render.skipped
+        ? [
+          `CDP verified unauthenticated routes only (no app owner sign-in found). Run \`${CLI_NAME} app login --email <email>\` (or \`${CLI_NAME} app login --browser\` for Google/SSO accounts) to verify authenticated screens and enable \`${CLI_NAME} app deploy\`.`
+        ]
+        : undefined;
+    const rawDeploySteps = [
+      ctx.next(
+        result.staticBuild.ran ? ['app', 'deploy', '--skip-build'] : ['app', 'deploy'],
+        'Publish the verified static app live'
+      )
+    ];
+    let deploySteps = rawDeploySteps;
+    try {
+      deploySteps = await afterAppSignIn(ctx, rawDeploySteps);
+    } catch {
+      // Preserve successful local verification if the context/session lookup fails.
+    }
     return {
       data: result as unknown as Record<string, unknown>,
       text:
         `Verification passed in ${result.appDir}.\n` +
         `Typecheck: ${result.typecheck.ran ? 'ok' : 'skipped'} | Routes: ${routeSummary || 'skipped'} | ${cdpNote}` +
         (result.staticBuild.ran ? ` | Static build: ok (${result.staticBuild.outDir})` : ''),
+      ...(warnings ? { warnings } : {}),
       next: [
-        ctx.next(
-          result.staticBuild.ran ? ['app', 'deploy', '--skip-build'] : ['app', 'deploy'],
-          'Publish the verified static app live'
-        ),
+        ...deploySteps,
         ctx.next(['app', 'doctor'], 'Verify CORS and storage allowed origins')
       ]
     };
@@ -764,7 +955,7 @@ const appDoctorCommand: ChangeCommand<typeof AppDoctorInput, Record<string, unkn
     const db = await readBoundDatabase(ctx);
     const endpoints = appEndpointsOf(backend, db.name, db.id);
     const build = readBuildRecord(ctx.cwd);
-    const appSignIn = session.context ? loadAppSession(session.store, session.context, db.id) : null;
+    const appSignIn = !session.agent && session.context ? loadAppSession(session.store, session.context, db.id) : null;
 
     const originsBackend = createOriginsBackend({
       apiEndpoint: backend.apiEndpoint,
@@ -813,12 +1004,20 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
   name: 'app deploy',
   summary: 'Build and publish the static fast-app to Constructive site hosting',
   description:
-    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL.',
+    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL. ' +
+    `Requires a bound database with static site hosting enabled and an app owner sign-in ("${CLI_NAME} app login --email <email>" or "${CLI_NAME} app login --browser").`,
   effect: 'write',
   input: AppDeployInput,
   examples: changeExamples('app deploy', { plan: 'Preview static build and site publish plan' }),
   async plan(input, ctx) {
-    const db = await readBoundDatabase(ctx);
+    personOnly(ctx, 'app deploy', 'deploys the static site using your app owner sign-in, which an agent cannot use');
+    const session = await refuseRejectedCredential(ctx);
+    const app = await boundApp(session, ctx);
+    await assertSiteHostingEnabled(app.backend.modulesEndpoint, session, app.database.id, app.database.name, ctx, 'deploy');
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
+    }
+
     const appDir = appDirOf(ctx.cwd);
     const detectedOut = detectAppOutDir(appDir);
     const outDir = path.resolve(ctx.cwd, input.out_dir ?? path.join('packages', 'app', detectedOut));
@@ -831,53 +1030,29 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     }
     const lines = [
       ...(input.skip_build ? [] : [`~ static build  pnpm run build -> packages/app/${detectedOut}`]),
-      `~ site release  ensureAuthSite + publish immutable CAS release on ${db.name}`,
+      `~ site release  ensureAuthSite + publish immutable CAS release on ${app.database.name}`,
       '~ CORS origins  add deployed site origin to cors_settings and storage_module'
     ];
     return {
       plan: {
-        title: `Deploy static site for database ${db.name}`,
+        title: `Deploy static site for database ${app.database.name}`,
         message: lines.join('\n'),
         target: { kind: 'workspace', cwd: ctx.cwd }
       },
-      databaseName: db.name,
+      databaseName: app.database.name,
       outDir,
       willBuild: !input.skip_build
     };
   },
   async apply(input, planned, ctx) {
+    personOnly(ctx, 'app deploy', 'deploys the static site using your app owner sign-in, which an agent cannot use');
     const session = await openSession(ctx);
     const cp = controlPlane(session);
     const app = await boundApp(session, ctx);
-    if (!app.signIn) {
-      throw new CliError<CliCode>({
-        code: 'app-signed-out',
-        message: `Deploying the site for "${app.database.name}" requires an app owner sign-in on auth-${app.database.name}.`,
-        hint: `Sign in to the app as its owner in a terminal first, then re-run "${CLI_NAME} app deploy".`,
-        exitCode: ExitCode.signInRequired,
-        userActionRequired: true,
-        next: [appSignInStep(ctx, activeAccount(session)?.email, `Sign in to app ${app.database.name} as its owner`)]
-      });
-    }
-
-    // Check site-hosting capability before spending time on pnpm build.
-    const siteCheck = await sendTyped(
-      { endpoint: app.backend.modulesEndpoint, bearer: cp.bearer },
-      sdk.modules.siteSurfaceModule.findMany({
-        where: { databaseId: { equalTo: app.database.id } },
-        select: { id: true }
-      })
-    );
-    const hasSiteModule =
-      !siteCheck.errors?.length && (siteCheck.data?.siteSurfaceModules?.nodes?.length ?? 0) > 0;
-    if (!siteCheck.errors?.length && !hasSiteModule) {
-      throw new CliError<CliCode>({
-        code: 'unsupported',
-        message: `Database "${app.database.name}" does not have static site hosting enabled.`,
-        hint: `Provision a site-enabled database with "${CLI_NAME} db create --with-site" (or "${CLI_NAME} app apply").`,
-        exitCode: ExitCode.failure,
-        next: [ctx.next(['db', 'create', '--with-site'], 'Provision a database with static site hosting enabled')]
-      });
+    // Check site-hosting capability before app sign-in or spending time on pnpm build.
+    await assertSiteHostingEnabled(app.backend.modulesEndpoint, session, app.database.id, app.database.name, ctx, 'deploy');
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
     }
 
     if (planned.willBuild) {
@@ -927,6 +1102,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       signal: ctx.signal
     });
 
+    const liveFailed = Boolean(deployed.liveCheck && !deployed.liveCheck.ok);
     writeBuildRecord(ctx.cwd, {
       databaseId: app.database.id,
       databaseName: app.database.name,
@@ -934,14 +1110,19 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       siteName: deployed.site.siteName,
       siteUrl: deployed.site.siteUrl,
       lastCommitId: deployed.deploy.commitId,
-      steps: { deploy: 'done' }
+      steps: { deploy: liveFailed ? 'failed' : 'done' }
     });
 
     const liveNote = deployed.liveCheck
       ? deployed.liveCheck.ok
         ? `Live check OK (HTTP ${deployed.liveCheck.status})`
-        : `Live check failed (${deployed.liveCheck.error ?? deployed.liveCheck.status})`
+        : `Live check failed (${deployed.liveCheck.error ?? `HTTP ${deployed.liveCheck.status}`})`
       : 'Live check skipped';
+    const warnings = liveFailed
+      ? [
+        `Site files were uploaded, but live verification failed for ${deployed.site.siteUrl} (${deployed.liveCheck?.error ?? `HTTP ${deployed.liveCheck?.status}`}). Inspect routing or run \`${CLI_NAME} app doctor --site ${deployed.site.siteUrl}\`.`
+      ]
+      : undefined;
 
     return {
       data: {
@@ -958,6 +1139,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       text:
         `Deployed "${deployed.site.siteName}" to ${deployed.site.siteUrl} (${deployed.mode}, ${deployed.deploy.commitId}, ` +
         `${deployed.deploy.manifest.file_count} files, ${deployed.deploy.uploaded} uploaded / ${deployed.deploy.skipped} deduplicated). ${liveNote}.`,
+      ...(warnings ? { warnings } : {}),
       next: [ctx.next(['app', 'doctor', '--site', deployed.site.siteUrl], 'Verify CORS and storage origins for the deployed site')]
     };
   }

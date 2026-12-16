@@ -343,7 +343,7 @@ const appMembersApprove: ChangeCommand<typeof ApproveInput, { database: { id: st
   effect: 'destructive',
   input: ApproveInput,
   positionals: ['user_id'],
-  examples: changeExamples('app members approve 0b6d5c1e-2f3a-4b5c-8d9e-0f1a2b3c4d5e'),
+  examples: changeExamples('app members approve 0b6d5c1e-2f3a-4b5c-8d9e-0f1a2b3c4d5e', { destructive: true }),
   async plan(input, ctx) {
     personOnly(ctx, 'app members approve', 'acts as the owner of the app, with your app sign-in, and an agent has no part in it');
     const session = await openSession(ctx);
@@ -412,7 +412,7 @@ const appMembersDefaults: ChangeCommand<typeof DefaultsInput, { database: { id: 
     `${ACTIVE_WORDS} It changes no member the app has already; app members shows the current values.`,
   effect: 'destructive',
   input: DefaultsInput,
-  examples: changeExamples('app members defaults --approved', { plan: 'See the plan that approves each new member at once' }),
+  examples: changeExamples('app members defaults --approved', { plan: 'See the plan that approves each new member at once', destructive: true }),
   async plan(input, ctx) {
     personOnly(ctx, 'app members defaults', 'acts as the owner of the app, with your app sign-in, and an agent has no part in it');
     if (input.approved === undefined && input.verified === undefined) {

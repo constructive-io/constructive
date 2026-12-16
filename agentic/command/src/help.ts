@@ -49,8 +49,9 @@ const shortForms = (): string[] =>
 /** What every CLI of this layer tells its agents, after the CLI's own notes. */
 const layerNotes = (name: string): string[] => [
   'A change (write or destructive) shows its plan and its id with --dry-run. On the person\'s terminal a write applies at once, and a destructive change, or one made for an agent, asks first. ' +
-    'With --json, --no-input, CI, an agent variable or no terminal, a change stops with exit 3 and the plan. ' +
-    'Show the plan to the person, then run the next step, --approve <id>: it applies the change only while the plan is the same, and otherwise stops with plan-changed and the new plan. ' +
+    'With --json, --no-input, CI, an agent variable or no terminal, a non-destructive write stops with exit 3 and the plan: ' +
+    'show the plan to the person, then run the next step, --approve <id> (it applies only while the plan is the same, and otherwise stops with plan-changed and the new plan), or --yes for a non-destructive write. ' +
+    'A destructive change (or a plan with a high-severity finding) stops with exit 4 (person-required) and requires a person at an interactive terminal. ' +
     'A command marked "at once" changes as soon as it runs, and refuses --dry-run; one that takes its own flags, or serves on stdio, has no plan either.',
   `Run "${name} --llms" for a command index, and "${name} <command> --schema" for the JSON Schema of a command.`
 ];
@@ -168,14 +169,17 @@ function firstWordRows(commands: CommandDefinition[], width?: number): string[] 
   return effectRows(firsts.map((first): [string, string, string] => {
     const members = commands.filter((command) => command.name === first || command.name.startsWith(`${first} `));
     if (members.length === 1) return [members[0].name, members[0].summary, effectColumn(members[0])];
+    const bare = members.find((command) => command.name === first);
     const words = [...new Set(members.filter((command) => command.name !== first).map((command) => command.name.split(' ')[1]))];
+    if (bare) return [first, `${bare.summary} (subcommands: ${words.join(', ')})`, effectColumn(bare)];
     return [first, words.join(', '), ''];
   }), width);
 }
 
 const EFFECT_LEGEND =
   'On your terminal a "write" applies at once, and a "destructive" change, or any change made for an agent, shows its plan and asks first. ' +
-  'With --json, --no-input, CI, an agent variable or no terminal, every change stops with exit 3 and its plan, unless --yes or --approve <id> approves it. ' +
+  'With --json, --no-input, CI, an agent variable or no terminal, a non-destructive "write" stops with exit 3 and its plan unless --approve <id> or --yes approves it, ' +
+  'while a "destructive" change (or a plan with a high-severity finding) stops with exit 4 (person-required) and requires a person at an interactive terminal. ' +
   '"at once" commands change without a plan.';
 
 /** A row of columns goes on under its second column, a list item under its text, and any other line at its indent. */
@@ -353,8 +357,9 @@ export function llmsIndex(config: CliConfig, shownOf: ShownOf): string {
     `Version ${config.version}. Run \`${config.name} <command> --schema\` for the JSON Schema of a command's input, and of its output when it declares one, ` +
       `and \`${config.name} --llms --json\` for the full manifest. A command prints text; with --json, a command${own} prints one JSON envelope: ` +
       '`{"ok":true,"data":...}` or `{"ok":false,"error":{"code":...,"message":...}}`. ' +
-      'With --json, CI, an agent variable or no terminal, a change stops with exit 3, its plan in `error.details.plan` and its id in `error.details.planId`. ' +
-      '`--approve <id>` applies that plan only, and `--yes` applies any plan. ' +
+      'With --json, CI, an agent variable or no terminal, a non-destructive write stops with exit 3, its plan in `error.details.plan` and its id in `error.details.planId`: ' +
+      '`--approve <id>` applies that plan only, and `--yes` applies a non-destructive write without a prompt. ' +
+      'A destructive change (or a plan with a high-severity finding) stops with exit 4 (`person-required`) and requires a person at an interactive terminal. ' +
       `Short forms: ${orList(shortForms(), 'and')}.`,
     '',
     '## Commands',

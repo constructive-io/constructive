@@ -2402,9 +2402,107 @@ describe('the root help', () => {
   it('says what a write does on the terminal of the person: it applies at once, and a destructive change asks', async () => {
     for (const page of [(await exec(cli, ['--help'])).stdout, (await exec(cli, ['table', '--help'])).stdout]) {
       expect(page).not.toContain('"write" and "destructive" commands show a plan and ask first');
+      expect(page).not.toContain('every change stops with exit 3');
+      expect(page).not.toContain('--yes applies any plan');
       expect(page).toContain('a "write" applies at once');
-      expect(page).toContain('every change stops with exit 3');
+      expect(page).toContain('a non-destructive "write" stops with exit 3');
+      expect(page).toContain('exit 4 (person-required)');
     }
+    const llms = (await exec(cli, ['--llms'], { raw: true })).stdout;
+    expect(llms).not.toContain('--yes` applies any plan');
+    expect(llms).toContain('a non-destructive write stops with exit 3');
+    expect(llms).toContain('exit 4 (`person-required`)');
+    const reference = renderReference(cli.manifest());
+    expect(reference).toContain('a non-destructive write stops with exit 3');
+    expect(reference).toContain('exit 4 (person-required)');
+  });
+
+  it('shows a bare command alongside its subcommands instead of hiding the bare command', async () => {
+    const dual = createCli({
+      name: 'demo',
+      version: '1.0.0',
+      commands: [
+        { name: 'env', summary: 'Show the active environment', effect: 'read', run: () => ({ data: {} }) },
+        { name: 'env set', summary: 'Set the active environment', effect: 'write', immediate: true, run: () => ({ data: {} }) },
+        {
+          name: 'release',
+          summary: 'Publish a release',
+          effect: 'write',
+          plan: () => ({ plan: planOf('release') }),
+          apply: () => ({ data: {} })
+        },
+        { name: 'release status', summary: 'Show release status', effect: 'read', run: () => ({ data: {} }) },
+        { name: 'release rollback', summary: 'Roll back a release', effect: 'destructive', plan: () => ({ plan: planOf('rollback') }), apply: () => ({ data: {} }) }
+      ]
+    });
+    const root = (await exec(dual, ['--help'])).stdout;
+    expect(root).toMatch(/\n {2}env +Show the active environment \(subcommands: set\)\n/);
+    expect(root).toMatch(/\n {2}release +Publish a release \(subcommands: status, rollback\) +write\n/);
+  });
+
+  it('routes extra words after a 0-positional command that is also a group prefix to unknown-command so subcommand synonyms work', async () => {
+    const envCli = createCli({
+      name: 'demo',
+      version: '1.0.0',
+      commands: [
+        {
+          name: 'env',
+          summary: 'Show the active environment',
+          effect: 'read',
+          suggestFor: ['env list', 'env show', 'env status'],
+          run: () => ({ data: { active: 'local' } })
+        },
+        {
+          name: 'env set',
+          summary: 'Set the active environment',
+          effect: 'write',
+          immediate: true,
+          positionals: ['target'],
+          input: z.object({ target: z.string() }),
+          suggestFor: ['env use', 'env switch'],
+          run: ({ target }) => ({ data: { target } })
+        },
+        {
+          name: 'cfg',
+          summary: 'Show config',
+          effect: 'read',
+          input: z.object({ mode: z.string().optional() }),
+          run: (input) => ({ data: input })
+        },
+        {
+          name: 'cfg set',
+          summary: 'Set config',
+          effect: 'write',
+          immediate: true,
+          run: () => ({ data: {} })
+        }
+      ]
+    });
+
+    // Bare command still runs normally.
+    expect((await exec(envCli, ['env'])).json()).toMatchObject({ ok: true, data: { active: 'local' }, meta: { command: 'env' } });
+    // Real subcommand still runs normally.
+    expect((await exec(envCli, ['env', 'set', 'localnet'])).json()).toMatchObject({ ok: true, data: { target: 'localnet' }, meta: { command: 'env set' } });
+    // Unknown subcommand synonyms fall through to unknown-command instead of unexpected-argument on `env`.
+    const useRes = await exec(envCli, ['env', 'use', 'localnet']);
+    expect(useRes.code).toBe(ExitCode.usage);
+    expect(useRes.json().error).toMatchObject({ code: 'unknown-command', details: { suggestions: ['env set', 'env'] } });
+    expect(useRes.json().error.hint).toContain('"env set"');
+
+    const listRes = await exec(envCli, ['env', 'list']);
+    expect(listRes.code).toBe(ExitCode.usage);
+    expect(listRes.json().error).toMatchObject({ code: 'unknown-command', details: { suggestions: ['env'] } });
+
+    // A 0-positional group-prefix command with its own input flags still accepts its flags and values.
+    const cfgRes = await exec(envCli, ['cfg', '--mode', 'fast']);
+    expect(cfgRes.code).toBe(0);
+    expect(cfgRes.json().data).toEqual({ mode: 'fast' });
+
+    // A bare boolean switch followed by an inline-only value still resolves to the command for its hint.
+    const switchRes = await exec(envCli, ['env', '--yes', 'false']);
+    expect(switchRes.code).toBe(ExitCode.usage);
+    expect(switchRes.json().error.code).toBe('unexpected-argument');
+    expect(switchRes.json().error.hint).toContain('--yes takes a value only inline');
   });
 });
 

@@ -14,6 +14,7 @@ export {
   type DeployStaticAppOptions,
   type DeployStaticAppResult,
   type LiveCheckResult,
+  probeLiveSite,
   supportsCasSiteReleases
 } from './deploy-app';
 export {

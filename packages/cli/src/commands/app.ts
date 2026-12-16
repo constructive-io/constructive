@@ -1,10 +1,10 @@
-import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type NextStep } from '@agentic-kit/command';
+import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type NextStep, visibleText } from '@agentic-kit/command';
 import { appTokenExpiry, projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
-import { appAuthEndpoint, type AppSession, appSignIn, appSignOut, loadAppSession, SignInError } from '@agentic-kit/session';
+import { appAuthEndpoint, appBrowserSignIn, type AppSession, appSignIn, appSignOut, EndpointError, loadAppSession, OperationStoppedError, SignInError } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { activeAccount, type ActiveBackend, activeBackend, AFTER_APP_SIGN_IN, appSignInStep, AS_PERSON, CLI_NAME, CODE_STDIN, openPersonSession, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
+import { activeAccount, type ActiveBackend, activeBackend, AFTER_APP_SIGN_IN, appSignInSteps, AS_PERSON, CLI_NAME, CODE_STDIN, NO_PROMPT_CAUSE, openPersonSession, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
 import { readBoundDatabase } from './bound-database';
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
@@ -21,7 +21,7 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
     throw new CliError<CliCode>({
       code: 'invalid-input',
       message: 'The backend of this run comes from the environment, and an app sign-in is kept under a stored context, so there is none to use.',
-      hint: `Unset the CONSTRUCTIVE_* endpoint variables and run "${CLI_NAME} context use <name>", or add the backend with "${CLI_NAME} context add".`,
+      hint: `Unset the CONSTRUCTIVE_* endpoint variables and run "${CLI_NAME} env set <target>" (or "${CLI_NAME} context use <name>").`,
       exitCode: ExitCode.usage
     });
   }
@@ -64,7 +64,12 @@ export async function afterAppSignIn(ctx: CommandContext, steps: NextStep[]): Pr
   const app = await appUserOf(session, ctx.cwd);
   if (!app || (app.user && appTokenExpiry(app.user.expiresAt).usable)) return steps;
   return [
-    appSignInStep(ctx, activeAccount(session)?.email, `Sign in to the app ${app.database.name} as its owner first, with the person's own email and password: the steps after this act as that sign-in`),
+    ...appSignInSteps(
+      ctx,
+      activeAccount(session)?.email,
+      `Sign in to the app ${app.database.name} as its owner first, with the person's own email and password: the steps after this act as that sign-in`,
+      `Or sign in to the app ${app.database.name} as its database owner through your browser (for Google/SSO accounts)`
+    ),
     ...steps.map((step) => ({ ...step, when: AFTER_APP_SIGN_IN }))
   ];
 }
@@ -80,54 +85,177 @@ const forgottenAppPassword = (ctx: CommandContext) => ({
   ]
 });
 
-const AppLoginInput = z.object({
-  email: z.string().describe('Email of an account of the app. For a database you created, your own Constructive email is one, with the same password'),
-  ...PASSWORD_STDIN,
-  ...CODE_STDIN
-});
+const AppLoginInput = z
+  .object({
+    email: z.string().optional().describe('Email of an account of the app (required unless --browser is given). For a database you created with password login, your Constructive email is its first owner account'),
+    browser: z.boolean().optional().describe('Sign in to the app as its database owner through your browser (for Google/SSO accounts without a password)'),
+    provider: z.string().optional().describe('Identity provider slug for --browser (for example google). Default: the provider enabled by the backend'),
+    ...PASSWORD_STDIN,
+    ...CODE_STDIN
+  })
+  .meta({ anyOf: [{ required: ['email'] }, { properties: { browser: { const: true } }, required: ['browser'] }] });
 
-type AppLoginData = { database: { id: string; name: string }; account: { userId: string; email: string }; expiresAt?: string };
+type AppLoginData = { database: { id: string; name: string }; account: { userId: string; email?: string }; expiresAt?: string };
 
 const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
   name: 'app login',
   summary: 'Sign in to the app of this directory',
   description:
     "Signs in to the app of the database bound to this directory, as one of the app's own users, and keeps the sign-in in your store for that database. " +
-    "The records commands, the record tools of mcp and api with --plane app act as that user, under the app's own row rules. " +
-    `The app keeps its own accounts: when you created the database, your Constructive email and password are its first one, as its owner. "${CLI_NAME} app members add" makes a test user that signs in at once, to test what a second user sees; "${CLI_NAME} app signup" signs one up as the sign-up page of the app does. ` +
-    'The password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag; a second factor, as login takes it.',
+    "The records commands, the record tools of mcp, app deploy, app members, and api with --plane app act as that user, under the app's own row rules. " +
+    `Use --browser to sign in as the database owner through your system browser (for Google/SSO accounts without a password), or pass --email for email and password sign-in. ` +
+    `The app keeps its own accounts: when you created the database with email and password, your Constructive email and password are its first one, as its owner. "${CLI_NAME} app members add" makes a test user that signs in at once, to test what a second user sees; "${CLI_NAME} app signup" signs one up as the sign-up page of the app does. ` +
+    'For password sign-in, the password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag; a second factor, as login takes it.',
   effect: 'write',
   immediate: true,
   input: AppLoginInput,
-  examples: [{ command: `printf %s "$APP_PASSWORD" | ${CLI_NAME} app login --email buyer@example.com --password-stdin`, description: 'From a script or an agent' }],
+  examples: [
+    { command: `${CLI_NAME} app login --browser`, description: 'Sign in as the database owner through your browser (for Google/SSO accounts)' },
+    { command: `printf %s "$APP_PASSWORD" | ${CLI_NAME} app login --email buyer@example.com --password-stdin`, description: 'From a script or an agent' }
+  ],
   async run(input, ctx) {
-    personOnly(ctx, 'app login', "signs in one of the app's own users with that user's password, and an agent has no part in it");
+    personOnly(ctx, 'app login', "signs in one of the app's own users, and an agent has no part in it");
+    if (input.provider !== undefined) {
+      if (!input.browser) {
+        throw new CliError<CliCode>({
+          code: 'invalid-input',
+          message: '--provider is used only with --browser.',
+          hint: input.provider.trim()
+            ? `Run \`${CLI_NAME} app login --browser --provider ${input.provider.trim()}\`.`
+            : `Run \`${CLI_NAME} app login --browser\`.`,
+          exitCode: ExitCode.usage,
+          details: { flag: '--provider' }
+        });
+      }
+      if (!input.provider.trim()) {
+        throw new CliError<CliCode>({
+          code: 'invalid-input',
+          message: '--provider cannot be empty.',
+          hint: 'Pass a provider slug such as --provider google, or omit --provider to use the default browser provider.',
+          exitCode: ExitCode.usage,
+          details: { flag: '--provider' }
+        });
+      }
+    }
+    if (input.browser && input.email !== undefined) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: '--browser cannot be combined with --email.',
+        hint: 'Use --browser on its own in a terminal, or use --email with password sign-in.',
+        exitCode: ExitCode.usage,
+        details: { flag: '--browser' }
+      });
+    }
+    if (input.browser && (input.password_stdin || input.code_stdin)) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: '--browser cannot be combined with --password-stdin or --code-stdin.',
+        hint: 'Use --browser on its own in a terminal, or use --email with --password-stdin.',
+        exitCode: ExitCode.usage,
+        details: { flag: '--browser' }
+      });
+    }
+    if (!input.browser && !input.email) {
+      throw new CliError<CliCode>({
+        code: 'missing-input',
+        message: `"${CLI_NAME} app login" needs --email, or pass --browser to sign in as the database owner through your browser.`,
+        hint: `Pass --email <email>, or run \`${CLI_NAME} app login --browser\`.`,
+        exitCode: ExitCode.usage,
+        details: { flag: '--email' }
+      });
+    }
     const session = await openSession(ctx);
     const app = await boundApp(session, ctx);
-    const step = {
-      store: session.store,
-      context: app.context,
-      authEndpoint: appAuthEndpoint(app.backend, app.database.name),
-      email: input.email,
-      command: 'app login',
-      prompt: 'App password',
-      cause: `the app ${app.database.name}`
-    };
     let signedIn: AppSession;
-    try {
-      signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email: input.email, ...proof }));
-    } catch (error) {
-      if (error instanceof SignInError) throw signInFailed(error, undefined, { command: 'app signup', resend: resendStep(ctx.next, 'app signup', input.email), forgotten: forgottenAppPassword(ctx) });
-      throw error;
+    if (input.browser) {
+      if (!ctx.interactive) {
+        throw new CliError<CliCode>({
+          code: 'person-required',
+          message: `"${CLI_NAME} app login --browser" opens a browser and must be run by the person in their own terminal.`,
+          cause: NO_PROMPT_CAUSE,
+          hint: 'Hand the command in meta.next to the person to run in their terminal.',
+          exitCode: ExitCode.signInRequired,
+          userActionRequired: true,
+          next: [
+            ctx.followUp([], {
+              why: `Sign in to the app ${app.database.name} through your browser in your own terminal`,
+              drop: ['json', 'format', 'no-input', 'tty']
+            })
+          ]
+        });
+      }
+      ctx.stderr.write(`Signing in to the app ${app.database.name} as its database owner via browser SSO.\n`);
+      try {
+        signedIn = await appBrowserSignIn({
+          store: session.store,
+          context: app.context,
+          backend: app.backend,
+          database: app.database,
+          ...(input.provider ? { provider: input.provider.trim() } : {}),
+          signal: ctx.signal,
+          onUrl: ({ url, displayName, opened }) => {
+            const safeName = visibleText(displayName);
+            ctx.stderr.write(
+              opened
+                ? `Opened ${safeName} sign-in in your browser.\n`
+                : `Open this URL in your browser to sign in with ${safeName}:\n`
+            );
+            ctx.stderr.write(`  ${url}\n`);
+            ctx.stderr.write('Finish signing in in the browser, then click the return button on the confirmation page to complete app owner login.\n');
+          }
+        });
+      } catch (error) {
+        if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
+        if (error instanceof SignInError) throw signInFailed(error, undefined, undefined, { browser: true });
+        throw error;
+      }
+    } else {
+      const email = input.email as string;
+      let authEndpoint: string;
+      try {
+        authEndpoint = appAuthEndpoint(app.backend, app.database.name);
+      } catch (error) {
+        if (error instanceof EndpointError) {
+          throw new CliError<CliCode>({
+            code: 'invalid-input',
+            message: error.message,
+            hint: 'App sign-in requires a standard Constructive backend (api.<domain>) so the app auth endpoint can be derived.',
+            exitCode: ExitCode.usage
+          });
+        }
+        throw error;
+      }
+      const step = {
+        store: session.store,
+        context: app.context,
+        authEndpoint,
+        email,
+        command: 'app login',
+        prompt: 'App password',
+        cause: `the app ${app.database.name}`
+      };
+      try {
+        signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email, ...proof }));
+      } catch (error) {
+        if (error instanceof SignInError) {
+          throw signInFailed(error, undefined, {
+            command: 'app signup',
+            resend: resendStep(ctx.next, 'app signup', email),
+            browser: ctx.next(['app', 'login', '--browser'], `Sign in to the app ${app.database.name} as its database owner through your browser (for Google/SSO accounts)`, AS_PERSON),
+            forgotten: forgottenAppPassword(ctx)
+          });
+        }
+        throw error;
+      }
     }
     const data: AppLoginData = {
       database: app.database,
-      account: { userId: signedIn.userId, email: signedIn.email },
+      account: { userId: signedIn.userId, ...(signedIn.email ? { email: signedIn.email } : {}) },
       ...(signedIn.accessTokenExpiresAt ? { expiresAt: signedIn.accessTokenExpiresAt } : {})
     };
     return {
       data,
-      text: `Signed in to the app ${app.database.name} as ${signedIn.email}.${data.expiresAt ? ` The sign-in ends ${data.expiresAt}.` : ''}`,
+      text: `Signed in to the app ${app.database.name} as ${signedIn.email || signedIn.userId}.${data.expiresAt ? ` The sign-in ends ${data.expiresAt}.` : ''}`,
       next: [
         ctx.next(['records', 'add', { placeholder: 'table' }, '--records', { placeholder: 'json' }], 'Add rows as this user', AS_PERSON),
         ctx.next(['records', 'list', { placeholder: 'table' }], 'Read rows as this user', AS_PERSON)

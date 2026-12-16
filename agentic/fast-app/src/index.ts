@@ -123,6 +123,7 @@ export {
   fetchSiteWithConfig,
   isPlaceholderSite,
   makeSiteName,
+  probeLiveSite,
   provisionStaticSite,
   requestRouteUploadTickets,
   siteUrlFor,
