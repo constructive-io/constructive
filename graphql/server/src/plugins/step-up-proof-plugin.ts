@@ -12,7 +12,7 @@ import { context as grafastContext, lambda, object, type Step } from 'grafast';
 import type { GraphileConfig } from 'graphile-config';
 import { extendSchema, gql } from 'graphile-utils';
 
-import { verifyRequestCaptcha } from '../captcha/providers';
+import { verifyRequestCaptcha, widgetOf } from '../captcha/providers';
 
 /**
  * Server-verified step-up proofs (constructive-planning#2657).
@@ -220,10 +220,32 @@ export const verifyStepUpProof = async ({
   return { verified: true };
 };
 
+/**
+ * The realm's public Turnstile site key for the step-up modal, or null when
+ * this server cannot verify that realm's widget (captcha off, missing or
+ * foreign site key, or no secret). The key is public; the secret never leaves
+ * the server.
+ */
+export const stepUpCaptchaSiteKeyFor = (
+  req: Request | undefined,
+  settings?: CaptchaOptions
+): string | null => {
+  const authSettings = req?.api?.authSettings;
+  if (!authSettings?.enableCaptcha) return null;
+  const widget = widgetOf(authSettings, settings);
+  if (widget.outcome !== 'accepted') return null;
+  if (!settings?.secretKey?.trim()) return null;
+  return widget.siteKey;
+};
+
 interface ResolvedArgs {
   input: VerifyStepUpProofInput | null;
   withPgClient: WithPgClient;
   pgSettings: Record<string, string> | null;
+  stepUp?: StepUpRequestContext;
+}
+
+interface ResolvedSiteKeyArgs {
   stepUp?: StepUpRequestContext;
 }
 
@@ -234,6 +256,11 @@ const resolveArgs = (fieldArgs: any): Step<ResolvedArgs> =>
     pgSettings: (grafastContext() as any).get('pgSettings'),
     stepUp: (grafastContext() as any).get(CONTEXT_KEY)
   }) as unknown as Step<ResolvedArgs>;
+
+const resolveSiteKeyArgs = (): Step<ResolvedSiteKeyArgs> =>
+  object({
+    stepUp: (grafastContext() as any).get(CONTEXT_KEY)
+  }) as unknown as Step<ResolvedSiteKeyArgs>;
 
 const STEP_UP_PROOF_GQL = gql`
   input VerifyStepUpProofInput {
@@ -249,6 +276,11 @@ const STEP_UP_PROOF_GQL = gql`
     verified: Boolean!
   }
 
+  extend type Query {
+    """The realm's public Turnstile site key when this server can verify its step-up widget."""
+    stepUpCaptchaSiteKey: String
+  }
+
   extend type Mutation {
     """Verify a step-up proof and stamp it on the signed-in caller's session."""
     verifyStepUpProof(input: VerifyStepUpProofInput!): VerifyStepUpProofPayload
@@ -259,6 +291,13 @@ export const createStepUpProofPlugin = (settings?: CaptchaOptions): GraphileConf
   ...extendSchema(() => ({
     typeDefs: STEP_UP_PROOF_GQL,
     plans: {
+      Query: {
+        stepUpCaptchaSiteKey() {
+          return lambda(resolveSiteKeyArgs(), async ({ stepUp }: ResolvedSiteKeyArgs) =>
+            stepUpCaptchaSiteKeyFor(stepUp?.req, settings)
+          );
+        }
+      },
       Mutation: {
         verifyStepUpProof(_$mutation: any, fieldArgs: any) {
           return lambda(resolveArgs(fieldArgs), async ({ input, withPgClient, pgSettings, stepUp }: ResolvedArgs) =>

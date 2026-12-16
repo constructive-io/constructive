@@ -2,7 +2,7 @@
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query mutation hook for verifyStepUpProof
+Verify a step-up proof and stamp it on the signed-in caller's session.
 
 ## Usage
 

@@ -4260,12 +4260,10 @@ export type VerifyStepUpCodePayloadSelect = {
   result?: boolean;
 };
 export interface VerifyStepUpProofPayload {
-  clientMutationId?: string | null;
   /** True once the proof is stamped on the caller's session. */
   verified: boolean;
 }
 export type VerifyStepUpProofPayloadSelect = {
-  clientMutationId?: boolean;
   verified?: boolean;
 };
 export interface VerifyTotpPayload {

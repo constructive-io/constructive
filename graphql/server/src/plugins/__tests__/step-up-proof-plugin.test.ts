@@ -2,6 +2,7 @@ import { Logger } from '@pgpmjs/logger';
 import type { Request } from 'express';
 
 import {
+  stepUpCaptchaSiteKeyFor,
   verifyStepUpProof,
   type VerifyStepUpProofArgs} from '../step-up-proof-plugin';
 
@@ -179,16 +180,16 @@ describe('verifyStepUpProof', () => {
       return { success: false, 'error-codes': ['timeout-or-duplicate'] };
     });
     const db = fakeDb();
-    const args: VerifyStepUpProofArgs = {
+    const args = (): VerifyStepUpProofArgs => ({
       req: request(),
       settings: settings(),
       input: { method: 'turnstile', token: 'once-token' },
       pgSettings: pgSettings(),
       withPgClient: db.withPgClient
-    };
+    });
 
-    await expect(verifyStepUpProof(args)).resolves.toEqual({ verified: true });
-    await expect(codeOf(verifyStepUpProof(args))).resolves.toBe('CAPTCHA_FAILED');
+    await expect(verifyStepUpProof(args())).resolves.toEqual({ verified: true });
+    await expect(codeOf(verifyStepUpProof(args()))).resolves.toBe('CAPTCHA_FAILED');
     expect(fetch.calls).toHaveLength(2);
     expect(db.statements.filter((statement) => statement.text.includes('stamp_session_proof'))).toHaveLength(1);
   });
@@ -238,19 +239,19 @@ describe('verifyStepUpProof', () => {
     const fetch = stubFetch(testingAnswer);
     const db = fakeDb();
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const base: Omit<VerifyStepUpProofArgs, 'settings'> = {
+    const base = (): Omit<VerifyStepUpProofArgs, 'settings'> => ({
       req: request(),
       input: { method: 'turnstile', token: 'good-token' },
       pgSettings: pgSettings(),
       withPgClient: db.withPgClient
-    };
+    });
 
-    await expect(codeOf(verifyStepUpProof({ ...base, settings: settings() }))).resolves.toBe('CAPTCHA_FAILED');
+    await expect(codeOf(verifyStepUpProof({ ...base(), settings: settings() }))).resolves.toBe('CAPTCHA_FAILED');
     expect(fetch.calls).toHaveLength(1);
     expect(db.statements.some((statement) => statement.text.includes('stamp_session_proof'))).toBe(false);
 
     await expect(
-      verifyStepUpProof({ ...base, settings: settings({ allowTestingKey: true }) })
+      verifyStepUpProof({ ...base(), settings: settings({ allowTestingKey: true }) })
     ).resolves.toEqual({ verified: true });
     expect(fetch.calls).toHaveLength(2);
     expect(db.statements.filter((statement) => statement.text.includes('stamp_session_proof'))).toHaveLength(1);
@@ -318,6 +319,21 @@ describe('verifyStepUpProof', () => {
     ).resolves.toBe('UNAUTHENTICATED');
     expect(fetch.calls).toEqual([]);
     expect(db.statements).toEqual([]);
+  });
+
+  it('exposes the realm site key only when this server can verify the widget', () => {
+    expect(stepUpCaptchaSiteKeyFor(request(), settings())).toBe(SITE_KEY);
+    expect(stepUpCaptchaSiteKeyFor(request(), settings({ allowTestingKey: true }))).toBe(SITE_KEY);
+    expect(stepUpCaptchaSiteKeyFor(request(), { siteKey: SITE_KEY })).toBeNull();
+    expect(stepUpCaptchaSiteKeyFor(request({ captchaSiteKey: 'foreign-key' }), settings())).toBeNull();
+    expect(stepUpCaptchaSiteKeyFor(request({ captchaSiteKey: null }), settings())).toBeNull();
+    expect(
+      stepUpCaptchaSiteKeyFor(
+        { ...request(), api: { authSettings: { enableCaptcha: false, captchaSiteKey: SITE_KEY } } } as Request,
+        settings()
+      )
+    ).toBeNull();
+    expect(stepUpCaptchaSiteKeyFor(undefined, settings())).toBeNull();
   });
 
   it('refuses and logs when the server has no captcha secret', async () => {

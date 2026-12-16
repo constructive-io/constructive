@@ -9,7 +9,7 @@
 ## Overview
 
 - **Tables:** 15
-- **Custom queries:** 7
+- **Custom queries:** 8
 - **Custom mutations:** 62
 
 **Generators:** ORM, React Query

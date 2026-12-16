@@ -2566,7 +2566,6 @@ export interface VerifyStepUpCodePayload {
   result?: boolean | null;
 }
 export interface VerifyStepUpProofPayload {
-  clientMutationId?: string | null;
   /** True once the proof is stamped on the caller's session. */
   verified: boolean;
 }

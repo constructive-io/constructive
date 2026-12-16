@@ -657,6 +657,17 @@ signInOptions
 const result = await db.query.signInOptions().execute();
 ```
 
+### `db.query.stepUpCaptchaSiteKey`
+
+The realm's public Turnstile site key when this server can verify its step-up widget.
+
+- **Type:** query
+- **Arguments:** none
+
+```typescript
+const result = await db.query.stepUpCaptchaSiteKey().execute();
+```
+
 ### `db.mutation.approveDevice`
 
 approveDevice
@@ -1564,7 +1575,7 @@ const result = await db.mutation.verifyStepUpCode({ input: { code: '<String>' } 
 
 ### `db.mutation.verifyStepUpProof`
 
-verifyStepUpProof
+Verify a step-up proof and stamp it on the signed-in caller's session.
 
 - **Type:** mutation
 - **Arguments:**

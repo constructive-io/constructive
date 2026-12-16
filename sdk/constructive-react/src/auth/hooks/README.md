@@ -105,6 +105,7 @@ function App() {
 | `useGetMfaStatusQuery` | Query | getMfaStatus |
 | `useRequireStepUpQuery` | Query | requireStepUp |
 | `useSignInOptionsQuery` | Query | signInOptions |
+| `useStepUpCaptchaSiteKeyQuery` | Query | The realm's public Turnstile site key when this server can verify its step-up widget. |
 | `useApproveDeviceMutation` | Mutation | approveDevice |
 | `useCancelSignUpHandoffMutation` | Mutation | cancelSignUpHandoff |
 | `useCheckPasswordMutation` | Mutation | checkPassword |
@@ -170,7 +171,7 @@ errors. |
 | `useVerifyPasswordMutation` | Mutation | verifyPassword |
 | `useVerifyPhoneMutation` | Mutation | verifyPhone |
 | `useVerifyStepUpCodeMutation` | Mutation | verifyStepUpCode |
-| `useVerifyStepUpProofMutation` | Mutation | verifyStepUpProof |
+| `useVerifyStepUpProofMutation` | Mutation | Verify a step-up proof and stamp it on the signed-in caller's session. |
 | `useVerifyTotpMutation` | Mutation | verifyTotp |
 
 ## Table Hooks
@@ -505,6 +506,13 @@ requireStepUp
 ### `useSignInOptionsQuery`
 
 signInOptions
+
+- **Type:** query
+- **Arguments:** none
+
+### `useStepUpCaptchaSiteKeyQuery`
+
+The realm's public Turnstile site key when this server can verify its step-up widget.
 
 - **Type:** query
 - **Arguments:** none
@@ -1176,7 +1184,7 @@ verifyStepUpCode
 
 ### `useVerifyStepUpProofMutation`
 
-verifyStepUpProof
+Verify a step-up proof and stamp it on the signed-in caller's session.
 
 - **Type:** mutation
 - **Arguments:**

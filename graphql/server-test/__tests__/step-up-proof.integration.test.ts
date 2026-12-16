@@ -298,6 +298,13 @@ describe('the step-up proof mutation with a verification secret', () => {
     expect(direct.body.data ?? null).toBeNull();
   });
 
+  it('exposes the realm Turnstile site key for the step-up widget', async () => {
+    const res = await post('{ stepUpCaptchaSiteKey }', {}, {});
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data).toEqual({ stepUpCaptchaSiteKey: SITE_KEY });
+  });
+
   it('stamps turnstile on the signed-in caller session as platform_service without touching another session or expiry', async () => {
     const sessionId = await proofSessionId('session-token');
     const before = await sessionRow(sessionId);
@@ -458,6 +465,13 @@ describe('the step-up proof mutation with a verification secret', () => {
 
 describe('the step-up proof mutation without a captcha secret', () => {
   beforeAll(() => startServer({ CAPTCHA_SITE_KEY: SITE_KEY }));
+
+  it('withholds the site key when the server cannot verify it', async () => {
+    const res = await post('{ stepUpCaptchaSiteKey }', {}, {});
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data).toEqual({ stepUpCaptchaSiteKey: null });
+  });
 
   it('refuses before calling the verifier and stamps nothing', async () => {
     const sessionId = await proofSessionId('session-token');
