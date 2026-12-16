@@ -40,14 +40,14 @@ throw errors.ACCOUNT_EXISTS();
 - `parse()` recovers structure from the code's precedence: structured `DETAIL`
   JSON → GraphQL `extensions.code` → a leading ALL_CAPS token in the message
   (legacy DB `RAISE`, incl. `CODE (arg, arg)` positional args) → native
-  SQLSTATE constraint mapping.
+  SQLSTATE constraint and data error mapping.
 - The registry has two layers, merged at lookup time (curated wins):
   - **Generated** (`src/generated/registry.generated.ts`) — every code raised via
     `EXCEPTION`/`THROW` across constructive-db (deploy sources + generated output),
     each with a `public`/`internal` class, HTTP hint, and default message.
   - **Curated** (`src/registry.ts`) — refined, typed-context entries for the codes
-    that matter most (public auth/limit copy, native PostgreSQL constraint codes,
-    pgpm CLI codes). These override the generated entries.
+    that matter most (public auth/limit copy, native PostgreSQL constraint and
+    data error codes, pgpm CLI codes). These override the generated entries.
 - Unregistered codes still `parse()`. One the database raised with an explicit
   class keeps that class, so the GraphQL server passes it through with its
   code, class and context; without a class it is `internal`. Either way it has
