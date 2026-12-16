@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { PlatformInfraSetDataAtPathVariables } from '../../orm/mutation';
 import type { PlatformInfraSetDataAtPathPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.data': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .platformInfraSetDataAtPath(
-        parsedAnswers as unknown as PlatformInfraSetDataAtPathVariables,
+        coercedAnswers as unknown as PlatformInfraSetDataAtPathVariables,
         {
           select: selectFields,
         } as unknown as {
           select: PlatformInfraSetDataAtPathPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: platformInfraSetDataAtPath');

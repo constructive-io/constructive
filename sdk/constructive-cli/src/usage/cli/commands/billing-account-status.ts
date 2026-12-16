@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { buildSelectFromPaths } from '../utils';
+import { ensureOk, buildSelectFromPaths } from '../utils';
 import type { BillingAccountStatusVariables } from '../../orm/query';
 import type { BillingAccountStatusRecordSelect } from '../../orm/input-types';
 export default async (
@@ -38,7 +38,8 @@ export default async (
           select: BillingAccountStatusRecordSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: billingAccountStatus');

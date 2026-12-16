@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type { FilePatch, FileSelect, FileFilter, FileOrderBy } from '../../orm/input-types';
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
@@ -23,10 +29,12 @@ const fieldSchema: FieldSchema = {
   id: 'uuid',
   isPublic: 'boolean',
   key: 'string',
+  logicalKey: 'string',
   mimeType: 'string',
+  previousVersionId: 'uuid',
   promotedAt: 'string',
   rejectionReason: 'string',
-  size: 'int',
+  size: 'bigint',
   status: 'string',
   tags: 'string',
   updatedAt: 'string',
@@ -94,7 +102,9 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       id: true,
       isPublic: true,
       key: true,
+      logicalKey: true,
       mimeType: true,
+      previousVersionId: true,
       promotedAt: true,
       rejectionReason: true,
       size: true,
@@ -109,7 +119,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.file.findMany(findManyArgs).execute();
+    const result = await client.file.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -133,7 +143,9 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       id: true,
       isPublic: true,
       key: true,
+      logicalKey: true,
       mimeType: true,
+      previousVersionId: true,
       promotedAt: true,
       rejectionReason: true,
       size: true,
@@ -148,7 +160,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.file.findFirst(findFirstArgs).execute();
+    const result = await client.file.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -184,7 +196,9 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           id: true,
           isPublic: true,
           key: true,
+          logicalKey: true,
           mimeType: true,
+          previousVersionId: true,
           promotedAt: true,
           rejectionReason: true,
           size: true,
@@ -194,7 +208,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           upload: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -269,8 +284,20 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
+        name: 'logicalKey',
+        message: 'logicalKey',
+        required: false,
+      },
+      {
+        type: 'text',
         name: 'mimeType',
         message: 'mimeType',
+        required: false,
+      },
+      {
+        type: 'text',
+        name: 'previousVersionId',
+        message: 'previousVersionId',
         required: false,
       },
       {
@@ -328,7 +355,9 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           filename: cleanedData.filename,
           isPublic: cleanedData.isPublic,
           key: cleanedData.key,
+          logicalKey: cleanedData.logicalKey,
           mimeType: cleanedData.mimeType,
+          previousVersionId: cleanedData.previousVersionId,
           promotedAt: cleanedData.promotedAt,
           rejectionReason: cleanedData.rejectionReason,
           size: cleanedData.size,
@@ -348,7 +377,9 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
           isPublic: true,
           key: true,
+          logicalKey: true,
           mimeType: true,
+          previousVersionId: true,
           promotedAt: true,
           rejectionReason: true,
           size: true,
@@ -358,7 +389,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           upload: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -389,7 +421,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

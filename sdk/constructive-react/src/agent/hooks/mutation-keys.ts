@@ -60,6 +60,15 @@ export const agentPlanMutationKeys = {
   /** Delete agentPlan mutation key */ delete: (id: string | number) =>
     ['mutation', 'agentplan', 'delete', id] as const,
 } as const;
+export const agentProjectMutationKeys = {
+  /** All agentProject mutation keys */ all: ['mutation', 'agentproject'] as const,
+  /** Create agentProject mutation key */ create: () =>
+    ['mutation', 'agentproject', 'create'] as const,
+  /** Update agentProject mutation key */ update: (id: string | number) =>
+    ['mutation', 'agentproject', 'update', id] as const,
+  /** Delete agentProject mutation key */ delete: (id: string | number) =>
+    ['mutation', 'agentproject', 'delete', id] as const,
+} as const;
 export const agentPromptMutationKeys = {
   /** All agentPrompt mutation keys */ all: ['mutation', 'agentprompt'] as const,
   /** Create agentPrompt mutation key */ create: () =>
@@ -165,6 +174,15 @@ export const platformAgentPlanMutationKeys = {
     ['mutation', 'platformagentplan', 'update', id] as const,
   /** Delete platformAgentPlan mutation key */ delete: (id: string | number) =>
     ['mutation', 'platformagentplan', 'delete', id] as const,
+} as const;
+export const platformAgentProjectMutationKeys = {
+  /** All platformAgentProject mutation keys */ all: ['mutation', 'platformagentproject'] as const,
+  /** Create platformAgentProject mutation key */ create: () =>
+    ['mutation', 'platformagentproject', 'create'] as const,
+  /** Update platformAgentProject mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformagentproject', 'update', id] as const,
+  /** Delete platformAgentProject mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformagentproject', 'delete', id] as const,
 } as const;
 export const platformAgentPromptMutationKeys = {
   /** All platformAgentPrompt mutation keys */ all: ['mutation', 'platformagentprompt'] as const,
@@ -277,6 +295,7 @@ export const mutationKeys = {
   agentMessage: agentMessageMutationKeys,
   agentPersona: agentPersonaMutationKeys,
   agentPlan: agentPlanMutationKeys,
+  agentProject: agentProjectMutationKeys,
   agentPrompt: agentPromptMutationKeys,
   agentResourceChunk: agentResourceChunkMutationKeys,
   agentResource: agentResourceMutationKeys,
@@ -289,6 +308,7 @@ export const mutationKeys = {
   platformAgentMessage: platformAgentMessageMutationKeys,
   platformAgentPersona: platformAgentPersonaMutationKeys,
   platformAgentPlan: platformAgentPlanMutationKeys,
+  platformAgentProject: platformAgentProjectMutationKeys,
   platformAgentPrompt: platformAgentPromptMutationKeys,
   platformAgentResourceChunk: platformAgentResourceChunkMutationKeys,
   platformAgentResource: platformAgentResourceMutationKeys,

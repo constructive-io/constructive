@@ -231,7 +231,6 @@ export interface UUIDListFilter {
   anyGreaterThanOrEqualTo?: string;
 }
 // ============ Custom Scalar Types ============
-export type ConstructiveInternalTypeEmail = unknown;
 export type ConstructiveInternalTypeImage = unknown;
 /** Records of admin role grants and revocations between members */
 // ============ Entity Types ============
@@ -297,7 +296,7 @@ export interface AppInvite {
   /** Optional JSON payload of additional invite metadata */
   data?: Record<string, unknown> | null;
   /** Email address of the invited recipient (required when channel=email) */
-  email?: ConstructiveInternalTypeEmail | null;
+  email?: string | null;
   /** Timestamp after which this invitation can no longer be redeemed */
   expiresAt?: string | null;
   id: string;
@@ -385,7 +384,7 @@ export interface MembershipType {
   id: number;
   /** Human-readable name of the membership type */
   name?: string | null;
-  /** Parent membership type ID for SPRT cascade chain (e.g. type 2 parent=1, type 3 parent=2) */
+  /** Parent membership type ID used to keep permission lookup tables in sync (e.g. type 2 parent=1, type 3 parent=2) */
   parentMembershipType?: number | null;
   /** Scope identifier for this membership type, used to resolve scope on module config tables */
   scope?: string | null;
@@ -521,7 +520,7 @@ export interface OrgInvite {
   /** Optional JSON payload of additional invite metadata */
   data?: Record<string, unknown> | null;
   /** Email address of the invited recipient (required when channel=email) */
-  email?: ConstructiveInternalTypeEmail | null;
+  email?: string | null;
   entityId?: string | null;
   /** Timestamp after which this invitation can no longer be redeemed */
   expiresAt?: string | null;
@@ -715,10 +714,10 @@ export interface OrgGrantRelations {}
 export interface OrgInviteRelations {}
 export interface OrgMemberRelations {}
 export interface OrgMemberProfileRelations {
-  membership?: OrgMembership | null;
+  membership?: OrgMembershipWithRelations | null;
 }
 export interface OrgMembershipRelations {
-  orgMemberProfileByMembershipId?: OrgMemberProfile | null;
+  orgMemberProfileByMembershipId?: OrgMemberProfileWithRelations | null;
 }
 export interface OrgMembershipDefaultRelations {}
 export interface OrgMembershipSettingRelations {}
@@ -2438,7 +2437,7 @@ export interface CreateAppInviteInput {
   appInvite: {
     channel?: string;
     data?: Record<string, unknown>;
-    email?: ConstructiveInternalTypeEmail;
+    email?: string;
     expiresAt?: string;
     inviteCount?: number;
     inviteLimit?: number;
@@ -2453,7 +2452,7 @@ export interface CreateAppInviteInput {
 export interface AppInvitePatch {
   channel?: string | null;
   data?: Record<string, unknown> | null;
-  email?: ConstructiveInternalTypeEmail | null;
+  email?: string | null;
   expiresAt?: string | null;
   inviteCount?: number | null;
   inviteLimit?: number | null;
@@ -2829,7 +2828,7 @@ export interface CreateOrgInviteInput {
   orgInvite: {
     channel?: string;
     data?: Record<string, unknown>;
-    email?: ConstructiveInternalTypeEmail;
+    email?: string;
     entityId: string;
     expiresAt?: string;
     inviteCount?: number;
@@ -2847,7 +2846,7 @@ export interface CreateOrgInviteInput {
 export interface OrgInvitePatch {
   channel?: string | null;
   data?: Record<string, unknown> | null;
-  email?: ConstructiveInternalTypeEmail | null;
+  email?: string | null;
   entityId?: string | null;
   expiresAt?: string | null;
   inviteCount?: number | null;
@@ -3148,77 +3147,77 @@ export interface ConstructiveInternalTypeEmailFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
   distinctFrom?: string;
   /** Not equal to the specified value, treating null like an ordinary value (case-insensitive). */
-  distinctFromInsensitive?: ConstructiveInternalTypeEmail;
+  distinctFromInsensitive?: string;
   /** Ends with the specified string (case-sensitive). */
   endsWith?: string;
   /** Ends with the specified string (case-insensitive). */
-  endsWithInsensitive?: ConstructiveInternalTypeEmail;
+  endsWithInsensitive?: string;
   /** Equal to the specified value. */
   equalTo?: string;
   /** Equal to the specified value (case-insensitive). */
-  equalToInsensitive?: ConstructiveInternalTypeEmail;
+  equalToInsensitive?: string;
   /** Greater than the specified value. */
   greaterThan?: string;
   /** Greater than the specified value (case-insensitive). */
-  greaterThanInsensitive?: ConstructiveInternalTypeEmail;
+  greaterThanInsensitive?: string;
   /** Greater than or equal to the specified value. */
   greaterThanOrEqualTo?: string;
   /** Greater than or equal to the specified value (case-insensitive). */
-  greaterThanOrEqualToInsensitive?: ConstructiveInternalTypeEmail;
+  greaterThanOrEqualToInsensitive?: string;
   /** Included in the specified list. */
   in?: string[];
   /** Included in the specified list (case-insensitive). */
-  inInsensitive?: ConstructiveInternalTypeEmail[];
+  inInsensitive?: string[];
   /** Contains the specified string (case-sensitive). */
   includes?: string;
   /** Contains the specified string (case-insensitive). */
-  includesInsensitive?: ConstructiveInternalTypeEmail;
+  includesInsensitive?: string;
   /** Is null (if `true` is specified) or is not null (if `false` is specified). */
   isNull?: boolean;
   /** Less than the specified value. */
   lessThan?: string;
   /** Less than the specified value (case-insensitive). */
-  lessThanInsensitive?: ConstructiveInternalTypeEmail;
+  lessThanInsensitive?: string;
   /** Less than or equal to the specified value. */
   lessThanOrEqualTo?: string;
   /** Less than or equal to the specified value (case-insensitive). */
-  lessThanOrEqualToInsensitive?: ConstructiveInternalTypeEmail;
+  lessThanOrEqualToInsensitive?: string;
   /** Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
   like?: string;
   /** Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  likeInsensitive?: ConstructiveInternalTypeEmail;
+  likeInsensitive?: string;
   /** Equal to the specified value, treating null like an ordinary value. */
   notDistinctFrom?: string;
   /** Equal to the specified value, treating null like an ordinary value (case-insensitive). */
-  notDistinctFromInsensitive?: ConstructiveInternalTypeEmail;
+  notDistinctFromInsensitive?: string;
   /** Does not end with the specified string (case-sensitive). */
   notEndsWith?: string;
   /** Does not end with the specified string (case-insensitive). */
-  notEndsWithInsensitive?: ConstructiveInternalTypeEmail;
+  notEndsWithInsensitive?: string;
   /** Not equal to the specified value. */
   notEqualTo?: string;
   /** Not equal to the specified value (case-insensitive). */
-  notEqualToInsensitive?: ConstructiveInternalTypeEmail;
+  notEqualToInsensitive?: string;
   /** Not included in the specified list. */
   notIn?: string[];
   /** Not included in the specified list (case-insensitive). */
-  notInInsensitive?: ConstructiveInternalTypeEmail[];
+  notInInsensitive?: string[];
   /** Does not contain the specified string (case-sensitive). */
   notIncludes?: string;
   /** Does not contain the specified string (case-insensitive). */
-  notIncludesInsensitive?: ConstructiveInternalTypeEmail;
+  notIncludesInsensitive?: string;
   /** Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
   notLike?: string;
   /** Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  notLikeInsensitive?: ConstructiveInternalTypeEmail;
+  notLikeInsensitive?: string;
   /** Does not start with the specified string (case-sensitive). */
   notStartsWith?: string;
   /** Does not start with the specified string (case-insensitive). */
-  notStartsWithInsensitive?: ConstructiveInternalTypeEmail;
+  notStartsWithInsensitive?: string;
   /** Starts with the specified string (case-sensitive). */
   startsWith?: string;
   /** Starts with the specified string (case-insensitive). */
-  startsWithInsensitive?: ConstructiveInternalTypeEmail;
+  startsWithInsensitive?: string;
 }
 /** A filter to be used against ConstructiveInternalTypeImage fields. All fields are combined with a logical ‘and.’ */
 export interface ConstructiveInternalTypeImageFilter {
@@ -3343,7 +3342,7 @@ export interface AppInviteInput {
   /** Optional JSON payload of additional invite metadata */
   data?: Record<string, unknown>;
   /** Email address of the invited recipient (required when channel=email) */
-  email?: ConstructiveInternalTypeEmail;
+  email?: string;
   /** Timestamp after which this invitation can no longer be redeemed */
   expiresAt?: string;
   id?: string;
@@ -3431,7 +3430,7 @@ export interface MembershipTypeInput {
   id: number;
   /** Human-readable name of the membership type */
   name: string;
-  /** Parent membership type ID for SPRT cascade chain (e.g. type 2 parent=1, type 3 parent=2) */
+  /** Parent membership type ID used to keep permission lookup tables in sync (e.g. type 2 parent=1, type 3 parent=2) */
   parentMembershipType?: number;
   /** Scope identifier for this membership type, used to resolve scope on module config tables */
   scope: string;
@@ -3544,7 +3543,7 @@ export interface OrgInviteInput {
   /** Optional JSON payload of additional invite metadata */
   data?: Record<string, unknown>;
   /** Email address of the invited recipient (required when channel=email) */
-  email?: ConstructiveInternalTypeEmail;
+  email?: string;
   entityId: string;
   /** Timestamp after which this invitation can no longer be redeemed */
   expiresAt?: string;

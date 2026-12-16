@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { CreateFunctionFromSourceVariables } from '../../orm/mutation';
 import type { CreateFunctionPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.apiExposed': 'boolean',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .createFunctionFromSource(
-        parsedAnswers as unknown as CreateFunctionFromSourceVariables,
+        coercedAnswers as unknown as CreateFunctionFromSourceVariables,
         {
           select: selectFields,
         } as unknown as {
           select: CreateFunctionPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: createFunctionFromSource');

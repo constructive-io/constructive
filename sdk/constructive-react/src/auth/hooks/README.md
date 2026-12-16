@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configure } from './hooks';
 
 configure({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 
@@ -57,10 +57,10 @@ function App() {
 | `useCreatePhoneNumberMutation` | Mutation | User phone numbers with country code, verification, and primary-number management |
 | `useUpdatePhoneNumberMutation` | Mutation | User phone numbers with country code, verification, and primary-number management |
 | `useDeletePhoneNumberMutation` | Mutation | User phone numbers with country code, verification, and primary-number management |
-| `usePrincipalsQuery` | Query | Scoped sub-identities (API keys and agents) with precomputed SPRT |
-| `usePrincipalQuery` | Query | Scoped sub-identities (API keys and agents) with precomputed SPRT |
-| `useUpdatePrincipalMutation` | Mutation | Scoped sub-identities (API keys and agents) with precomputed SPRT |
-| `useDeletePrincipalMutation` | Mutation | Scoped sub-identities (API keys and agents) with precomputed SPRT |
+| `usePrincipalsQuery` | Query | Scoped identities for API keys and agents, with precomputed permissions |
+| `usePrincipalQuery` | Query | Scoped identities for API keys and agents, with precomputed permissions |
+| `useUpdatePrincipalMutation` | Mutation | Scoped identities for API keys and agents, with precomputed permissions |
+| `useDeletePrincipalMutation` | Mutation | Scoped identities for API keys and agents, with precomputed permissions |
 | `usePrincipalEntitiesQuery` | Query | Association table scoping principals to specific organizations |
 | `usePrincipalEntityQuery` | Query | Association table scoping principals to specific organizations |
 | `useUpdatePrincipalEntityMutation` | Mutation | Association table scoping principals to specific organizations |
@@ -105,6 +105,7 @@ function App() {
 | `useGetMfaStatusQuery` | Query | getMfaStatus |
 | `useRequireStepUpQuery` | Query | requireStepUp |
 | `useSignInOptionsQuery` | Query | signInOptions |
+| `useVerifyEmailPasswordRequiredQuery` | Query | verifyEmailPasswordRequired |
 | `useApproveDeviceMutation` | Mutation | approveDevice |
 | `useCancelSignUpHandoffMutation` | Mutation | cancelSignUpHandoff |
 | `useCheckPasswordMutation` | Mutation | checkPassword |
@@ -119,6 +120,7 @@ function App() {
 | `useCreatePrincipalFromPresetMutation` | Mutation | createPrincipalFromPreset |
 | `useDeleteOrgPrincipalMutation` | Mutation | deleteOrgPrincipal |
 | `useDeletePrincipalMutation` | Mutation | deletePrincipal |
+| `useDeleteUnverifiedEmailMutation` | Mutation | deleteUnverifiedEmail |
 | `useDisableEmailMfaMutation` | Mutation | disableEmailMfa |
 | `useDisableSmsMfaMutation` | Mutation | disableSmsMfa |
 | `useDisableTotpMutation` | Mutation | disableTotp |
@@ -508,6 +510,18 @@ signInOptions
 - **Type:** query
 - **Arguments:** none
 
+### `useVerifyEmailPasswordRequiredQuery`
+
+verifyEmailPasswordRequired
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `emailId` | UUID |
+  | `token` | String |
+
 ### `useApproveDeviceMutation`
 
 approveDevice
@@ -661,6 +675,17 @@ deletePrincipal
   | Argument | Type |
   |----------|------|
   | `input` | DeletePrincipalInput (required) |
+
+### `useDeleteUnverifiedEmailMutation`
+
+deleteUnverifiedEmail
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | DeleteUnverifiedEmailInput (required) |
 
 ### `useDisableEmailMfaMutation`
 

@@ -1299,6 +1299,215 @@ input AgentPlanToManyAgentTaskFilter {
   some: AgentTaskFilter
 }
 
+"""A named project that agent threads are filed under"""
+type AgentProject {
+  """Reads and enables pagination through a set of `AgentThread`."""
+  agentThreadsByProjectId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AgentThread`."""
+    orderBy: [AgentThreadOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AgentThreadFilter
+  ): AgentThreadConnection!
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID!
+  id: UUID!
+
+  """Human-readable project name"""
+  name: String!
+
+  """User who owns this project"""
+  ownerId: UUID!
+
+  """Database this project builds against, when it has one"""
+  primaryDatabaseId: UUID
+  updatedAt: Datetime
+
+  """
+  Who may read this project: private (owner only) or entity (the scope's members)
+  """
+  visibility: String!
+}
+
+"""A connection to a list of `AgentProject` values."""
+type AgentProjectConnection {
+  """
+  A list of edges which contains the `AgentProject` and cursor to aid in pagination.
+  """
+  edges: [AgentProjectEdge]!
+
+  """A list of `AgentProject` objects."""
+  nodes: [AgentProject]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `AgentProject` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `AgentProject` edge in the connection."""
+type AgentProjectEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `AgentProject` at the end of the edge."""
+  node: AgentProject
+}
+
+"""
+A filter to be used against `AgentProject` object types. All fields are combined with a logical ‘and.’
+"""
+input AgentProjectFilter {
+  """Filter by the object’s `agentThreadsByProjectId` relation."""
+  agentThreadsByProjectId: AgentProjectToManyAgentThreadFilter
+
+  """`agentThreadsByProjectId` exist."""
+  agentThreadsByProjectIdExist: Boolean
+
+  """Checks for all expressions in this list."""
+  and: [AgentProjectFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `databaseId` field."""
+  databaseId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: AgentProjectFilter
+
+  """Checks for any expressions in this list."""
+  or: [AgentProjectFilter!]
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `primaryDatabaseId` field."""
+  primaryDatabaseId: UUIDFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `AgentProject`"""
+input AgentProjectInput {
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID!
+  id: UUID
+
+  """Human-readable project name"""
+  name: String!
+
+  """User who owns this project"""
+  ownerId: UUID
+
+  """Database this project builds against, when it has one"""
+  primaryDatabaseId: UUID
+  updatedAt: Datetime
+
+  """
+  Who may read this project: private (owner only) or entity (the scope's members)
+  """
+  visibility: String
+}
+
+"""Methods to use when ordering `AgentProject`."""
+enum AgentProjectOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATABASE_ID_ASC
+  DATABASE_ID_DESC
+  ID_ASC
+  ID_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PRIMARY_DATABASE_ID_ASC
+  PRIMARY_DATABASE_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `AgentProject`. Fields that are set will be updated.
+"""
+input AgentProjectPatch {
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID
+  id: UUID
+
+  """Human-readable project name"""
+  name: String
+
+  """User who owns this project"""
+  ownerId: UUID
+
+  """Database this project builds against, when it has one"""
+  primaryDatabaseId: UUID
+  updatedAt: Datetime
+
+  """
+  Who may read this project: private (owner only) or entity (the scope's members)
+  """
+  visibility: String
+}
+
+"""
+A filter to be used against many `AgentThread` object types. All fields are combined with a logical ‘and.’
+"""
+input AgentProjectToManyAgentThreadFilter {
+  """Filters to entities where every related entity matches."""
+  every: AgentThreadFilter
+
+  """Filters to entities where no related entity matches."""
+  none: AgentThreadFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: AgentThreadFilter
+}
+
 """Shared system prompt templates for agent conversations"""
 type AgentPrompt {
   """Reads and enables pagination through a set of `AgentThread`."""
@@ -3545,6 +3754,12 @@ type AgentThread {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Reads a single `AgentProject` that is related to this `AgentThread`."""
+  project: AgentProject
+
+  """Project this thread is filed under, when it has one"""
+  projectId: UUID
+
   """Reads a single `AgentPrompt` that is related to this `AgentThread`."""
   promptTemplate: AgentPrompt
 
@@ -3675,6 +3890,15 @@ input AgentThreadFilter {
   """Filter by the object’s `parentThreadId` field."""
   parentThreadId: UUIDFilter
 
+  """Filter by the object’s `project` relation."""
+  project: AgentProjectFilter
+
+  """A related `project` exists."""
+  projectExists: Boolean
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+
   """Filter by the object’s `promptTemplate` relation."""
   promptTemplate: AgentPromptFilter
 
@@ -3731,6 +3955,9 @@ input AgentThreadInput {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Project this thread is filed under, when it has one"""
+  projectId: UUID
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
 
@@ -3778,6 +4005,8 @@ enum AgentThreadOrderBy {
   PARENT_THREAD_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROJECT_ID_ASC
+  PROJECT_ID_DESC
   PROMPT_TEMPLATE_ID_ASC
   PROMPT_TEMPLATE_ID_DESC
   STATUS_ASC
@@ -3823,6 +4052,9 @@ input AgentThreadPatch {
 
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
+
+  """Project this thread is filed under, when it has one"""
+  projectId: UUID
 
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
@@ -4195,6 +4427,41 @@ type CreateAgentPlanPayload {
     """The method to use when ordering `AgentPlan`."""
     orderBy: [AgentPlanOrderBy!]! = [PRIMARY_KEY_ASC]
   ): AgentPlanEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `AgentProject` mutation."""
+input CreateAgentProjectInput {
+  """The `AgentProject` to be created by this mutation."""
+  agentProject: AgentProjectInput!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+}
+
+"""The output of our create `AgentProject` mutation."""
+type CreateAgentProjectPayload {
+  """The `AgentProject` that was created by this mutation."""
+  agentProject: AgentProject
+
+  """An edge for our `AgentProject`. May be used by Relay 1."""
+  agentProjectEdge(
+    """The method to use when ordering `AgentProject`."""
+    orderBy: [AgentProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AgentProjectEdge
 
   """
   The exact same `clientMutationId` that was provided in the mutation input,
@@ -4621,6 +4888,41 @@ type CreatePlatformAgentPlanPayload {
     """The method to use when ordering `PlatformAgentPlan`."""
     orderBy: [PlatformAgentPlanOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformAgentPlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `PlatformAgentProject` mutation."""
+input CreatePlatformAgentProjectInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `PlatformAgentProject` to be created by this mutation."""
+  platformAgentProject: PlatformAgentProjectInput!
+}
+
+"""The output of our create `PlatformAgentProject` mutation."""
+type CreatePlatformAgentProjectPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformAgentProject` that was created by this mutation."""
+  platformAgentProject: PlatformAgentProject
+
+  """An edge for our `PlatformAgentProject`. May be used by Relay 1."""
+  platformAgentProjectEdge(
+    """The method to use when ordering `PlatformAgentProject`."""
+    orderBy: [PlatformAgentProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformAgentProjectEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -5092,6 +5394,39 @@ type DeleteAgentPlanPayload {
   query: Query
 }
 
+"""All input for the `deleteAgentProject` mutation."""
+input DeleteAgentProjectInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `AgentProject` mutation."""
+type DeleteAgentProjectPayload {
+  """The `AgentProject` that was deleted by this mutation."""
+  agentProject: AgentProject
+
+  """An edge for our `AgentProject`. May be used by Relay 1."""
+  agentProjectEdge(
+    """The method to use when ordering `AgentProject`."""
+    orderBy: [AgentProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AgentProjectEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `deleteAgentPrompt` mutation."""
 input DeleteAgentPromptInput {
   """
@@ -5481,6 +5816,39 @@ type DeletePlatformAgentPlanPayload {
     """The method to use when ordering `PlatformAgentPlan`."""
     orderBy: [PlatformAgentPlanOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformAgentPlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deletePlatformAgentProject` mutation."""
+input DeletePlatformAgentProjectInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `PlatformAgentProject` mutation."""
+type DeletePlatformAgentProjectPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformAgentProject` that was deleted by this mutation."""
+  platformAgentProject: PlatformAgentProject
+
+  """An edge for our `PlatformAgentProject`. May be used by Relay 1."""
+  platformAgentProjectEdge(
+    """The method to use when ordering `PlatformAgentProject`."""
+    orderBy: [PlatformAgentProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformAgentProjectEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -6068,6 +6436,23 @@ type MetaRefTable {
   name: String!
 }
 
+"""
+A companion link between two tables (history, translations, chunks, realtime subscribers)
+"""
+type MetaRelatedTable {
+  """
+  What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)
+  """
+  kind: String!
+
+  """GraphQL type name of the linked table"""
+  name: String!
+  schemaName: String!
+
+  """PostgreSQL name of the linked table"""
+  tableName: String!
+}
+
 """Table relations"""
 type MetaRelations {
   belongsTo: [MetaBelongsToRelation!]!
@@ -6225,7 +6610,14 @@ type MetaStorageUpload {
 
 """Information about a database table"""
 type MetaTable {
+  """
+  Companion tables that belong to this one (empty for a companion or a table without companions)
+  """
+  companions: [MetaRelatedTable!]!
   constraints: MetaConstraints!
+
+  """The table this one is a companion of (null for a primary table)"""
+  derivedFrom: MetaRelatedTable
 
   """Description written for this table, or null"""
   description: String
@@ -6348,6 +6740,14 @@ type Mutation {
     input: CreateAgentPlanInput!
   ): CreateAgentPlanPayload
 
+  """Creates a single `AgentProject`."""
+  createAgentProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateAgentProjectInput!
+  ): CreateAgentProjectPayload
+
   """Creates a single `AgentPrompt`."""
   createAgentPrompt(
     """
@@ -6443,6 +6843,14 @@ type Mutation {
     """
     input: CreatePlatformAgentPlanInput!
   ): CreatePlatformAgentPlanPayload
+
+  """Creates a single `PlatformAgentProject`."""
+  createPlatformAgentProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreatePlatformAgentProjectInput!
+  ): CreatePlatformAgentProjectPayload
 
   """Creates a single `PlatformAgentPrompt`."""
   createPlatformAgentPrompt(
@@ -6540,6 +6948,14 @@ type Mutation {
     input: DeleteAgentPlanInput!
   ): DeleteAgentPlanPayload
 
+  """Deletes a single `AgentProject` using a unique key."""
+  deleteAgentProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteAgentProjectInput!
+  ): DeleteAgentProjectPayload
+
   """Deletes a single `AgentPrompt` using a unique key."""
   deleteAgentPrompt(
     """
@@ -6635,6 +7051,14 @@ type Mutation {
     """
     input: DeletePlatformAgentPlanInput!
   ): DeletePlatformAgentPlanPayload
+
+  """Deletes a single `PlatformAgentProject` using a unique key."""
+  deletePlatformAgentProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlatformAgentProjectInput!
+  ): DeletePlatformAgentProjectPayload
 
   """Deletes a single `PlatformAgentPrompt` using a unique key."""
   deletePlatformAgentPrompt(
@@ -6747,6 +7171,14 @@ type Mutation {
     input: UpdateAgentPlanInput!
   ): UpdateAgentPlanPayload
 
+  """Updates a single `AgentProject` using a unique key and a patch."""
+  updateAgentProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateAgentProjectInput!
+  ): UpdateAgentProjectPayload
+
   """Updates a single `AgentPrompt` using a unique key and a patch."""
   updateAgentPrompt(
     """
@@ -6846,6 +7278,16 @@ type Mutation {
     """
     input: UpdatePlatformAgentPlanInput!
   ): UpdatePlatformAgentPlanPayload
+
+  """
+  Updates a single `PlatformAgentProject` using a unique key and a patch.
+  """
+  updatePlatformAgentProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlatformAgentProjectInput!
+  ): UpdatePlatformAgentProjectPayload
 
   """Updates a single `PlatformAgentPrompt` using a unique key and a patch."""
   updatePlatformAgentPrompt(
@@ -8186,6 +8628,190 @@ input PlatformAgentPlanToManyPlatformAgentTaskFilter {
 
   """Filters to entities where at least one related entity matches."""
   some: PlatformAgentTaskFilter
+}
+
+"""A named project that agent threads are filed under"""
+type PlatformAgentProject {
+  createdAt: Datetime
+  id: UUID!
+
+  """Human-readable project name"""
+  name: String!
+
+  """User who owns this project"""
+  ownerId: UUID!
+
+  """Reads and enables pagination through a set of `PlatformAgentThread`."""
+  platformAgentThreadsByProjectId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformAgentThread`."""
+    orderBy: [PlatformAgentThreadOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformAgentThreadFilter
+  ): PlatformAgentThreadConnection!
+  updatedAt: Datetime
+
+  """
+  Who may read this project: private (owner only) or entity (the scope's members)
+  """
+  visibility: String!
+}
+
+"""A connection to a list of `PlatformAgentProject` values."""
+type PlatformAgentProjectConnection {
+  """
+  A list of edges which contains the `PlatformAgentProject` and cursor to aid in pagination.
+  """
+  edges: [PlatformAgentProjectEdge]!
+
+  """A list of `PlatformAgentProject` objects."""
+  nodes: [PlatformAgentProject]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `PlatformAgentProject` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `PlatformAgentProject` edge in the connection."""
+type PlatformAgentProjectEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlatformAgentProject` at the end of the edge."""
+  node: PlatformAgentProject
+}
+
+"""
+A filter to be used against `PlatformAgentProject` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformAgentProjectFilter {
+  """Checks for all expressions in this list."""
+  and: [PlatformAgentProjectFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: PlatformAgentProjectFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlatformAgentProjectFilter!]
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `platformAgentThreadsByProjectId` relation."""
+  platformAgentThreadsByProjectId: PlatformAgentProjectToManyPlatformAgentThreadFilter
+
+  """`platformAgentThreadsByProjectId` exist."""
+  platformAgentThreadsByProjectIdExist: Boolean
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `PlatformAgentProject`"""
+input PlatformAgentProjectInput {
+  createdAt: Datetime
+  id: UUID
+
+  """Human-readable project name"""
+  name: String!
+
+  """User who owns this project"""
+  ownerId: UUID
+  updatedAt: Datetime
+
+  """
+  Who may read this project: private (owner only) or entity (the scope's members)
+  """
+  visibility: String
+}
+
+"""Methods to use when ordering `PlatformAgentProject`."""
+enum PlatformAgentProjectOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  ID_ASC
+  ID_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `PlatformAgentProject`. Fields that are set will be updated.
+"""
+input PlatformAgentProjectPatch {
+  createdAt: Datetime
+  id: UUID
+
+  """Human-readable project name"""
+  name: String
+
+  """User who owns this project"""
+  ownerId: UUID
+  updatedAt: Datetime
+
+  """
+  Who may read this project: private (owner only) or entity (the scope's members)
+  """
+  visibility: String
+}
+
+"""
+A filter to be used against many `PlatformAgentThread` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformAgentProjectToManyPlatformAgentThreadFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformAgentThreadFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformAgentThreadFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformAgentThreadFilter
 }
 
 """Shared system prompt templates for agent conversations"""
@@ -10392,6 +11018,14 @@ type PlatformAgentThread {
   ): PlatformAgentThreadConnection!
 
   """
+  Reads a single `PlatformAgentProject` that is related to this `PlatformAgentThread`.
+  """
+  project: PlatformAgentProject
+
+  """Project this thread is filed under, when it has one"""
+  projectId: UUID
+
+  """
   Reads a single `PlatformAgentPrompt` that is related to this `PlatformAgentThread`.
   """
   promptTemplate: PlatformAgentPrompt
@@ -10524,6 +11158,15 @@ input PlatformAgentThreadFilter {
   """`platformAgentThreadsByParentThreadId` exist."""
   platformAgentThreadsByParentThreadIdExist: Boolean
 
+  """Filter by the object’s `project` relation."""
+  project: PlatformAgentProjectFilter
+
+  """A related `project` exists."""
+  projectExists: Boolean
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+
   """Filter by the object’s `promptTemplate` relation."""
   promptTemplate: PlatformAgentPromptFilter
 
@@ -10577,6 +11220,9 @@ input PlatformAgentThreadInput {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Project this thread is filed under, when it has one"""
+  projectId: UUID
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
 
@@ -10622,6 +11268,8 @@ enum PlatformAgentThreadOrderBy {
   PARENT_THREAD_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROJECT_ID_ASC
+  PROJECT_ID_DESC
   PROMPT_TEMPLATE_ID_ASC
   PROMPT_TEMPLATE_ID_DESC
   STATUS_ASC
@@ -10664,6 +11312,9 @@ input PlatformAgentThreadPatch {
 
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
+
+  """Project this thread is filed under, when it has one"""
+  projectId: UUID
 
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
@@ -10932,6 +11583,35 @@ type Query {
     """
     where: AgentPlanFilter
   ): AgentPlanConnection
+
+  """Reads and enables pagination through a set of `AgentProject`."""
+  agentProjects(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AgentProject`."""
+    orderBy: [AgentProjectOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AgentProjectFilter
+  ): AgentProjectConnection
 
   """Reads and enables pagination through a set of `AgentPrompt`."""
   agentPrompts(
@@ -11280,6 +11960,35 @@ type Query {
     """
     where: PlatformAgentPlanFilter
   ): PlatformAgentPlanConnection
+
+  """Reads and enables pagination through a set of `PlatformAgentProject`."""
+  platformAgentProjects(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformAgentProject`."""
+    orderBy: [PlatformAgentProjectOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformAgentProjectFilter
+  ): PlatformAgentProjectConnection
 
   """Reads and enables pagination through a set of `PlatformAgentPrompt`."""
   platformAgentPrompts(
@@ -12105,6 +12814,44 @@ type UpdateAgentPlanPayload {
   query: Query
 }
 
+"""All input for the `updateAgentProject` mutation."""
+input UpdateAgentProjectInput {
+  """
+  An object where the defined keys will be set on the `AgentProject` being updated.
+  """
+  agentProjectPatch: AgentProjectPatch!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our update `AgentProject` mutation."""
+type UpdateAgentProjectPayload {
+  """The `AgentProject` that was updated by this mutation."""
+  agentProject: AgentProject
+
+  """An edge for our `AgentProject`. May be used by Relay 1."""
+  agentProjectEdge(
+    """The method to use when ordering `AgentProject`."""
+    orderBy: [AgentProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AgentProjectEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `updateAgentPrompt` mutation."""
 input UpdateAgentPromptInput {
   """
@@ -12554,6 +13301,44 @@ type UpdatePlatformAgentPlanPayload {
     """The method to use when ordering `PlatformAgentPlan`."""
     orderBy: [PlatformAgentPlanOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformAgentPlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updatePlatformAgentProject` mutation."""
+input UpdatePlatformAgentProjectInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `PlatformAgentProject` being updated.
+  """
+  platformAgentProjectPatch: PlatformAgentProjectPatch!
+}
+
+"""The output of our update `PlatformAgentProject` mutation."""
+type UpdatePlatformAgentProjectPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformAgentProject` that was updated by this mutation."""
+  platformAgentProject: PlatformAgentProject
+
+  """An edge for our `PlatformAgentProject`. May be used by Relay 1."""
+  platformAgentProjectEdge(
+    """The method to use when ordering `PlatformAgentProject`."""
+    orderBy: [PlatformAgentProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformAgentProjectEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.

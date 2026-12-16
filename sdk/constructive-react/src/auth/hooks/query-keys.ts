@@ -168,6 +168,9 @@ export const customQueryKeys = {
   /** Query key for requireStepUp */ requireStepUp: (variables?: object) =>
     ['requireStepUp', variables] as const,
   /** Query key for signInOptions */ signInOptions: () => ['signInOptions'] as const,
+  /** Query key for verifyEmailPasswordRequired */ verifyEmailPasswordRequired: (
+    variables?: object
+  ) => ['verifyEmailPasswordRequired', variables] as const,
 } as const;
 /**
 

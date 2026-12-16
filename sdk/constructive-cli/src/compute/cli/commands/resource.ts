@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateResourceInput,
@@ -17,8 +23,8 @@ import type {
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   annotations: 'json',
-  cpuLimitMillicores: 'int',
-  cpuRequestMillicores: 'int',
+  cpuLimitMillicores: 'bigint',
+  cpuRequestMillicores: 'bigint',
   createdAt: 'string',
   createdBy: 'uuid',
   createdByPrincipal: 'uuid',
@@ -32,8 +38,8 @@ const fieldSchema: FieldSchema = {
   labels: 'json',
   lastError: 'string',
   lastHeartbeatAt: 'string',
-  memoryLimitBytes: 'int',
-  memoryRequestBytes: 'int',
+  memoryLimitBytes: 'bigint',
+  memoryRequestBytes: 'bigint',
   name: 'string',
   namespaceId: 'uuid',
   realm: 'string',
@@ -46,8 +52,8 @@ const fieldSchema: FieldSchema = {
   status: 'string',
   statusObserved: 'json',
   storageClass: 'string',
-  storageSizeBytes: 'int',
-  storageTotalBytes: 'int',
+  storageSizeBytes: 'bigint',
+  storageTotalBytes: 'bigint',
   updatedAt: 'string',
   updatedBy: 'uuid',
   updatedByPrincipal: 'uuid',
@@ -135,7 +141,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.resource.findMany(findManyArgs).execute();
+    const result = await client.resource.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -180,7 +186,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.resource.findFirst(findFirstArgs).execute();
+    const result = await client.resource.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -232,7 +238,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           updatedByPrincipal: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -468,7 +475,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           updatedByPrincipal: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -713,7 +721,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           updatedByPrincipal: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -744,7 +753,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

@@ -44,6 +44,7 @@ export * from './useCreatePrincipalMutation';
 export * from './useCreatePrincipalFromPresetMutation';
 export * from './useDeleteOrgPrincipalMutation';
 export * from './useDeletePrincipalMutation';
+export * from './useDeleteUnverifiedEmailMutation';
 export * from './useDisableEmailMfaMutation';
 export * from './useDisableSmsMfaMutation';
 export * from './useDisableTotpMutation';

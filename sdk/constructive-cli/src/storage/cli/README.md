@@ -10,7 +10,7 @@
 
 ```bash
 # Create a context pointing at your GraphQL endpoint
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 csdk context use production
@@ -153,7 +153,9 @@ CRUD operations for File records.
 | `id` | UUID |
 | `isPublic` | Boolean |
 | `key` | String |
+| `logicalKey` | String |
 | `mimeType` | String |
+| `previousVersionId` | UUID |
 | `promotedAt` | Datetime |
 | `rejectionReason` | String |
 | `size` | BigInt |
@@ -164,7 +166,7 @@ CRUD operations for File records.
 | `uploadUrl` | String |
 | `uploadVersions` | FileVersion |
 
-**Required create fields:** `actorId`, `bucketId`, `contentHash`, `databaseId`, `description`, `expiryEnqueuedAt`, `filename`, `isPublic`, `key`, `mimeType`, `promotedAt`, `rejectionReason`, `size`, `status`, `tags`, `upload`
+**Required create fields:** `actorId`, `bucketId`, `contentHash`, `databaseId`, `description`, `expiryEnqueuedAt`, `filename`, `isPublic`, `key`, `logicalKey`, `mimeType`, `previousVersionId`, `promotedAt`, `rejectionReason`, `size`, `status`, `tags`, `upload`
 
 ### `platform-bucket`
 
@@ -233,7 +235,9 @@ CRUD operations for PlatformFile records.
 | `id` | UUID |
 | `isPublic` | Boolean |
 | `key` | String |
+| `logicalKey` | String |
 | `mimeType` | String |
+| `previousVersionId` | UUID |
 | `promotedAt` | Datetime |
 | `rejectionReason` | String |
 | `size` | BigInt |
@@ -244,7 +248,7 @@ CRUD operations for PlatformFile records.
 | `uploadUrl` | String |
 | `uploadVersions` | FileVersion |
 
-**Required create fields:** `actorId`, `bucketId`, `contentHash`, `description`, `expiryEnqueuedAt`, `filename`, `isPublic`, `key`, `mimeType`, `promotedAt`, `rejectionReason`, `size`, `status`, `tags`, `upload`
+**Required create fields:** `actorId`, `bucketId`, `contentHash`, `description`, `expiryEnqueuedAt`, `filename`, `isPublic`, `key`, `logicalKey`, `mimeType`, `previousVersionId`, `promotedAt`, `rejectionReason`, `size`, `status`, `tags`, `upload`
 
 ## Custom Operations
 

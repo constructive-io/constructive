@@ -140,6 +140,8 @@ export type AgentModuleOrderBy =
   | 'HAS_ATTACHMENTS_DESC'
   | 'HAS_PLANS_ASC'
   | 'HAS_PLANS_DESC'
+  | 'HAS_PROJECTS_ASC'
+  | 'HAS_PROJECTS_DESC'
   | 'HAS_REPOSITORY_RESOURCES_ASC'
   | 'HAS_REPOSITORY_RESOURCES_DESC'
   | 'HAS_RESOURCES_ASC'
@@ -173,6 +175,10 @@ export type AgentModuleOrderBy =
   | 'PRIVATE_SCHEMA_ID_DESC'
   | 'PRIVATE_SCHEMA_NAME_ASC'
   | 'PRIVATE_SCHEMA_NAME_DESC'
+  | 'PROJECT_TABLE_ID_ASC'
+  | 'PROJECT_TABLE_ID_DESC'
+  | 'PROJECT_TABLE_NAME_ASC'
+  | 'PROJECT_TABLE_NAME_DESC'
   | 'PROMPTS_TABLE_ID_ASC'
   | 'PROMPTS_TABLE_ID_DESC'
   | 'PROMPTS_TABLE_NAME_ASC'
@@ -2522,6 +2528,8 @@ export type MembershipTypesModuleOrderBy =
   | 'TABLE_NAME_DESC';
 /** Methods to use when ordering `MembershipsModule`. */
 export type MembershipsModuleOrderBy =
+  | 'ACTIVE_APP_MEMBERSHIP_FUNCTION_ASC'
+  | 'ACTIVE_APP_MEMBERSHIP_FUNCTION_DESC'
   | 'ACTOR_MASK_CHECK_ASC'
   | 'ACTOR_MASK_CHECK_DESC'
   | 'ACTOR_PERM_CHECK_ASC'
@@ -2534,6 +2542,8 @@ export type MembershipsModuleOrderBy =
   | 'ADMIN_GRANTS_TABLE_NAME_DESC'
   | 'API_NAME_ASC'
   | 'API_NAME_DESC'
+  | 'APP_MEMBERSHIP_AUTO_APPROVES_FUNCTION_ASC'
+  | 'APP_MEMBERSHIP_AUTO_APPROVES_FUNCTION_DESC'
   | 'CAPABILITIES_TABLE_ID_ASC'
   | 'CAPABILITIES_TABLE_ID_DESC'
   | 'CAPABILITY_DEFAULT_CAPABILITIES_TABLE_ID_ASC'
@@ -4149,6 +4159,8 @@ export interface AgentModuleFilter {
   hasAttachments?: BooleanFilter;
   /** Filter by the object’s `hasPlans` field. */
   hasPlans?: BooleanFilter;
+  /** Filter by the object’s `hasProjects` field. */
+  hasProjects?: BooleanFilter;
   /** Filter by the object’s `hasRepositoryResources` field. */
   hasRepositoryResources?: BooleanFilter;
   /** Filter by the object’s `hasResources` field. */
@@ -4183,6 +4195,10 @@ export interface AgentModuleFilter {
   privateSchemaId?: UUIDFilter;
   /** Filter by the object’s `privateSchemaName` field. */
   privateSchemaName?: StringFilter;
+  /** Filter by the object’s `projectTableId` field. */
+  projectTableId?: UUIDFilter;
+  /** Filter by the object’s `projectTableName` field. */
+  projectTableName?: StringFilter;
   /** Filter by the object’s `promptsTableId` field. */
   promptsTableId?: UUIDFilter;
   /** Filter by the object’s `promptsTableName` field. */
@@ -4239,6 +4255,7 @@ export interface AgentModuleInput {
   hasAgents?: boolean;
   hasAttachments?: boolean;
   hasPlans?: boolean;
+  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -4254,6 +4271,8 @@ export interface AgentModuleInput {
   privateApiName?: string;
   privateSchemaId?: string;
   privateSchemaName?: string;
+  projectTableId?: string;
+  projectTableName?: string;
   promptsTableId?: string;
   promptsTableName?: string;
   provisions?: unknown;
@@ -4290,6 +4309,7 @@ export interface AgentModulePatch {
   hasAgents?: boolean;
   hasAttachments?: boolean;
   hasPlans?: boolean;
+  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -4305,6 +4325,8 @@ export interface AgentModulePatch {
   privateApiName?: string;
   privateSchemaId?: string;
   privateSchemaName?: string;
+  projectTableId?: string;
+  projectTableName?: string;
   promptsTableId?: string;
   promptsTableName?: string;
   provisions?: unknown;
@@ -10903,6 +10925,8 @@ export interface MembershipTypesModulePatch {
 }
 /** A filter to be used against `MembershipsModule` object types. All fields are combined with a logical ‘and.’ */
 export interface MembershipsModuleFilter {
+  /** Filter by the object’s `activeAppMembershipFunction` field. */
+  activeAppMembershipFunction?: StringFilter;
   /** Filter by the object’s `actorMaskCheck` field. */
   actorMaskCheck?: StringFilter;
   /** Filter by the object’s `actorPermCheck` field. */
@@ -10917,6 +10941,8 @@ export interface MembershipsModuleFilter {
   and?: MembershipsModuleFilter[];
   /** Filter by the object’s `apiName` field. */
   apiName?: StringFilter;
+  /** Filter by the object’s `appMembershipAutoApprovesFunction` field. */
+  appMembershipAutoApprovesFunction?: StringFilter;
   /** Filter by the object’s `capabilitiesTableId` field. */
   capabilitiesTableId?: UUIDFilter;
   /** Filter by the object’s `capabilityDefaultCapabilitiesTableId` field. */
@@ -10996,12 +11022,14 @@ export interface MembershipsModuleFilter {
 }
 /** An input for mutations affecting `MembershipsModule` */
 export interface MembershipsModuleInput {
+  activeAppMembershipFunction?: string;
   actorMaskCheck?: string;
   actorPermCheck?: string;
   actorTableId?: string;
   adminGrantsTableId?: string;
   adminGrantsTableName?: string;
   apiName?: string;
+  appMembershipAutoApprovesFunction?: string;
   capabilitiesTableId?: string;
   capabilityDefaultCapabilitiesTableId?: string;
   capabilityDefaultGrantsTableId?: string;
@@ -11041,12 +11069,14 @@ export interface MembershipsModuleInput {
 }
 /** Represents an update to a `MembershipsModule`. Fields that are set will be updated. */
 export interface MembershipsModulePatch {
+  activeAppMembershipFunction?: string;
   actorMaskCheck?: string;
   actorPermCheck?: string;
   actorTableId?: string;
   adminGrantsTableId?: string;
   adminGrantsTableName?: string;
   apiName?: string;
+  appMembershipAutoApprovesFunction?: string;
   capabilitiesTableId?: string;
   capabilityDefaultCapabilitiesTableId?: string;
   capabilityDefaultGrantsTableId?: string;
@@ -17503,7 +17533,11 @@ export interface UpdateWebhookModulePayload {
 }
 /** Information about a database table */
 export interface MetaTable {
+  /** Companion tables that belong to this one (empty for a companion or a table without companions) */
+  companions: MetaRelatedTable[];
   constraints: MetaConstraints;
+  /** The table this one is a companion of (null for a primary table) */
+  derivedFrom?: MetaRelatedTable | null;
   /** Description written for this table, or null */
   description?: string | null;
   fields: MetaField[];
@@ -18078,6 +18112,16 @@ export interface WebhookModuleEdge {
   cursor?: string | null;
   /** The `WebhookModule` at the end of the edge. */
   node?: WebhookModule | null;
+}
+/** A companion link between two tables (history, translations, chunks, realtime subscribers) */
+export interface MetaRelatedTable {
+  /** What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  schemaName: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
 }
 /** Table constraints */
 export interface MetaConstraints {

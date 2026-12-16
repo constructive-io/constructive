@@ -5,6 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
+import { ensureOk } from '../utils';
 import type { PlatformSitesDeepLinkUrlVariables } from '../../orm/query';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -33,7 +34,8 @@ export default async (
     const client = getClient();
     const result = await client.query
       .platformSitesDeepLinkUrl(answers as unknown as PlatformSitesDeepLinkUrlVariables)
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: platformSitesDeepLinkUrl');

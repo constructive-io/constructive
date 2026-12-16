@@ -10,6 +10,7 @@ import type {
   AgentMessage,
   AgentPersona,
   AgentPlan,
+  AgentProject,
   AgentPrompt,
   AgentResource,
   AgentResourceChunk,
@@ -22,6 +23,7 @@ import type {
   PlatformAgentMessage,
   PlatformAgentPersona,
   PlatformAgentPlan,
+  PlatformAgentProject,
   PlatformAgentPrompt,
   PlatformAgentResource,
   PlatformAgentResourceChunk,
@@ -192,6 +194,27 @@ export type AgentPlanOrderBy =
   | 'THREAD_ID_DESC'
   | 'TITLE_ASC'
   | 'TITLE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'VISIBILITY_ASC'
+  | 'VISIBILITY_DESC';
+/** Methods to use when ordering `AgentProject`. */
+export type AgentProjectOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'OWNER_ID_ASC'
+  | 'OWNER_ID_DESC'
+  | 'PRIMARY_DATABASE_ID_ASC'
+  | 'PRIMARY_DATABASE_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
   | 'VISIBILITY_ASC'
@@ -485,6 +508,8 @@ export type AgentThreadOrderBy =
   | 'PARENT_THREAD_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROJECT_ID_ASC'
+  | 'PROJECT_ID_DESC'
   | 'PROMPT_TEMPLATE_ID_ASC'
   | 'PROMPT_TEMPLATE_ID_DESC'
   | 'STATUS_ASC'
@@ -634,6 +659,23 @@ export type PlatformAgentPlanOrderBy =
   | 'THREAD_ID_DESC'
   | 'TITLE_ASC'
   | 'TITLE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'VISIBILITY_ASC'
+  | 'VISIBILITY_DESC';
+/** Methods to use when ordering `PlatformAgentProject`. */
+export type PlatformAgentProjectOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'OWNER_ID_ASC'
+  | 'OWNER_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
   | 'VISIBILITY_ASC'
@@ -915,6 +957,8 @@ export type PlatformAgentThreadOrderBy =
   | 'PARENT_THREAD_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROJECT_ID_ASC'
+  | 'PROJECT_ID_DESC'
   | 'PROMPT_TEMPLATE_ID_ASC'
   | 'PROMPT_TEMPLATE_ID_DESC'
   | 'STATUS_ASC'
@@ -1385,6 +1429,76 @@ export interface AgentPlanToManyAgentTaskFilter {
   none?: AgentTaskFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: AgentTaskFilter;
+}
+/** A filter to be used against `AgentProject` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentProjectFilter {
+  /** Filter by the object’s `agentThreadsByProjectId` relation. */
+  agentThreadsByProjectId?: AgentProjectToManyAgentThreadFilter;
+  /** `agentThreadsByProjectId` exist. */
+  agentThreadsByProjectIdExist?: boolean;
+  /** Checks for all expressions in this list. */
+  and?: AgentProjectFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: AgentProjectFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentProjectFilter[];
+  /** Filter by the object’s `ownerId` field. */
+  ownerId?: UUIDFilter;
+  /** Filter by the object’s `primaryDatabaseId` field. */
+  primaryDatabaseId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+/** An input for mutations affecting `AgentProject` */
+export interface AgentProjectInput {
+  createdAt?: string;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId: string;
+  id?: string;
+  /** Human-readable project name */
+  name: string;
+  /** User who owns this project */
+  ownerId?: string;
+  /** Database this project builds against, when it has one */
+  primaryDatabaseId?: string;
+  updatedAt?: string;
+  /** Who may read this project: private (owner only) or entity (the scope's members) */
+  visibility?: string;
+}
+/** Represents an update to a `AgentProject`. Fields that are set will be updated. */
+export interface AgentProjectPatch {
+  createdAt?: string;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId?: string;
+  id?: string;
+  /** Human-readable project name */
+  name?: string;
+  /** User who owns this project */
+  ownerId?: string;
+  /** Database this project builds against, when it has one */
+  primaryDatabaseId?: string;
+  updatedAt?: string;
+  /** Who may read this project: private (owner only) or entity (the scope's members) */
+  visibility?: string;
+}
+/** A filter to be used against many `AgentThread` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentProjectToManyAgentThreadFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AgentThreadFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AgentThreadFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AgentThreadFilter;
 }
 /** A filter to be used against `AgentPrompt` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentPromptFilter {
@@ -2185,6 +2299,12 @@ export interface AgentThreadFilter {
   parentThreadExists?: boolean;
   /** Filter by the object’s `parentThreadId` field. */
   parentThreadId?: UUIDFilter;
+  /** Filter by the object’s `project` relation. */
+  project?: AgentProjectFilter;
+  /** A related `project` exists. */
+  projectExists?: boolean;
+  /** Filter by the object’s `projectId` field. */
+  projectId?: UUIDFilter;
   /** Filter by the object’s `promptTemplate` relation. */
   promptTemplate?: AgentPromptFilter;
   /** A related `promptTemplate` exists. */
@@ -2224,6 +2344,8 @@ export interface AgentThreadInput {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Project this thread is filed under, when it has one */
+  projectId?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
   /** Current status of this thread */
@@ -2258,6 +2380,8 @@ export interface AgentThreadPatch {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Project this thread is filed under, when it has one */
+  projectId?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
   /** Current status of this thread */
@@ -2360,6 +2484,11 @@ export interface CreateAgentPlanInput {
   agentPlan: AgentPlanInput;
   clientMutationId?: string;
 }
+export interface CreateAgentProjectInput {
+  /** The `AgentProject` to be created by this mutation. */
+  agentProject: AgentProjectInput;
+  clientMutationId?: string;
+}
 export interface CreateAgentPromptInput {
   /** The `AgentPrompt` to be created by this mutation. */
   agentPrompt: AgentPromptInput;
@@ -2420,6 +2549,11 @@ export interface CreatePlatformAgentPlanInput {
   /** The `PlatformAgentPlan` to be created by this mutation. */
   platformAgentPlan: PlatformAgentPlanInput;
 }
+export interface CreatePlatformAgentProjectInput {
+  clientMutationId?: string;
+  /** The `PlatformAgentProject` to be created by this mutation. */
+  platformAgentProject: PlatformAgentProjectInput;
+}
 export interface CreatePlatformAgentPromptInput {
   clientMutationId?: string;
   /** The `PlatformAgentPrompt` to be created by this mutation. */
@@ -2475,6 +2609,10 @@ export interface DeleteAgentPlanInput {
   clientMutationId?: string;
   id: string;
 }
+export interface DeleteAgentProjectInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface DeleteAgentPromptInput {
   clientMutationId?: string;
   id: string;
@@ -2520,6 +2658,10 @@ export interface DeletePlatformAgentPersonaInput {
   id: string;
 }
 export interface DeletePlatformAgentPlanInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeletePlatformAgentProjectInput {
   clientMutationId?: string;
   id: string;
 }
@@ -2981,6 +3123,64 @@ export interface PlatformAgentPlanToManyPlatformAgentTaskFilter {
   none?: PlatformAgentTaskFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformAgentTaskFilter;
+}
+/** A filter to be used against `PlatformAgentProject` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentProjectFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentProjectFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentProjectFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentProjectFilter[];
+  /** Filter by the object’s `ownerId` field. */
+  ownerId?: UUIDFilter;
+  /** Filter by the object’s `platformAgentThreadsByProjectId` relation. */
+  platformAgentThreadsByProjectId?: PlatformAgentProjectToManyPlatformAgentThreadFilter;
+  /** `platformAgentThreadsByProjectId` exist. */
+  platformAgentThreadsByProjectIdExist?: boolean;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+/** An input for mutations affecting `PlatformAgentProject` */
+export interface PlatformAgentProjectInput {
+  createdAt?: string;
+  id?: string;
+  /** Human-readable project name */
+  name: string;
+  /** User who owns this project */
+  ownerId?: string;
+  updatedAt?: string;
+  /** Who may read this project: private (owner only) or entity (the scope's members) */
+  visibility?: string;
+}
+/** Represents an update to a `PlatformAgentProject`. Fields that are set will be updated. */
+export interface PlatformAgentProjectPatch {
+  createdAt?: string;
+  id?: string;
+  /** Human-readable project name */
+  name?: string;
+  /** User who owns this project */
+  ownerId?: string;
+  updatedAt?: string;
+  /** Who may read this project: private (owner only) or entity (the scope's members) */
+  visibility?: string;
+}
+/** A filter to be used against many `PlatformAgentThread` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentProjectToManyPlatformAgentThreadFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformAgentThreadFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformAgentThreadFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformAgentThreadFilter;
 }
 /** A filter to be used against `PlatformAgentPrompt` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentPromptFilter {
@@ -3755,6 +3955,12 @@ export interface PlatformAgentThreadFilter {
   platformAgentThreadsByParentThreadId?: PlatformAgentThreadToManyPlatformAgentThreadFilter;
   /** `platformAgentThreadsByParentThreadId` exist. */
   platformAgentThreadsByParentThreadIdExist?: boolean;
+  /** Filter by the object’s `project` relation. */
+  project?: PlatformAgentProjectFilter;
+  /** A related `project` exists. */
+  projectExists?: boolean;
+  /** Filter by the object’s `projectId` field. */
+  projectId?: UUIDFilter;
   /** Filter by the object’s `promptTemplate` relation. */
   promptTemplate?: PlatformAgentPromptFilter;
   /** A related `promptTemplate` exists. */
@@ -3792,6 +3998,8 @@ export interface PlatformAgentThreadInput {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Project this thread is filed under, when it has one */
+  projectId?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
   /** Current status of this thread */
@@ -3824,6 +4032,8 @@ export interface PlatformAgentThreadPatch {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Project this thread is filed under, when it has one */
+  projectId?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
   /** Current status of this thread */
@@ -4028,6 +4238,12 @@ export interface UpdateAgentPlanInput {
   clientMutationId?: string;
   id: string;
 }
+export interface UpdateAgentProjectInput {
+  /** An object where the defined keys will be set on the `AgentProject` being updated. */
+  agentProjectPatch: AgentProjectPatch;
+  clientMutationId?: string;
+  id: string;
+}
 export interface UpdateAgentPromptInput {
   /** An object where the defined keys will be set on the `AgentPrompt` being updated. */
   agentPromptPatch: AgentPromptPatch;
@@ -4099,6 +4315,12 @@ export interface UpdatePlatformAgentPlanInput {
   id: string;
   /** An object where the defined keys will be set on the `PlatformAgentPlan` being updated. */
   platformAgentPlanPatch: PlatformAgentPlanPatch;
+}
+export interface UpdatePlatformAgentProjectInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `PlatformAgentProject` being updated. */
+  platformAgentProjectPatch: PlatformAgentProjectPatch;
 }
 export interface UpdatePlatformAgentPromptInput {
   clientMutationId?: string;
@@ -4189,6 +4411,13 @@ export interface AgentPlanConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** A connection to a list of `AgentProject` values. */
+export interface AgentProjectConnection {
+  edges: AgentProjectEdge[];
+  nodes: AgentProject[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
 /** A connection to a list of `AgentPrompt` values. */
 export interface AgentPromptConnection {
   edges: AgentPromptEdge[];
@@ -4270,6 +4499,13 @@ export interface PlatformAgentPersonaConnection {
 export interface PlatformAgentPlanConnection {
   edges: PlatformAgentPlanEdge[];
   nodes: PlatformAgentPlan[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformAgentProject` values. */
+export interface PlatformAgentProjectConnection {
+  edges: PlatformAgentProjectEdge[];
+  nodes: PlatformAgentProject[];
   pageInfo: PageInfo;
   totalCount: number;
 }
@@ -4359,6 +4595,12 @@ export interface CreateAgentPlanPayload {
   agentPlanEdge?: AgentPlanEdge | null;
   clientMutationId?: string | null;
 }
+export interface CreateAgentProjectPayload {
+  /** The `AgentProject` that was created by this mutation. */
+  agentProject?: AgentProject | null;
+  agentProjectEdge?: AgentProjectEdge | null;
+  clientMutationId?: string | null;
+}
 export interface CreateAgentPromptPayload {
   /** The `AgentPrompt` that was created by this mutation. */
   agentPrompt?: AgentPrompt | null;
@@ -4430,6 +4672,12 @@ export interface CreatePlatformAgentPlanPayload {
   /** The `PlatformAgentPlan` that was created by this mutation. */
   platformAgentPlan?: PlatformAgentPlan | null;
   platformAgentPlanEdge?: PlatformAgentPlanEdge | null;
+}
+export interface CreatePlatformAgentProjectPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentProject` that was created by this mutation. */
+  platformAgentProject?: PlatformAgentProject | null;
+  platformAgentProjectEdge?: PlatformAgentProjectEdge | null;
 }
 export interface CreatePlatformAgentPromptPayload {
   clientMutationId?: string | null;
@@ -4503,6 +4751,12 @@ export interface DeleteAgentPlanPayload {
   agentPlanEdge?: AgentPlanEdge | null;
   clientMutationId?: string | null;
 }
+export interface DeleteAgentProjectPayload {
+  /** The `AgentProject` that was deleted by this mutation. */
+  agentProject?: AgentProject | null;
+  agentProjectEdge?: AgentProjectEdge | null;
+  clientMutationId?: string | null;
+}
 export interface DeleteAgentPromptPayload {
   /** The `AgentPrompt` that was deleted by this mutation. */
   agentPrompt?: AgentPrompt | null;
@@ -4574,6 +4828,12 @@ export interface DeletePlatformAgentPlanPayload {
   /** The `PlatformAgentPlan` that was deleted by this mutation. */
   platformAgentPlan?: PlatformAgentPlan | null;
   platformAgentPlanEdge?: PlatformAgentPlanEdge | null;
+}
+export interface DeletePlatformAgentProjectPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentProject` that was deleted by this mutation. */
+  platformAgentProject?: PlatformAgentProject | null;
+  platformAgentProjectEdge?: PlatformAgentProjectEdge | null;
 }
 export interface DeletePlatformAgentPromptPayload {
   clientMutationId?: string | null;
@@ -4656,6 +4916,12 @@ export interface UpdateAgentPlanPayload {
   agentPlanEdge?: AgentPlanEdge | null;
   clientMutationId?: string | null;
 }
+export interface UpdateAgentProjectPayload {
+  /** The `AgentProject` that was updated by this mutation. */
+  agentProject?: AgentProject | null;
+  agentProjectEdge?: AgentProjectEdge | null;
+  clientMutationId?: string | null;
+}
 export interface UpdateAgentPromptPayload {
   /** The `AgentPrompt` that was updated by this mutation. */
   agentPrompt?: AgentPrompt | null;
@@ -4728,6 +4994,12 @@ export interface UpdatePlatformAgentPlanPayload {
   platformAgentPlan?: PlatformAgentPlan | null;
   platformAgentPlanEdge?: PlatformAgentPlanEdge | null;
 }
+export interface UpdatePlatformAgentProjectPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentProject` that was updated by this mutation. */
+  platformAgentProject?: PlatformAgentProject | null;
+  platformAgentProjectEdge?: PlatformAgentProjectEdge | null;
+}
 export interface UpdatePlatformAgentPromptPayload {
   clientMutationId?: string | null;
   /** The `PlatformAgentPrompt` that was updated by this mutation. */
@@ -4772,7 +5044,11 @@ export interface UpdatePlatformAgentThreadPayload {
 }
 /** Information about a database table */
 export interface MetaTable {
+  /** Companion tables that belong to this one (empty for a companion or a table without companions) */
+  companions: MetaRelatedTable[];
   constraints: MetaConstraints;
+  /** The table this one is a companion of (null for a primary table) */
+  derivedFrom?: MetaRelatedTable | null;
   /** Description written for this table, or null */
   description?: string | null;
   fields: MetaField[];
@@ -4837,6 +5113,12 @@ export interface AgentPlanEdge {
   cursor?: string | null;
   /** The `AgentPlan` at the end of the edge. */
   node?: AgentPlan | null;
+}
+/** A `AgentProject` edge in the connection. */
+export interface AgentProjectEdge {
+  cursor?: string | null;
+  /** The `AgentProject` at the end of the edge. */
+  node?: AgentProject | null;
 }
 /** A `AgentPrompt` edge in the connection. */
 export interface AgentPromptEdge {
@@ -4910,6 +5192,12 @@ export interface PlatformAgentPlanEdge {
   /** The `PlatformAgentPlan` at the end of the edge. */
   node?: PlatformAgentPlan | null;
 }
+/** A `PlatformAgentProject` edge in the connection. */
+export interface PlatformAgentProjectEdge {
+  cursor?: string | null;
+  /** The `PlatformAgentProject` at the end of the edge. */
+  node?: PlatformAgentProject | null;
+}
 /** A `PlatformAgentPrompt` edge in the connection. */
 export interface PlatformAgentPromptEdge {
   cursor?: string | null;
@@ -4957,6 +5245,16 @@ export interface PlatformAgentEdge {
   cursor?: string | null;
   /** The `PlatformAgent` at the end of the edge. */
   node?: PlatformAgent | null;
+}
+/** A companion link between two tables (history, translations, chunks, realtime subscribers) */
+export interface MetaRelatedTable {
+  /** What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  schemaName: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
 }
 /** Table constraints */
 export interface MetaConstraints {

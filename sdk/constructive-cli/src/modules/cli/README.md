@@ -10,7 +10,7 @@
 
 ```bash
 # Create a context pointing at your GraphQL endpoint
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 csdk context use production
@@ -195,6 +195,7 @@ CRUD operations for AgentModule records.
 | `hasAgents` | Boolean |
 | `hasAttachments` | Boolean |
 | `hasPlans` | Boolean |
+| `hasProjects` | Boolean |
 | `hasRepositoryResources` | Boolean |
 | `hasResources` | Boolean |
 | `hasRuns` | Boolean |
@@ -210,6 +211,8 @@ CRUD operations for AgentModule records.
 | `privateApiName` | String |
 | `privateSchemaId` | UUID |
 | `privateSchemaName` | String |
+| `projectTableId` | UUID |
+| `projectTableName` | String |
 | `promptsTableId` | UUID |
 | `promptsTableName` | String |
 | `provisions` | JSON |
@@ -232,7 +235,7 @@ CRUD operations for AgentModule records.
 | `workspaceTableName` | String |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasPlans`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `messageTableId`, `messageTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
+**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasPlans`, `hasProjects`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `messageTableId`, `messageTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `projectTableId`, `projectTableName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
 
 ### `api-surface-module`
 
@@ -2347,12 +2350,14 @@ CRUD operations for MembershipsModule records.
 
 | Field | Type |
 |-------|------|
+| `activeAppMembershipFunction` | String |
 | `actorMaskCheck` | String |
 | `actorPermCheck` | String |
 | `actorTableId` | UUID |
 | `adminGrantsTableId` | UUID |
 | `adminGrantsTableName` | String |
 | `apiName` | String |
+| `appMembershipAutoApprovesFunction` | String |
 | `capabilitiesTableId` | UUID |
 | `capabilityDefaultCapabilitiesTableId` | UUID |
 | `capabilityDefaultGrantsTableId` | UUID |
@@ -2391,7 +2396,7 @@ CRUD operations for MembershipsModule records.
 | `sprtTableId` | UUID |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`, `sprtTableId`
+**Optional create fields (backend defaults):** `activeAppMembershipFunction`, `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `appMembershipAutoApprovesFunction`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`, `sprtTableId`
 
 ### `merkle-store-module`
 

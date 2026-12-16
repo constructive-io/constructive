@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { MintAccessTokenVariables } from '../../orm/mutation';
 import type { MintAccessTokenPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,26 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.accessTtl.days': 'int',
+      'input.accessTtl.hours': 'int',
+      'input.accessTtl.minutes': 'int',
+      'input.accessTtl.months': 'int',
+      'input.accessTtl.seconds': 'float',
+      'input.accessTtl.years': 'int',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .mintAccessToken(
-        parsedAnswers as unknown as MintAccessTokenVariables,
+        coercedAnswers as unknown as MintAccessTokenVariables,
         {
           select: selectFields,
         } as unknown as {
           select: MintAccessTokenPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: mintAccessToken');

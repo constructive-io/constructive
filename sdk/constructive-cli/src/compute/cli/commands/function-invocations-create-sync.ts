@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { FunctionInvocationsCreateSyncVariables } from '../../orm/mutation';
 import type { FunctionInvocationsCreateSyncPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,22 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.payload': 'json',
+      'input.provenance': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .functionInvocationsCreateSync(
-        parsedAnswers as unknown as FunctionInvocationsCreateSyncVariables,
+        coercedAnswers as unknown as FunctionInvocationsCreateSyncVariables,
         {
           select: selectFields,
         } as unknown as {
           select: FunctionInvocationsCreateSyncPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: functionInvocationsCreateSync');

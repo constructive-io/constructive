@@ -1564,6 +1564,23 @@ type MetaRefTable {
   name: String!
 }
 
+"""
+A companion link between two tables (history, translations, chunks, realtime subscribers)
+"""
+type MetaRelatedTable {
+  """
+  What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)
+  """
+  kind: String!
+
+  """GraphQL type name of the linked table"""
+  name: String!
+  schemaName: String!
+
+  """PostgreSQL name of the linked table"""
+  tableName: String!
+}
+
 """Table relations"""
 type MetaRelations {
   belongsTo: [MetaBelongsToRelation!]!
@@ -1721,7 +1738,14 @@ type MetaStorageUpload {
 
 """Information about a database table"""
 type MetaTable {
+  """
+  Companion tables that belong to this one (empty for a companion or a table without companions)
+  """
+  companions: [MetaRelatedTable!]!
   constraints: MetaConstraints!
+
+  """The table this one is a companion of (null for a primary table)"""
+  derivedFrom: MetaRelatedTable
 
   """Description written for this table, or null"""
   description: String
@@ -2582,6 +2606,11 @@ type PlatformInfraCommit {
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 
+  """
+  Reads a single `PlatformInfraStore` that is related to this `PlatformInfraCommit`.
+  """
+  store: PlatformInfraStore
+
   """Store this commit belongs to"""
   storeId: UUID!
 
@@ -2650,6 +2679,9 @@ input PlatformInfraCommitFilter {
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
+
+  """Filter by the object’s `store` relation."""
+  store: PlatformInfraStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -3023,6 +3055,11 @@ type PlatformInfraRef {
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 
+  """
+  Reads a single `PlatformInfraStore` that is related to this `PlatformInfraRef`.
+  """
+  store: PlatformInfraStore
+
   """Store this ref belongs to"""
   storeId: UUID!
 }
@@ -3079,6 +3116,9 @@ input PlatformInfraRefFilter {
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
+
+  """Filter by the object’s `store` relation."""
+  store: PlatformInfraStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -3256,6 +3296,64 @@ type PlatformInfraStore {
   """Human-readable store name"""
   name: String!
 
+  """Reads and enables pagination through a set of `PlatformInfraCommit`."""
+  platformInfraCommitsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformInfraCommit`."""
+    orderBy: [PlatformInfraCommitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformInfraCommitFilter
+  ): PlatformInfraCommitConnection!
+
+  """Reads and enables pagination through a set of `PlatformInfraRef`."""
+  platformInfraRefsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformInfraRef`."""
+    orderBy: [PlatformInfraRefOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformInfraRefFilter
+  ): PlatformInfraRefConnection!
+
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 }
@@ -3312,6 +3410,18 @@ input PlatformInfraStoreFilter {
 
   """Checks for any expressions in this list."""
   or: [PlatformInfraStoreFilter!]
+
+  """Filter by the object’s `platformInfraCommitsByStoreId` relation."""
+  platformInfraCommitsByStoreId: PlatformInfraStoreToManyPlatformInfraCommitFilter
+
+  """`platformInfraCommitsByStoreId` exist."""
+  platformInfraCommitsByStoreIdExist: Boolean
+
+  """Filter by the object’s `platformInfraRefsByStoreId` relation."""
+  platformInfraRefsByStoreId: PlatformInfraStoreToManyPlatformInfraRefFilter
+
+  """`platformInfraRefsByStoreId` exist."""
+  platformInfraRefsByStoreIdExist: Boolean
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
@@ -3370,6 +3480,34 @@ input PlatformInfraStorePatch {
 
   """Opaque store partition key for the global tier"""
   scopeId: UUID
+}
+
+"""
+A filter to be used against many `PlatformInfraCommit` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformInfraStoreToManyPlatformInfraCommitFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformInfraCommitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformInfraCommitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformInfraCommitFilter
+}
+
+"""
+A filter to be used against many `PlatformInfraRef` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformInfraStoreToManyPlatformInfraRefFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformInfraRefFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformInfraRefFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformInfraRefFilter
 }
 
 """

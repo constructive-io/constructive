@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { SetPrincipalScopeVariables } from '../../orm/mutation';
 import type { SetPrincipalScopePayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,24 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.isActive': 'boolean',
+      'input.isReadOnly': 'boolean',
+      'input.membershipType': 'int',
+      'input.useAdminOwner': 'boolean',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .setPrincipalScope(
-        parsedAnswers as unknown as SetPrincipalScopeVariables,
+        coercedAnswers as unknown as SetPrincipalScopeVariables,
         {
           select: selectFields,
         } as unknown as {
           select: SetPrincipalScopePayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: setPrincipalScope');

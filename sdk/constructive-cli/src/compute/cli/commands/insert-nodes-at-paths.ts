@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { InsertNodesAtPathsVariables } from '../../orm/mutation';
 import type { InsertNodesAtPathsPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,23 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.kidsList': 'json',
+      'input.ktreeList': 'json',
+      'input.paths': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .insertNodesAtPaths(
-        parsedAnswers as unknown as InsertNodesAtPathsVariables,
+        coercedAnswers as unknown as InsertNodesAtPathsVariables,
         {
           select: selectFields,
         } as unknown as {
           select: InsertNodesAtPathsPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: insertNodesAtPaths');

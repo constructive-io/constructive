@@ -245,6 +245,7 @@ export interface AgentModule {
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
   hasPlans?: boolean | null;
+  hasProjects?: boolean | null;
   hasRepositoryResources?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
@@ -260,6 +261,8 @@ export interface AgentModule {
   privateApiName?: string | null;
   privateSchemaId?: string | null;
   privateSchemaName?: string | null;
+  projectTableId?: string | null;
+  projectTableName?: string | null;
   promptsTableId?: string | null;
   promptsTableName?: string | null;
   provisions?: Record<string, unknown> | null;
@@ -1634,7 +1637,7 @@ export interface InvitesModule {
   submitInviteCodeFunction?: string | null;
   usersTableId?: string | null;
 }
-/** Provisions the platform-managed Kubernetes admission catalogs: a kinds table and a spec-rules table, Merkle-versioned through the referenced merkle_store_module, whose rows the generated admission gate on resources/resource_definitions reads. Writes are platform-admin and human-only; every scope reads the one catalog. */
+/** Provisions the platform-managed Kubernetes admission catalogs: a kinds table and a spec-rules table, Merkle-versioned through the referenced merkle_store_module, whose rows the generated admission gate on resources/resource_definitions reads. Writes are limited to platform administrators whose caller is not a principal; every scope reads the one catalog. */
 export interface K8sAdmissionModule {
   apiName?: string | null;
   createdAt?: string | null;
@@ -1729,12 +1732,14 @@ export interface MembershipTypesModule {
   tableName?: string | null;
 }
 export interface MembershipsModule {
+  activeAppMembershipFunction?: string | null;
   actorMaskCheck?: string | null;
   actorPermCheck?: string | null;
   actorTableId?: string | null;
   adminGrantsTableId?: string | null;
   adminGrantsTableName?: string | null;
   apiName?: string | null;
+  appMembershipAutoApprovesFunction?: string | null;
   capabilitiesTableId?: string | null;
   capabilityDefaultCapabilitiesTableId?: string | null;
   capabilityDefaultGrantsTableId?: string | null;
@@ -1944,7 +1949,7 @@ export interface PrincipalAuthModule {
   sweepExpiredPrincipalsFunction?: string | null;
   usersTableId?: string | null;
 }
-/** Provisions principals as authorization data, with no dependency on sessions or sign-in: the principals, principal_entities and principal_scope_overrides tables, the create/update/delete and scope mutations, the SPRT derivation that keeps a principal's capabilities in step with its owner, and the expiry sweep. The caller that opens the transaction sets jwt.claims.principal_id to a principal's user_id. Credentials for principals (API keys, child sessions, token exchange) are principal_auth_module, which builds on this one. */
+/** Provisions principals as authorization data, with no dependency on sessions or sign-in: the principals, principal_entities and principal_scope_overrides tables, the create/update/delete and scope mutations, the permission lookup tables that keep a principal's permissions in step with its owner's, and the expiry sweep. The caller that opens the transaction sets jwt.claims.principal_id to a principal's user_id. Credentials for principals (API keys, child sessions, token exchange) are principal_auth_module, which builds on this one. */
 export interface PrincipalsModule {
   createOrgPrincipalFunction?: string | null;
   createPrincipalFunction?: string | null;
@@ -2664,87 +2669,87 @@ export interface PageInfo {
 // ============ Entity Relation Types ============
 export interface AgentModuleRelations {}
 export interface ApiSurfaceModuleRelations {
-  catalogModule?: CatalogModule | null;
+  catalogModule?: CatalogModuleWithRelations | null;
 }
 export interface AppModuleRelations {
-  catalogModule?: CatalogModule | null;
+  catalogModule?: CatalogModuleWithRelations | null;
 }
 export interface BillingModuleRelations {}
 export interface BillingProviderModuleRelations {}
 export interface BlueprintRelations {
-  template?: BlueprintTemplate | null;
-  blueprintConstructions?: ConnectionResult<BlueprintConstruction>;
+  template?: BlueprintTemplateWithRelations | null;
+  blueprintConstructions?: ConnectionResult<BlueprintConstructionWithRelations>;
 }
 export interface BlueprintConstructionRelations {
-  blueprint?: Blueprint | null;
+  blueprint?: BlueprintWithRelations | null;
 }
 export interface BlueprintTemplateRelations {
-  forkedFrom?: BlueprintTemplate | null;
-  blueprintTemplatesByForkedFromId?: ConnectionResult<BlueprintTemplate>;
-  blueprintsByTemplateId?: ConnectionResult<Blueprint>;
+  forkedFrom?: BlueprintTemplateWithRelations | null;
+  blueprintTemplatesByForkedFromId?: ConnectionResult<BlueprintTemplateWithRelations>;
+  blueprintsByTemplateId?: ConnectionResult<BlueprintWithRelations>;
 }
 export interface CapabilitiesModuleRelations {
-  dataCapabilitiesFields?: ConnectionResult<DataCapabilitiesField>;
+  dataCapabilitiesFields?: ConnectionResult<DataCapabilitiesFieldWithRelations>;
 }
 export interface CatalogModuleRelations {
-  apiSurfaceModules?: ConnectionResult<ApiSurfaceModule>;
-  appModules?: ConnectionResult<AppModule>;
-  domainModules?: ConnectionResult<DomainModule>;
-  routeModules?: ConnectionResult<RouteModule>;
-  siteSurfaceModules?: ConnectionResult<SiteSurfaceModule>;
+  apiSurfaceModules?: ConnectionResult<ApiSurfaceModuleWithRelations>;
+  appModules?: ConnectionResult<AppModuleWithRelations>;
+  domainModules?: ConnectionResult<DomainModuleWithRelations>;
+  routeModules?: ConnectionResult<RouteModuleWithRelations>;
+  siteSurfaceModules?: ConnectionResult<SiteSurfaceModuleWithRelations>;
 }
 export interface ClusterModuleRelations {}
 export interface ComputeLogModuleRelations {}
 export interface ConnectedAccountsModuleRelations {}
 export interface ContentPresetModuleRelations {
-  merkleStoreModule?: MerkleStoreModule | null;
+  merkleStoreModule?: MerkleStoreModuleWithRelations | null;
 }
 export interface CryptoAddressesModuleRelations {}
 export interface CryptoAuthModuleRelations {}
 export interface DataCapabilitiesFieldRelations {
-  capabilitiesModule?: CapabilitiesModule | null;
+  capabilitiesModule?: CapabilitiesModuleWithRelations | null;
 }
 export interface DatabaseProvisionModuleRelations {}
 export interface DatabaseSettingsModuleRelations {}
 export interface DbPoolConfigRelations {}
 export interface DbPoolRelations {}
 export interface DbPresetModuleRelations {
-  merkleStoreModule?: MerkleStoreModule | null;
+  merkleStoreModule?: MerkleStoreModuleWithRelations | null;
 }
 export interface DbUsageModuleRelations {}
 export interface DefaultIdsModuleRelations {}
 export interface DenormalizedTableFieldRelations {}
 export interface DevicesModuleRelations {}
 export interface DomainModuleRelations {
-  catalogModule?: CatalogModule | null;
-  routeModules?: ConnectionResult<RouteModule>;
+  catalogModule?: CatalogModuleWithRelations | null;
+  routeModules?: ConnectionResult<RouteModuleWithRelations>;
 }
 export interface EmailSenderModuleRelations {
-  siteSurfaceModule?: SiteSurfaceModule | null;
+  siteSurfaceModule?: SiteSurfaceModuleWithRelations | null;
 }
 export interface EmailsModuleRelations {}
 export interface EntityTypeProvisionRelations {}
 export interface EventsModuleRelations {}
 export interface FileRefFieldRelations {
-  storageModule?: StorageModule | null;
+  storageModule?: StorageModuleWithRelations | null;
 }
 export interface FunctionDeploymentModuleRelations {
-  functionModule?: FunctionModule | null;
-  namespaceModule?: NamespaceModule | null;
+  functionModule?: FunctionModuleWithRelations | null;
+  namespaceModule?: NamespaceModuleWithRelations | null;
 }
 export interface FunctionInvocationModuleRelations {
-  webhookModules?: ConnectionResult<WebhookModule>;
+  webhookModules?: ConnectionResult<WebhookModuleWithRelations>;
 }
 export interface FunctionModuleRelations {
-  functionDeploymentModules?: ConnectionResult<FunctionDeploymentModule>;
-  webhookModules?: ConnectionResult<WebhookModule>;
+  functionDeploymentModules?: ConnectionResult<FunctionDeploymentModuleWithRelations>;
+  webhookModules?: ConnectionResult<WebhookModuleWithRelations>;
 }
 export interface GraphExecutionModuleRelations {
-  graphModule?: GraphModule | null;
+  graphModule?: GraphModuleWithRelations | null;
 }
 export interface GraphModuleRelations {
-  merkleStoreModule?: MerkleStoreModule | null;
-  graphExecutionModules?: ConnectionResult<GraphExecutionModule>;
+  merkleStoreModule?: MerkleStoreModuleWithRelations | null;
+  graphExecutionModules?: ConnectionResult<GraphExecutionModuleWithRelations>;
 }
 export interface HierarchyModuleRelations {}
 export interface I18NModuleRelations {}
@@ -2753,37 +2758,37 @@ export interface ImageModuleRelations {}
 export interface InferenceLogModuleRelations {}
 export interface InfraConfigModuleRelations {}
 export interface InfraSecretsModuleRelations {
-  webhookModules?: ConnectionResult<WebhookModule>;
+  webhookModules?: ConnectionResult<WebhookModuleWithRelations>;
 }
 export interface IntegrationProvidersModuleRelations {}
 export interface InternalConfigModuleRelations {}
 export interface InternalSecretsModuleRelations {}
 export interface InvitesModuleRelations {}
 export interface K8sAdmissionModuleRelations {
-  merkleStoreModule?: MerkleStoreModule | null;
+  merkleStoreModule?: MerkleStoreModuleWithRelations | null;
 }
 export interface LimitsModuleRelations {}
 export interface MachineModuleRelations {}
 export interface MembershipTypesModuleRelations {}
 export interface MembershipsModuleRelations {}
 export interface MerkleStoreModuleRelations {
-  contentPresetModules?: ConnectionResult<ContentPresetModule>;
-  dbPresetModules?: ConnectionResult<DbPresetModule>;
-  graphModules?: ConnectionResult<GraphModule>;
-  k8sAdmissionModules?: ConnectionResult<K8sAdmissionModule>;
-  pagesModules?: ConnectionResult<PagesModule>;
-  resourceModules?: ConnectionResult<ResourceModule>;
+  contentPresetModules?: ConnectionResult<ContentPresetModuleWithRelations>;
+  dbPresetModules?: ConnectionResult<DbPresetModuleWithRelations>;
+  graphModules?: ConnectionResult<GraphModuleWithRelations>;
+  k8sAdmissionModules?: ConnectionResult<K8sAdmissionModuleWithRelations>;
+  pagesModules?: ConnectionResult<PagesModuleWithRelations>;
+  resourceModules?: ConnectionResult<ResourceModuleWithRelations>;
 }
 export interface NamespaceModuleRelations {
-  functionDeploymentModules?: ConnectionResult<FunctionDeploymentModule>;
-  resourceModules?: ConnectionResult<ResourceModule>;
-  webhookModules?: ConnectionResult<WebhookModule>;
+  functionDeploymentModules?: ConnectionResult<FunctionDeploymentModuleWithRelations>;
+  resourceModules?: ConnectionResult<ResourceModuleWithRelations>;
+  webhookModules?: ConnectionResult<WebhookModuleWithRelations>;
 }
 export interface NotificationsModuleRelations {}
 export interface OauthRequestsModuleRelations {}
 export interface PagesModuleRelations {
-  merkleStoreModule?: MerkleStoreModule | null;
-  siteSurfaceModule?: SiteSurfaceModule | null;
+  merkleStoreModule?: MerkleStoreModuleWithRelations | null;
+  siteSurfaceModule?: SiteSurfaceModuleWithRelations | null;
 }
 export interface PhoneNumbersModuleRelations {}
 export interface PlansModuleRelations {}
@@ -2797,26 +2802,26 @@ export interface RefusalLogModuleRelations {}
 export interface RelationProvisionRelations {}
 export interface RepositoryModuleRelations {}
 export interface ResourceModuleRelations {
-  merkleStoreModule?: MerkleStoreModule | null;
-  namespaceModule?: NamespaceModule | null;
+  merkleStoreModule?: MerkleStoreModuleWithRelations | null;
+  namespaceModule?: NamespaceModuleWithRelations | null;
 }
 export interface RlsModuleRelations {}
 export interface RouteModuleRelations {
-  catalogModule?: CatalogModule | null;
-  domainModule?: DomainModule | null;
+  catalogModule?: CatalogModuleWithRelations | null;
+  domainModule?: DomainModuleWithRelations | null;
 }
 export interface ScopeTypesModuleRelations {}
 export interface SecureTableProvisionRelations {}
 export interface SessionSecretsModuleRelations {}
 export interface SessionsModuleRelations {}
 export interface SiteSurfaceModuleRelations {
-  catalogModule?: CatalogModule | null;
-  emailSenderModules?: ConnectionResult<EmailSenderModule>;
-  pagesModules?: ConnectionResult<PagesModule>;
+  catalogModule?: CatalogModuleWithRelations | null;
+  emailSenderModules?: ConnectionResult<EmailSenderModuleWithRelations>;
+  pagesModules?: ConnectionResult<PagesModuleWithRelations>;
 }
 export interface StorageLogModuleRelations {}
 export interface StorageModuleRelations {
-  fileRefFields?: ConnectionResult<FileRefField>;
+  fileRefFields?: ConnectionResult<FileRefFieldWithRelations>;
 }
 export interface TransferLogModuleRelations {}
 export interface UserAuthModuleRelations {}
@@ -2828,10 +2833,10 @@ export interface UsersModuleRelations {}
 export interface WebauthnAuthModuleRelations {}
 export interface WebauthnCredentialsModuleRelations {}
 export interface WebhookModuleRelations {
-  functionInvocationModule?: FunctionInvocationModule | null;
-  functionModule?: FunctionModule | null;
-  infraSecretsModule?: InfraSecretsModule | null;
-  namespaceModule?: NamespaceModule | null;
+  functionInvocationModule?: FunctionInvocationModuleWithRelations | null;
+  functionModule?: FunctionModuleWithRelations | null;
+  infraSecretsModule?: InfraSecretsModuleWithRelations | null;
+  namespaceModule?: NamespaceModuleWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type AgentModuleWithRelations = AgentModule & AgentModuleRelations;
@@ -2960,6 +2965,7 @@ export type AgentModuleSelect = {
   hasAgents?: boolean;
   hasAttachments?: boolean;
   hasPlans?: boolean;
+  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -2975,6 +2981,8 @@ export type AgentModuleSelect = {
   privateApiName?: boolean;
   privateSchemaId?: boolean;
   privateSchemaName?: boolean;
+  projectTableId?: boolean;
+  projectTableName?: boolean;
   promptsTableId?: boolean;
   promptsTableName?: boolean;
   provisions?: boolean;
@@ -4263,12 +4271,14 @@ export type MembershipTypesModuleSelect = {
   tableName?: boolean;
 };
 export type MembershipsModuleSelect = {
+  activeAppMembershipFunction?: boolean;
   actorMaskCheck?: boolean;
   actorPermCheck?: boolean;
   actorTableId?: boolean;
   adminGrantsTableId?: boolean;
   adminGrantsTableName?: boolean;
   apiName?: boolean;
+  appMembershipAutoApprovesFunction?: boolean;
   capabilitiesTableId?: boolean;
   capabilityDefaultCapabilitiesTableId?: boolean;
   capabilityDefaultGrantsTableId?: boolean;
@@ -5178,6 +5188,8 @@ export interface AgentModuleFilter {
   hasAttachments?: BooleanFilter;
   /** Filter by the object’s `hasPlans` field. */
   hasPlans?: BooleanFilter;
+  /** Filter by the object’s `hasProjects` field. */
+  hasProjects?: BooleanFilter;
   /** Filter by the object’s `hasRepositoryResources` field. */
   hasRepositoryResources?: BooleanFilter;
   /** Filter by the object’s `hasResources` field. */
@@ -5212,6 +5224,10 @@ export interface AgentModuleFilter {
   privateSchemaId?: UUIDFilter;
   /** Filter by the object’s `privateSchemaName` field. */
   privateSchemaName?: StringFilter;
+  /** Filter by the object’s `projectTableId` field. */
+  projectTableId?: UUIDFilter;
+  /** Filter by the object’s `projectTableName` field. */
+  projectTableName?: StringFilter;
   /** Filter by the object’s `promptsTableId` field. */
   promptsTableId?: UUIDFilter;
   /** Filter by the object’s `promptsTableName` field. */
@@ -7822,6 +7838,8 @@ export interface MembershipTypesModuleFilter {
   tableName?: StringFilter;
 }
 export interface MembershipsModuleFilter {
+  /** Filter by the object’s `activeAppMembershipFunction` field. */
+  activeAppMembershipFunction?: StringFilter;
   /** Filter by the object’s `actorMaskCheck` field. */
   actorMaskCheck?: StringFilter;
   /** Filter by the object’s `actorPermCheck` field. */
@@ -7836,6 +7854,8 @@ export interface MembershipsModuleFilter {
   and?: MembershipsModuleFilter[];
   /** Filter by the object’s `apiName` field. */
   apiName?: StringFilter;
+  /** Filter by the object’s `appMembershipAutoApprovesFunction` field. */
+  appMembershipAutoApprovesFunction?: StringFilter;
   /** Filter by the object’s `capabilitiesTableId` field. */
   capabilitiesTableId?: UUIDFilter;
   /** Filter by the object’s `capabilityDefaultCapabilitiesTableId` field. */
@@ -9649,6 +9669,8 @@ export type AgentModuleOrderBy =
   | 'HAS_ATTACHMENTS_DESC'
   | 'HAS_PLANS_ASC'
   | 'HAS_PLANS_DESC'
+  | 'HAS_PROJECTS_ASC'
+  | 'HAS_PROJECTS_DESC'
   | 'HAS_REPOSITORY_RESOURCES_ASC'
   | 'HAS_REPOSITORY_RESOURCES_DESC'
   | 'HAS_RESOURCES_ASC'
@@ -9682,6 +9704,10 @@ export type AgentModuleOrderBy =
   | 'PRIVATE_SCHEMA_ID_DESC'
   | 'PRIVATE_SCHEMA_NAME_ASC'
   | 'PRIVATE_SCHEMA_NAME_DESC'
+  | 'PROJECT_TABLE_ID_ASC'
+  | 'PROJECT_TABLE_ID_DESC'
+  | 'PROJECT_TABLE_NAME_ASC'
+  | 'PROJECT_TABLE_NAME_DESC'
   | 'PROMPTS_TABLE_ID_ASC'
   | 'PROMPTS_TABLE_ID_DESC'
   | 'PROMPTS_TABLE_NAME_ASC'
@@ -11979,6 +12005,8 @@ export type MembershipTypesModuleOrderBy =
   | 'TABLE_NAME_ASC'
   | 'TABLE_NAME_DESC';
 export type MembershipsModuleOrderBy =
+  | 'ACTIVE_APP_MEMBERSHIP_FUNCTION_ASC'
+  | 'ACTIVE_APP_MEMBERSHIP_FUNCTION_DESC'
   | 'ACTOR_MASK_CHECK_ASC'
   | 'ACTOR_MASK_CHECK_DESC'
   | 'ACTOR_PERM_CHECK_ASC'
@@ -11991,6 +12019,8 @@ export type MembershipsModuleOrderBy =
   | 'ADMIN_GRANTS_TABLE_NAME_DESC'
   | 'API_NAME_ASC'
   | 'API_NAME_DESC'
+  | 'APP_MEMBERSHIP_AUTO_APPROVES_FUNCTION_ASC'
+  | 'APP_MEMBERSHIP_AUTO_APPROVES_FUNCTION_DESC'
   | 'CAPABILITIES_TABLE_ID_ASC'
   | 'CAPABILITIES_TABLE_ID_DESC'
   | 'CAPABILITY_DEFAULT_CAPABILITIES_TABLE_ID_ASC'
@@ -13557,6 +13587,7 @@ export interface CreateAgentModuleInput {
     hasAgents?: boolean;
     hasAttachments?: boolean;
     hasPlans?: boolean;
+    hasProjects?: boolean;
     hasRepositoryResources?: boolean;
     hasResources?: boolean;
     hasRuns?: boolean;
@@ -13571,6 +13602,8 @@ export interface CreateAgentModuleInput {
     privateApiName?: string;
     privateSchemaId?: string;
     privateSchemaName?: string;
+    projectTableId?: string;
+    projectTableName?: string;
     promptsTableId?: string;
     promptsTableName?: string;
     provisions?: Record<string, unknown>;
@@ -13607,6 +13640,7 @@ export interface AgentModulePatch {
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
   hasPlans?: boolean | null;
+  hasProjects?: boolean | null;
   hasRepositoryResources?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
@@ -13621,6 +13655,8 @@ export interface AgentModulePatch {
   privateApiName?: string | null;
   privateSchemaId?: string | null;
   privateSchemaName?: string | null;
+  projectTableId?: string | null;
+  projectTableName?: string | null;
   promptsTableId?: string | null;
   promptsTableName?: string | null;
   provisions?: Record<string, unknown> | null;
@@ -16384,12 +16420,14 @@ export interface DeleteMembershipTypesModuleInput {
 export interface CreateMembershipsModuleInput {
   clientMutationId?: string;
   membershipsModule: {
+    activeAppMembershipFunction?: string;
     actorMaskCheck?: string;
     actorPermCheck?: string;
     actorTableId?: string;
     adminGrantsTableId?: string;
     adminGrantsTableName?: string;
     apiName?: string;
+    appMembershipAutoApprovesFunction?: string;
     capabilitiesTableId?: string;
     capabilityDefaultCapabilitiesTableId?: string;
     capabilityDefaultGrantsTableId?: string;
@@ -16428,12 +16466,14 @@ export interface CreateMembershipsModuleInput {
   };
 }
 export interface MembershipsModulePatch {
+  activeAppMembershipFunction?: string | null;
   actorMaskCheck?: string | null;
   actorPermCheck?: string | null;
   actorTableId?: string | null;
   adminGrantsTableId?: string | null;
   adminGrantsTableName?: string | null;
   apiName?: string | null;
+  appMembershipAutoApprovesFunction?: string | null;
   capabilitiesTableId?: string | null;
   capabilityDefaultCapabilitiesTableId?: string | null;
   capabilityDefaultGrantsTableId?: string | null;
@@ -18830,6 +18870,7 @@ export interface AgentModuleInput {
   hasAgents?: boolean;
   hasAttachments?: boolean;
   hasPlans?: boolean;
+  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -18845,6 +18886,8 @@ export interface AgentModuleInput {
   privateApiName?: string;
   privateSchemaId?: string;
   privateSchemaName?: string;
+  projectTableId?: string;
+  projectTableName?: string;
   promptsTableId?: string;
   promptsTableName?: string;
   provisions?: Record<string, unknown>;
@@ -20346,12 +20389,14 @@ export interface MembershipTypesModuleInput {
 }
 /** An input for mutations affecting `MembershipsModule` */
 export interface MembershipsModuleInput {
+  activeAppMembershipFunction?: string;
   actorMaskCheck?: string;
   actorPermCheck?: string;
   actorTableId?: string;
   adminGrantsTableId?: string;
   adminGrantsTableName?: string;
   apiName?: string;
+  appMembershipAutoApprovesFunction?: string;
   capabilitiesTableId?: string;
   capabilityDefaultCapabilitiesTableId?: string;
   capabilityDefaultGrantsTableId?: string;

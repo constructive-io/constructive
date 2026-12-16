@@ -2,7 +2,7 @@
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-Scoped sub-identities (API keys and agents) with precomputed SPRT
+Scoped identities for API keys and agents, with precomputed permissions
 
 ## Usage
 

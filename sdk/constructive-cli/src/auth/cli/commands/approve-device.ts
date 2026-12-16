@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import { ensureOk, unflattenDotNotation, buildSelectFromPaths } from '../utils';
 import type { ApproveDeviceVariables } from '../../orm/mutation';
 import type { ApproveDevicePayloadSelect } from '../../orm/input-types';
 export default async (
@@ -39,7 +39,8 @@ export default async (
           select: ApproveDevicePayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: approveDevice');

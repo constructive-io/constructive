@@ -7,7 +7,7 @@ Execute the databaseAddNode mutation
 ## Usage
 
 ```bash
-csdk database-add-node --input.clientMutationId <String> --input.context <String> --input.databaseId <UUID> --input.graphName <String> --input.meta <JSON> --input.nodeName <String> --input.nodeType <String> --input.props <JSON> --input.rootHash <UUID>
+csdk database-add-node --input.clientMutationId <String> --input.context <String> --input.databaseId <UUID> --input.graphName <String> --input.meta <JSON> --input.nodeContext <String> --input.nodeName <String> --input.nodeType <String> --input.props <JSON> --input.rootHash <UUID>
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ csdk database-add-node --input.clientMutationId <String> --input.context <String
 ### Run databaseAddNode
 
 ```bash
-csdk database-add-node --input.clientMutationId <String> --input.context <String> --input.databaseId <UUID> --input.graphName <String> --input.meta <JSON> --input.nodeName <String> --input.nodeType <String> --input.props <JSON> --input.rootHash <UUID>
+csdk database-add-node --input.clientMutationId <String> --input.context <String> --input.databaseId <UUID> --input.graphName <String> --input.meta <JSON> --input.nodeContext <String> --input.nodeName <String> --input.nodeType <String> --input.props <JSON> --input.rootHash <UUID>
 ```

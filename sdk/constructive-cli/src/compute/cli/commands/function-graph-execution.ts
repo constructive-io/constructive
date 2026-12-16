@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateFunctionGraphExecutionInput,
@@ -20,6 +26,7 @@ const fieldSchema: FieldSchema = {
   completedAt: 'string',
   currentWave: 'int',
   definitionsCommitId: 'uuid',
+  enclosingScope: 'json',
   entityId: 'uuid',
   entityType: 'string',
   errorCode: 'string',
@@ -41,8 +48,10 @@ const fieldSchema: FieldSchema = {
   outputPort: 'string',
   parentExecutionId: 'uuid',
   parentInvocationId: 'uuid',
+  parentItemIndex: 'int',
   parentNodeName: 'string',
   principalId: 'uuid',
+  propPayload: 'json',
   scopeId: 'uuid',
   startedAt: 'string',
   status: 'string',
@@ -104,6 +113,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       completedAt: true,
       currentWave: true,
       definitionsCommitId: true,
+      enclosingScope: true,
       entityId: true,
       entityType: true,
       errorCode: true,
@@ -125,8 +135,10 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       outputPort: true,
       parentExecutionId: true,
       parentInvocationId: true,
+      parentItemIndex: true,
       parentNodeName: true,
       principalId: true,
+      propPayload: true,
       scopeId: true,
       startedAt: true,
       status: true,
@@ -143,7 +155,10 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.functionGraphExecution.findMany(findManyArgs).execute();
+    const result = await client.functionGraphExecution
+      .findMany(findManyArgs)
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -160,6 +175,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       completedAt: true,
       currentWave: true,
       definitionsCommitId: true,
+      enclosingScope: true,
       entityId: true,
       entityType: true,
       errorCode: true,
@@ -181,8 +197,10 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       outputPort: true,
       parentExecutionId: true,
       parentInvocationId: true,
+      parentItemIndex: true,
       parentNodeName: true,
       principalId: true,
+      propPayload: true,
       scopeId: true,
       startedAt: true,
       status: true,
@@ -199,7 +217,10 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.functionGraphExecution.findFirst(findFirstArgs).execute();
+    const result = await client.functionGraphExecution
+      .findFirst(findFirstArgs)
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -228,6 +249,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           completedAt: true,
           currentWave: true,
           definitionsCommitId: true,
+          enclosingScope: true,
           entityId: true,
           entityType: true,
           errorCode: true,
@@ -249,8 +271,10 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           outputPort: true,
           parentExecutionId: true,
           parentInvocationId: true,
+          parentItemIndex: true,
           parentNodeName: true,
           principalId: true,
+          propPayload: true,
           scopeId: true,
           startedAt: true,
           status: true,
@@ -258,7 +282,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           timeoutAt: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -296,6 +321,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'definitionsCommitId',
         message: 'definitionsCommitId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'json',
+        name: 'enclosingScope',
+        message: 'enclosingScope',
         required: false,
         skipPrompt: true,
       },
@@ -440,6 +472,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
+        name: 'parentItemIndex',
+        message: 'parentItemIndex',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
         name: 'parentNodeName',
         message: 'parentNodeName',
         required: false,
@@ -449,6 +488,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'principalId',
         message: 'principalId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'json',
+        name: 'propPayload',
+        message: 'propPayload',
         required: false,
         skipPrompt: true,
       },
@@ -500,6 +546,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           completedAt: cleanedData.completedAt,
           currentWave: cleanedData.currentWave,
           definitionsCommitId: cleanedData.definitionsCommitId,
+          enclosingScope: cleanedData.enclosingScope,
           entityId: cleanedData.entityId,
           entityType: cleanedData.entityType,
           errorCode: cleanedData.errorCode,
@@ -520,8 +567,10 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           outputPort: cleanedData.outputPort,
           parentExecutionId: cleanedData.parentExecutionId,
           parentInvocationId: cleanedData.parentInvocationId,
+          parentItemIndex: cleanedData.parentItemIndex,
           parentNodeName: cleanedData.parentNodeName,
           principalId: cleanedData.principalId,
+          propPayload: cleanedData.propPayload,
           scopeId: cleanedData.scopeId,
           startedAt: cleanedData.startedAt,
           status: cleanedData.status,
@@ -533,6 +582,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           completedAt: true,
           currentWave: true,
           definitionsCommitId: true,
+          enclosingScope: true,
           entityId: true,
           entityType: true,
           errorCode: true,
@@ -554,8 +604,10 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           outputPort: true,
           parentExecutionId: true,
           parentInvocationId: true,
+          parentItemIndex: true,
           parentNodeName: true,
           principalId: true,
+          propPayload: true,
           scopeId: true,
           startedAt: true,
           status: true,
@@ -563,7 +615,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           timeoutAt: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -617,6 +670,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         skipPrompt: true,
       },
       {
+        type: 'json',
+        name: 'enclosingScope',
+        message: 'enclosingScope',
+        required: false,
+        skipPrompt: true,
+      },
+      {
         type: 'text',
         name: 'entityId',
         message: 'entityId',
@@ -757,6 +817,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
+        name: 'parentItemIndex',
+        message: 'parentItemIndex',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
         name: 'parentNodeName',
         message: 'parentNodeName',
         required: false,
@@ -766,6 +833,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'principalId',
         message: 'principalId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'json',
+        name: 'propPayload',
+        message: 'propPayload',
         required: false,
         skipPrompt: true,
       },
@@ -811,6 +885,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           completedAt: cleanedData.completedAt,
           currentWave: cleanedData.currentWave,
           definitionsCommitId: cleanedData.definitionsCommitId,
+          enclosingScope: cleanedData.enclosingScope,
           entityId: cleanedData.entityId,
           entityType: cleanedData.entityType,
           errorCode: cleanedData.errorCode,
@@ -831,8 +906,10 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           outputPort: cleanedData.outputPort,
           parentExecutionId: cleanedData.parentExecutionId,
           parentInvocationId: cleanedData.parentInvocationId,
+          parentItemIndex: cleanedData.parentItemIndex,
           parentNodeName: cleanedData.parentNodeName,
           principalId: cleanedData.principalId,
+          propPayload: cleanedData.propPayload,
           scopeId: cleanedData.scopeId,
           status: cleanedData.status,
           tickCount: cleanedData.tickCount,
@@ -843,6 +920,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           completedAt: true,
           currentWave: true,
           definitionsCommitId: true,
+          enclosingScope: true,
           entityId: true,
           entityType: true,
           errorCode: true,
@@ -864,8 +942,10 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           outputPort: true,
           parentExecutionId: true,
           parentInvocationId: true,
+          parentItemIndex: true,
           parentNodeName: true,
           principalId: true,
+          propPayload: true,
           scopeId: true,
           startedAt: true,
           status: true,
@@ -873,7 +953,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           timeoutAt: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -911,7 +992,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

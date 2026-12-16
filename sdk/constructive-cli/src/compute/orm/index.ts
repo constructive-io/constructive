@@ -11,6 +11,7 @@ import { ContentPresetModel } from './models/contentPreset';
 import { DatabaseFunctionGraphModel } from './models/databaseFunctionGraph';
 import { DatabaseFunctionGraphExecutionCancelRequestModel } from './models/databaseFunctionGraphExecutionCancelRequest';
 import { DatabaseFunctionGraphExecutionModel } from './models/databaseFunctionGraphExecution';
+import { DatabaseFunctionGraphExecutionNodeAnswerModel } from './models/databaseFunctionGraphExecutionNodeAnswer';
 import { DatabaseFunctionGraphExecutionNodeStateModel } from './models/databaseFunctionGraphExecutionNodeState';
 import { DatabaseFunctionGraphExecutionOutputModel } from './models/databaseFunctionGraphExecutionOutput';
 import { DatabaseGraphCommitModel } from './models/databaseGraphCommit';
@@ -29,6 +30,7 @@ import { FunctionGraphCommitModel } from './models/functionGraphCommit';
 import { FunctionGraphModel } from './models/functionGraph';
 import { FunctionGraphExecutionCancelRequestModel } from './models/functionGraphExecutionCancelRequest';
 import { FunctionGraphExecutionModel } from './models/functionGraphExecution';
+import { FunctionGraphExecutionNodeAnswerModel } from './models/functionGraphExecutionNodeAnswer';
 import { FunctionGraphExecutionNodeStateModel } from './models/functionGraphExecutionNodeState';
 import { FunctionGraphExecutionOutputModel } from './models/functionGraphExecutionOutput';
 import { FunctionGraphObjectModel } from './models/functionGraphObject';
@@ -170,6 +172,9 @@ export function createClient(config: OrmClientConfig) {
     databaseFunctionGraphExecutionCancelRequest:
       new DatabaseFunctionGraphExecutionCancelRequestModel(client),
     databaseFunctionGraphExecution: new DatabaseFunctionGraphExecutionModel(client),
+    databaseFunctionGraphExecutionNodeAnswer: new DatabaseFunctionGraphExecutionNodeAnswerModel(
+      client
+    ),
     databaseFunctionGraphExecutionNodeState: new DatabaseFunctionGraphExecutionNodeStateModel(
       client
     ),
@@ -190,6 +195,7 @@ export function createClient(config: OrmClientConfig) {
     functionGraph: new FunctionGraphModel(client),
     functionGraphExecutionCancelRequest: new FunctionGraphExecutionCancelRequestModel(client),
     functionGraphExecution: new FunctionGraphExecutionModel(client),
+    functionGraphExecutionNodeAnswer: new FunctionGraphExecutionNodeAnswerModel(client),
     functionGraphExecutionNodeState: new FunctionGraphExecutionNodeStateModel(client),
     functionGraphExecutionOutput: new FunctionGraphExecutionOutputModel(client),
     functionGraphObject: new FunctionGraphObjectModel(client),

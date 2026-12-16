@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { DatabaseGraphSetAndCommitVariables } from '../../orm/mutation';
 import type { DatabaseGraphSetAndCommitPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.data': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .databaseGraphSetAndCommit(
-        parsedAnswers as unknown as DatabaseGraphSetAndCommitVariables,
+        coercedAnswers as unknown as DatabaseGraphSetAndCommitVariables,
         {
           select: selectFields,
         } as unknown as {
           select: DatabaseGraphSetAndCommitPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: databaseGraphSetAndCommit');

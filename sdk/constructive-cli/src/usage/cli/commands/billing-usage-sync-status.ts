@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { buildSelectFromPaths } from '../utils';
+import { ensureOk, buildSelectFromPaths } from '../utils';
 import type { BillingUsageSyncStatusRecordSelect } from '../../orm/input-types';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -27,7 +27,8 @@ export default async (
       } as unknown as {
         select: BillingUsageSyncStatusRecordSelect;
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: billingUsageSyncStatus');

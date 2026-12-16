@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   PlatformResourceUtilizationPatch,
@@ -15,24 +21,24 @@ import type {
 } from '../../orm/input-types';
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
-  avgMemoryBytes: 'int',
-  cpuLimitMillicores: 'int',
-  cpuPeakUtilization: 'string',
-  cpuRequestHeadroomMillicores: 'int',
-  cpuRequestMillicores: 'int',
+  avgMemoryBytes: 'bigint',
+  cpuLimitMillicores: 'bigint',
+  cpuPeakUtilization: 'bigint',
+  cpuRequestHeadroomMillicores: 'bigint',
+  cpuRequestMillicores: 'bigint',
   date: 'string',
-  gbSeconds: 'string',
+  gbSeconds: 'bigint',
   kind: 'string',
-  maxCpuMillicores: 'int',
-  maxMemoryBytes: 'int',
-  memoryLimitBytes: 'int',
-  memoryPeakUtilization: 'string',
-  memoryRequestBytes: 'int',
-  memoryRequestHeadroomBytes: 'int',
+  maxCpuMillicores: 'bigint',
+  maxMemoryBytes: 'bigint',
+  memoryLimitBytes: 'bigint',
+  memoryPeakUtilization: 'bigint',
+  memoryRequestBytes: 'bigint',
+  memoryRequestHeadroomBytes: 'bigint',
   namespaceId: 'uuid',
   replicas: 'int',
   resourceId: 'uuid',
-  runtimeSeconds: 'int',
+  runtimeSeconds: 'bigint',
   sampleCount: 'int',
 };
 const usage =
@@ -108,7 +114,10 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.platformResourceUtilization.findMany(findManyArgs).execute();
+    const result = await client.platformResourceUtilization
+      .findMany(findManyArgs)
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -151,7 +160,10 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.platformResourceUtilization.findFirst(findFirstArgs).execute();
+    const result = await client.platformResourceUtilization
+      .findFirst(findFirstArgs)
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');

@@ -10861,14 +10861,14 @@ export interface TableFilter {
   database?: DatabaseFilter;
   /** Filter by the object’s `databaseId` field. */
   databaseId?: UUIDFilter;
-  /** Filter by the object’s `derives` relation. */
-  derives?: TableToManyDeriveFilter;
+  /** Filter by the object’s `derive` relation. */
+  derive?: DeriveFilter;
+  /** A related `derive` exists. */
+  deriveExists?: boolean;
   /** Filter by the object’s `derivesBySourceTableId` relation. */
   derivesBySourceTableId?: TableToManyDeriveFilter;
   /** `derivesBySourceTableId` exist. */
   derivesBySourceTableIdExist?: boolean;
-  /** `derives` exist. */
-  derivesExist?: boolean;
   /** Filter by the object’s `description` field. */
   description?: StringFilter;
   /** Filter by the object’s `embeddingChunks` relation. */
@@ -11091,7 +11091,7 @@ export interface TableInput {
   schemaId: string;
   singularName?: string;
   smartTags?: unknown;
-  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string (password / mfa / password_or_mfa / fresh_auth), or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
+  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string naming a step-up attribute as a lowercase identifier, or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
   stepUp?: unknown;
   tags?: string[];
   timestamps?: boolean;
@@ -11118,7 +11118,7 @@ export interface TablePatch {
   schemaId?: string;
   singularName?: string;
   smartTags?: unknown;
-  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string (password / mfa / password_or_mfa / fresh_auth), or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
+  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string naming a step-up attribute as a lowercase identifier, or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
   stepUp?: unknown;
   tags?: string[];
   timestamps?: boolean;
@@ -14911,7 +14911,11 @@ export interface UpdateWebauthnSettingPayload {
 }
 /** Information about a database table */
 export interface MetaTable {
+  /** Companion tables that belong to this one (empty for a companion or a table without companions) */
+  companions: MetaRelatedTable[];
   constraints: MetaConstraints;
+  /** The table this one is a companion of (null for a primary table) */
+  derivedFrom?: MetaRelatedTable | null;
   /** Description written for this table, or null */
   description?: string | null;
   fields: MetaField[];
@@ -15580,6 +15584,16 @@ export interface DatabaseProvisionModule {
   /** Subdomain prefix for the database. If null, auto-generated using unique_names + random chars */
   subdomain?: string | null;
   updatedAt: string;
+}
+/** A companion link between two tables (history, translations, chunks, realtime subscribers) */
+export interface MetaRelatedTable {
+  /** What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  schemaName: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
 }
 /** Table constraints */
 export interface MetaConstraints {

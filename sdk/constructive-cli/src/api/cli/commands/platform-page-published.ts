@@ -5,6 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
+import { ensureOk } from '../utils';
 import type { PlatformPagePublishedVariables } from '../../orm/query';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -33,7 +34,8 @@ export default async (
     const client = getClient();
     const result = await client.query
       .platformPagePublished(answers as unknown as PlatformPagePublishedVariables)
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: platformPagePublished');

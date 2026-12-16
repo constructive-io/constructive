@@ -4,9 +4,7 @@
  * DO NOT EDIT - changes will be overwritten
  */
 export type Base64EncodedBinary = unknown;
-export type ConstructiveInternalTypeEmail = unknown;
 export type ConstructiveInternalTypeImage = unknown;
-export type ConstructiveInternalTypeOrigin = unknown;
 export type FileVersion = unknown;
 export interface AuditLogAuth {
   actorId: string | null;
@@ -15,7 +13,7 @@ export interface AuditLogAuth {
   event: string | null;
   id: string | null;
   ipAddress: string | null;
-  origin: ConstructiveInternalTypeOrigin | null;
+  origin: string | null;
   success: boolean | null;
   userAgent: string | null;
 }
@@ -31,7 +29,7 @@ export interface CryptoAddress {
 }
 export interface Email {
   createdAt: string | null;
-  email: ConstructiveInternalTypeEmail | null;
+  email: string | null;
   id: string | null;
   isPrimary: boolean | null;
   isVerified: boolean | null;

@@ -21,6 +21,7 @@ import {
   databaseFunctionGraphKeys,
   databaseFunctionGraphExecutionCancelRequestKeys,
   databaseFunctionGraphExecutionKeys,
+  databaseFunctionGraphExecutionNodeAnswerKeys,
   databaseFunctionGraphExecutionNodeStateKeys,
   databaseFunctionGraphExecutionOutputKeys,
   databaseGraphCommitKeys,
@@ -39,6 +40,7 @@ import {
   functionGraphKeys,
   functionGraphExecutionCancelRequestKeys,
   functionGraphExecutionKeys,
+  functionGraphExecutionNodeAnswerKeys,
   functionGraphExecutionNodeStateKeys,
   functionGraphExecutionOutputKeys,
   functionGraphObjectKeys,
@@ -265,6 +267,28 @@ export const invalidate = {
         queryKey: databaseFunctionGraphExecutionKeys.detail(id),
       }),
   },
+  /** Invalidate databaseFunctionGraphExecutionNodeAnswer queries */ databaseFunctionGraphExecutionNodeAnswer:
+    {
+      /** Invalidate all databaseFunctionGraphExecutionNodeAnswer queries */ all: (
+        queryClient: QueryClient
+      ) =>
+        queryClient.invalidateQueries({
+          queryKey: databaseFunctionGraphExecutionNodeAnswerKeys.all,
+        }),
+      /** Invalidate databaseFunctionGraphExecutionNodeAnswer list queries */ lists: (
+        queryClient: QueryClient
+      ) =>
+        queryClient.invalidateQueries({
+          queryKey: databaseFunctionGraphExecutionNodeAnswerKeys.lists(),
+        }),
+      /** Invalidate a specific databaseFunctionGraphExecutionNodeAnswer */ detail: (
+        queryClient: QueryClient,
+        id: string | number
+      ) =>
+        queryClient.invalidateQueries({
+          queryKey: databaseFunctionGraphExecutionNodeAnswerKeys.detail(id),
+        }),
+    },
   /** Invalidate databaseFunctionGraphExecutionNodeState queries */ databaseFunctionGraphExecutionNodeState:
     {
       /** Invalidate all databaseFunctionGraphExecutionNodeState queries */ all: (
@@ -585,6 +609,27 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: functionGraphExecutionKeys.detail(id),
+      }),
+  },
+  /** Invalidate functionGraphExecutionNodeAnswer queries */ functionGraphExecutionNodeAnswer: {
+    /** Invalidate all functionGraphExecutionNodeAnswer queries */ all: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: functionGraphExecutionNodeAnswerKeys.all,
+      }),
+    /** Invalidate functionGraphExecutionNodeAnswer list queries */ lists: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: functionGraphExecutionNodeAnswerKeys.lists(),
+      }),
+    /** Invalidate a specific functionGraphExecutionNodeAnswer */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: functionGraphExecutionNodeAnswerKeys.detail(id),
       }),
   },
   /** Invalidate functionGraphExecutionNodeState queries */ functionGraphExecutionNodeState: {
@@ -2341,6 +2386,12 @@ export const remove = {
       queryKey: databaseFunctionGraphExecutionKeys.detail(id),
     });
   },
+  /** Remove databaseFunctionGraphExecutionNodeAnswer from cache */ databaseFunctionGraphExecutionNodeAnswer:
+    (queryClient: QueryClient, id: string | number) => {
+      queryClient.removeQueries({
+        queryKey: databaseFunctionGraphExecutionNodeAnswerKeys.detail(id),
+      });
+    },
   /** Remove databaseFunctionGraphExecutionNodeState from cache */ databaseFunctionGraphExecutionNodeState:
     (queryClient: QueryClient, id: string | number) => {
       queryClient.removeQueries({
@@ -2474,6 +2525,14 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: functionGraphExecutionKeys.detail(id),
+    });
+  },
+  /** Remove functionGraphExecutionNodeAnswer from cache */ functionGraphExecutionNodeAnswer: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: functionGraphExecutionNodeAnswerKeys.detail(id),
     });
   },
   /** Remove functionGraphExecutionNodeState from cache */ functionGraphExecutionNodeState: (
