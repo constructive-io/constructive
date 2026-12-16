@@ -467,8 +467,8 @@ describe('the step-up proof mutation with a verification secret', () => {
     expect((await sessionRow(SQL_SESSION_ID)).proofs).toEqual({});
   });
 
-  it('refuses a platform_service caller whose principal claim is absent', async () => {
-    await pg.query(`SET LOCAL ROLE ${PLATFORM_LOGIN}`);
+  it('refuses a service login caller whose principal claim is absent', async () => {
+    await pg.query(`SET LOCAL ROLE "${serviceLogin}"`);
     await pg.query(
       `SELECT set_config('jwt.claims.user_id', $1, true),
               set_config('jwt.claims.session_id', $2, true),
