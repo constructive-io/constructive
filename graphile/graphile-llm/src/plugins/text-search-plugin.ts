@@ -11,8 +11,8 @@
  * the conversion to SQL internally.
  *
  * Clients provide exactly one of `text` or `vector`; `vector` becomes optional.
- * Sending both, or neither, is an error; blank `text` on its own counts as not given. `unifiedSearch` text is embedded too, so pgvector
- * participates alongside the text adapters.
+ * Sending both, or neither, is an error; blank `text` on its own counts as not given. `unifiedSearch` text is embedded too
+ * on a table with a vector column, so pgvector participates alongside the text adapters.
  *
  * The text is embedded while the operation is planned (see embed-inputs.ts),
  * before SQL is built.
@@ -20,10 +20,15 @@
  * If no embedder is configured, `text` on `VectorNearbyInput` is an error and
  * `unifiedSearch` runs on the text adapters only.
  *
- * If the embedder returns null, behavior depends on `onQuotaExceeded`:
- * - `'degrade'` (default): drops the text and continues without the vector
- *   filter (text-only search for `unifiedSearch`).
+ * If the embed fails, behavior depends on `onQuotaExceeded`:
+ * - `'degrade'` (default): `unifiedSearch` logs the reason and runs on its text
+ *   adapters only. A `VectorNearbyInput.text` whose provider answers with no
+ *   vector drops that filter and the other filters run.
  * - `'throw'`: throws an error.
+ *
+ * A provider call that fails (unreachable, an error status) fails a
+ * `VectorNearbyInput.text` search under either policy, because nothing stands
+ * in for that filter.
  */
 
 import type { GraphileConfig } from 'graphile-config';

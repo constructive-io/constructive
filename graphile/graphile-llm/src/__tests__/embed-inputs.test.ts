@@ -12,7 +12,7 @@ import * as graphql from 'graphql';
 import { parse, validate } from 'graphql';
 import type { PgTestClient } from 'pgsql-test';
 
-import { createEmbedIndex, embedField } from '../../src/embed-inputs';
+import { createEmbedIndex, embedField, type EmbedRule, toVectorEmbedder } from '../../src/embed-inputs';
 import { llmConfigStore } from '../../src/embedder';
 import { createLlmModulePlugin } from '../../src/plugins/llm-module-plugin';
 import { createLlmTextMutationPlugin } from '../../src/plugins/text-mutation-plugin';
@@ -37,12 +37,13 @@ const VECTORS: Record<string, number[]> = {
 };
 const vectorFor = (text: string) => VECTORS[text] ?? [1, 1, 1];
 
-type EmbedderShape = 'result' | 'null' | 'empty';
+type EmbedderShape = 'result' | 'null' | 'empty' | 'throw' | 'gateway-error';
 let shape: EmbedderShape = 'result';
 const calls: Array<{ text: string; intent?: EmbeddingIntent; overrides: unknown }> = [];
 
 // `result` is the provider shape ({ embedding }); `null` and `empty` are a
-// provider answering with no vector.
+// provider answering with no vector; `throw` is an unreachable gateway and
+// `gateway-error` a non-2xx answer whose body is a long HTML page.
 function fakeEmbedderPlugin(configured: boolean): GraphileConfig.Plugin {
   return {
     name: 'FakeEmbedderPlugin',
@@ -54,6 +55,12 @@ function fakeEmbedderPlugin(configured: boolean): GraphileConfig.Plugin {
           (build as any).llmEmbedder = configured
             ? async (text: string, _model?: string, intent?: EmbeddingIntent) => {
               calls.push({ text, intent, overrides: llmConfigStore.getStore() });
+              if (shape === 'throw') {
+                throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:3005') });
+              }
+              if (shape === 'gateway-error') {
+                throw new Error(`gateway embeddings failed: 502 <html>\n${'<p>Bad Gateway</p>\n'.repeat(200)}</html>`);
+              }
               if (shape === 'null') return null;
               if (shape === 'empty') return { embedding: [] as number[] };
               return { embedding: vectorFor(text), promptTokens: 1 };
@@ -86,6 +93,12 @@ const SETUP_SQL = `
     embedding vector(3)
   );
   COMMENT ON COLUMN llm_embed_inputs.frozen_docs.embedding IS E'@behavior -attribute:update';
+  CREATE TABLE llm_embed_inputs.notes (
+    id serial PRIMARY KEY,
+    body text NOT NULL,
+    tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', body)) STORED
+  );
+  INSERT INTO llm_embed_inputs.notes (body) VALUES ('warehouse lease'), ('quarterly revenue');
 `;
 
 interface Harness {
@@ -173,6 +186,10 @@ const CREATE_FROM_TEXT = `
 
 const names = (r: GraphQLResponse<DocsResult>) => r.data!.allDocs.nodes.map((n) => n.name);
 
+const PROVIDER_REASON = /^\[graphile-llm\] embed failed: .*fetch failed \(connect ECONNREFUSED 127\.0\.0\.1:3005\)$/;
+const embedFailureLines = (warn: jest.SpyInstance) =>
+  warn.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('embed failed'));
+
 describe('plan-time embedding (onQuotaExceeded: degrade)', () => {
   let h: Harness;
 
@@ -185,6 +202,7 @@ describe('plan-time embedding (onQuotaExceeded: degrade)', () => {
     await h.db.beforeEach();
   });
   afterEach(async () => {
+    jest.restoreAllMocks();
     await h.db.afterEach();
     await h.pg.afterEach();
   });
@@ -351,6 +369,17 @@ describe('plan-time embedding (onQuotaExceeded: degrade)', () => {
     expect(calls).toEqual([]);
   });
 
+  it('does not embed unifiedSearch on a table without a vector column', async () => {
+    const result = await h.query<{ allNotes: { nodes: Array<{ body: string }> } }>(
+      'query($t: String!) { allNotes(where: { unifiedSearch: $t }) { nodes { body } } }',
+      { t: 'warehouse' }
+    );
+
+    expect(result.errors).toBeUndefined();
+    expect(result.data!.allNotes.nodes).toEqual([{ body: 'warehouse lease' }]);
+    expect(calls).toEqual([]);
+  });
+
   it('drops the vector filter when the embedder returns null', async () => {
     shape = 'null';
     const result = await h.query<DocsResult>(BY_TEXT, { t: 'rent' });
@@ -360,21 +389,57 @@ describe('plan-time embedding (onQuotaExceeded: degrade)', () => {
     expect(result.data!.allDocs.nodes.every((n) => n.embeddingVectorDistance === null)).toBe(true);
   });
 
-  it('falls back to text-only unifiedSearch when the embedder returns null', async () => {
-    shape = 'null';
+  it('fails a text search when the embedder throws, rather than returning rows the filter did not match', async () => {
+    shape = 'throw';
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const result = await h.query<DocsResult>(BY_TEXT, { t: 'rent' });
+
+    expect(result.data?.allDocs ?? null).toBeNull();
+    expect(result.errors?.[0]?.message).toMatch(
+      /^VectorNearbyInput: could not embed `text`, because the call to the embedding provider failed\. Send `vector` instead, or retry once the embedding provider answers; the server log has the reason it failed\.$/
+    );
+    expect(embedFailureLines(warn)).toEqual([expect.stringMatching(PROVIDER_REASON)]);
+  });
+
+  it.each([
+    ['null', /^\[graphile-llm\] embed failed: .*the provider returned no vector$/],
+    ['throw', PROVIDER_REASON]
+  ] as const)('falls back to text-only unifiedSearch and logs why, once, when the embed fails (%s)', async (failure, logLine) => {
+    shape = failure;
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const result = await h.query<DocsResult>(UNIFIED, { t: 'warehouse' });
 
     expect(result.errors).toBeUndefined();
     expect(result.data!.allDocs.nodes).toEqual([
       { name: 'warehouse-lease.txt', embeddingVectorDistance: null }
     ]);
+    expect(embedFailureLines(warn)).toEqual([expect.stringMatching(logLine)]);
   });
 
-  it('fails a create when the embedder returns null, and writes nothing', async () => {
-    shape = 'null';
+  it('logs a long, multi-line gateway error on one bounded line', async () => {
+    shape = 'gateway-error';
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const result = await h.query<DocsResult>(UNIFIED, { t: 'warehouse' });
+
+    expect(result.errors).toBeUndefined();
+    const lines = embedFailureLines(warn);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/gateway embeddings failed: 502 <html> <p>Bad Gateway<\/p>/);
+    expect(lines[0]).not.toMatch(/\n/);
+    expect(lines[0].length).toBeLessThan(500);
+  });
+
+  it.each([
+    ['null', []],
+    ['throw', [expect.stringMatching(PROVIDER_REASON)]]
+  ] as const)('fails a create when the embed fails (%s), and writes nothing', async (failure, logged) => {
+    shape = failure;
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const result = await h.query(CREATE_FROM_TEXT, { name: 'quota.txt', t: 'rent' });
 
     expect(result.errors?.[0]?.message).toMatch(/EMBED_FAILED: Cannot embed embeddingText/);
+    expect(result.errors?.[0]?.message).not.toMatch(/fetch failed|ECONNREFUSED/);
+    expect(embedFailureLines(warn)).toEqual(logged);
     const rows = await h.pg.query("SELECT 1 FROM llm_embed_inputs.docs WHERE name = 'quota.txt'");
     expect(rows.rows).toHaveLength(0);
   });
@@ -437,14 +502,19 @@ describe('plan-time embedding (onQuotaExceeded: throw)', () => {
     await h.db.beforeEach();
   });
   afterEach(async () => {
+    jest.restoreAllMocks();
     await h.db.afterEach();
     await h.pg.afterEach();
   });
 
-  it('fails a text search when the embedder returns null', async () => {
+  it.each([
+    ['null', /^VectorNearbyInput: embedding failed \(provider unavailable\)/],
+    ['throw', /^VectorNearbyInput: could not embed `text`, because the call to the embedding provider failed/]
+  ] as const)('fails a text search when the embed fails (%s)', async (failure, message) => {
+    shape = failure;
     const result = await h.query(BY_TEXT, { t: 'rent' });
 
-    expect(result.errors?.[0]?.message).toMatch(/VectorNearbyInput: embedding failed/);
+    expect(result.errors?.[0]?.message).toMatch(message);
   });
 
   it('fails a text search when the embedder returns an empty vector', async () => {
@@ -454,10 +524,32 @@ describe('plan-time embedding (onQuotaExceeded: throw)', () => {
     expect(result.errors?.[0]?.message).toMatch(/VectorNearbyInput: embedding failed/);
   });
 
-  it('fails unifiedSearch when the embedder returns null', async () => {
+  it.each([
+    ['null', []],
+    ['throw', [expect.stringMatching(PROVIDER_REASON)]]
+  ] as const)('fails unifiedSearch when the embed fails (%s)', async (failure, logged) => {
+    shape = failure;
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const result = await h.query(UNIFIED, { t: 'warehouse' });
 
     expect(result.errors?.[0]?.message).toMatch(/unifiedSearch: embedding failed.*onQuotaExceeded is set to 'throw'/);
+    expect(embedFailureLines(warn)).toEqual(logged);
+  });
+
+  it('logs one provider call that two filters share once', async () => {
+    shape = 'throw';
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const result = await h.query<DocsResult>(`
+      query {
+        allDocs(where: { unifiedSearch: "rent", vectorEmbedding: { text: "rent", metric: COSINE } }) {
+          nodes { name }
+        }
+      }
+    `);
+
+    expect(result.errors).toBeDefined();
+    expect(calls.map((c) => c.text)).toEqual(['rent']);
+    expect(embedFailureLines(warn)).toEqual([expect.stringMatching(PROVIDER_REASON)]);
   });
 });
 
@@ -525,5 +617,31 @@ describe('embeddable-input reachability', () => {
     const b = cyclicFilters();
     expect(childFirst.reaches(b.child)).toBe(true);
     expect(childFirst.reaches(b.parent)).toBe(true);
+  });
+});
+
+describe('an embed call that throws', () => {
+  const providerError = new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:3005') });
+  const embed = toVectorEmbedder(async () => { throw providerError; });
+
+  it.each<[string, EmbedRule]>([
+    ['a VectorNearbyInput text under degrade', { kind: 'nearby', into: 'vector', onQuotaExceeded: 'degrade' }],
+    ['unifiedSearch under throw', { kind: 'unified', onQuotaExceeded: 'throw' }],
+    ['a {col}Text write', { kind: 'companion', into: 'vector', required: false }]
+  ])('fails %s with the provider error as its cause', async (_case, rule) => {
+    const { GraphQLFloat, GraphQLInputObjectType, GraphQLList, GraphQLString } = graphql;
+    const input = new GraphQLInputObjectType({
+      name: 'ProbeInput',
+      fields: {
+        vector: { type: new GraphQLList(GraphQLFloat) },
+        text: embedField(rule, { type: GraphQLString })
+      }
+    });
+
+    const failure = await createEmbedIndex(graphql).embedValue(input, { text: 'rent' }, embed).catch((e: unknown) => e);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBe(providerError);
+    expect((failure as Error).cause).toBe(providerError);
   });
 });
