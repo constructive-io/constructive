@@ -7,7 +7,7 @@ Execute the seedOrgLimitDefaults mutation
 ## Usage
 
 ```typescript
-db.mutation.seedOrgLimitDefaults({ input: { defaults: '<JSON>' } }).execute()
+db.mutation.seedOrgLimitDefaults({ input: { defaults: '<JSON>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.seedOrgLimitDefaults({ input: { defaults: '<JSON>' } }).execute()
 ### Run seedOrgLimitDefaults
 
 ```typescript
-const result = await db.mutation.seedOrgLimitDefaults({ input: { defaults: '<JSON>' } }).execute();
+const result = await db.mutation.seedOrgLimitDefaults({ input: { defaults: '<JSON>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

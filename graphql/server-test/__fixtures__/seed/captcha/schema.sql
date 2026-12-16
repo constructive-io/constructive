@@ -263,9 +263,9 @@ BEGIN
       FROM constructive_auth_private.sessions AS sess
   WHERE
     sess.id = v_session_id
-    AND CASE sess.origin IS NULL 
-    WHEN true THEN jwt_public.current_origin() IS NULL 
-    ELSE sess.origin = jwt_public.current_origin() 
+    AND CASE sess.origin IS NULL
+    WHEN true THEN jwt_public.current_origin() IS NULL
+    ELSE sess.origin = jwt_public.current_origin()
   END;
   IF NOT (found) THEN
       PERFORM errors.raise_error('STEP_UP_SESSION_INVALID', '{}', 'public');
@@ -294,9 +294,9 @@ BEGIN
       PERFORM errors.raise_error('STEP_UP_INVALID_TYPE', jsonb_build_object('method', stamp_session_proof.method), 'public');
   END IF;
   UPDATE constructive_auth_private.sessions AS sess SET proofs = proofs || jsonb_build_object(stamp_session_proof.method, now()) WHERE sess.id = v_session_id
-    AND CASE sess.origin IS NULL 
-    WHEN true THEN jwt_public.current_origin() IS NULL 
-    ELSE sess.origin = jwt_public.current_origin() 
+    AND CASE sess.origin IS NULL
+    WHEN true THEN jwt_public.current_origin() IS NULL
+    ELSE sess.origin = jwt_public.current_origin()
   END RETURNING * INTO v_session;
   IF NOT (found) THEN
       PERFORM errors.raise_error('STEP_UP_SESSION_INVALID', '{}', 'public');

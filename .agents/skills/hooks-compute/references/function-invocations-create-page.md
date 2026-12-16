@@ -7,7 +7,7 @@ React Query mutation hook for functionInvocationsCreatePage
 ## Usage
 
 ```typescript
-const { mutate } = useFunctionInvocationsCreatePageMutation(); mutate({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } });
+const { mutate } = useFunctionInvocationsCreatePageMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useFunctionInvocationsCreatePageMutation(); mutate({ input: {
 ### Use useFunctionInvocationsCreatePageMutation
 
 ```typescript
-const { mutate, isLoading } = useFunctionInvocationsCreatePageMutation();
+const { mutate, isPending } = useFunctionInvocationsCreatePageMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } });
 ```

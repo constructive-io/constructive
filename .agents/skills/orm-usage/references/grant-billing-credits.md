@@ -7,7 +7,7 @@ Execute the grantBillingCredits mutation
 ## Usage
 
 ```typescript
-db.mutation.grantBillingCredits({ input: '<GrantBillingCreditsInput>' }).execute()
+db.mutation.grantBillingCredits({ input: '<GrantBillingCreditsInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.grantBillingCredits({ input: '<GrantBillingCreditsInput>' }).execute
 ### Run grantBillingCredits
 
 ```typescript
-const result = await db.mutation.grantBillingCredits({ input: '<GrantBillingCreditsInput>' }).execute();
+const result = await db.mutation.grantBillingCredits({ input: '<GrantBillingCreditsInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

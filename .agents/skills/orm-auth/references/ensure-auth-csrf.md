@@ -7,7 +7,7 @@ Execute the ensureAuthCsrf mutation
 ## Usage
 
 ```typescript
-db.mutation.ensureAuthCsrf({ input: { existingToken: '<String>' } }).execute()
+db.mutation.ensureAuthCsrf({ input: { existingToken: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.ensureAuthCsrf({ input: { existingToken: '<String>' } }).execute()
 ### Run ensureAuthCsrf
 
 ```typescript
-const result = await db.mutation.ensureAuthCsrf({ input: { existingToken: '<String>' } }).execute();
+const result = await db.mutation.ensureAuthCsrf({ input: { existingToken: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

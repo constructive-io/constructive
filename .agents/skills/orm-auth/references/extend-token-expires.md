@@ -7,7 +7,7 @@ Execute the extendTokenExpires mutation
 ## Usage
 
 ```typescript
-db.mutation.extendTokenExpires({ input: { amount: '<IntervalInput>' } }).execute()
+db.mutation.extendTokenExpires({ input: { amount: '<IntervalInput>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.extendTokenExpires({ input: { amount: '<IntervalInput>' } }).execute
 ### Run extendTokenExpires
 
 ```typescript
-const result = await db.mutation.extendTokenExpires({ input: { amount: '<IntervalInput>' } }).execute();
+const result = await db.mutation.extendTokenExpires({ input: { amount: '<IntervalInput>' } }, { select: { clientMutationId: true } }).execute();
 ```

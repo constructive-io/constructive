@@ -7,7 +7,7 @@ Execute the infraSetAndCommit mutation
 ## Usage
 
 ```typescript
-db.mutation.infraSetAndCommit({ input: '<InfraSetAndCommitInput>' }).execute()
+db.mutation.infraSetAndCommit({ input: '<InfraSetAndCommitInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.infraSetAndCommit({ input: '<InfraSetAndCommitInput>' }).execute()
 ### Run infraSetAndCommit
 
 ```typescript
-const result = await db.mutation.infraSetAndCommit({ input: '<InfraSetAndCommitInput>' }).execute();
+const result = await db.mutation.infraSetAndCommit({ input: '<InfraSetAndCommitInput>' }, { select: { clientMutationId: true } }).execute();
 ```

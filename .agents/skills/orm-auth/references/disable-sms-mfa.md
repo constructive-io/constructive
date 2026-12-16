@@ -7,7 +7,7 @@ Execute the disableSmsMfa mutation
 ## Usage
 
 ```typescript
-db.mutation.disableSmsMfa({ input: '<DisableSmsMfaInput>' }).execute()
+db.mutation.disableSmsMfa({ input: '<DisableSmsMfaInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.disableSmsMfa({ input: '<DisableSmsMfaInput>' }).execute()
 ### Run disableSmsMfa
 
 ```typescript
-const result = await db.mutation.disableSmsMfa({ input: '<DisableSmsMfaInput>' }).execute();
+const result = await db.mutation.disableSmsMfa({ input: '<DisableSmsMfaInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

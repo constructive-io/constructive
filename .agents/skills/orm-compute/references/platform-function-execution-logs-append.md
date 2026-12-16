@@ -7,7 +7,7 @@ Execute the platformFunctionExecutionLogsAppend mutation
 ## Usage
 
 ```typescript
-db.mutation.platformFunctionExecutionLogsAppend({ input: '<PlatformFunctionExecutionLogsAppendInput>' }).execute()
+db.mutation.platformFunctionExecutionLogsAppend({ input: '<PlatformFunctionExecutionLogsAppendInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformFunctionExecutionLogsAppend({ input: '<PlatformFunctionExecu
 ### Run platformFunctionExecutionLogsAppend
 
 ```typescript
-const result = await db.mutation.platformFunctionExecutionLogsAppend({ input: '<PlatformFunctionExecutionLogsAppendInput>' }).execute();
+const result = await db.mutation.platformFunctionExecutionLogsAppend({ input: '<PlatformFunctionExecutionLogsAppendInput>' }, { select: { clientMutationId: true } }).execute();
 ```

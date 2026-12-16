@@ -7,7 +7,7 @@ Execute the getMfaStatus query
 ## Usage
 
 ```typescript
-db.query.getMfaStatus().execute()
+db.query.getMfaStatus({ select: { backupCodesCount: true, emailMfaEnabled: true, smsMfaEnabled: true, totpEnabled: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.query.getMfaStatus().execute()
 ### Run getMfaStatus
 
 ```typescript
-const result = await db.query.getMfaStatus().execute();
+const result = await db.query.getMfaStatus({ select: { backupCodesCount: true, emailMfaEnabled: true, smsMfaEnabled: true, totpEnabled: true } }).execute();
 ```

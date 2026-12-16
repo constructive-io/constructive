@@ -7,7 +7,7 @@ React Query mutation hook for updatePrincipal
 ## Usage
 
 ```typescript
-const { mutate } = useUpdatePrincipalMutation(); mutate({ input: '<UpdatePrincipalInput>' });
+const { mutate } = useUpdatePrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<UpdatePrincipalInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useUpdatePrincipalMutation(); mutate({ input: '<UpdatePrincip
 ### Use useUpdatePrincipalMutation
 
 ```typescript
-const { mutate, isLoading } = useUpdatePrincipalMutation();
+const { mutate, isPending } = useUpdatePrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<UpdatePrincipalInput>' });
 ```

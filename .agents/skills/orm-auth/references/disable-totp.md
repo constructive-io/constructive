@@ -7,7 +7,7 @@ Execute the disableTotp mutation
 ## Usage
 
 ```typescript
-db.mutation.disableTotp({ input: { totpValue: '<String>' } }).execute()
+db.mutation.disableTotp({ input: { totpValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.disableTotp({ input: { totpValue: '<String>' } }).execute()
 ### Run disableTotp
 
 ```typescript
-const result = await db.mutation.disableTotp({ input: { totpValue: '<String>' } }).execute();
+const result = await db.mutation.disableTotp({ input: { totpValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

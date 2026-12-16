@@ -7,7 +7,7 @@ Execute the deleteOrgPrincipal mutation
 ## Usage
 
 ```typescript
-db.mutation.deleteOrgPrincipal({ input: { principalId: '<UUID>' } }).execute()
+db.mutation.deleteOrgPrincipal({ input: { principalId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.deleteOrgPrincipal({ input: { principalId: '<UUID>' } }).execute()
 ### Run deleteOrgPrincipal
 
 ```typescript
-const result = await db.mutation.deleteOrgPrincipal({ input: { principalId: '<UUID>' } }).execute();
+const result = await db.mutation.deleteOrgPrincipal({ input: { principalId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

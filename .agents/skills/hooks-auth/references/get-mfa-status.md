@@ -7,7 +7,7 @@ React Query query hook for getMfaStatus
 ## Usage
 
 ```typescript
-useGetMfaStatusQuery()
+useGetMfaStatusQuery({ selection: { fields: { backupCodesCount: true, emailMfaEnabled: true, smsMfaEnabled: true, totpEnabled: true } } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useGetMfaStatusQuery()
 ### Use useGetMfaStatusQuery
 
 ```typescript
-const { data, isLoading } = useGetMfaStatusQuery();
+const { data, isPending } = useGetMfaStatusQuery({ selection: { fields: { backupCodesCount: true, emailMfaEnabled: true, smsMfaEnabled: true, totpEnabled: true } } });
 ```

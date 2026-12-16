@@ -7,7 +7,7 @@ Replaces a `Function`'s definition from its source text; its database, schema an
 ## Usage
 
 ```typescript
-db.mutation.updateFunctionFromSource({ input: { id: '<UUID>', source: '<String>' } }).execute()
+db.mutation.updateFunctionFromSource({ input: { id: '<UUID>', source: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.updateFunctionFromSource({ input: { id: '<UUID>', source: '<String>'
 ### Run updateFunctionFromSource
 
 ```typescript
-const result = await db.mutation.updateFunctionFromSource({ input: { id: '<UUID>', source: '<String>' } }).execute();
+const result = await db.mutation.updateFunctionFromSource({ input: { id: '<UUID>', source: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

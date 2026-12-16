@@ -7,7 +7,7 @@ React Query mutation hook for platformInfraSetAndCommit
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformInfraSetAndCommitMutation(); mutate({ input: '<PlatformInfraSetAndCommitInput>' });
+const { mutate } = usePlatformInfraSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<PlatformInfraSetAndCommitInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformInfraSetAndCommitMutation(); mutate({ input: '<Pla
 ### Use usePlatformInfraSetAndCommitMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformInfraSetAndCommitMutation();
+const { mutate, isPending } = usePlatformInfraSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<PlatformInfraSetAndCommitInput>' });
 ```

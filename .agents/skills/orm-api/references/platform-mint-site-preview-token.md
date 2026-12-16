@@ -7,7 +7,7 @@ Execute the platformMintSitePreviewToken mutation
 ## Usage
 
 ```typescript
-db.mutation.platformMintSitePreviewToken({ input: { siteId: '<UUID>', target: '<String>', targetKind: '<String>', ttlSeconds: '<Int>' } }).execute()
+db.mutation.platformMintSitePreviewToken({ input: { siteId: '<UUID>', target: '<String>', targetKind: '<String>', ttlSeconds: '<Int>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformMintSitePreviewToken({ input: { siteId: '<UUID>', target: '<
 ### Run platformMintSitePreviewToken
 
 ```typescript
-const result = await db.mutation.platformMintSitePreviewToken({ input: { siteId: '<UUID>', target: '<String>', targetKind: '<String>', ttlSeconds: '<Int>' } }).execute();
+const result = await db.mutation.platformMintSitePreviewToken({ input: { siteId: '<UUID>', target: '<String>', targetKind: '<String>', ttlSeconds: '<Int>' } }, { select: { clientMutationId: true } }).execute();
 ```

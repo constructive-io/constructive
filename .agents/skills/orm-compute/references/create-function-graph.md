@@ -7,7 +7,7 @@ Execute the createFunctionGraph mutation
 ## Usage
 
 ```typescript
-db.mutation.createFunctionGraph({ input: '<CreateFunctionGraphInput>' }).execute()
+db.mutation.createFunctionGraph({ input: '<CreateFunctionGraphInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.createFunctionGraph({ input: '<CreateFunctionGraphInput>' }).execute
 ### Run createFunctionGraph
 
 ```typescript
-const result = await db.mutation.createFunctionGraph({ input: '<CreateFunctionGraphInput>' }).execute();
+const result = await db.mutation.createFunctionGraph({ input: '<CreateFunctionGraphInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -14,7 +14,7 @@ Example usage:
 ## Usage
 
 ```typescript
-db.mutation.requestDatabase({ input: '<RequestDatabaseInput>' }).execute()
+db.mutation.requestDatabase({ input: '<RequestDatabaseInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -22,5 +22,5 @@ db.mutation.requestDatabase({ input: '<RequestDatabaseInput>' }).execute()
 ### Run requestDatabase
 
 ```typescript
-const result = await db.mutation.requestDatabase({ input: '<RequestDatabaseInput>' }).execute();
+const result = await db.mutation.requestDatabase({ input: '<RequestDatabaseInput>' }, { select: { clientMutationId: true } }).execute();
 ```

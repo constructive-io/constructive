@@ -7,7 +7,7 @@ Execute the _secretsRotate mutation
 ## Usage
 
 ```typescript
-db.mutation._secretsRotate({ input: '<_SecretsRotateInput>' }).execute()
+db.mutation._secretsRotate({ input: '<_SecretsRotateInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation._secretsRotate({ input: '<_SecretsRotateInput>' }).execute()
 ### Run _secretsRotate
 
 ```typescript
-const result = await db.mutation._secretsRotate({ input: '<_SecretsRotateInput>' }).execute();
+const result = await db.mutation._secretsRotate({ input: '<_SecretsRotateInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

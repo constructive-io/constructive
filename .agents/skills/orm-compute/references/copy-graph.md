@@ -7,7 +7,7 @@ Execute the copyGraph mutation
 ## Usage
 
 ```typescript
-db.mutation.copyGraph({ input: { graphId: '<UUID>', name: '<String>', scopeId: '<UUID>' } }).execute()
+db.mutation.copyGraph({ input: { graphId: '<UUID>', name: '<String>', scopeId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.copyGraph({ input: { graphId: '<UUID>', name: '<String>', scopeId: '
 ### Run copyGraph
 
 ```typescript
-const result = await db.mutation.copyGraph({ input: { graphId: '<UUID>', name: '<String>', scopeId: '<UUID>' } }).execute();
+const result = await db.mutation.copyGraph({ input: { graphId: '<UUID>', name: '<String>', scopeId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for saveGraph
 ## Usage
 
 ```typescript
-const { mutate } = useSaveGraphMutation(); mutate({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } });
+const { mutate } = useSaveGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSaveGraphMutation(); mutate({ input: { graphId: '<UUID>', 
 ### Use useSaveGraphMutation
 
 ```typescript
-const { mutate, isLoading } = useSaveGraphMutation();
+const { mutate, isPending } = useSaveGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } });
 ```

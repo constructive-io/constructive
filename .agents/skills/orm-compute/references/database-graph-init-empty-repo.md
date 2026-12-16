@@ -7,7 +7,7 @@ Execute the databaseGraphInitEmptyRepo mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseGraphInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }).execute()
+db.mutation.databaseGraphInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseGraphInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID
 ### Run databaseGraphInitEmptyRepo
 
 ```typescript
-const result = await db.mutation.databaseGraphInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }).execute();
+const result = await db.mutation.databaseGraphInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

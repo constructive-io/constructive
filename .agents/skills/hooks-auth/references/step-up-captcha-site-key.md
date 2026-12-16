@@ -15,5 +15,5 @@ useStepUpCaptchaSiteKeyQuery()
 ### Use useStepUpCaptchaSiteKeyQuery
 
 ```typescript
-const { data, isLoading } = useStepUpCaptchaSiteKeyQuery();
+const { data, isPending } = useStepUpCaptchaSiteKeyQuery();
 ```

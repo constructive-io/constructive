@@ -7,7 +7,7 @@ Execute the deleteSitePreview mutation
 ## Usage
 
 ```typescript
-db.mutation.deleteSitePreview({ input: { targetName: '<String>', targetSiteId: '<UUID>' } }).execute()
+db.mutation.deleteSitePreview({ input: { targetName: '<String>', targetSiteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.deleteSitePreview({ input: { targetName: '<String>', targetSiteId: '
 ### Run deleteSitePreview
 
 ```typescript
-const result = await db.mutation.deleteSitePreview({ input: { targetName: '<String>', targetSiteId: '<UUID>' } }).execute();
+const result = await db.mutation.deleteSitePreview({ input: { targetName: '<String>', targetSiteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

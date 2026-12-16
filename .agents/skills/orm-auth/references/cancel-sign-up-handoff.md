@@ -7,7 +7,7 @@ Execute the cancelSignUpHandoff mutation
 ## Usage
 
 ```typescript
-db.mutation.cancelSignUpHandoff({ input: { codeChallenge: '<String>', email: '<String>' } }).execute()
+db.mutation.cancelSignUpHandoff({ input: { codeChallenge: '<String>', email: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.cancelSignUpHandoff({ input: { codeChallenge: '<String>', email: '<S
 ### Run cancelSignUpHandoff
 
 ```typescript
-const result = await db.mutation.cancelSignUpHandoff({ input: { codeChallenge: '<String>', email: '<String>' } }).execute();
+const result = await db.mutation.cancelSignUpHandoff({ input: { codeChallenge: '<String>', email: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

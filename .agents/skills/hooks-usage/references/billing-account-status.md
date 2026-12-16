@@ -7,7 +7,7 @@ React Query query hook for billingAccountStatus
 ## Usage
 
 ```typescript
-useBillingAccountStatusQuery({ entityId: '<UUID>' })
+useBillingAccountStatusQuery({ variables: { entityId: '<UUID>' }, selection: { fields: { availableActions: true, billingEnabled: true, canManage: true, creditsPerCent: true, deletionBlockedReason: true, lifecycle: true, reviewReason: true } } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useBillingAccountStatusQuery({ entityId: '<UUID>' })
 ### Use useBillingAccountStatusQuery
 
 ```typescript
-const { data, isLoading } = useBillingAccountStatusQuery({ entityId: '<UUID>' });
+const { data, isPending } = useBillingAccountStatusQuery({ variables: { entityId: '<UUID>' }, selection: { fields: { availableActions: true, billingEnabled: true, canManage: true, creditsPerCent: true, deletionBlockedReason: true, lifecycle: true, reviewReason: true } } });
 ```

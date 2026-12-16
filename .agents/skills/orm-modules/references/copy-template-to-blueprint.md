@@ -7,7 +7,7 @@ Creates a new blueprint by copying a template definition. Checks visibility: own
 ## Usage
 
 ```typescript
-db.mutation.copyTemplateToBlueprint({ input: { databaseId: '<UUID>', displayNameOverride: '<String>', nameOverride: '<String>', ownerId: '<UUID>', templateId: '<UUID>' } }).execute()
+db.mutation.copyTemplateToBlueprint({ input: { databaseId: '<UUID>', displayNameOverride: '<String>', nameOverride: '<String>', ownerId: '<UUID>', templateId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.copyTemplateToBlueprint({ input: { databaseId: '<UUID>', displayName
 ### Run copyTemplateToBlueprint
 
 ```typescript
-const result = await db.mutation.copyTemplateToBlueprint({ input: { databaseId: '<UUID>', displayNameOverride: '<String>', nameOverride: '<String>', ownerId: '<UUID>', templateId: '<UUID>' } }).execute();
+const result = await db.mutation.copyTemplateToBlueprint({ input: { databaseId: '<UUID>', displayNameOverride: '<String>', nameOverride: '<String>', ownerId: '<UUID>', templateId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

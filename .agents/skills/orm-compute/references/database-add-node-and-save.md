@@ -7,7 +7,7 @@ Execute the databaseAddNodeAndSave mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseAddNodeAndSave({ input: '<DatabaseAddNodeAndSaveInput>' }).execute()
+db.mutation.databaseAddNodeAndSave({ input: '<DatabaseAddNodeAndSaveInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseAddNodeAndSave({ input: '<DatabaseAddNodeAndSaveInput>' }).e
 ### Run databaseAddNodeAndSave
 
 ```typescript
-const result = await db.mutation.databaseAddNodeAndSave({ input: '<DatabaseAddNodeAndSaveInput>' }).execute();
+const result = await db.mutation.databaseAddNodeAndSave({ input: '<DatabaseAddNodeAndSaveInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

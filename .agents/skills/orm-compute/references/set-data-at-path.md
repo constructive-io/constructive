@@ -7,7 +7,7 @@ Execute the setDataAtPath mutation
 ## Usage
 
 ```typescript
-db.mutation.setDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }).execute()
+db.mutation.setDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.setDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<U
 ### Run setDataAtPath
 
 ```typescript
-const result = await db.mutation.setDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }).execute();
+const result = await db.mutation.setDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

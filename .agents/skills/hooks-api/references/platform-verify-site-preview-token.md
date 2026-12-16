@@ -7,7 +7,7 @@ React Query query hook for platformVerifySitePreviewToken
 ## Usage
 
 ```typescript
-usePlatformVerifySitePreviewTokenQuery({ siteId: '<UUID>', token: '<String>' })
+usePlatformVerifySitePreviewTokenQuery({ variables: { siteId: '<UUID>', token: '<String>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ usePlatformVerifySitePreviewTokenQuery({ siteId: '<UUID>', token: '<String>' })
 ### Use usePlatformVerifySitePreviewTokenQuery
 
 ```typescript
-const { data, isLoading } = usePlatformVerifySitePreviewTokenQuery({ siteId: '<UUID>', token: '<String>' });
+const { data, isPending } = usePlatformVerifySitePreviewTokenQuery({ variables: { siteId: '<UUID>', token: '<String>' } });
 ```

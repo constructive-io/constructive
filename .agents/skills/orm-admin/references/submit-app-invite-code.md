@@ -7,7 +7,7 @@ Execute the submitAppInviteCode mutation
 ## Usage
 
 ```typescript
-db.mutation.submitAppInviteCode({ input: { token: '<String>' } }).execute()
+db.mutation.submitAppInviteCode({ input: { token: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.submitAppInviteCode({ input: { token: '<String>' } }).execute()
 ### Run submitAppInviteCode
 
 ```typescript
-const result = await db.mutation.submitAppInviteCode({ input: { token: '<String>' } }).execute();
+const result = await db.mutation.submitAppInviteCode({ input: { token: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

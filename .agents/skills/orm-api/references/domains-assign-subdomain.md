@@ -7,7 +7,7 @@ Execute the domainsAssignSubdomain mutation
 ## Usage
 
 ```typescript
-db.mutation.domainsAssignSubdomain({ input: { apex: '<String>', label: '<String>', maxAttempts: '<Int>' } }).execute()
+db.mutation.domainsAssignSubdomain({ input: { apex: '<String>', label: '<String>', maxAttempts: '<Int>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.domainsAssignSubdomain({ input: { apex: '<String>', label: '<String>
 ### Run domainsAssignSubdomain
 
 ```typescript
-const result = await db.mutation.domainsAssignSubdomain({ input: { apex: '<String>', label: '<String>', maxAttempts: '<Int>' } }).execute();
+const result = await db.mutation.domainsAssignSubdomain({ input: { apex: '<String>', label: '<String>', maxAttempts: '<Int>' } }, { select: { clientMutationId: true } }).execute();
 ```

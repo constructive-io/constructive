@@ -7,7 +7,7 @@ Creates a `Function` from its `CREATE FUNCTION` source text.
 ## Usage
 
 ```typescript
-db.mutation.createFunctionFromSource({ input: { apiExposed: '<Boolean>', databaseId: '<UUID>', schemaId: '<UUID>', source: '<String>' } }).execute()
+db.mutation.createFunctionFromSource({ input: { apiExposed: '<Boolean>', databaseId: '<UUID>', schemaId: '<UUID>', source: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.createFunctionFromSource({ input: { apiExposed: '<Boolean>', databas
 ### Run createFunctionFromSource
 
 ```typescript
-const result = await db.mutation.createFunctionFromSource({ input: { apiExposed: '<Boolean>', databaseId: '<UUID>', schemaId: '<UUID>', source: '<String>' } }).execute();
+const result = await db.mutation.createFunctionFromSource({ input: { apiExposed: '<Boolean>', databaseId: '<UUID>', schemaId: '<UUID>', source: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

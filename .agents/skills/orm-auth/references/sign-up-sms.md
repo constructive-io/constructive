@@ -7,7 +7,7 @@ Execute the signUpSms mutation
 ## Usage
 
 ```typescript
-db.mutation.signUpSms({ input: '<SignUpSmsInput>' }).execute()
+db.mutation.signUpSms({ input: '<SignUpSmsInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.signUpSms({ input: '<SignUpSmsInput>' }).execute()
 ### Run signUpSms
 
 ```typescript
-const result = await db.mutation.signUpSms({ input: '<SignUpSmsInput>' }).execute();
+const result = await db.mutation.signUpSms({ input: '<SignUpSmsInput>' }, { select: { clientMutationId: true } }).execute();
 ```

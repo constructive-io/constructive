@@ -7,7 +7,7 @@ React Query mutation hook for importDefinitions
 ## Usage
 
 ```typescript
-const { mutate } = useImportDefinitionsMutation(); mutate({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } });
+const { mutate } = useImportDefinitionsMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useImportDefinitionsMutation(); mutate({ input: { contexts: '
 ### Use useImportDefinitionsMutation
 
 ```typescript
-const { mutate, isLoading } = useImportDefinitionsMutation();
+const { mutate, isPending } = useImportDefinitionsMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } });
 ```

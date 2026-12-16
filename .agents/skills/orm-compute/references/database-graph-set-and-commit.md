@@ -7,7 +7,7 @@ Execute the databaseGraphSetAndCommit mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseGraphSetAndCommit({ input: '<DatabaseGraphSetAndCommitInput>' }).execute()
+db.mutation.databaseGraphSetAndCommit({ input: '<DatabaseGraphSetAndCommitInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseGraphSetAndCommit({ input: '<DatabaseGraphSetAndCommitInput>
 ### Run databaseGraphSetAndCommit
 
 ```typescript
-const result = await db.mutation.databaseGraphSetAndCommit({ input: '<DatabaseGraphSetAndCommitInput>' }).execute();
+const result = await db.mutation.databaseGraphSetAndCommit({ input: '<DatabaseGraphSetAndCommitInput>' }, { select: { clientMutationId: true } }).execute();
 ```

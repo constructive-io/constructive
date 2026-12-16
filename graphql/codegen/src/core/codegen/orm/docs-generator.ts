@@ -12,9 +12,11 @@ import {
   formatArgType,
   getEditableFields,
   getExampleSelectFields,
+  getOperationSelectFieldNames,
   getReadmeHeader,
   pkPlaceholder,
 } from '../docs-utils';
+import { getSelectTypeName } from '../select-helpers';
 import {
   getBulkInsertMutationName,
   getBulkUpsertMutationName,
@@ -38,7 +40,7 @@ export function generateOrmReadme(
   lines.push("import { createClient } from './orm';");
   lines.push('');
   lines.push('const db = createClient({');
-  lines.push("  endpoint: '<graphql-endpoint>',");
+  lines.push("  endpoint: 'https://api.example.com/graphql',");
   lines.push("  headers: { Authorization: 'Bearer <token>' },");
   lines.push('});');
   lines.push('```');
@@ -222,7 +224,7 @@ export function generateOrmAgentsDocs(
   lines.push("import { createClient } from './orm';");
   lines.push('');
   lines.push('const db = createClient({');
-  lines.push("  endpoint: '<graphql-endpoint>',");
+  lines.push("  endpoint: 'https://api.example.com/graphql',");
   lines.push("  headers: { Authorization: 'Bearer <token>' },");
   lines.push('});');
   lines.push('```');
@@ -366,6 +368,11 @@ export function generateOrmSkills(
       op.args.length > 0
         ? `{ ${op.args.map((a) => `${a.name}: ${argPlaceholder(a, registry)}`).join(', ')} }`
         : '';
+    const hasSelection = getSelectTypeName(op.returnType) !== null;
+    const selectOption = hasSelection
+      ? `${callArgs ? ', ' : ''}{ select: { ${getOperationSelectFieldNames(op, registry).map((name) => `${name}: true`).join(', ')} } }`
+      : '';
+    const call = `db.${accessor}.${op.name}(${callArgs}${selectOption})`;
 
     const refName = toKebabCase(op.name);
     referenceNames.push(refName);
@@ -376,11 +383,11 @@ export function generateOrmSkills(
         title: op.name,
         description: op.description || `Execute the ${op.name} ${op.kind}`,
         language: 'typescript',
-        usage: [`db.${accessor}.${op.name}(${callArgs}).execute()`],
+        usage: [`${call}.execute()`],
         examples: [
           {
             description: `Run ${op.name}`,
-            code: [`const result = await db.${accessor}.${op.name}(${callArgs}).execute();`],
+            code: [`const result = await ${call}.execute();`],
           },
         ],
       }),

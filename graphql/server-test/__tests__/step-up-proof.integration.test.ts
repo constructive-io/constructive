@@ -11,6 +11,7 @@
 import { getEnvOptions } from '@constructive-io/graphql-env';
 import { Server } from '@constructive-io/graphql-server';
 import path from 'path';
+import { Client } from 'pg';
 import { pgCache } from 'pg-cache';
 import type { PgTestClient } from 'pgsql-test';
 import { getConnections as getPgConnections } from 'pgsql-test';
@@ -139,6 +140,123 @@ const stubVerifier = (): jest.SpyInstance =>
     );
   });
 
+interface PlatformRoleSnapshot {
+  exists: boolean;
+  attributes?: {
+    rolsuper: boolean;
+    rolinherit: boolean;
+    rolcreaterole: boolean;
+    rolcreatedb: boolean;
+    rolcanlogin: boolean;
+    rolreplication: boolean;
+    rolbypassrls: boolean;
+  };
+  password?: string | null;
+  membershipAnonymous?: boolean;
+  membershipAuthenticated?: boolean;
+}
+
+let platformRoleSnapshot: PlatformRoleSnapshot | null = null;
+
+const adminPgConfig = () => {
+  const { pg: config } = getEnvOptions({ pg: { database: 'postgres' } });
+  return {
+    host: config.host,
+    port: config.port,
+    user: config.user,
+    password: config.password,
+    database: 'postgres'
+  };
+};
+
+/**
+ * The role is cluster-wide; remember its pre-test state before the fixture
+ * creates it (NOLOGIN) or grantPlatformLogin alters it, so afterAll restores
+ * exactly what it found instead of leaving a login behind.
+ */
+const capturePlatformRole = async (): Promise<void> => {
+  if (platformRoleSnapshot) return;
+  const client = new Client(adminPgConfig());
+  await client.connect();
+  try {
+    const { rows } = await client.query(
+      `SELECT r.rolsuper, r.rolinherit, r.rolcreaterole, r.rolcreatedb,
+              r.rolcanlogin, r.rolreplication, r.rolbypassrls, a.rolpassword
+         FROM pg_catalog.pg_roles r
+         JOIN pg_catalog.pg_authid a ON a.oid = r.oid
+        WHERE r.rolname = $1`,
+      [PLATFORM_LOGIN]
+    );
+    if (rows.length === 0) {
+      platformRoleSnapshot = { exists: false };
+      return;
+    }
+    const row = rows[0];
+    const { rows: memberships } = await client.query(
+      `SELECT r.rolname
+         FROM pg_catalog.pg_auth_members m
+         JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
+         JOIN pg_catalog.pg_roles member ON member.oid = m.member
+        WHERE member.rolname = $1`,
+      [PLATFORM_LOGIN]
+    );
+    const names = new Set(memberships.map((membership: { rolname: string }) => membership.rolname));
+    platformRoleSnapshot = {
+      exists: true,
+      attributes: {
+        rolsuper: row.rolsuper,
+        rolinherit: row.rolinherit,
+        rolcreaterole: row.rolcreaterole,
+        rolcreatedb: row.rolcreatedb,
+        rolcanlogin: row.rolcanlogin,
+        rolreplication: row.rolreplication,
+        rolbypassrls: row.rolbypassrls
+      },
+      password: row.rolpassword ?? null,
+      membershipAnonymous: names.has('anonymous'),
+      membershipAuthenticated: names.has('authenticated')
+    };
+  } finally {
+    await client.end();
+  }
+};
+
+const restorePlatformRole = async (): Promise<void> => {
+  const snapshot = platformRoleSnapshot;
+  if (!snapshot) return;
+  const client = new Client(adminPgConfig());
+  await client.connect();
+  try {
+    if (!snapshot.exists) {
+      await client.query(`DROP ROLE IF EXISTS ${PLATFORM_LOGIN}`);
+      return;
+    }
+    const attributes = snapshot.attributes!;
+    const flags = [
+      attributes.rolsuper ? 'SUPERUSER' : 'NOSUPERUSER',
+      attributes.rolinherit ? 'INHERIT' : 'NOINHERIT',
+      attributes.rolcreaterole ? 'CREATEROLE' : 'NOCREATEROLE',
+      attributes.rolcreatedb ? 'CREATEDB' : 'NOCREATEDB',
+      attributes.rolcanlogin ? 'LOGIN' : 'NOLOGIN',
+      attributes.rolreplication ? 'REPLICATION' : 'NOREPLICATION',
+      attributes.rolbypassrls ? 'BYPASSRLS' : 'NOBYPASSRLS'
+    ];
+    const password = snapshot.password === null || snapshot.password === undefined
+      ? 'PASSWORD NULL'
+      : `PASSWORD '${String(snapshot.password).replace(/'/g, "''")}'`;
+    await client.query(`ALTER ROLE ${PLATFORM_LOGIN} ${flags.join(' ')} ${password}`);
+    for (const [role, had] of [
+      ['anonymous', snapshot.membershipAnonymous === true],
+      ['authenticated', snapshot.membershipAuthenticated === true]
+    ] as const) {
+      if (had) await client.query(`GRANT ${role} TO ${PLATFORM_LOGIN}`);
+      else await client.query(`REVOKE ${role} FROM ${PLATFORM_LOGIN}`);
+    }
+  } finally {
+    await client.end();
+  }
+};
+
 /**
  * Create the platform login's database grants the way production does: the
  * login itself is NOBYPASSRLS, inherits the request roles, and gets ordinary
@@ -170,6 +288,7 @@ const grantPlatformLogin = async (client: PgTestClient): Promise<void> => {
 };
 
 const startServer = async (env: CaptchaEnvironment): Promise<void> => {
+  await capturePlatformRole();
   await Server.closeCaches();
   fetchSpy?.mockRestore();
   setEnvironment(env);
@@ -277,8 +396,12 @@ afterEach(async () => {
 afterAll(async () => {
   fetchSpy?.mockRestore();
   setEnvironment(saved);
-  for (const teardown of teardowns) {
-    await teardown();
+  try {
+    for (const teardown of teardowns) {
+      await teardown();
+    }
+  } finally {
+    await restorePlatformRole();
   }
 });
 

@@ -7,7 +7,7 @@ React Query query hook for applyRegistryDefaults
 ## Usage
 
 ```typescript
-useApplyRegistryDefaultsQuery({ data: '<JSON>', nodeType: '<String>' })
+useApplyRegistryDefaultsQuery({ variables: { data: '<JSON>', nodeType: '<String>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useApplyRegistryDefaultsQuery({ data: '<JSON>', nodeType: '<String>' })
 ### Use useApplyRegistryDefaultsQuery
 
 ```typescript
-const { data, isLoading } = useApplyRegistryDefaultsQuery({ data: '<JSON>', nodeType: '<String>' });
+const { data, isPending } = useApplyRegistryDefaultsQuery({ variables: { data: '<JSON>', nodeType: '<String>' } });
 ```

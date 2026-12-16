@@ -93,6 +93,37 @@ export function getExampleSelectFields(table: Table, typeRegistry?: TypeRegistry
   return getScalarFields(table).filter((f) => isPlainSelectableField(f, typeRegistry));
 }
 
+/**
+ * Top-level scalar/enum fields of a custom operation's payload for docs
+ * examples, falling back to a common payload field when the fields are not
+ * resolved. Only call this when the return type needs a selection.
+ */
+export function getOperationSelectFieldNames(
+  operation: Operation,
+  typeRegistry?: TypeRegistry,
+): string[] {
+  const unwrap = (typeRef: TypeRef): TypeRef => {
+    let current = typeRef;
+    while ((current.kind === 'NON_NULL' || current.kind === 'LIST') && current.ofType) {
+      current = current.ofType;
+    }
+    return current;
+  };
+  const base = unwrap(operation.returnType);
+  let fields = base.fields;
+  if ((!fields || fields.length === 0) && base.name && typeRegistry) {
+    fields = typeRegistry.get(base.name)?.fields;
+  }
+  const scalarFields = (fields ?? [])
+    .filter((field) => {
+      const inner = unwrap(field.type);
+      return inner.kind === 'SCALAR' || inner.kind === 'ENUM';
+    })
+    .map((field) => field.name);
+  if (scalarFields.length > 0) return scalarFields;
+  return operation.kind === 'mutation' ? ['clientMutationId'] : ['id'];
+}
+
 export function getEditableFields(table: Table, typeRegistry?: TypeRegistry): Field[] {
   const pk = getPrimaryKeyInfo(table)[0];
   const writableFields = getWritableFieldNames(table, typeRegistry);
@@ -329,19 +360,11 @@ export function buildSearchExamples(
   const specialFieldNames = new Set(
     specialGroups.flatMap((g) => g.fields.map((f) => f.name)),
   );
-  const displayTextScalars = new Set([
-    'String',
-    'ConstructiveInternalTypeEmail',
-    'ConstructiveInternalTypeUrl',
-    'ConstructiveInternalTypeHostname',
-    'ConstructiveInternalTypeOrigin',
-    'ConstructiveInternalTypeAttachment',
-  ]);
   const displayField =
     ['title', 'name', 'displayName', 'label'].find((n) => allFieldNames.has(n)) ??
     table?.fields.find(
       (f) =>
-        displayTextScalars.has(f.type.gqlType) &&
+        f.type.gqlType === 'String' &&
         !f.type.isArray &&
         !(f.args && f.args.length > 0) &&
         !specialFieldNames.has(f.name),

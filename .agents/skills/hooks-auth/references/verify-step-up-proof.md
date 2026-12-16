@@ -7,7 +7,7 @@ Verify a step-up proof and stamp it on the signed-in caller's session.
 ## Usage
 
 ```typescript
-const { mutate } = useVerifyStepUpProofMutation(); mutate({ input: { method: '<String>', token: '<String>' } });
+const { mutate } = useVerifyStepUpProofMutation({ selection: { fields: { verified: true } } }); mutate({ input: { method: '<String>', token: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useVerifyStepUpProofMutation(); mutate({ input: { method: '<S
 ### Use useVerifyStepUpProofMutation
 
 ```typescript
-const { mutate, isLoading } = useVerifyStepUpProofMutation();
+const { mutate, isPending } = useVerifyStepUpProofMutation({ selection: { fields: { verified: true } } });
 mutate({ input: { method: '<String>', token: '<String>' } });
 ```

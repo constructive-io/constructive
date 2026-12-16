@@ -7,7 +7,7 @@ React Query query hook for sitesDeepLinkUrl
 ## Usage
 
 ```typescript
-useSitesDeepLinkUrlQuery({ linkSlug: '<String>', targetSiteId: '<UUID>' })
+useSitesDeepLinkUrlQuery({ variables: { linkSlug: '<String>', targetSiteId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useSitesDeepLinkUrlQuery({ linkSlug: '<String>', targetSiteId: '<UUID>' })
 ### Use useSitesDeepLinkUrlQuery
 
 ```typescript
-const { data, isLoading } = useSitesDeepLinkUrlQuery({ linkSlug: '<String>', targetSiteId: '<UUID>' });
+const { data, isPending } = useSitesDeepLinkUrlQuery({ variables: { linkSlug: '<String>', targetSiteId: '<UUID>' } });
 ```

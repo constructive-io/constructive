@@ -13,7 +13,7 @@ exports[`cli docs generator generates CLI README 1`] = `
 
 \`\`\`bash
 # Create a context pointing at your GraphQL endpoint
-myapp context create production --endpoint <graphql-endpoint>
+myapp context create production --endpoint https://api.example.com/graphql
 
 # Set the active context
 myapp context use production
@@ -186,7 +186,7 @@ myapp context delete <name>
 ### Create and activate a context
 
 \`\`\`bash
-myapp context create production --endpoint <graphql-endpoint>
+myapp context create production --endpoint https://api.example.com/graphql
 myapp context use production
 \`\`\`
 
@@ -492,7 +492,7 @@ myapp --no-tty car list
 ### Set up and query
 
 \`\`\`bash
-myapp context create local --endpoint <graphql-endpoint>
+myapp context create local --endpoint http://localhost:5000/graphql
 myapp context use local
 myapp auth set-token <token>
 myapp car list
@@ -1478,7 +1478,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configure } from './hooks';
 
 configure({
-  endpoint: '<graphql-endpoint>',
+  endpoint: 'https://api.example.com/graphql',
   headers: { Authorization: 'Bearer <token>' },
 });
 
@@ -1663,7 +1663,7 @@ Get the currently authenticated user
 ## Usage
 
 \`\`\`typescript
-useCurrentUserQuery()
+useCurrentUserQuery({ selection: { fields: { id: true } } })
 \`\`\`
 
 ## Examples
@@ -1671,7 +1671,7 @@ useCurrentUserQuery()
 ### Use useCurrentUserQuery
 
 \`\`\`typescript
-const { data, isLoading } = useCurrentUserQuery();
+const { data, isPending } = useCurrentUserQuery({ selection: { fields: { id: true } } });
 \`\`\`
 "
 `;
@@ -1686,7 +1686,7 @@ Authenticate a user
 ## Usage
 
 \`\`\`typescript
-const { mutate } = useLoginMutation(); mutate({ email: '<String>', password: '<String>' });
+const { mutate } = useLoginMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ email: '<String>', password: '<String>' });
 \`\`\`
 
 ## Examples
@@ -1694,7 +1694,7 @@ const { mutate } = useLoginMutation(); mutate({ email: '<String>', password: '<S
 ### Use useLoginMutation
 
 \`\`\`typescript
-const { mutate, isLoading } = useLoginMutation();
+const { mutate, isPending } = useLoginMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ email: '<String>', password: '<String>' });
 \`\`\`
 "
@@ -1770,9 +1770,9 @@ myapp context create local
 
 # Non-interactive
 myapp context create production \\
-  --auth-endpoint <auth-endpoint> \\
-  --members-endpoint <members-endpoint> \\
-  --app-endpoint <app-endpoint>
+  --auth-endpoint https://auth.prod.example.com/graphql \\
+  --members-endpoint https://members.prod.example.com/graphql \\
+  --app-endpoint https://app.prod.example.com/graphql
 \`\`\`
 
 ### Activate a context
@@ -1795,13 +1795,11 @@ myapp auth:login --email <value> --password <value> --save-token
 
 ## API Targets
 
-| Target | Tables | Custom Operations |
-|--------|--------|-------------------|
-| \`auth\` | 1 | 2 |
-| \`members\` | 1 | 0 |
-| \`app\` | 1 | 0 |
-
-Endpoints resolve from the active context, falling back to the defaults baked in from the codegen config.
+| Target | Default Endpoint | Tables | Custom Operations |
+|--------|-----------------|--------|-------------------|
+| \`auth\` | http://auth.localhost/graphql | 1 | 2 |
+| \`members\` | http://members.localhost/graphql | 1 | 0 |
+| \`app\` | http://app.localhost/graphql | 1 | 0 |
 
 ## Commands
 
@@ -1849,9 +1847,9 @@ Manage named API contexts (kubectl-style). Each context stores per-target endpoi
 
 Create options:
 
-- \`--auth-endpoint <url>\`
-- \`--members-endpoint <url>\`
-- \`--app-endpoint <url>\`
+- \`--auth-endpoint <url>\` (default: http://auth.localhost/graphql)
+- \`--members-endpoint <url>\` (default: http://members.localhost/graphql)
+- \`--app-endpoint <url>\` (default: http://app.localhost/graphql)
 
 Configuration is stored at \`~/.myapp/config/\`.
 
@@ -3905,7 +3903,7 @@ exports[`orm docs generator generates ORM README 1`] = `
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: '<graphql-endpoint>',
+  endpoint: 'https://api.example.com/graphql',
   headers: { Authorization: 'Bearer <token>' },
 });
 \`\`\`
@@ -4101,7 +4099,7 @@ Get the currently authenticated user
 ## Usage
 
 \`\`\`typescript
-db.query.currentUser().execute()
+db.query.currentUser({ select: { id: true } }).execute()
 \`\`\`
 
 ## Examples
@@ -4109,7 +4107,7 @@ db.query.currentUser().execute()
 ### Run currentUser
 
 \`\`\`typescript
-const result = await db.query.currentUser().execute();
+const result = await db.query.currentUser({ select: { id: true } }).execute();
 \`\`\`
 "
 `;
@@ -4124,7 +4122,7 @@ Authenticate a user
 ## Usage
 
 \`\`\`typescript
-db.mutation.login({ email: '<String>', password: '<String>' }).execute()
+db.mutation.login({ email: '<String>', password: '<String>' }, { select: { clientMutationId: true } }).execute()
 \`\`\`
 
 ## Examples
@@ -4132,7 +4130,7 @@ db.mutation.login({ email: '<String>', password: '<String>' }).execute()
 ### Run login
 
 \`\`\`typescript
-const result = await db.mutation.login({ email: '<String>', password: '<String>' }).execute();
+const result = await db.mutation.login({ email: '<String>', password: '<String>' }, { select: { clientMutationId: true } }).execute();
 \`\`\`
 "
 `;
@@ -4201,8 +4199,6 @@ exports[`target docs generator generates per-target README 1`] = `
 
 **Generators:** ORM, React Query, CLI
 
-**Endpoint:** the ORM client and the hooks take an endpoint or adapter from the caller; a generated CLI reads the endpoints of its active context, with the configured endpoint as its default.
-
 ## Modules
 
 ### ORM Client (\`./orm\`)
@@ -4213,7 +4209,7 @@ Prisma-like ORM client for programmatic GraphQL access.
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: '<graphql-endpoint>',
+  endpoint: 'https://api.example.com/graphql',
 });
 \`\`\`
 
@@ -4227,7 +4223,7 @@ Type-safe React Query hooks for data fetching and mutations.
 import { configure } from './hooks';
 import { useCarsQuery } from './hooks';
 
-configure({ endpoint: '<graphql-endpoint>' });
+configure({ endpoint: 'https://api.example.com/graphql' });
 \`\`\`
 
 See [hooks/README.md](./hooks/README.md) for full hook reference.
@@ -4251,11 +4247,9 @@ exports[`target docs generator generates root-root README for multi-target 1`] =
 
 ## APIs
 
-| API | Generators | Docs |
-|-----|------------|------|
-| auth | ORM | [./generated/auth/README.md](./generated/auth/README.md) |
-| app | ORM, React Query, CLI | [./generated/app/README.md](./generated/app/README.md) |
-
-Each module takes its endpoint from the caller or, for a generated CLI, from its active context with the configured endpoint as its default.
+| API | Endpoint | Generators | Docs |
+|-----|----------|------------|------|
+| auth | http://auth.localhost/graphql | ORM | [./generated/auth/README.md](./generated/auth/README.md) |
+| app | http://app.localhost/graphql | ORM, React Query, CLI | [./generated/app/README.md](./generated/app/README.md) |
 "
 `;

@@ -7,7 +7,7 @@ Execute the signOut mutation
 ## Usage
 
 ```typescript
-db.mutation.signOut({ input: '<SignOutInput>' }).execute()
+db.mutation.signOut({ input: '<SignOutInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.signOut({ input: '<SignOutInput>' }).execute()
 ### Run signOut
 
 ```typescript
-const result = await db.mutation.signOut({ input: '<SignOutInput>' }).execute();
+const result = await db.mutation.signOut({ input: '<SignOutInput>' }, { select: { clientMutationId: true } }).execute();
 ```

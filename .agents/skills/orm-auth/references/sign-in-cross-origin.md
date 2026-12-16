@@ -7,7 +7,7 @@ Execute the signInCrossOrigin mutation
 ## Usage
 
 ```typescript
-db.mutation.signInCrossOrigin({ input: { credentialKind: '<String>', token: '<String>' } }).execute()
+db.mutation.signInCrossOrigin({ input: { credentialKind: '<String>', token: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.signInCrossOrigin({ input: { credentialKind: '<String>', token: '<St
 ### Run signInCrossOrigin
 
 ```typescript
-const result = await db.mutation.signInCrossOrigin({ input: { credentialKind: '<String>', token: '<String>' } }).execute();
+const result = await db.mutation.signInCrossOrigin({ input: { credentialKind: '<String>', token: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for databaseValidateFunctionGraph
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseValidateFunctionGraphMutation(); mutate({ input: { graphId: '<UUID>' } });
+const { mutate } = useDatabaseValidateFunctionGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { graphId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseValidateFunctionGraphMutation(); mutate({ input: {
 ### Use useDatabaseValidateFunctionGraphMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseValidateFunctionGraphMutation();
+const { mutate, isPending } = useDatabaseValidateFunctionGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { graphId: '<UUID>' } });
 ```

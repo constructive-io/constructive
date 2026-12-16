@@ -7,7 +7,7 @@ Execute the resetPassword mutation
 ## Usage
 
 ```typescript
-db.mutation.resetPassword({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } }).execute()
+db.mutation.resetPassword({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.resetPassword({ input: { newPassword: '<String>', resetToken: '<Stri
 ### Run resetPassword
 
 ```typescript
-const result = await db.mutation.resetPassword({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } }).execute();
+const result = await db.mutation.resetPassword({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

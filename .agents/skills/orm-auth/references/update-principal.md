@@ -7,7 +7,7 @@ Execute the updatePrincipal mutation
 ## Usage
 
 ```typescript
-db.mutation.updatePrincipal({ input: '<UpdatePrincipalInput>' }).execute()
+db.mutation.updatePrincipal({ input: '<UpdatePrincipalInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.updatePrincipal({ input: '<UpdatePrincipalInput>' }).execute()
 ### Run updatePrincipal
 
 ```typescript
-const result = await db.mutation.updatePrincipal({ input: '<UpdatePrincipalInput>' }).execute();
+const result = await db.mutation.updatePrincipal({ input: '<UpdatePrincipalInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

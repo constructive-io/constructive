@@ -7,7 +7,7 @@ React Query query hook for billingUsageSyncStatus
 ## Usage
 
 ```typescript
-useBillingUsageSyncStatusQuery()
+useBillingUsageSyncStatusQuery({ selection: { fields: { lastRunAt: true, pending: true, reported: true } } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useBillingUsageSyncStatusQuery()
 ### Use useBillingUsageSyncStatusQuery
 
 ```typescript
-const { data, isLoading } = useBillingUsageSyncStatusQuery();
+const { data, isPending } = useBillingUsageSyncStatusQuery({ selection: { fields: { lastRunAt: true, pending: true, reported: true } } });
 ```

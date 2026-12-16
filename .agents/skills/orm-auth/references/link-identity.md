@@ -7,7 +7,7 @@ Execute the linkIdentity mutation
 ## Usage
 
 ```typescript
-db.mutation.linkIdentity({ input: { ticket: '<String>' } }).execute()
+db.mutation.linkIdentity({ input: { ticket: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.linkIdentity({ input: { ticket: '<String>' } }).execute()
 ### Run linkIdentity
 
 ```typescript
-const result = await db.mutation.linkIdentity({ input: { ticket: '<String>' } }).execute();
+const result = await db.mutation.linkIdentity({ input: { ticket: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

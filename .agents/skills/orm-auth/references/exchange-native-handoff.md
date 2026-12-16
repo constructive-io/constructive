@@ -7,7 +7,7 @@ Execute the exchangeNativeHandoff mutation
 ## Usage
 
 ```typescript
-db.mutation.exchangeNativeHandoff({ input: { code: '<String>', codeVerifier: '<String>', credentialKind: '<String>' } }).execute()
+db.mutation.exchangeNativeHandoff({ input: { code: '<String>', codeVerifier: '<String>', credentialKind: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.exchangeNativeHandoff({ input: { code: '<String>', codeVerifier: '<S
 ### Run exchangeNativeHandoff
 
 ```typescript
-const result = await db.mutation.exchangeNativeHandoff({ input: { code: '<String>', codeVerifier: '<String>', credentialKind: '<String>' } }).execute();
+const result = await db.mutation.exchangeNativeHandoff({ input: { code: '<String>', codeVerifier: '<String>', credentialKind: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

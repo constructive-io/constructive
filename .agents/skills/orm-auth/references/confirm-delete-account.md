@@ -7,7 +7,7 @@ Execute the confirmDeleteAccount mutation
 ## Usage
 
 ```typescript
-db.mutation.confirmDeleteAccount({ input: { token: '<String>', userId: '<UUID>' } }).execute()
+db.mutation.confirmDeleteAccount({ input: { token: '<String>', userId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.confirmDeleteAccount({ input: { token: '<String>', userId: '<UUID>' 
 ### Run confirmDeleteAccount
 
 ```typescript
-const result = await db.mutation.confirmDeleteAccount({ input: { token: '<String>', userId: '<UUID>' } }).execute();
+const result = await db.mutation.confirmDeleteAccount({ input: { token: '<String>', userId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

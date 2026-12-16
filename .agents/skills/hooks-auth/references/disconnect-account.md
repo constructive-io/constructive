@@ -7,7 +7,7 @@ React Query mutation hook for disconnectAccount
 ## Usage
 
 ```typescript
-const { mutate } = useDisconnectAccountMutation(); mutate({ input: { accountId: '<UUID>' } });
+const { mutate } = useDisconnectAccountMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { accountId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDisconnectAccountMutation(); mutate({ input: { accountId: 
 ### Use useDisconnectAccountMutation
 
 ```typescript
-const { mutate, isLoading } = useDisconnectAccountMutation();
+const { mutate, isPending } = useDisconnectAccountMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { accountId: '<UUID>' } });
 ```

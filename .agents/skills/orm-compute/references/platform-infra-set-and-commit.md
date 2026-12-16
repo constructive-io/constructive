@@ -7,7 +7,7 @@ Execute the platformInfraSetAndCommit mutation
 ## Usage
 
 ```typescript
-db.mutation.platformInfraSetAndCommit({ input: '<PlatformInfraSetAndCommitInput>' }).execute()
+db.mutation.platformInfraSetAndCommit({ input: '<PlatformInfraSetAndCommitInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformInfraSetAndCommit({ input: '<PlatformInfraSetAndCommitInput>
 ### Run platformInfraSetAndCommit
 
 ```typescript
-const result = await db.mutation.platformInfraSetAndCommit({ input: '<PlatformInfraSetAndCommitInput>' }).execute();
+const result = await db.mutation.platformInfraSetAndCommit({ input: '<PlatformInfraSetAndCommitInput>' }, { select: { clientMutationId: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the sendAccountDeletionEmail mutation
 ## Usage
 
 ```typescript
-db.mutation.sendAccountDeletionEmail({ input: '<SendAccountDeletionEmailInput>' }).execute()
+db.mutation.sendAccountDeletionEmail({ input: '<SendAccountDeletionEmailInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.sendAccountDeletionEmail({ input: '<SendAccountDeletionEmailInput>' 
 ### Run sendAccountDeletionEmail
 
 ```typescript
-const result = await db.mutation.sendAccountDeletionEmail({ input: '<SendAccountDeletionEmailInput>' }).execute();
+const result = await db.mutation.sendAccountDeletionEmail({ input: '<SendAccountDeletionEmailInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the platformInternalSecretsSet mutation
 ## Usage
 
 ```typescript
-db.mutation.platformInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }).execute()
+db.mutation.platformInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformInternalSecretsSet({ input: { algo: '<String>', secretName: 
 ### Run platformInternalSecretsSet
 
 ```typescript
-const result = await db.mutation.platformInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }).execute();
+const result = await db.mutation.platformInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

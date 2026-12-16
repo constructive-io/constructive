@@ -7,7 +7,7 @@ Execute the infraInsertNodeAtPath mutation
 ## Usage
 
 ```typescript
-db.mutation.infraInsertNodeAtPath({ input: '<InfraInsertNodeAtPathInput>' }).execute()
+db.mutation.infraInsertNodeAtPath({ input: '<InfraInsertNodeAtPathInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.infraInsertNodeAtPath({ input: '<InfraInsertNodeAtPathInput>' }).exe
 ### Run infraInsertNodeAtPath
 
 ```typescript
-const result = await db.mutation.infraInsertNodeAtPath({ input: '<InfraInsertNodeAtPathInput>' }).execute();
+const result = await db.mutation.infraInsertNodeAtPath({ input: '<InfraInsertNodeAtPathInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

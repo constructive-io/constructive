@@ -7,7 +7,7 @@ Execute the platformSiteMetadataInstallRobots mutation
 ## Usage
 
 ```typescript
-db.mutation.platformSiteMetadataInstallRobots({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } }).execute()
+db.mutation.platformSiteMetadataInstallRobots({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformSiteMetadataInstallRobots({ input: { entityId: '<UUID>', rob
 ### Run platformSiteMetadataInstallRobots
 
 ```typescript
-const result = await db.mutation.platformSiteMetadataInstallRobots({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } }).execute();
+const result = await db.mutation.platformSiteMetadataInstallRobots({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

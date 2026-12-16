@@ -15,5 +15,5 @@ useCurrentDatabaseIdQuery()
 ### Use useCurrentDatabaseIdQuery
 
 ```typescript
-const { data, isLoading } = useCurrentDatabaseIdQuery();
+const { data, isPending } = useCurrentDatabaseIdQuery();
 ```

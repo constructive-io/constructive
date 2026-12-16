@@ -7,7 +7,7 @@ Upload a file: resolves the bucket by key, creates the file row, and returns a p
 ## Usage
 
 ```typescript
-db.mutation.uploadFile({ input: '<UploadFileInput>' }).execute()
+db.mutation.uploadFile({ input: '<UploadFileInput>' }, { select: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.uploadFile({ input: '<UploadFileInput>' }).execute()
 ### Run uploadFile
 
 ```typescript
-const result = await db.mutation.uploadFile({ input: '<UploadFileInput>' }).execute();
+const result = await db.mutation.uploadFile({ input: '<UploadFileInput>' }, { select: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the verifyStepUpCode mutation
 ## Usage
 
 ```typescript
-db.mutation.verifyStepUpCode({ input: { code: '<String>' } }).execute()
+db.mutation.verifyStepUpCode({ input: { code: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.verifyStepUpCode({ input: { code: '<String>' } }).execute()
 ### Run verifyStepUpCode
 
 ```typescript
-const result = await db.mutation.verifyStepUpCode({ input: { code: '<String>' } }).execute();
+const result = await db.mutation.verifyStepUpCode({ input: { code: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

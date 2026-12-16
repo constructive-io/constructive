@@ -7,7 +7,7 @@ React Query mutation hook for deletePrincipal
 ## Usage
 
 ```typescript
-const { mutate } = useDeletePrincipalMutation(); mutate({ input: { principalId: '<UUID>' } });
+const { mutate } = useDeletePrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { principalId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDeletePrincipalMutation(); mutate({ input: { principalId: 
 ### Use useDeletePrincipalMutation
 
 ```typescript
-const { mutate, isLoading } = useDeletePrincipalMutation();
+const { mutate, isPending } = useDeletePrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { principalId: '<UUID>' } });
 ```

@@ -7,7 +7,7 @@ Execute the databaseGraphSetDataAtPath mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseGraphSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }).execute()
+db.mutation.databaseGraphSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseGraphSetDataAtPath({ input: { data: '<JSON>', path: '<String
 ### Run databaseGraphSetDataAtPath
 
 ```typescript
-const result = await db.mutation.databaseGraphSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }).execute();
+const result = await db.mutation.databaseGraphSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

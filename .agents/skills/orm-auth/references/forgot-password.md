@@ -7,7 +7,7 @@ Execute the forgotPassword mutation
 ## Usage
 
 ```typescript
-db.mutation.forgotPassword({ input: { email: '<Email>' } }).execute()
+db.mutation.forgotPassword({ input: { email: '<Email>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.forgotPassword({ input: { email: '<Email>' } }).execute()
 ### Run forgotPassword
 
 ```typescript
-const result = await db.mutation.forgotPassword({ input: { email: '<Email>' } }).execute();
+const result = await db.mutation.forgotPassword({ input: { email: '<Email>' } }, { select: { clientMutationId: true } }).execute();
 ```

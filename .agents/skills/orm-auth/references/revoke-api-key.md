@@ -7,7 +7,7 @@ Execute the revokeApiKey mutation
 ## Usage
 
 ```typescript
-db.mutation.revokeApiKey({ input: { keyId: '<UUID>' } }).execute()
+db.mutation.revokeApiKey({ input: { keyId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.revokeApiKey({ input: { keyId: '<UUID>' } }).execute()
 ### Run revokeApiKey
 
 ```typescript
-const result = await db.mutation.revokeApiKey({ input: { keyId: '<UUID>' } }).execute();
+const result = await db.mutation.revokeApiKey({ input: { keyId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the functionExecutionLogsAppend mutation
 ## Usage
 
 ```typescript
-db.mutation.functionExecutionLogsAppend({ input: '<FunctionExecutionLogsAppendInput>' }).execute()
+db.mutation.functionExecutionLogsAppend({ input: '<FunctionExecutionLogsAppendInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.functionExecutionLogsAppend({ input: '<FunctionExecutionLogsAppendIn
 ### Run functionExecutionLogsAppend
 
 ```typescript
-const result = await db.mutation.functionExecutionLogsAppend({ input: '<FunctionExecutionLogsAppendInput>' }).execute();
+const result = await db.mutation.functionExecutionLogsAppend({ input: '<FunctionExecutionLogsAppendInput>' }, { select: { clientMutationId: true } }).execute();
 ```

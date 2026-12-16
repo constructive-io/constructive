@@ -7,7 +7,7 @@ Execute the setPrincipalEntities mutation
 ## Usage
 
 ```typescript
-db.mutation.setPrincipalEntities({ input: { entityIds: '<UUID>', principalId: '<UUID>' } }).execute()
+db.mutation.setPrincipalEntities({ input: { entityIds: '<UUID>', principalId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.setPrincipalEntities({ input: { entityIds: '<UUID>', principalId: '<
 ### Run setPrincipalEntities
 
 ```typescript
-const result = await db.mutation.setPrincipalEntities({ input: { entityIds: '<UUID>', principalId: '<UUID>' } }).execute();
+const result = await db.mutation.setPrincipalEntities({ input: { entityIds: '<UUID>', principalId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

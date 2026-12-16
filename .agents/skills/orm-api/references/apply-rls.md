@@ -7,7 +7,7 @@ Execute the applyRls mutation
 ## Usage
 
 ```typescript
-db.mutation.applyRls({ input: '<ApplyRlsInput>' }).execute()
+db.mutation.applyRls({ input: '<ApplyRlsInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.applyRls({ input: '<ApplyRlsInput>' }).execute()
 ### Run applyRls
 
 ```typescript
-const result = await db.mutation.applyRls({ input: '<ApplyRlsInput>' }).execute();
+const result = await db.mutation.applyRls({ input: '<ApplyRlsInput>' }, { select: { clientMutationId: true } }).execute();
 ```

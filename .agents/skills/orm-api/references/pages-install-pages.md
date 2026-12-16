@@ -7,7 +7,7 @@ Execute the pagesInstallPages mutation
 ## Usage
 
 ```typescript
-db.mutation.pagesInstallPages({ input: { entityId: '<UUID>', pagesPreset: '<String>', siteId: '<UUID>' } }).execute()
+db.mutation.pagesInstallPages({ input: { entityId: '<UUID>', pagesPreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.pagesInstallPages({ input: { entityId: '<UUID>', pagesPreset: '<Stri
 ### Run pagesInstallPages
 
 ```typescript
-const result = await db.mutation.pagesInstallPages({ input: { entityId: '<UUID>', pagesPreset: '<String>', siteId: '<UUID>' } }).execute();
+const result = await db.mutation.pagesInstallPages({ input: { entityId: '<UUID>', pagesPreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the disconnectAccount mutation
 ## Usage
 
 ```typescript
-db.mutation.disconnectAccount({ input: { accountId: '<UUID>' } }).execute()
+db.mutation.disconnectAccount({ input: { accountId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.disconnectAccount({ input: { accountId: '<UUID>' } }).execute()
 ### Run disconnectAccount
 
 ```typescript
-const result = await db.mutation.disconnectAccount({ input: { accountId: '<UUID>' } }).execute();
+const result = await db.mutation.disconnectAccount({ input: { accountId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

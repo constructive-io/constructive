@@ -7,7 +7,7 @@ Execute the _secretsSet mutation
 ## Usage
 
 ```typescript
-db.mutation._secretsSet({ input: '<_SecretsSetInput>' }).execute()
+db.mutation._secretsSet({ input: '<_SecretsSetInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation._secretsSet({ input: '<_SecretsSetInput>' }).execute()
 ### Run _secretsSet
 
 ```typescript
-const result = await db.mutation._secretsSet({ input: '<_SecretsSetInput>' }).execute();
+const result = await db.mutation._secretsSet({ input: '<_SecretsSetInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

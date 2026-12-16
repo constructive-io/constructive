@@ -7,7 +7,7 @@ React Query mutation hook for cancelSignUpHandoff
 ## Usage
 
 ```typescript
-const { mutate } = useCancelSignUpHandoffMutation(); mutate({ input: { codeChallenge: '<String>', email: '<String>' } });
+const { mutate } = useCancelSignUpHandoffMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { codeChallenge: '<String>', email: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCancelSignUpHandoffMutation(); mutate({ input: { codeChall
 ### Use useCancelSignUpHandoffMutation
 
 ```typescript
-const { mutate, isLoading } = useCancelSignUpHandoffMutation();
+const { mutate, isPending } = useCancelSignUpHandoffMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { codeChallenge: '<String>', email: '<String>' } });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for submitOrgInviteCode
 ## Usage
 
 ```typescript
-const { mutate } = useSubmitOrgInviteCodeMutation(); mutate({ input: { token: '<String>' } });
+const { mutate } = useSubmitOrgInviteCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { token: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSubmitOrgInviteCodeMutation(); mutate({ input: { token: '<
 ### Use useSubmitOrgInviteCodeMutation
 
 ```typescript
-const { mutate, isLoading } = useSubmitOrgInviteCodeMutation();
+const { mutate, isPending } = useSubmitOrgInviteCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { token: '<String>' } });
 ```

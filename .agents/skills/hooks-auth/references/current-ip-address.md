@@ -15,5 +15,5 @@ useCurrentIpAddressQuery()
 ### Use useCurrentIpAddressQuery
 
 ```typescript
-const { data, isLoading } = useCurrentIpAddressQuery();
+const { data, isPending } = useCurrentIpAddressQuery();
 ```

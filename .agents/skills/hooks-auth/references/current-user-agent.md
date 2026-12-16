@@ -15,5 +15,5 @@ useCurrentUserAgentQuery()
 ### Use useCurrentUserAgentQuery
 
 ```typescript
-const { data, isLoading } = useCurrentUserAgentQuery();
+const { data, isPending } = useCurrentUserAgentQuery();
 ```

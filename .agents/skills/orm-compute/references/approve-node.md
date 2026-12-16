@@ -7,7 +7,7 @@ Execute the approveNode mutation
 ## Usage
 
 ```typescript
-db.mutation.approveNode({ input: { approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' } }).execute()
+db.mutation.approveNode({ input: { approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.approveNode({ input: { approved: '<Boolean>', executionId: '<UUID>',
 ### Run approveNode
 
 ```typescript
-const result = await db.mutation.approveNode({ input: { approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' } }).execute();
+const result = await db.mutation.approveNode({ input: { approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

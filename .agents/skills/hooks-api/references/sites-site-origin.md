@@ -7,7 +7,7 @@ React Query query hook for sitesSiteOrigin
 ## Usage
 
 ```typescript
-useSitesSiteOriginQuery({ targetSiteId: '<UUID>' })
+useSitesSiteOriginQuery({ variables: { targetSiteId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useSitesSiteOriginQuery({ targetSiteId: '<UUID>' })
 ### Use useSitesSiteOriginQuery
 
 ```typescript
-const { data, isLoading } = useSitesSiteOriginQuery({ targetSiteId: '<UUID>' });
+const { data, isPending } = useSitesSiteOriginQuery({ variables: { targetSiteId: '<UUID>' } });
 ```

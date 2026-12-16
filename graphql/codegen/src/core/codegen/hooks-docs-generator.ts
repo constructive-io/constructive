@@ -10,9 +10,11 @@ import {
   formatArgType,
   getEditableFields,
   getExampleSelectFields,
+  getOperationSelectFieldNames,
   getReadmeHeader,
   pkPlaceholder,
 } from './docs-utils';
+import { getSelectTypeName } from './select-helpers';
 import {
   getBulkCreateMutationHookName,
   getBulkDeleteMutationHookName,
@@ -53,7 +55,7 @@ export function generateHooksReadme(
   lines.push("import { configure } from './hooks';");
   lines.push('');
   lines.push('configure({');
-  lines.push("  endpoint: '<graphql-endpoint>',");
+  lines.push("  endpoint: 'https://api.example.com/graphql',");
   lines.push("  headers: { Authorization: 'Bearer <token>' },");
   lines.push('});');
   lines.push('');
@@ -249,7 +251,7 @@ export function generateHooksAgentsDocs(
   lines.push("import { configure } from './hooks';");
   lines.push("import { QueryClient, QueryClientProvider } from '@tanstack/react-query';");
   lines.push('');
-  lines.push("configure({ endpoint: '<graphql-endpoint>' });");
+  lines.push("configure({ endpoint: 'https://api.example.com/graphql' });");
   lines.push('const queryClient = new QueryClient();');
   lines.push('// Wrap app in <QueryClientProvider client={queryClient}>');
   lines.push('```');
@@ -359,6 +361,21 @@ export function generateHooksSkills(
       op.args.length > 0
         ? `{ ${op.args.map((a) => `${a.name}: ${argPlaceholder(a, registry)}`).join(', ')} }`
         : '';
+    const hasSelection = getSelectTypeName(op.returnType) !== null;
+    const selectFields = hasSelection
+      ? getOperationSelectFieldNames(op, registry)
+        .map((name) => `${name}: true`)
+        .join(', ')
+      : '';
+    const selection = hasSelection
+      ? `selection: { fields: { ${selectFields} } }`
+      : '';
+    const hookCall =
+      op.kind === 'mutation'
+        ? `${hookName}(${selection ? `{ ${selection} }` : ''})`
+        : op.args.length > 0
+          ? `${hookName}({ variables: ${callArgs}${selection ? `, ${selection}` : ''} })`
+          : `${hookName}(${selection ? `{ ${selection} }` : ''})`;
 
     const refName = toKebabCase(op.name);
     referenceNames.push(refName);
@@ -373,8 +390,8 @@ export function generateHooksSkills(
         language: 'typescript',
         usage: [
           op.kind === 'mutation'
-            ? `const { mutate } = ${hookName}(); mutate(${callArgs});`
-            : `${hookName}(${callArgs})`,
+            ? `const { mutate } = ${hookCall}; mutate(${callArgs});`
+            : hookCall,
         ],
         examples: [
           {
@@ -382,13 +399,13 @@ export function generateHooksSkills(
             code:
               op.kind === 'mutation'
                 ? [
-                  `const { mutate, isLoading } = ${hookName}();`,
+                  `const { mutate, isPending } = ${hookCall};`,
                   ...(callArgs
                     ? [`mutate(${callArgs});`]
                     : ['mutate();']),
                 ]
                 : [
-                  `const { data, isLoading } = ${hookName}(${callArgs});`,
+                  `const { data, isPending } = ${hookCall};`,
                 ],
           },
         ],

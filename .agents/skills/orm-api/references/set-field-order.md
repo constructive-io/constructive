@@ -7,7 +7,7 @@ Execute the setFieldOrder mutation
 ## Usage
 
 ```typescript
-db.mutation.setFieldOrder({ input: { fieldIds: '<UUID>' } }).execute()
+db.mutation.setFieldOrder({ input: { fieldIds: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.setFieldOrder({ input: { fieldIds: '<UUID>' } }).execute()
 ### Run setFieldOrder
 
 ```typescript
-const result = await db.mutation.setFieldOrder({ input: { fieldIds: '<UUID>' } }).execute();
+const result = await db.mutation.setFieldOrder({ input: { fieldIds: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

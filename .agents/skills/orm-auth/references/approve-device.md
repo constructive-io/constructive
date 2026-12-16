@@ -7,7 +7,7 @@ Execute the approveDevice mutation
 ## Usage
 
 ```typescript
-db.mutation.approveDevice({ input: { approvalToken: '<String>' } }).execute()
+db.mutation.approveDevice({ input: { approvalToken: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.approveDevice({ input: { approvalToken: '<String>' } }).execute()
 ### Run approveDevice
 
 ```typescript
-const result = await db.mutation.approveDevice({ input: { approvalToken: '<String>' } }).execute();
+const result = await db.mutation.approveDevice({ input: { approvalToken: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the platformFilesRename mutation
 ## Usage
 
 ```typescript
-db.mutation.platformFilesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }).execute()
+db.mutation.platformFilesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformFilesRename({ input: { fileId: '<UUID>', newFilename: '<Stri
 ### Run platformFilesRename
 
 ```typescript
-const result = await db.mutation.platformFilesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }).execute();
+const result = await db.mutation.platformFilesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

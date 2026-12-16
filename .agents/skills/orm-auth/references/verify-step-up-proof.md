@@ -7,7 +7,7 @@ Verify a step-up proof and stamp it on the signed-in caller's session.
 ## Usage
 
 ```typescript
-db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' } }).execute()
+db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' } }, { select: { verified: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' }
 ### Run verifyStepUpProof
 
 ```typescript
-const result = await db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' } }).execute();
+const result = await db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' } }, { select: { verified: true } }).execute();
 ```

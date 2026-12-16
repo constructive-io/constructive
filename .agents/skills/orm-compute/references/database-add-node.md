@@ -7,7 +7,7 @@ Execute the databaseAddNode mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseAddNode({ input: '<DatabaseAddNodeInput>' }).execute()
+db.mutation.databaseAddNode({ input: '<DatabaseAddNodeInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseAddNode({ input: '<DatabaseAddNodeInput>' }).execute()
 ### Run databaseAddNode
 
 ```typescript
-const result = await db.mutation.databaseAddNode({ input: '<DatabaseAddNodeInput>' }).execute();
+const result = await db.mutation.databaseAddNode({ input: '<DatabaseAddNodeInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

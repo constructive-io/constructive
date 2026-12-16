@@ -7,7 +7,7 @@ React Query mutation hook for addEdgeAndSave
 ## Usage
 
 ```typescript
-const { mutate } = useAddEdgeAndSaveMutation(); mutate({ input: '<AddEdgeAndSaveInput>' });
+const { mutate } = useAddEdgeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<AddEdgeAndSaveInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAddEdgeAndSaveMutation(); mutate({ input: '<AddEdgeAndSave
 ### Use useAddEdgeAndSaveMutation
 
 ```typescript
-const { mutate, isLoading } = useAddEdgeAndSaveMutation();
+const { mutate, isPending } = useAddEdgeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<AddEdgeAndSaveInput>' });
 ```

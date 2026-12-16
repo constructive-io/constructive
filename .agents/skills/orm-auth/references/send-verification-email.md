@@ -7,7 +7,7 @@ Execute the sendVerificationEmail mutation
 ## Usage
 
 ```typescript
-db.mutation.sendVerificationEmail({ input: { email: '<Email>' } }).execute()
+db.mutation.sendVerificationEmail({ input: { email: '<Email>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.sendVerificationEmail({ input: { email: '<Email>' } }).execute()
 ### Run sendVerificationEmail
 
 ```typescript
-const result = await db.mutation.sendVerificationEmail({ input: { email: '<Email>' } }).execute();
+const result = await db.mutation.sendVerificationEmail({ input: { email: '<Email>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

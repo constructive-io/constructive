@@ -12,7 +12,7 @@ errors.
 ## Usage
 
 ```typescript
-db.mutation.provisionBucket({ input: { bucketKey: '<String>', ownerId: '<UUID>' } }).execute()
+db.mutation.provisionBucket({ input: { bucketKey: '<String>', ownerId: '<UUID>' } }, { select: { bucketId: true, bucketKey: true, physicalName: true, provisionRequestedAt: true } }).execute()
 ```
 
 ## Examples
@@ -20,5 +20,5 @@ db.mutation.provisionBucket({ input: { bucketKey: '<String>', ownerId: '<UUID>' 
 ### Run provisionBucket
 
 ```typescript
-const result = await db.mutation.provisionBucket({ input: { bucketKey: '<String>', ownerId: '<UUID>' } }).execute();
+const result = await db.mutation.provisionBucket({ input: { bucketKey: '<String>', ownerId: '<UUID>' } }, { select: { bucketId: true, bucketKey: true, physicalName: true, provisionRequestedAt: true } }).execute();
 ```

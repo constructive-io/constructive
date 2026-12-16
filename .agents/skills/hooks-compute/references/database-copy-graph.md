@@ -7,7 +7,7 @@ React Query mutation hook for databaseCopyGraph
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseCopyGraphMutation(); mutate({ input: { databaseId: '<UUID>', graphId: '<UUID>', name: '<String>' } });
+const { mutate } = useDatabaseCopyGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { databaseId: '<UUID>', graphId: '<UUID>', name: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseCopyGraphMutation(); mutate({ input: { databaseId:
 ### Use useDatabaseCopyGraphMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseCopyGraphMutation();
+const { mutate, isPending } = useDatabaseCopyGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { databaseId: '<UUID>', graphId: '<UUID>', name: '<String>' } });
 ```

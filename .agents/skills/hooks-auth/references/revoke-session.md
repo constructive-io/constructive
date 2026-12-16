@@ -7,7 +7,7 @@ React Query mutation hook for revokeSession
 ## Usage
 
 ```typescript
-const { mutate } = useRevokeSessionMutation(); mutate({ input: { sessionId: '<UUID>' } });
+const { mutate } = useRevokeSessionMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { sessionId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useRevokeSessionMutation(); mutate({ input: { sessionId: '<UU
 ### Use useRevokeSessionMutation
 
 ```typescript
-const { mutate, isLoading } = useRevokeSessionMutation();
+const { mutate, isPending } = useRevokeSessionMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { sessionId: '<UUID>' } });
 ```

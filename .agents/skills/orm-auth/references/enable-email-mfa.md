@@ -7,7 +7,7 @@ Execute the enableEmailMfa mutation
 ## Usage
 
 ```typescript
-db.mutation.enableEmailMfa({ input: '<EnableEmailMfaInput>' }).execute()
+db.mutation.enableEmailMfa({ input: '<EnableEmailMfaInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.enableEmailMfa({ input: '<EnableEmailMfaInput>' }).execute()
 ### Run enableEmailMfa
 
 ```typescript
-const result = await db.mutation.enableEmailMfa({ input: '<EnableEmailMfaInput>' }).execute();
+const result = await db.mutation.enableEmailMfa({ input: '<EnableEmailMfaInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the platformSitesProvisionStaticSite mutation
 ## Usage
 
 ```typescript
-db.mutation.platformSitesProvisionStaticSite({ input: '<PlatformSitesProvisionStaticSiteInput>' }).execute()
+db.mutation.platformSitesProvisionStaticSite({ input: '<PlatformSitesProvisionStaticSiteInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformSitesProvisionStaticSite({ input: '<PlatformSitesProvisionSt
 ### Run platformSitesProvisionStaticSite
 
 ```typescript
-const result = await db.mutation.platformSitesProvisionStaticSite({ input: '<PlatformSitesProvisionStaticSiteInput>' }).execute();
+const result = await db.mutation.platformSitesProvisionStaticSite({ input: '<PlatformSitesProvisionStaticSiteInput>' }, { select: { clientMutationId: true } }).execute();
 ```
