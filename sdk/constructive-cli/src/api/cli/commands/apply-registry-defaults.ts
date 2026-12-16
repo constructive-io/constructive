@@ -5,6 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
+import { ensureOk, coerceNestedAnswers } from '../utils';
 import type { ApplyRegistryDefaultsVariables } from '../../orm/query';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -31,9 +32,13 @@ export default async (
       },
     ]);
     const client = getClient();
+    const coercedAnswers = coerceNestedAnswers(answers, {
+      data: 'json',
+    });
     const result = await client.query
-      .applyRegistryDefaults(answers as unknown as ApplyRegistryDefaultsVariables)
-      .execute();
+      .applyRegistryDefaults(coercedAnswers as unknown as ApplyRegistryDefaultsVariables)
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: applyRegistryDefaults');

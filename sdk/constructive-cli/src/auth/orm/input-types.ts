@@ -232,9 +232,7 @@ export interface UUIDListFilter {
 }
 // ============ Custom Scalar Types ============
 export type Base64EncodedBinary = unknown;
-export type ConstructiveInternalTypeEmail = unknown;
 export type ConstructiveInternalTypeImage = unknown;
-export type ConstructiveInternalTypeOrigin = unknown;
 /** Partitioned append-only audit log of authentication events (sign-in, sign-up, password changes, etc.) */
 // ============ Entity Types ============
 export interface AuditLogAuth {
@@ -250,7 +248,7 @@ export interface AuditLogAuth {
   /** IP address of the client that initiated the auth event */
   ipAddress?: string | null;
   /** Request origin (domain) where the auth event occurred */
-  origin?: ConstructiveInternalTypeOrigin | null;
+  origin?: string | null;
   /** Whether the authentication attempt succeeded */
   success?: boolean | null;
   /** Browser or client user-agent string from the request */
@@ -275,7 +273,7 @@ export interface CryptoAddress {
 export interface Email {
   createdAt?: string | null;
   /** The email address */
-  email?: ConstructiveInternalTypeEmail | null;
+  email?: string | null;
   id: string;
   /** Whether this is the user's primary email address */
   isPrimary?: boolean | null;
@@ -323,7 +321,7 @@ export interface PhoneNumber {
   ownerId?: string | null;
   updatedAt?: string | null;
 }
-/** Scoped sub-identities (API keys and agents) with precomputed SPRT */
+/** Scoped identities for API keys and agents, with precomputed permissions */
 export interface Principal {
   /** Upper bound on the lifetime of API keys minted for this principal; clamps expires_in below auth_settings.api_key_max_duration. NULL means no additional cap */
   apiKeyMaxDuration?: string | null;
@@ -482,57 +480,57 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface AuditLogAuthRelations {
-  actor?: User | null;
+  actor?: UserWithRelations | null;
 }
 export interface CryptoAddressRelations {
-  owner?: User | null;
+  owner?: UserWithRelations | null;
 }
 export interface EmailRelations {
-  owner?: User | null;
+  owner?: UserWithRelations | null;
 }
 export interface IdentityProviderRelations {}
 export interface OrgApiKeyListRelations {}
 export interface PhoneNumberRelations {
-  owner?: User | null;
+  owner?: UserWithRelations | null;
 }
 export interface PrincipalRelations {
-  owner?: User | null;
-  parentPrincipal?: Principal | null;
-  user?: User | null;
-  child_principals?: ConnectionResult<Principal>;
-  principalEntities?: ConnectionResult<PrincipalEntity>;
-  principalScopeOverrides?: ConnectionResult<PrincipalScopeOverride>;
+  owner?: UserWithRelations | null;
+  parentPrincipal?: PrincipalWithRelations | null;
+  user?: UserWithRelations | null;
+  child_principals?: ConnectionResult<PrincipalWithRelations>;
+  principalEntities?: ConnectionResult<PrincipalEntityWithRelations>;
+  principalScopeOverrides?: ConnectionResult<PrincipalScopeOverrideWithRelations>;
 }
 export interface PrincipalEntityRelations {
-  entity?: User | null;
-  owner?: User | null;
-  principal?: Principal | null;
+  entity?: UserWithRelations | null;
+  owner?: UserWithRelations | null;
+  principal?: PrincipalWithRelations | null;
 }
 export interface PrincipalScopeOverrideRelations {
-  principal?: Principal | null;
+  principal?: PrincipalWithRelations | null;
 }
 export interface RoleTypeRelations {}
 export interface UserConnectedAccountRelations {}
 export interface UserRelations {
-  ownedUserSetting?: UserSetting | null;
-  ownedUserSettingsSecurity?: UserSettingsSecurity | null;
-  roleType?: RoleType | null;
-  authAuditLog?: ConnectionResult<AuditLogAuth>;
-  cryptoAddresses?: ConnectionResult<CryptoAddress>;
-  emails?: ConnectionResult<Email>;
-  phoneNumbers?: ConnectionResult<PhoneNumber>;
-  principals?: ConnectionResult<Principal>;
-  scopedPrincipals?: ConnectionResult<PrincipalEntity>;
-  webauthnCredentials?: ConnectionResult<WebauthnCredential>;
+  ownedUserSetting?: UserSettingWithRelations | null;
+  ownedUserSettingsSecurity?: UserSettingsSecurityWithRelations | null;
+  roleType?: RoleTypeWithRelations | null;
+  authAuditLog?: ConnectionResult<AuditLogAuthWithRelations>;
+  cryptoAddresses?: ConnectionResult<CryptoAddressWithRelations>;
+  emails?: ConnectionResult<EmailWithRelations>;
+  phoneNumbers?: ConnectionResult<PhoneNumberWithRelations>;
+  principals?: ConnectionResult<PrincipalWithRelations>;
+  scopedPrincipals?: ConnectionResult<PrincipalEntityWithRelations>;
+  webauthnCredentials?: ConnectionResult<WebauthnCredentialWithRelations>;
 }
 export interface UserSettingRelations {
-  owner?: User | null;
+  owner?: UserWithRelations | null;
 }
 export interface UserSettingsSecurityRelations {
-  owner?: User | null;
+  owner?: UserWithRelations | null;
 }
 export interface WebauthnCredentialRelations {
-  owner?: User | null;
+  owner?: UserWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type AuditLogAuthWithRelations = AuditLogAuth & AuditLogAuthRelations;
@@ -1616,7 +1614,7 @@ export interface CreateAuditLogAuthInput {
     details?: Record<string, unknown>;
     event: string;
     ipAddress?: string;
-    origin?: ConstructiveInternalTypeOrigin;
+    origin?: string;
     success: boolean;
     userAgent?: string;
   };
@@ -1626,7 +1624,7 @@ export interface AuditLogAuthPatch {
   details?: Record<string, unknown> | null;
   event?: string | null;
   ipAddress?: string | null;
-  origin?: ConstructiveInternalTypeOrigin | null;
+  origin?: string | null;
   success?: boolean | null;
   userAgent?: string | null;
 }
@@ -1668,7 +1666,7 @@ export interface DeleteCryptoAddressInput {
 export interface CreateEmailInput {
   clientMutationId?: string;
   email: {
-    email: ConstructiveInternalTypeEmail;
+    email: string;
     isPrimary?: boolean;
     isVerified?: boolean;
     name?: string;
@@ -1676,7 +1674,7 @@ export interface CreateEmailInput {
   };
 }
 export interface EmailPatch {
-  email?: ConstructiveInternalTypeEmail | null;
+  email?: string | null;
   isPrimary?: boolean | null;
   isVerified?: boolean | null;
   name?: string | null;
@@ -2134,6 +2132,10 @@ export interface DeleteOrgPrincipalInput {
   clientMutationId?: string;
   principalId?: string;
 }
+export interface DeleteUnverifiedEmailInput {
+  clientMutationId?: string;
+  emailId?: string;
+}
 export interface DisableEmailMfaInput {
   clientMutationId?: string;
 }
@@ -2173,7 +2175,7 @@ export interface ExtendTokenExpiresInput {
 }
 export interface ForgotPasswordInput {
   clientMutationId?: string;
-  email?: ConstructiveInternalTypeEmail;
+  email?: string;
 }
 export interface GenerateBackupCodesInput {
   clientMutationId?: string;
@@ -2204,7 +2206,7 @@ export interface RefreshAccessTokenInput {
 export interface RequestCrossOriginTokenInput {
   clientMutationId?: string;
   email?: string;
-  origin?: ConstructiveInternalTypeOrigin;
+  origin?: string;
   password?: string;
   rememberMe?: boolean;
 }
@@ -2263,7 +2265,7 @@ export interface SendStepUpCodeInput {
 }
 export interface SendVerificationEmailInput {
   clientMutationId?: string;
-  email?: ConstructiveInternalTypeEmail;
+  email?: string;
 }
 export interface SetPasswordInput {
   clientMutationId?: string;
@@ -2368,6 +2370,13 @@ export interface VerifyStepUpCodeInput {
   clientMutationId?: string;
   code: string;
 }
+export interface VerifyStepUpProofInput {
+  clientMutationId?: string;
+  /** The method the server should verify. Only server-verified methods are accepted. */
+  method: string;
+  /** The token the client received from the widget for that method. */
+  token: string;
+}
 export interface VerifyTotpInput {
   clientMutationId?: string;
   totpValue: string;
@@ -2375,156 +2384,156 @@ export interface VerifyTotpInput {
 /** A filter to be used against ConstructiveInternalTypeOrigin fields. All fields are combined with a logical ‘and.’ */
 export interface ConstructiveInternalTypeOriginFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: ConstructiveInternalTypeOrigin;
+  distinctFrom?: string;
   /** Not equal to the specified value, treating null like an ordinary value (case-insensitive). */
   distinctFromInsensitive?: string;
   /** Ends with the specified string (case-sensitive). */
-  endsWith?: ConstructiveInternalTypeOrigin;
+  endsWith?: string;
   /** Ends with the specified string (case-insensitive). */
-  endsWithInsensitive?: ConstructiveInternalTypeOrigin;
+  endsWithInsensitive?: string;
   /** Equal to the specified value. */
-  equalTo?: ConstructiveInternalTypeOrigin;
+  equalTo?: string;
   /** Equal to the specified value (case-insensitive). */
   equalToInsensitive?: string;
   /** Greater than the specified value. */
-  greaterThan?: ConstructiveInternalTypeOrigin;
+  greaterThan?: string;
   /** Greater than the specified value (case-insensitive). */
   greaterThanInsensitive?: string;
   /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: ConstructiveInternalTypeOrigin;
+  greaterThanOrEqualTo?: string;
   /** Greater than or equal to the specified value (case-insensitive). */
   greaterThanOrEqualToInsensitive?: string;
   /** Included in the specified list. */
-  in?: ConstructiveInternalTypeOrigin[];
+  in?: string[];
   /** Included in the specified list (case-insensitive). */
   inInsensitive?: string[];
   /** Contains the specified string (case-sensitive). */
-  includes?: ConstructiveInternalTypeOrigin;
+  includes?: string;
   /** Contains the specified string (case-insensitive). */
-  includesInsensitive?: ConstructiveInternalTypeOrigin;
+  includesInsensitive?: string;
   /** Is null (if `true` is specified) or is not null (if `false` is specified). */
   isNull?: boolean;
   /** Less than the specified value. */
-  lessThan?: ConstructiveInternalTypeOrigin;
+  lessThan?: string;
   /** Less than the specified value (case-insensitive). */
   lessThanInsensitive?: string;
   /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: ConstructiveInternalTypeOrigin;
+  lessThanOrEqualTo?: string;
   /** Less than or equal to the specified value (case-insensitive). */
   lessThanOrEqualToInsensitive?: string;
   /** Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  like?: ConstructiveInternalTypeOrigin;
+  like?: string;
   /** Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  likeInsensitive?: ConstructiveInternalTypeOrigin;
+  likeInsensitive?: string;
   /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: ConstructiveInternalTypeOrigin;
+  notDistinctFrom?: string;
   /** Equal to the specified value, treating null like an ordinary value (case-insensitive). */
   notDistinctFromInsensitive?: string;
   /** Does not end with the specified string (case-sensitive). */
-  notEndsWith?: ConstructiveInternalTypeOrigin;
+  notEndsWith?: string;
   /** Does not end with the specified string (case-insensitive). */
-  notEndsWithInsensitive?: ConstructiveInternalTypeOrigin;
+  notEndsWithInsensitive?: string;
   /** Not equal to the specified value. */
-  notEqualTo?: ConstructiveInternalTypeOrigin;
+  notEqualTo?: string;
   /** Not equal to the specified value (case-insensitive). */
   notEqualToInsensitive?: string;
   /** Not included in the specified list. */
-  notIn?: ConstructiveInternalTypeOrigin[];
+  notIn?: string[];
   /** Not included in the specified list (case-insensitive). */
   notInInsensitive?: string[];
   /** Does not contain the specified string (case-sensitive). */
-  notIncludes?: ConstructiveInternalTypeOrigin;
+  notIncludes?: string;
   /** Does not contain the specified string (case-insensitive). */
-  notIncludesInsensitive?: ConstructiveInternalTypeOrigin;
+  notIncludesInsensitive?: string;
   /** Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  notLike?: ConstructiveInternalTypeOrigin;
+  notLike?: string;
   /** Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  notLikeInsensitive?: ConstructiveInternalTypeOrigin;
+  notLikeInsensitive?: string;
   /** Does not start with the specified string (case-sensitive). */
-  notStartsWith?: ConstructiveInternalTypeOrigin;
+  notStartsWith?: string;
   /** Does not start with the specified string (case-insensitive). */
-  notStartsWithInsensitive?: ConstructiveInternalTypeOrigin;
+  notStartsWithInsensitive?: string;
   /** Starts with the specified string (case-sensitive). */
-  startsWith?: ConstructiveInternalTypeOrigin;
+  startsWith?: string;
   /** Starts with the specified string (case-insensitive). */
-  startsWithInsensitive?: ConstructiveInternalTypeOrigin;
+  startsWithInsensitive?: string;
 }
 /** A filter to be used against ConstructiveInternalTypeEmail fields. All fields are combined with a logical ‘and.’ */
 export interface ConstructiveInternalTypeEmailFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
   distinctFrom?: string;
   /** Not equal to the specified value, treating null like an ordinary value (case-insensitive). */
-  distinctFromInsensitive?: ConstructiveInternalTypeEmail;
+  distinctFromInsensitive?: string;
   /** Ends with the specified string (case-sensitive). */
   endsWith?: string;
   /** Ends with the specified string (case-insensitive). */
-  endsWithInsensitive?: ConstructiveInternalTypeEmail;
+  endsWithInsensitive?: string;
   /** Equal to the specified value. */
   equalTo?: string;
   /** Equal to the specified value (case-insensitive). */
-  equalToInsensitive?: ConstructiveInternalTypeEmail;
+  equalToInsensitive?: string;
   /** Greater than the specified value. */
   greaterThan?: string;
   /** Greater than the specified value (case-insensitive). */
-  greaterThanInsensitive?: ConstructiveInternalTypeEmail;
+  greaterThanInsensitive?: string;
   /** Greater than or equal to the specified value. */
   greaterThanOrEqualTo?: string;
   /** Greater than or equal to the specified value (case-insensitive). */
-  greaterThanOrEqualToInsensitive?: ConstructiveInternalTypeEmail;
+  greaterThanOrEqualToInsensitive?: string;
   /** Included in the specified list. */
   in?: string[];
   /** Included in the specified list (case-insensitive). */
-  inInsensitive?: ConstructiveInternalTypeEmail[];
+  inInsensitive?: string[];
   /** Contains the specified string (case-sensitive). */
   includes?: string;
   /** Contains the specified string (case-insensitive). */
-  includesInsensitive?: ConstructiveInternalTypeEmail;
+  includesInsensitive?: string;
   /** Is null (if `true` is specified) or is not null (if `false` is specified). */
   isNull?: boolean;
   /** Less than the specified value. */
   lessThan?: string;
   /** Less than the specified value (case-insensitive). */
-  lessThanInsensitive?: ConstructiveInternalTypeEmail;
+  lessThanInsensitive?: string;
   /** Less than or equal to the specified value. */
   lessThanOrEqualTo?: string;
   /** Less than or equal to the specified value (case-insensitive). */
-  lessThanOrEqualToInsensitive?: ConstructiveInternalTypeEmail;
+  lessThanOrEqualToInsensitive?: string;
   /** Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
   like?: string;
   /** Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  likeInsensitive?: ConstructiveInternalTypeEmail;
+  likeInsensitive?: string;
   /** Equal to the specified value, treating null like an ordinary value. */
   notDistinctFrom?: string;
   /** Equal to the specified value, treating null like an ordinary value (case-insensitive). */
-  notDistinctFromInsensitive?: ConstructiveInternalTypeEmail;
+  notDistinctFromInsensitive?: string;
   /** Does not end with the specified string (case-sensitive). */
   notEndsWith?: string;
   /** Does not end with the specified string (case-insensitive). */
-  notEndsWithInsensitive?: ConstructiveInternalTypeEmail;
+  notEndsWithInsensitive?: string;
   /** Not equal to the specified value. */
   notEqualTo?: string;
   /** Not equal to the specified value (case-insensitive). */
-  notEqualToInsensitive?: ConstructiveInternalTypeEmail;
+  notEqualToInsensitive?: string;
   /** Not included in the specified list. */
   notIn?: string[];
   /** Not included in the specified list (case-insensitive). */
-  notInInsensitive?: ConstructiveInternalTypeEmail[];
+  notInInsensitive?: string[];
   /** Does not contain the specified string (case-sensitive). */
   notIncludes?: string;
   /** Does not contain the specified string (case-insensitive). */
-  notIncludesInsensitive?: ConstructiveInternalTypeEmail;
+  notIncludesInsensitive?: string;
   /** Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
   notLike?: string;
   /** Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  notLikeInsensitive?: ConstructiveInternalTypeEmail;
+  notLikeInsensitive?: string;
   /** Does not start with the specified string (case-sensitive). */
   notStartsWith?: string;
   /** Does not start with the specified string (case-insensitive). */
-  notStartsWithInsensitive?: ConstructiveInternalTypeEmail;
+  notStartsWithInsensitive?: string;
   /** Starts with the specified string (case-sensitive). */
   startsWith?: string;
   /** Starts with the specified string (case-insensitive). */
-  startsWithInsensitive?: ConstructiveInternalTypeEmail;
+  startsWithInsensitive?: string;
 }
 /** A filter to be used against Interval fields. All fields are combined with a logical ‘and.’ */
 export interface IntervalFilter {
@@ -2795,7 +2804,7 @@ export interface AuditLogAuthInput {
   /** IP address of the client that initiated the auth event */
   ipAddress?: string;
   /** Request origin (domain) where the auth event occurred */
-  origin?: ConstructiveInternalTypeOrigin;
+  origin?: string;
   /** Whether the authentication attempt succeeded */
   success: boolean;
   /** Browser or client user-agent string from the request */
@@ -2820,7 +2829,7 @@ export interface CryptoAddressInput {
 export interface EmailInput {
   createdAt?: string;
   /** The email address */
-  email: ConstructiveInternalTypeEmail;
+  email: string;
   id?: string;
   /** Whether this is the user's primary email address */
   isPrimary?: boolean;
@@ -3863,6 +3872,14 @@ export type DeletePrincipalPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
+export interface DeleteUnverifiedEmailPayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
+}
+export type DeleteUnverifiedEmailPayloadSelect = {
+  clientMutationId?: boolean;
+  result?: boolean;
+};
 export interface DisableEmailMfaPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
@@ -4251,6 +4268,13 @@ export interface VerifyStepUpCodePayload {
 export type VerifyStepUpCodePayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
+};
+export interface VerifyStepUpProofPayload {
+  /** True once the proof is stamped on the caller's session. */
+  verified: boolean;
+}
+export type VerifyStepUpProofPayloadSelect = {
+  verified?: boolean;
 };
 export interface VerifyTotpPayload {
   clientMutationId?: string | null;

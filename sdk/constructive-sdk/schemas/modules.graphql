@@ -12,6 +12,7 @@ type AgentModule {
   hasAgents: Boolean!
   hasAttachments: Boolean!
   hasPlans: Boolean!
+  hasProjects: Boolean!
   hasRepositoryResources: Boolean!
   hasResources: Boolean!
   hasRuns: Boolean!
@@ -27,6 +28,8 @@ type AgentModule {
   privateApiName: String
   privateSchemaId: UUID!
   privateSchemaName: String
+  projectTableId: UUID
+  projectTableName: String!
   promptsTableId: UUID!
   promptsTableName: String!
   provisions: JSON
@@ -121,6 +124,9 @@ input AgentModuleFilter {
   """Filter by the object’s `hasPlans` field."""
   hasPlans: BooleanFilter
 
+  """Filter by the object’s `hasProjects` field."""
+  hasProjects: BooleanFilter
+
   """Filter by the object’s `hasRepositoryResources` field."""
   hasRepositoryResources: BooleanFilter
 
@@ -171,6 +177,12 @@ input AgentModuleFilter {
 
   """Filter by the object’s `privateSchemaName` field."""
   privateSchemaName: StringFilter
+
+  """Filter by the object’s `projectTableId` field."""
+  projectTableId: UUIDFilter
+
+  """Filter by the object’s `projectTableName` field."""
+  projectTableName: StringFilter
 
   """Filter by the object’s `promptsTableId` field."""
   promptsTableId: UUIDFilter
@@ -248,6 +260,7 @@ input AgentModuleInput {
   hasAgents: Boolean
   hasAttachments: Boolean
   hasPlans: Boolean
+  hasProjects: Boolean
   hasRepositoryResources: Boolean
   hasResources: Boolean
   hasRuns: Boolean
@@ -263,6 +276,8 @@ input AgentModuleInput {
   privateApiName: String
   privateSchemaId: UUID
   privateSchemaName: String
+  projectTableId: UUID
+  projectTableName: String
   promptsTableId: UUID
   promptsTableName: String
   provisions: JSON
@@ -313,6 +328,8 @@ enum AgentModuleOrderBy {
   HAS_ATTACHMENTS_DESC
   HAS_PLANS_ASC
   HAS_PLANS_DESC
+  HAS_PROJECTS_ASC
+  HAS_PROJECTS_DESC
   HAS_REPOSITORY_RESOURCES_ASC
   HAS_REPOSITORY_RESOURCES_DESC
   HAS_RESOURCES_ASC
@@ -346,6 +363,10 @@ enum AgentModuleOrderBy {
   PRIVATE_SCHEMA_ID_DESC
   PRIVATE_SCHEMA_NAME_ASC
   PRIVATE_SCHEMA_NAME_DESC
+  PROJECT_TABLE_ID_ASC
+  PROJECT_TABLE_ID_DESC
+  PROJECT_TABLE_NAME_ASC
+  PROJECT_TABLE_NAME_DESC
   PROMPTS_TABLE_ID_ASC
   PROMPTS_TABLE_ID_DESC
   PROMPTS_TABLE_NAME_ASC
@@ -405,6 +426,7 @@ input AgentModulePatch {
   hasAgents: Boolean
   hasAttachments: Boolean
   hasPlans: Boolean
+  hasProjects: Boolean
   hasRepositoryResources: Boolean
   hasResources: Boolean
   hasRuns: Boolean
@@ -420,6 +442,8 @@ input AgentModulePatch {
   privateApiName: String
   privateSchemaId: UUID
   privateSchemaName: String
+  projectTableId: UUID
+  projectTableName: String
   promptsTableId: UUID
   promptsTableName: String
   provisions: JSON
@@ -19680,7 +19704,7 @@ input JSONListFilter {
 }
 
 """
-Provisions the platform-managed Kubernetes admission catalogs: a kinds table and a spec-rules table, Merkle-versioned through the referenced merkle_store_module, whose rows the generated admission gate on resources/resource_definitions reads. Writes are platform-admin and human-only; every scope reads the one catalog.
+Provisions the platform-managed Kubernetes admission catalogs: a kinds table and a spec-rules table, Merkle-versioned through the referenced merkle_store_module, whose rows the generated admission gate on resources/resource_definitions reads. Writes are limited to platform administrators whose caller is not a principal; every scope reads the one catalog.
 """
 type K8sAdmissionModule {
   apiName: String
@@ -20615,12 +20639,14 @@ input MembershipTypesModulePatch {
 }
 
 type MembershipsModule {
+  activeAppMembershipFunction: String
   actorMaskCheck: String!
   actorPermCheck: String!
   actorTableId: UUID!
   adminGrantsTableId: UUID!
   adminGrantsTableName: String!
   apiName: String
+  appMembershipAutoApprovesFunction: String
   capabilitiesTableId: UUID!
   capabilityDefaultCapabilitiesTableId: UUID
   capabilityDefaultGrantsTableId: UUID
@@ -20691,6 +20717,9 @@ type MembershipsModuleEdge {
 A filter to be used against `MembershipsModule` object types. All fields are combined with a logical ‘and.’
 """
 input MembershipsModuleFilter {
+  """Filter by the object’s `activeAppMembershipFunction` field."""
+  activeAppMembershipFunction: StringFilter
+
   """Filter by the object’s `actorMaskCheck` field."""
   actorMaskCheck: StringFilter
 
@@ -20711,6 +20740,9 @@ input MembershipsModuleFilter {
 
   """Filter by the object’s `apiName` field."""
   apiName: StringFilter
+
+  """Filter by the object’s `appMembershipAutoApprovesFunction` field."""
+  appMembershipAutoApprovesFunction: StringFilter
 
   """Filter by the object’s `capabilitiesTableId` field."""
   capabilitiesTableId: UUIDFilter
@@ -20829,12 +20861,14 @@ input MembershipsModuleFilter {
 
 """An input for mutations affecting `MembershipsModule`"""
 input MembershipsModuleInput {
+  activeAppMembershipFunction: String
   actorMaskCheck: String
   actorPermCheck: String
   actorTableId: UUID
   adminGrantsTableId: UUID
   adminGrantsTableName: String
   apiName: String
+  appMembershipAutoApprovesFunction: String
   capabilitiesTableId: UUID
   capabilityDefaultCapabilitiesTableId: UUID
   capabilityDefaultGrantsTableId: UUID
@@ -20875,6 +20909,8 @@ input MembershipsModuleInput {
 
 """Methods to use when ordering `MembershipsModule`."""
 enum MembershipsModuleOrderBy {
+  ACTIVE_APP_MEMBERSHIP_FUNCTION_ASC
+  ACTIVE_APP_MEMBERSHIP_FUNCTION_DESC
   ACTOR_MASK_CHECK_ASC
   ACTOR_MASK_CHECK_DESC
   ACTOR_PERM_CHECK_ASC
@@ -20887,6 +20923,8 @@ enum MembershipsModuleOrderBy {
   ADMIN_GRANTS_TABLE_NAME_DESC
   API_NAME_ASC
   API_NAME_DESC
+  APP_MEMBERSHIP_AUTO_APPROVES_FUNCTION_ASC
+  APP_MEMBERSHIP_AUTO_APPROVES_FUNCTION_DESC
   CAPABILITIES_TABLE_ID_ASC
   CAPABILITIES_TABLE_ID_DESC
   CAPABILITY_DEFAULT_CAPABILITIES_TABLE_ID_ASC
@@ -20968,12 +21006,14 @@ enum MembershipsModuleOrderBy {
 Represents an update to a `MembershipsModule`. Fields that are set will be updated.
 """
 input MembershipsModulePatch {
+  activeAppMembershipFunction: String
   actorMaskCheck: String
   actorPermCheck: String
   actorTableId: UUID
   adminGrantsTableId: UUID
   adminGrantsTableName: String
   apiName: String
+  appMembershipAutoApprovesFunction: String
   capabilitiesTableId: UUID
   capabilityDefaultCapabilitiesTableId: UUID
   capabilityDefaultGrantsTableId: UUID
@@ -21729,6 +21769,23 @@ type MetaRefTable {
   name: String!
 }
 
+"""
+A companion link between two tables (history, translations, chunks, realtime subscribers)
+"""
+type MetaRelatedTable {
+  """
+  What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)
+  """
+  kind: String!
+
+  """GraphQL type name of the linked table"""
+  name: String!
+  schemaName: String!
+
+  """PostgreSQL name of the linked table"""
+  tableName: String!
+}
+
 """Table relations"""
 type MetaRelations {
   belongsTo: [MetaBelongsToRelation!]!
@@ -21886,7 +21943,14 @@ type MetaStorageUpload {
 
 """Information about a database table"""
 type MetaTable {
+  """
+  Companion tables that belong to this one (empty for a companion or a table without companions)
+  """
+  companions: [MetaRelatedTable!]!
   constraints: MetaConstraints!
+
+  """The table this one is a companion of (null for a primary table)"""
+  derivedFrom: MetaRelatedTable
 
   """Description written for this table, or null"""
   description: String
@@ -25834,7 +25898,7 @@ input PrincipalAuthModulePatch {
 }
 
 """
-Provisions principals as authorization data, with no dependency on sessions or sign-in: the principals, principal_entities and principal_scope_overrides tables, the create/update/delete and scope mutations, the SPRT derivation that keeps a principal's capabilities in step with its owner, and the expiry sweep. The caller that opens the transaction sets jwt.claims.principal_id to a principal's user_id. Credentials for principals (API keys, child sessions, token exchange) are principal_auth_module, which builds on this one.
+Provisions principals as authorization data, with no dependency on sessions or sign-in: the principals, principal_entities and principal_scope_overrides tables, the create/update/delete and scope mutations, the permission lookup tables that keep a principal's permissions in step with its owner's, and the expiry sweep. The caller that opens the transaction sets jwt.claims.principal_id to a principal's user_id. Credentials for principals (API keys, child sessions, token exchange) are principal_auth_module, which builds on this one.
 """
 type PrincipalsModule {
   createOrgPrincipalFunction: String!

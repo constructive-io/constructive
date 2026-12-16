@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { CreateOrgApiKeyVariables } from '../../orm/mutation';
 import type { CreateOrgApiKeyPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,26 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.expiresIn.days': 'int',
+      'input.expiresIn.hours': 'int',
+      'input.expiresIn.minutes': 'int',
+      'input.expiresIn.months': 'int',
+      'input.expiresIn.seconds': 'float',
+      'input.expiresIn.years': 'int',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .createOrgApiKey(
-        parsedAnswers as unknown as CreateOrgApiKeyVariables,
+        coercedAnswers as unknown as CreateOrgApiKeyVariables,
         {
           select: selectFields,
         } as unknown as {
           select: CreateOrgApiKeyPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: createOrgApiKey');

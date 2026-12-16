@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { SignInSmsOtpVariables } from '../../orm/mutation';
 import type { SignInSmsOtpPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.rememberMe': 'boolean',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .signInSmsOtp(
-        parsedAnswers as unknown as SignInSmsOtpVariables,
+        coercedAnswers as unknown as SignInSmsOtpVariables,
         {
           select: selectFields,
         } as unknown as {
           select: SignInSmsOtpPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: signInSmsOtp');

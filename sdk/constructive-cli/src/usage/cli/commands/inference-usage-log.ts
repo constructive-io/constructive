@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateInferenceUsageLogInput,
@@ -18,10 +24,10 @@ import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   actorId: 'uuid',
   attempt: 'int',
-  cacheReadTokens: 'int',
-  cacheWriteTokens: 'int',
+  cacheReadTokens: 'bigint',
+  cacheWriteTokens: 'bigint',
   chunksRetrieved: 'int',
-  cost: 'string',
+  cost: 'bigint',
   createdAt: 'string',
   databaseId: 'uuid',
   embeddingLatencyMs: 'int',
@@ -30,15 +36,15 @@ const fieldSchema: FieldSchema = {
   entityType: 'string',
   errorType: 'string',
   id: 'uuid',
-  inputTokens: 'int',
+  inputTokens: 'bigint',
   invocationId: 'uuid',
-  jobId: 'int',
+  jobId: 'bigint',
   latencyMs: 'int',
   metadata: 'json',
   model: 'string',
   operation: 'string',
   organizationId: 'uuid',
-  outputTokens: 'int',
+  outputTokens: 'bigint',
   priceId: 'uuid',
   principalId: 'uuid',
   provider: 'string',
@@ -48,7 +54,7 @@ const fieldSchema: FieldSchema = {
   runId: 'uuid',
   service: 'string',
   status: 'string',
-  totalTokens: 'int',
+  totalTokens: 'bigint',
 };
 const usage =
   '\ninference-usage-log <command>\n\nCommands:\n  list                  List inferenceUsageLog records\n  find-first            Find first matching inferenceUsageLog record\n  get                   Get a inferenceUsageLog by ID\n  create                Create a new inferenceUsageLog\n  update                Update an existing inferenceUsageLog\n  delete                Delete a inferenceUsageLog\n\nList Options:\n  --limit <n>           Max number of records to return (forward pagination)\n  --last <n>            Number of records from the end (backward pagination)\n  --after <cursor>      Cursor for forward pagination\n  --before <cursor>     Cursor for backward pagination\n  --offset <n>          Number of records to skip\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.name.equalTo foo)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\nFind-First Options:\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.status.equalTo active)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\n  --help, -h            Show this help message\n';
@@ -141,7 +147,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.inferenceUsageLog.findMany(findManyArgs).execute();
+    const result = await client.inferenceUsageLog.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -194,7 +200,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.inferenceUsageLog.findFirst(findFirstArgs).execute();
+    const result = await client.inferenceUsageLog.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -254,7 +260,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           totalTokens: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -559,7 +566,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           totalTokens: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -877,7 +885,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           totalTokens: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -915,7 +924,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import { ensureOk, unflattenDotNotation, buildSelectFromPaths } from '../utils';
 import type { ExchangeNativeHandoffVariables } from '../../orm/mutation';
 import type { ExchangeNativeHandoffPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -41,7 +41,8 @@ export default async (
           select: ExchangeNativeHandoffPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: exchangeNativeHandoff');

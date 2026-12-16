@@ -10,7 +10,7 @@
 
 ```bash
 # Create a context pointing at your GraphQL endpoint
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 csdk context use production
@@ -48,6 +48,8 @@ csdk auth set-token <your-token>
 | `get-mfa-status` | getMfaStatus |
 | `require-step-up` | requireStepUp |
 | `sign-in-options` | signInOptions |
+| `step-up-captcha-site-key` | The realm's public Turnstile site key when this server can verify its step-up widget. |
+| `verify-email-password-required` | verifyEmailPasswordRequired |
 | `approve-device` | approveDevice |
 | `cancel-sign-up-handoff` | cancelSignUpHandoff |
 | `check-password` | checkPassword |
@@ -62,6 +64,7 @@ csdk auth set-token <your-token>
 | `create-principal-from-preset` | createPrincipalFromPreset |
 | `delete-org-principal` | deleteOrgPrincipal |
 | `delete-principal` | deletePrincipal |
+| `delete-unverified-email` | deleteUnverifiedEmail |
 | `disable-email-mfa` | disableEmailMfa |
 | `disable-sms-mfa` | disableSmsMfa |
 | `disable-totp` | disableTotp |
@@ -113,6 +116,7 @@ errors. |
 | `verify-password` | verifyPassword |
 | `verify-phone` | verifyPhone |
 | `verify-step-up-code` | verifyStepUpCode |
+| `verify-step-up-proof` | Verify a step-up proof and stamp it on the signed-in caller's session. |
 | `verify-totp` | verifyTotp |
 
 ## Infrastructure Commands
@@ -667,6 +671,25 @@ signInOptions
 - **Type:** query
 - **Arguments:** none
 
+### `step-up-captcha-site-key`
+
+The realm's public Turnstile site key when this server can verify its step-up widget.
+
+- **Type:** query
+- **Arguments:** none
+
+### `verify-email-password-required`
+
+verifyEmailPasswordRequired
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--emailId` | UUID |
+  | `--token` | String |
+
 ### `approve-device`
 
 approveDevice
@@ -869,6 +892,18 @@ deletePrincipal
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.principalId` | UUID |
+
+### `delete-unverified-email`
+
+deleteUnverifiedEmail
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.emailId` | UUID |
 
 ### `disable-email-mfa`
 
@@ -1480,6 +1515,19 @@ verifyStepUpCode
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.code` | String (required) |
+
+### `verify-step-up-proof`
+
+Verify a step-up proof and stamp it on the signed-in caller's session.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.method` | String (required) |
+  | `--input.token` | String (required) |
 
 ### `verify-totp`
 

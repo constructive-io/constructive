@@ -40,3 +40,4 @@ export * from './useGetMfaStatusQuery';
 export * from './useRequireStepUpQuery';
 export * from './useSignInOptionsQuery';
 export * from './useStepUpCaptchaSiteKeyQuery';
+export * from './useVerifyEmailPasswordRequiredQuery';

@@ -7,7 +7,7 @@ Execute the databaseValidateFunctionGraph mutation
 ## Usage
 
 ```bash
-csdk database-validate-function-graph --input.clientMutationId <String> --input.graphId <UUID>
+csdk database-validate-function-graph --input.clientMutationId <String> --input.graphId <UUID> --input.subnet <Boolean>
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ csdk database-validate-function-graph --input.clientMutationId <String> --input.
 ### Run databaseValidateFunctionGraph
 
 ```bash
-csdk database-validate-function-graph --input.clientMutationId <String> --input.graphId <UUID>
+csdk database-validate-function-graph --input.clientMutationId <String> --input.graphId <UUID> --input.subnet <Boolean>
 ```

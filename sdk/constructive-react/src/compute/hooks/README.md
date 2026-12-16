@@ -61,6 +61,11 @@ function App() {
 | `useCreateDatabaseFunctionGraphExecutionMutation` | Mutation | Ephemeral execution state for flow graph evaluation |
 | `useUpdateDatabaseFunctionGraphExecutionMutation` | Mutation | Ephemeral execution state for flow graph evaluation |
 | `useDeleteDatabaseFunctionGraphExecutionMutation` | Mutation | Ephemeral execution state for flow graph evaluation |
+| `useDatabaseFunctionGraphExecutionNodeAnswersQuery` | Query | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useDatabaseFunctionGraphExecutionNodeAnswerQuery` | Query | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useCreateDatabaseFunctionGraphExecutionNodeAnswerMutation` | Mutation | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useUpdateDatabaseFunctionGraphExecutionNodeAnswerMutation` | Mutation | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useDeleteDatabaseFunctionGraphExecutionNodeAnswerMutation` | Mutation | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
 | `useDatabaseFunctionGraphExecutionNodeStatesQuery` | Query | Per-node execution state — tracks individual node lifecycle for debugging |
 | `useDatabaseFunctionGraphExecutionNodeStateQuery` | Query | Per-node execution state — tracks individual node lifecycle for debugging |
 | `useCreateDatabaseFunctionGraphExecutionNodeStateMutation` | Mutation | Per-node execution state — tracks individual node lifecycle for debugging |
@@ -146,6 +151,11 @@ function App() {
 | `useCreateFunctionGraphExecutionMutation` | Mutation | Ephemeral execution state for flow graph evaluation |
 | `useUpdateFunctionGraphExecutionMutation` | Mutation | Ephemeral execution state for flow graph evaluation |
 | `useDeleteFunctionGraphExecutionMutation` | Mutation | Ephemeral execution state for flow graph evaluation |
+| `useFunctionGraphExecutionNodeAnswersQuery` | Query | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useFunctionGraphExecutionNodeAnswerQuery` | Query | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useCreateFunctionGraphExecutionNodeAnswerMutation` | Mutation | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useUpdateFunctionGraphExecutionNodeAnswerMutation` | Mutation | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
+| `useDeleteFunctionGraphExecutionNodeAnswerMutation` | Mutation | Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port |
 | `useFunctionGraphExecutionNodeStatesQuery` | Query | Per-node execution state — tracks individual node lifecycle for debugging |
 | `useFunctionGraphExecutionNodeStateQuery` | Query | Per-node execution state — tracks individual node lifecycle for debugging |
 | `useCreateFunctionGraphExecutionNodeStateMutation` | Mutation | Per-node execution state — tracks individual node lifecycle for debugging |
@@ -765,20 +775,41 @@ create({ actorId: '<UUID>', executionId: '<UUID>' });
 ```typescript
 // List all databaseFunctionGraphExecutions
 const { data, isLoading } = useDatabaseFunctionGraphExecutionsQuery({
-  selection: { fields: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
+  selection: { fields: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
 });
 
 // Get one databaseFunctionGraphExecution
 const { data: item } = useDatabaseFunctionGraphExecutionQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
+  selection: { fields: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
 });
 
 // Create a databaseFunctionGraphExecution
 const { mutate: create } = useCreateDatabaseFunctionGraphExecutionMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', databaseId: '<UUID>', definitionsCommitId: '<UUID>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentNodeName: '<String>', principalId: '<UUID>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' });
+create({ actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', databaseId: '<UUID>', definitionsCommitId: '<UUID>', enclosingScope: '<JSON>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentItemIndex: '<Int>', parentNodeName: '<String>', principalId: '<UUID>', propPayload: '<JSON>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' });
+```
+
+### DatabaseFunctionGraphExecutionNodeAnswer
+
+```typescript
+// List all databaseFunctionGraphExecutionNodeAnswers
+const { data, isLoading } = useDatabaseFunctionGraphExecutionNodeAnswersQuery({
+  selection: { fields: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } },
+});
+
+// Get one databaseFunctionGraphExecutionNodeAnswer
+const { data: item } = useDatabaseFunctionGraphExecutionNodeAnswerQuery({
+  id: '<UUID>',
+  selection: { fields: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } },
+});
+
+// Create a databaseFunctionGraphExecutionNodeAnswer
+const { mutate: create } = useCreateDatabaseFunctionGraphExecutionNodeAnswerMutation({
+  selection: { fields: { id: true } },
+});
+create({ actorId: '<UUID>', approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' });
 ```
 
 ### DatabaseFunctionGraphExecutionNodeState
@@ -1127,20 +1158,41 @@ create({ actorId: '<UUID>', executionId: '<UUID>' });
 ```typescript
 // List all functionGraphExecutions
 const { data, isLoading } = useFunctionGraphExecutionsQuery({
-  selection: { fields: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
+  selection: { fields: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
 });
 
 // Get one functionGraphExecution
 const { data: item } = useFunctionGraphExecutionQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
+  selection: { fields: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } },
 });
 
 // Create a functionGraphExecution
 const { mutate: create } = useCreateFunctionGraphExecutionMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', definitionsCommitId: '<UUID>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentNodeName: '<String>', principalId: '<UUID>', scopeId: '<UUID>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' });
+create({ actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', definitionsCommitId: '<UUID>', enclosingScope: '<JSON>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentItemIndex: '<Int>', parentNodeName: '<String>', principalId: '<UUID>', propPayload: '<JSON>', scopeId: '<UUID>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' });
+```
+
+### FunctionGraphExecutionNodeAnswer
+
+```typescript
+// List all functionGraphExecutionNodeAnswers
+const { data, isLoading } = useFunctionGraphExecutionNodeAnswersQuery({
+  selection: { fields: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } },
+});
+
+// Get one functionGraphExecutionNodeAnswer
+const { data: item } = useFunctionGraphExecutionNodeAnswerQuery({
+  id: '<UUID>',
+  selection: { fields: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } },
+});
+
+// Create a functionGraphExecutionNodeAnswer
+const { mutate: create } = useCreateFunctionGraphExecutionNodeAnswerMutation({
+  selection: { fields: { id: true } },
+});
+create({ actorId: '<UUID>', approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' });
 ```
 
 ### FunctionGraphExecutionNodeState

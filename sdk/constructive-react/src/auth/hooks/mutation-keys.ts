@@ -216,6 +216,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'deletePrincipal', identifier] as const)
       : (['mutation', 'deletePrincipal'] as const),
+  /** Mutation key for deleteUnverifiedEmail */ deleteUnverifiedEmail: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'deleteUnverifiedEmail', identifier] as const)
+      : (['mutation', 'deleteUnverifiedEmail'] as const),
   /** Mutation key for disableEmailMfa */ disableEmailMfa: (identifier?: string) =>
     identifier
       ? (['mutation', 'disableEmailMfa', identifier] as const)

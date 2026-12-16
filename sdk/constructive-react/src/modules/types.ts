@@ -17,6 +17,7 @@ export interface AgentModule {
   hasAgents: boolean | null;
   hasAttachments: boolean | null;
   hasPlans: boolean | null;
+  hasProjects: boolean | null;
   hasRepositoryResources: boolean | null;
   hasResources: boolean | null;
   hasRuns: boolean | null;
@@ -32,6 +33,8 @@ export interface AgentModule {
   privateApiName: string | null;
   privateSchemaId: string | null;
   privateSchemaName: string | null;
+  projectTableId: string | null;
+  projectTableName: string | null;
   promptsTableId: string | null;
   promptsTableName: string | null;
   provisions: unknown | null;
@@ -1182,12 +1185,14 @@ export interface MembershipTypesModule {
   tableName: string | null;
 }
 export interface MembershipsModule {
+  activeAppMembershipFunction: string | null;
   actorMaskCheck: string | null;
   actorPermCheck: string | null;
   actorTableId: string | null;
   adminGrantsTableId: string | null;
   adminGrantsTableName: string | null;
   apiName: string | null;
+  appMembershipAutoApprovesFunction: string | null;
   capabilitiesTableId: string | null;
   capabilityDefaultCapabilitiesTableId: string | null;
   capabilityDefaultGrantsTableId: string | null;

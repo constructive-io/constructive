@@ -33,7 +33,7 @@ ollama pull nomic-embed-text
 # Register the embedder
 csdk config set embedder.provider ollama
 csdk config set embedder.model nomic-embed-text
-csdk config set embedder.baseUrl http://localhost:11434
+csdk config set embedder.baseUrl <embedder-url>
 
 # Now use --auto-embed with any vector field
 csdk build search "my query" --auto-embed

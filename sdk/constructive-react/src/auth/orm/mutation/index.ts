@@ -21,6 +21,7 @@ import type {
   CreatePrincipalFromPresetInput,
   DeleteOrgPrincipalInput,
   DeletePrincipalInput,
+  DeleteUnverifiedEmailInput,
   DisableEmailMfaInput,
   DisableSmsMfaInput,
   DisableTotpInput,
@@ -83,6 +84,7 @@ import type {
   CreatePrincipalFromPresetPayload,
   DeleteOrgPrincipalPayload,
   DeletePrincipalPayload,
+  DeleteUnverifiedEmailPayload,
   DisableEmailMfaPayload,
   DisableSmsMfaPayload,
   DisableTotpPayload,
@@ -145,6 +147,7 @@ import type {
   CreatePrincipalFromPresetPayloadSelect,
   DeleteOrgPrincipalPayloadSelect,
   DeletePrincipalPayloadSelect,
+  DeleteUnverifiedEmailPayloadSelect,
   DisableEmailMfaPayloadSelect,
   DisableSmsMfaPayloadSelect,
   DisableTotpPayloadSelect,
@@ -240,6 +243,9 @@ export interface DeleteOrgPrincipalVariables {
 }
 export interface DeletePrincipalVariables {
   input: DeletePrincipalInput;
+}
+export interface DeleteUnverifiedEmailVariables {
+  input: DeleteUnverifiedEmailInput;
 }
 export interface DisableEmailMfaVariables {
   input: DisableEmailMfaInput;
@@ -804,6 +810,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'DeletePrincipalPayload'
+        ),
+      }),
+    deleteUnverifiedEmail: <S extends DeleteUnverifiedEmailPayloadSelect>(
+      args: DeleteUnverifiedEmailVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, DeleteUnverifiedEmailPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        deleteUnverifiedEmail: InferSelectResult<DeleteUnverifiedEmailPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'DeleteUnverifiedEmail',
+        fieldName: 'deleteUnverifiedEmail',
+        ...buildCustomDocument(
+          'mutation',
+          'DeleteUnverifiedEmail',
+          'deleteUnverifiedEmail',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'DeleteUnverifiedEmailInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'DeleteUnverifiedEmailPayload'
         ),
       }),
     disableEmailMfa: <S extends DisableEmailMfaPayloadSelect>(

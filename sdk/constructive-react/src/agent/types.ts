@@ -75,6 +75,16 @@ export interface AgentPlan {
   updatedAt: string | null;
   visibility: string | null;
 }
+export interface AgentProject {
+  createdAt: string | null;
+  databaseId: string | null;
+  id: string | null;
+  name: string | null;
+  ownerId: string | null;
+  primaryDatabaseId: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
 export interface AgentPrompt {
   content: string | null;
   createdAt: string | null;
@@ -215,6 +225,7 @@ export interface AgentThread {
   model: string | null;
   ownerId: string | null;
   parentThreadId: string | null;
+  projectId: string | null;
   promptTemplateId: string | null;
   status: string | null;
   systemPrompt: string | null;
@@ -287,6 +298,14 @@ export interface PlatformAgentPlan {
   status: string | null;
   threadId: string | null;
   title: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface PlatformAgentProject {
+  createdAt: string | null;
+  id: string | null;
+  name: string | null;
+  ownerId: string | null;
   updatedAt: string | null;
   visibility: string | null;
 }
@@ -424,6 +443,7 @@ export interface PlatformAgentThread {
   model: string | null;
   ownerId: string | null;
   parentThreadId: string | null;
+  projectId: string | null;
   promptTemplateId: string | null;
   status: string | null;
   systemPrompt: string | null;

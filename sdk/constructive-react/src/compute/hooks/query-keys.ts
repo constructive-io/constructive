@@ -80,6 +80,19 @@ export const databaseFunctionGraphExecutionKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...databaseFunctionGraphExecutionKeys.details(), id] as const,
 } as const;
+export const databaseFunctionGraphExecutionNodeAnswerKeys = {
+  /** All databaseFunctionGraphExecutionNodeAnswer queries */ all: [
+    'databasefunctiongraphexecutionnodeanswer',
+  ] as const,
+  /** List query keys */ lists: () =>
+    [...databaseFunctionGraphExecutionNodeAnswerKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...databaseFunctionGraphExecutionNodeAnswerKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...databaseFunctionGraphExecutionNodeAnswerKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...databaseFunctionGraphExecutionNodeAnswerKeys.details(), id] as const,
+} as const;
 export const databaseFunctionGraphExecutionNodeStateKeys = {
   /** All databaseFunctionGraphExecutionNodeState queries */ all: [
     'databasefunctiongraphexecutionnodestate',
@@ -257,6 +270,19 @@ export const functionGraphExecutionKeys = {
   /** Detail query keys */ details: () => [...functionGraphExecutionKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...functionGraphExecutionKeys.details(), id] as const,
+} as const;
+export const functionGraphExecutionNodeAnswerKeys = {
+  /** All functionGraphExecutionNodeAnswer queries */ all: [
+    'functiongraphexecutionnodeanswer',
+  ] as const,
+  /** List query keys */ lists: () =>
+    [...functionGraphExecutionNodeAnswerKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...functionGraphExecutionNodeAnswerKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...functionGraphExecutionNodeAnswerKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...functionGraphExecutionNodeAnswerKeys.details(), id] as const,
 } as const;
 export const functionGraphExecutionNodeStateKeys = {
   /** All functionGraphExecutionNodeState queries */ all: [
@@ -1240,6 +1266,7 @@ export const queryKeys = {
   databaseFunctionGraph: databaseFunctionGraphKeys,
   databaseFunctionGraphExecutionCancelRequest: databaseFunctionGraphExecutionCancelRequestKeys,
   databaseFunctionGraphExecution: databaseFunctionGraphExecutionKeys,
+  databaseFunctionGraphExecutionNodeAnswer: databaseFunctionGraphExecutionNodeAnswerKeys,
   databaseFunctionGraphExecutionNodeState: databaseFunctionGraphExecutionNodeStateKeys,
   databaseFunctionGraphExecutionOutput: databaseFunctionGraphExecutionOutputKeys,
   databaseGraphCommit: databaseGraphCommitKeys,
@@ -1258,6 +1285,7 @@ export const queryKeys = {
   functionGraph: functionGraphKeys,
   functionGraphExecutionCancelRequest: functionGraphExecutionCancelRequestKeys,
   functionGraphExecution: functionGraphExecutionKeys,
+  functionGraphExecutionNodeAnswer: functionGraphExecutionNodeAnswerKeys,
   functionGraphExecutionNodeState: functionGraphExecutionNodeStateKeys,
   functionGraphExecutionOutput: functionGraphExecutionOutputKeys,
   functionGraphObject: functionGraphObjectKeys,

@@ -1817,6 +1817,31 @@ type DeleteRoleTypePayload {
   ): RoleTypeEdge
 }
 
+"""All input for the `deleteUnverifiedEmail` mutation."""
+input DeleteUnverifiedEmailInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  emailId: UUID
+}
+
+"""The output of our `deleteUnverifiedEmail` mutation."""
+type DeleteUnverifiedEmailPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: Boolean
+}
+
 """All input for the `deleteUser` mutation."""
 input DeleteUserInput {
   """
@@ -3038,6 +3063,23 @@ type MetaRefTable {
   name: String!
 }
 
+"""
+A companion link between two tables (history, translations, chunks, realtime subscribers)
+"""
+type MetaRelatedTable {
+  """
+  What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)
+  """
+  kind: String!
+
+  """GraphQL type name of the linked table"""
+  name: String!
+  schemaName: String!
+
+  """PostgreSQL name of the linked table"""
+  tableName: String!
+}
+
 """Table relations"""
 type MetaRelations {
   belongsTo: [MetaBelongsToRelation!]!
@@ -3195,7 +3237,14 @@ type MetaStorageUpload {
 
 """Information about a database table"""
 type MetaTable {
+  """
+  Companion tables that belong to this one (empty for a companion or a table without companions)
+  """
+  companions: [MetaRelatedTable!]!
   constraints: MetaConstraints!
+
+  """The table this one is a companion of (null for a primary table)"""
+  derivedFrom: MetaRelatedTable
 
   """Description written for this table, or null"""
   description: String
@@ -3515,6 +3564,12 @@ type Mutation {
     """
     input: DeleteRoleTypeInput!
   ): DeleteRoleTypePayload
+  deleteUnverifiedEmail(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteUnverifiedEmailInput!
+  ): DeleteUnverifiedEmailPayload
 
   """Deletes a single `User` using a unique key."""
   deleteUser(
@@ -4243,7 +4298,9 @@ input PhoneNumberPatch {
   updatedAt: Datetime
 }
 
-"""Scoped sub-identities (API keys and agents) with precomputed SPRT"""
+"""
+Scoped identities for API keys and agents, with precomputed permissions
+"""
 type Principal {
   """
   Upper bound on the lifetime of API keys minted for this principal; clamps expires_in below auth_settings.api_key_max_duration. NULL means no additional cap
@@ -5281,6 +5338,7 @@ type Query {
     """
     where: UserFilter
   ): UserConnection
+  verifyEmailPasswordRequired(emailId: UUID, token: String): Boolean
 
   """Reads and enables pagination through a set of `WebauthnCredential`."""
   webauthnCredentials(

@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { PlatformInfraSetManyAndCommitVariables } from '../../orm/mutation';
 import type { PlatformInfraSetManyAndCommitPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.entries': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .platformInfraSetManyAndCommit(
-        parsedAnswers as unknown as PlatformInfraSetManyAndCommitVariables,
+        coercedAnswers as unknown as PlatformInfraSetManyAndCommitVariables,
         {
           select: selectFields,
         } as unknown as {
           select: PlatformInfraSetManyAndCommitPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: platformInfraSetManyAndCommit');

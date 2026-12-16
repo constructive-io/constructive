@@ -37,7 +37,7 @@ csdk --no-tty content-preset list
 ### Set up and query
 
 ```bash
-csdk context create local --endpoint http://localhost:5000/graphql
+csdk context create local --endpoint <graphql-endpoint>
 csdk context use local
 csdk auth set-token <token>
 csdk content-preset list

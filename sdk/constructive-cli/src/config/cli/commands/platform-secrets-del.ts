@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import { ensureOk, unflattenDotNotation, buildSelectFromPaths } from '../utils';
 import type { PlatformSecretsDelVariables } from '../../orm/mutation';
 import type { PlatformSecretsDelPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -41,7 +41,8 @@ export default async (
           select: PlatformSecretsDelPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: platformSecretsDel');

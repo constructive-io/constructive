@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { MachinesEnrollVariables } from '../../orm/mutation';
 import type { MachinesEnrollPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.isShared': 'boolean',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .machinesEnroll(
-        parsedAnswers as unknown as MachinesEnrollVariables,
+        coercedAnswers as unknown as MachinesEnrollVariables,
         {
           select: selectFields,
         } as unknown as {
           select: MachinesEnrollPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: machinesEnroll');

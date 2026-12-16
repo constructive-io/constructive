@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { SetDataAtPathVariables } from '../../orm/mutation';
 import type { SetDataAtPathPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.data': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .setDataAtPath(
-        parsedAnswers as unknown as SetDataAtPathVariables,
+        coercedAnswers as unknown as SetDataAtPathVariables,
         {
           select: selectFields,
         } as unknown as {
           select: SetDataAtPathPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: setDataAtPath');

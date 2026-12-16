@@ -5,6 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
+import { ensureOk } from '../utils';
 import type { PlatformSitesSiteOriginVariables } from '../../orm/query';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -28,7 +29,8 @@ export default async (
     const client = getClient();
     const result = await client.query
       .platformSitesSiteOrigin(answers as unknown as PlatformSitesSiteOriginVariables)
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: platformSitesSiteOrigin');

@@ -21,6 +21,9 @@ type Commit {
   """Parent commit IDs (supports merge commits)"""
   parentIds: [UUID]
 
+  """Reads a single `Store` that is related to this `Commit`."""
+  store: Store
+
   """Store this commit belongs to"""
   storeId: UUID!
 
@@ -87,6 +90,9 @@ input CommitFilter {
 
   """Filter by the object’s `parentIds` field."""
   parentIds: UUIDListFilter
+
+  """Filter by the object’s `store` relation."""
+  store: StoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -914,6 +920,23 @@ type MetaRefTable {
   name: String!
 }
 
+"""
+A companion link between two tables (history, translations, chunks, realtime subscribers)
+"""
+type MetaRelatedTable {
+  """
+  What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)
+  """
+  kind: String!
+
+  """GraphQL type name of the linked table"""
+  name: String!
+  schemaName: String!
+
+  """PostgreSQL name of the linked table"""
+  tableName: String!
+}
+
 """Table relations"""
 type MetaRelations {
   belongsTo: [MetaBelongsToRelation!]!
@@ -1071,7 +1094,14 @@ type MetaStorageUpload {
 
 """Information about a database table"""
 type MetaTable {
+  """
+  Companion tables that belong to this one (empty for a companion or a table without companions)
+  """
+  companions: [MetaRelatedTable!]!
   constraints: MetaConstraints!
+
+  """The table this one is a companion of (null for a primary table)"""
+  derivedFrom: MetaRelatedTable
 
   """Description written for this table, or null"""
   description: String
@@ -1642,6 +1672,9 @@ type Ref {
   """Ref name (e.g. HEAD, main)"""
   name: String!
 
+  """Reads a single `Store` that is related to this `Ref`."""
+  store: Store
+
   """Store this ref belongs to"""
   storeId: UUID!
 }
@@ -1696,6 +1729,9 @@ input RefFilter {
 
   """Checks for any expressions in this list."""
   or: [RefFilter!]
+
+  """Filter by the object’s `store` relation."""
+  store: StoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -1859,6 +1895,35 @@ type SetManyAndCommitPayload {
 Named stores — one per version-controlled tree (e.g. one graph, one definition set)
 """
 type Store {
+  """Reads and enables pagination through a set of `Commit`."""
+  commits(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Commit`."""
+    orderBy: [CommitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: CommitFilter
+  ): CommitConnection!
+
   """Timestamp of store creation"""
   createdAt: Datetime
 
@@ -1873,6 +1938,35 @@ type Store {
 
   """Human-readable store name"""
   name: String!
+
+  """Reads and enables pagination through a set of `Ref`."""
+  refs(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Ref`."""
+    orderBy: [RefOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: RefFilter
+  ): RefConnection!
 }
 
 """A connection to a list of `Store` values."""
@@ -1908,6 +2002,12 @@ input StoreFilter {
   """Checks for all expressions in this list."""
   and: [StoreFilter!]
 
+  """Filter by the object’s `commits` relation."""
+  commits: StoreToManyCommitFilter
+
+  """`commits` exist."""
+  commitsExist: Boolean
+
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
 
@@ -1928,6 +2028,12 @@ input StoreFilter {
 
   """Checks for any expressions in this list."""
   or: [StoreFilter!]
+
+  """Filter by the object’s `refs` relation."""
+  refs: StoreToManyRefFilter
+
+  """`refs` exist."""
+  refsExist: Boolean
 }
 
 """An input for mutations affecting `Store`"""
@@ -1983,6 +2089,34 @@ input StorePatch {
 
   """Human-readable store name"""
   name: String
+}
+
+"""
+A filter to be used against many `Commit` object types. All fields are combined with a logical ‘and.’
+"""
+input StoreToManyCommitFilter {
+  """Filters to entities where every related entity matches."""
+  every: CommitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: CommitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: CommitFilter
+}
+
+"""
+A filter to be used against many `Ref` object types. All fields are combined with a logical ‘and.’
+"""
+input StoreToManyRefFilter {
+  """Filters to entities where every related entity matches."""
+  every: RefFilter
+
+  """Filters to entities where no related entity matches."""
+  none: RefFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: RefFilter
 }
 
 """

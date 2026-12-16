@@ -1843,7 +1843,7 @@ export interface Table {
   schemaId?: string | null;
   singularName?: string | null;
   smartTags?: Record<string, unknown> | null;
-  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string (password / mfa / password_or_mfa / fresh_auth), or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
+  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string naming a step-up attribute as a lowercase identifier, or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
   stepUp?: Record<string, unknown> | null;
   tags?: string[] | null;
   timestamps?: boolean | null;
@@ -2026,469 +2026,469 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface ApiRelations {
-  apiSetting?: ApiSetting | null;
-  apiSchemas?: ConnectionResult<ApiSchema>;
-  corsSettings?: ConnectionResult<CorsSetting>;
+  apiSetting?: ApiSettingWithRelations | null;
+  apiSchemas?: ConnectionResult<ApiSchemaWithRelations>;
+  corsSettings?: ConnectionResult<CorsSettingWithRelations>;
 }
 export interface ApiSchemaRelations {
-  api?: Api | null;
-  schema?: Schema | null;
+  api?: ApiWithRelations | null;
+  schema?: SchemaWithRelations | null;
 }
 export interface ApiSettingRelations {
-  api?: Api | null;
+  api?: ApiWithRelations | null;
 }
 export interface AstMigrationRelations {}
 export interface CheckConstraintRelations {
-  database?: Database | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface CompositeTypeRelations {
-  database?: Database | null;
-  schema?: Schema | null;
+  database?: DatabaseWithRelations | null;
+  schema?: SchemaWithRelations | null;
 }
 export interface CorsSettingRelations {
-  api?: Api | null;
+  api?: ApiWithRelations | null;
 }
 export interface DatabaseRelations {
-  checkConstraints?: ConnectionResult<CheckConstraint>;
-  compositeTypes?: ConnectionResult<CompositeType>;
-  databaseTransfers?: ConnectionResult<DatabaseTransfer>;
-  defaultPrivileges?: ConnectionResult<DefaultPrivilege>;
-  derives?: ConnectionResult<Derive>;
-  domainTypes?: ConnectionResult<DomainType>;
-  embeddingChunks?: ConnectionResult<EmbeddingChunk>;
-  enums?: ConnectionResult<Enum>;
-  exclusionConstraints?: ConnectionResult<ExclusionConstraint>;
-  fieldBehaviors?: ConnectionResult<FieldBehavior>;
-  fields?: ConnectionResult<Field>;
-  foreignKeyConstraintBehaviors?: ConnectionResult<ForeignKeyConstraintBehavior>;
-  foreignKeyConstraints?: ConnectionResult<ForeignKeyConstraint>;
-  fullTextSearches?: ConnectionResult<FullTextSearch>;
-  functions?: ConnectionResult<Function>;
-  indices?: ConnectionResult<Index>;
-  partitions?: ConnectionResult<Partition>;
-  policies?: ConnectionResult<Policy>;
-  primaryKeyConstraints?: ConnectionResult<PrimaryKeyConstraint>;
-  schemaGrants?: ConnectionResult<SchemaGrant>;
-  schemas?: ConnectionResult<Schema>;
-  spatialRelations?: ConnectionResult<SpatialRelation>;
-  tableBehaviors?: ConnectionResult<TableBehavior>;
-  tableGrants?: ConnectionResult<TableGrant>;
-  tables?: ConnectionResult<Table>;
-  triggerFunctions?: ConnectionResult<TriggerFunction>;
-  triggers?: ConnectionResult<Trigger>;
-  uniqueConstraintBehaviors?: ConnectionResult<UniqueConstraintBehavior>;
-  uniqueConstraints?: ConnectionResult<UniqueConstraint>;
-  viewBehaviors?: ConnectionResult<ViewBehavior>;
-  viewGrants?: ConnectionResult<ViewGrant>;
-  viewRules?: ConnectionResult<ViewRule>;
-  viewTables?: ConnectionResult<ViewTable>;
-  views?: ConnectionResult<View>;
+  checkConstraints?: ConnectionResult<CheckConstraintWithRelations>;
+  compositeTypes?: ConnectionResult<CompositeTypeWithRelations>;
+  databaseTransfers?: ConnectionResult<DatabaseTransferWithRelations>;
+  defaultPrivileges?: ConnectionResult<DefaultPrivilegeWithRelations>;
+  derives?: ConnectionResult<DeriveWithRelations>;
+  domainTypes?: ConnectionResult<DomainTypeWithRelations>;
+  embeddingChunks?: ConnectionResult<EmbeddingChunkWithRelations>;
+  enums?: ConnectionResult<EnumWithRelations>;
+  exclusionConstraints?: ConnectionResult<ExclusionConstraintWithRelations>;
+  fieldBehaviors?: ConnectionResult<FieldBehaviorWithRelations>;
+  fields?: ConnectionResult<FieldWithRelations>;
+  foreignKeyConstraintBehaviors?: ConnectionResult<ForeignKeyConstraintBehaviorWithRelations>;
+  foreignKeyConstraints?: ConnectionResult<ForeignKeyConstraintWithRelations>;
+  fullTextSearches?: ConnectionResult<FullTextSearchWithRelations>;
+  functions?: ConnectionResult<FunctionWithRelations>;
+  indices?: ConnectionResult<IndexWithRelations>;
+  partitions?: ConnectionResult<PartitionWithRelations>;
+  policies?: ConnectionResult<PolicyWithRelations>;
+  primaryKeyConstraints?: ConnectionResult<PrimaryKeyConstraintWithRelations>;
+  schemaGrants?: ConnectionResult<SchemaGrantWithRelations>;
+  schemas?: ConnectionResult<SchemaWithRelations>;
+  spatialRelations?: ConnectionResult<SpatialRelationWithRelations>;
+  tableBehaviors?: ConnectionResult<TableBehaviorWithRelations>;
+  tableGrants?: ConnectionResult<TableGrantWithRelations>;
+  tables?: ConnectionResult<TableWithRelations>;
+  triggerFunctions?: ConnectionResult<TriggerFunctionWithRelations>;
+  triggers?: ConnectionResult<TriggerWithRelations>;
+  uniqueConstraintBehaviors?: ConnectionResult<UniqueConstraintBehaviorWithRelations>;
+  uniqueConstraints?: ConnectionResult<UniqueConstraintWithRelations>;
+  viewBehaviors?: ConnectionResult<ViewBehaviorWithRelations>;
+  viewGrants?: ConnectionResult<ViewGrantWithRelations>;
+  viewRules?: ConnectionResult<ViewRuleWithRelations>;
+  viewTables?: ConnectionResult<ViewTableWithRelations>;
+  views?: ConnectionResult<ViewWithRelations>;
 }
 export interface DatabaseSettingRelations {}
 export interface DatabaseTransferRelations {
-  database?: Database | null;
+  database?: DatabaseWithRelations | null;
 }
 export interface DefaultPrivilegeRelations {
-  database?: Database | null;
-  schema?: Schema | null;
+  database?: DatabaseWithRelations | null;
+  schema?: SchemaWithRelations | null;
 }
 export interface DeriveRelations {
-  database?: Database | null;
-  sourceTable?: Table | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  sourceTable?: TableWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface DomainRelations {
-  domainEvents?: ConnectionResult<DomainEvent>;
-  domainVerifications?: ConnectionResult<DomainVerification>;
-  routes?: ConnectionResult<Route>;
+  domainEvents?: ConnectionResult<DomainEventWithRelations>;
+  domainVerifications?: ConnectionResult<DomainVerificationWithRelations>;
+  routes?: ConnectionResult<RouteWithRelations>;
 }
 export interface DomainEventRelations {
-  domain?: Domain | null;
-  domainVerification?: DomainVerification | null;
-  managedDomain?: ManagedDomain | null;
+  domain?: DomainWithRelations | null;
+  domainVerification?: DomainVerificationWithRelations | null;
+  managedDomain?: ManagedDomainWithRelations | null;
 }
 export interface DomainTypeRelations {
-  database?: Database | null;
-  schema?: Schema | null;
+  database?: DatabaseWithRelations | null;
+  schema?: SchemaWithRelations | null;
 }
 export interface DomainVerificationRelations {
-  domain?: Domain | null;
-  managedDomain?: ManagedDomain | null;
+  domain?: DomainWithRelations | null;
+  managedDomain?: ManagedDomainWithRelations | null;
 }
 export interface EmailIdentityRelations {
-  providerAccount?: EmailProviderAccount | null;
-  emailSiteIdentities?: ConnectionResult<EmailSiteIdentity>;
+  providerAccount?: EmailProviderAccountWithRelations | null;
+  emailSiteIdentities?: ConnectionResult<EmailSiteIdentityWithRelations>;
 }
 export interface EmailProviderAccountRelations {
-  emailIdentitiesByProviderAccountId?: ConnectionResult<EmailIdentity>;
+  emailIdentitiesByProviderAccountId?: ConnectionResult<EmailIdentityWithRelations>;
 }
 export interface EmailSiteIdentityRelations {
-  emailIdentity?: EmailIdentity | null;
-  site?: Site | null;
+  emailIdentity?: EmailIdentityWithRelations | null;
+  site?: SiteWithRelations | null;
 }
 export interface EmbeddingChunkRelations {
-  chunksTable?: Table | null;
-  database?: Database | null;
-  embeddingField?: Field | null;
-  parentFkField?: Field | null;
-  table?: Table | null;
+  chunksTable?: TableWithRelations | null;
+  database?: DatabaseWithRelations | null;
+  embeddingField?: FieldWithRelations | null;
+  parentFkField?: FieldWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface EnumRelations {
-  database?: Database | null;
-  schema?: Schema | null;
+  database?: DatabaseWithRelations | null;
+  schema?: SchemaWithRelations | null;
 }
 export interface ExclusionConstraintRelations {
-  database?: Database | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface FieldBehaviorRelations {
-  database?: Database | null;
-  field?: Field | null;
+  database?: DatabaseWithRelations | null;
+  field?: FieldWithRelations | null;
 }
 export interface FieldRelations {
-  database?: Database | null;
-  table?: Table | null;
-  embeddingChunksByEmbeddingFieldId?: ConnectionResult<EmbeddingChunk>;
-  embeddingChunksByParentFkFieldId?: ConnectionResult<EmbeddingChunk>;
-  fieldBehaviors?: ConnectionResult<FieldBehavior>;
-  partitionsByPartitionKeyId?: ConnectionResult<Partition>;
-  spatialRelations?: ConnectionResult<SpatialRelation>;
-  spatialRelationsByRefFieldId?: ConnectionResult<SpatialRelation>;
-  webauthnSettingsByUserFieldId?: ConnectionResult<WebauthnSetting>;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
+  embeddingChunksByEmbeddingFieldId?: ConnectionResult<EmbeddingChunkWithRelations>;
+  embeddingChunksByParentFkFieldId?: ConnectionResult<EmbeddingChunkWithRelations>;
+  fieldBehaviors?: ConnectionResult<FieldBehaviorWithRelations>;
+  partitionsByPartitionKeyId?: ConnectionResult<PartitionWithRelations>;
+  spatialRelations?: ConnectionResult<SpatialRelationWithRelations>;
+  spatialRelationsByRefFieldId?: ConnectionResult<SpatialRelationWithRelations>;
+  webauthnSettingsByUserFieldId?: ConnectionResult<WebauthnSettingWithRelations>;
 }
 export interface ForeignKeyConstraintBehaviorRelations {
-  database?: Database | null;
-  foreignKeyConstraint?: ForeignKeyConstraint | null;
+  database?: DatabaseWithRelations | null;
+  foreignKeyConstraint?: ForeignKeyConstraintWithRelations | null;
 }
 export interface ForeignKeyConstraintRelations {
-  database?: Database | null;
-  refTable?: Table | null;
-  table?: Table | null;
-  foreignKeyConstraintBehaviors?: ConnectionResult<ForeignKeyConstraintBehavior>;
+  database?: DatabaseWithRelations | null;
+  refTable?: TableWithRelations | null;
+  table?: TableWithRelations | null;
+  foreignKeyConstraintBehaviors?: ConnectionResult<ForeignKeyConstraintBehaviorWithRelations>;
 }
 export interface FullTextSearchRelations {
-  database?: Database | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface FunctionRelations {
-  database?: Database | null;
-  schema?: Schema | null;
-  pubkeySettingsBySignInRecordFailureFunctionId?: ConnectionResult<PubkeySetting>;
-  pubkeySettingsBySignInRequestChallengeFunctionId?: ConnectionResult<PubkeySetting>;
-  pubkeySettingsBySignInWithChallengeFunctionId?: ConnectionResult<PubkeySetting>;
-  pubkeySettingsBySignUpWithKeyFunctionId?: ConnectionResult<PubkeySetting>;
-  rlsSettingsByAuthenticateFunctionId?: ConnectionResult<RlsSetting>;
-  rlsSettingsByAuthenticateStrictFunctionId?: ConnectionResult<RlsSetting>;
-  rlsSettingsByCurrentIpAddressFunctionId?: ConnectionResult<RlsSetting>;
-  rlsSettingsByCurrentRoleFunctionId?: ConnectionResult<RlsSetting>;
-  rlsSettingsByCurrentRoleIdFunctionId?: ConnectionResult<RlsSetting>;
-  rlsSettingsByCurrentUserAgentFunctionId?: ConnectionResult<RlsSetting>;
-  triggers?: ConnectionResult<Trigger>;
+  database?: DatabaseWithRelations | null;
+  schema?: SchemaWithRelations | null;
+  pubkeySettingsBySignInRecordFailureFunctionId?: ConnectionResult<PubkeySettingWithRelations>;
+  pubkeySettingsBySignInRequestChallengeFunctionId?: ConnectionResult<PubkeySettingWithRelations>;
+  pubkeySettingsBySignInWithChallengeFunctionId?: ConnectionResult<PubkeySettingWithRelations>;
+  pubkeySettingsBySignUpWithKeyFunctionId?: ConnectionResult<PubkeySettingWithRelations>;
+  rlsSettingsByAuthenticateFunctionId?: ConnectionResult<RlsSettingWithRelations>;
+  rlsSettingsByAuthenticateStrictFunctionId?: ConnectionResult<RlsSettingWithRelations>;
+  rlsSettingsByCurrentIpAddressFunctionId?: ConnectionResult<RlsSettingWithRelations>;
+  rlsSettingsByCurrentRoleFunctionId?: ConnectionResult<RlsSettingWithRelations>;
+  rlsSettingsByCurrentRoleIdFunctionId?: ConnectionResult<RlsSettingWithRelations>;
+  rlsSettingsByCurrentUserAgentFunctionId?: ConnectionResult<RlsSettingWithRelations>;
+  triggers?: ConnectionResult<TriggerWithRelations>;
 }
 export interface GetSitePreviewsRecordRelations {}
 export interface IdentityProviderRegistryRelations {}
 export interface IndexRelations {
-  database?: Database | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface ListSuspendedDatabasesRecordRelations {}
 export interface ManagedDomainRelations {
-  domainEvents?: ConnectionResult<DomainEvent>;
-  domainVerifications?: ConnectionResult<DomainVerification>;
+  domainEvents?: ConnectionResult<DomainEventWithRelations>;
+  domainVerifications?: ConnectionResult<DomainVerificationWithRelations>;
 }
 export interface NodeTypeRegistryRelations {}
 export interface PageRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface PartitionRelations {
-  database?: Database | null;
-  partitionKey?: Field | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  partitionKey?: FieldWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface PlatformApiRelations {
-  platformApiSettingByApiId?: PlatformApiSetting | null;
-  platformCorsSettingByApiId?: PlatformCorsSetting | null;
-  platformApiSchemasByApiId?: ConnectionResult<PlatformApiSchema>;
+  platformApiSettingByApiId?: PlatformApiSettingWithRelations | null;
+  platformCorsSettingByApiId?: PlatformCorsSettingWithRelations | null;
+  platformApiSchemasByApiId?: ConnectionResult<PlatformApiSchemaWithRelations>;
 }
 export interface PlatformApiSchemaRelations {
-  api?: PlatformApi | null;
-  schema?: Schema | null;
+  api?: PlatformApiWithRelations | null;
+  schema?: SchemaWithRelations | null;
 }
 export interface PlatformApiSettingRelations {
-  api?: PlatformApi | null;
+  api?: PlatformApiWithRelations | null;
 }
 export interface PlatformCorsSettingRelations {
-  api?: PlatformApi | null;
+  api?: PlatformApiWithRelations | null;
 }
 export interface PlatformDomainRelations {
-  platformDomainEventsByDomainId?: ConnectionResult<PlatformDomainEvent>;
-  platformDomainVerificationsByDomainId?: ConnectionResult<PlatformDomainVerification>;
+  platformDomainEventsByDomainId?: ConnectionResult<PlatformDomainEventWithRelations>;
+  platformDomainVerificationsByDomainId?: ConnectionResult<PlatformDomainVerificationWithRelations>;
 }
 export interface PlatformDomainEventRelations {
-  domain?: PlatformDomain | null;
-  domainVerification?: PlatformDomainVerification | null;
-  managedDomain?: PlatformManagedDomain | null;
+  domain?: PlatformDomainWithRelations | null;
+  domainVerification?: PlatformDomainVerificationWithRelations | null;
+  managedDomain?: PlatformManagedDomainWithRelations | null;
 }
 export interface PlatformDomainVerificationRelations {
-  domain?: PlatformDomain | null;
-  managedDomain?: PlatformManagedDomain | null;
+  domain?: PlatformDomainWithRelations | null;
+  managedDomain?: PlatformManagedDomainWithRelations | null;
 }
 export interface PlatformEmailIdentityRelations {
-  providerAccount?: PlatformEmailProviderAccount | null;
-  platformEmailSiteIdentitiesByEmailIdentityId?: ConnectionResult<PlatformEmailSiteIdentity>;
+  providerAccount?: PlatformEmailProviderAccountWithRelations | null;
+  platformEmailSiteIdentitiesByEmailIdentityId?: ConnectionResult<PlatformEmailSiteIdentityWithRelations>;
 }
 export interface PlatformEmailProviderAccountRelations {
-  platformEmailIdentitiesByProviderAccountId?: ConnectionResult<PlatformEmailIdentity>;
+  platformEmailIdentitiesByProviderAccountId?: ConnectionResult<PlatformEmailIdentityWithRelations>;
 }
 export interface PlatformEmailSiteIdentityRelations {
-  emailIdentity?: PlatformEmailIdentity | null;
-  site?: PlatformSite | null;
+  emailIdentity?: PlatformEmailIdentityWithRelations | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformGetSitePreviewsRecordRelations {}
 export interface PlatformManagedDomainRelations {
-  platformDomainEventsByManagedDomainId?: ConnectionResult<PlatformDomainEvent>;
-  platformDomainVerificationsByManagedDomainId?: ConnectionResult<PlatformDomainVerification>;
+  platformDomainEventsByManagedDomainId?: ConnectionResult<PlatformDomainEventWithRelations>;
+  platformDomainVerificationsByManagedDomainId?: ConnectionResult<PlatformDomainVerificationWithRelations>;
 }
 export interface PlatformPageRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformReservedSubdomainRelations {}
 export interface PlatformSiteAppLinkRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteRelations {
-  platformEmailSiteIdentityBySiteId?: PlatformEmailSiteIdentity | null;
-  platformSiteMetadatumBySiteId?: PlatformSiteMetadatum | null;
-  platformSiteReleaseBySiteId?: PlatformSiteRelease | null;
-  platformSiteWebConfigBySiteId?: PlatformSiteWebConfig | null;
-  platformPagesBySiteId?: ConnectionResult<PlatformPage>;
-  platformSiteAppLinksBySiteId?: ConnectionResult<PlatformSiteAppLink>;
-  platformSiteDeepLinksBySiteId?: ConnectionResult<PlatformSiteDeepLink>;
-  platformSiteErrorPagesBySiteId?: ConnectionResult<PlatformSiteErrorPage>;
-  platformSiteModulesBySiteId?: ConnectionResult<PlatformSiteModule>;
-  platformSiteThemesBySiteId?: ConnectionResult<PlatformSiteTheme>;
+  platformEmailSiteIdentityBySiteId?: PlatformEmailSiteIdentityWithRelations | null;
+  platformSiteMetadatumBySiteId?: PlatformSiteMetadatumWithRelations | null;
+  platformSiteReleaseBySiteId?: PlatformSiteReleaseWithRelations | null;
+  platformSiteWebConfigBySiteId?: PlatformSiteWebConfigWithRelations | null;
+  platformPagesBySiteId?: ConnectionResult<PlatformPageWithRelations>;
+  platformSiteAppLinksBySiteId?: ConnectionResult<PlatformSiteAppLinkWithRelations>;
+  platformSiteDeepLinksBySiteId?: ConnectionResult<PlatformSiteDeepLinkWithRelations>;
+  platformSiteErrorPagesBySiteId?: ConnectionResult<PlatformSiteErrorPageWithRelations>;
+  platformSiteModulesBySiteId?: ConnectionResult<PlatformSiteModuleWithRelations>;
+  platformSiteThemesBySiteId?: ConnectionResult<PlatformSiteThemeWithRelations>;
 }
 export interface PlatformSiteDeepLinkRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteErrorPageRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteMetadatumRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteModuleRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteReleaseRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteThemeRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteWebConfigRelations {
-  site?: PlatformSite | null;
+  site?: PlatformSiteWithRelations | null;
 }
 export interface PolicyRelations {
-  database?: Database | null;
-  derivedFromPolicy?: Policy | null;
-  derivedFromTable?: Table | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  derivedFromPolicy?: PolicyWithRelations | null;
+  derivedFromTable?: TableWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface PrimaryKeyConstraintRelations {
-  database?: Database | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface PubkeySettingRelations {
-  schema?: Schema | null;
-  signInRecordFailureFunction?: Function | null;
-  signInRequestChallengeFunction?: Function | null;
-  signInWithChallengeFunction?: Function | null;
-  signUpWithKeyFunction?: Function | null;
+  schema?: SchemaWithRelations | null;
+  signInRecordFailureFunction?: FunctionWithRelations | null;
+  signInRequestChallengeFunction?: FunctionWithRelations | null;
+  signInWithChallengeFunction?: FunctionWithRelations | null;
+  signUpWithKeyFunction?: FunctionWithRelations | null;
 }
 export interface RedirectRelations {
-  routesByTargetRedirectId?: ConnectionResult<Route>;
+  routesByTargetRedirectId?: ConnectionResult<RouteWithRelations>;
 }
 export interface RlsSettingRelations {
-  authenticateFunction?: Function | null;
-  authenticateSchema?: Schema | null;
-  authenticateStrictFunction?: Function | null;
-  currentIpAddressFunction?: Function | null;
-  currentRoleFunction?: Function | null;
-  currentRoleIdFunction?: Function | null;
-  currentUserAgentFunction?: Function | null;
-  roleSchema?: Schema | null;
+  authenticateFunction?: FunctionWithRelations | null;
+  authenticateSchema?: SchemaWithRelations | null;
+  authenticateStrictFunction?: FunctionWithRelations | null;
+  currentIpAddressFunction?: FunctionWithRelations | null;
+  currentRoleFunction?: FunctionWithRelations | null;
+  currentRoleIdFunction?: FunctionWithRelations | null;
+  currentUserAgentFunction?: FunctionWithRelations | null;
+  roleSchema?: SchemaWithRelations | null;
 }
 export interface RouteRelations {
-  domain?: Domain | null;
-  servingSite?: Site | null;
-  targetApi?: Api | null;
-  targetRedirect?: Redirect | null;
-  targetSite?: Site | null;
+  domain?: DomainWithRelations | null;
+  servingSite?: SiteWithRelations | null;
+  targetApi?: ApiWithRelations | null;
+  targetRedirect?: RedirectWithRelations | null;
+  targetSite?: SiteWithRelations | null;
 }
 export interface SchemaRelations {
-  database?: Database | null;
-  apiSchemas?: ConnectionResult<ApiSchema>;
-  compositeTypes?: ConnectionResult<CompositeType>;
-  defaultPrivileges?: ConnectionResult<DefaultPrivilege>;
-  domainTypes?: ConnectionResult<DomainType>;
-  enums?: ConnectionResult<Enum>;
-  functions?: ConnectionResult<Function>;
-  platformApiSchemas?: ConnectionResult<PlatformApiSchema>;
-  pubkeySettings?: ConnectionResult<PubkeySetting>;
-  rlsSettingsByAuthenticateSchemaId?: ConnectionResult<RlsSetting>;
-  rlsSettingsByRoleSchemaId?: ConnectionResult<RlsSetting>;
-  schemaGrants?: ConnectionResult<SchemaGrant>;
-  tables?: ConnectionResult<Table>;
-  views?: ConnectionResult<View>;
-  webauthnSettings?: ConnectionResult<WebauthnSetting>;
-  webauthnSettingsByCredentialsSchemaId?: ConnectionResult<WebauthnSetting>;
-  webauthnSettingsBySessionSecretsSchemaId?: ConnectionResult<WebauthnSetting>;
-  webauthnSettingsBySessionsSchemaId?: ConnectionResult<WebauthnSetting>;
+  database?: DatabaseWithRelations | null;
+  apiSchemas?: ConnectionResult<ApiSchemaWithRelations>;
+  compositeTypes?: ConnectionResult<CompositeTypeWithRelations>;
+  defaultPrivileges?: ConnectionResult<DefaultPrivilegeWithRelations>;
+  domainTypes?: ConnectionResult<DomainTypeWithRelations>;
+  enums?: ConnectionResult<EnumWithRelations>;
+  functions?: ConnectionResult<FunctionWithRelations>;
+  platformApiSchemas?: ConnectionResult<PlatformApiSchemaWithRelations>;
+  pubkeySettings?: ConnectionResult<PubkeySettingWithRelations>;
+  rlsSettingsByAuthenticateSchemaId?: ConnectionResult<RlsSettingWithRelations>;
+  rlsSettingsByRoleSchemaId?: ConnectionResult<RlsSettingWithRelations>;
+  schemaGrants?: ConnectionResult<SchemaGrantWithRelations>;
+  tables?: ConnectionResult<TableWithRelations>;
+  views?: ConnectionResult<ViewWithRelations>;
+  webauthnSettings?: ConnectionResult<WebauthnSettingWithRelations>;
+  webauthnSettingsByCredentialsSchemaId?: ConnectionResult<WebauthnSettingWithRelations>;
+  webauthnSettingsBySessionSecretsSchemaId?: ConnectionResult<WebauthnSettingWithRelations>;
+  webauthnSettingsBySessionsSchemaId?: ConnectionResult<WebauthnSettingWithRelations>;
 }
 export interface SchemaGrantRelations {
-  database?: Database | null;
-  schema?: Schema | null;
+  database?: DatabaseWithRelations | null;
+  schema?: SchemaWithRelations | null;
 }
 export interface SiteAppLinkRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SiteRelations {
-  emailSiteIdentity?: EmailSiteIdentity | null;
-  siteMetadatum?: SiteMetadatum | null;
-  siteRelease?: SiteRelease | null;
-  siteWebConfig?: SiteWebConfig | null;
-  pages?: ConnectionResult<Page>;
-  routesByServingSiteId?: ConnectionResult<Route>;
-  siteAppLinks?: ConnectionResult<SiteAppLink>;
-  siteDeepLinks?: ConnectionResult<SiteDeepLink>;
-  siteErrorPages?: ConnectionResult<SiteErrorPage>;
-  siteModules?: ConnectionResult<SiteModule>;
-  siteThemes?: ConnectionResult<SiteTheme>;
+  emailSiteIdentity?: EmailSiteIdentityWithRelations | null;
+  siteMetadatum?: SiteMetadatumWithRelations | null;
+  siteRelease?: SiteReleaseWithRelations | null;
+  siteWebConfig?: SiteWebConfigWithRelations | null;
+  pages?: ConnectionResult<PageWithRelations>;
+  routesByServingSiteId?: ConnectionResult<RouteWithRelations>;
+  siteAppLinks?: ConnectionResult<SiteAppLinkWithRelations>;
+  siteDeepLinks?: ConnectionResult<SiteDeepLinkWithRelations>;
+  siteErrorPages?: ConnectionResult<SiteErrorPageWithRelations>;
+  siteModules?: ConnectionResult<SiteModuleWithRelations>;
+  siteThemes?: ConnectionResult<SiteThemeWithRelations>;
 }
 export interface SiteDeepLinkRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SiteErrorPageRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SiteMetadatumRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SiteModuleRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SiteReleaseRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SiteThemeRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SiteWebConfigRelations {
-  site?: Site | null;
+  site?: SiteWithRelations | null;
 }
 export interface SpatialRelationRelations {
-  database?: Database | null;
-  field?: Field | null;
-  refField?: Field | null;
-  refTable?: Table | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  field?: FieldWithRelations | null;
+  refField?: FieldWithRelations | null;
+  refTable?: TableWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface SqlActionRelations {}
 export interface TableBehaviorRelations {
-  database?: Database | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface TableRelations {
-  database?: Database | null;
-  inherits?: Table | null;
-  partition?: Partition | null;
-  schema?: Schema | null;
-  checkConstraints?: ConnectionResult<CheckConstraint>;
-  derives?: ConnectionResult<Derive>;
-  derivesBySourceTableId?: ConnectionResult<Derive>;
-  embeddingChunks?: ConnectionResult<EmbeddingChunk>;
-  embeddingChunksByChunksTableId?: ConnectionResult<EmbeddingChunk>;
-  exclusionConstraints?: ConnectionResult<ExclusionConstraint>;
-  fields?: ConnectionResult<Field>;
-  foreignKeyConstraints?: ConnectionResult<ForeignKeyConstraint>;
-  foreignKeyConstraintsByRefTableId?: ConnectionResult<ForeignKeyConstraint>;
-  fullTextSearches?: ConnectionResult<FullTextSearch>;
-  indices?: ConnectionResult<Index>;
-  policies?: ConnectionResult<Policy>;
-  primaryKeyConstraints?: ConnectionResult<PrimaryKeyConstraint>;
-  spatialRelations?: ConnectionResult<SpatialRelation>;
-  spatialRelationsByRefTableId?: ConnectionResult<SpatialRelation>;
-  tableBehaviors?: ConnectionResult<TableBehavior>;
-  tableGrants?: ConnectionResult<TableGrant>;
-  tablesByInheritsId?: ConnectionResult<Table>;
-  triggers?: ConnectionResult<Trigger>;
-  uniqueConstraints?: ConnectionResult<UniqueConstraint>;
-  viewTables?: ConnectionResult<ViewTable>;
-  views?: ConnectionResult<View>;
-  webauthnSettingsByCredentialsTableId?: ConnectionResult<WebauthnSetting>;
-  webauthnSettingsBySessionCredentialsTableId?: ConnectionResult<WebauthnSetting>;
-  webauthnSettingsBySessionSecretsTableId?: ConnectionResult<WebauthnSetting>;
-  webauthnSettingsBySessionsTableId?: ConnectionResult<WebauthnSetting>;
+  database?: DatabaseWithRelations | null;
+  derive?: DeriveWithRelations | null;
+  inherits?: TableWithRelations | null;
+  partition?: PartitionWithRelations | null;
+  schema?: SchemaWithRelations | null;
+  checkConstraints?: ConnectionResult<CheckConstraintWithRelations>;
+  derivesBySourceTableId?: ConnectionResult<DeriveWithRelations>;
+  embeddingChunks?: ConnectionResult<EmbeddingChunkWithRelations>;
+  embeddingChunksByChunksTableId?: ConnectionResult<EmbeddingChunkWithRelations>;
+  exclusionConstraints?: ConnectionResult<ExclusionConstraintWithRelations>;
+  fields?: ConnectionResult<FieldWithRelations>;
+  foreignKeyConstraints?: ConnectionResult<ForeignKeyConstraintWithRelations>;
+  foreignKeyConstraintsByRefTableId?: ConnectionResult<ForeignKeyConstraintWithRelations>;
+  fullTextSearches?: ConnectionResult<FullTextSearchWithRelations>;
+  indices?: ConnectionResult<IndexWithRelations>;
+  policies?: ConnectionResult<PolicyWithRelations>;
+  primaryKeyConstraints?: ConnectionResult<PrimaryKeyConstraintWithRelations>;
+  spatialRelations?: ConnectionResult<SpatialRelationWithRelations>;
+  spatialRelationsByRefTableId?: ConnectionResult<SpatialRelationWithRelations>;
+  tableBehaviors?: ConnectionResult<TableBehaviorWithRelations>;
+  tableGrants?: ConnectionResult<TableGrantWithRelations>;
+  tablesByInheritsId?: ConnectionResult<TableWithRelations>;
+  triggers?: ConnectionResult<TriggerWithRelations>;
+  uniqueConstraints?: ConnectionResult<UniqueConstraintWithRelations>;
+  viewTables?: ConnectionResult<ViewTableWithRelations>;
+  views?: ConnectionResult<ViewWithRelations>;
+  webauthnSettingsByCredentialsTableId?: ConnectionResult<WebauthnSettingWithRelations>;
+  webauthnSettingsBySessionCredentialsTableId?: ConnectionResult<WebauthnSettingWithRelations>;
+  webauthnSettingsBySessionSecretsTableId?: ConnectionResult<WebauthnSettingWithRelations>;
+  webauthnSettingsBySessionsTableId?: ConnectionResult<WebauthnSettingWithRelations>;
 }
 export interface TableGrantRelations {
-  database?: Database | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface TriggerRelations {
-  database?: Database | null;
-  function?: Function | null;
-  table?: Table | null;
+  database?: DatabaseWithRelations | null;
+  function?: FunctionWithRelations | null;
+  table?: TableWithRelations | null;
 }
 export interface TriggerFunctionRelations {
-  database?: Database | null;
+  database?: DatabaseWithRelations | null;
 }
 export interface UniqueConstraintBehaviorRelations {
-  database?: Database | null;
-  uniqueConstraint?: UniqueConstraint | null;
+  database?: DatabaseWithRelations | null;
+  uniqueConstraint?: UniqueConstraintWithRelations | null;
 }
 export interface UniqueConstraintRelations {
-  database?: Database | null;
-  table?: Table | null;
-  uniqueConstraintBehaviors?: ConnectionResult<UniqueConstraintBehavior>;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
+  uniqueConstraintBehaviors?: ConnectionResult<UniqueConstraintBehaviorWithRelations>;
 }
 export interface ViewBehaviorRelations {
-  database?: Database | null;
-  view?: View | null;
+  database?: DatabaseWithRelations | null;
+  view?: ViewWithRelations | null;
 }
 export interface ViewRelations {
-  database?: Database | null;
-  schema?: Schema | null;
-  table?: Table | null;
-  viewBehaviors?: ConnectionResult<ViewBehavior>;
-  viewGrants?: ConnectionResult<ViewGrant>;
-  viewRules?: ConnectionResult<ViewRule>;
-  viewTables?: ConnectionResult<ViewTable>;
+  database?: DatabaseWithRelations | null;
+  schema?: SchemaWithRelations | null;
+  table?: TableWithRelations | null;
+  viewBehaviors?: ConnectionResult<ViewBehaviorWithRelations>;
+  viewGrants?: ConnectionResult<ViewGrantWithRelations>;
+  viewRules?: ConnectionResult<ViewRuleWithRelations>;
+  viewTables?: ConnectionResult<ViewTableWithRelations>;
 }
 export interface ViewGrantRelations {
-  database?: Database | null;
-  view?: View | null;
+  database?: DatabaseWithRelations | null;
+  view?: ViewWithRelations | null;
 }
 export interface ViewRuleRelations {
-  database?: Database | null;
-  view?: View | null;
+  database?: DatabaseWithRelations | null;
+  view?: ViewWithRelations | null;
 }
 export interface ViewTableRelations {
-  database?: Database | null;
-  table?: Table | null;
-  view?: View | null;
+  database?: DatabaseWithRelations | null;
+  table?: TableWithRelations | null;
+  view?: ViewWithRelations | null;
 }
 export interface WebauthnSettingRelations {
-  credentialsSchema?: Schema | null;
-  credentialsTable?: Table | null;
-  schema?: Schema | null;
-  sessionCredentialsTable?: Table | null;
-  sessionSecretsSchema?: Schema | null;
-  sessionSecretsTable?: Table | null;
-  sessionsSchema?: Schema | null;
-  sessionsTable?: Table | null;
-  userField?: Field | null;
+  credentialsSchema?: SchemaWithRelations | null;
+  credentialsTable?: TableWithRelations | null;
+  schema?: SchemaWithRelations | null;
+  sessionCredentialsTable?: TableWithRelations | null;
+  sessionSecretsSchema?: SchemaWithRelations | null;
+  sessionSecretsTable?: TableWithRelations | null;
+  sessionsSchema?: SchemaWithRelations | null;
+  sessionsTable?: TableWithRelations | null;
+  userField?: FieldWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type ApiWithRelations = Api & ApiRelations;
@@ -4772,6 +4772,9 @@ export type TableSelect = {
   database?: {
     select: DatabaseSelect;
   };
+  derive?: {
+    select: DeriveSelect;
+  };
   inherits?: {
     select: TableSelect;
   };
@@ -4786,12 +4789,6 @@ export type TableSelect = {
     first?: number;
     where?: CheckConstraintFilter;
     orderBy?: CheckConstraintOrderBy[];
-  };
-  derives?: {
-    select: DeriveSelect;
-    first?: number;
-    where?: DeriveFilter;
-    orderBy?: DeriveOrderBy[];
   };
   derivesBySourceTableId?: {
     select: DeriveSelect;
@@ -8437,14 +8434,14 @@ export interface TableFilter {
   database?: DatabaseFilter;
   /** Filter by the object’s `databaseId` field. */
   databaseId?: UUIDFilter;
-  /** Filter by the object’s `derives` relation. */
-  derives?: TableToManyDeriveFilter;
+  /** Filter by the object’s `derive` relation. */
+  derive?: DeriveFilter;
+  /** A related `derive` exists. */
+  deriveExists?: boolean;
   /** Filter by the object’s `derivesBySourceTableId` relation. */
   derivesBySourceTableId?: TableToManyDeriveFilter;
   /** `derivesBySourceTableId` exist. */
   derivesBySourceTableIdExist?: boolean;
-  /** `derives` exist. */
-  derivesExist?: boolean;
   /** Filter by the object’s `description` field. */
   description?: StringFilter;
   /** Filter by the object’s `embeddingChunks` relation. */
@@ -15219,7 +15216,6 @@ export const connectionFieldsMap = {
   },
   Table: {
     checkConstraints: 'CheckConstraint',
-    derives: 'Derive',
     derivesBySourceTableId: 'Derive',
     embeddingChunks: 'EmbeddingChunk',
     embeddingChunksByChunksTableId: 'EmbeddingChunk',
@@ -15246,6 +15242,9 @@ export const connectionFieldsMap = {
     webauthnSettingsBySessionsTableId: 'WebauthnSetting',
     database: {
       one: 'Database',
+    },
+    derive: {
+      one: 'Derive',
     },
     inherits: {
       one: 'Table',
@@ -18217,7 +18216,7 @@ export interface TableInput {
   schemaId: string;
   singularName?: string;
   smartTags?: Record<string, unknown>;
-  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string (password / mfa / password_or_mfa / fresh_auth), or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
+  /** Declarative step-up auth guard: jsonb object mapping DML verbs (INSERT, UPDATE, DELETE) to a step-up spec. Values: true (default fresh_auth), a type string naming a step-up attribute as a lowercase identifier, or an object {type, min_age, min_age_lookup, conditions} where min_age is an interval string (e.g. 6 hours) gating the guard to rows older than that age (UPDATE/DELETE only), min_age_lookup resolves per-row windows from a lookup table, and conditions is a declarative WHEN-clause tree compiled by build_condition_expr. */
   stepUp?: Record<string, unknown>;
   tags?: string[];
   timestamps?: boolean;
@@ -19578,14 +19577,14 @@ export interface TableFilter {
   database?: DatabaseFilter;
   /** Filter by the object’s `databaseId` field. */
   databaseId?: UUIDFilter;
-  /** Filter by the object’s `derives` relation. */
-  derives?: TableToManyDeriveFilter;
+  /** Filter by the object’s `derive` relation. */
+  derive?: DeriveFilter;
+  /** A related `derive` exists. */
+  deriveExists?: boolean;
   /** Filter by the object’s `derivesBySourceTableId` relation. */
   derivesBySourceTableId?: TableToManyDeriveFilter;
   /** `derivesBySourceTableId` exist. */
   derivesBySourceTableIdExist?: boolean;
-  /** `derives` exist. */
-  derivesExist?: boolean;
   /** Filter by the object’s `description` field. */
   description?: StringFilter;
   /** Filter by the object’s `embeddingChunks` relation. */

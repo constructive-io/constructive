@@ -18,6 +18,10 @@ import { connectionFieldsMap } from '../input-types';
 export interface RequireStepUpVariables {
   stepUpType?: string;
 }
+export interface VerifyEmailPasswordRequiredVariables {
+  emailId?: string;
+  token?: string;
+}
 export function createQueryOperations(client: OrmClient) {
   return {
     currentIpAddress: (options?: { select?: Record<string, unknown> }) =>
@@ -190,6 +194,39 @@ export function createQueryOperations(client: OrmClient) {
           options?.select,
           undefined,
           [],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    verifyEmailPasswordRequired: (
+      args: VerifyEmailPasswordRequiredVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        verifyEmailPasswordRequired: boolean | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'VerifyEmailPasswordRequired',
+        fieldName: 'verifyEmailPasswordRequired',
+        ...buildCustomDocument(
+          'query',
+          'VerifyEmailPasswordRequired',
+          'verifyEmailPasswordRequired',
+          options?.select,
+          args,
+          [
+            {
+              name: 'emailId',
+              type: 'UUID',
+            },
+            {
+              name: 'token',
+              type: 'String',
+            },
+          ],
           connectionFieldsMap,
           undefined
         ),

@@ -57,10 +57,10 @@ function App() {
 | `useCreatePhoneNumberMutation` | Mutation | User phone numbers with country code, verification, and primary-number management |
 | `useUpdatePhoneNumberMutation` | Mutation | User phone numbers with country code, verification, and primary-number management |
 | `useDeletePhoneNumberMutation` | Mutation | User phone numbers with country code, verification, and primary-number management |
-| `usePrincipalsQuery` | Query | Scoped sub-identities (API keys and agents) with precomputed SPRT |
-| `usePrincipalQuery` | Query | Scoped sub-identities (API keys and agents) with precomputed SPRT |
-| `useUpdatePrincipalMutation` | Mutation | Scoped sub-identities (API keys and agents) with precomputed SPRT |
-| `useDeletePrincipalMutation` | Mutation | Scoped sub-identities (API keys and agents) with precomputed SPRT |
+| `usePrincipalsQuery` | Query | Scoped identities for API keys and agents, with precomputed permissions |
+| `usePrincipalQuery` | Query | Scoped identities for API keys and agents, with precomputed permissions |
+| `useUpdatePrincipalMutation` | Mutation | Scoped identities for API keys and agents, with precomputed permissions |
+| `useDeletePrincipalMutation` | Mutation | Scoped identities for API keys and agents, with precomputed permissions |
 | `usePrincipalEntitiesQuery` | Query | Association table scoping principals to specific organizations |
 | `usePrincipalEntityQuery` | Query | Association table scoping principals to specific organizations |
 | `useUpdatePrincipalEntityMutation` | Mutation | Association table scoping principals to specific organizations |
@@ -106,6 +106,7 @@ function App() {
 | `useRequireStepUpQuery` | Query | requireStepUp |
 | `useSignInOptionsQuery` | Query | signInOptions |
 | `useStepUpCaptchaSiteKeyQuery` | Query | The realm's public Turnstile site key when this server can verify its step-up widget. |
+| `useVerifyEmailPasswordRequiredQuery` | Query | verifyEmailPasswordRequired |
 | `useApproveDeviceMutation` | Mutation | approveDevice |
 | `useCancelSignUpHandoffMutation` | Mutation | cancelSignUpHandoff |
 | `useCheckPasswordMutation` | Mutation | checkPassword |
@@ -120,6 +121,7 @@ function App() {
 | `useCreatePrincipalFromPresetMutation` | Mutation | createPrincipalFromPreset |
 | `useDeleteOrgPrincipalMutation` | Mutation | deleteOrgPrincipal |
 | `useDeletePrincipalMutation` | Mutation | deletePrincipal |
+| `useDeleteUnverifiedEmailMutation` | Mutation | deleteUnverifiedEmail |
 | `useDisableEmailMfaMutation` | Mutation | disableEmailMfa |
 | `useDisableSmsMfaMutation` | Mutation | disableSmsMfa |
 | `useDisableTotpMutation` | Mutation | disableTotp |
@@ -517,6 +519,18 @@ The realm's public Turnstile site key when this server can verify its step-up wi
 - **Type:** query
 - **Arguments:** none
 
+### `useVerifyEmailPasswordRequiredQuery`
+
+verifyEmailPasswordRequired
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `emailId` | UUID |
+  | `token` | String |
+
 ### `useApproveDeviceMutation`
 
 approveDevice
@@ -670,6 +684,17 @@ deletePrincipal
   | Argument | Type |
   |----------|------|
   | `input` | DeletePrincipalInput (required) |
+
+### `useDeleteUnverifiedEmailMutation`
+
+deleteUnverifiedEmail
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | DeleteUnverifiedEmailInput (required) |
 
 ### `useDisableEmailMfaMutation`
 

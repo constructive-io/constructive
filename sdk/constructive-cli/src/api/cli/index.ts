@@ -5,6 +5,7 @@
  */
 import { CLI, CLIOptions, getPackageJson } from 'inquirerer';
 import { commands } from './commands';
+import { lossyNumericFlags } from './utils';
 
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
   const pkg = getPackageJson(__dirname);
@@ -19,7 +20,11 @@ const noTty =
 
 const options: Partial<CLIOptions> = {
   noTty,
-  minimistOpts: { alias: { v: 'version', h: 'help' } },
+  minimistOpts: {
+    alias: { v: 'version', h: 'help' },
+    // keep numbers a JS number cannot hold exactly (BigInt ids, amounts) as text
+    string: lossyNumericFlags(process.argv.slice(2)),
+  },
 };
 
 const app = new CLI(commands, options);

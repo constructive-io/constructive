@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { CreatePrincipalVariables } from '../../orm/mutation';
 import type { CreatePrincipalPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,23 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.bypassStepUp': 'boolean',
+      'input.isReadOnly': 'boolean',
+      'input.useAdminOwner': 'boolean',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .createPrincipal(
-        parsedAnswers as unknown as CreatePrincipalVariables,
+        coercedAnswers as unknown as CreatePrincipalVariables,
         {
           select: selectFields,
         } as unknown as {
           select: CreatePrincipalPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: createPrincipal');

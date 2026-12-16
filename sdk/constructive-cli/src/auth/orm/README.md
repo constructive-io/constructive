@@ -12,7 +12,7 @@
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 ```
@@ -657,6 +657,33 @@ signInOptions
 const result = await db.query.signInOptions().execute();
 ```
 
+### `db.query.stepUpCaptchaSiteKey`
+
+The realm's public Turnstile site key when this server can verify its step-up widget.
+
+- **Type:** query
+- **Arguments:** none
+
+```typescript
+const result = await db.query.stepUpCaptchaSiteKey().execute();
+```
+
+### `db.query.verifyEmailPasswordRequired`
+
+verifyEmailPasswordRequired
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `emailId` | UUID |
+  | `token` | String |
+
+```typescript
+const result = await db.query.verifyEmailPasswordRequired({ emailId: '<UUID>', token: '<String>' }).execute();
+```
+
 ### `db.mutation.approveDevice`
 
 approveDevice
@@ -865,6 +892,21 @@ deletePrincipal
 
 ```typescript
 const result = await db.mutation.deletePrincipal({ input: { principalId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.deleteUnverifiedEmail`
+
+deleteUnverifiedEmail
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | DeleteUnverifiedEmailInput (required) |
+
+```typescript
+const result = await db.mutation.deleteUnverifiedEmail({ input: { emailId: '<UUID>' } }).execute();
 ```
 
 ### `db.mutation.disableEmailMfa`
@@ -1560,6 +1602,21 @@ verifyStepUpCode
 
 ```typescript
 const result = await db.mutation.verifyStepUpCode({ input: { code: '<String>' } }).execute();
+```
+
+### `db.mutation.verifyStepUpProof`
+
+Verify a step-up proof and stamp it on the signed-in caller's session.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | VerifyStepUpProofInput (required) |
+
+```typescript
+const result = await db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' } }).execute();
 ```
 
 ### `db.mutation.verifyTotp`

@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { ImportGraphJsonVariables } from '../../orm/mutation';
 import type { ImportGraphJsonPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.graphJson': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .importGraphJson(
-        parsedAnswers as unknown as ImportGraphJsonVariables,
+        coercedAnswers as unknown as ImportGraphJsonVariables,
         {
           select: selectFields,
         } as unknown as {
           select: ImportGraphJsonPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: importGraphJson');

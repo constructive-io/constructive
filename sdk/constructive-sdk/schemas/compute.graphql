@@ -100,6 +100,7 @@ input AddNodeInput {
   context: String
   graphName: String
   meta: JSON
+  nodeContext: String
   nodeName: String
   nodeType: String
   props: JSON
@@ -1640,6 +1641,53 @@ input CreateDatabaseFunctionGraphExecutionInput {
 }
 
 """
+All input for the create `DatabaseFunctionGraphExecutionNodeAnswer` mutation.
+"""
+input CreateDatabaseFunctionGraphExecutionNodeAnswerInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The `DatabaseFunctionGraphExecutionNodeAnswer` to be created by this mutation.
+  """
+  databaseFunctionGraphExecutionNodeAnswer: DatabaseFunctionGraphExecutionNodeAnswerInput!
+}
+
+"""
+The output of our create `DatabaseFunctionGraphExecutionNodeAnswer` mutation.
+"""
+type CreateDatabaseFunctionGraphExecutionNodeAnswerPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  The `DatabaseFunctionGraphExecutionNodeAnswer` that was created by this mutation.
+  """
+  databaseFunctionGraphExecutionNodeAnswer: DatabaseFunctionGraphExecutionNodeAnswer
+
+  """
+  An edge for our `DatabaseFunctionGraphExecutionNodeAnswer`. May be used by Relay 1.
+  """
+  databaseFunctionGraphExecutionNodeAnswerEdge(
+    """
+    The method to use when ordering `DatabaseFunctionGraphExecutionNodeAnswer`.
+    """
+    orderBy: [DatabaseFunctionGraphExecutionNodeAnswerOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): DatabaseFunctionGraphExecutionNodeAnswerEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""
 All input for the create `DatabaseFunctionGraphExecutionNodeState` mutation.
 """
 input CreateDatabaseFunctionGraphExecutionNodeStateInput {
@@ -2235,6 +2283,45 @@ input CreateFunctionGraphExecutionInput {
 
   """The `FunctionGraphExecution` to be created by this mutation."""
   functionGraphExecution: FunctionGraphExecutionInput!
+}
+
+"""All input for the create `FunctionGraphExecutionNodeAnswer` mutation."""
+input CreateFunctionGraphExecutionNodeAnswerInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `FunctionGraphExecutionNodeAnswer` to be created by this mutation."""
+  functionGraphExecutionNodeAnswer: FunctionGraphExecutionNodeAnswerInput!
+}
+
+"""The output of our create `FunctionGraphExecutionNodeAnswer` mutation."""
+type CreateFunctionGraphExecutionNodeAnswerPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  The `FunctionGraphExecutionNodeAnswer` that was created by this mutation.
+  """
+  functionGraphExecutionNodeAnswer: FunctionGraphExecutionNodeAnswer
+
+  """
+  An edge for our `FunctionGraphExecutionNodeAnswer`. May be used by Relay 1.
+  """
+  functionGraphExecutionNodeAnswerEdge(
+    """The method to use when ordering `FunctionGraphExecutionNodeAnswer`."""
+    orderBy: [FunctionGraphExecutionNodeAnswerOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): FunctionGraphExecutionNodeAnswerEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """All input for the create `FunctionGraphExecutionNodeState` mutation."""
@@ -5368,6 +5455,7 @@ input DatabaseAddNodeInput {
   databaseId: UUID
   graphName: String
   meta: JSON
+  nodeContext: String
   nodeName: String
   nodeType: String
   props: JSON
@@ -5594,6 +5682,11 @@ type DatabaseFunctionGraph {
     where: RepositoryWorkflowFilter
   ): RepositoryWorkflowConnection!
 
+  """
+  Reads a single `DatabaseGraphStore` that is related to this `DatabaseFunctionGraph`.
+  """
+  store: DatabaseGraphStore
+
   """Graph store (Merkle store) holding the graph definition"""
   storeId: UUID!
 
@@ -5648,6 +5741,11 @@ type DatabaseFunctionGraphExecution {
 
   """Pinned definitions store commit for deterministic evaluation"""
   definitionsCommitId: UUID
+
+  """
+  Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own
+  """
+  enclosingScope: JSON!
 
   """Entity context propagated to asynchronous graph jobs"""
   entityId: UUID
@@ -5729,11 +5827,21 @@ type DatabaseFunctionGraphExecution {
   """
   parentInvocationId: UUID
 
+  """
+  Position of the item this sub-execution runs, when a core:forEach node spawned it
+  """
+  parentItemIndex: Int
+
   """Node name in parent execution that spawned this sub-execution"""
   parentNodeName: String
 
   """Principal identity propagated to asynchronous graph jobs"""
   principalId: UUID
+
+  """
+  Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default
+  """
+  propPayload: JSON!
 
   """Execution start timestamp"""
   startedAt: Datetime!
@@ -5752,8 +5860,10 @@ type DatabaseFunctionGraphExecution {
 Requests to stop a graph execution; each insert settles it cancelled and tears down the Jobs its nodes dispatched
 """
 type DatabaseFunctionGraphExecutionCancelRequest {
-  """Who asked for the stop"""
-  actorId: UUID!
+  """
+  Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended
+  """
+  actorId: UUID
 
   """When the stop was requested"""
   createdAt: Datetime!
@@ -5829,7 +5939,9 @@ input DatabaseFunctionGraphExecutionCancelRequestFilter {
 An input for mutations affecting `DatabaseFunctionGraphExecutionCancelRequest`
 """
 input DatabaseFunctionGraphExecutionCancelRequestInput {
-  """Who asked for the stop"""
+  """
+  Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended
+  """
   actorId: UUID
 
   """When the stop was requested"""
@@ -5863,7 +5975,9 @@ enum DatabaseFunctionGraphExecutionCancelRequestOrderBy {
 Represents an update to a `DatabaseFunctionGraphExecutionCancelRequest`. Fields that are set will be updated.
 """
 input DatabaseFunctionGraphExecutionCancelRequestPatch {
-  """Who asked for the stop"""
+  """
+  Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended
+  """
   actorId: UUID
 
   """When the stop was requested"""
@@ -5925,6 +6039,9 @@ input DatabaseFunctionGraphExecutionFilter {
 
   """Filter by the object’s `definitionsCommitId` field."""
   definitionsCommitId: UUIDFilter
+
+  """Filter by the object’s `enclosingScope` field."""
+  enclosingScope: JSONFilter
 
   """Filter by the object’s `entityId` field."""
   entityId: UUIDFilter
@@ -5998,11 +6115,17 @@ input DatabaseFunctionGraphExecutionFilter {
   """Filter by the object’s `parentInvocationId` field."""
   parentInvocationId: UUIDFilter
 
+  """Filter by the object’s `parentItemIndex` field."""
+  parentItemIndex: IntFilter
+
   """Filter by the object’s `parentNodeName` field."""
   parentNodeName: StringFilter
 
   """Filter by the object’s `principalId` field."""
   principalId: UUIDFilter
+
+  """Filter by the object’s `propPayload` field."""
+  propPayload: JSONFilter
 
   """Filter by the object’s `startedAt` field."""
   startedAt: DatetimeFilter
@@ -6033,6 +6156,11 @@ input DatabaseFunctionGraphExecutionInput {
 
   """Pinned definitions store commit for deterministic evaluation"""
   definitionsCommitId: UUID
+
+  """
+  Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own
+  """
+  enclosingScope: JSON
 
   """Entity context propagated to asynchronous graph jobs"""
   entityId: UUID
@@ -6109,11 +6237,21 @@ input DatabaseFunctionGraphExecutionInput {
   """
   parentInvocationId: UUID
 
+  """
+  Position of the item this sub-execution runs, when a core:forEach node spawned it
+  """
+  parentItemIndex: Int
+
   """Node name in parent execution that spawned this sub-execution"""
   parentNodeName: String
 
   """Principal identity propagated to asynchronous graph jobs"""
   principalId: UUID
+
+  """
+  Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default
+  """
+  propPayload: JSON
 
   """Execution start timestamp"""
   startedAt: Datetime
@@ -6126,6 +6264,172 @@ input DatabaseFunctionGraphExecutionInput {
 
   """Absolute deadline — execution fails if still running after this time"""
   timeoutAt: Datetime
+}
+
+"""
+Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port
+"""
+type DatabaseFunctionGraphExecutionNodeAnswer {
+  """Who answered"""
+  actorId: UUID!
+
+  """Whether the person approved (true) or rejected (false)"""
+  approved: Boolean!
+
+  """When the answer was given"""
+  createdAt: Datetime!
+
+  """The execution the answered node belongs to"""
+  executionId: UUID!
+
+  """Optional structured feedback carried on the answer"""
+  feedback: JSON
+
+  """Unique answer identifier"""
+  id: UUID!
+
+  """The node being answered"""
+  nodeName: String!
+}
+
+"""
+A connection to a list of `DatabaseFunctionGraphExecutionNodeAnswer` values.
+"""
+type DatabaseFunctionGraphExecutionNodeAnswerConnection {
+  """
+  A list of edges which contains the `DatabaseFunctionGraphExecutionNodeAnswer` and cursor to aid in pagination.
+  """
+  edges: [DatabaseFunctionGraphExecutionNodeAnswerEdge]!
+
+  """A list of `DatabaseFunctionGraphExecutionNodeAnswer` objects."""
+  nodes: [DatabaseFunctionGraphExecutionNodeAnswer]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `DatabaseFunctionGraphExecutionNodeAnswer` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `DatabaseFunctionGraphExecutionNodeAnswer` edge in the connection."""
+type DatabaseFunctionGraphExecutionNodeAnswerEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `DatabaseFunctionGraphExecutionNodeAnswer` at the end of the edge."""
+  node: DatabaseFunctionGraphExecutionNodeAnswer
+}
+
+"""
+A filter to be used against `DatabaseFunctionGraphExecutionNodeAnswer` object types. All fields are combined with a logical ‘and.’
+"""
+input DatabaseFunctionGraphExecutionNodeAnswerFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [DatabaseFunctionGraphExecutionNodeAnswerFilter!]
+
+  """Filter by the object’s `approved` field."""
+  approved: BooleanFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `executionId` field."""
+  executionId: UUIDFilter
+
+  """Filter by the object’s `feedback` field."""
+  feedback: JSONFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `nodeName` field."""
+  nodeName: StringFilter
+
+  """Negates the expression."""
+  not: DatabaseFunctionGraphExecutionNodeAnswerFilter
+
+  """Checks for any expressions in this list."""
+  or: [DatabaseFunctionGraphExecutionNodeAnswerFilter!]
+}
+
+"""
+An input for mutations affecting `DatabaseFunctionGraphExecutionNodeAnswer`
+"""
+input DatabaseFunctionGraphExecutionNodeAnswerInput {
+  """Who answered"""
+  actorId: UUID
+
+  """Whether the person approved (true) or rejected (false)"""
+  approved: Boolean!
+
+  """When the answer was given"""
+  createdAt: Datetime
+
+  """The execution the answered node belongs to"""
+  executionId: UUID!
+
+  """Optional structured feedback carried on the answer"""
+  feedback: JSON
+
+  """Unique answer identifier"""
+  id: UUID
+
+  """The node being answered"""
+  nodeName: String!
+}
+
+"""
+Methods to use when ordering `DatabaseFunctionGraphExecutionNodeAnswer`.
+"""
+enum DatabaseFunctionGraphExecutionNodeAnswerOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  APPROVED_ASC
+  APPROVED_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  EXECUTION_ID_ASC
+  EXECUTION_ID_DESC
+  FEEDBACK_ASC
+  FEEDBACK_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  NODE_NAME_ASC
+  NODE_NAME_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `DatabaseFunctionGraphExecutionNodeAnswer`. Fields that are set will be updated.
+"""
+input DatabaseFunctionGraphExecutionNodeAnswerPatch {
+  """Who answered"""
+  actorId: UUID
+
+  """Whether the person approved (true) or rejected (false)"""
+  approved: Boolean
+
+  """When the answer was given"""
+  createdAt: Datetime
+
+  """The execution the answered node belongs to"""
+  executionId: UUID
+
+  """Optional structured feedback carried on the answer"""
+  feedback: JSON
+
+  """Unique answer identifier"""
+  id: UUID
+
+  """The node being answered"""
+  nodeName: String
 }
 
 """
@@ -6544,6 +6848,8 @@ enum DatabaseFunctionGraphExecutionOrderBy {
   DATABASE_ID_DESC
   DEFINITIONS_COMMIT_ID_ASC
   DEFINITIONS_COMMIT_ID_DESC
+  ENCLOSING_SCOPE_ASC
+  ENCLOSING_SCOPE_DESC
   ENTITY_ID_ASC
   ENTITY_ID_DESC
   ENTITY_TYPE_ASC
@@ -6587,12 +6893,16 @@ enum DatabaseFunctionGraphExecutionOrderBy {
   PARENT_EXECUTION_ID_DESC
   PARENT_INVOCATION_ID_ASC
   PARENT_INVOCATION_ID_DESC
+  PARENT_ITEM_INDEX_ASC
+  PARENT_ITEM_INDEX_DESC
   PARENT_NODE_NAME_ASC
   PARENT_NODE_NAME_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   PRINCIPAL_ID_ASC
   PRINCIPAL_ID_DESC
+  PROP_PAYLOAD_ASC
+  PROP_PAYLOAD_DESC
   STARTED_AT_ASC
   STARTED_AT_DESC
   STATUS_ASC
@@ -6758,6 +7068,11 @@ input DatabaseFunctionGraphExecutionPatch {
   """Pinned definitions store commit for deterministic evaluation"""
   definitionsCommitId: UUID
 
+  """
+  Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own
+  """
+  enclosingScope: JSON
+
   """Entity context propagated to asynchronous graph jobs"""
   entityId: UUID
 
@@ -6833,11 +7148,21 @@ input DatabaseFunctionGraphExecutionPatch {
   """
   parentInvocationId: UUID
 
+  """
+  Position of the item this sub-execution runs, when a core:forEach node spawned it
+  """
+  parentItemIndex: Int
+
   """Node name in parent execution that spawned this sub-execution"""
   parentNodeName: String
 
   """Principal identity propagated to asynchronous graph jobs"""
   principalId: UUID
+
+  """
+  Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default
+  """
+  propPayload: JSON
 
   """Execution start timestamp"""
   startedAt: Datetime
@@ -6911,6 +7236,9 @@ input DatabaseFunctionGraphFilter {
 
   """`repositoryWorkflowsByGraphId` exist."""
   repositoryWorkflowsByGraphIdExist: Boolean
+
+  """Filter by the object’s `store` relation."""
+  store: DatabaseGraphStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -7059,6 +7387,11 @@ type DatabaseGraphCommit {
   """Parent commit IDs (supports merge commits)"""
   parentIds: [UUID]
 
+  """
+  Reads a single `DatabaseGraphStore` that is related to this `DatabaseGraphCommit`.
+  """
+  store: DatabaseGraphStore
+
   """Store this commit belongs to"""
   storeId: UUID!
 
@@ -7127,6 +7460,9 @@ input DatabaseGraphCommitFilter {
 
   """Filter by the object’s `parentIds` field."""
   parentIds: UUIDListFilter
+
+  """Filter by the object’s `store` relation."""
+  store: DatabaseGraphStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -7500,6 +7836,11 @@ type DatabaseGraphRef {
   """Ref name (e.g. HEAD, main)"""
   name: String!
 
+  """
+  Reads a single `DatabaseGraphStore` that is related to this `DatabaseGraphRef`.
+  """
+  store: DatabaseGraphStore
+
   """Store this ref belongs to"""
   storeId: UUID!
 }
@@ -7556,6 +7897,9 @@ input DatabaseGraphRefFilter {
 
   """Checks for any expressions in this list."""
   or: [DatabaseGraphRefFilter!]
+
+  """Filter by the object’s `store` relation."""
+  store: DatabaseGraphStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -7724,6 +8068,93 @@ type DatabaseGraphStore {
   """Timestamp of store creation"""
   createdAt: Datetime
 
+  """Reads and enables pagination through a set of `DatabaseFunctionGraph`."""
+  databaseFunctionGraphsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `DatabaseFunctionGraph`."""
+    orderBy: [DatabaseFunctionGraphOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: DatabaseFunctionGraphFilter
+  ): DatabaseFunctionGraphConnection!
+
+  """Reads and enables pagination through a set of `DatabaseGraphCommit`."""
+  databaseGraphCommitsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `DatabaseGraphCommit`."""
+    orderBy: [DatabaseGraphCommitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: DatabaseGraphCommitFilter
+  ): DatabaseGraphCommitConnection!
+
+  """Reads and enables pagination through a set of `DatabaseGraphRef`."""
+  databaseGraphRefsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `DatabaseGraphRef`."""
+    orderBy: [DatabaseGraphRefOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: DatabaseGraphRefFilter
+  ): DatabaseGraphRefConnection!
+
   """Database scope for multi-tenant isolation"""
   databaseId: UUID!
 
@@ -7774,6 +8205,24 @@ input DatabaseGraphStoreFilter {
 
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
+
+  """Filter by the object’s `databaseFunctionGraphsByStoreId` relation."""
+  databaseFunctionGraphsByStoreId: DatabaseGraphStoreToManyDatabaseFunctionGraphFilter
+
+  """`databaseFunctionGraphsByStoreId` exist."""
+  databaseFunctionGraphsByStoreIdExist: Boolean
+
+  """Filter by the object’s `databaseGraphCommitsByStoreId` relation."""
+  databaseGraphCommitsByStoreId: DatabaseGraphStoreToManyDatabaseGraphCommitFilter
+
+  """`databaseGraphCommitsByStoreId` exist."""
+  databaseGraphCommitsByStoreIdExist: Boolean
+
+  """Filter by the object’s `databaseGraphRefsByStoreId` relation."""
+  databaseGraphRefsByStoreId: DatabaseGraphStoreToManyDatabaseGraphRefFilter
+
+  """`databaseGraphRefsByStoreId` exist."""
+  databaseGraphRefsByStoreIdExist: Boolean
 
   """Filter by the object’s `databaseId` field."""
   databaseId: UUIDFilter
@@ -7847,6 +8296,48 @@ input DatabaseGraphStorePatch {
 
   """Human-readable store name"""
   name: String
+}
+
+"""
+A filter to be used against many `DatabaseFunctionGraph` object types. All fields are combined with a logical ‘and.’
+"""
+input DatabaseGraphStoreToManyDatabaseFunctionGraphFilter {
+  """Filters to entities where every related entity matches."""
+  every: DatabaseFunctionGraphFilter
+
+  """Filters to entities where no related entity matches."""
+  none: DatabaseFunctionGraphFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: DatabaseFunctionGraphFilter
+}
+
+"""
+A filter to be used against many `DatabaseGraphCommit` object types. All fields are combined with a logical ‘and.’
+"""
+input DatabaseGraphStoreToManyDatabaseGraphCommitFilter {
+  """Filters to entities where every related entity matches."""
+  every: DatabaseGraphCommitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: DatabaseGraphCommitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: DatabaseGraphCommitFilter
+}
+
+"""
+A filter to be used against many `DatabaseGraphRef` object types. All fields are combined with a logical ‘and.’
+"""
+input DatabaseGraphStoreToManyDatabaseGraphRefFilter {
+  """Filters to entities where every related entity matches."""
+  every: DatabaseGraphRefFilter
+
+  """Filters to entities where no related entity matches."""
+  none: DatabaseGraphRefFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: DatabaseGraphRefFilter
 }
 
 """All input for the `databaseImportDefinitions` mutation."""
@@ -7941,6 +8432,7 @@ input DatabaseStartExecutionInput {
   payload verbatim. May be used to track mutations by the client.
   """
   clientMutationId: String
+  enclosingScope: JSON
   graphId: UUID
   inputPayload: JSON
   maxPendingJobs: Int
@@ -7949,7 +8441,9 @@ input DatabaseStartExecutionInput {
   outputNode: String
   outputPort: String
   parentExecutionId: UUID
+  parentItemIndex: Int
   parentNodeName: String
+  propPayload: JSON
   timeoutInterval: IntervalInput
 }
 
@@ -7976,6 +8470,7 @@ input DatabaseValidateFunctionGraphInput {
   """
   clientMutationId: String
   graphId: UUID
+  subnet: Boolean
 }
 
 """The output of our `databaseValidateFunctionGraph` mutation."""
@@ -8497,6 +8992,51 @@ input DeleteDatabaseFunctionGraphExecutionInput {
 
   """Execution start timestamp"""
   startedAt: Datetime!
+}
+
+"""
+All input for the `deleteDatabaseFunctionGraphExecutionNodeAnswer` mutation.
+"""
+input DeleteDatabaseFunctionGraphExecutionNodeAnswerInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """Unique answer identifier"""
+  id: UUID!
+}
+
+"""
+The output of our delete `DatabaseFunctionGraphExecutionNodeAnswer` mutation.
+"""
+type DeleteDatabaseFunctionGraphExecutionNodeAnswerPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  The `DatabaseFunctionGraphExecutionNodeAnswer` that was deleted by this mutation.
+  """
+  databaseFunctionGraphExecutionNodeAnswer: DatabaseFunctionGraphExecutionNodeAnswer
+
+  """
+  An edge for our `DatabaseFunctionGraphExecutionNodeAnswer`. May be used by Relay 1.
+  """
+  databaseFunctionGraphExecutionNodeAnswerEdge(
+    """
+    The method to use when ordering `DatabaseFunctionGraphExecutionNodeAnswer`.
+    """
+    orderBy: [DatabaseFunctionGraphExecutionNodeAnswerOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): DatabaseFunctionGraphExecutionNodeAnswerEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """
@@ -9143,6 +9683,45 @@ input DeleteFunctionGraphExecutionInput {
 
   """Execution start timestamp"""
   startedAt: Datetime!
+}
+
+"""All input for the `deleteFunctionGraphExecutionNodeAnswer` mutation."""
+input DeleteFunctionGraphExecutionNodeAnswerInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """Unique answer identifier"""
+  id: UUID!
+}
+
+"""The output of our delete `FunctionGraphExecutionNodeAnswer` mutation."""
+type DeleteFunctionGraphExecutionNodeAnswerPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  The `FunctionGraphExecutionNodeAnswer` that was deleted by this mutation.
+  """
+  functionGraphExecutionNodeAnswer: FunctionGraphExecutionNodeAnswer
+
+  """
+  An edge for our `FunctionGraphExecutionNodeAnswer`. May be used by Relay 1.
+  """
+  functionGraphExecutionNodeAnswerEdge(
+    """The method to use when ordering `FunctionGraphExecutionNodeAnswer`."""
+    orderBy: [FunctionGraphExecutionNodeAnswerOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): FunctionGraphExecutionNodeAnswerEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """All input for the `deleteFunctionGraphExecutionNodeState` mutation."""
@@ -14633,6 +15212,11 @@ type FunctionGraph {
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 
+  """
+  Reads a single `FunctionGraphStore` that is related to this `FunctionGraph`.
+  """
+  store: FunctionGraphStore
+
   """Graph store (Merkle store) holding the graph definition"""
   storeId: UUID!
 
@@ -14665,6 +15249,11 @@ type FunctionGraphCommit {
 
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
+
+  """
+  Reads a single `FunctionGraphStore` that is related to this `FunctionGraphCommit`.
+  """
+  store: FunctionGraphStore
 
   """Store this commit belongs to"""
   storeId: UUID!
@@ -14734,6 +15323,9 @@ input FunctionGraphCommitFilter {
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
+
+  """Filter by the object’s `store` relation."""
+  store: FunctionGraphStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -14869,6 +15461,11 @@ type FunctionGraphExecution {
   """Pinned definitions store commit for deterministic evaluation"""
   definitionsCommitId: UUID
 
+  """
+  Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own
+  """
+  enclosingScope: JSON!
+
   """Entity context propagated to asynchronous graph jobs"""
   entityId: UUID
 
@@ -14949,11 +15546,21 @@ type FunctionGraphExecution {
   """
   parentInvocationId: UUID
 
+  """
+  Position of the item this sub-execution runs, when a core:forEach node spawned it
+  """
+  parentItemIndex: Int
+
   """Node name in parent execution that spawned this sub-execution"""
   parentNodeName: String
 
   """Principal identity propagated to asynchronous graph jobs"""
   principalId: UUID
+
+  """
+  Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default
+  """
+  propPayload: JSON!
 
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
@@ -14975,8 +15582,10 @@ type FunctionGraphExecution {
 Requests to stop a graph execution; each insert settles it cancelled and tears down the Jobs its nodes dispatched
 """
 type FunctionGraphExecutionCancelRequest {
-  """Who asked for the stop"""
-  actorId: UUID!
+  """
+  Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended
+  """
+  actorId: UUID
 
   """When the stop was requested"""
   createdAt: Datetime!
@@ -15046,7 +15655,9 @@ input FunctionGraphExecutionCancelRequestFilter {
 
 """An input for mutations affecting `FunctionGraphExecutionCancelRequest`"""
 input FunctionGraphExecutionCancelRequestInput {
-  """Who asked for the stop"""
+  """
+  Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended
+  """
   actorId: UUID
 
   """When the stop was requested"""
@@ -15078,7 +15689,9 @@ enum FunctionGraphExecutionCancelRequestOrderBy {
 Represents an update to a `FunctionGraphExecutionCancelRequest`. Fields that are set will be updated.
 """
 input FunctionGraphExecutionCancelRequestPatch {
-  """Who asked for the stop"""
+  """
+  Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended
+  """
   actorId: UUID
 
   """When the stop was requested"""
@@ -15137,6 +15750,9 @@ input FunctionGraphExecutionFilter {
 
   """Filter by the object’s `definitionsCommitId` field."""
   definitionsCommitId: UUIDFilter
+
+  """Filter by the object’s `enclosingScope` field."""
+  enclosingScope: JSONFilter
 
   """Filter by the object’s `entityId` field."""
   entityId: UUIDFilter
@@ -15210,11 +15826,17 @@ input FunctionGraphExecutionFilter {
   """Filter by the object’s `parentInvocationId` field."""
   parentInvocationId: UUIDFilter
 
+  """Filter by the object’s `parentItemIndex` field."""
+  parentItemIndex: IntFilter
+
   """Filter by the object’s `parentNodeName` field."""
   parentNodeName: StringFilter
 
   """Filter by the object’s `principalId` field."""
   principalId: UUIDFilter
+
+  """Filter by the object’s `propPayload` field."""
+  propPayload: JSONFilter
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
@@ -15245,6 +15867,11 @@ input FunctionGraphExecutionInput {
 
   """Pinned definitions store commit for deterministic evaluation"""
   definitionsCommitId: UUID
+
+  """
+  Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own
+  """
+  enclosingScope: JSON
 
   """Entity context propagated to asynchronous graph jobs"""
   entityId: UUID
@@ -15321,11 +15948,21 @@ input FunctionGraphExecutionInput {
   """
   parentInvocationId: UUID
 
+  """
+  Position of the item this sub-execution runs, when a core:forEach node spawned it
+  """
+  parentItemIndex: Int
+
   """Node name in parent execution that spawned this sub-execution"""
   parentNodeName: String
 
   """Principal identity propagated to asynchronous graph jobs"""
   principalId: UUID
+
+  """
+  Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default
+  """
+  propPayload: JSON
 
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
@@ -15341,6 +15978,166 @@ input FunctionGraphExecutionInput {
 
   """Absolute deadline — execution fails if still running after this time"""
   timeoutAt: Datetime
+}
+
+"""
+Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port
+"""
+type FunctionGraphExecutionNodeAnswer {
+  """Who answered"""
+  actorId: UUID!
+
+  """Whether the person approved (true) or rejected (false)"""
+  approved: Boolean!
+
+  """When the answer was given"""
+  createdAt: Datetime!
+
+  """The execution the answered node belongs to"""
+  executionId: UUID!
+
+  """Optional structured feedback carried on the answer"""
+  feedback: JSON
+
+  """Unique answer identifier"""
+  id: UUID!
+
+  """The node being answered"""
+  nodeName: String!
+}
+
+"""A connection to a list of `FunctionGraphExecutionNodeAnswer` values."""
+type FunctionGraphExecutionNodeAnswerConnection {
+  """
+  A list of edges which contains the `FunctionGraphExecutionNodeAnswer` and cursor to aid in pagination.
+  """
+  edges: [FunctionGraphExecutionNodeAnswerEdge]!
+
+  """A list of `FunctionGraphExecutionNodeAnswer` objects."""
+  nodes: [FunctionGraphExecutionNodeAnswer]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `FunctionGraphExecutionNodeAnswer` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `FunctionGraphExecutionNodeAnswer` edge in the connection."""
+type FunctionGraphExecutionNodeAnswerEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `FunctionGraphExecutionNodeAnswer` at the end of the edge."""
+  node: FunctionGraphExecutionNodeAnswer
+}
+
+"""
+A filter to be used against `FunctionGraphExecutionNodeAnswer` object types. All fields are combined with a logical ‘and.’
+"""
+input FunctionGraphExecutionNodeAnswerFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [FunctionGraphExecutionNodeAnswerFilter!]
+
+  """Filter by the object’s `approved` field."""
+  approved: BooleanFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `executionId` field."""
+  executionId: UUIDFilter
+
+  """Filter by the object’s `feedback` field."""
+  feedback: JSONFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `nodeName` field."""
+  nodeName: StringFilter
+
+  """Negates the expression."""
+  not: FunctionGraphExecutionNodeAnswerFilter
+
+  """Checks for any expressions in this list."""
+  or: [FunctionGraphExecutionNodeAnswerFilter!]
+}
+
+"""An input for mutations affecting `FunctionGraphExecutionNodeAnswer`"""
+input FunctionGraphExecutionNodeAnswerInput {
+  """Who answered"""
+  actorId: UUID
+
+  """Whether the person approved (true) or rejected (false)"""
+  approved: Boolean!
+
+  """When the answer was given"""
+  createdAt: Datetime
+
+  """The execution the answered node belongs to"""
+  executionId: UUID!
+
+  """Optional structured feedback carried on the answer"""
+  feedback: JSON
+
+  """Unique answer identifier"""
+  id: UUID
+
+  """The node being answered"""
+  nodeName: String!
+}
+
+"""Methods to use when ordering `FunctionGraphExecutionNodeAnswer`."""
+enum FunctionGraphExecutionNodeAnswerOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  APPROVED_ASC
+  APPROVED_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  EXECUTION_ID_ASC
+  EXECUTION_ID_DESC
+  FEEDBACK_ASC
+  FEEDBACK_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  NODE_NAME_ASC
+  NODE_NAME_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `FunctionGraphExecutionNodeAnswer`. Fields that are set will be updated.
+"""
+input FunctionGraphExecutionNodeAnswerPatch {
+  """Who answered"""
+  actorId: UUID
+
+  """Whether the person approved (true) or rejected (false)"""
+  approved: Boolean
+
+  """When the answer was given"""
+  createdAt: Datetime
+
+  """The execution the answered node belongs to"""
+  executionId: UUID
+
+  """Optional structured feedback carried on the answer"""
+  feedback: JSON
+
+  """Unique answer identifier"""
+  id: UUID
+
+  """The node being answered"""
+  nodeName: String
 }
 
 """
@@ -15751,6 +16548,8 @@ enum FunctionGraphExecutionOrderBy {
   CURRENT_WAVE_DESC
   DEFINITIONS_COMMIT_ID_ASC
   DEFINITIONS_COMMIT_ID_DESC
+  ENCLOSING_SCOPE_ASC
+  ENCLOSING_SCOPE_DESC
   ENTITY_ID_ASC
   ENTITY_ID_DESC
   ENTITY_TYPE_ASC
@@ -15794,12 +16593,16 @@ enum FunctionGraphExecutionOrderBy {
   PARENT_EXECUTION_ID_DESC
   PARENT_INVOCATION_ID_ASC
   PARENT_INVOCATION_ID_DESC
+  PARENT_ITEM_INDEX_ASC
+  PARENT_ITEM_INDEX_DESC
   PARENT_NODE_NAME_ASC
   PARENT_NODE_NAME_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   PRINCIPAL_ID_ASC
   PRINCIPAL_ID_DESC
+  PROP_PAYLOAD_ASC
+  PROP_PAYLOAD_DESC
   SCOPE_ID_ASC
   SCOPE_ID_DESC
   STARTED_AT_ASC
@@ -15960,6 +16763,11 @@ input FunctionGraphExecutionPatch {
   """Pinned definitions store commit for deterministic evaluation"""
   definitionsCommitId: UUID
 
+  """
+  Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own
+  """
+  enclosingScope: JSON
+
   """Entity context propagated to asynchronous graph jobs"""
   entityId: UUID
 
@@ -16035,11 +16843,21 @@ input FunctionGraphExecutionPatch {
   """
   parentInvocationId: UUID
 
+  """
+  Position of the item this sub-execution runs, when a core:forEach node spawned it
+  """
+  parentItemIndex: Int
+
   """Node name in parent execution that spawned this sub-execution"""
   parentNodeName: String
 
   """Principal identity propagated to asynchronous graph jobs"""
   principalId: UUID
+
+  """
+  Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default
+  """
+  propPayload: JSON
 
   """Opaque store partition key for the global tier"""
   scopeId: UUID
@@ -16118,6 +16936,9 @@ input FunctionGraphFilter {
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
+
+  """Filter by the object’s `store` relation."""
+  store: FunctionGraphStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -16361,6 +17182,11 @@ type FunctionGraphRef {
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 
+  """
+  Reads a single `FunctionGraphStore` that is related to this `FunctionGraphRef`.
+  """
+  store: FunctionGraphStore
+
   """Store this ref belongs to"""
   storeId: UUID!
 }
@@ -16417,6 +17243,9 @@ input FunctionGraphRefFilter {
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
+
+  """Filter by the object’s `store` relation."""
+  store: FunctionGraphStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -16484,6 +17313,93 @@ type FunctionGraphStore {
   """Timestamp of store creation"""
   createdAt: Datetime
 
+  """Reads and enables pagination through a set of `FunctionGraphCommit`."""
+  functionGraphCommitsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FunctionGraphCommit`."""
+    orderBy: [FunctionGraphCommitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FunctionGraphCommitFilter
+  ): FunctionGraphCommitConnection!
+
+  """Reads and enables pagination through a set of `FunctionGraphRef`."""
+  functionGraphRefsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FunctionGraphRef`."""
+    orderBy: [FunctionGraphRefOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FunctionGraphRefFilter
+  ): FunctionGraphRefConnection!
+
+  """Reads and enables pagination through a set of `FunctionGraph`."""
+  functionGraphsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FunctionGraph`."""
+    orderBy: [FunctionGraphOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FunctionGraphFilter
+  ): FunctionGraphConnection!
+
   """Current root object hash of this store"""
   hash: UUID
 
@@ -16534,6 +17450,24 @@ input FunctionGraphStoreFilter {
 
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
+
+  """Filter by the object’s `functionGraphCommitsByStoreId` relation."""
+  functionGraphCommitsByStoreId: FunctionGraphStoreToManyFunctionGraphCommitFilter
+
+  """`functionGraphCommitsByStoreId` exist."""
+  functionGraphCommitsByStoreIdExist: Boolean
+
+  """Filter by the object’s `functionGraphRefsByStoreId` relation."""
+  functionGraphRefsByStoreId: FunctionGraphStoreToManyFunctionGraphRefFilter
+
+  """`functionGraphRefsByStoreId` exist."""
+  functionGraphRefsByStoreIdExist: Boolean
+
+  """Filter by the object’s `functionGraphsByStoreId` relation."""
+  functionGraphsByStoreId: FunctionGraphStoreToManyFunctionGraphFilter
+
+  """`functionGraphsByStoreId` exist."""
+  functionGraphsByStoreIdExist: Boolean
 
   """Filter by the object’s `hash` field."""
   hash: UUIDFilter
@@ -16607,6 +17541,48 @@ input FunctionGraphStorePatch {
 
   """Opaque store partition key for the global tier"""
   scopeId: UUID
+}
+
+"""
+A filter to be used against many `FunctionGraphCommit` object types. All fields are combined with a logical ‘and.’
+"""
+input FunctionGraphStoreToManyFunctionGraphCommitFilter {
+  """Filters to entities where every related entity matches."""
+  every: FunctionGraphCommitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: FunctionGraphCommitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: FunctionGraphCommitFilter
+}
+
+"""
+A filter to be used against many `FunctionGraph` object types. All fields are combined with a logical ‘and.’
+"""
+input FunctionGraphStoreToManyFunctionGraphFilter {
+  """Filters to entities where every related entity matches."""
+  every: FunctionGraphFilter
+
+  """Filters to entities where no related entity matches."""
+  none: FunctionGraphFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: FunctionGraphFilter
+}
+
+"""
+A filter to be used against many `FunctionGraphRef` object types. All fields are combined with a logical ‘and.’
+"""
+input FunctionGraphStoreToManyFunctionGraphRefFilter {
+  """Filters to entities where every related entity matches."""
+  every: FunctionGraphRefFilter
+
+  """Filters to entities where no related entity matches."""
+  none: FunctionGraphRefFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: FunctionGraphRefFilter
 }
 
 """
@@ -18422,6 +19398,9 @@ type InfraCommit {
   """Parent commit IDs (supports merge commits)"""
   parentIds: [UUID]
 
+  """Reads a single `InfraStore` that is related to this `InfraCommit`."""
+  store: InfraStore
+
   """Store this commit belongs to"""
   storeId: UUID!
 
@@ -18488,6 +19467,9 @@ input InfraCommitFilter {
 
   """Filter by the object’s `parentIds` field."""
   parentIds: UUIDListFilter
+
+  """Filter by the object’s `store` relation."""
+  store: InfraStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -18859,6 +19841,9 @@ type InfraRef {
   """Ref name (e.g. HEAD, main)"""
   name: String!
 
+  """Reads a single `InfraStore` that is related to this `InfraRef`."""
+  store: InfraStore
+
   """Store this ref belongs to"""
   storeId: UUID!
 }
@@ -18913,6 +19898,9 @@ input InfraRefFilter {
 
   """Checks for any expressions in this list."""
   or: [InfraRefFilter!]
+
+  """Filter by the object’s `store` relation."""
+  store: InfraStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -19090,6 +20078,64 @@ type InfraStore {
   """Unique store identifier"""
   id: UUID!
 
+  """Reads and enables pagination through a set of `InfraCommit`."""
+  infraCommitsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `InfraCommit`."""
+    orderBy: [InfraCommitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: InfraCommitFilter
+  ): InfraCommitConnection!
+
+  """Reads and enables pagination through a set of `InfraRef`."""
+  infraRefsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `InfraRef`."""
+    orderBy: [InfraRefOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: InfraRefFilter
+  ): InfraRefConnection!
+
   """Human-readable store name"""
   name: String!
 }
@@ -19138,6 +20184,18 @@ input InfraStoreFilter {
 
   """Filter by the object’s `id` field."""
   id: UUIDFilter
+
+  """Filter by the object’s `infraCommitsByStoreId` relation."""
+  infraCommitsByStoreId: InfraStoreToManyInfraCommitFilter
+
+  """`infraCommitsByStoreId` exist."""
+  infraCommitsByStoreIdExist: Boolean
+
+  """Filter by the object’s `infraRefsByStoreId` relation."""
+  infraRefsByStoreId: InfraStoreToManyInfraRefFilter
+
+  """`infraRefsByStoreId` exist."""
+  infraRefsByStoreIdExist: Boolean
 
   """Filter by the object’s `name` field."""
   name: StringFilter
@@ -19202,6 +20260,34 @@ input InfraStorePatch {
 
   """Human-readable store name"""
   name: String
+}
+
+"""
+A filter to be used against many `InfraCommit` object types. All fields are combined with a logical ‘and.’
+"""
+input InfraStoreToManyInfraCommitFilter {
+  """Filters to entities where every related entity matches."""
+  every: InfraCommitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: InfraCommitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: InfraCommitFilter
+}
+
+"""
+A filter to be used against many `InfraRef` object types. All fields are combined with a logical ‘and.’
+"""
+input InfraStoreToManyInfraRefFilter {
+  """Filters to entities where every related entity matches."""
+  every: InfraRefFilter
+
+  """Filters to entities where no related entity matches."""
+  none: InfraRefFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: InfraRefFilter
 }
 
 """All input for the `initEmptyRepo` mutation."""
@@ -19949,6 +21035,23 @@ type MetaRefTable {
   name: String!
 }
 
+"""
+A companion link between two tables (history, translations, chunks, realtime subscribers)
+"""
+type MetaRelatedTable {
+  """
+  What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...)
+  """
+  kind: String!
+
+  """GraphQL type name of the linked table"""
+  name: String!
+  schemaName: String!
+
+  """PostgreSQL name of the linked table"""
+  tableName: String!
+}
+
 """Table relations"""
 type MetaRelations {
   belongsTo: [MetaBelongsToRelation!]!
@@ -20106,7 +21209,14 @@ type MetaStorageUpload {
 
 """Information about a database table"""
 type MetaTable {
+  """
+  Companion tables that belong to this one (empty for a companion or a table without companions)
+  """
+  companions: [MetaRelatedTable!]!
   constraints: MetaConstraints!
+
+  """The table this one is a companion of (null for a primary table)"""
+  derivedFrom: MetaRelatedTable
 
   """Description written for this table, or null"""
   description: String
@@ -20266,6 +21376,14 @@ type Mutation {
     input: CreateDatabaseFunctionGraphExecutionCancelRequestInput!
   ): CreateDatabaseFunctionGraphExecutionCancelRequestPayload
 
+  """Creates a single `DatabaseFunctionGraphExecutionNodeAnswer`."""
+  createDatabaseFunctionGraphExecutionNodeAnswer(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateDatabaseFunctionGraphExecutionNodeAnswerInput!
+  ): CreateDatabaseFunctionGraphExecutionNodeAnswerPayload
+
   """Creates a single `DatabaseFunctionGraphExecutionNodeState`."""
   createDatabaseFunctionGraphExecutionNodeState(
     """
@@ -20399,6 +21517,14 @@ type Mutation {
     """
     input: CreateFunctionGraphExecutionCancelRequestInput!
   ): CreateFunctionGraphExecutionCancelRequestPayload
+
+  """Creates a single `FunctionGraphExecutionNodeAnswer`."""
+  createFunctionGraphExecutionNodeAnswer(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateFunctionGraphExecutionNodeAnswerInput!
+  ): CreateFunctionGraphExecutionNodeAnswerPayload
 
   """Creates a single `FunctionGraphExecutionNodeState`."""
   createFunctionGraphExecutionNodeState(
@@ -21231,6 +22357,16 @@ type Mutation {
   ): DeleteDatabaseFunctionGraphExecutionCancelRequestPayload
 
   """
+  Deletes a single `DatabaseFunctionGraphExecutionNodeAnswer` using a unique key.
+  """
+  deleteDatabaseFunctionGraphExecutionNodeAnswer(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteDatabaseFunctionGraphExecutionNodeAnswerInput!
+  ): DeleteDatabaseFunctionGraphExecutionNodeAnswerPayload
+
+  """
   Deletes a single `DatabaseFunctionGraphExecutionNodeState` using a unique key.
   """
   deleteDatabaseFunctionGraphExecutionNodeState(
@@ -21371,6 +22507,16 @@ type Mutation {
     """
     input: DeleteFunctionGraphExecutionCancelRequestInput!
   ): DeleteFunctionGraphExecutionCancelRequestPayload
+
+  """
+  Deletes a single `FunctionGraphExecutionNodeAnswer` using a unique key.
+  """
+  deleteFunctionGraphExecutionNodeAnswer(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteFunctionGraphExecutionNodeAnswerInput!
+  ): DeleteFunctionGraphExecutionNodeAnswerPayload
 
   """Deletes a single `FunctionGraphExecutionNodeState` using a unique key."""
   deleteFunctionGraphExecutionNodeState(
@@ -22334,6 +23480,16 @@ type Mutation {
   ): UpdateDatabaseFunctionGraphExecutionCancelRequestPayload
 
   """
+  Updates a single `DatabaseFunctionGraphExecutionNodeAnswer` using a unique key and a patch.
+  """
+  updateDatabaseFunctionGraphExecutionNodeAnswer(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateDatabaseFunctionGraphExecutionNodeAnswerInput!
+  ): UpdateDatabaseFunctionGraphExecutionNodeAnswerPayload
+
+  """
   Updates a single `DatabaseFunctionGraphExecutionNodeState` using a unique key and a patch.
   """
   updateDatabaseFunctionGraphExecutionNodeState(
@@ -22482,6 +23638,16 @@ type Mutation {
     """
     input: UpdateFunctionGraphExecutionCancelRequestInput!
   ): UpdateFunctionGraphExecutionCancelRequestPayload
+
+  """
+  Updates a single `FunctionGraphExecutionNodeAnswer` using a unique key and a patch.
+  """
+  updateFunctionGraphExecutionNodeAnswer(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateFunctionGraphExecutionNodeAnswerInput!
+  ): UpdateFunctionGraphExecutionNodeAnswerPayload
 
   """
   Updates a single `FunctionGraphExecutionNodeState` using a unique key and a patch.
@@ -28674,6 +29840,11 @@ type PlatformInfraCommit {
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 
+  """
+  Reads a single `PlatformInfraStore` that is related to this `PlatformInfraCommit`.
+  """
+  store: PlatformInfraStore
+
   """Store this commit belongs to"""
   storeId: UUID!
 
@@ -28742,6 +29913,9 @@ input PlatformInfraCommitFilter {
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
+
+  """Filter by the object’s `store` relation."""
+  store: PlatformInfraStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -29115,6 +30289,11 @@ type PlatformInfraRef {
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 
+  """
+  Reads a single `PlatformInfraStore` that is related to this `PlatformInfraRef`.
+  """
+  store: PlatformInfraStore
+
   """Store this ref belongs to"""
   storeId: UUID!
 }
@@ -29171,6 +30350,9 @@ input PlatformInfraRefFilter {
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
+
+  """Filter by the object’s `store` relation."""
+  store: PlatformInfraStoreFilter
 
   """Filter by the object’s `storeId` field."""
   storeId: UUIDFilter
@@ -29348,6 +30530,64 @@ type PlatformInfraStore {
   """Human-readable store name"""
   name: String!
 
+  """Reads and enables pagination through a set of `PlatformInfraCommit`."""
+  platformInfraCommitsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformInfraCommit`."""
+    orderBy: [PlatformInfraCommitOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformInfraCommitFilter
+  ): PlatformInfraCommitConnection!
+
+  """Reads and enables pagination through a set of `PlatformInfraRef`."""
+  platformInfraRefsByStoreId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformInfraRef`."""
+    orderBy: [PlatformInfraRefOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformInfraRefFilter
+  ): PlatformInfraRefConnection!
+
   """Opaque store partition key for the global tier"""
   scopeId: UUID!
 }
@@ -29404,6 +30644,18 @@ input PlatformInfraStoreFilter {
 
   """Checks for any expressions in this list."""
   or: [PlatformInfraStoreFilter!]
+
+  """Filter by the object’s `platformInfraCommitsByStoreId` relation."""
+  platformInfraCommitsByStoreId: PlatformInfraStoreToManyPlatformInfraCommitFilter
+
+  """`platformInfraCommitsByStoreId` exist."""
+  platformInfraCommitsByStoreIdExist: Boolean
+
+  """Filter by the object’s `platformInfraRefsByStoreId` relation."""
+  platformInfraRefsByStoreId: PlatformInfraStoreToManyPlatformInfraRefFilter
+
+  """`platformInfraRefsByStoreId` exist."""
+  platformInfraRefsByStoreIdExist: Boolean
 
   """Filter by the object’s `scopeId` field."""
   scopeId: UUIDFilter
@@ -29462,6 +30714,34 @@ input PlatformInfraStorePatch {
 
   """Opaque store partition key for the global tier"""
   scopeId: UUID
+}
+
+"""
+A filter to be used against many `PlatformInfraCommit` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformInfraStoreToManyPlatformInfraCommitFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformInfraCommitFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformInfraCommitFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformInfraCommitFilter
+}
+
+"""
+A filter to be used against many `PlatformInfraRef` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformInfraStoreToManyPlatformInfraRefFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformInfraRefFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformInfraRefFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformInfraRefFilter
 }
 
 """
@@ -41739,6 +43019,39 @@ type Query {
   ): DatabaseFunctionGraphExecutionCancelRequestConnection
 
   """
+  Reads and enables pagination through a set of `DatabaseFunctionGraphExecutionNodeAnswer`.
+  """
+  databaseFunctionGraphExecutionNodeAnswers(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """
+    The method to use when ordering `DatabaseFunctionGraphExecutionNodeAnswer`.
+    """
+    orderBy: [DatabaseFunctionGraphExecutionNodeAnswerOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: DatabaseFunctionGraphExecutionNodeAnswerFilter
+  ): DatabaseFunctionGraphExecutionNodeAnswerConnection
+
+  """
   Reads and enables pagination through a set of `DatabaseFunctionGraphExecutionNodeState`.
   """
   databaseFunctionGraphExecutionNodeStates(
@@ -42267,6 +43580,37 @@ type Query {
     """
     where: FunctionGraphExecutionCancelRequestFilter
   ): FunctionGraphExecutionCancelRequestConnection
+
+  """
+  Reads and enables pagination through a set of `FunctionGraphExecutionNodeAnswer`.
+  """
+  functionGraphExecutionNodeAnswers(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FunctionGraphExecutionNodeAnswer`."""
+    orderBy: [FunctionGraphExecutionNodeAnswerOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FunctionGraphExecutionNodeAnswerFilter
+  ): FunctionGraphExecutionNodeAnswerConnection
 
   """
   Reads and enables pagination through a set of `FunctionGraphExecutionNodeState`.
@@ -51440,6 +52784,7 @@ input StartExecutionInput {
   payload verbatim. May be used to track mutations by the client.
   """
   clientMutationId: String
+  enclosingScope: JSON
   graphId: UUID
   inputPayload: JSON
   maxPendingJobs: Int
@@ -51448,7 +52793,9 @@ input StartExecutionInput {
   outputNode: String
   outputPort: String
   parentExecutionId: UUID
+  parentItemIndex: Int
   parentNodeName: String
+  propPayload: JSON
   timeoutInterval: IntervalInput
 }
 
@@ -52116,6 +53463,56 @@ input UpdateDatabaseFunctionGraphExecutionInput {
 
   """Execution start timestamp"""
   startedAt: Datetime!
+}
+
+"""
+All input for the `updateDatabaseFunctionGraphExecutionNodeAnswer` mutation.
+"""
+input UpdateDatabaseFunctionGraphExecutionNodeAnswerInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  An object where the defined keys will be set on the `DatabaseFunctionGraphExecutionNodeAnswer` being updated.
+  """
+  databaseFunctionGraphExecutionNodeAnswerPatch: DatabaseFunctionGraphExecutionNodeAnswerPatch!
+
+  """Unique answer identifier"""
+  id: UUID!
+}
+
+"""
+The output of our update `DatabaseFunctionGraphExecutionNodeAnswer` mutation.
+"""
+type UpdateDatabaseFunctionGraphExecutionNodeAnswerPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  The `DatabaseFunctionGraphExecutionNodeAnswer` that was updated by this mutation.
+  """
+  databaseFunctionGraphExecutionNodeAnswer: DatabaseFunctionGraphExecutionNodeAnswer
+
+  """
+  An edge for our `DatabaseFunctionGraphExecutionNodeAnswer`. May be used by Relay 1.
+  """
+  databaseFunctionGraphExecutionNodeAnswerEdge(
+    """
+    The method to use when ordering `DatabaseFunctionGraphExecutionNodeAnswer`.
+    """
+    orderBy: [DatabaseFunctionGraphExecutionNodeAnswerOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): DatabaseFunctionGraphExecutionNodeAnswerEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """
@@ -52847,6 +54244,50 @@ input UpdateFunctionGraphExecutionInput {
 
   """Execution start timestamp"""
   startedAt: Datetime!
+}
+
+"""All input for the `updateFunctionGraphExecutionNodeAnswer` mutation."""
+input UpdateFunctionGraphExecutionNodeAnswerInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  An object where the defined keys will be set on the `FunctionGraphExecutionNodeAnswer` being updated.
+  """
+  functionGraphExecutionNodeAnswerPatch: FunctionGraphExecutionNodeAnswerPatch!
+
+  """Unique answer identifier"""
+  id: UUID!
+}
+
+"""The output of our update `FunctionGraphExecutionNodeAnswer` mutation."""
+type UpdateFunctionGraphExecutionNodeAnswerPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  The `FunctionGraphExecutionNodeAnswer` that was updated by this mutation.
+  """
+  functionGraphExecutionNodeAnswer: FunctionGraphExecutionNodeAnswer
+
+  """
+  An edge for our `FunctionGraphExecutionNodeAnswer`. May be used by Relay 1.
+  """
+  functionGraphExecutionNodeAnswerEdge(
+    """The method to use when ordering `FunctionGraphExecutionNodeAnswer`."""
+    orderBy: [FunctionGraphExecutionNodeAnswerOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): FunctionGraphExecutionNodeAnswerEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """All input for the `updateFunctionGraphExecutionNodeState` mutation."""
@@ -56279,6 +57720,7 @@ input ValidateFunctionGraphInput {
   """
   clientMutationId: String
   graphId: UUID
+  subnet: Boolean
 }
 
 """The output of our `validateFunctionGraph` mutation."""

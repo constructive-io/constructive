@@ -5,6 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
+import { ensureOk } from '../utils';
 import type { RequireStepUpVariables } from '../../orm/query';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -26,7 +27,8 @@ export default async (
     const client = getClient();
     const result = await client.query
       .requireStepUp(answers as unknown as RequireStepUpVariables)
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: requireStepUp');

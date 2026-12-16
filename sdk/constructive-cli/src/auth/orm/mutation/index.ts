@@ -21,6 +21,7 @@ import type {
   CreatePrincipalFromPresetInput,
   DeleteOrgPrincipalInput,
   DeletePrincipalInput,
+  DeleteUnverifiedEmailInput,
   DisableEmailMfaInput,
   DisableSmsMfaInput,
   DisableTotpInput,
@@ -67,6 +68,7 @@ import type {
   VerifyPasswordInput,
   VerifyPhoneInput,
   VerifyStepUpCodeInput,
+  VerifyStepUpProofInput,
   VerifyTotpInput,
   ApproveDevicePayload,
   CancelSignUpHandoffPayload,
@@ -82,6 +84,7 @@ import type {
   CreatePrincipalFromPresetPayload,
   DeleteOrgPrincipalPayload,
   DeletePrincipalPayload,
+  DeleteUnverifiedEmailPayload,
   DisableEmailMfaPayload,
   DisableSmsMfaPayload,
   DisableTotpPayload,
@@ -128,6 +131,7 @@ import type {
   VerifyPasswordPayload,
   VerifyPhonePayload,
   VerifyStepUpCodePayload,
+  VerifyStepUpProofPayload,
   VerifyTotpPayload,
   ApproveDevicePayloadSelect,
   CancelSignUpHandoffPayloadSelect,
@@ -143,6 +147,7 @@ import type {
   CreatePrincipalFromPresetPayloadSelect,
   DeleteOrgPrincipalPayloadSelect,
   DeletePrincipalPayloadSelect,
+  DeleteUnverifiedEmailPayloadSelect,
   DisableEmailMfaPayloadSelect,
   DisableSmsMfaPayloadSelect,
   DisableTotpPayloadSelect,
@@ -189,6 +194,7 @@ import type {
   VerifyPasswordPayloadSelect,
   VerifyPhonePayloadSelect,
   VerifyStepUpCodePayloadSelect,
+  VerifyStepUpProofPayloadSelect,
   VerifyTotpPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
@@ -237,6 +243,9 @@ export interface DeleteOrgPrincipalVariables {
 }
 export interface DeletePrincipalVariables {
   input: DeletePrincipalInput;
+}
+export interface DeleteUnverifiedEmailVariables {
+  input: DeleteUnverifiedEmailInput;
 }
 export interface DisableEmailMfaVariables {
   input: DisableEmailMfaInput;
@@ -384,6 +393,13 @@ export interface VerifyPhoneVariables {
 }
 export interface VerifyStepUpCodeVariables {
   input: VerifyStepUpCodeInput;
+}
+/**
+ * Variables for verifyStepUpProof
+ * Verify a step-up proof and stamp it on the signed-in caller's session.
+ */
+export interface VerifyStepUpProofVariables {
+  input: VerifyStepUpProofInput;
 }
 export interface VerifyTotpVariables {
   input: VerifyTotpInput;
@@ -794,6 +810,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'DeletePrincipalPayload'
+        ),
+      }),
+    deleteUnverifiedEmail: <S extends DeleteUnverifiedEmailPayloadSelect>(
+      args: DeleteUnverifiedEmailVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, DeleteUnverifiedEmailPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        deleteUnverifiedEmail: InferSelectResult<DeleteUnverifiedEmailPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'DeleteUnverifiedEmail',
+        fieldName: 'deleteUnverifiedEmail',
+        ...buildCustomDocument(
+          'mutation',
+          'DeleteUnverifiedEmail',
+          'deleteUnverifiedEmail',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'DeleteUnverifiedEmailInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'DeleteUnverifiedEmailPayload'
         ),
       }),
     disableEmailMfa: <S extends DisableEmailMfaPayloadSelect>(
@@ -2128,6 +2173,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'VerifyStepUpCodePayload'
+        ),
+      }),
+    verifyStepUpProof: <S extends VerifyStepUpProofPayloadSelect>(
+      args: VerifyStepUpProofVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, VerifyStepUpProofPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        verifyStepUpProof: InferSelectResult<VerifyStepUpProofPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'VerifyStepUpProof',
+        fieldName: 'verifyStepUpProof',
+        ...buildCustomDocument(
+          'mutation',
+          'VerifyStepUpProof',
+          'verifyStepUpProof',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'VerifyStepUpProofInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'VerifyStepUpProofPayload'
         ),
       }),
     verifyTotp: <S extends VerifyTotpPayloadSelect>(

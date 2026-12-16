@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateStorageModuleInput,
@@ -25,7 +31,7 @@ const fieldSchema: FieldSchema = {
   confirmUploadDelay: 'string',
   databaseId: 'uuid',
   defaultCapabilities: 'string',
-  defaultMaxFileSize: 'int',
+  defaultMaxFileSize: 'bigint',
   downloadUrlExpirySeconds: 'int',
   endpoint: 'string',
   entityField: 'string',
@@ -41,7 +47,7 @@ const fieldSchema: FieldSchema = {
   id: 'uuid',
   key: 'string',
   maxBulkFiles: 'int',
-  maxBulkTotalSize: 'int',
+  maxBulkTotalSize: 'bigint',
   maxFilenameLength: 'int',
   pathSharesTableId: 'uuid',
   policies: 'json',
@@ -159,7 +165,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.storageModule.findMany(findManyArgs).execute();
+    const result = await client.storageModule.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -221,7 +227,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.storageModule.findFirst(findFirstArgs).execute();
+    const result = await client.storageModule.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -290,7 +296,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           uploadUrlExpirySeconds: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -685,7 +692,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           uploadUrlExpirySeconds: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -1086,7 +1094,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           uploadUrlExpirySeconds: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -1117,7 +1126,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

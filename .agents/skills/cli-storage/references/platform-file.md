@@ -12,7 +12,7 @@ csdk platform-file list --where.<field>.<op> <value> --orderBy <values>
 csdk platform-file list --limit 10 --after <cursor>
 csdk platform-file find-first --where.<field>.<op> <value>
 csdk platform-file get --id <UUID>
-csdk platform-file update --id <UUID> [--actorId <UUID>] [--bucketId <UUID>] [--contentHash <String>] [--description <String>] [--expiryEnqueuedAt <Datetime>] [--filename <String>] [--isPublic <Boolean>] [--key <String>] [--mimeType <String>] [--promotedAt <Datetime>] [--rejectionReason <String>] [--size <BigInt>] [--status <FileStatus>] [--tags <String>] [--upload <Upload>]
+csdk platform-file update --id <UUID> [--actorId <UUID>] [--bucketId <UUID>] [--contentHash <String>] [--description <String>] [--expiryEnqueuedAt <Datetime>] [--filename <String>] [--isPublic <Boolean>] [--key <String>] [--logicalKey <String>] [--mimeType <String>] [--previousVersionId <UUID>] [--promotedAt <Datetime>] [--rejectionReason <String>] [--size <BigInt>] [--status <FileStatus>] [--tags <String>] [--upload <Upload>]
 csdk platform-file delete --id <UUID>
 ```
 

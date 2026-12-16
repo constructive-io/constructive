@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-protocol@0.4.3...@constructive-db/machine-protocol@0.5.0) (2026-12-16)
+
+### Features
+
+- **machine-protocol:** add /v2/ agent-agnostic reverse-tunnel wire protocol ([#2168](https://github.com/constructive-io/constructive/issues/2168)) ([c2b6ec7](https://github.com/constructive-io/constructive/commit/c2b6ec735842209d67877058c0e43a9ad2a3aa09)), closes [#2171](https://github.com/constructive-io/constructive/issues/2171)
+
 ## [0.4.3](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-protocol@0.4.2...@constructive-db/machine-protocol@0.4.3) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-db/machine-protocol

@@ -178,6 +178,7 @@
       "createOrgPrincipal",
       "createPrincipalFromPreset",
       "deleteOrgPrincipal",
+      "deleteUnverifiedEmail",
       "disableSmsMfa",
       "disconnectAccount",
       "enableSmsMfa",

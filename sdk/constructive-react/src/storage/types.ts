@@ -41,7 +41,9 @@ export interface File {
   id: string | null;
   isPublic: boolean | null;
   key: string | null;
+  logicalKey: string | null;
   mimeType: string | null;
+  previousVersionId: string | null;
   promotedAt: string | null;
   rejectionReason: string | null;
   size: string | null;
@@ -85,7 +87,9 @@ export interface PlatformFile {
   id: string | null;
   isPublic: boolean | null;
   key: string | null;
+  logicalKey: string | null;
   mimeType: string | null;
+  previousVersionId: string | null;
   promotedAt: string | null;
   rejectionReason: string | null;
   size: string | null;

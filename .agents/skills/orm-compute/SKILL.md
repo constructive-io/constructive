@@ -1,13 +1,13 @@
 ---
 name: orm-compute
-description: ORM client for the compute API — provides typed CRUD operations for 123 tables and 65 custom operations
+description: ORM client for the compute API — provides typed CRUD operations for 125 tables and 65 custom operations
 ---
 
 # orm-compute
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the compute API — provides typed CRUD operations for 123 tables and 65 custom operations
+ORM client for the compute API — provides typed CRUD operations for 125 tables and 65 custom operations
 
 ## Usage
 
@@ -15,7 +15,7 @@ ORM client for the compute API — provides typed CRUD operations for 123 tables
 // Import the ORM client
 import { db } from './orm';
 
-// Available models: build, buildStep, contentPreset, databaseFunctionGraph, databaseFunctionGraphExecutionCancelRequest, databaseFunctionGraphExecution, databaseFunctionGraphExecutionNodeState, databaseFunctionGraphExecutionOutput, ...
+// Available models: build, buildStep, contentPreset, databaseFunctionGraph, databaseFunctionGraphExecutionCancelRequest, databaseFunctionGraphExecution, databaseFunctionGraphExecutionNodeAnswer, databaseFunctionGraphExecutionNodeState, ...
 db.<model>.findMany({ select: { id: true } }).execute()
 db.<model>.findOne({ id: '<UUID>', select: { id: true } }).execute()
 db.<model>.create({ data: { ... }, select: { id: true } }).execute()
@@ -43,6 +43,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [database-function-graph](references/database-function-graph.md)
 - [database-function-graph-execution-cancel-request](references/database-function-graph-execution-cancel-request.md)
 - [database-function-graph-execution](references/database-function-graph-execution.md)
+- [database-function-graph-execution-node-answer](references/database-function-graph-execution-node-answer.md)
 - [database-function-graph-execution-node-state](references/database-function-graph-execution-node-state.md)
 - [database-function-graph-execution-output](references/database-function-graph-execution-output.md)
 - [database-graph-commit](references/database-graph-commit.md)
@@ -61,6 +62,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [function-graph](references/function-graph.md)
 - [function-graph-execution-cancel-request](references/function-graph-execution-cancel-request.md)
 - [function-graph-execution](references/function-graph-execution.md)
+- [function-graph-execution-node-answer](references/function-graph-execution-node-answer.md)
 - [function-graph-execution-node-state](references/function-graph-execution-node-state.md)
 - [function-graph-execution-output](references/function-graph-execution-output.md)
 - [function-graph-object](references/function-graph-object.md)

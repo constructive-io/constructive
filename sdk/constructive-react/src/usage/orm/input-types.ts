@@ -1606,22 +1606,22 @@ export interface AppLimitCapRelations {}
 export interface AppLimitCapsDefaultRelations {}
 export interface AppLimitRelations {}
 export interface AppLimitCreditCodeRelations {
-  appLimitCreditCodeItemsByCreditCodeId?: ConnectionResult<AppLimitCreditCodeItem>;
-  appLimitCreditRedemptionsByCreditCodeId?: ConnectionResult<AppLimitCreditRedemption>;
+  appLimitCreditCodeItemsByCreditCodeId?: ConnectionResult<AppLimitCreditCodeItemWithRelations>;
+  appLimitCreditRedemptionsByCreditCodeId?: ConnectionResult<AppLimitCreditRedemptionWithRelations>;
 }
 export interface AppLimitCreditCodeItemRelations {
-  creditCode?: AppLimitCreditCode | null;
-  defaultLimit?: AppLimitDefault | null;
+  creditCode?: AppLimitCreditCodeWithRelations | null;
+  defaultLimit?: AppLimitDefaultWithRelations | null;
 }
 export interface AppLimitCreditRelations {
-  defaultLimit?: AppLimitDefault | null;
+  defaultLimit?: AppLimitDefaultWithRelations | null;
 }
 export interface AppLimitCreditRedemptionRelations {
-  creditCode?: AppLimitCreditCode | null;
+  creditCode?: AppLimitCreditCodeWithRelations | null;
 }
 export interface AppLimitDefaultRelations {
-  appLimitCreditCodeItemsByDefaultLimitId?: ConnectionResult<AppLimitCreditCodeItem>;
-  appLimitCreditsByDefaultLimitId?: ConnectionResult<AppLimitCredit>;
+  appLimitCreditCodeItemsByDefaultLimitId?: ConnectionResult<AppLimitCreditCodeItemWithRelations>;
+  appLimitCreditsByDefaultLimitId?: ConnectionResult<AppLimitCreditWithRelations>;
 }
 export interface AppLimitEventRelations {}
 export interface AppLimitWarningRelations {}
@@ -1644,18 +1644,18 @@ export interface BillingUsageSummaryRelations {}
 export interface ComputeUsageLogRelations {}
 export interface ComputeUsageSummaryRelations {}
 export interface CreditPackRelations {
-  meter?: Meter | null;
+  meter?: MeterWithRelations | null;
 }
 export interface InferencePriceRelations {}
 export interface InferenceUsageLogRelations {}
 export interface InferenceUsageSummaryRelations {}
 export interface LedgerRelations {}
 export interface MeterRelations {
-  creditPacks?: ConnectionResult<CreditPack>;
-  meterCredits?: ConnectionResult<MeterCredit>;
+  creditPacks?: ConnectionResult<CreditPackWithRelations>;
+  meterCredits?: ConnectionResult<MeterCreditWithRelations>;
 }
 export interface MeterCreditRelations {
-  meter?: Meter | null;
+  meter?: MeterWithRelations | null;
 }
 export interface MeterDefaultRelations {}
 export interface MeterSourceRelations {}
@@ -1664,34 +1664,34 @@ export interface OrgLimitCapRelations {}
 export interface OrgLimitCapsDefaultRelations {}
 export interface OrgLimitRelations {}
 export interface OrgLimitCreditRelations {
-  defaultLimit?: OrgLimitDefault | null;
+  defaultLimit?: OrgLimitDefaultWithRelations | null;
 }
 export interface OrgLimitDefaultRelations {
-  orgLimitCreditsByDefaultLimitId?: ConnectionResult<OrgLimitCredit>;
+  orgLimitCreditsByDefaultLimitId?: ConnectionResult<OrgLimitCreditWithRelations>;
 }
 export interface OrgLimitEventRelations {}
 export interface OrgLimitWarningRelations {}
 export interface PlanCapRelations {
-  plan?: Plan | null;
+  plan?: PlanWithRelations | null;
 }
 export interface PlanRelations {
-  planCaps?: ConnectionResult<PlanCap>;
-  planLimits?: ConnectionResult<PlanLimit>;
-  planMeterLimits?: ConnectionResult<PlanMeterLimit>;
-  planPricings?: ConnectionResult<PlanPricing>;
-  planSubscriptions?: ConnectionResult<PlanSubscription>;
+  planCaps?: ConnectionResult<PlanCapWithRelations>;
+  planLimits?: ConnectionResult<PlanLimitWithRelations>;
+  planMeterLimits?: ConnectionResult<PlanMeterLimitWithRelations>;
+  planPricings?: ConnectionResult<PlanPricingWithRelations>;
+  planSubscriptions?: ConnectionResult<PlanSubscriptionWithRelations>;
 }
 export interface PlanLimitRelations {
-  plan?: Plan | null;
+  plan?: PlanWithRelations | null;
 }
 export interface PlanMeterLimitRelations {
-  plan?: Plan | null;
+  plan?: PlanWithRelations | null;
 }
 export interface PlanPricingRelations {
-  plan?: Plan | null;
+  plan?: PlanWithRelations | null;
 }
 export interface PlanSubscriptionRelations {
-  plan?: Plan | null;
+  plan?: PlanWithRelations | null;
 }
 export interface PlatformComputeUsageLogRelations {}
 export interface PlatformComputeUsageSummaryRelations {}

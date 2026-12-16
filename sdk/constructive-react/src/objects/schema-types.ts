@@ -120,6 +120,8 @@ export interface CommitFilter {
   or?: CommitFilter[];
   /** Filter by the object’s `parentIds` field. */
   parentIds?: UUIDListFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: StoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -312,6 +314,8 @@ export interface RefFilter {
   not?: RefFilter;
   /** Checks for any expressions in this list. */
   or?: RefFilter[];
+  /** Filter by the object’s `store` relation. */
+  store?: StoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
@@ -371,6 +375,10 @@ export interface SetManyAndCommitInput {
 export interface StoreFilter {
   /** Checks for all expressions in this list. */
   and?: StoreFilter[];
+  /** Filter by the object’s `commits` relation. */
+  commits?: StoreToManyCommitFilter;
+  /** `commits` exist. */
+  commitsExist?: boolean;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `databaseId` field. */
@@ -385,6 +393,10 @@ export interface StoreFilter {
   not?: StoreFilter;
   /** Checks for any expressions in this list. */
   or?: StoreFilter[];
+  /** Filter by the object’s `refs` relation. */
+  refs?: StoreToManyRefFilter;
+  /** `refs` exist. */
+  refsExist?: boolean;
 }
 /** An input for mutations affecting `Store` */
 export interface StoreInput {
@@ -411,6 +423,24 @@ export interface StorePatch {
   id?: string;
   /** Human-readable store name */
   name?: string;
+}
+/** A filter to be used against many `Commit` object types. All fields are combined with a logical ‘and.’ */
+export interface StoreToManyCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: CommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: CommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: CommitFilter;
+}
+/** A filter to be used against many `Ref` object types. All fields are combined with a logical ‘and.’ */
+export interface StoreToManyRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: RefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: RefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: RefFilter;
 }
 export interface UpdateCommitInput {
   clientMutationId?: string;
@@ -593,7 +623,11 @@ export interface UpdateStorePayload {
 }
 /** Information about a database table */
 export interface MetaTable {
+  /** Companion tables that belong to this one (empty for a companion or a table without companions) */
+  companions: MetaRelatedTable[];
   constraints: MetaConstraints;
+  /** The table this one is a companion of (null for a primary table) */
+  derivedFrom?: MetaRelatedTable | null;
   /** Description written for this table, or null */
   description?: string | null;
   fields: MetaField[];
@@ -664,6 +698,16 @@ export interface StoreEdge {
   cursor?: string | null;
   /** The `Store` at the end of the edge. */
   node?: Store | null;
+}
+/** A companion link between two tables (history, translations, chunks, realtime subscribers) */
+export interface MetaRelatedTable {
+  /** What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  schemaName: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
 }
 /** Table constraints */
 export interface MetaConstraints {

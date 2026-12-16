@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { SeedAppLimitCapsDefaultsVariables } from '../../orm/mutation';
 import type { SeedAppLimitCapsDefaultsPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.defaults': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .seedAppLimitCapsDefaults(
-        parsedAnswers as unknown as SeedAppLimitCapsDefaultsVariables,
+        coercedAnswers as unknown as SeedAppLimitCapsDefaultsVariables,
         {
           select: selectFields,
         } as unknown as {
           select: SeedAppLimitCapsDefaultsPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: seedAppLimitCapsDefaults');

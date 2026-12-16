@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { RequestDatabaseVariables } from '../../orm/mutation';
 import type { RequestDatabasePayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,22 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.modules': 'json',
+      'input.options': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .requestDatabase(
-        parsedAnswers as unknown as RequestDatabaseVariables,
+        coercedAnswers as unknown as RequestDatabaseVariables,
         {
           select: selectFields,
         } as unknown as {
           select: RequestDatabasePayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: requestDatabase');
