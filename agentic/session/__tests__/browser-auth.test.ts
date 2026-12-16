@@ -1,3 +1,4 @@
+import { withRequestSignal } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
@@ -10,7 +11,7 @@ import { loadSession, openStore } from '../src/account-store';
 import { loadAppSession } from '../src/app-session';
 import { SignInError, signInFailure } from '../src/auth-error';
 import { BackendConfig, backendFromEndpoints, Endpoint, hostedPagesOrigin } from '../src/backend-store';
-import { appBrowserSignIn, browserSignIn, createPkcePair, providerStartUrl } from '../src/browser-auth';
+import { appBrowserSignIn, browserLaunchSpec, browserSignIn, createPkcePair, providerStartUrl } from '../src/browser-auth';
 import { OperationStoppedError } from '../src/operation';
 
 type Reply = { data?: unknown; errors?: unknown[] };
@@ -372,6 +373,50 @@ describe('browser-auth', () => {
         'signOut'
       ]);
       expect(tenant.calls.map((c) => c.op)).toEqual(['exchangeNativeHandoff', 'refreshAccessToken']);
+    } finally {
+      await tenant.stop();
+    }
+  });
+
+  it('builds a safe Windows browser launch spec that does not split query ampersands via cmd.exe', () => {
+    const url = 'https://app.example.com/auth/start?provider=google&native_redirect_uri=http%3A%2F%2F127.0.0.1%3A9999%2Fauth%2Fcallback&code_challenge=abc';
+    const win = browserLaunchSpec(url, 'win32', { PATH: 'C:\\Windows' });
+    expect(win.bin).toBe('powershell.exe');
+    expect(win.args).toContain('Start-Process -FilePath $env:CONSTRUCTIVE_AUTH_URL');
+    expect(win.env?.CONSTRUCTIVE_AUTH_URL).toBe(url);
+    expect(browserLaunchSpec(url, 'darwin')).toEqual({ bin: 'open', args: [url] });
+    expect(browserLaunchSpec(url, 'linux')).toEqual({ bin: 'xdg-open', args: [url] });
+  });
+
+  it('ends the temporary platform session via afterStop even when the caller signal aborts during appBrowserSignIn', async () => {
+    const tenant = new FakeBrowserAuth();
+    await tenant.start();
+    const controller = new AbortController();
+    const dbId = 'd0000000-0000-4000-8000-000000000098';
+    try {
+      fake.replies.mintTenantOwnerHandoff = () => {
+        controller.abort();
+        return { errors: [{ message: 'aborted during tenant handoff' }] };
+      };
+      await expect(
+        withRequestSignal(controller.signal, () =>
+          appBrowserSignIn({
+            store,
+            context: 'sso.test',
+            backend: fake.backend(),
+            database: { id: dbId, name: 'myapp' },
+            siteOrigin: 'https://app.example.com',
+            tenantAuthEndpoint: tenant.endpoint as Endpoint,
+            signal: controller.signal,
+            openBrowser: async (startUrl) => {
+              const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+              await getUrl(`${redirectUri}?code=handoff-code-2`);
+              return true;
+            }
+          })
+        )
+      ).rejects.toThrow();
+      expect(fake.calls.map((c) => c.op)).toContain('signOut');
     } finally {
       await tenant.stop();
     }

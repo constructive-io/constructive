@@ -676,10 +676,11 @@ export type StoredCredentialUse = { sendsStoredCredential?: false };
  * --as got no new token for the one it refused, so no one is asked to approve a change that cannot run. No credential,
  * or no answer, lets the change go on: its own requests then say what is wrong.
  */
-export async function refuseRejectedCredential(ctx: CommandContext): Promise<void> {
+export async function refuseRejectedCredential(ctx: CommandContext): Promise<Session> {
   const { session, check } = await checkedCredential(ctx, await openSession(ctx));
   if (check?.kind === 'rejected') throw rejectedError(session, check);
   if (session.state.kind === 'agent-unusable') throw agentUnusableError(session, session.state);
+  return session;
 }
 
 /** What follows a change refused under --as once a new token was minted, in place of advice to renew the key. */

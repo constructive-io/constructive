@@ -268,7 +268,7 @@ describe('headless fast-app CLI commands', () => {
       const deployRes = await run(['app', 'deploy', '--skip-build', '--dry-run']);
       expect(deployRes.code).toBe(1);
       expect(deployRes.json.error.code).toBe('unsupported');
-      expect(deployRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite', '--with-site']);
+      expect(deployRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite-site', '--with-site']);
 
       const spec = JSON.stringify({
         version: 1,
@@ -281,7 +281,7 @@ describe('headless fast-app CLI commands', () => {
       const applyRes = await run(['app', 'apply', '--spec', spec, '--skip-init', '--dry-run']);
       expect(applyRes.code).toBe(1);
       expect(applyRes.json.error.code).toBe('unsupported');
-      expect(applyRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite', '--with-site']);
+      expect(applyRes.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'nosite-site', '--with-site']);
     } finally {
       await fake.close();
     }
@@ -395,5 +395,72 @@ describe('headless fast-app CLI commands', () => {
     const missing = await run(['context', 'use', 'nonexistent']);
     expect(missing.code).toBe(1);
     expect(missing.json.error.code).toBe('not-found');
+  });
+
+  it('fails closed on site-hosting preflight GraphQL errors instead of returning a deploy/apply plan', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) {
+        return { errors: [{ message: 'modules plane unavailable' }] };
+      }
+      return { data: {} };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000012';
+    bindDatabase(dbId, 'brokenmod');
+    saveAppOwnerSession(fake.store, dbId, 'brokenmod', '2099-01-01T00:00:00Z');
+    try {
+      const deployRes = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(deployRes.code).toBe(1);
+      expect(deployRes.json.error.code).toBe('backend-error');
+      expect(deployRes.json.error.message).toContain('modules plane unavailable');
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('guards login --browser before backend target lookup, maps invalid ports to exit 2, redacts override userinfo, warns on env set override, and preserves local app verify', async () => {
+    const freshBrowser = await run(['login', '--browser']);
+    expect(freshBrowser.code).toBe(4);
+    expect(freshBrowser.json.error.code).toBe('person-required');
+    expect(freshBrowser.json.error.userActionRequired).toBe(true);
+
+    const badPort = await run(['env', 'set', 'example.test:99999']);
+    expect(badPort.code).toBe(2);
+    expect(badPort.json.error.code).toBe('invalid-input');
+
+    const userinfoEnv = await run(['env'], {
+      CONSTRUCTIVE_API_ENDPOINT: 'https://user:supersecret@api.override.test/graphql'
+    });
+    expect(userinfoEnv.code).toBe(2);
+    expect(userinfoEnv.json.error.code).toBe('invalid-input');
+    expect(userinfoEnv.out).not.toContain('supersecret');
+
+    const envSetUnderOverride = await run(['env', 'set', 'second.example.test'], {
+      CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql'
+    });
+    expect(envSetUnderOverride.code).toBe(0);
+    expect(envSetUnderOverride.json.meta.warnings?.[0]).toContain('CONSTRUCTIVE_API_ENDPOINT');
+
+    // When CONSTRUCTIVE_API_ENDPOINT matches a signed-in stored backend, env reports signedIn: true.
+    const store = openStore(stash);
+    const matchingBackend = backendFromEndpoints({ api: 'https://api.match.test/graphql' });
+    selectBackend(store, addBackend(store, matchingBackend, 'match.test').name);
+    storeSignedIn(store, 'match.test');
+    const matchedEnv = await run(['env'], {
+      CONSTRUCTIVE_API_ENDPOINT: 'https://api.match.test/graphql'
+    });
+    expect(matchedEnv.code).toBe(0);
+    expect(matchedEnv.json.data.active).toMatchObject({
+      source: 'environment',
+      apiEndpoint: 'https://api.match.test/graphql',
+      signedIn: true
+    });
+
+    // Local app verify must succeed even when --context names a nonexistent context.
+    fs.mkdirSync(path.join(project, 'packages', 'app'), { recursive: true });
+    fs.writeFileSync(path.join(project, 'packages', 'app', 'package.json'), '{"name":"app"}\n');
+    const localVerify = await run(['app', 'verify', '--skip-typecheck', '--skip-routes', '--skip-cdp', '--context', 'nonexistent']);
+    expect(localVerify.code).toBe(0);
+    expect(localVerify.json.ok).toBe(true);
   });
 });

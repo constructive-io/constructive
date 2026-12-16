@@ -9,7 +9,7 @@ import { appAuthEndpoint, type AppSession, saveAppSession } from './app-session'
 import { endSignIn, type PasswordSignIn, type SignInResult, signInWithOperation } from './auth';
 import { SignInError, signInFailure, trackedFetch } from './auth-error';
 import { type BackendConfig, backendConflict, contextNameFor, type Endpoint, hostedPagesOrigin } from './backend-store';
-import { OperationStoppedError } from './operation';
+import { afterStop, OperationStoppedError } from './operation';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const LOOPBACK_PATH = '/auth/callback';
@@ -188,17 +188,40 @@ async function primaryEmailOf(authEndpoint: Endpoint, bearer: string): Promise<s
   }
 }
 
-/** Opens a URL in the user's default system browser without blocking the CLI process. */
-export async function openSystemBrowser(url: string): Promise<boolean> {
-  const command =
-    process.platform === 'darwin'
-      ? { bin: 'open', args: [url] }
-      : process.platform === 'win32'
-        ? { bin: 'cmd', args: ['/c', 'start', '', url] }
-        : { bin: 'xdg-open', args: [url] };
+export interface BrowserLaunchSpec {
+  bin: string;
+  args: string[];
+  env?: NodeJS.ProcessEnv;
+}
+
+/**
+ * Builds the platform-native command to open `url` in the system browser without letting a shell split query
+ * parameters like `&native_redirect_uri=...&code_challenge=...` (Windows `cmd /c start` splits unescaped `&`).
+ */
+export function browserLaunchSpec(
+  url: string,
+  platform: NodeJS.Platform = process.platform,
+  baseEnv: NodeJS.ProcessEnv = process.env
+): BrowserLaunchSpec {
+  if (platform === 'darwin') return { bin: 'open', args: [url] };
+  if (platform === 'win32') {
+    return {
+      bin: 'powershell.exe',
+      args: ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:CONSTRUCTIVE_AUTH_URL'],
+      env: { ...baseEnv, CONSTRUCTIVE_AUTH_URL: url }
+    };
+  }
+  return { bin: 'xdg-open', args: [url] };
+}
+
+function spawnDetached(spec: BrowserLaunchSpec): Promise<boolean> {
   return new Promise((resolve) => {
     try {
-      const child = spawn(command.bin, command.args, { stdio: 'ignore', detached: true });
+      const child = spawn(spec.bin, spec.args, {
+        stdio: 'ignore',
+        detached: true,
+        ...(spec.env ? { env: spec.env } : {})
+      });
       let settled = false;
       const done = (ok: boolean) => {
         if (settled) return;
@@ -214,6 +237,15 @@ export async function openSystemBrowser(url: string): Promise<boolean> {
       resolve(false);
     }
   });
+}
+
+/** Opens a URL in the user's default system browser without blocking the CLI process. */
+export async function openSystemBrowser(url: string): Promise<boolean> {
+  const launched = await spawnDetached(browserLaunchSpec(url));
+  if (launched || process.platform !== 'win32') return launched;
+  // Fallback on minimal Windows environments where powershell.exe is absent: escape cmd metacharacters.
+  const escaped = url.replace(/[&|<>^%]/g, (ch) => (ch === '%' ? '%%' : `^${ch}`));
+  return spawnDetached({ bin: 'cmd', args: ['/c', 'start', '', escaped] });
 }
 
 type HandoffCallback = { code: string } | { error: string };
@@ -608,6 +640,8 @@ export async function appBrowserSignIn({
     openBrowser
   });
 
+  let tenantRefreshToken: string | null = null;
+  let storedAppSession = false;
   try {
     const tenantPkce = createPkcePair();
     const handoffCode = await mintTenantOwnerHandoff(
@@ -621,8 +655,9 @@ export async function appBrowserSignIn({
       verifier: tenantPkce.verifier,
       credentialKind: 'refresh_token'
     });
+    tenantRefreshToken = exchanged.accessToken;
     const tokens = await refreshTenantAccessToken(tenantAuth, exchanged.accessToken, exchanged.userId);
-    return saveAppSession(store, context, {
+    const saved = saveAppSession(store, context, {
       databaseId: database.id,
       databaseName: database.name,
       userId: tokens.userId,
@@ -630,7 +665,12 @@ export async function appBrowserSignIn({
       accessToken: tokens.accessToken,
       ...(tokens.accessTokenExpiresAt ? { accessTokenExpiresAt: tokens.accessTokenExpiresAt } : {})
     });
+    storedAppSession = true;
+    return saved;
   } finally {
-    await endSignIn(backend.authEndpoint, freshPlatform.accessToken).catch((): void => undefined);
+    if (!storedAppSession && tenantRefreshToken) {
+      await afterStop(signal, () => endSignIn(tenantAuth, tenantRefreshToken as string)).catch((): void => undefined);
+    }
+    await afterStop(signal, () => endSignIn(backend.authEndpoint, freshPlatform.accessToken)).catch((): void => undefined);
   }
 }

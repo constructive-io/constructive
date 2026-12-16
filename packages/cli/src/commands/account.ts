@@ -407,28 +407,28 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
         flag: '--email'
       });
     }
+    if (input.browser && !ctx.interactive) {
+      throw new CliError<CliCode>({
+        code: 'person-required',
+        message: `"${CLI_NAME} login --browser" opens a browser and must be run by the person in their own terminal.`,
+        cause: NO_PROMPT_CAUSE,
+        hint: 'Hand the command in meta.next to the person to run in their terminal.',
+        exitCode: ExitCode.signInRequired,
+        userActionRequired: true,
+        next: [
+          ctx.followUp([], {
+            why: 'Run browser sign-in in your own terminal',
+            drop: ['json', 'format', 'no-input', 'tty']
+          })
+        ]
+      });
+    }
     const target = await loginTarget(input, ctx);
     const { backend } = target;
     const store = openCliStore(ctx);
     const endpoint = target.named ? ['--api-endpoint', target.backend.apiEndpoint] : [];
     let result;
     if (input.browser) {
-      if (!ctx.interactive) {
-        throw new CliError<CliCode>({
-          code: 'person-required',
-          message: `"${CLI_NAME} login --browser" opens a browser and must be run by the person in their own terminal.`,
-          cause: NO_PROMPT_CAUSE,
-          hint: 'Hand the command in meta.next to the person to run in their terminal.',
-          exitCode: ExitCode.signInRequired,
-          userActionRequired: true,
-          next: [
-            ctx.followUp([], {
-              why: 'Run browser sign-in in your own terminal',
-              drop: ['json', 'format', 'no-input', 'tty']
-            })
-          ]
-        });
-      }
       ctx.stderr.write(`${targetLine(target)}\n`);
       try {
         result = await browserSignIn({

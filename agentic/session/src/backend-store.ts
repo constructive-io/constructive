@@ -361,6 +361,7 @@ export interface EnvironmentProfile {
 }
 
 const ENVIRONMENTS_FILE = 'environments.json';
+const DESKTOP_CONFIG_SUBDIR = 'constructive-desktop';
 const ENVIRONMENTS_ENV_VAR = 'CONSTRUCTIVE_ENVIRONMENTS';
 const LOCALNET_API_ENDPOINT = 'http://api.localhost/graphql';
 const BARE_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?(?:\/(?:graphql)?)?$/i;
@@ -398,8 +399,8 @@ function parseEnvironmentEntry(entry: unknown): EnvironmentProfile | null {
 }
 
 /**
- * Lists named environment profiles from the shared `environments.json` (same file Constructive Desktop reads under
- * the shared stash config dir, or `CONSTRUCTIVE_ENVIRONMENTS`) plus the well-known `localnet` grid.
+ * Lists named environment profiles from `CONSTRUCTIVE_ENVIRONMENTS`, the shared stash's `environments.json`,
+ * and Constructive Desktop's `<config>/constructive-desktop/environments.json`, plus the well-known `localnet` grid.
  */
 export function listEnvironmentProfiles(
   store: ConfigStore,
@@ -408,23 +409,31 @@ export function listEnvironmentProfiles(
   const profiles: EnvironmentProfile[] = [];
   const seen = new Set<string>();
   const explicit = env[ENVIRONMENTS_ENV_VAR]?.trim();
-  const filePath = explicit ? path.resolve(explicit) : path.join(storeDirs(store).config, ENVIRONMENTS_FILE);
-  try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as unknown;
-    const entries = Array.isArray(parsed)
-      ? parsed
-      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { environments?: unknown }).environments)
-        ? (parsed as { environments: unknown[] }).environments
-        : [];
-    for (const entry of entries) {
-      const profile = parseEnvironmentEntry(entry);
-      if (!profile || seen.has(profile.name)) continue;
-      seen.add(profile.name);
-      profiles.push(profile);
+  const configDir = storeDirs(store).config;
+  const candidatePaths = explicit
+    ? [path.resolve(explicit)]
+    : [
+      path.join(configDir, ENVIRONMENTS_FILE),
+      path.join(configDir, DESKTOP_CONFIG_SUBDIR, ENVIRONMENTS_FILE)
+    ];
+  for (const filePath of candidatePaths) {
+    try {
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw) as unknown;
+      const entries = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object' && Array.isArray((parsed as { environments?: unknown }).environments)
+          ? (parsed as { environments: unknown[] }).environments
+          : [];
+      for (const entry of entries) {
+        const profile = parseEnvironmentEntry(entry);
+        if (!profile || seen.has(profile.name)) continue;
+        seen.add(profile.name);
+        profiles.push(profile);
+      }
+    } catch {
+      // Missing or unreadable environments.json simply leaves other files and built-in/stored contexts.
     }
-  } catch {
-    // Missing or unreadable environments.json simply leaves only built-in/stored contexts.
   }
   if (!seen.has('localnet')) {
     profiles.push({
@@ -470,8 +479,18 @@ export function normalizeBackendTarget(raw: string): BackendConfig | null {
   }
   if (BARE_DOMAIN_RE.test(trimmed)) {
     const withoutPath = trimmed.replace(/(?:\/graphql|\/)$/i, '');
-    const hostOnly = withoutPath.split(':')[0].toLowerCase();
-    const scheme = isLoopback(new URL(`http://${withoutPath}`)) ? 'http' : 'https';
+    let probeUrl: URL;
+    try {
+      probeUrl = new URL(`http://${withoutPath}`);
+    } catch {
+      throw new EndpointError(
+        'not-a-url',
+        'api',
+        `The environment "${trimmed}" is not a valid host or URL. Pass a domain such as example.com or an absolute URL such as https://api.example.com/graphql.`
+      );
+    }
+    const hostOnly = probeUrl.hostname.toLowerCase();
+    const scheme = isLoopback(probeUrl) ? 'http' : 'https';
     const labels = hostOnly.split('.');
     const apiHostPort =
       labels[0] === 'api'

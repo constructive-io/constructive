@@ -96,6 +96,8 @@ export {
 export {
   appBrowserSignIn,
   type AppBrowserSignInOptions,
+  type BrowserLaunchSpec,
+  browserLaunchSpec,
   browserSignIn,
   type BrowserSignInOptions,
   createPkcePair,

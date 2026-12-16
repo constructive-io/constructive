@@ -383,6 +383,13 @@ type AppApplyPlan = Planned & {
   spec: Record<string, unknown>;
 };
 
+function suggestedSiteDatabaseName(databaseName: string): string {
+  const suffix = /-site$/i.test(databaseName) ? '-2' : '-site';
+  const maxBase = Math.max(1, 63 - suffix.length);
+  const trimmed = databaseName.slice(0, maxBase).replace(/[-_]+$/, '') || 'app';
+  return `${trimmed}${suffix}`;
+}
+
 async function assertSiteHostingEnabled(
   modulesEndpoint: string,
   bearer: string,
@@ -398,9 +405,34 @@ async function assertSiteHostingEnabled(
       select: { id: true }
     })
   );
-  if (siteCheck.errors?.length) return;
+  if (siteCheck.errors?.length) {
+    const details = siteCheck.errors.map((err) => err.message).filter(Boolean).join('; ') || 'unknown error';
+    const isAuthError = siteCheck.errors.some((err) => {
+      const code = String((err.extensions as { code?: unknown } | undefined)?.code ?? '');
+      return /UNAUTH|FORBIDDEN|JWT|TOKEN/i.test(code) || /unauthenticated|unauthorized|expired|jwt/i.test(err.message);
+    });
+    if (isAuthError) {
+      throw new CliError<CliCode>({
+        code: 'signed-out',
+        message: `Could not check static site hosting for "${databaseName}": the modules plane rejected the credential (${details}).`,
+        hint: `Run "${CLI_NAME} status" or sign in again, then re-run.`,
+        exitCode: ExitCode.signInRequired,
+        userActionRequired: true,
+        next: [ctx.next(['status'], 'Check the account credential and backend status')]
+      });
+    }
+    throw new CliError<CliCode>({
+      code: 'backend-error',
+      message: `Could not verify whether database "${databaseName}" has static site hosting enabled: ${details}.`,
+      hint: 'Check backend connectivity and permissions, then retry.',
+      exitCode: ExitCode.failure,
+      retryable: true,
+      next: [ctx.next(['status'], 'Check backend connectivity and account status')]
+    });
+  }
   const hasSiteModule = (siteCheck.data?.siteSurfaceModules?.nodes?.length ?? 0) > 0;
   if (hasSiteModule) return;
+  const nextName = suggestedSiteDatabaseName(databaseName);
   throw new CliError<CliCode>({
     code: 'unsupported',
     message:
@@ -409,12 +441,12 @@ async function assertSiteHostingEnabled(
         : `Database "${databaseName}" does not have static site hosting enabled.`,
     hint:
       purpose === 'apply'
-        ? `Recreate the bound database with "${CLI_NAME} db recreate ${databaseName} --with-site" before running "${CLI_NAME} app apply", or run "${CLI_NAME} app apply" in an unbound directory so it provisions a site-enabled database automatically.`
-        : `Recreate the database with "${CLI_NAME} db recreate ${databaseName} --with-site", or bind a new directory and run "${CLI_NAME} app apply".`,
+        ? `Rebind this directory to a new site-enabled database with "${CLI_NAME} db recreate ${nextName} --with-site" (use a new name — "${databaseName}" stays on the backend), or run "${CLI_NAME} app apply" in an unbound directory so it provisions one automatically.`
+        : `Rebind this directory to a new site-enabled database with "${CLI_NAME} db recreate ${nextName} --with-site" (use a new name — "${databaseName}" stays on the backend), or bind a new directory and run "${CLI_NAME} app apply".`,
     exitCode: ExitCode.failure,
     next: [
       ctx.next(
-        ['db', 'recreate', databaseName, '--with-site'],
+        ['db', 'recreate', nextName, '--with-site'],
         'Bind this directory to a new database with static site hosting enabled'
       )
     ]
@@ -473,12 +505,13 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       }
     }
 
-    const session = await openSession(ctx);
-    const cp = controlPlane(session);
+    let session = await openSession(ctx);
+    controlPlane(session);
     const bound = await boundDatabaseId(ctx.cwd, session);
     const hasDb = bound.status === 'valid';
     if (hasDb && !input.skip_generate) {
-      await refuseRejectedCredential(ctx);
+      session = await refuseRejectedCredential(ctx);
+      const cp = controlPlane(session);
       const backend = activeBackend(session);
       if (backend) {
         const db = await readBoundDatabase(ctx);
@@ -787,12 +820,18 @@ const appVerifyCommand: ReadCommand<typeof AppVerifyInput, Record<string, unknow
           `CDP verified unauthenticated routes only (no app owner sign-in found). Run \`${CLI_NAME} app login --email <email>\` to verify authenticated screens and enable \`${CLI_NAME} app deploy\`.`
         ]
         : undefined;
-    const deploySteps = await afterAppSignIn(ctx, [
+    const rawDeploySteps = [
       ctx.next(
         result.staticBuild.ran ? ['app', 'deploy', '--skip-build'] : ['app', 'deploy'],
         'Publish the verified static app live'
       )
-    ]);
+    ];
+    let deploySteps = rawDeploySteps;
+    try {
+      deploySteps = await afterAppSignIn(ctx, rawDeploySteps);
+    } catch {
+      // Preserve successful local verification if the context/session lookup fails.
+    }
     return {
       data: result as unknown as Record<string, unknown>,
       text:
@@ -904,9 +943,8 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
   input: AppDeployInput,
   examples: changeExamples('app deploy', { plan: 'Preview static build and site publish plan' }),
   async plan(input, ctx) {
-    const session = await openSession(ctx);
+    const session = await refuseRejectedCredential(ctx);
     const cp = controlPlane(session);
-    await refuseRejectedCredential(ctx);
     const app = await boundApp(session, ctx);
     if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
       throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));

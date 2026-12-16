@@ -40,11 +40,12 @@ describe('environment target resolution', () => {
     );
   });
 
-  it('returns null for plain names and throws EndpointError for insecure remote URLs', () => {
+  it('returns null for plain names and throws EndpointError for insecure remote URLs or invalid ports', () => {
     expect(normalizeBackendTarget('staging')).toBeNull();
     expect(normalizeBackendTarget('nonexistent')).toBeNull();
     expect(normalizeBackendTarget('   ')).toBeNull();
     expect(() => normalizeBackendTarget('http://api.example.com/graphql')).toThrow(EndpointError);
+    expect(() => normalizeBackendTarget('example.com:99999')).toThrow(EndpointError);
   });
 
   it('reads shared environments.json profiles alongside the well-known localnet grid', () => {
@@ -76,12 +77,23 @@ describe('environment target resolution', () => {
         environments: [{ name: 'qa', scheme: 'https', hostSuffix: 'qa.example.com', port: 8443 }]
       })
     );
+    const desktopConfigDir = path.join(stashConfigDir, 'constructive-desktop');
+    fs.mkdirSync(desktopConfigDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(desktopConfigDir, 'environments.json'),
+      JSON.stringify({
+        environments: [
+          { name: 'qa', scheme: 'https', hostSuffix: 'ignored-duplicate.example.com' },
+          { name: 'desktop-staging', scheme: 'https', hostSuffix: 'desktop.example.com' }
+        ]
+      })
+    );
     const fromStash = listEnvironmentProfiles(store);
-    expect(fromStash[0]).toMatchObject({
-      name: 'qa',
-      source: 'environments-file',
-      backend: { apiEndpoint: 'https://api.qa.example.com:8443/graphql' }
-    });
+    expect(fromStash.map((p) => `${p.name}:${p.backend.apiEndpoint}`)).toEqual([
+      'qa:https://api.qa.example.com:8443/graphql',
+      'desktop-staging:https://api.desktop.example.com/graphql',
+      'localnet:http://api.localhost/graphql'
+    ]);
   });
 
   it('resolves stored contexts, profiles, domain shorthands, and optional aliases in order', () => {

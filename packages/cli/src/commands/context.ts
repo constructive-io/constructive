@@ -346,6 +346,11 @@ export interface EnvStatusData {
   environments: EnvListEntry[];
 }
 
+function contextSignedIn(store: ConfigStore, row: ContextRow): boolean {
+  if (row.status !== 'complete') return false;
+  return resolveSession({ store, context: row.name, env: {} }).kind === 'signed-in';
+}
+
 const envShow: ReadCommand<InputSchema, EnvStatusData> = {
   name: 'env',
   summary: 'Show the active backend environment and list available ones',
@@ -359,6 +364,15 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
   run(_input, ctx) {
     personOnly(ctx, 'env');
     const store = openCliStore(ctx);
+    const resolved = resolveSession({ store, env: ctx.env });
+    if (resolved.kind === 'invalid-override') {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: resolved.problem,
+        hint: resolved.fix,
+        exitCode: ExitCode.usage
+      });
+    }
     const rows = listBackends(store).map((context) => toRow(store, context, builder(ctx)));
     const storedNames = new Set(rows.map((row) => row.name));
     const profiles = listEnvironmentProfiles(store, ctx.env).filter((profile) => !storedNames.has(profile.name));
@@ -367,7 +381,7 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
         name: row.name,
         current: row.current,
         stored: true,
-        signedIn: Boolean(store.getCredentials(row.name)),
+        signedIn: contextSignedIn(store, row),
         ...('apiEndpoint' in row && row.apiEndpoint ? { apiEndpoint: row.apiEndpoint } : {}),
         source: 'context',
         status: row.status
@@ -381,27 +395,27 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
         source: profile.source
       }))
     ];
-    const overrideApi = ctx.env.CONSTRUCTIVE_API_ENDPOINT?.trim() || null;
+    const hasOverride = Boolean(ctx.env.CONSTRUCTIVE_API_ENDPOINT?.trim());
     const currentRow = rows.find((row) => row.current) ?? null;
-    const active: EnvStatusData['active'] = overrideApi
+    const active: EnvStatusData['active'] = hasOverride && 'backend' in resolved
       ? {
-        name: null,
-        apiEndpoint: overrideApi,
+        name: resolved.context,
+        apiEndpoint: resolved.backend.apiEndpoint,
         source: 'environment',
-        signedIn: Boolean(ctx.env.CONSTRUCTIVE_ACCESS_TOKEN && ctx.env.CONSTRUCTIVE_USER_ID)
+        signedIn: resolved.kind === 'signed-in'
       }
       : currentRow
         ? {
           name: currentRow.name,
           apiEndpoint: 'apiEndpoint' in currentRow ? (currentRow.apiEndpoint ?? null) : null,
           source: 'context',
-          signedIn: Boolean(store.getCredentials(currentRow.name))
+          signedIn: contextSignedIn(store, currentRow)
         }
         : { name: null, apiEndpoint: null, source: 'none', signedIn: false };
 
     const header =
       active.source === 'environment'
-        ? `Active environment: ${active.apiEndpoint} (from CONSTRUCTIVE_API_ENDPOINT)`
+        ? `Active environment: ${active.apiEndpoint} (from CONSTRUCTIVE_API_ENDPOINT)${active.signedIn ? ' — signed in' : ' — signed out'}`
         : active.name
           ? `Active environment: ${active.name}${active.apiEndpoint ? ` (${active.apiEndpoint})` : ''}${active.signedIn ? ' — signed in' : ' — signed out'}`
           : 'Active environment: none chosen.';
@@ -423,9 +437,14 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
       : '';
     const next: NextStep[] = active.source === 'none'
       ? [ctx.next(['env', 'set', { placeholder: 'domain-or-name' }], 'Choose a backend environment once so subsequent commands need no --api-endpoint')]
-      : !active.signedIn && currentRow
+      : !active.signedIn && active.source === 'context' && currentRow
         ? nextFor(store, currentRow, ctx)
-        : [ctx.next(['status'], 'Check the account, server, and bound database')];
+        : !active.signedIn
+          ? [
+            ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in with email and password'),
+            ctx.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+          ]
+          : [ctx.next(['status'], 'Check the account, server, and bound database')];
     return {
       data: { active, environments },
       text: table ? `${header}\n\n${table}` : header,
@@ -463,12 +482,29 @@ const envSet: ImmediateCommand<typeof EnvSetInput, ContextRow> = {
     const store = openCliStore(ctx);
     const { row } = activateEnvironmentTarget(store, input.target, ctx, input.name);
     const endpoint = 'apiEndpoint' in row && row.apiEndpoint ? ` (${row.apiEndpoint})` : '';
+    const warnings: string[] = [];
+    let overriddenByEnv = false;
+    if (ctx.env.CONSTRUCTIVE_API_ENDPOINT?.trim()) {
+      const resolved = resolveSession({ store, env: ctx.env });
+      if (resolved.kind === 'invalid-override') {
+        overriddenByEnv = true;
+        warnings.push(`CONSTRUCTIVE_API_ENDPOINT is set in this shell (${resolved.problem}) and takes precedence over "${row.name}" until unset.`);
+      } else if ('backend' in resolved && resolved.backend.apiEndpoint !== ('apiEndpoint' in row ? row.apiEndpoint : undefined)) {
+        overriddenByEnv = true;
+        warnings.push(
+          `CONSTRUCTIVE_API_ENDPOINT is set to ${resolved.backend.apiEndpoint} in this shell and takes precedence over "${row.name}" until you run: unset CONSTRUCTIVE_API_ENDPOINT.`
+        );
+      }
+    }
     return {
       data: row,
       id: row.name,
       text: rowProblem(row)
         ? `Active environment is now ${row.name}, but it ${rowProblem(row).sentence}.`
-        : `Active environment set to ${row.name}${endpoint}. Subsequent commands will use it without --api-endpoint.`,
+        : overriddenByEnv
+          ? `Saved and selected ${row.name}${endpoint} in your store, but CONSTRUCTIVE_API_ENDPOINT is set in this shell and takes precedence until unset.`
+          : `Active environment set to ${row.name}${endpoint}. Subsequent commands will use it without --api-endpoint.`,
+      ...(warnings.length ? { warnings } : {}),
       next: nextFor(store, row, ctx)
     };
   }
