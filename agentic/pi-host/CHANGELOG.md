@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.9.20](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.19...@agentic-kit/pi-host@0.9.20) (2026-12-16)
+
+**Note:** Version bump only for package @agentic-kit/pi-host
+
 ## [0.9.19](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi-host@0.9.18...@agentic-kit/pi-host@0.9.19) (2026-12-15)
 
 **Note:** Version bump only for package @agentic-kit/pi-host

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.23.14](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.23.13...@constructive-io/react@1.23.14) (2026-12-16)
+
+**Note:** Version bump only for package @constructive-io/react
+
 ## [1.23.13](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.23.12...@constructive-io/react@1.23.13) (2026-12-15)
 
 **Note:** Version bump only for package @constructive-io/react
