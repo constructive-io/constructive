@@ -16,6 +16,7 @@ export interface AgentModule {
   eventTableName: string | null;
   hasAgents: boolean | null;
   hasAttachments: boolean | null;
+  hasMachinePlacement: boolean | null;
   hasPlans: boolean | null;
   hasProjects: boolean | null;
   hasRepositoryResources: boolean | null;

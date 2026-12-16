@@ -216,11 +216,13 @@ export interface AgentTask {
 }
 export interface AgentThread {
   agentId: string | null;
+  agentMode: string | null;
   archivedAt: string | null;
   createdAt: string | null;
   databaseId: string | null;
   id: string | null;
   isArchived: boolean | null;
+  machineId: string | null;
   mode: string | null;
   model: string | null;
   ownerId: string | null;
@@ -435,10 +437,12 @@ export interface PlatformAgentTask {
 }
 export interface PlatformAgentThread {
   agentId: string | null;
+  agentMode: string | null;
   archivedAt: string | null;
   createdAt: string | null;
   id: string | null;
   isArchived: boolean | null;
+  machineId: string | null;
   mode: string | null;
   model: string | null;
   ownerId: string | null;

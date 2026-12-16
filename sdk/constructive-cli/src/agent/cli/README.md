@@ -662,11 +662,13 @@ CRUD operations for AgentThread records.
 | Field | Type |
 |-------|------|
 | `agentId` | UUID |
+| `agentMode` | String |
 | `archivedAt` | Datetime |
 | `createdAt` | Datetime |
 | `databaseId` | UUID |
 | `id` | UUID |
 | `isArchived` | Boolean |
+| `machineId` | UUID |
 | `mode` | String |
 | `model` | String |
 | `ownerId` | UUID |
@@ -681,7 +683,7 @@ CRUD operations for AgentThread records.
 | `visibility` | String |
 
 **Required create fields:** `databaseId`
-**Optional create fields (backend defaults):** `agentId`, `archivedAt`, `isArchived`, `mode`, `model`, `ownerId`, `parentThreadId`, `projectId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
+**Optional create fields (backend defaults):** `agentId`, `agentMode`, `archivedAt`, `isArchived`, `machineId`, `mode`, `model`, `ownerId`, `parentThreadId`, `projectId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
 
 ### `platform-agent`
 
@@ -1233,10 +1235,12 @@ CRUD operations for PlatformAgentThread records.
 | Field | Type |
 |-------|------|
 | `agentId` | UUID |
+| `agentMode` | String |
 | `archivedAt` | Datetime |
 | `createdAt` | Datetime |
 | `id` | UUID |
 | `isArchived` | Boolean |
+| `machineId` | UUID |
 | `mode` | String |
 | `model` | String |
 | `ownerId` | UUID |
@@ -1250,7 +1254,7 @@ CRUD operations for PlatformAgentThread records.
 | `updatedAt` | Datetime |
 | `visibility` | String |
 
-**Optional create fields (backend defaults):** `agentId`, `archivedAt`, `isArchived`, `mode`, `model`, `ownerId`, `parentThreadId`, `projectId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
+**Optional create fields (backend defaults):** `agentId`, `agentMode`, `archivedAt`, `isArchived`, `machineId`, `mode`, `model`, `ownerId`, `parentThreadId`, `projectId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
 
 ## Custom Operations
 

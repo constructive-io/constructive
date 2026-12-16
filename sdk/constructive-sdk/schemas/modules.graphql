@@ -11,6 +11,7 @@ type AgentModule {
   eventTableName: String!
   hasAgents: Boolean!
   hasAttachments: Boolean!
+  hasMachinePlacement: Boolean!
   hasPlans: Boolean!
   hasProjects: Boolean!
   hasRepositoryResources: Boolean!
@@ -120,6 +121,9 @@ input AgentModuleFilter {
 
   """Filter by the object’s `hasAttachments` field."""
   hasAttachments: BooleanFilter
+
+  """Filter by the object’s `hasMachinePlacement` field."""
+  hasMachinePlacement: BooleanFilter
 
   """Filter by the object’s `hasPlans` field."""
   hasPlans: BooleanFilter
@@ -259,6 +263,7 @@ input AgentModuleInput {
   eventTableName: String
   hasAgents: Boolean
   hasAttachments: Boolean
+  hasMachinePlacement: Boolean
   hasPlans: Boolean
   hasProjects: Boolean
   hasRepositoryResources: Boolean
@@ -326,6 +331,8 @@ enum AgentModuleOrderBy {
   HAS_AGENTS_DESC
   HAS_ATTACHMENTS_ASC
   HAS_ATTACHMENTS_DESC
+  HAS_MACHINE_PLACEMENT_ASC
+  HAS_MACHINE_PLACEMENT_DESC
   HAS_PLANS_ASC
   HAS_PLANS_DESC
   HAS_PROJECTS_ASC
@@ -425,6 +432,7 @@ input AgentModulePatch {
   eventTableName: String
   hasAgents: Boolean
   hasAttachments: Boolean
+  hasMachinePlacement: Boolean
   hasPlans: Boolean
   hasProjects: Boolean
   hasRepositoryResources: Boolean

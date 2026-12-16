@@ -587,6 +587,8 @@ export interface AgentTask {
 export interface AgentThread {
   /** Agent instance assigned to this thread */
   agentId?: string | null;
+  /** Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent) */
+  agentMode?: string | null;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string | null;
   createdAt?: string | null;
@@ -595,6 +597,8 @@ export interface AgentThread {
   id: string;
   /** Whether this record has been archived by the user */
   isArchived?: boolean | null;
+  /** Machine this thread runs on; null runs where the client is */
+  machineId?: string | null;
   /** Conversation mode: ask (plain Q&A) or agent (tool-enabled) */
   mode?: string | null;
   /** LLM model id this thread is bound to */
@@ -951,12 +955,16 @@ export interface PlatformAgentTask {
 export interface PlatformAgentThread {
   /** Agent instance assigned to this thread */
   agentId?: string | null;
+  /** Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent) */
+  agentMode?: string | null;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string | null;
   createdAt?: string | null;
   id: string;
   /** Whether this record has been archived by the user */
   isArchived?: boolean | null;
+  /** Machine this thread runs on; null runs where the client is */
+  machineId?: string | null;
   /** Conversation mode: ask (plain Q&A) or agent (tool-enabled) */
   mode?: string | null;
   /** LLM model id this thread is bound to */
@@ -1452,11 +1460,13 @@ export type AgentTaskSelect = {
 };
 export type AgentThreadSelect = {
   agentId?: boolean;
+  agentMode?: boolean;
   archivedAt?: boolean;
   createdAt?: boolean;
   databaseId?: boolean;
   id?: boolean;
   isArchived?: boolean;
+  machineId?: boolean;
   mode?: boolean;
   model?: boolean;
   ownerId?: boolean;
@@ -1806,10 +1816,12 @@ export type PlatformAgentTaskSelect = {
 };
 export type PlatformAgentThreadSelect = {
   agentId?: boolean;
+  agentMode?: boolean;
   archivedAt?: boolean;
   createdAt?: boolean;
   id?: boolean;
   isArchived?: boolean;
+  machineId?: boolean;
   mode?: boolean;
   model?: boolean;
   ownerId?: boolean;
@@ -2419,6 +2431,8 @@ export interface AgentThreadFilter {
   agentMessagesByThreadId?: AgentThreadToManyAgentMessageFilter;
   /** `agentMessagesByThreadId` exist. */
   agentMessagesByThreadIdExist?: boolean;
+  /** Filter by the object’s `agentMode` field. */
+  agentMode?: StringFilter;
   /** Filter by the object’s `agentPlansByThreadId` relation. */
   agentPlansByThreadId?: AgentThreadToManyAgentPlanFilter;
   /** `agentPlansByThreadId` exist. */
@@ -2443,6 +2457,8 @@ export interface AgentThreadFilter {
   id?: UUIDFilter;
   /** Filter by the object’s `isArchived` field. */
   isArchived?: BooleanFilter;
+  /** Filter by the object’s `machineId` field. */
+  machineId?: UUIDFilter;
   /** Filter by the object’s `mode` field. */
   mode?: StringFilter;
   /** Filter by the object’s `model` field. */
@@ -3015,6 +3031,8 @@ export interface PlatformAgentThreadFilter {
   agentExists?: boolean;
   /** Filter by the object’s `agentId` field. */
   agentId?: UUIDFilter;
+  /** Filter by the object’s `agentMode` field. */
+  agentMode?: StringFilter;
   /** Checks for all expressions in this list. */
   and?: PlatformAgentThreadFilter[];
   /** Filter by the object’s `archivedAt` field. */
@@ -3025,6 +3043,8 @@ export interface PlatformAgentThreadFilter {
   id?: UUIDFilter;
   /** Filter by the object’s `isArchived` field. */
   isArchived?: BooleanFilter;
+  /** Filter by the object’s `machineId` field. */
+  machineId?: UUIDFilter;
   /** Filter by the object’s `mode` field. */
   mode?: StringFilter;
   /** Filter by the object’s `model` field. */
@@ -3508,6 +3528,8 @@ export type AgentTaskOrderBy =
 export type AgentThreadOrderBy =
   | 'AGENT_ID_ASC'
   | 'AGENT_ID_DESC'
+  | 'AGENT_MODE_ASC'
+  | 'AGENT_MODE_DESC'
   | 'ARCHIVED_AT_ASC'
   | 'ARCHIVED_AT_DESC'
   | 'CREATED_AT_ASC'
@@ -3518,6 +3540,8 @@ export type AgentThreadOrderBy =
   | 'ID_DESC'
   | 'IS_ARCHIVED_ASC'
   | 'IS_ARCHIVED_DESC'
+  | 'MACHINE_ID_ASC'
+  | 'MACHINE_ID_DESC'
   | 'MODEL_ASC'
   | 'MODEL_DESC'
   | 'MODE_ASC'
@@ -3946,6 +3970,8 @@ export type PlatformAgentTaskOrderBy =
 export type PlatformAgentThreadOrderBy =
   | 'AGENT_ID_ASC'
   | 'AGENT_ID_DESC'
+  | 'AGENT_MODE_ASC'
+  | 'AGENT_MODE_DESC'
   | 'ARCHIVED_AT_ASC'
   | 'ARCHIVED_AT_DESC'
   | 'CREATED_AT_ASC'
@@ -3954,6 +3980,8 @@ export type PlatformAgentThreadOrderBy =
   | 'ID_DESC'
   | 'IS_ARCHIVED_ASC'
   | 'IS_ARCHIVED_DESC'
+  | 'MACHINE_ID_ASC'
+  | 'MACHINE_ID_DESC'
   | 'MODEL_ASC'
   | 'MODEL_DESC'
   | 'MODE_ASC'
@@ -4444,9 +4472,11 @@ export interface CreateAgentThreadInput {
   clientMutationId?: string;
   agentThread: {
     agentId?: string;
+    agentMode?: string;
     archivedAt?: string;
     databaseId: string;
     isArchived?: boolean;
+    machineId?: string;
     mode?: string;
     model?: string;
     ownerId?: string;
@@ -4462,9 +4492,11 @@ export interface CreateAgentThreadInput {
 }
 export interface AgentThreadPatch {
   agentId?: string | null;
+  agentMode?: string | null;
   archivedAt?: string | null;
   databaseId?: string | null;
   isArchived?: boolean | null;
+  machineId?: string | null;
   mode?: string | null;
   model?: string | null;
   ownerId?: string | null;
@@ -4930,8 +4962,10 @@ export interface CreatePlatformAgentThreadInput {
   clientMutationId?: string;
   platformAgentThread: {
     agentId?: string;
+    agentMode?: string;
     archivedAt?: string;
     isArchived?: boolean;
+    machineId?: string;
     mode?: string;
     model?: string;
     ownerId?: string;
@@ -4947,8 +4981,10 @@ export interface CreatePlatformAgentThreadInput {
 }
 export interface PlatformAgentThreadPatch {
   agentId?: string | null;
+  agentMode?: string | null;
   archivedAt?: string | null;
   isArchived?: boolean | null;
+  machineId?: string | null;
   mode?: string | null;
   model?: string | null;
   ownerId?: string | null;
@@ -5847,6 +5883,8 @@ export interface AgentTaskInput {
 export interface AgentThreadInput {
   /** Agent instance assigned to this thread */
   agentId?: string;
+  /** Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent) */
+  agentMode?: string;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string;
   createdAt?: string;
@@ -5855,6 +5893,8 @@ export interface AgentThreadInput {
   id?: string;
   /** Whether this record has been archived by the user */
   isArchived?: boolean;
+  /** Machine this thread runs on; null runs where the client is */
+  machineId?: string;
   /** Conversation mode: ask (plain Q&A) or agent (tool-enabled) */
   mode?: string;
   /** LLM model id this thread is bound to */
@@ -6177,12 +6217,16 @@ export interface PlatformAgentTaskInput {
 export interface PlatformAgentThreadInput {
   /** Agent instance assigned to this thread */
   agentId?: string;
+  /** Agent that runs this thread on its machine: embedded (the built-in agent) or cli (a CLI agent) */
+  agentMode?: string;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string;
   createdAt?: string;
   id?: string;
   /** Whether this record has been archived by the user */
   isArchived?: boolean;
+  /** Machine this thread runs on; null runs where the client is */
+  machineId?: string;
   /** Conversation mode: ask (plain Q&A) or agent (tool-enabled) */
   mode?: string;
   /** LLM model id this thread is bound to */
@@ -6264,6 +6308,8 @@ export interface AgentThreadFilter {
   agentMessagesByThreadId?: AgentThreadToManyAgentMessageFilter;
   /** `agentMessagesByThreadId` exist. */
   agentMessagesByThreadIdExist?: boolean;
+  /** Filter by the object’s `agentMode` field. */
+  agentMode?: StringFilter;
   /** Filter by the object’s `agentPlansByThreadId` relation. */
   agentPlansByThreadId?: AgentThreadToManyAgentPlanFilter;
   /** `agentPlansByThreadId` exist. */
@@ -6288,6 +6334,8 @@ export interface AgentThreadFilter {
   id?: UUIDFilter;
   /** Filter by the object’s `isArchived` field. */
   isArchived?: BooleanFilter;
+  /** Filter by the object’s `machineId` field. */
+  machineId?: UUIDFilter;
   /** Filter by the object’s `mode` field. */
   mode?: StringFilter;
   /** Filter by the object’s `model` field. */
@@ -6758,6 +6806,8 @@ export interface PlatformAgentThreadFilter {
   agentExists?: boolean;
   /** Filter by the object’s `agentId` field. */
   agentId?: UUIDFilter;
+  /** Filter by the object’s `agentMode` field. */
+  agentMode?: StringFilter;
   /** Checks for all expressions in this list. */
   and?: PlatformAgentThreadFilter[];
   /** Filter by the object’s `archivedAt` field. */
@@ -6768,6 +6818,8 @@ export interface PlatformAgentThreadFilter {
   id?: UUIDFilter;
   /** Filter by the object’s `isArchived` field. */
   isArchived?: BooleanFilter;
+  /** Filter by the object’s `machineId` field. */
+  machineId?: UUIDFilter;
   /** Filter by the object’s `mode` field. */
   mode?: StringFilter;
   /** Filter by the object’s `model` field. */
