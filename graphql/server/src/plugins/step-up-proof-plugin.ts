@@ -146,7 +146,9 @@ export const verifyStepUpProof = async ({
     return fail('BAD_USER_INPUT', 'method and token are required');
   }
 
-  const verifier = STEP_UP_PROOF_VERIFIERS[method];
+  const verifier = Object.hasOwn(STEP_UP_PROOF_VERIFIERS, method)
+    ? STEP_UP_PROOF_VERIFIERS[method]
+    : undefined;
   if (!verifier) {
     return fail('CAPTCHA_FAILED', 'the step-up proof method is not supported');
   }

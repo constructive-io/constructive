@@ -257,24 +257,27 @@ describe('verifyStepUpProof', () => {
     expect(warn).toHaveBeenCalled();
   });
 
-  it('refuses an unknown method before verifying and stamps nothing', async () => {
-    const fetch = stubFetch(() => accepted());
-    const db = fakeDb();
+  it.each(['totp', 'toString', 'constructor'])(
+    'refuses an unknown method (%s) before verifying and stamps nothing',
+    async (method) => {
+      const fetch = stubFetch(() => accepted());
+      const db = fakeDb();
 
-    await expect(
-      codeOf(
-        verifyStepUpProof({
-          req: request(),
-          settings: settings(),
-          input: { method: 'totp', token: 'good-token' },
-          pgSettings: pgSettings(),
-          withPgClient: db.withPgClient
-        })
-      )
-    ).resolves.toBe('CAPTCHA_FAILED');
-    expect(fetch.calls).toEqual([]);
-    expect(db.statements).toEqual([]);
-  });
+      await expect(
+        codeOf(
+          verifyStepUpProof({
+            req: request(),
+            settings: settings(),
+            input: { method, token: 'good-token' },
+            pgSettings: pgSettings(),
+            withPgClient: db.withPgClient
+          })
+        )
+      ).resolves.toBe('CAPTCHA_FAILED');
+      expect(fetch.calls).toEqual([]);
+      expect(db.statements).toEqual([]);
+    }
+  );
 
   it('refuses a signed-out caller before verifying and stamps nothing', async () => {
     const fetch = stubFetch(() => accepted());
