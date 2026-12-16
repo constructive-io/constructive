@@ -1,7 +1,9 @@
 import { deriveSubdomainEndpoint } from '@agentic-kit/db-tools';
 import { ConfigStore } from 'appstash';
+import * as fs from 'fs';
+import * as path from 'path';
 
-import { checkContextName, ContextNameError, currentContextName, loadSession } from './account-store';
+import { checkContextName, ContextNameError, currentContextName, loadSession, storeDirs } from './account-store';
 import { listAgentNames } from './agent-store';
 
 /** Every Constructive plane a binary talks to, one GraphQL endpoint each, as text: what a record on disk holds. */
@@ -347,6 +349,182 @@ export function selectBackend(store: ConfigStore, name: string): void {
       `No backend context named "${name}". Known contexts: ${known.join(', ') || '(none)'}. Add the backend first.`
     );
   }
+}
+
+/** A named backend environment discovered from the shared Desktop environments.json or well-known local grids. */
+export interface EnvironmentProfile {
+  name: string;
+  label?: string;
+  description?: string;
+  backend: BackendConfig;
+  source: 'environments-file' | 'well-known';
+}
+
+const ENVIRONMENTS_FILE = 'environments.json';
+const ENVIRONMENTS_ENV_VAR = 'CONSTRUCTIVE_ENVIRONMENTS';
+const LOCALNET_API_ENDPOINT = 'http://api.localhost/graphql';
+const BARE_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?(?:\/(?:graphql)?)?$/i;
+
+function parseEnvironmentEntry(entry: unknown): EnvironmentProfile | null {
+  if (!entry || typeof entry !== 'object') return null;
+  const { name, label, description, scheme, hostSuffix, port } = entry as Record<string, unknown>;
+  if (typeof name !== 'string') return null;
+  let checkedName: string;
+  try {
+    checkedName = checkContextName(name.trim());
+  } catch {
+    return null;
+  }
+  if (scheme !== 'http' && scheme !== 'https') return null;
+  if (typeof hostSuffix !== 'string' || !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(hostSuffix)) return null;
+  let portPart = '';
+  if (port !== undefined && port !== null) {
+    if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+    portPart = `:${port}`;
+  }
+  const api = `${scheme}://api.${hostSuffix.toLowerCase()}${portPart}/graphql`;
+  try {
+    const backend = backendFromEndpoints({ api });
+    return {
+      name: checkedName,
+      ...(typeof label === 'string' && label.trim() ? { label: label.trim() } : {}),
+      ...(typeof description === 'string' && description.trim() ? { description: description.trim() } : {}),
+      backend,
+      source: 'environments-file'
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lists named environment profiles from the shared `environments.json` (same file Constructive Desktop reads under
+ * the shared stash config dir, or `CONSTRUCTIVE_ENVIRONMENTS`) plus the well-known `localnet` grid.
+ */
+export function listEnvironmentProfiles(
+  store: ConfigStore,
+  env: Record<string, string | undefined> = {}
+): EnvironmentProfile[] {
+  const profiles: EnvironmentProfile[] = [];
+  const seen = new Set<string>();
+  const explicit = env[ENVIRONMENTS_ENV_VAR]?.trim();
+  const filePath = explicit ? path.resolve(explicit) : path.join(storeDirs(store).config, ENVIRONMENTS_FILE);
+  try {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    const entries = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { environments?: unknown }).environments)
+        ? (parsed as { environments: unknown[] }).environments
+        : [];
+    for (const entry of entries) {
+      const profile = parseEnvironmentEntry(entry);
+      if (!profile || seen.has(profile.name)) continue;
+      seen.add(profile.name);
+      profiles.push(profile);
+    }
+  } catch {
+    // Missing or unreadable environments.json simply leaves only built-in/stored contexts.
+  }
+  if (!seen.has('localnet')) {
+    profiles.push({
+      name: 'localnet',
+      label: 'Localnet',
+      description: 'Local Constructive backend on this machine',
+      backend: backendFromEndpoints({ api: LOCALNET_API_ENDPOINT }),
+      source: 'well-known'
+    });
+  }
+  return profiles;
+}
+
+/**
+ * Normalizes a shorthand environment target (`localnet`, `example.com`, `app.example.com`, `https://app.example.com`,
+ * or `https://api.example.com/graphql`) into a full checked 5-plane `BackendConfig`.
+ * Returns `null` when `raw` looks like a plain context name rather than a domain or URL.
+ * Throws `EndpointError` when `raw` is a malformed or insecure URL.
+ */
+export function normalizeBackendTarget(raw: string): BackendConfig | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.toLowerCase() === 'localnet') {
+    return backendFromEndpoints({ api: LOCALNET_API_ENDPOINT });
+  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
+    const checked = checkedEndpoint('api', trimmed);
+    const url = new URL(checked);
+    const labels = url.hostname.split('.');
+    const barePath = url.pathname === '' || url.pathname === '/';
+    if (labels[0] === 'app' && labels.length >= 2) {
+      url.hostname = `api.${labels.slice(1).join('.')}`;
+      url.pathname = '/graphql';
+      url.search = '';
+      url.hash = '';
+    } else if (labels[0] === 'api' && labels.length >= 2) {
+      if (barePath) url.pathname = '/graphql';
+    } else if (barePath && labels.length >= 2 && !/^\d+(\.\d+){3}$/.test(url.hostname)) {
+      url.hostname = `api.${url.hostname}`;
+      url.pathname = '/graphql';
+    }
+    return backendFromEndpoints({ api: url.toString() });
+  }
+  if (BARE_DOMAIN_RE.test(trimmed)) {
+    const withoutPath = trimmed.replace(/(?:\/graphql|\/)$/i, '');
+    const hostOnly = withoutPath.split(':')[0].toLowerCase();
+    const scheme = isLoopback(new URL(`http://${withoutPath}`)) ? 'http' : 'https';
+    const labels = hostOnly.split('.');
+    const apiHostPort =
+      labels[0] === 'api'
+        ? withoutPath
+        : labels[0] === 'app'
+          ? `api.${withoutPath.slice('app.'.length)}`
+          : `api.${withoutPath}`;
+    return backendFromEndpoints({ api: `${scheme}://${apiHostPort}/graphql` });
+  }
+  return null;
+}
+
+export type ResolvedEnvironmentTarget =
+  | { kind: 'existing'; name: string }
+  | { kind: 'resolved'; name: string; backend: BackendConfig; source: 'environments-file' | 'well-known' | 'shorthand' }
+  | { kind: 'not-found' };
+
+/**
+ * Resolves a human-friendly target for `env set` / `context use`:
+ * 1. An existing stored context name (with optional `--name` alias copy),
+ * 2. A profile name from shared `environments.json` or the well-known `localnet` grid,
+ * 3. A bare domain or URL shorthand (`example.com`, `https://app.example.com`, `https://api.example.com/graphql`).
+ */
+export function resolveEnvironmentTarget(
+  store: ConfigStore,
+  raw: string,
+  options: { name?: string; env?: Record<string, string | undefined> } = {}
+): ResolvedEnvironmentTarget {
+  const trimmed = raw.trim();
+  if (!trimmed) return { kind: 'not-found' };
+  const alias = options.name ? checkContextName(options.name) : undefined;
+  try {
+    const checked = checkContextName(trimmed);
+    const existing = readBackend(store, checked);
+    if (existing) {
+      if (!alias || alias === checked) return { kind: 'existing', name: checked };
+      if (existing.status === 'complete') {
+        return { kind: 'resolved', name: alias, backend: existing.backend, source: 'shorthand' };
+      }
+    }
+  } catch {
+    // Not a bare context name — try profiles and domain/URL shorthand below.
+  }
+  const lowered = trimmed.toLowerCase();
+  const profile = listEnvironmentProfiles(store, options.env).find((entry) => entry.name === lowered);
+  if (profile) {
+    return { kind: 'resolved', name: alias ?? profile.name, backend: profile.backend, source: profile.source };
+  }
+  const backend = normalizeBackendTarget(trimmed);
+  if (backend) {
+    return { kind: 'resolved', name: alias ?? contextNameFor(backend), backend, source: 'shorthand' };
+  }
+  return { kind: 'not-found' };
 }
 
 /**

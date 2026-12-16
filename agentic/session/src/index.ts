@@ -80,12 +80,17 @@ export {
   type Endpoint,
   EndpointError,
   type EndpointProblem,
+  type EnvironmentProfile,
   hostedPagesOrigin,
   listBackends,
+  listEnvironmentProfiles,
+  normalizeBackendTarget,
   type Plane,
   PLANES,
   readBackend,
   removeBackend,
+  type ResolvedEnvironmentTarget,
+  resolveEnvironmentTarget,
   selectBackend
 } from './backend-store';
 export {

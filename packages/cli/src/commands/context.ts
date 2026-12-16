@@ -12,9 +12,11 @@ import {
   type KeyRevocation,
   listAgents,
   listBackends,
+  listEnvironmentProfiles,
   type Plane,
   readBackend,
   removeBackend,
+  resolveEnvironmentTarget,
   resolveSession,
   selectBackend,
   signOut,
@@ -26,7 +28,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { checkWriteTarget } from '../project-files';
-import { changeExamples, CLI_NAME, contextNameInput, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
+import { AS_PERSON, changeExamples, CLI_NAME, contextNameInput, KEY_TEXT, knownContext, type NextBuilder, openCliStore, passwordWords, personOnly, planeList, repairStep, revocationWarning } from '../session';
 import { readBoundDatabase } from './bound-database';
 
 /**
@@ -93,17 +95,27 @@ const builder = (ctx: CommandContext): NextBuilder => (words, why) => ctx.next(w
 
 function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): CliError {
   const known = listBackends(store).map((context) => context.name);
+  const profiles = listEnvironmentProfiles(store, ctx.env)
+    .map((profile) => profile.name)
+    .filter((profileName) => !known.includes(profileName));
+  const available = profiles.length ? ` Available profiles: ${profiles.join(', ')}.` : '';
   return new CliError<CliCode>({
     code: 'not-found',
     message: `There is no backend context named "${name}". Known contexts: ${known.join(', ') || '(none)'}.`,
-    next: [ctx.next(['context', 'list'], 'List the contexts')]
+    hint: `Pass a stored context name, a domain (for example example.com), or an API/app URL.${available}`,
+    next: [ctx.next(['env'], 'List stored contexts and available environments')]
   });
 }
 
 /** What to do with a context once it is chosen: repair it, sign in, or check the project. */
 function nextFor(store: ConfigStore, row: ContextRow, ctx: CommandContext): NextStep[] {
   if (row.status === 'incomplete' || row.status === 'invalid') return [row.repair];
-  if (!store.getCredentials(row.name)) return [ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in')];
+  if (!store.getCredentials(row.name)) {
+    return [
+      ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in with email and password'),
+      ctx.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+    ];
+  }
   return [ctx.next(['status'], 'Check the account and the project')];
 }
 
@@ -253,25 +265,210 @@ const contextAdd: ImmediateCommand<typeof ContextAddInput, ContextRow> = {
   }
 };
 
+function activateEnvironmentTarget(
+  store: ConfigStore,
+  rawTarget: string,
+  ctx: CommandContext,
+  alias?: string
+): { row: ContextRow; created: boolean } {
+  let resolved;
+  try {
+    resolved = resolveEnvironmentTarget(store, rawTarget, { name: alias, env: ctx.env });
+  } catch (error) {
+    if (error instanceof EndpointError) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: error.message,
+        hint: 'Pass a stored context name, a domain (for example example.com), localnet, or an API/app URL.',
+        exitCode: ExitCode.usage
+      });
+    }
+    throw error;
+  }
+  if (resolved.kind === 'not-found') throw unknownContext(store, rawTarget, ctx);
+  let created = false;
+  if (resolved.kind === 'resolved') {
+    created = !store.loadContext(resolved.name);
+    try {
+      addBackend(store, resolved.backend, resolved.name);
+    } catch (error) {
+      if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then switch to that environment again');
+      throw error;
+    }
+  }
+  selectBackend(store, resolved.name);
+  return { row: contextRow(store, resolved.name, builder(ctx)), created };
+}
+
 const contextUse: ImmediateCommand<typeof NAME_INPUT, ContextRow> = {
   name: 'context use',
   summary: 'Switch the active context',
+  description:
+    'Switches the active backend context in your store. Accepts a stored context name, localnet, a profile from environments.json, or a domain (example.com expands to https://api.example.com/graphql and stores it automatically).',
   effect: 'write',
   immediate: true,
   input: NAME_INPUT,
   positionals: ['name'],
-  examples: [{ command: `${CLI_NAME} context use example.com` }],
+  examples: [
+    { command: `${CLI_NAME} context use example.com` },
+    { command: `${CLI_NAME} context use localnet` }
+  ],
   run(input, ctx) {
     personOnly(ctx, 'context use');
-    const { name } = input;
     const store = openCliStore(ctx);
-    if (!store.loadContext(name)) throw unknownContext(store, name, ctx);
-    selectBackend(store, name);
-    const row = contextRow(store, name, builder(ctx));
+    const { row } = activateEnvironmentTarget(store, input.name, ctx);
     return {
       data: row,
-      id: name,
-      text: rowProblem(row) ? `${name} is now the active context, but it ${rowProblem(row).sentence}.` : `${name} is now the active context.`,
+      id: row.name,
+      text: rowProblem(row) ? `${row.name} is now the active context, but it ${rowProblem(row).sentence}.` : `${row.name} is now the active context.`,
+      next: nextFor(store, row, ctx)
+    };
+  }
+};
+
+export interface EnvListEntry {
+  name: string;
+  current: boolean;
+  stored: boolean;
+  signedIn: boolean;
+  apiEndpoint?: string;
+  source: 'context' | 'environments-file' | 'well-known';
+  status?: ContextRow['status'];
+}
+
+export interface EnvStatusData {
+  active: {
+    name: string | null;
+    apiEndpoint: string | null;
+    source: 'context' | 'environment' | 'none';
+    signedIn: boolean;
+  };
+  environments: EnvListEntry[];
+}
+
+const envShow: ReadCommand<InputSchema, EnvStatusData> = {
+  name: 'env',
+  summary: 'Show the active backend environment and list available ones',
+  description:
+    `Shows which backend environment is currently active so commands need no --api-endpoint flag, along with stored contexts and profiles from environments.json. Use "${CLI_NAME} env set <target>" to switch environments.`,
+  effect: 'read',
+  examples: [
+    { command: `${CLI_NAME} env` },
+    { command: `${CLI_NAME} env set example.com`, description: 'Switch to https://api.example.com/graphql once for all subsequent commands' }
+  ],
+  run(_input, ctx) {
+    personOnly(ctx, 'env');
+    const store = openCliStore(ctx);
+    const rows = listBackends(store).map((context) => toRow(store, context, builder(ctx)));
+    const storedNames = new Set(rows.map((row) => row.name));
+    const profiles = listEnvironmentProfiles(store, ctx.env).filter((profile) => !storedNames.has(profile.name));
+    const environments: EnvListEntry[] = [
+      ...rows.map((row): EnvListEntry => ({
+        name: row.name,
+        current: row.current,
+        stored: true,
+        signedIn: Boolean(store.getCredentials(row.name)),
+        ...('apiEndpoint' in row && row.apiEndpoint ? { apiEndpoint: row.apiEndpoint } : {}),
+        source: 'context',
+        status: row.status
+      })),
+      ...profiles.map((profile): EnvListEntry => ({
+        name: profile.name,
+        current: false,
+        stored: false,
+        signedIn: false,
+        apiEndpoint: profile.backend.apiEndpoint,
+        source: profile.source
+      }))
+    ];
+    const overrideApi = ctx.env.CONSTRUCTIVE_API_ENDPOINT?.trim() || null;
+    const currentRow = rows.find((row) => row.current) ?? null;
+    const active: EnvStatusData['active'] = overrideApi
+      ? {
+        name: null,
+        apiEndpoint: overrideApi,
+        source: 'environment',
+        signedIn: Boolean(ctx.env.CONSTRUCTIVE_ACCESS_TOKEN && ctx.env.CONSTRUCTIVE_USER_ID)
+      }
+      : currentRow
+        ? {
+          name: currentRow.name,
+          apiEndpoint: 'apiEndpoint' in currentRow ? (currentRow.apiEndpoint ?? null) : null,
+          source: 'context',
+          signedIn: Boolean(store.getCredentials(currentRow.name))
+        }
+        : { name: null, apiEndpoint: null, source: 'none', signedIn: false };
+
+    const header =
+      active.source === 'environment'
+        ? `Active environment: ${active.apiEndpoint} (from CONSTRUCTIVE_API_ENDPOINT)`
+        : active.name
+          ? `Active environment: ${active.name}${active.apiEndpoint ? ` (${active.apiEndpoint})` : ''}${active.signedIn ? ' — signed in' : ' — signed out'}`
+          : 'Active environment: none chosen.';
+    const problemByName = new Map(
+      rows
+        .map((row) => [row.name, rowProblem(row)?.short] as const)
+        .filter((entry): entry is readonly [string, string] => Boolean(entry[1]))
+    );
+    const table = environments.length
+      ? ctx.table(
+        ['', 'ENV', 'API ENDPOINT', 'STATE'],
+        environments.map((entry) => [
+          entry.current && active.source === 'context' ? '*' : '',
+          entry.name,
+          entry.apiEndpoint ?? '',
+          entry.stored ? (problemByName.get(entry.name) ?? (entry.signedIn ? 'signed in' : 'signed out')) : 'available'
+        ])
+      )
+      : '';
+    const next: NextStep[] = active.source === 'none'
+      ? [ctx.next(['env', 'set', { placeholder: 'domain-or-name' }], 'Choose a backend environment once so subsequent commands need no --api-endpoint')]
+      : !active.signedIn && currentRow
+        ? nextFor(store, currentRow, ctx)
+        : [ctx.next(['status'], 'Check the account, server, and bound database')];
+    return {
+      data: { active, environments },
+      text: table ? `${header}\n\n${table}` : header,
+      next
+    };
+  }
+};
+
+const EnvSetInput = z.object({
+  target: z
+    .string()
+    .min(1)
+    .describe('Environment name, domain, or URL (for example example.com, https://app.example.com, https://api.example.com/graphql, localnet, or a stored context name)'),
+  name: contextNameInput().optional().describe('Optional alias name to save this environment under (for example staging)')
+});
+
+const envSet: ImmediateCommand<typeof EnvSetInput, ContextRow> = {
+  name: 'env set',
+  summary: 'Set the active backend environment',
+  description:
+    'Sets the active backend environment in your shared store so subsequent commands (login, status, db, app) need no --api-endpoint flag. ' +
+    'Accepts a stored context name, a profile from environments.json, localnet, a bare domain (example.com -> https://api.example.com/graphql), ' +
+    'an app web URL (https://app.example.com), or a full API GraphQL URL. Pass --name to save it under a short alias.',
+  effect: 'write',
+  immediate: true,
+  input: EnvSetInput,
+  positionals: ['target'],
+  examples: [
+    { command: `${CLI_NAME} env set example.com`, description: 'Use https://api.example.com/graphql for all commands' },
+    { command: `${CLI_NAME} env set example.com --name staging`, description: 'Save under a short alias and activate it' },
+    { command: `${CLI_NAME} env set localnet`, description: 'Switch to localnet' }
+  ],
+  run(input, ctx) {
+    personOnly(ctx, 'env set');
+    const store = openCliStore(ctx);
+    const { row } = activateEnvironmentTarget(store, input.target, ctx, input.name);
+    const endpoint = 'apiEndpoint' in row && row.apiEndpoint ? ` (${row.apiEndpoint})` : '';
+    return {
+      data: row,
+      id: row.name,
+      text: rowProblem(row)
+        ? `Active environment is now ${row.name}, but it ${rowProblem(row).sentence}.`
+        : `Active environment set to ${row.name}${endpoint}. Subsequent commands will use it without --api-endpoint.`,
       next: nextFor(store, row, ctx)
     };
   }
@@ -480,4 +677,4 @@ const contextExportFile: ChangeCommand<typeof ContextExportFileInput, ContextExp
   }
 };
 
-export const contextCommands = [contextList, contextExport, contextExportFile, contextAdd, contextUse, contextRemove];
+export const contextCommands = [envShow, envSet, contextList, contextExport, contextExportFile, contextAdd, contextUse, contextRemove];

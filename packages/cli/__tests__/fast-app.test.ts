@@ -318,4 +318,82 @@ describe('headless fast-app CLI commands', () => {
     expect(res.json.data).toMatchObject({ name: 'example.test', current: true });
     expect(res.json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
   });
+
+  it('switches active environments via env / env set and smart context use without repeating --api-endpoint', async () => {
+    const envFile = path.join(project, 'environments.json');
+    fs.writeFileSync(
+      envFile,
+      JSON.stringify({
+        environments: [{ name: 'preview', label: 'Preview', scheme: 'https', hostSuffix: 'preview.example.test' }]
+      })
+    );
+
+    const before = await run(['env'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
+    expect(before.code).toBe(0);
+    expect(before.json.data.active).toMatchObject({ source: 'none', name: null, apiEndpoint: null });
+    expect(before.json.data.environments.map((e: { name: string }) => e.name)).toEqual(['preview', 'localnet']);
+
+    const setDomain = await run(['env', 'set', 'example.test']);
+    expect(setDomain.code).toBe(0);
+    expect(setDomain.json.data).toMatchObject({
+      name: 'example.test',
+      current: true,
+      apiEndpoint: 'https://api.example.test/graphql'
+    });
+    expect(setDomain.json.meta.next[0].argv).not.toContain('--api-endpoint');
+    expect(setDomain.json.meta.next[1].argv).toEqual(['constructive', 'login', '--browser']);
+
+    const setAlias = await run(['env', 'set', 'https://app.staging.example.test/signup', '--name', 'staging']);
+    expect(setAlias.code).toBe(0);
+    expect(setAlias.json.data).toMatchObject({
+      name: 'staging',
+      current: true,
+      apiEndpoint: 'https://api.staging.example.test/graphql'
+    });
+
+    const setProfile = await run(['env', 'set', 'preview'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
+    expect(setProfile.code).toBe(0);
+    expect(setProfile.json.data).toMatchObject({
+      name: 'preview',
+      current: true,
+      apiEndpoint: 'https://api.preview.example.test/graphql'
+    });
+
+    const after = await run(['env'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
+    expect(after.code).toBe(0);
+    expect(after.json.data.active).toMatchObject({
+      source: 'context',
+      name: 'preview',
+      apiEndpoint: 'https://api.preview.example.test/graphql',
+      signedIn: false
+    });
+
+    const overridden = await run(['env'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
+    expect(overridden.code).toBe(0);
+    expect(overridden.json.data.active).toMatchObject({
+      source: 'environment',
+      apiEndpoint: 'https://api.override.test/graphql'
+    });
+
+    const setLocal = await run(['env', 'set', 'localnet']);
+    expect(setLocal.code).toBe(0);
+    expect(setLocal.json.data).toMatchObject({ name: 'localnet', current: true });
+
+    const typo = await run(['set', 'env', 'example.test']);
+    expect(typo.code).toBe(2);
+    expect(typo.json.error.code).toBe('unknown-command');
+    expect(typo.json.error.hint).toContain('env set');
+
+    const smartUse = await run(['context', 'use', 'other.example.test']);
+    expect(smartUse.code).toBe(0);
+    expect(smartUse.json.data).toMatchObject({
+      name: 'other.example.test',
+      current: true,
+      apiEndpoint: 'https://api.other.example.test/graphql'
+    });
+
+    const missing = await run(['context', 'use', 'nonexistent']);
+    expect(missing.code).toBe(1);
+    expect(missing.json.error.code).toBe('not-found');
+  });
 });

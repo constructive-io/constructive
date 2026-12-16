@@ -91,7 +91,9 @@ const COMMAND_SYNONYMS: Record<string, string[]> = {
   'api mutate': ['mutate', 'mutation', 'api mutation'],
   'blueprint apply': ['blueprint create'],
   'setup agent': ['init'],
-  'db list': ['databases']
+  'db list': ['databases'],
+  env: ['env list', 'env show', 'env status', 'envs', 'environments'],
+  'env set': ['set env', 'env use', 'env switch', 'use env', 'switch env']
 };
 
 /** The flag names people and agents type for a flag of a command, by command and property, for "did you mean" only. */
@@ -99,6 +101,7 @@ const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
   login: { email: ['user', 'username'], browser: ['sso', 'oauth', 'google', 'web'], provider: ['idp'], api_endpoint: ['endpoint', 'url', 'api', 'server', 'host'], password_stdin: ['password', 'pass', 'p'], code_stdin: ['code', 'otp'] },
   'app login': { email: ['user', 'username'], browser: ['sso', 'oauth', 'google', 'web'], provider: ['idp'], password_stdin: ['password', 'pass', 'p'], code_stdin: ['code', 'otp'] },
   'context add': { use: ['activate', 'select', 'switch'] },
+  'env set': { target: ['url', 'domain', 'endpoint', 'api-endpoint'], name: ['alias'] },
   'agent add': { organization: ['org'], password_stdin: ['password'] },
   'db create': { database_name: ['name', 'database', 'db'] },
   'table add': { name: ['table', 'title'], field: ['column', 'columns'], rule: ['policy', 'policies'] },
@@ -192,7 +195,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
       'An agent shows the plan of a change to the person and applies ordinary writes with --approve <id> once they agree (--yes applies safe writes without showing a plan); destructive changes and plans with high-severity findings always require interactive terminal confirmation (exit 4, person-required).'
     ],
     notes: [
-      `Sign in first with "${CLI_NAME} login --api-endpoint <url> --browser" (Google/browser SSO, in a terminal) or "${CLI_NAME} login --api-endpoint <url> --email <email>" (password, after "${CLI_NAME} signup" when you have no account yet); passing --api-endpoint adds and activates the context in one step. "${CLI_NAME} status" names whatever is still missing.`,
+      `Set the active backend once with "${CLI_NAME} env set <domain-or-name>" (for example "${CLI_NAME} env set example.com" or "localnet", or check with "${CLI_NAME} env") so subsequent commands need no --api-endpoint. Then sign in with "${CLI_NAME} login --browser" (Google/browser SSO, in a terminal) or "${CLI_NAME} login --email <email>" (password, after "${CLI_NAME} signup" when you have no account yet); passing --api-endpoint to login also adds and activates the context in one step. "${CLI_NAME} status" names whatever is still missing.`,
       `To build and deploy a full React web app end-to-end (nextjs, vite, or tanstack), inspect "${CLI_NAME} app blueprints" and "${CLI_NAME} app spec-schema", preview with "${CLI_NAME} app plan --spec @app-spec.json", then run "${CLI_NAME} app apply --spec @app-spec.json [--framework nextjs|vite|tanstack]" in an unbound directory (it provisions a site-enabled database automatically — do not run bare "${CLI_NAME} db create" without --with-site first). Verify with "${CLI_NAME} app verify", sign in to the app as its owner with "${CLI_NAME} app login --email <email>" (or "${CLI_NAME} app login --browser" for Google/SSO accounts), and publish live with "${CLI_NAME} app deploy".`,
       `"${CLI_NAME} schema show" reads the tables of the database bound to the working directory.`,
       `"${CLI_NAME} help blueprint-shape" gives the whole shape of a blueprint, a valid example first and then every key of a table, a field, a relation, an index, a constraint and a rule: write a blueprint from it. "${CLI_NAME} blueprint apply --schema" gives the same keys as a JSON Schema.`,

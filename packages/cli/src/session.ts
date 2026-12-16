@@ -533,7 +533,8 @@ export function signInSteps(session: Session): NextStep[] {
   case 'no-backend':
     return [
       LOGIN_TO_BACKEND(session.next, session.interactive),
-      session.next(['login', '--api-endpoint', placeholder('url'), '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+      session.next(['login', '--api-endpoint', placeholder('url'), '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON),
+      session.next(['env', 'set', placeholder('domain-or-name')], 'Or set a default environment once so subsequent commands need no --api-endpoint')
     ];
   case 'issuer-mismatch':
   case 'signed-out':

@@ -18,7 +18,7 @@ const IN_SCOPE = [
   'signup', 'login', 'logout', 'whoami', 'status',
   'mfa add', 'mfa remove', 'mfa backup-codes', 'password change', 'password reset', 'account delete',
   'agent list', 'agent add', 'agent renew', 'agent grant', 'agent revoke', 'agent delete',
-  'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
+  'env', 'env set', 'context list', 'context export', 'context export-file', 'context add', 'context use', 'context remove',
   'db create', 'db recreate', 'db list', 'db use', 'db status', 'db codegen', 'db delete',
   'endpoints',
   'app login', 'app signup', 'app logout', 'app members', 'app members add', 'app members approve', 'app members defaults',
@@ -1285,7 +1285,7 @@ describe('every change command', () => {
   // the person typed and a script runs as it is, or only narrow what an agent may do.
   const AT_ONCE = [
     'signup', 'login', 'logout', 'mfa add', 'mfa remove', 'mfa backup-codes', 'password change', 'password reset',
-    'app login', 'app signup', 'app logout', 'agent revoke', 'context add', 'context use', 'context remove'
+    'app login', 'app signup', 'app logout', 'agent revoke', 'env set', 'context add', 'context use', 'context remove'
   ];
   // These own their stdio or their flags, so no plan of the layer's can stand before them: codegen takes its own
   // flags, and mcp speaks MCP on stdin and stdout, where its client approves each change.

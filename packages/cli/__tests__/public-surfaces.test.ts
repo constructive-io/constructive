@@ -76,7 +76,7 @@ const ALLOWED: ReadonlyArray<{ what: string; surface: RegExp; text: RegExp; why:
   {
     what: 'the canonical endpoint-grid names',
     surface: /^agentic\/session\/(?:esm\/)?backend-store\.(?:js|d\.ts)$/,
-    text: /localnet|devnet|http:\/\/\*\.localhost\/graphql|https:\/\/\*\.launchql\.dev\/graphql/,
+    text: /localnet|devnet|http:\/\/(?:\*|api)\.localhost\/graphql|https:\/\/\*\.launchql\.dev\/graphql/,
     why: 'localnet and devnet are the public context names the CLI and Desktop share for their well-known backends'
   },
   {
