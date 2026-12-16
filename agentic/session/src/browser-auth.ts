@@ -646,7 +646,7 @@ export async function appBrowserSignIn({
     openBrowser
   });
 
-  let tenantRefreshToken: string | null = null;
+  let tenantAccessToken: string | null = null;
   let storedAppSession = false;
   try {
     const tenantPkce = createPkcePair();
@@ -661,8 +661,8 @@ export async function appBrowserSignIn({
       verifier: tenantPkce.verifier,
       credentialKind: 'refresh_token'
     });
-    tenantRefreshToken = exchanged.accessToken;
     const tokens = await refreshTenantAccessToken(tenantAuth, exchanged.accessToken, exchanged.userId);
+    tenantAccessToken = tokens.accessToken;
     const saved = saveAppSession(store, context, {
       databaseId: database.id,
       databaseName: database.name,
@@ -674,8 +674,8 @@ export async function appBrowserSignIn({
     storedAppSession = true;
     return saved;
   } finally {
-    if (!storedAppSession && tenantRefreshToken) {
-      await afterStop(signal, () => endSignIn(tenantAuth, tenantRefreshToken as string)).catch((): void => undefined);
+    if (!storedAppSession && tenantAccessToken) {
+      await afterStop(signal, () => endSignIn(tenantAuth, tenantAccessToken as string)).catch((): void => undefined);
     }
     await afterStop(signal, () => endSignIn(backend.authEndpoint, freshPlatform.accessToken)).catch((): void => undefined);
   }

@@ -421,4 +421,55 @@ describe('browser-auth', () => {
       await tenant.stop();
     }
   });
+
+  it('does not send a tenant refresh_token as HTTP Bearer to signOut when refreshAccessToken fails', async () => {
+    const tenant = new FakeBrowserAuth();
+    await tenant.start();
+    const dbId = 'd0000000-0000-4000-8000-000000000097';
+    try {
+      fake.replies.mintTenantOwnerHandoff = () => ({
+        data: {
+          mintTenantOwnerHandoff: {
+            code: 'tenant-code-2',
+            userId: 'u-sso-1',
+            mfaRequired: false,
+            mfaSetupRequired: false,
+            deviceApprovalRequired: false
+          }
+        }
+      });
+      tenant.replies.exchangeNativeHandoff = () => ({
+        data: {
+          exchangeNativeHandoff: {
+            result: {
+              userId: 'u-sso-1',
+              accessToken: 'tenant-refresh-only'
+            }
+          }
+        }
+      });
+      tenant.replies.refreshAccessToken = () => ({
+        errors: [{ message: 'refresh failed' }]
+      });
+      await expect(
+        appBrowserSignIn({
+          store,
+          context: 'sso.test',
+          backend: fake.backend(),
+          database: { id: dbId, name: 'myapp' },
+          siteOrigin: 'https://app.example.com',
+          tenantAuthEndpoint: tenant.endpoint as Endpoint,
+          openBrowser: async (startUrl) => {
+            const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+            await getUrl(`${redirectUri}?code=handoff-code-3`);
+            return true;
+          }
+        })
+      ).rejects.toThrow();
+      expect(tenant.calls.map((c) => c.op)).toEqual(['exchangeNativeHandoff', 'refreshAccessToken']);
+      expect(fake.calls.map((c) => c.op)).toContain('signOut');
+    } finally {
+      await tenant.stop();
+    }
+  });
 });

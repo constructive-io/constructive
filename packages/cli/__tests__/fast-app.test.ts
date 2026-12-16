@@ -440,6 +440,9 @@ describe('headless fast-app CLI commands', () => {
     });
     expect(envSetUnderOverride.code).toBe(0);
     expect(envSetUnderOverride.json.meta.warnings?.[0]).toContain('CONSTRUCTIVE_API_ENDPOINT');
+    expect(envSetUnderOverride.json.meta.next).toEqual([
+      expect.objectContaining({ argv: ['constructive', 'env'] })
+    ]);
 
     // When CONSTRUCTIVE_API_ENDPOINT matches a signed-in stored backend, env reports signedIn: true.
     const store = openStore(stash);

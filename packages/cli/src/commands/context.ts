@@ -506,7 +506,9 @@ const envSet: ImmediateCommand<typeof EnvSetInput, ContextRow> = {
           ? `Saved and selected ${row.name}${endpoint} in your store, but CONSTRUCTIVE_API_ENDPOINT is set in this shell and takes precedence until unset.`
           : `Active environment set to ${row.name}${endpoint}. Subsequent commands will use it without --api-endpoint.`,
       ...(warnings.length ? { warnings } : {}),
-      next: nextFor(store, row, ctx)
+      next: overriddenByEnv
+        ? [ctx.next(['env'], 'Inspect the active environment after unsetting CONSTRUCTIVE_API_ENDPOINT', { drop: ['--context'] })]
+        : nextFor(store, row, ctx)
     };
   }
 };
