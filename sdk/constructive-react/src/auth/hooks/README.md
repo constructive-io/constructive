@@ -170,6 +170,7 @@ errors. |
 | `useVerifyPasswordMutation` | Mutation | verifyPassword |
 | `useVerifyPhoneMutation` | Mutation | verifyPhone |
 | `useVerifyStepUpCodeMutation` | Mutation | verifyStepUpCode |
+| `useVerifyStepUpProofMutation` | Mutation | verifyStepUpProof |
 | `useVerifyTotpMutation` | Mutation | verifyTotp |
 
 ## Table Hooks
@@ -1172,6 +1173,17 @@ verifyStepUpCode
   | Argument | Type |
   |----------|------|
   | `input` | VerifyStepUpCodeInput (required) |
+
+### `useVerifyStepUpProofMutation`
+
+verifyStepUpProof
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | VerifyStepUpProofInput (required) |
 
 ### `useVerifyTotpMutation`
 

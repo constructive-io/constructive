@@ -1,13 +1,13 @@
 ---
 name: orm-auth
-description: ORM client for the auth API — provides typed CRUD operations for 15 tables and 68 custom operations
+description: ORM client for the auth API — provides typed CRUD operations for 15 tables and 69 custom operations
 ---
 
 # orm-auth
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the auth API — provides typed CRUD operations for 15 tables and 68 custom operations
+ORM client for the auth API — provides typed CRUD operations for 15 tables and 69 custom operations
 
 ## Usage
 
@@ -119,4 +119,5 @@ See the `references/` directory for detailed per-entity API documentation:
 - [verify-password](references/verify-password.md)
 - [verify-phone](references/verify-phone.md)
 - [verify-step-up-code](references/verify-step-up-code.md)
+- [verify-step-up-proof](references/verify-step-up-proof.md)
 - [verify-totp](references/verify-totp.md)

@@ -1,4 +1,6 @@
-import type { TurnstileRefusal } from '@constructive-io/captcha';
+import { type TurnstileRefusal, type TurnstileVerdict, verifyTurnstileToken } from '@constructive-io/captcha';
+import type { ConstructiveError } from '@constructive-io/errors';
+import { errors } from '@constructive-io/errors';
 import type { AuthSettings } from '@constructive-io/express-context';
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
@@ -89,3 +91,71 @@ export const widgetOf = (
  */
 export const routedHostOf = (req: Pick<Request, 'get'>): string =>
   (req.get('host') || '').toLowerCase().replace(/:\d+$/, '');
+
+export type RequestCaptchaOutcome =
+  | { outcome: 'accepted'; verdict: Extract<TurnstileVerdict, { outcome: 'accepted' }> }
+  | { outcome: 'refused'; error: ConstructiveError };
+
+export interface RequestCaptchaInput {
+  req: Pick<Request, 'get' | 'clientIp'>;
+  authSettings?: Pick<AuthSettings, 'captchaSiteKey'>;
+  settings?: CaptchaOptions;
+  token?: string;
+  /** What the server does after a refusal, in the log line's trailing clause. */
+  consequence: string;
+  /** A caller-specific refusal that runs after the settings checks and before the token check. */
+  beforeTokenCheck?: () => ConstructiveError | undefined;
+}
+
+/**
+ * The realm widget, the server secret and one token against this request:
+ * the checks both the anonymous gate and the step-up proof need. Refusals are
+ * logged here with the caller's consequence, so every caller names the same
+ * reason and never logs a key or token.
+ */
+export const verifyRequestCaptcha = async ({
+  req,
+  authSettings,
+  settings,
+  token,
+  consequence,
+  beforeTokenCheck
+}: RequestCaptchaInput): Promise<RequestCaptchaOutcome> => {
+  const widget = widgetOf(authSettings, settings);
+  if (widget.outcome === 'refused') {
+    logRefusal(widget.reason, consequence, widget.detail);
+    return { outcome: 'refused', error: errors.CAPTCHA_FAILED() };
+  }
+
+  if (!settings?.secretKey?.trim()) {
+    logRefusal('missing-secret', consequence);
+    return { outcome: 'refused', error: errors.CAPTCHA_FAILED() };
+  }
+
+  const early = beforeTokenCheck?.();
+  if (early) return { outcome: 'refused', error: early };
+
+  if (!token) {
+    return { outcome: 'refused', error: errors.CAPTCHA_REQUIRED() };
+  }
+
+  const verdict = await verifyTurnstileToken(token, {
+    secretKey: settings.secretKey,
+    expectedHostname: routedHostOf(req),
+    expectedHostnames: settings.expectedHostnames,
+    remoteip: req.clientIp
+  });
+
+  if (verdict.testingKey) {
+    log.warn(
+      '[captcha] testing-key: CAPTCHA_SECRET_KEY is a Turnstile testing key. It does not check for bots, and the hostname rule is skipped for its tokens.'
+    );
+  }
+
+  if (verdict.outcome === 'refused') {
+    logRefusal(verdict.reason, consequence, verdict.detail);
+    return { outcome: 'refused', error: errors.CAPTCHA_FAILED() };
+  }
+
+  return { outcome: 'accepted', verdict };
+};

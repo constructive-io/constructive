@@ -53,7 +53,8 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
 
     CAPTCHA_SECRET_KEY,
     CAPTCHA_SITE_KEY,
-    CAPTCHA_EXPECTED_HOSTNAMES
+    CAPTCHA_EXPECTED_HOSTNAMES,
+    CAPTCHA_ALLOW_TESTING_KEY
   } = env;
 
   // Keep this function as a partial env-override parser. SMS runtime defaults
@@ -67,6 +68,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
     CAPTCHA_EXPECTED_HOSTNAMES !== undefined
       ? CAPTCHA_EXPECTED_HOSTNAMES.split(',').map((host) => host.trim())
       : undefined;
+  const captchaAllowTestingKey = parseEnvBoolean(CAPTCHA_ALLOW_TESTING_KEY);
   const hasGrafastCacheLimits = [
     GRAPHILE_QUERY_CACHE_MAX_LENGTH,
     GRAPHILE_OPERATIONS_CACHE_MAX_LENGTH,
@@ -161,11 +163,12 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
         })
       }
     }),
-    ...((CAPTCHA_SECRET_KEY || captchaSiteKey || captchaHostnames !== undefined) && {
+    ...((CAPTCHA_SECRET_KEY || captchaSiteKey || captchaHostnames !== undefined || captchaAllowTestingKey !== undefined) && {
       captcha: {
         ...(CAPTCHA_SECRET_KEY && { secretKey: CAPTCHA_SECRET_KEY }),
         ...(captchaSiteKey && { siteKey: captchaSiteKey }),
-        ...(captchaHostnames !== undefined && { expectedHostnames: captchaHostnames })
+        ...(captchaHostnames !== undefined && { expectedHostnames: captchaHostnames }),
+        ...(captchaAllowTestingKey !== undefined && { allowTestingKey: captchaAllowTestingKey })
       }
     })
   };

@@ -400,6 +400,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'verifyStepUpCode', identifier] as const)
       : (['mutation', 'verifyStepUpCode'] as const),
+  /** Mutation key for verifyStepUpProof */ verifyStepUpProof: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'verifyStepUpProof', identifier] as const)
+      : (['mutation', 'verifyStepUpProof'] as const),
   /** Mutation key for verifyTotp */ verifyTotp: (identifier?: string) =>
     identifier
       ? (['mutation', 'verifyTotp', identifier] as const)

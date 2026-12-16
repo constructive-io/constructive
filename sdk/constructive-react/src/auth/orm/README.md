@@ -1562,6 +1562,21 @@ verifyStepUpCode
 const result = await db.mutation.verifyStepUpCode({ input: { code: '<String>' } }).execute();
 ```
 
+### `db.mutation.verifyStepUpProof`
+
+verifyStepUpProof
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | VerifyStepUpProofInput (required) |
+
+```typescript
+const result = await db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' } }).execute();
+```
+
 ### `db.mutation.verifyTotp`
 
 verifyTotp

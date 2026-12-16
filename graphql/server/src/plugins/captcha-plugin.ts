@@ -1,6 +1,5 @@
 import '../middleware/types'; // for Request type
 
-import { verifyTurnstileToken } from '@constructive-io/captcha';
 import type { ConstructiveError } from '@constructive-io/errors';
 import { errors } from '@constructive-io/errors';
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
@@ -10,7 +9,7 @@ import type { GraphileConfig } from 'graphile-config';
 import type { DocumentNode, ExecutionResult, SelectionSetNode } from 'graphql';
 import { getOperationAST, GraphQLError, Kind } from 'graphql';
 
-import { logRefusal, routedHostOf, widgetOf } from '../captcha/providers';
+import { verifyRequestCaptcha } from '../captcha/providers';
 
 const log = new Logger('captcha');
 
@@ -98,48 +97,24 @@ export const createCaptchaPlugin = (settings?: CaptchaOptions): GraphileConfig.P
         if (req?.api?.authSettings?.enableCaptcha && args.document) {
           const fields = protectedMutationFields(args.document, args.operationName);
           if (fields.length > 0) {
-            const widget = widgetOf(req.api.authSettings, settings);
-            if (widget.outcome === 'refused') {
-              logRefusal(widget.reason, 'refusing the request', widget.detail);
-              return refuse(errors.CAPTCHA_FAILED());
-            }
-
-            // The verifier refuses a blank secret too. The check also runs
-            // here, before the token check, so that a request without a token
-            // reports the server fault instead of asking for a check that
-            // cannot pass.
-            if (!settings?.secretKey?.trim()) {
-              logRefusal('missing-secret', 'refusing the request');
-              return refuse(errors.CAPTCHA_FAILED());
-            }
-
             // A token is good for one action, so an operation with several gated
-            // fields can never pass. Asking for a token would send the client
-            // to solve a check that cannot let the request through.
-            if (fields.length > 1) {
-              log.warn(`[captcha] ${fields.length} gated fields in one operation; refusing the request`);
-              return refuse(errors.CAPTCHA_FAILED());
-            }
-
-            const token = req.get(CAPTCHA_HEADER);
-            if (!token) return refuse(errors.CAPTCHA_REQUIRED());
-
-            const verdict = await verifyTurnstileToken(token, {
-              secretKey: settings?.secretKey,
-              expectedHostname: routedHostOf(req),
-              expectedHostnames: settings?.expectedHostnames,
-              remoteip: req.clientIp
+            // fields can never pass. Checking after the settings, as the gate
+            // has always done, reports a missing secret before the field count.
+            const result = await verifyRequestCaptcha({
+              req,
+              authSettings: req.api.authSettings,
+              settings,
+              token: req.get(CAPTCHA_HEADER),
+              consequence: 'refusing the request',
+              beforeTokenCheck: () => {
+                if (fields.length > 1) {
+                  log.warn(`[captcha] ${fields.length} gated fields in one operation; refusing the request`);
+                  return errors.CAPTCHA_FAILED();
+                }
+                return undefined;
+              }
             });
-            // A testing secret accepts any token. One line per answer keeps that visible in a busy log.
-            if (verdict.testingKey) {
-              log.warn(
-                '[captcha] testing-key: CAPTCHA_SECRET_KEY is a Turnstile testing key. It does not check for bots, and the hostname rule is skipped for its tokens.'
-              );
-            }
-            if (verdict.outcome === 'refused') {
-              logRefusal(verdict.reason, 'refusing the request', verdict.detail);
-              return refuse(errors.CAPTCHA_FAILED());
-            }
+            if (result.outcome === 'refused') return refuse(result.error);
 
             log.info(`[captcha] Verified for field=${fields[0]}`);
           }

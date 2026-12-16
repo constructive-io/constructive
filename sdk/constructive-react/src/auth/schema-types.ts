@@ -1924,6 +1924,13 @@ export interface VerifyStepUpCodeInput {
   clientMutationId?: string;
   code: string;
 }
+export interface VerifyStepUpProofInput {
+  clientMutationId?: string;
+  /** The method the server should verify. Only server-verified methods are accepted. */
+  method: string;
+  /** The token the client received from the widget for that method. */
+  token: string;
+}
 export interface VerifyTotpInput {
   clientMutationId?: string;
   totpValue: string;
@@ -2557,6 +2564,11 @@ export interface VerifyPhonePayload {
 export interface VerifyStepUpCodePayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface VerifyStepUpProofPayload {
+  clientMutationId?: string | null;
+  /** True once the proof is stamped on the caller's session. */
+  verified: boolean;
 }
 export interface VerifyTotpPayload {
   clientMutationId?: string | null;

@@ -117,6 +117,68 @@ RETURNS boolean AS $$
   SELECT true;
 $$ LANGUAGE sql VOLATILE;
 
+-- ─── Step-up proof stand-in ──────────────────────────────────────────────────
+-- The signed-in fixture session carries a session id so the plugin's stamp
+-- has a caller session to name. The stand-in procedure records the method and
+-- the claims the request lane supplies; it does not take a session argument.
+
+CREATE OR REPLACE FUNCTION "simple-pets-auth-private".authenticate(token_str text)
+RETURNS TABLE (
+  id uuid,
+  user_id uuid,
+  session_id uuid,
+  access_level text,
+  kind text,
+  principal_id uuid,
+  root_session_id uuid,
+  parent_session_id uuid,
+  intent text
+) AS $$
+  SELECT
+    'aaaaaaaa-0000-4000-8000-000000000002'::uuid,
+    'bbbbbbbb-0000-4000-8000-000000000002'::uuid,
+    'cccccccc-0000-4000-8000-000000000002'::uuid,
+    'full'::text,
+    'session'::text,
+    NULL::uuid,
+    NULL::uuid,
+    NULL::uuid,
+    NULL::text
+  WHERE token_str = 'session-token';
+$$ LANGUAGE sql STABLE;
+
+CREATE TABLE "simple-pets-auth-private".stamped_proofs (
+  id serial PRIMARY KEY,
+  method text NOT NULL,
+  user_id uuid,
+  session_id uuid,
+  principal_id uuid,
+  origin text
+);
+GRANT SELECT, INSERT, DELETE ON "simple-pets-auth-private".stamped_proofs TO administrator, authenticated, anonymous;
+GRANT USAGE ON SEQUENCE "simple-pets-auth-private".stamped_proofs_id_seq TO administrator, authenticated, anonymous;
+
+CREATE FUNCTION "simple-pets-auth-private".stamp_session_proof(method text)
+RETURNS boolean AS $$
+DECLARE
+  v_user_id uuid := nullif(current_setting('jwt.claims.user_id', true), '')::uuid;
+  v_session_id uuid := nullif(current_setting('jwt.claims.session_id', true), '')::uuid;
+BEGIN
+  IF v_user_id IS NULL OR v_session_id IS NULL THEN
+    RAISE EXCEPTION 'STEP_UP_SESSION_INVALID' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO "simple-pets-auth-private".stamped_proofs (method, user_id, session_id, principal_id, origin)
+  VALUES (
+    stamp_session_proof.method,
+    v_user_id,
+    v_session_id,
+    nullif(current_setting('jwt.claims.principal_id', true), '')::uuid,
+    nullif(current_setting('jwt.claims.origin', true), '')
+  );
+  RETURN true;
+END;
+$$ LANGUAGE plpgsql VOLATILE SECURITY DEFINER;
+
 -- ─── Metaschema registration ─────────────────────────────────────────────────
 
 SET session_replication_role TO replica;
@@ -131,6 +193,28 @@ INSERT INTO metaschema_modules_public.sessions_module
 VALUES
   ('6dba0005-0000-4000-8000-000000000001', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9',
    '6dba0001-0000-4000-8000-000000000001', '6dba0004-0000-4000-8000-000000000001', 'app_settings_auth')
+ON CONFLICT (id) DO NOTHING;
+
+-- The auth surface resolves the private auth schema for server plugins.
+INSERT INTO metaschema_modules_public.identity_providers_module
+  (id, database_id, scope, schema_id, private_schema_id, table_name)
+VALUES
+  ('6dba0006-0000-4000-8000-000000000001', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', 'app',
+   '6dba0001-0000-4000-8000-000000000001', '6dba0001-0000-4000-8000-000000000001', 'identity_providers')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO metaschema_modules_public.connected_accounts_module
+  (id, database_id, schema_id, private_schema_id, table_name)
+VALUES
+  ('6dba0007-0000-4000-8000-000000000001', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9',
+   '6dba0001-0000-4000-8000-000000000001', '6dba0001-0000-4000-8000-000000000001', 'connected_accounts')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO metaschema_modules_public.emails_module
+  (id, database_id, schema_id, private_schema_id, table_name)
+VALUES
+  ('6dba0008-0000-4000-8000-000000000001', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9',
+   '6dba0001-0000-4000-8000-000000000001', '6dba0001-0000-4000-8000-000000000001', 'emails')
 ON CONFLICT (id) DO NOTHING;
 
 SET session_replication_role TO DEFAULT;

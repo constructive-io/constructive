@@ -67,6 +67,7 @@ import type {
   VerifyPasswordInput,
   VerifyPhoneInput,
   VerifyStepUpCodeInput,
+  VerifyStepUpProofInput,
   VerifyTotpInput,
   ApproveDevicePayload,
   CancelSignUpHandoffPayload,
@@ -128,6 +129,7 @@ import type {
   VerifyPasswordPayload,
   VerifyPhonePayload,
   VerifyStepUpCodePayload,
+  VerifyStepUpProofPayload,
   VerifyTotpPayload,
   ApproveDevicePayloadSelect,
   CancelSignUpHandoffPayloadSelect,
@@ -189,6 +191,7 @@ import type {
   VerifyPasswordPayloadSelect,
   VerifyPhonePayloadSelect,
   VerifyStepUpCodePayloadSelect,
+  VerifyStepUpProofPayloadSelect,
   VerifyTotpPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
@@ -384,6 +387,9 @@ export interface VerifyPhoneVariables {
 }
 export interface VerifyStepUpCodeVariables {
   input: VerifyStepUpCodeInput;
+}
+export interface VerifyStepUpProofVariables {
+  input: VerifyStepUpProofInput;
 }
 export interface VerifyTotpVariables {
   input: VerifyTotpInput;
@@ -2128,6 +2134,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'VerifyStepUpCodePayload'
+        ),
+      }),
+    verifyStepUpProof: <S extends VerifyStepUpProofPayloadSelect>(
+      args: VerifyStepUpProofVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, VerifyStepUpProofPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        verifyStepUpProof: InferSelectResult<VerifyStepUpProofPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'VerifyStepUpProof',
+        fieldName: 'verifyStepUpProof',
+        ...buildCustomDocument(
+          'mutation',
+          'VerifyStepUpProof',
+          'verifyStepUpProof',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'VerifyStepUpProofInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'VerifyStepUpProofPayload'
         ),
       }),
     verifyTotp: <S extends VerifyTotpPayloadSelect>(
