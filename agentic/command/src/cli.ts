@@ -615,7 +615,7 @@ function rejectApprovalFlags(kind: Exclude<Kind, 'passthrough'>, layer: LayerFla
         'invalid-input',
         refused.approve
           ? `--approve does not apply to "${scope.usage}": ${refused.approve}.`
-          : `--approve and ${beside} do not go together: --approve applies one plan, and ${beside === '--yes' ? '--yes applies any plan' : '--dry-run applies none'}.`,
+          : `--approve and ${beside} do not go together: --approve applies one plan, and ${beside === '--yes' ? '--yes applies any non-destructive plan' : '--dry-run applies none'}.`,
         {
           hint: refused.approve ? 'Run it without --approve.' : `Give --approve <id> alone, or ${beside} alone.`,
           next: [helpStep(scope, 'See what the command changes')],
@@ -848,9 +848,19 @@ export function createCli(definition: CliConfig): Cli {
     const named = (from: number, to: number): string => words.slice(from, to).map((word) => word.value).join(' ');
     const indexes = (from: number, to: number) => new Set(words.slice(from, to).map((word) => word.index));
     for (let start = 0; start < words.length && (start === 0 || words[start - 1].mayBeValue); start++) {
+      const stop = leading !== undefined && leading >= start ? leading : words.length;
       for (let end = words.length; end > start; end--) {
         const command = byName.get(named(start, end));
-        if (command) return { kind: 'command', command, path: indexes(start, end) };
+        if (command) {
+          // A 0-positional command that is also a group prefix yields to unknownCommand when a subcommand word follows.
+          const subcommandFollows =
+            !('passthrough' in command) &&
+            groups.has(command.name) &&
+            positionalsOf(command).length === 0 &&
+            end < stop &&
+            !words[end].mayBeValue;
+          if (!subcommandFollows) return { kind: 'command', command, path: indexes(start, end) };
+        }
       }
     }
     const typed = leading ?? words.length;

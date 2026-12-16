@@ -428,7 +428,7 @@ const agentGrant: ChangeCommand<typeof GrantInput, unknown, Planned & { session:
   effect: 'destructive',
   input: GrantInput,
   positionals: ['name'],
-  examples: changeExamples('agent grant helper --schema-changes'),
+  examples: changeExamples('agent grant helper --schema-changes', { destructive: true }),
   plan(input, ctx) {
     personOnly(ctx, 'agent grant');
     const session = openStoredPersonSession(ctx, 'agent grant');
@@ -581,7 +581,7 @@ const agentDelete: ChangeCommand<typeof DeleteInput, unknown, Planned & { sessio
   effect: 'destructive',
   input: DeleteInput,
   positionals: ['name'],
-  examples: changeExamples('agent delete helper'),
+  examples: changeExamples('agent delete helper', { destructive: true }),
   async plan(input, ctx) {
     personOnly(ctx, 'agent delete');
     const session = openStoredPersonSession(ctx, 'agent delete');

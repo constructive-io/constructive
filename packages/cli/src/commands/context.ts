@@ -13,6 +13,7 @@ import {
   listAgents,
   listBackends,
   listEnvironmentProfiles,
+  OVERRIDE_ENV_VARS,
   type Plane,
   readBackend,
   removeBackend,
@@ -93,7 +94,12 @@ export function contextRow(store: ConfigStore, name: string, next: NextBuilder):
 
 const builder = (ctx: CommandContext): NextBuilder => (words, why) => ctx.next(words, why);
 
+function redactTargetForMessage(raw: string): string {
+  return raw.includes('@') ? raw.replace(/^([^/\s]*:\/\/)?[^/\s]*@/, '$1') : raw;
+}
+
 function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): CliError {
+  const safeName = redactTargetForMessage(name);
   const known = listBackends(store).map((context) => context.name);
   const profiles = listEnvironmentProfiles(store, ctx.env)
     .map((profile) => profile.name)
@@ -101,9 +107,9 @@ function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): 
   const available = profiles.length ? ` Available profiles: ${profiles.join(', ')}.` : '';
   return new CliError<CliCode>({
     code: 'not-found',
-    message: `There is no backend context named "${name}". Known contexts: ${known.join(', ') || '(none)'}.`,
+    message: `There is no backend context named "${safeName}". Known contexts: ${known.join(', ') || '(none)'}.`,
     hint: `Pass a stored context name, a domain (for example example.com), or an API/app URL.${available}`,
-    next: [ctx.next(['env'], 'List stored contexts and available environments')]
+    next: [ctx.next(['env'], 'List stored contexts and available environments', { drop: ['--context'] })]
   });
 }
 
@@ -111,7 +117,7 @@ function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): 
 function nextFor(store: ConfigStore, row: ContextRow, ctx: CommandContext): NextStep[] {
   if (row.status === 'incomplete' || row.status === 'invalid') return [row.repair];
   const dropContext = { drop: ['--context'] };
-  if (!store.getCredentials(row.name)) {
+  if (!contextSignedIn(store, row)) {
     return [
       ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in with email and password', dropContext),
       ctx.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', { ...AS_PERSON, ...dropContext })
@@ -121,6 +127,12 @@ function nextFor(store: ConfigStore, row: ContextRow, ctx: CommandContext): Next
 }
 
 const NAME_INPUT = z.object({ name: contextNameInput().describe('Name of the context, as context list shows it') });
+const TARGET_USE_INPUT = z.object({
+  name: z
+    .string()
+    .regex(/\S/, 'must not be blank')
+    .describe('Stored context name, localnet, environments.json profile, bare domain (example.com), or API/app URL')
+});
 
 const contextList: ReadCommand<InputSchema, ContextRow[]> = {
   name: 'context list',
@@ -270,7 +282,8 @@ function activateEnvironmentTarget(
   store: ConfigStore,
   rawTarget: string,
   ctx: CommandContext,
-  alias?: string
+  alias?: string,
+  flag = '<target>'
 ): { row: ContextRow; created: boolean } {
   let resolved;
   try {
@@ -281,7 +294,8 @@ function activateEnvironmentTarget(
         code: 'invalid-input',
         message: error.message,
         hint: 'Pass a stored context name, a domain (for example example.com), localnet, or an API/app URL.',
-        exitCode: ExitCode.usage
+        exitCode: ExitCode.usage,
+        details: { flag }
       });
     }
     throw error;
@@ -301,14 +315,42 @@ function activateEnvironmentTarget(
   return { row: contextRow(store, resolved.name, builder(ctx)), created };
 }
 
-const contextUse: ImmediateCommand<typeof NAME_INPUT, ContextRow> = {
+function overrideVarsSet(env: NodeJS.ProcessEnv): string[] {
+  return OVERRIDE_ENV_VARS.filter((name) => env[name] !== undefined);
+}
+
+function envOverrideCheck(store: ConfigStore, row: ContextRow, ctx: CommandContext): { overriddenByEnv: boolean; warnings: string[]; unsetHint: string } {
+  const activeVars = overrideVarsSet(ctx.env);
+  if (!activeVars.length) return { overriddenByEnv: false, warnings: [], unsetHint: '' };
+  const unsetCmd = `unset ${activeVars.join(' ')}`;
+  const resolved = resolveSession({ store, env: ctx.env });
+  if (resolved.kind === 'invalid-override') {
+    return {
+      overriddenByEnv: true,
+      warnings: [`Environment override (${activeVars.join(', ')}) is set in this shell (${resolved.problem}) and takes precedence over "${row.name}" until you run: ${unsetCmd}.`],
+      unsetHint: unsetCmd
+    };
+  }
+  if ('source' in resolved && resolved.source === 'env' && 'backend' in resolved) {
+    return {
+      overriddenByEnv: true,
+      warnings: [
+        `${activeVars.join(', ')} is set in this shell (${resolved.backend.apiEndpoint}) and takes precedence over "${row.name}" until you run: ${unsetCmd}.`
+      ],
+      unsetHint: unsetCmd
+    };
+  }
+  return { overriddenByEnv: false, warnings: [], unsetHint: '' };
+}
+
+const contextUse: ImmediateCommand<typeof TARGET_USE_INPUT, ContextRow> = {
   name: 'context use',
   summary: 'Switch the active context',
   description:
-    'Switches the active backend context in your store. Accepts a stored context name, localnet, a profile from environments.json, or a domain (example.com expands to https://api.example.com/graphql and stores it automatically).',
+    'Switches the active backend context in your store. Accepts a stored context name, localnet, a profile from environments.json, a domain (example.com expands to https://api.example.com/graphql and stores it automatically), or an API/app URL.',
   effect: 'write',
   immediate: true,
-  input: NAME_INPUT,
+  input: TARGET_USE_INPUT,
   positionals: ['name'],
   examples: [
     { command: `${CLI_NAME} context use example.com` },
@@ -317,12 +359,20 @@ const contextUse: ImmediateCommand<typeof NAME_INPUT, ContextRow> = {
   run(input, ctx) {
     personOnly(ctx, 'context use');
     const store = openCliStore(ctx);
-    const { row } = activateEnvironmentTarget(store, input.name, ctx);
+    const { row } = activateEnvironmentTarget(store, input.name, ctx, undefined, '<name>');
+    const { overriddenByEnv, warnings, unsetHint } = envOverrideCheck(store, row, ctx);
     return {
       data: row,
       id: row.name,
-      text: rowProblem(row) ? `${row.name} is now the active context, but it ${rowProblem(row).sentence}.` : `${row.name} is now the active context.`,
-      next: nextFor(store, row, ctx)
+      text: rowProblem(row)
+        ? `${row.name} is now the active context, but it ${rowProblem(row).sentence}.`
+        : overriddenByEnv
+          ? `Selected ${row.name} in your store, but shell environment overrides take precedence until you run: ${unsetHint}.`
+          : `${row.name} is now the active context.`,
+      ...(warnings.length ? { warnings } : {}),
+      next: overriddenByEnv
+        ? [ctx.next(['env'], `Inspect the active environment after running ${unsetHint}`, { drop: ['--context'] })]
+        : nextFor(store, row, ctx)
     };
   }
 };
@@ -368,10 +418,11 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
     const resolved = resolveSession({ store, env: ctx.env });
     if (resolved.kind === 'invalid-override') {
       throw new CliError<CliCode>({
-        code: 'invalid-input',
+        code: 'invalid-override',
         message: resolved.problem,
         hint: resolved.fix,
-        exitCode: ExitCode.usage
+        exitCode: ExitCode.usage,
+        details: { variable: resolved.variable }
       });
     }
     const rows = listBackends(store).map((context) => toRow(store, context, builder(ctx)));
@@ -396,9 +447,9 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
         source: profile.source
       }))
     ];
-    const hasOverride = Boolean(ctx.env.CONSTRUCTIVE_API_ENDPOINT?.trim());
+    const fromEnv = 'source' in resolved && resolved.source === 'env';
     const currentRow = rows.find((row) => row.current) ?? null;
-    const active: EnvStatusData['active'] = hasOverride && 'backend' in resolved
+    const active: EnvStatusData['active'] = fromEnv && 'backend' in resolved
       ? {
         name: resolved.context,
         apiEndpoint: resolved.backend.apiEndpoint,
@@ -436,16 +487,17 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
         ])
       )
       : '';
+    const dropContext = { drop: ['--context'] };
     const next: NextStep[] = active.source === 'none'
-      ? [ctx.next(['env', 'set', { placeholder: 'domain-or-name' }], 'Choose a backend environment once so subsequent commands need no --api-endpoint')]
+      ? [ctx.next(['env', 'set', { placeholder: 'domain-or-name' }], 'Choose a backend environment once so subsequent commands need no --api-endpoint', dropContext)]
       : !active.signedIn && active.source === 'context' && currentRow
         ? nextFor(store, currentRow, ctx)
         : !active.signedIn
           ? [
-            ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in with email and password'),
-            ctx.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON)
+            ctx.next(['login', '--email', { placeholder: 'email' }, ...passwordWords(ctx.interactive)], 'Sign in with email and password', dropContext),
+            ctx.next(['login', '--browser'], 'Or sign in through your browser (for example with Google)', { ...AS_PERSON, ...dropContext })
           ]
-          : [ctx.next(['status'], 'Check the account, server, and bound database')];
+          : [ctx.next(['status'], 'Check the account, server, and bound database', dropContext)];
     return {
       data: { active, environments },
       text: table ? `${header}\n\n${table}` : header,
@@ -483,31 +535,18 @@ const envSet: ImmediateCommand<typeof EnvSetInput, ContextRow> = {
     const store = openCliStore(ctx);
     const { row } = activateEnvironmentTarget(store, input.target, ctx, input.name);
     const endpoint = 'apiEndpoint' in row && row.apiEndpoint ? ` (${row.apiEndpoint})` : '';
-    const warnings: string[] = [];
-    let overriddenByEnv = false;
-    if (ctx.env.CONSTRUCTIVE_API_ENDPOINT?.trim()) {
-      const resolved = resolveSession({ store, env: ctx.env });
-      if (resolved.kind === 'invalid-override') {
-        overriddenByEnv = true;
-        warnings.push(`CONSTRUCTIVE_API_ENDPOINT is set in this shell (${resolved.problem}) and takes precedence over "${row.name}" until unset.`);
-      } else if ('source' in resolved && resolved.source === 'env' && 'backend' in resolved) {
-        overriddenByEnv = true;
-        warnings.push(
-          `CONSTRUCTIVE_API_ENDPOINT is set to ${resolved.backend.apiEndpoint} in this shell and takes precedence over "${row.name}" until you run: unset CONSTRUCTIVE_API_ENDPOINT.`
-        );
-      }
-    }
+    const { overriddenByEnv, warnings, unsetHint } = envOverrideCheck(store, row, ctx);
     return {
       data: row,
       id: row.name,
       text: rowProblem(row)
         ? `Active environment is now ${row.name}, but it ${rowProblem(row).sentence}.`
         : overriddenByEnv
-          ? `Saved and selected ${row.name}${endpoint} in your store, but CONSTRUCTIVE_API_ENDPOINT is set in this shell and takes precedence until unset.`
+          ? `Saved and selected ${row.name}${endpoint} in your store, but shell environment overrides take precedence until you run: ${unsetHint}.`
           : `Active environment set to ${row.name}${endpoint}. Subsequent commands will use it without --api-endpoint.`,
       ...(warnings.length ? { warnings } : {}),
       next: overriddenByEnv
-        ? [ctx.next(['env'], 'Inspect the active environment after unsetting CONSTRUCTIVE_API_ENDPOINT', { drop: ['--context'] })]
+        ? [ctx.next(['env'], `Inspect the active environment after running ${unsetHint}`, { drop: ['--context'] })]
         : nextFor(store, row, ctx)
     };
   }
@@ -611,7 +650,7 @@ async function resolveExport(network: string | undefined, ctx: CommandContext): 
     throw new CliError<CliCode>({
       code: 'not-found',
       message: 'No backend context is chosen, so there is no network to export the app from.',
-      hint: `Choose one with "${CLI_NAME} context use <name>", or add it with "${CLI_NAME} context add", or pass --network.`,
+      hint: `Choose one with "${CLI_NAME} env set <target>" (or "${CLI_NAME} context use <name>"), or pass --network.`,
       next: [ctx.next(['context', 'list'], 'List the contexts')]
     });
   }

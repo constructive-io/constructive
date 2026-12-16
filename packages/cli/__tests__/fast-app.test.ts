@@ -412,7 +412,6 @@ describe('headless fast-app CLI commands', () => {
       const deployRes = await run(['app', 'deploy', '--skip-build', '--dry-run']);
       expect(deployRes.code).toBe(1);
       expect(deployRes.json.error.code).toBe('backend-error');
-      expect(deployRes.json.error.message).toContain('modules plane unavailable');
     } finally {
       await fake.close();
     }
@@ -432,7 +431,8 @@ describe('headless fast-app CLI commands', () => {
       CONSTRUCTIVE_API_ENDPOINT: 'https://user:supersecret@api.override.test/graphql'
     });
     expect(userinfoEnv.code).toBe(2);
-    expect(userinfoEnv.json.error.code).toBe('invalid-input');
+    expect(userinfoEnv.json.error.code).toBe('invalid-override');
+    expect(userinfoEnv.json.error.details?.variable).toBe('CONSTRUCTIVE_API_ENDPOINT');
     expect(userinfoEnv.out).not.toContain('supersecret');
 
     const envSetUnderOverride = await run(['env', 'set', 'second.example.test'], {
@@ -444,7 +444,7 @@ describe('headless fast-app CLI commands', () => {
       expect.objectContaining({ argv: ['constructive', 'env'] })
     ]);
 
-    // When CONSTRUCTIVE_API_ENDPOINT matches a signed-in stored backend, env reports signedIn: true.
+    // When CONSTRUCTIVE_API_ENDPOINT matches a signed-in stored backend, env aligns with status (source: 'context', signedIn: true).
     const store = openStore(stash);
     const matchingBackend = backendFromEndpoints({ api: 'https://api.match.test/graphql' });
     selectBackend(store, addBackend(store, matchingBackend, 'match.test').name);
@@ -454,7 +454,8 @@ describe('headless fast-app CLI commands', () => {
     });
     expect(matchedEnv.code).toBe(0);
     expect(matchedEnv.json.data.active).toMatchObject({
-      source: 'environment',
+      source: 'context',
+      name: 'match.test',
       apiEndpoint: 'https://api.match.test/graphql',
       signedIn: true
     });
@@ -465,5 +466,136 @@ describe('headless fast-app CLI commands', () => {
     const localVerify = await run(['app', 'verify', '--skip-typecheck', '--skip-routes', '--skip-cdp', '--context', 'nonexistent']);
     expect(localVerify.code).toBe(0);
     expect(localVerify.json.ok).toBe(true);
+  });
+
+  it('enforces red-team hardening across deploy ordering, SSO flags, env/context overrides, and usage error mapping', async () => {
+    // 1. Conflicting/empty SSO flags exit 2 invalid-input (never silently ignored).
+    const browserWithEmail = await run(['login', '--browser', '--email', 'wanted@example.test']);
+    expect(browserWithEmail.code).toBe(2);
+    expect(browserWithEmail.json.error.code).toBe('invalid-input');
+
+    const emptyProvider = await run(['login', '--browser', '--provider', '']);
+    expect(emptyProvider.code).toBe(2);
+    expect(emptyProvider.json.error.code).toBe('invalid-input');
+
+    const passwordEmptyProvider = await run(['login', '--email', 'a@b.test', '--provider', '', '--password-stdin'], {}, 'pw\n');
+    expect(passwordEmptyProvider.code).toBe(2);
+    expect(passwordEmptyProvider.json.error.code).toBe('invalid-input');
+
+    const nonGridBrowser = await run(['login', '--browser', '--api-endpoint', 'https://custom.corp.test/graphql']);
+    expect(nonGridBrowser.code).toBe(2);
+    expect(nonGridBrowser.json.error.code).toBe('invalid-input');
+
+    const appBrowserWithEmail = await run(['app', 'login', '--browser', '--email', 'a@b.test']);
+    expect(appBrowserWithEmail.code).toBe(2);
+    expect(appBrowserWithEmail.json.error.code).toBe('invalid-input');
+
+    const appEmptyProvider = await run(['app', 'login', '--browser', '--provider', '   ']);
+    expect(appEmptyProvider.code).toBe(2);
+    expect(appEmptyProvider.json.error.code).toBe('invalid-input');
+
+    // 2. context use accepts full URLs and mixed-case targets and warns on env overrides.
+    const urlUse = await run(['context', 'use', 'https://api.urluse.example.test/graphql']);
+    expect(urlUse.code).toBe(0);
+    expect(urlUse.json.data).toMatchObject({ name: 'urluse.example.test', apiEndpoint: 'https://api.urluse.example.test/graphql' });
+
+    const caseUse = await run(['context', 'use', 'LocalNet'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
+    expect(caseUse.code).toBe(0);
+    expect(caseUse.json.data).toMatchObject({ name: 'localnet' });
+    expect(caseUse.json.meta.warnings?.[0]).toContain('unset CONSTRUCTIVE_API_ENDPOINT');
+
+    const emptyOverrideWarn = await run(['env', 'set', 'localnet'], { CONSTRUCTIVE_API_ENDPOINT: '' });
+    expect(emptyOverrideWarn.code).toBe(0);
+    expect(emptyOverrideWarn.json.meta.warnings?.[0]).toContain('unset CONSTRUCTIVE_API_ENDPOINT');
+
+    const envDropCtx = await run(['env', '--context', 'nonexistent']);
+    expect(envDropCtx.code).toBe(0);
+    expect(envDropCtx.json.meta.next[0].argv).not.toContain('--context');
+
+    // 3. Usage error mapping for missing spec files, invalid CONSTRUCTIVE_APP_FRAMEWORK, and empty app verify.
+    const missingSpec = await run(['app', 'plan', '--spec', '@does-not-exist.json']);
+    expect(missingSpec.code).toBe(2);
+    expect(missingSpec.json.error.code).toBe('invalid-input');
+
+    const emptySpecPath = await run(['app', 'plan', '--spec', '@']);
+    expect(emptySpecPath.code).toBe(2);
+    expect(emptySpecPath.json.error.code).toBe('invalid-input');
+
+    const badFwEnv = await run(['app', 'init', '--dry-run'], { CONSTRUCTIVE_APP_FRAMEWORK: 'remix' });
+    expect(badFwEnv.code).toBe(2);
+    expect(badFwEnv.json.error.code).toBe('invalid-override');
+    expect(badFwEnv.json.error.details?.variable).toBe('CONSTRUCTIVE_APP_FRAMEWORK');
+
+    const emptyVerify = await run(['app', 'verify', '--skip-typecheck', '--skip-routes', '--skip-cdp']);
+    expect(emptyVerify.code).toBe(2);
+    expect(emptyVerify.json.error.code).toBe('invalid-input');
+
+    // 4. db recreate --name suggests --database-name.
+    const recreateSyn = await run(['db', 'recreate', '--name', 'foo-site', '--with-site', '--dry-run']);
+    expect(recreateSyn.code).toBe(2);
+    expect(recreateSyn.json.error.details?.suggestions).toContain('--database-name');
+
+    // 5. app deploy fails fast on non-site DB BEFORE app-signed-out, sanitizes suggested DB name,
+    // rejects --as <agent>, and uses shared backendError classification on modules errors.
+    let mode: 'no-site' | 'tls-expired' | 'forbidden' | 'unauth' = 'no-site';
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) {
+        if (mode === 'tls-expired') {
+          return { errors: [{ message: 'upstream TLS certificate expired', extensions: { code: 'INTERNAL_SERVER_ERROR', class: 'internal' } }] };
+        }
+        if (mode === 'forbidden') {
+          return { errors: [{ message: 'denied', extensions: { code: 'FORBIDDEN' } }] };
+        }
+        if (mode === 'unauth') {
+          return { errors: [{ message: 'bad token', extensions: { code: 'UNAUTHENTICATED' } }] };
+        }
+        return { data: { siteSurfaceModules: { nodes: [] } } };
+      }
+      return { data: {} };
+    });
+    const dbId = 'd0000000-0000-4000-8000-000000000019';
+    bindDatabase(dbId, '123.app');
+    try {
+      // No app owner session stored! Must still fail with unsupported (not app-signed-out) and sanitized DB name.
+      const deployNoSiteNoAppLogin = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(deployNoSiteNoAppLogin.code).toBe(1);
+      expect(deployNoSiteNoAppLogin.json.error.code).toBe('unsupported');
+      expect(deployNoSiteNoAppLogin.json.meta.next[0].argv).toEqual(['constructive', 'db', 'recreate', 'app-123-app-site', '--with-site']);
+
+      // --as agent must be rejected by personOnly on app deploy.
+      const deployAsAgent = await run(['app', 'deploy', '--as', 'helper', '--skip-build', '--dry-run']);
+      expect(deployAsAgent.code).toBe(2);
+      expect(deployAsAgent.json.error.code).toBe('invalid-input');
+
+      mode = 'tls-expired';
+      const tlsErr = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(tlsErr.code).toBe(1);
+      expect(tlsErr.json.error.code).toBe('backend-error');
+
+      mode = 'forbidden';
+      const forbErr = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(forbErr.code).toBe(1);
+      expect(forbErr.json.error.code).toBe('permission-denied');
+
+      mode = 'unauth';
+      const unauthErr = await run(['app', 'deploy', '--skip-build', '--dry-run']);
+      expect(unauthErr.code).toBe(4);
+      expect(unauthErr.json.error.code).toBe('signed-out');
+      expect(unauthErr.json.meta.next.some((s: { argv: string[] }) => s.argv.includes('--browser'))).toBe(true);
+
+      // Corrupted .constructive/project.json must fail app apply --dry-run with invalid-binding (exit 2).
+      fs.writeFileSync(path.join(project, '.constructive', 'project.json'), '{broken json!!!');
+      const spec = JSON.stringify({
+        version: 1,
+        name: 'Demo',
+        backend: { kind: 'custom', entities: [{ name: 'items', fields: [{ name: 'title', type: 'text', required: true }] }] }
+      });
+      const badBinding = await run(['app', 'apply', '--spec', spec, '--skip-init', '--dry-run']);
+      expect(badBinding.code).toBe(2);
+      expect(badBinding.json.error.code).toBe('invalid-binding');
+    } finally {
+      await fake.close();
+    }
   });
 });

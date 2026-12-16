@@ -3,6 +3,7 @@ import { ConfigStore } from 'appstash';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
+import * as net from 'net';
 import { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,13 +12,22 @@ import { loadSession, openStore } from '../src/account-store';
 import { loadAppSession } from '../src/app-session';
 import { SignInError, signInFailure } from '../src/auth-error';
 import { BackendConfig, backendFromEndpoints, Endpoint, hostedPagesOrigin } from '../src/backend-store';
-import { appBrowserSignIn, browserLaunchSpec, browserSignIn, createPkcePair, providerStartUrl } from '../src/browser-auth';
+import {
+  appBrowserSignIn,
+  browserLaunchSpec,
+  browserSignIn,
+  createPkcePair,
+  fetchSignInOptions,
+  providerStartUrl,
+  windowsCmdFallbackSpec
+} from '../src/browser-auth';
 import { OperationStoppedError } from '../src/operation';
 
-type Reply = { data?: unknown; errors?: unknown[] };
+type Reply = { data?: unknown; errors?: unknown[]; _status?: number; _rawBody?: string };
 
 interface Call {
   op: string;
+  query: string;
   bearer?: string;
   variables: any;
 }
@@ -42,12 +52,20 @@ class FakeBrowserAuth {
           'emails'
         ].find((name) => query.includes(name)) ?? 'unknown';
       const bearer = req.headers.authorization?.replace(/^Bearer /, '');
-      const call: Call = { op, bearer, variables };
+      const call: Call = { op, query, bearer, variables };
       this.calls.push(call);
       const count = this.calls.filter((c) => c.op === op).length;
       const reply = this.replies[op]?.(call, count) ?? { data: {} };
+      res.statusCode = reply._status ?? 200;
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(reply));
+      if (reply._rawBody !== undefined) {
+        res.end(reply._rawBody);
+        return;
+      }
+      const { _status, _rawBody, ...payload } = reply;
+      void _status;
+      void _rawBody;
+      res.end(JSON.stringify(payload));
     });
   });
 
@@ -234,7 +252,7 @@ describe('browser-auth', () => {
     expect(loadSession(store, 'sso.test')?.keyId).toBe('kid-2');
   });
 
-  it('stores nothing when the browser callback returns an error', async () => {
+  it('stores nothing when the browser callback returns an error and does not trust query error as serverCode', async () => {
     await expect(
       browserSignIn({
         store,
@@ -247,8 +265,54 @@ describe('browser-auth', () => {
           return true;
         }
       })
-    ).rejects.toMatchObject({ name: 'SignInError', kind: 'refused', code: 'ACCOUNT_DISABLED' });
+    ).rejects.toMatchObject({
+      name: 'SignInError',
+      kind: 'refused',
+      code: undefined,
+      flow: 'browser',
+      message: expect.stringContaining('ACCOUNT_DISABLED')
+    });
     expect(loadSession(store, 'sso.test')).toBeNull();
+  });
+
+  it('prevents loopback ?error= from forging PRIMARY_AUTH_METHOD_MISMATCH or EMAIL_NOT_VERIFIED and strips ANSI escapes', async () => {
+    for (const forged of ['PRIMARY_AUTH_METHOD_MISMATCH', 'EMAIL_NOT_VERIFIED']) {
+      await expect(
+        browserSignIn({
+          store,
+          backend: fake.backend(),
+          context: 'sso.test',
+          siteOrigin: 'https://app.example.com',
+          openBrowser: async (startUrl) => {
+            const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+            await getUrl(`${redirectUri}?error=${encodeURIComponent(forged)}`);
+            return true;
+          }
+        })
+      ).rejects.toMatchObject({ name: 'SignInError', kind: 'refused', code: undefined, flow: 'browser' });
+    }
+
+    let caught: unknown;
+    try {
+      await browserSignIn({
+        store,
+        backend: fake.backend(),
+        context: 'sso.test',
+        siteOrigin: 'https://app.example.com',
+        openBrowser: async (startUrl) => {
+          const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+          await getUrl(`${redirectUri}?error=${encodeURIComponent('\x1b[31mFAKE_RED\x1b]0;PWN\x07\x1b[0m')}`);
+          return true;
+        }
+      });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(SignInError);
+    expect((caught as SignInError).code).toBeUndefined();
+    expect((caught as SignInError).message).toContain('FAKE_RED');
+    expect((caught as SignInError).message).not.toContain('\x1b');
+    expect((caught as SignInError).message).not.toContain('\x07');
   });
 
   it('stops cleanly and closes the loopback listener on AbortSignal', async () => {
@@ -388,7 +452,7 @@ describe('browser-auth', () => {
     expect(browserLaunchSpec(url, 'linux')).toEqual({ bin: 'xdg-open', args: [url] });
   });
 
-  it('ends the temporary platform session via afterStop even when the caller signal aborts during appBrowserSignIn', async () => {
+  it('ends the temporary platform session via afterStop and throws OperationStoppedError when signal aborts during appBrowserSignIn', async () => {
     const tenant = new FakeBrowserAuth();
     await tenant.start();
     const controller = new AbortController();
@@ -415,9 +479,81 @@ describe('browser-auth', () => {
             }
           })
         )
-      ).rejects.toThrow();
+      ).rejects.toBeInstanceOf(OperationStoppedError);
       expect(fake.calls.map((c) => c.op)).toContain('signOut');
     } finally {
+      await tenant.stop();
+    }
+  });
+
+  it('throws OperationStoppedError when signal aborts an in-flight mintTenantOwnerHandoff request directly', async () => {
+    const tenant = new FakeBrowserAuth();
+    await tenant.start();
+    const slow = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        const { query = '' } = JSON.parse(body || '{}');
+        if (query.includes('mintTenantOwnerHandoff')) {
+          setTimeout(() => {
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ data: { mintTenantOwnerHandoff: null } }));
+          }, 5000).unref();
+          return;
+        }
+        res.setHeader('content-type', 'application/json');
+        if (query.includes('signInOptions')) {
+          res.end(JSON.stringify({
+            data: {
+              signInOptions: {
+                allowPasswordSignIn: true,
+                allowIdentitySignIn: true,
+                identityProviders: [{ slug: 'google', kind: 'oidc', display_name: 'Google' }],
+                nativeSignUpHandoff: true
+              }
+            }
+          }));
+          return;
+        }
+        if (query.includes('exchangeNativeHandoff')) {
+          res.end(JSON.stringify({
+            data: { exchangeNativeHandoff: { result: { userId: 'u-sso-1', accessToken: 'temp-1' } } }
+          }));
+          return;
+        }
+        if (query.includes('emails')) {
+          res.end(JSON.stringify({ data: { emails: { nodes: [{ email: 'sso@example.com', isPrimary: true }] } } }));
+          return;
+        }
+        res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
+      });
+    });
+    await new Promise<void>((resolve) => slow.listen(0, '127.0.0.1', resolve));
+    const slowEp = `http://127.0.0.1:${(slow.address() as AddressInfo).port}/graphql`;
+    const slowBackend = backendFromEndpoints({ api: slowEp, auth: slowEp, modules: slowEp, agent: slowEp, compute: slowEp });
+    const controller = new AbortController();
+    const dbId = 'd0000000-0000-4000-8000-000000000095';
+    try {
+      await expect(
+        appBrowserSignIn({
+          store,
+          context: 'sso.test',
+          backend: slowBackend,
+          database: { id: dbId, name: 'myapp' },
+          siteOrigin: 'https://app.example.com',
+          tenantAuthEndpoint: tenant.endpoint as Endpoint,
+          signal: controller.signal,
+          openBrowser: async (startUrl) => {
+            const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+            await getUrl(`${redirectUri}?code=slow-code-1`);
+            setTimeout(() => controller.abort(), 50);
+            return true;
+          }
+        })
+      ).rejects.toBeInstanceOf(OperationStoppedError);
+    } finally {
+      slow.closeAllConnections();
+      await new Promise((resolve) => slow.close(resolve));
       await tenant.stop();
     }
   });
@@ -471,5 +607,313 @@ describe('browser-auth', () => {
     } finally {
       await tenant.stop();
     }
+  });
+
+  it('throws OperationStoppedError when signal aborts an in-flight mintTenantOwnerHandoff request directly', async () => {
+    const tenant = new FakeBrowserAuth();
+    await tenant.start();
+    const slow = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        const { query = '' } = JSON.parse(body || '{}');
+        if (query.includes('mintTenantOwnerHandoff')) {
+          setTimeout(() => {
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ data: { mintTenantOwnerHandoff: null } }));
+          }, 5000).unref();
+          return;
+        }
+        res.setHeader('content-type', 'application/json');
+        if (query.includes('signInOptions')) {
+          res.end(JSON.stringify({
+            data: {
+              signInOptions: {
+                allowPasswordSignIn: true,
+                allowIdentitySignIn: true,
+                identityProviders: [{ slug: 'google', kind: 'oidc', display_name: 'Google' }],
+                nativeSignUpHandoff: true
+              }
+            }
+          }));
+          return;
+        }
+        if (query.includes('exchangeNativeHandoff')) {
+          res.end(JSON.stringify({
+            data: { exchangeNativeHandoff: { result: { userId: 'u-sso-1', accessToken: 'temp-1' } } }
+          }));
+          return;
+        }
+        if (query.includes('emails')) {
+          res.end(JSON.stringify({ data: { emails: { nodes: [{ email: 'sso@example.com', isPrimary: true }] } } }));
+          return;
+        }
+        res.end(JSON.stringify({ data: { signOut: { clientMutationId: null } } }));
+      });
+    });
+    await new Promise<void>((resolve) => slow.listen(0, '127.0.0.1', resolve));
+    const slowEp = `http://127.0.0.1:${(slow.address() as AddressInfo).port}/graphql`;
+    const slowBackend = backendFromEndpoints({ api: slowEp, auth: slowEp, modules: slowEp, agent: slowEp, compute: slowEp });
+    const controller = new AbortController();
+    const dbId = 'd0000000-0000-4000-8000-000000000095';
+    try {
+      await expect(
+        appBrowserSignIn({
+          store,
+          context: 'sso.test',
+          backend: slowBackend,
+          database: { id: dbId, name: 'myapp' },
+          siteOrigin: 'https://app.example.com',
+          tenantAuthEndpoint: tenant.endpoint as Endpoint,
+          signal: controller.signal,
+          openBrowser: async (startUrl) => {
+            const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+            await getUrl(`${redirectUri}?code=slow-code-1`);
+            setTimeout(() => controller.abort(), 50);
+            return true;
+          }
+        })
+      ).rejects.toBeInstanceOf(OperationStoppedError);
+    } finally {
+      slow.closeAllConnections();
+      await new Promise((resolve) => slow.close(resolve));
+      await tenant.stop();
+    }
+  });
+
+  it('falls back cleanly on HTTP 400 unknown signInOptions and unknown nativeSignUpHandoff errors', async () => {
+    fake.replies.signInOptions = () => ({
+      _status: 400,
+      errors: [{ message: 'Cannot query field "signInOptions" on type "Query".' }]
+    });
+    expect(await fetchSignInOptions(fake.endpoint as Endpoint)).toBeNull();
+
+    fake.calls = [];
+    fake.replies.signInOptions = (call) => {
+      if (call.query.includes('nativeSignUpHandoff')) {
+        return {
+          _status: 400,
+          errors: [{ message: 'Cannot query field "nativeSignUpHandoff" on type "SignInOptionsRecord".' }]
+        };
+      }
+      return {
+        data: {
+          signInOptions: {
+            allowPasswordSignIn: true,
+            allowIdentitySignIn: true,
+            identityProviders: [{ slug: 'google', kind: 'oidc', display_name: 'Google' }]
+          }
+        }
+      };
+    };
+    const legacy = await fetchSignInOptions(fake.endpoint as Endpoint);
+    expect(legacy).toEqual({
+      password: true,
+      identity: true,
+      providers: [{ slug: 'google', kind: 'oidc', displayName: 'Google' }],
+      nativeSignUpHandoff: false
+    });
+    expect(fake.calls.filter((c) => c.op === 'signInOptions')).toHaveLength(2);
+  });
+
+  it('treats signInOptions: null as empty providers rather than legacy fallback, trims provider slugs, and rejects empty requested provider', async () => {
+    fake.replies.signInOptions = () => ({ data: { signInOptions: null } });
+    const opts = await fetchSignInOptions(fake.endpoint as Endpoint);
+    expect(opts).toEqual({ password: false, identity: false, providers: [], nativeSignUpHandoff: false });
+    await expect(
+      browserSignIn({
+        store,
+        backend: fake.backend(),
+        context: 'sso.test',
+        provider: 'nonexistent-idp',
+        siteOrigin: 'https://app.example.com',
+        openBrowser: async () => true
+      })
+    ).rejects.toMatchObject({ name: 'SignInError', kind: 'refused', flow: 'browser' });
+
+    fake.replies.signInOptions = () => ({
+      data: {
+        signInOptions: {
+          allowPasswordSignIn: true,
+          allowIdentitySignIn: true,
+          identityProviders: [
+            { slug: '   ', kind: 'oidc', display_name: 'Blank' },
+            { slug: ' google ', kind: ' oidc ', display_name: ' \x1b[31mGoogle\x1b]0;PWN\x07\x1b[0m ' }
+          ],
+          nativeSignUpHandoff: true
+        }
+      }
+    });
+    expect(await fetchSignInOptions(fake.endpoint as Endpoint)).toEqual({
+      password: true,
+      identity: true,
+      providers: [{ slug: 'google', kind: 'oidc', displayName: 'Google' }],
+      nativeSignUpHandoff: true
+    });
+
+    for (const blank of ['', '   ']) {
+      await expect(
+        browserSignIn({
+          store,
+          backend: fake.backend(),
+          context: 'sso.test',
+          provider: blank,
+          siteOrigin: 'https://app.example.com',
+          openBrowser: async () => true
+        })
+      ).rejects.toMatchObject({ name: 'SignInError', kind: 'invalid-input', flow: 'browser' });
+    }
+  });
+
+  it('handles JSON null body, HTTP 401/403 without errors array, and mfaSetupRequired in mintTenantOwnerHandoff', async () => {
+    const tenant = new FakeBrowserAuth();
+    await tenant.start();
+    const dbId = 'd0000000-0000-4000-8000-000000000096';
+    const runAppSso = () =>
+      appBrowserSignIn({
+        store,
+        context: 'sso.test',
+        backend: fake.backend(),
+        database: { id: dbId, name: 'myapp' },
+        siteOrigin: 'https://app.example.com',
+        tenantAuthEndpoint: tenant.endpoint as Endpoint,
+        openBrowser: async (startUrl) => {
+          const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+          await getUrl(`${redirectUri}?code=platform-code-x`);
+          return true;
+        }
+      });
+    try {
+      fake.replies.mintTenantOwnerHandoff = () => ({ _rawBody: 'null' });
+      await expect(runAppSso()).rejects.toMatchObject({
+        name: 'SignInError',
+        kind: 'server-error',
+        flow: 'browser'
+      });
+
+      fake.replies.mintTenantOwnerHandoff = () => ({ _status: 401, _rawBody: JSON.stringify({ error: 'Unauthorized' }) });
+      await expect(runAppSso()).rejects.toMatchObject({
+        name: 'SignInError',
+        kind: 'server-error',
+        code: 'HTTP_401',
+        flow: 'browser'
+      });
+
+      fake.replies.mintTenantOwnerHandoff = () => ({
+        data: {
+          mintTenantOwnerHandoff: {
+            code: null,
+            userId: 'u-sso-1',
+            mfaRequired: false,
+            mfaSetupRequired: true,
+            deviceApprovalRequired: false
+          }
+        }
+      });
+      await expect(runAppSso()).rejects.toMatchObject({
+        name: 'SignInError',
+        kind: 'second-factor-unsupported',
+        flow: 'browser',
+        message: 'The app database requires setting up a second factor before issuing an owner session. Complete setup in the app UI and retry.'
+      });
+    } finally {
+      await tenant.stop();
+    }
+  });
+
+  it('preserves percent-encoded URLs without doubling % in Windows cmd fallback spec', () => {
+    const url = providerStartUrl('https://app.example.com', {
+      provider: 'google',
+      redirectUri: 'http://127.0.0.1:42424/auth/callback',
+      challenge: 'abc_DEF-123'
+    });
+    const fallback = windowsCmdFallbackSpec(url);
+    expect(fallback.bin).toBe('cmd');
+    expect(fallback.args.slice(0, 3)).toEqual(['/c', 'start', '']);
+    expect(fallback.args[3]).toContain('^&native_redirect_uri=http%3A%2F%2F127.0.0.1%3A42424%2Fauth%2Fcallback^&code_challenge=abc_DEF-123');
+    expect(fallback.args[3]).not.toContain('%%');
+
+    const withMeta = windowsCmdFallbackSpec('https://app.example.com/a?x=1&y=2|3<4>5^6');
+    expect(withMeta.args[3]).toBe('https://app.example.com/a?x=1^&y=2^|3^<4^>5^^6');
+  });
+
+  it('hardens loopback callback against non-origin targets, whitespace codes, duplicate callbacks, and abort-before-wait race', async () => {
+    const rawHttpRequest = (port: number, requestTarget: string): Promise<{ status: number; body: string }> =>
+      new Promise((resolve, reject) => {
+        const socket = net.createConnection({ host: '127.0.0.1', port }, () => {
+          socket.write(`GET ${requestTarget} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`);
+        });
+        let raw = '';
+        socket.on('data', (chunk) => (raw += chunk.toString()));
+        socket.on('end', () => {
+          const [head, body = ''] = raw.split('\r\n\r\n');
+          const status = Number(head.split(' ')[1] ?? 0);
+          resolve({ status, body });
+        });
+        socket.on('error', reject);
+      });
+
+    let duplicateStatus = 0;
+    let duplicateBody = '';
+    let schemeRelStatus = 0;
+    let absTargetStatus = 0;
+    let blankCodeStatus = 0;
+
+    const result = await browserSignIn({
+      store,
+      backend: fake.backend(),
+      context: 'sso.test',
+      siteOrigin: 'https://app.example.com',
+      openBrowser: async (startUrl) => {
+        const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+        const port = Number(new URL(redirectUri).port);
+
+        // Non-origin targets must be rejected (HTTP 400) and never accepted
+        schemeRelStatus = (await rawHttpRequest(port, '//evil.com/auth/callback?code=pwn-scheme-rel')).status;
+        absTargetStatus = (await rawHttpRequest(port, 'http://evil.com/auth/callback?code=pwn-abs')).status;
+
+        // Whitespace-only code must return 404 and keep waiting
+        blankCodeStatus = (await getUrl(`${redirectUri}?code=%20%20%20`)).status;
+
+        // First valid callback succeeds with trimmed code
+        const firstRes = await getUrl(`${redirectUri}?code=%20good-code-1%20`);
+        expect(firstRes.status).toBe(200);
+
+        // Second/late callback receives 409 plain text (not DONE_PAGE 200)
+        const secondRes = await getUrl(`${redirectUri}?code=late-code-2`);
+        duplicateStatus = secondRes.status;
+        duplicateBody = secondRes.body;
+        return true;
+      }
+    });
+
+    expect(schemeRelStatus).toBe(400);
+    expect(absTargetStatus).toBe(400);
+    expect(blankCodeStatus).toBe(404);
+    expect(duplicateStatus).toBe(409);
+    expect(duplicateBody).not.toContain('Return to your terminal');
+    const exchangeCall = fake.calls.find((c) => c.op === 'exchangeNativeHandoff')!;
+    expect(exchangeCall.variables.input.code).toBe('good-code-1');
+    expect(result.session.userId).toBe('u-sso-1');
+
+    // Race: callback arrives during openBrowser() AND signal aborts before listener.wait()
+    fake.calls = [];
+    const controller = new AbortController();
+    await expect(
+      browserSignIn({
+        store,
+        backend: fake.backend(),
+        context: 'sso.test',
+        siteOrigin: 'https://app.example.com',
+        signal: controller.signal,
+        openBrowser: async (startUrl) => {
+          const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+          await getUrl(`${redirectUri}?code=unconsumed-code`);
+          controller.abort();
+          return true;
+        }
+      })
+    ).rejects.toBeInstanceOf(OperationStoppedError);
+    expect(fake.calls.filter((c) => c.op === 'exchangeNativeHandoff')).toHaveLength(0);
   });
 });

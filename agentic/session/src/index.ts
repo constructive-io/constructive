@@ -64,7 +64,7 @@ export {
   signUp,
   verifySession
 } from './auth';
-export { SignInError, type SignInErrorKind } from './auth-error';
+export { SignInError, type SignInErrorKind, type SignInFlow } from './auth-error';
 export {
   addBackend,
   type BackendConfig,
@@ -107,7 +107,8 @@ export {
   type PkcePair,
   providerStartUrl,
   type SignInOptions,
-  type SignInProvider
+  type SignInProvider,
+  windowsCmdFallbackSpec
 } from './browser-auth';
 export { type ConstructiveEnv, getConstructiveEnv } from './env';
 export { OperationStoppedError } from './operation';

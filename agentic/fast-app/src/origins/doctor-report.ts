@@ -10,6 +10,7 @@ export type ProbeResult = { origin: string; endpoint: Endpoint; allowed: boolean
 export type DoctorVerdict =
   | 'healthy'
   | 'fixed'
+  | 'needs-fix'
   | 'waiting-for-server'
   | 'needs-owner'
   | 'needs-sign-in'
@@ -22,6 +23,8 @@ export type DoctorInput = {
   before: ProbeResult[];
   findings: OriginFinding[];
   after: ProbeResult[];
+  /** True when doctor only probed without attempting CORS repairs (`--check-only`). */
+  checkOnly?: boolean;
   /** Optional host-specific next-step overrides (e.g., Desktop Settings vs CLI commands). */
   nextHints?: Partial<Record<DoctorVerdict, string>>;
 };
@@ -29,6 +32,8 @@ export type DoctorInput = {
 const DEFAULT_NEXT: Record<DoctorVerdict, string> = {
   healthy: 'Browser access is fine. If pages still fail, read the failures reported by app verify.',
   fixed: 'Run app verify to check the pages.',
+  'needs-fix':
+    'One or more app origins were refused by CORS preflight and no changes were made. Run app doctor without --check-only to add missing origins and refresh the server.',
   'waiting-for-server':
     'The backend lists every origin, but its server is still answering from a cached copy. Wait up to 5 minutes and run app doctor again; do not work around CORS in app code or a proxy.',
   'needs-owner':
@@ -39,10 +44,10 @@ const DEFAULT_NEXT: Record<DoctorVerdict, string> = {
     'The backend refused the Constructive session. Sign in again and re-run app doctor.',
   blocked: 'A CORS list could not change for the reason above. Do not work around it in app code.',
   unreachable:
-    'The app API did not answer at all, so this is not CORS: check the backend or network and try again.'
+    'One or more app API endpoints did not answer at all, so this is not CORS: check the backend or network and try again.'
 };
 
-function verdictOf({ before, findings, after }: DoctorInput): DoctorVerdict {
+function verdictOf({ before, findings, after, checkOnly }: DoctorInput): DoctorVerdict {
   const statuses = new Set(findings.map((f) => f.status));
   if (statuses.has('signed-out')) return 'signed-out';
   if (statuses.has('needs-sign-in')) return 'needs-sign-in';
@@ -50,9 +55,11 @@ function verdictOf({ before, findings, after }: DoctorInput): DoctorVerdict {
   const probes = after.length > 0 ? after : before;
   if (probes.length > 0 && probes.every((p) => p.allowed === null)) return 'unreachable';
   if (probes.some((p) => p.allowed === false)) {
+    if (checkOnly || findings.length === 0) return 'needs-fix';
     const ownerless = findings.some((f) => f.refresh?.status === 'no-owner-session');
     return ownerless ? 'needs-owner' : 'waiting-for-server';
   }
+  if (probes.some((p) => p.allowed === null)) return 'unreachable';
   const refreshed = findings.some((f) => f.refresh?.status === 'refreshed');
   return statuses.has('added') || refreshed ? 'fixed' : 'healthy';
 }

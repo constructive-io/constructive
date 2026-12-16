@@ -37,6 +37,9 @@ ${table([
     ['CONSTRUCTIVE_USER_ID', 'with CONSTRUCTIVE_ACCESS_TOKEN: an account for CI, in place of a session'],
     ['CONSTRUCTIVE_ACCESS_TOKEN', 'the access token of that account'],
     ['CONSTRUCTIVE_API_KEY', 'optional: the API key of that account'],
+    ['CONSTRUCTIVE_ENVIRONMENTS', 'optional path to an environments.json file listing named backend profiles'],
+    ['CONSTRUCTIVE_TEMPLATE_DIR', 'local template directory used by app init / app apply instead of fetching'],
+    ['CONSTRUCTIVE_APP_FRAMEWORK', 'default fast-app framework (nextjs, vite, or tanstack) when --framework is omitted'],
     [STASH_DIR_ENV, `keeps the store in <dir>/.${STASH_NAME}/, and turns off the update check`],
     ['CI', 'turns prompts off, as --no-input does, and the update check'],
     [AGENT_VARIABLES.join(', '), 'an agent runs the command: no prompt, so a change stops for --approve'],
@@ -58,13 +61,13 @@ ${table([
     [String(ExitCode.failure), 'failed', 'error.code says why; meta.next holds the steps'],
     [String(ExitCode.usage), 'bad input; nothing ran', '<command> --schema'],
     [String(ExitCode.approvalRequired), 'needs the person\'s approval; nothing changed', 'show error.details.plan, then run the --approve step once they approve'],
-    [String(ExitCode.signInRequired), 'needs the person\'s sign-in', 'meta.next holds the sign-in step, which takes their password'],
+    [String(ExitCode.signInRequired), 'needs the person (sign-in or interactive terminal confirmation)', 'meta.next holds the sign-in (browser SSO or password) or interactive terminal step'],
     [String(ExitCode.hangup), 'stopped because the terminal closed (SIGHUP)', 'as for 130'],
     [String(ExitCode.interrupted), 'canceled at a prompt, or interrupted (Ctrl-C)', 'a cancel changed nothing; after Ctrl-C during a change, check the state first'],
     [String(ExitCode.terminated), 'stopped by SIGTERM, such as a time limit of the caller', 'as for 130']
   ])}
 
-Exit 3 and 4 say that the next step needs the person: their approval of the plan (exit 3), or their password, or the code of their second factor, to sign in (exit 4). A script tells "ask the person" from "failed" without reading the output; in JSON, \`error.userActionRequired\` is true for them. An agent runs the sign-in step only when the person asked it to and gave the secret in an environment variable or a file, which it pipes to \`--password-stdin\`. A failure also has a code: \`error.code\` in JSON, and \`Error (<code>)\` in text. A code means the same in every command.
+Exit 3 and 4 say that the next step needs the person: their approval of the plan (exit 3), or their sign-in (browser SSO with \`login --browser\` / \`app login --browser\`, password, or second-factor code) or interactive terminal confirmation of a destructive change (exit 4). A script tells "ask the person" from "failed" without reading the output; in JSON, \`error.userActionRequired\` is true for them. An agent runs a password sign-in step only when the person asked it to and gave the secret in an environment variable or a file, which it pipes to \`--password-stdin\`. A failure also has a code: \`error.code\` in JSON, and \`Error (<code>)\` in text. A code means the same in every command.
 
 The codes of the command line:
 
@@ -146,7 +149,7 @@ ${list([
     '`agent delete <name>` deletes the principal, which ends its key and tokens at once. `logout` does not: each agent keeps its key until it ends or you delete the agent.'
   ])}
 
-A command acts as you unless it says \`--as <name>\`. Then it acts as that agent: on your terminal each change it makes asks you first, and every next step keeps \`--as\`; \`whoami\` and \`status\` say which agent acts, what it may do and when its key ends. \`login\`, \`logout\`, the \`context\` commands and the \`agent\` commands always act as you. ${SHELL_LIMIT}
+A command acts as you unless it says \`--as <name>\`. Then it acts as that agent: on your terminal each change it makes asks you first, and every next step keeps \`--as\`; \`whoami\` and \`status\` say which agent acts, what it may do and when its key ends. \`login\`, \`logout\`, the \`env\` and \`context\` commands, \`app deploy\`, and the \`agent\` commands always act as you. ${SHELL_LIMIT}
 
 ${list([
     'When the backend refuses the agent\'s token before it ends, a read or a plan gets one new token and runs again. A change that is being applied does not run again by itself, since part of it may be made: it fails with `signed-out` (exit 1, retryable).',
@@ -320,6 +323,7 @@ const FILES = `${table([
   ['PATH', 'WHAT IT HOLDS'],
   [`~/.${STASH_NAME}/`, 'the store, shared with the agent CLI and the desktop app; only you can read it'],
   [`~/.${STASH_NAME}/config/`, 'the contexts, the session of each (your 30-day API key) and the key of each agent'],
+  [`~/.${STASH_NAME}/config/environments.json`, 'optional named backend profiles ({ "environments": [{ "name", "scheme", "hostSuffix", "port?" }] }); Desktop also writes ~/.constructive/config/constructive-desktop/environments.json'],
   [`~/.${STASH_NAME}/cache/`, 'the access token of each agent, and the update check; safe to delete'],
   ['.constructive/project.json', 'the project binding, and the agent name that setup agent writes; git leaves it out'],
   ...hosts.map((host) => [host.mcpFile, `the MCP entry of ${host.label}`])

@@ -1,10 +1,10 @@
-import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type NextStep } from '@agentic-kit/command';
+import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type NextStep, visibleText } from '@agentic-kit/command';
 import { appTokenExpiry, projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
-import { appAuthEndpoint, appBrowserSignIn, type AppSession, appSignIn, appSignOut, loadAppSession, OperationStoppedError, SignInError } from '@agentic-kit/session';
+import { appAuthEndpoint, appBrowserSignIn, type AppSession, appSignIn, appSignOut, EndpointError, loadAppSession, OperationStoppedError, SignInError } from '@agentic-kit/session';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
-import { activeAccount, type ActiveBackend, activeBackend, AFTER_APP_SIGN_IN, appSignInStep, AS_PERSON, CLI_NAME, CODE_STDIN, NO_PROMPT_CAUSE, openPersonSession, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
+import { activeAccount, type ActiveBackend, activeBackend, AFTER_APP_SIGN_IN, appSignInSteps, AS_PERSON, CLI_NAME, CODE_STDIN, NO_PROMPT_CAUSE, openPersonSession, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
 import { readBoundDatabase } from './bound-database';
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
@@ -21,7 +21,7 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
     throw new CliError<CliCode>({
       code: 'invalid-input',
       message: 'The backend of this run comes from the environment, and an app sign-in is kept under a stored context, so there is none to use.',
-      hint: `Unset the CONSTRUCTIVE_* endpoint variables and run "${CLI_NAME} context use <name>", or add the backend with "${CLI_NAME} context add".`,
+      hint: `Unset the CONSTRUCTIVE_* endpoint variables and run "${CLI_NAME} env set <target>" (or "${CLI_NAME} context use <name>").`,
       exitCode: ExitCode.usage
     });
   }
@@ -64,7 +64,12 @@ export async function afterAppSignIn(ctx: CommandContext, steps: NextStep[]): Pr
   const app = await appUserOf(session, ctx.cwd);
   if (!app || (app.user && appTokenExpiry(app.user.expiresAt).usable)) return steps;
   return [
-    appSignInStep(ctx, activeAccount(session)?.email, `Sign in to the app ${app.database.name} as its owner first, with the person's own email and password: the steps after this act as that sign-in`),
+    ...appSignInSteps(
+      ctx,
+      activeAccount(session)?.email,
+      `Sign in to the app ${app.database.name} as its owner first, with the person's own email and password: the steps after this act as that sign-in`,
+      `Or sign in to the app ${app.database.name} as its database owner through your browser (for Google/SSO accounts)`
+    ),
     ...steps.map((step) => ({ ...step, when: AFTER_APP_SIGN_IN }))
   ];
 }
@@ -110,13 +115,35 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
   ],
   async run(input, ctx) {
     personOnly(ctx, 'app login', "signs in one of the app's own users, and an agent has no part in it");
-    if (input.provider && !input.browser) {
+    if (input.provider !== undefined) {
+      if (!input.browser) {
+        throw new CliError<CliCode>({
+          code: 'invalid-input',
+          message: '--provider is used only with --browser.',
+          hint: input.provider.trim()
+            ? `Run \`${CLI_NAME} app login --browser --provider ${input.provider.trim()}\`.`
+            : `Run \`${CLI_NAME} app login --browser\`.`,
+          exitCode: ExitCode.usage,
+          details: { flag: '--provider' }
+        });
+      }
+      if (!input.provider.trim()) {
+        throw new CliError<CliCode>({
+          code: 'invalid-input',
+          message: '--provider cannot be empty.',
+          hint: 'Pass a provider slug such as --provider google, or omit --provider to use the default browser provider.',
+          exitCode: ExitCode.usage,
+          details: { flag: '--provider' }
+        });
+      }
+    }
+    if (input.browser && input.email !== undefined) {
       throw new CliError<CliCode>({
         code: 'invalid-input',
-        message: '--provider is used only with --browser.',
-        hint: `Run \`${CLI_NAME} app login --browser --provider ${input.provider}\`.`,
+        message: '--browser cannot be combined with --email.',
+        hint: 'Use --browser on its own in a terminal, or use --email with password sign-in.',
         exitCode: ExitCode.usage,
-        details: { flag: '--provider' }
+        details: { flag: '--browser' }
       });
     }
     if (input.browser && (input.password_stdin || input.code_stdin)) {
@@ -164,13 +191,14 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
           context: app.context,
           backend: app.backend,
           database: app.database,
-          ...(input.provider ? { provider: input.provider } : {}),
+          ...(input.provider ? { provider: input.provider.trim() } : {}),
           signal: ctx.signal,
           onUrl: ({ url, displayName, opened }) => {
+            const safeName = visibleText(displayName);
             ctx.stderr.write(
               opened
-                ? `Opened ${displayName} sign-in in your browser.\n`
-                : `Open this URL in your browser to sign in with ${displayName}:\n`
+                ? `Opened ${safeName} sign-in in your browser.\n`
+                : `Open this URL in your browser to sign in with ${safeName}:\n`
             );
             ctx.stderr.write(`  ${url}\n`);
             ctx.stderr.write('Finish signing in in the browser, then click the return button on the confirmation page to complete app owner login.\n');
@@ -178,15 +206,29 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
         });
       } catch (error) {
         if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-        if (error instanceof SignInError) throw signInFailed(error);
+        if (error instanceof SignInError) throw signInFailed(error, undefined, undefined, { browser: true });
         throw error;
       }
     } else {
       const email = input.email as string;
+      let authEndpoint: string;
+      try {
+        authEndpoint = appAuthEndpoint(app.backend, app.database.name);
+      } catch (error) {
+        if (error instanceof EndpointError) {
+          throw new CliError<CliCode>({
+            code: 'invalid-input',
+            message: error.message,
+            hint: 'App sign-in requires a standard Constructive backend (api.<domain>) so the app auth endpoint can be derived.',
+            exitCode: ExitCode.usage
+          });
+        }
+        throw error;
+      }
       const step = {
         store: session.store,
         context: app.context,
-        authEndpoint: appAuthEndpoint(app.backend, app.database.name),
+        authEndpoint,
         email,
         command: 'app login',
         prompt: 'App password',

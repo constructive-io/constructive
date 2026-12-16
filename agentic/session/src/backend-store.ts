@@ -3,7 +3,7 @@ import { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { checkContextName, ContextNameError, currentContextName, loadSession, storeDirs } from './account-store';
+import { checkContextName, ContextNameError, currentContextName, isContextName, loadSession, storeDirs } from './account-store';
 import { listAgentNames } from './agent-store';
 
 /** Every Constructive plane a binary talks to, one GraphQL endpoint each, as text: what a record on disk holds. */
@@ -83,20 +83,37 @@ export class EndpointError extends Error {
   }
 }
 
+function stripAuthorityUserinfo(raw: string): string {
+  if (raw.includes('://')) {
+    return raw.replace(/(\/\/)[^/?#\\]*@/, '$1');
+  }
+  return raw.replace(/^[^/?#\\]*@/, '');
+}
+
 function shown(endpoint: string): string {
+  if (!endpoint.includes('://') && /^[^/?#\\]*@/.test(endpoint)) {
+    return stripAuthorityUserinfo(endpoint);
+  }
   try {
     const url = new URL(endpoint);
     url.username = '';
     url.password = '';
     return url.toString();
   } catch {
-    return endpoint.replace(/\/\/[^/@]*@/, '//');
+    return stripAuthorityUserinfo(endpoint);
   }
 }
 
 /** `raw` as an endpoint of `plane`, or the `EndpointError` that says why it cannot be one. */
 export function checkedEndpoint(plane: Plane, raw: string): Endpoint {
   const endpoint = raw.trim();
+  if (!endpoint.includes('://') && /^[^/?#\\]*@/.test(endpoint)) {
+    throw new EndpointError(
+      'userinfo',
+      plane,
+      `The ${plane} endpoint ${shown(endpoint) || '(redacted)'} has a user name or password in it, which would go to every plane. Remove it; sign in with email and password instead.`
+    );
+  }
   let url: URL;
   try {
     url = new URL(endpoint);
@@ -105,6 +122,9 @@ export function checkedEndpoint(plane: Plane, raw: string): Endpoint {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new EndpointError('scheme', plane, `The ${plane} endpoint ${shown(endpoint)} uses ${url.protocol}, but only http and https are supported. Pass an http or https URL.`);
+  }
+  if (url.port === '0') {
+    throw new EndpointError('not-a-url', plane, `The ${plane} endpoint "${shown(endpoint)}" uses port 0, which is not a valid port. Pass a port between 1 and 65535.`);
   }
   if (url.protocol === 'http:' && !isLoopback(url)) {
     throw new EndpointError(
@@ -116,7 +136,7 @@ export function checkedEndpoint(plane: Plane, raw: string): Endpoint {
   if (url.username || url.password) {
     throw new EndpointError('userinfo', plane, `The ${plane} endpoint ${shown(endpoint)} has a user name or password in it, which would go to every plane. Remove it; sign in with email and password instead.`);
   }
-  return endpoint as Endpoint;
+  return url.toString() as Endpoint;
 }
 
 /** Five endpoints of a backend, each checked as given, none derived. Throws `EndpointError`. */
@@ -177,7 +197,10 @@ export function backendFromEndpoints(endpoints: { api: string } & Partial<Record
  * `{scheme}://{plane}.{suffix}[:{port}]/graphql`, with the same scheme, suffix
  * and port. Anything else is not one of the well-known grids.
  */
-function endpointGrid(config: BackendEndpoints): { scheme: string; suffix: string; port: string } | null {
+function endpointGrid(
+  config: BackendEndpoints,
+  { allowTrailingSlash = false } = {}
+): { scheme: string; suffix: string; port: string } | null {
   let grid: { scheme: string; suffix: string; port: string } | null = null;
   for (const plane of PLANES) {
     let url: URL;
@@ -186,7 +209,8 @@ function endpointGrid(config: BackendEndpoints): { scheme: string; suffix: strin
     } catch {
       return null;
     }
-    if (url.pathname !== '/graphql' || url.search || url.hash || url.username || url.password) return null;
+    const validPath = url.pathname === '/graphql' || (allowTrailingSlash && url.pathname === '/graphql/');
+    if (!validPath || url.search || url.hash || url.username || url.password) return null;
     if (!url.hostname.startsWith(`${plane}.`)) return null;
     const next = { scheme: url.protocol, suffix: url.hostname.slice(plane.length + 1), port: url.port };
     if (!next.suffix) return null;
@@ -201,7 +225,7 @@ function endpointGrid(config: BackendEndpoints): { scheme: string; suffix: strin
  * planes (`app.<suffix>`). Null when the backend's planes do not share one grid.
  */
 export function hostedPagesOrigin(config: BackendEndpoints): string | null {
-  const grid = endpointGrid(config);
+  const grid = endpointGrid(config, { allowTrailingSlash: true });
   if (!grid) return null;
   return `${grid.scheme}//app.${grid.suffix}${grid.port ? `:${grid.port}` : ''}`;
 }
@@ -242,7 +266,8 @@ export type NamedBackendContext = Exclude<BackendContext, { status: 'invalid-nam
 function fromTargets(name: string, current: boolean, targets: Targets): NamedBackendContext {
   const missing = PLANES.filter((plane) => !targets?.[plane]?.endpoint);
   if (missing.length > 0) {
-    const apiEndpoint = targets?.api?.endpoint;
+    const rawApi = targets?.api?.endpoint?.trim();
+    const apiEndpoint = rawApi ? shown(rawApi) : undefined;
     return { name, current, status: 'incomplete', missing, ...(apiEndpoint ? { apiEndpoint } : {}) };
   }
   try {
@@ -364,7 +389,14 @@ const ENVIRONMENTS_FILE = 'environments.json';
 const DESKTOP_CONFIG_SUBDIR = 'constructive-desktop';
 const ENVIRONMENTS_ENV_VAR = 'CONSTRUCTIVE_ENVIRONMENTS';
 const LOCALNET_API_ENDPOINT = 'http://api.localhost/graphql';
-const BARE_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?(?:\/(?:graphql)?)?$/i;
+const IPV4_TARGET_RE = /^\d{1,3}(?:\.\d{1,3}){3}(?::[^/?#\s]*)?(?:[/?#].*)?$/;
+const BARE_LOCALHOST_RE = /^localhost(?::[^/?#\s]*|\/.*)$/i;
+const BARE_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::([^/?#\s]*))?(?:\/(?:graphql\/?)?)?$/i;
+const SCHEME_PREFIX_RE = /^[a-z][a-z0-9+.-]*:/i;
+
+function shownTarget(raw: string): string {
+  return shown(raw).replace(/[?#].*$/, '');
+}
 
 function parseEnvironmentEntry(entry: unknown): EnvironmentProfile | null {
   if (!entry || typeof entry !== 'object') return null;
@@ -451,34 +483,80 @@ export function listEnvironmentProfiles(
  * Normalizes a shorthand environment target (`localnet`, `example.com`, `app.example.com`, `https://app.example.com`,
  * or `https://api.example.com/graphql`) into a full checked 5-plane `BackendConfig`.
  * Returns `null` when `raw` looks like a plain context name rather than a domain or URL.
- * Throws `EndpointError` when `raw` is a malformed or insecure URL.
+ * Throws `EndpointError` when `raw` is empty, malformed, insecure, contains userinfo, or cannot derive planes.
  */
 export function normalizeBackendTarget(raw: string): BackendConfig | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    throw new EndpointError(
+      'not-a-url',
+      'api',
+      'The environment target cannot be empty. Pass a stored context name, a domain (for example example.com), localnet, or an API/app URL.'
+    );
+  }
   if (trimmed.toLowerCase() === 'localnet') {
     return backendFromEndpoints({ api: LOCALNET_API_ENDPOINT });
+  }
+  if (!trimmed.includes('://') && /^[^/?#\\]*@/.test(trimmed)) {
+    throw new EndpointError(
+      'userinfo',
+      'api',
+      `The api endpoint "${shownTarget(trimmed) || '(redacted)'}" has a user name or password in it, which would go to every plane. Remove it; sign in with email and password instead.`
+    );
   }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
     const checked = checkedEndpoint('api', trimmed);
     const url = new URL(checked);
+    url.search = '';
+    url.hash = '';
     const labels = url.hostname.split('.');
     const barePath = url.pathname === '' || url.pathname === '/';
     if (labels[0] === 'app' && labels.length >= 2) {
       url.hostname = `api.${labels.slice(1).join('.')}`;
       url.pathname = '/graphql';
-      url.search = '';
-      url.hash = '';
     } else if (labels[0] === 'api' && labels.length >= 2) {
-      if (barePath) url.pathname = '/graphql';
+      if (barePath || /^\/graphql\/+$/i.test(url.pathname)) url.pathname = '/graphql';
     } else if (barePath && labels.length >= 2 && !/^\d+(\.\d+){3}$/.test(url.hostname)) {
       url.hostname = `api.${url.hostname}`;
       url.pathname = '/graphql';
     }
     return backendFromEndpoints({ api: url.toString() });
   }
-  if (BARE_DOMAIN_RE.test(trimmed)) {
-    const withoutPath = trimmed.replace(/(?:\/graphql|\/)$/i, '');
+  if (IPV4_TARGET_RE.test(trimmed)) {
+    throw new EndpointError(
+      'not-derivable',
+      'api',
+      `Cannot derive the other planes from IP address "${shownTarget(trimmed)}": the five backend planes are derived only from a domain name (such as example.com) or an api.<domain> URL. Give every plane endpoint explicitly with context add.`
+    );
+  }
+  if (BARE_LOCALHOST_RE.test(trimmed)) {
+    throw new EndpointError(
+      'not-derivable',
+      'api',
+      `Cannot derive the other planes from "${shownTarget(trimmed)}": bare localhost has no subdomain prefix. Use "localnet" for a local backend, or pass every plane endpoint explicitly with context add.`
+    );
+  }
+  const domainMatch = BARE_DOMAIN_RE.exec(trimmed);
+  if (domainMatch) {
+    const portStr = domainMatch[1];
+    if (portStr !== undefined) {
+      if (!/^\d+$/.test(portStr)) {
+        throw new EndpointError(
+          'not-a-url',
+          'api',
+          `The environment "${shownTarget(trimmed)}" does not have a valid port. Pass a port between 1 and 65535.`
+        );
+      }
+      const portNum = Number(portStr);
+      if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+        throw new EndpointError(
+          'not-a-url',
+          'api',
+          `The environment "${shownTarget(trimmed)}" uses port ${portStr}, which is outside the valid range 1-65535.`
+        );
+      }
+    }
+    const withoutPath = trimmed.replace(/\/(?:graphql\/?)?$/i, '');
     let probeUrl: URL;
     try {
       probeUrl = new URL(`http://${withoutPath}`);
@@ -486,21 +564,42 @@ export function normalizeBackendTarget(raw: string): BackendConfig | null {
       throw new EndpointError(
         'not-a-url',
         'api',
-        `The environment "${trimmed}" is not a valid host or URL. Pass a domain such as example.com or an absolute URL such as https://api.example.com/graphql.`
+        `The environment "${shownTarget(trimmed)}" is not a valid host or URL. Pass a domain such as example.com or an absolute URL such as https://api.example.com/graphql.`
       );
     }
     const hostOnly = probeUrl.hostname.toLowerCase();
     const scheme = isLoopback(probeUrl) ? 'http' : 'https';
     const labels = hostOnly.split('.');
-    const apiHostPort =
+    const apiHost =
       labels[0] === 'api'
-        ? withoutPath
+        ? hostOnly
         : labels[0] === 'app'
-          ? `api.${withoutPath.slice('app.'.length)}`
-          : `api.${withoutPath}`;
-    return backendFromEndpoints({ api: `${scheme}://${apiHostPort}/graphql` });
+          ? `api.${labels.slice(1).join('.')}`
+          : `api.${hostOnly}`;
+    const portSuffix = portStr !== undefined ? `:${Number(portStr)}` : '';
+    return backendFromEndpoints({ api: `${scheme}://${apiHost}${portSuffix}/graphql` });
   }
-  return null;
+  if (/^https?:/i.test(trimmed)) {
+    throw new EndpointError(
+      'not-a-url',
+      'api',
+      `The api endpoint "${shownTarget(trimmed)}" is not an absolute URL. Pass one such as https://api.example.com/graphql.`
+    );
+  }
+  if (SCHEME_PREFIX_RE.test(trimmed)) {
+    const proto = trimmed.slice(0, trimmed.indexOf(':') + 1).toLowerCase();
+    throw new EndpointError(
+      'scheme',
+      'api',
+      `The api endpoint "${shownTarget(trimmed)}" uses ${proto}, but only http and https are supported. Pass an http or https URL.`
+    );
+  }
+  if (isContextName(trimmed.toLowerCase())) return null;
+  throw new EndpointError(
+    'not-a-url',
+    'api',
+    `The environment "${shownTarget(trimmed)}" is not a valid context name, domain, or URL. Pass a stored context name, a domain (for example example.com), localnet, or an API/app URL.`
+  );
 }
 
 export type ResolvedEnvironmentTarget =
@@ -510,7 +609,7 @@ export type ResolvedEnvironmentTarget =
 
 /**
  * Resolves a human-friendly target for `env set` / `context use`:
- * 1. An existing stored context name (with optional `--name` alias copy),
+ * 1. An existing stored context name (case-insensitive, with optional `--name` alias copy),
  * 2. A profile name from shared `environments.json` or the well-known `localnet` grid,
  * 3. A bare domain or URL shorthand (`example.com`, `https://app.example.com`, `https://api.example.com/graphql`).
  */
@@ -520,21 +619,36 @@ export function resolveEnvironmentTarget(
   options: { name?: string; env?: Record<string, string | undefined> } = {}
 ): ResolvedEnvironmentTarget {
   const trimmed = raw.trim();
-  if (!trimmed) return { kind: 'not-found' };
+  if (!trimmed) {
+    throw new EndpointError(
+      'not-a-url',
+      'api',
+      'The environment target cannot be empty. Pass a stored context name, a domain (for example example.com), localnet, or an API/app URL.'
+    );
+  }
   const alias = options.name ? checkContextName(options.name) : undefined;
-  try {
-    const checked = checkContextName(trimmed);
-    const existing = readBackend(store, checked);
+  const lowered = trimmed.toLowerCase();
+  if (isContextName(lowered)) {
+    const existing = readBackend(store, lowered);
     if (existing) {
-      if (!alias || alias === checked) return { kind: 'existing', name: checked };
+      if (!alias || alias === lowered) return { kind: 'existing', name: lowered };
       if (existing.status === 'complete') {
         return { kind: 'resolved', name: alias, backend: existing.backend, source: 'shorthand' };
       }
+      if (existing.status === 'incomplete') {
+        throw new EndpointError(
+          'not-derivable',
+          existing.missing[0] ?? 'api',
+          `The stored context "${lowered}" is incomplete (missing ${existing.missing.join(', ')}), so it cannot be copied to "${alias}". Repair "${lowered}" first or pass a full domain/URL.`
+        );
+      }
+      throw new EndpointError(
+        'not-a-url',
+        existing.plane,
+        `The stored context "${lowered}" has an invalid ${existing.plane} endpoint (${existing.problem}), so it cannot be copied to "${alias}". Repair "${lowered}" first.`
+      );
     }
-  } catch {
-    // Not a bare context name — try profiles and domain/URL shorthand below.
   }
-  const lowered = trimmed.toLowerCase();
   const profile = listEnvironmentProfiles(store, options.env).find((entry) => entry.name === lowered);
   if (profile) {
     return { kind: 'resolved', name: alias ?? profile.name, backend: profile.backend, source: profile.source };

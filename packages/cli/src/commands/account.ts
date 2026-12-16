@@ -1,4 +1,4 @@
-import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type NextWord, type ReadCommand } from '@agentic-kit/command';
+import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type InputSchema, type NextStep, type NextWord, type ReadCommand, visibleText } from '@agentic-kit/command';
 import { answerText, backendFetch, PROJECT_FILE, transportFailure } from '@agentic-kit/db-tools';
 import { alignColumns } from '@agentic-kit/harness';
 import {
@@ -12,6 +12,7 @@ import {
   contextNameFor,
   type CredentialCheck,
   EndpointError,
+  hostedPagesOrigin,
   keyEndsSoon,
   type KeyRevocation,
   listAgents,
@@ -32,7 +33,7 @@ import {
   activeAccount,
   type ActiveBackend,
   activeBackend,
-  appSignInStep,
+  appSignInSteps,
   AS_PERSON,
   boundAgent,
   boundDatabaseId,
@@ -389,10 +390,26 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
   ],
   async run(input, ctx) {
     personOnly(ctx, 'login');
-    if (input.provider && !input.browser) {
-      throw usageError('invalid-input', '--provider is used only with --browser.', {
-        hint: `Run \`${CLI_NAME} login --browser --provider ${input.provider}\`.`,
-        flag: '--provider'
+    if (input.provider !== undefined) {
+      if (!input.browser) {
+        throw usageError('invalid-input', '--provider is used only with --browser.', {
+          hint: input.provider.trim()
+            ? `Run \`${CLI_NAME} login --browser --provider ${input.provider.trim()}\`.`
+            : `Run \`${CLI_NAME} login --browser\`.`,
+          flag: '--provider'
+        });
+      }
+      if (!input.provider.trim()) {
+        throw usageError('invalid-input', '--provider cannot be empty.', {
+          hint: `Pass a provider slug such as --provider google, or omit --provider to use the default browser provider.`,
+          flag: '--provider'
+        });
+      }
+    }
+    if (input.browser && input.email !== undefined) {
+      throw usageError('invalid-input', '--browser cannot be combined with --email.', {
+        hint: 'Use --browser on its own in a terminal, or use --email with password sign-in.',
+        flag: '--browser'
       });
     }
     if (input.browser && (input.password_stdin || input.code_stdin)) {
@@ -406,6 +423,19 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
         hint: `Pass --email <email>, or run \`${CLI_NAME} login --browser\`.`,
         flag: '--email'
       });
+    }
+    if (input.browser && input.api_endpoint !== undefined) {
+      const checked = await loginTarget(input, ctx);
+      if (!hostedPagesOrigin(checked.backend)) {
+        throw usageError(
+          'invalid-input',
+          `Browser sign-in requires a standard Constructive backend (api.<domain>), so "${checked.backend.apiEndpoint}" cannot open a hosted sign-in page.`,
+          {
+            hint: `Use --email and --password-stdin for a custom endpoint, or pass a standard api.<domain> endpoint.`,
+            flag: '--api-endpoint'
+          }
+        );
+      }
     }
     if (input.browser && !ctx.interactive) {
       throw new CliError<CliCode>({
@@ -435,13 +465,14 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
           store,
           backend,
           ...(target.context ? { context: target.context } : {}),
-          ...(input.provider ? { provider: input.provider } : {}),
+          ...(input.provider ? { provider: input.provider.trim() } : {}),
           signal: ctx.signal,
           onUrl: ({ url, displayName, opened }) => {
+            const safeName = visibleText(displayName);
             ctx.stderr.write(
               opened
-                ? `Opened ${displayName} sign-in in your browser.\n`
-                : `Open this URL in your browser to sign in with ${displayName}:\n`
+                ? `Opened ${safeName} sign-in in your browser.\n`
+                : `Open this URL in your browser to sign in with ${safeName}:\n`
             );
             ctx.stderr.write(`  ${url}\n`);
             ctx.stderr.write('Finish signing in in the browser, then click the return button on the confirmation page to complete CLI login.\n');
@@ -449,7 +480,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
         });
       } catch (error) {
         if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-        if (error instanceof SignInError) throw signInFailed(error);
+        if (error instanceof SignInError) throw signInFailed(error, undefined, undefined, { browser: true });
         if (error instanceof ContextInUseError) throw contextInUse(error, ctx, 'Then sign in again');
         throw error;
       }
@@ -737,7 +768,7 @@ function backendRow(data: StatusData): string[] {
 
 function appUserWords({ database, user }: AppUser): string {
   if (!user) return `none signed in to the app of ${database.name}`;
-  return `${user.email}, on the app of ${database.name}${user.expiresAt ? ` until ${dayOf(user.expiresAt)}` : ''}`;
+  return `${user.email || user.userId}, on the app of ${database.name}${user.expiresAt ? ` until ${dayOf(user.expiresAt)}` : ''}`;
 }
 
 function statusText(data: StatusData): string {
@@ -801,7 +832,12 @@ const status: ReadCommand<InputSchema, StatusData> = {
         ...(data.projectAgent ? [projectAgentStep(ctx, 'status', data.projectAgent)] : []),
         ...(app?.user ? [ctx.next(['app', 'logout'], 'Sign the app user out of the app of this directory')] : []),
         ...(app && !app.user && data.database.status === 'found'
-          ? [appSignInStep(ctx, session.agent ? undefined : account?.email, `Sign in to the app ${app.database.name} as its owner, with the person's own email and password: app members, records, and app deploy act as that sign-in`)]
+          ? appSignInSteps(
+            ctx,
+            session.agent ? undefined : account?.email,
+            `Sign in to the app ${app.database.name} as its owner, with the person's own email and password: app members, records, and app deploy act as that sign-in`,
+            `Or sign in to the app ${app.database.name} as its database owner through your browser (for Google/SSO accounts)`
+          )
           : [])
       ]
     };

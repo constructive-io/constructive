@@ -90,19 +90,73 @@ export async function supportsCasSiteReleases(api: GraphQLExecutor): Promise<boo
   }
 }
 
-async function probeLiveSite(url: string, attempts = 5, gapMs = 1_200): Promise<LiveCheckResult> {
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  if (ms <= 0) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export async function probeLiveSite(
+  url: string,
+  signal?: AbortSignal,
+  options: { attempts?: number; gapMs?: number; fetchImpl?: typeof fetch } = {}
+): Promise<LiveCheckResult> {
+  const attempts = options.attempts ?? 5;
+  const gapMs = options.gapMs ?? 1_200;
+  const fetchFn = options.fetchImpl ?? fetch;
   let lastStatus: number | null = null;
   let lastError: string | undefined;
+  if (signal?.aborted) {
+    return { url, ok: false, status: null, error: 'aborted' };
+  }
   for (let i = 0; i < attempts; i += 1) {
+    if (signal?.aborted) {
+      return { url, ok: false, status: null, error: 'aborted' };
+    }
+    const timeout = AbortSignal.timeout(10_000);
+    const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const res = await fetchFn(url, { signal: combinedSignal });
+      if (signal?.aborted) {
+        return { url, ok: false, status: null, error: 'aborted' };
+      }
       lastStatus = res.status;
-      if (res.ok) return { url, ok: true, status: res.status };
-      lastError = `HTTP ${res.status}`;
+      if (res.ok) {
+        const body = await res.text();
+        if (signal?.aborted) {
+          return { url, ok: false, status: null, error: 'aborted' };
+        }
+        if (body.trim().length > 0) {
+          return { url, ok: true, status: res.status };
+        }
+        lastError = 'empty response body';
+      } else {
+        await res.body?.cancel?.().catch(() => {});
+        lastError = `HTTP ${res.status}`;
+      }
     } catch (err) {
+      if (signal?.aborted) {
+        return { url, ok: false, status: null, error: 'aborted' };
+      }
+      lastStatus = null;
       lastError = err instanceof Error ? err.message : String(err);
     }
-    if (i + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, gapMs));
+    if (i + 1 < attempts) {
+      const continued = await sleepWithSignal(gapMs, signal);
+      if (!continued) {
+        return { url, ok: false, status: null, error: 'aborted' };
+      }
+    }
   }
   return { url, ok: false, status: lastStatus, error: lastError };
 }
@@ -161,7 +215,8 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
         if (!isBucketNotReconciledError(err) || options.signal?.aborted || Date.now() >= casDeadline) {
           throw err;
         }
-        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        const continued = await sleepWithSignal(1_500, options.signal);
+        if (!continued) throw err;
       }
     }
   } else {
@@ -191,7 +246,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
 
   const liveCheck =
     options.verifyLive !== false && !options.dryRun && options.publish !== false
-      ? await probeLiveSite(site.siteUrl)
+      ? await probeLiveSite(site.siteUrl, options.signal)
       : undefined;
 
   return {

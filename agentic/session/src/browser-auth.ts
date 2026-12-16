@@ -1,3 +1,4 @@
+import { withRequestSignal } from '@agentic-kit/db-tools';
 import { auth } from '@constructive-io/sdk';
 import { ConfigStore } from 'appstash';
 import { spawn } from 'child_process';
@@ -7,7 +8,7 @@ import type { AddressInfo } from 'net';
 
 import { appAuthEndpoint, type AppSession, saveAppSession } from './app-session';
 import { endSignIn, type PasswordSignIn, type SignInResult, signInWithOperation } from './auth';
-import { SignInError, signInFailure, trackedFetch } from './auth-error';
+import { SignInError, type SignInErrorKind, signInFailure, trackedFetch } from './auth-error';
 import { type BackendConfig, backendConflict, contextNameFor, type Endpoint, hostedPagesOrigin } from './backend-store';
 import { afterStop, OperationStoppedError } from './operation';
 
@@ -66,13 +67,80 @@ type SignInOptionsRecord = {
   nativeSignUpHandoff?: boolean | null;
 };
 
+const SIGN_IN_OPTIONS_BASE_FIELDS = ['allowPasswordSignIn', 'allowIdentitySignIn', 'identityProviders'];
+
+function signInOptionsQuery(withHandoff: boolean): string {
+  const fields = withHandoff ? [...SIGN_IN_OPTIONS_BASE_FIELDS, 'nativeSignUpHandoff'] : SIGN_IN_OPTIONS_BASE_FIELDS;
+  return `query SignInOptions { signInOptions { ${fields.join(' ')} } }`;
+}
+
+function browserSignInError(kind: SignInErrorKind, message: string, code?: string): SignInError {
+  return new SignInError(kind, message, code, { flow: 'browser' });
+}
+
+function asBrowserSignInError(err: SignInError): SignInError {
+  return err.flow === 'browser' ? err : new SignInError(err.kind, err.message, err.code, { flow: 'browser' });
+}
+
+function browserSignInFailure(err: unknown, endpoint: string, status: number | undefined, what: string): SignInError {
+  return asBrowserSignInError(signInFailure(err, endpoint, status, what));
+}
+
+function stoppedBrowserSignIn(what: 'browser sign-in' | 'app owner sign-in'): OperationStoppedError {
+  return new OperationStoppedError(`The ${what} was cancelled before it finished, so nothing was stored.`);
+}
+
+function runWithSignal<T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+  return signal ? withRequestSignal(signal, work) : work();
+}
+
+/** Strips ANSI CSI/OSC escape sequences and C0/C1 control characters from untrusted text. */
+function sanitizeVisibleText(raw: string): string {
+  let out = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code === 0x1b) {
+      const next = raw.charCodeAt(i + 1);
+      if (next === 0x5b) {
+        i += 2;
+        while (i < raw.length && (raw.charCodeAt(i) < 0x40 || raw.charCodeAt(i) > 0x7e)) i += 1;
+        continue;
+      }
+      if (next === 0x5d) {
+        i += 2;
+        while (i < raw.length) {
+          const ch = raw.charCodeAt(i);
+          if (ch === 0x07) break;
+          if (ch === 0x1b && raw.charCodeAt(i + 1) === 0x5c) {
+            i += 1;
+            break;
+          }
+          i += 1;
+        }
+        continue;
+      }
+      continue;
+    }
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
+      out += ' ';
+      continue;
+    }
+    out += raw[i];
+  }
+  const collapsed = out.replace(/\s+/g, ' ').trim();
+  return collapsed.length > 120 ? `${collapsed.slice(0, 120)}…` : collapsed;
+}
+
 function parseSignInOptions(record: SignInOptionsRecord): SignInOptions {
   const providers = Array.isArray(record.identityProviders)
     ? record.identityProviders.flatMap((entry): SignInProvider[] => {
       if (!entry || typeof entry !== 'object') return [];
-      const { slug, kind, display_name: displayName } = entry as Record<string, unknown>;
-      if (typeof slug !== 'string' || !slug) return [];
-      return [{ slug, kind: typeof kind === 'string' ? kind : '', displayName: typeof displayName === 'string' && displayName ? displayName : slug }];
+      const { slug: rawSlug, kind, display_name: rawDisplayName } = entry as Record<string, unknown>;
+      if (typeof rawSlug !== 'string') return [];
+      const slug = rawSlug.trim();
+      if (!slug) return [];
+      const displayName = typeof rawDisplayName === 'string' ? sanitizeVisibleText(rawDisplayName) : '';
+      return [{ slug, kind: typeof kind === 'string' ? kind.trim() : '', displayName: displayName || slug }];
     })
     : [];
   return {
@@ -83,30 +151,69 @@ function parseSignInOptions(record: SignInOptionsRecord): SignInOptions {
   };
 }
 
-function isUnknownField(err: unknown, field: string): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  return message.includes(`"${field}"`) && /Cannot query field|Unknown field|not defined/i.test(message);
+class UnknownGraphQLFieldError extends Error {
+  constructor(
+    readonly field: 'signInOptions' | 'nativeSignUpHandoff',
+    message: string
+  ) {
+    super(message);
+    this.name = 'UnknownGraphQLFieldError';
+  }
 }
 
-async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean): Promise<SignInOptions | null> {
+function isUnknownField(err: unknown, field: string): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return (message.includes(`"${field}"`) || message.includes(`'${field}'`)) && /Cannot query field|Unknown field|not defined/i.test(message);
+}
+
+async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean): Promise<SignInOptions> {
   const httpClient = trackedFetch(authEndpoint);
-  const client = auth.createClient({ endpoint: authEndpoint, fetch: httpClient.fetch });
+  let response: Response;
+  let body: unknown;
   try {
-    const data = (await client.query
-      .signInOptions({
-        select: {
-          allowPasswordSignIn: true,
-          allowIdentitySignIn: true,
-          identityProviders: true,
-          ...(withHandoff ? { nativeSignUpHandoff: true } : {})
-        }
-      })
-      .unwrap()) as { signInOptions?: SignInOptionsRecord | null } | undefined;
-    return data?.signInOptions ? parseSignInOptions(data.signInOptions) : null;
+    response = await httpClient.fetch(authEndpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ query: signInOptionsQuery(withHandoff) })
+    });
+    const text = await response.text();
+    body = text ? (JSON.parse(text) as unknown) : null;
   } catch (err) {
-    if (isUnknownField(err, 'nativeSignUpHandoff') || isUnknownField(err, 'signInOptions')) throw err;
-    throw signInFailure(err, authEndpoint, httpClient.status(), 'sign-in options check');
+    throw browserSignInFailure(err, authEndpoint, httpClient.status(), 'sign-in options check');
   }
+
+  const parsed = body && typeof body === 'object' && !Array.isArray(body)
+    ? (body as { data?: { signInOptions?: SignInOptionsRecord | null }; errors?: unknown[] })
+    : null;
+
+  if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+    const messages = parsed.errors
+      .map((entry) => (entry && typeof entry === 'object' && typeof (entry as { message?: unknown }).message === 'string' ? (entry as { message: string }).message : ''))
+      .filter(Boolean);
+    for (const message of messages) {
+      if (isUnknownField(message, 'signInOptions')) {
+        throw new UnknownGraphQLFieldError('signInOptions', message);
+      }
+    }
+    if (withHandoff) {
+      for (const message of messages) {
+        if (isUnknownField(message, 'nativeSignUpHandoff')) {
+          throw new UnknownGraphQLFieldError('nativeSignUpHandoff', message);
+        }
+      }
+    }
+    throw browserSignInFailure({ errors: parsed.errors }, authEndpoint, httpClient.status(), 'sign-in options check');
+  }
+
+  if (!response.ok) {
+    throw browserSignInFailure(new Error(`HTTP ${response.status}`), authEndpoint, response.status, 'sign-in options check');
+  }
+
+  if (!parsed || !parsed.data || typeof parsed.data !== 'object' || !('signInOptions' in parsed.data)) {
+    throw browserSignInError('server-error', `The server at ${authEndpoint} returned no sign-in options.`);
+  }
+
+  return parsed.data.signInOptions ? parseSignInOptions(parsed.data.signInOptions) : parseSignInOptions({});
 }
 
 /**
@@ -117,15 +224,15 @@ export async function fetchSignInOptions(authEndpoint: Endpoint): Promise<SignIn
   try {
     return await querySignInOptions(authEndpoint, true);
   } catch (err) {
-    if (isUnknownField(err, 'nativeSignUpHandoff')) {
+    if (err instanceof UnknownGraphQLFieldError && err.field === 'nativeSignUpHandoff') {
       try {
         return await querySignInOptions(authEndpoint, false);
       } catch (legacyErr) {
-        if (isUnknownField(legacyErr, 'signInOptions')) return null;
+        if (legacyErr instanceof UnknownGraphQLFieldError && legacyErr.field === 'signInOptions') return null;
         throw legacyErr;
       }
     }
-    if (isUnknownField(err, 'signInOptions')) return null;
+    if (err instanceof UnknownGraphQLFieldError && err.field === 'signInOptions') return null;
     throw err;
   }
 }
@@ -153,10 +260,10 @@ export async function exchangeNativeHandoff(
       .unwrap()) as { exchangeNativeHandoff?: { result?: typeof record } } | undefined;
     record = data?.exchangeNativeHandoff?.result;
   } catch (err) {
-    throw signInFailure(err, authEndpoint, httpClient.status(), 'browser sign-in exchange');
+    throw browserSignInFailure(err, authEndpoint, httpClient.status(), 'browser sign-in exchange');
   }
   if (!record?.userId || !record.accessToken) {
-    throw new SignInError(
+    throw browserSignInError(
       'invalid-credentials',
       `The server at ${authEndpoint} did not accept the browser sign-in code. The code expires quickly and works once; retry the browser sign-in.`
     );
@@ -239,13 +346,21 @@ function spawnDetached(spec: BrowserLaunchSpec): Promise<boolean> {
   });
 }
 
+/**
+ * Fallback Windows browser launch spec via `cmd /c start "" <url>` when `powershell.exe` is absent.
+ * Escapes `cmd` metacharacters (`&`, `|`, `<`, `>`, `^`) with `^` without doubling `%` (`%%` is only a batch-file
+ * escape; under interactive `cmd /c` it emits literal `%%` and breaks percent-encoded sequences like `%3A%2F%2F`).
+ */
+export function windowsCmdFallbackSpec(url: string): BrowserLaunchSpec {
+  const escaped = url.replace(/[&|<>^]/g, '^$&');
+  return { bin: 'cmd', args: ['/c', 'start', '', escaped] };
+}
+
 /** Opens a URL in the user's default system browser without blocking the CLI process. */
 export async function openSystemBrowser(url: string): Promise<boolean> {
   const launched = await spawnDetached(browserLaunchSpec(url));
   if (launched || process.platform !== 'win32') return launched;
-  // Fallback on minimal Windows environments where powershell.exe is absent: escape cmd metacharacters.
-  const escaped = url.replace(/[&|<>^%]/g, (ch) => (ch === '%' ? '%%' : `^${ch}`));
-  return spawnDetached({ bin: 'cmd', args: ['/c', 'start', '', escaped] });
+  return spawnDetached(windowsCmdFallbackSpec(url));
 }
 
 type HandoffCallback = { code: string } | { error: string };
@@ -259,30 +374,50 @@ interface LoopbackListener {
 async function startLoopbackListener(): Promise<LoopbackListener> {
   let resolveCallback: ((result: HandoffCallback) => void) | undefined;
   let pending: HandoffCallback | undefined;
+  let accepted = false;
   let loopbackBase = `http://${LOOPBACK_HOST}`;
 
   const server = http.createServer((req, res) => {
+    const rawUrl = req.url ?? '';
+    if (!rawUrl.startsWith('/') || rawUrl.startsWith('//') || rawUrl.startsWith('/\\')) {
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.end('Bad Request');
+      return;
+    }
     let url: URL;
     try {
-      url = new URL(req.url ?? '/', loopbackBase);
+      url = new URL(rawUrl, loopbackBase);
     } catch {
-      res.writeHead(400).end();
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.end('Bad Request');
       return;
     }
-    const code = url.searchParams.get('code');
-    const error = url.searchParams.get('error');
+    if (url.origin !== loopbackBase) {
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.end('Bad Request');
+      return;
+    }
+    const code = url.searchParams.get('code')?.trim() || '';
+    const error = url.searchParams.get('error')?.trim() || '';
     if (req.method !== 'GET' || url.pathname !== LOOPBACK_PATH || (!code && !error)) {
-      res.writeHead(404).end();
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.end('Not Found');
       return;
     }
+    if (accepted) {
+      res.writeHead(409, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.end('Browser sign-in callback already received.');
+      return;
+    }
+    accepted = true;
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     res.end(DONE_PAGE);
-    const result: HandoffCallback = code ? { code } : { error: error ?? 'SIGN_IN_FAILED' };
+    const result: HandoffCallback = code ? { code } : { error };
     if (resolveCallback) {
       const deliver = resolveCallback;
       resolveCallback = undefined;
       deliver(result);
-    } else if (!pending) {
+    } else {
       pending = result;
     }
   });
@@ -302,23 +437,24 @@ async function startLoopbackListener(): Promise<LoopbackListener> {
   };
 
   const wait = (timeoutMs: number, signal?: AbortSignal): Promise<HandoffCallback> => {
+    if (signal?.aborted) {
+      pending = undefined;
+      return Promise.reject(stoppedBrowserSignIn('browser sign-in'));
+    }
     if (pending) {
       const result = pending;
       pending = undefined;
       return Promise.resolve(result);
     }
-    if (signal?.aborted) {
-      return Promise.reject(new OperationStoppedError('The browser sign-in was cancelled before it finished, so nothing was stored.'));
-    }
     return new Promise<HandoffCallback>((resolve, reject) => {
       const onAbort = () => {
         cleanup();
-        reject(new OperationStoppedError('The browser sign-in was cancelled before it finished, so nothing was stored.'));
+        reject(stoppedBrowserSignIn('browser sign-in'));
       };
       const timer = setTimeout(() => {
         cleanup();
         reject(
-          new SignInError(
+          browserSignInError(
             'refused',
             `Browser sign-in timed out after ${Math.round(timeoutMs / 1000)} seconds before the browser returned a code. Retry and click the "Open" button on the confirmation page.`
           )
@@ -367,29 +503,35 @@ async function resolveProvider(
   authEndpoint: Endpoint,
   requested?: string
 ): Promise<{ slug: string; displayName: string }> {
+  if (requested !== undefined && !requested.trim()) {
+    throw browserSignInError(
+      'invalid-input',
+      'The browser sign-in provider cannot be empty. Pass a provider slug such as --provider google, or omit --provider to use the default.'
+    );
+  }
   const options = await fetchSignInOptions(authEndpoint);
   if (!options) {
     const slug = requested?.trim() || 'google';
     return { slug, displayName: slug === 'google' ? 'Google' : slug };
   }
   if (!options.identity || options.providers.length === 0) {
-    throw new SignInError(
+    throw browserSignInError(
       'refused',
       `The backend at ${authEndpoint} has no browser identity provider enabled. Sign in with --email and password instead.`
     );
   }
   if (!options.nativeSignUpHandoff) {
-    throw new SignInError(
+    throw browserSignInError(
       'refused',
       `The backend at ${authEndpoint} does not enable native browser sign-in handoff. Sign in with --email and password instead.`
     );
   }
-  if (requested?.trim()) {
+  if (requested !== undefined) {
     const wanted = requested.trim().toLowerCase();
     const matched = options.providers.find((p) => p.slug.toLowerCase() === wanted);
     if (!matched) {
       const slugs = options.providers.map((p) => p.slug).join(', ');
-      throw new SignInError(
+      throw browserSignInError(
         'invalid-input',
         `Unknown browser sign-in provider "${requested.trim()}". Enabled providers on this backend: ${slugs}.`
       );
@@ -400,7 +542,7 @@ async function resolveProvider(
     return { slug: options.providers[0].slug, displayName: options.providers[0].displayName };
   }
   const slugs = options.providers.map((p) => p.slug).join(', ');
-  throw new SignInError(
+  throw browserSignInError(
     'invalid-input',
     `Multiple browser sign-in providers are enabled (${slugs}). Pass --provider <slug> to choose one.`
   );
@@ -429,17 +571,17 @@ async function runBrowserHandoff(
     options.onUrl?.({ url: startUrl, provider: chosen.slug, displayName: chosen.displayName, opened });
     const callback = await listener.wait(options.timeoutMs, options.signal);
     if ('error' in callback) {
-      throw new SignInError(
+      const detail = sanitizeVisibleText(callback.error);
+      throw browserSignInError(
         'refused',
-        `Browser sign-in was refused by the server (${callback.error}).`,
-        callback.error
+        detail ? `Browser sign-in was refused by the server (${detail}).` : 'Browser sign-in was refused by the server.'
       );
     }
     const exchanged = await exchangeNativeHandoff(authEndpoint, {
       code: callback.code,
       verifier
     });
-    const email = await primaryEmailOf(authEndpoint, exchanged.accessToken);
+    const email = options.signal?.aborted ? '' : await primaryEmailOf(authEndpoint, exchanged.accessToken);
     return {
       userId: exchanged.userId,
       email,
@@ -471,26 +613,40 @@ export async function browserSignIn({
   if (conflict) throw conflict;
   const origin = siteOrigin ?? hostedPagesOrigin(backend);
   if (!origin) {
-    throw new SignInError(
+    throw browserSignInError(
       'refused',
       `Browser sign-in requires a backend on a standard host grid (api.<domain> -> app.<domain>), which ${backend.apiEndpoint} does not use. Sign in with --email and password instead.`
     );
   }
-  const chosen = await resolveProvider(backend.authEndpoint, provider);
+  if (signal?.aborted) throw stoppedBrowserSignIn('browser sign-in');
+  let chosen: { slug: string; displayName: string };
+  try {
+    chosen = await runWithSignal(signal, () => resolveProvider(backend.authEndpoint, provider));
+  } catch (err) {
+    if (signal?.aborted) throw stoppedBrowserSignIn('browser sign-in');
+    throw err;
+  }
 
-  return signInWithOperation({
-    store,
-    backend,
-    context,
-    signal,
-    authenticate: () =>
-      runBrowserHandoff(backend.authEndpoint, origin, chosen, {
-        timeoutMs,
-        signal,
-        onUrl,
-        openBrowser
-      })
-  });
+  try {
+    return await signInWithOperation({
+      store,
+      backend,
+      context,
+      signal,
+      authenticate: () =>
+        runWithSignal(signal, () =>
+          runBrowserHandoff(backend.authEndpoint, origin, chosen, {
+            timeoutMs,
+            signal,
+            onUrl,
+            openBrowser
+          })
+        )
+    });
+  } catch (err) {
+    if (err instanceof SignInError) throw asBrowserSignInError(err);
+    throw err;
+  }
 }
 
 const MINT_TENANT_OWNER_HANDOFF = `
@@ -522,9 +678,10 @@ async function mintTenantOwnerHandoff(
   codeChallenge: string
 ): Promise<string> {
   const httpClient = trackedFetch(authEndpoint);
-  let body: { data?: { mintTenantOwnerHandoff?: MintTenantOwnerHandoffRecord | null }; errors?: unknown[] };
+  let response: Response;
+  let body: unknown;
   try {
-    const response = await httpClient.fetch(authEndpoint, {
+    response = await httpClient.fetch(authEndpoint, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -535,31 +692,46 @@ async function mintTenantOwnerHandoff(
         variables: { input: { databaseId, codeChallenge } }
       })
     });
-    body = (await response.json()) as typeof body;
+    body = (await response.json()) as unknown;
   } catch (err) {
-    throw signInFailure(err, authEndpoint, httpClient.status(), 'app owner handoff');
+    throw browserSignInFailure(err, authEndpoint, httpClient.status(), 'app owner handoff');
   }
-  if (Array.isArray(body.errors) && body.errors.length > 0) {
-    throw signInFailure({ errors: body.errors }, authEndpoint, httpClient.status(), 'app owner handoff');
+  const parsed = body && typeof body === 'object' && !Array.isArray(body)
+    ? (body as { data?: { mintTenantOwnerHandoff?: MintTenantOwnerHandoffRecord | null }; errors?: unknown[] })
+    : null;
+  if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+    throw browserSignInFailure({ errors: parsed.errors }, authEndpoint, httpClient.status(), 'app owner handoff');
   }
-  const record = body.data?.mintTenantOwnerHandoff;
+  if (!response.ok) {
+    throw browserSignInFailure(new Error(`HTTP ${response.status}`), authEndpoint, response.status, 'app owner handoff');
+  }
+  if (!parsed) {
+    throw browserSignInError('server-error', `The server at ${authEndpoint} returned no app owner handoff result.`);
+  }
+  const record = parsed.data?.mintTenantOwnerHandoff;
   if (!record) {
-    throw new SignInError('server-error', `The server at ${authEndpoint} returned no app owner handoff result.`);
+    throw browserSignInError('server-error', `The server at ${authEndpoint} returned no app owner handoff result.`);
+  }
+  if (record.mfaSetupRequired) {
+    throw browserSignInError(
+      'second-factor-unsupported',
+      'The app database requires setting up a second factor before issuing an owner session. Complete setup in the app UI and retry.'
+    );
   }
   if (record.mfaRequired) {
-    throw new SignInError(
+    throw browserSignInError(
       'second-factor-unsupported',
       'The app database requires a second factor for this owner sign-in. Complete sign-in in the app UI or use email and password with --code-stdin.'
     );
   }
   if (record.deviceApprovalRequired) {
-    throw new SignInError(
+    throw browserSignInError(
       'refused',
       'The app database requires device approval by email before issuing an owner session. Approve the device in the app and retry.'
     );
   }
   if (!record.code) {
-    throw new SignInError('refused', `The server at ${authEndpoint} returned no handoff code for the app database.`);
+    throw browserSignInError('refused', `The server at ${authEndpoint} returned no handoff code for the app database.`);
   }
   return record.code;
 }
@@ -581,13 +753,13 @@ async function refreshTenantAccessToken(
       .unwrap()) as { refreshAccessToken?: { result?: typeof record } } | undefined;
     record = data?.refreshAccessToken?.result;
   } catch (err) {
-    throw signInFailure(err, tenantAuthEndpoint, httpClient.status(), 'app session refresh');
+    throw browserSignInFailure(err, tenantAuthEndpoint, httpClient.status(), 'app session refresh');
   }
   if (!record?.accessToken) {
-    throw new SignInError('server-error', `The app auth server at ${tenantAuthEndpoint} returned no access token.`);
+    throw browserSignInError('server-error', `The app auth server at ${tenantAuthEndpoint} returned no access token.`);
   }
   if (record.principalUserId && record.principalUserId !== expectedUserId) {
-    throw new SignInError('refused', `The app auth server at ${tenantAuthEndpoint} refreshed a different user session.`);
+    throw browserSignInError('refused', `The app auth server at ${tenantAuthEndpoint} refreshed a different user session.`);
   }
   return {
     userId: expectedUserId,
@@ -632,47 +804,67 @@ export async function appBrowserSignIn({
 }: AppBrowserSignInOptions): Promise<AppSession> {
   const origin = siteOrigin ?? hostedPagesOrigin(backend);
   if (!origin) {
-    throw new SignInError(
+    throw browserSignInError(
       'refused',
       `Browser app sign-in requires a backend on a standard host grid (api.<domain> -> app.<domain>), which ${backend.apiEndpoint} does not use. Sign in with --email and password instead.`
     );
   }
   const tenantAuth = tenantAuthEndpoint ?? appAuthEndpoint(backend, database.name);
-  const chosen = await resolveProvider(backend.authEndpoint, provider);
-  const freshPlatform = await runBrowserHandoff(backend.authEndpoint, origin, chosen, {
-    timeoutMs,
-    signal,
-    onUrl,
-    openBrowser
-  });
+  if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+
+  let freshPlatform: PasswordSignIn;
+  try {
+    const chosen = await runWithSignal(signal, () => resolveProvider(backend.authEndpoint, provider));
+    if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+    freshPlatform = await runWithSignal(signal, () =>
+      runBrowserHandoff(backend.authEndpoint, origin, chosen, {
+        timeoutMs,
+        signal,
+        onUrl,
+        openBrowser
+      })
+    );
+  } catch (err) {
+    if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+    throw err;
+  }
 
   let tenantAccessToken: string | null = null;
   let storedAppSession = false;
   try {
-    const tenantPkce = createPkcePair();
-    const handoffCode = await mintTenantOwnerHandoff(
-      backend.authEndpoint,
-      freshPlatform.accessToken,
-      database.id,
-      tenantPkce.challenge
-    );
-    const exchanged = await exchangeNativeHandoff(tenantAuth, {
-      code: handoffCode,
-      verifier: tenantPkce.verifier,
-      credentialKind: 'refresh_token'
+    return await runWithSignal(signal, async () => {
+      if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+      const tenantPkce = createPkcePair();
+      const handoffCode = await mintTenantOwnerHandoff(
+        backend.authEndpoint,
+        freshPlatform.accessToken,
+        database.id,
+        tenantPkce.challenge
+      );
+      if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+      const exchanged = await exchangeNativeHandoff(tenantAuth, {
+        code: handoffCode,
+        verifier: tenantPkce.verifier,
+        credentialKind: 'refresh_token'
+      });
+      if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+      const tokens = await refreshTenantAccessToken(tenantAuth, exchanged.accessToken, exchanged.userId);
+      tenantAccessToken = tokens.accessToken;
+      if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+      const saved = saveAppSession(store, context, {
+        databaseId: database.id,
+        databaseName: database.name,
+        userId: tokens.userId,
+        email: freshPlatform.email,
+        accessToken: tokens.accessToken,
+        ...(tokens.accessTokenExpiresAt ? { accessTokenExpiresAt: tokens.accessTokenExpiresAt } : {})
+      });
+      storedAppSession = true;
+      return saved;
     });
-    const tokens = await refreshTenantAccessToken(tenantAuth, exchanged.accessToken, exchanged.userId);
-    tenantAccessToken = tokens.accessToken;
-    const saved = saveAppSession(store, context, {
-      databaseId: database.id,
-      databaseName: database.name,
-      userId: tokens.userId,
-      email: freshPlatform.email,
-      accessToken: tokens.accessToken,
-      ...(tokens.accessTokenExpiresAt ? { accessTokenExpiresAt: tokens.accessTokenExpiresAt } : {})
-    });
-    storedAppSession = true;
-    return saved;
+  } catch (err) {
+    if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
+    throw err;
   } finally {
     if (!storedAppSession && tenantAccessToken) {
       await afterStop(signal, () => endSignIn(tenantAuth, tenantAccessToken as string)).catch((): void => undefined);

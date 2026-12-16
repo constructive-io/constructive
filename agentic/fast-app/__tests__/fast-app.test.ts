@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib';
 
 import {
   APP_FRAMEWORKS,
+  type AppOrigins,
   assertToolchain,
   type AuthSiteApi,
   BUNDLED_APP_SPEC_SCHEMA,
@@ -16,6 +17,7 @@ import {
   detectAppFramework,
   detectAppOutDir,
   discoverAppRoutes,
+  doctorReport,
   ensureAppOrigins,
   ensureAuthSite,
   initAppProject,
@@ -25,8 +27,10 @@ import {
   type OriginsBackend,
   parseAppFramework,
   planAppSpec,
+  probeLiveSite,
   readBuildRecord,
   resolveZeroConfigTemplateArchive,
+  runAppDoctor,
   type SiteRow,
   supportsCasSiteReleases,
   ToolchainError,
@@ -355,6 +359,289 @@ describe('@agentic-kit/fast-app', () => {
         await expect(withProjectLock(tmp, async () => {})).rejects.toThrow(/already running/i);
       });
       expect(existsSync(path.join(tmp, '.constructive', '.lock'))).toBe(false);
+    });
+
+    it('guards non-object build.json and non-object steps in readBuildRecord and writeBuildRecord', () => {
+      const buildFile = path.join(tmp, '.constructive', 'build.json');
+      mkdirSync(path.dirname(buildFile), { recursive: true });
+
+      for (const corrupt of ['"not-an-object"', 'null', '[1, 2, 3]', '42', 'true']) {
+        writeFileSync(buildFile, corrupt, 'utf8');
+        expect(readBuildRecord(tmp)).toBeNull();
+        const next = writeBuildRecord(tmp, { databaseName: 'clean-db', steps: { init: 'done' } });
+        expect(next.version).toBe(1);
+        expect(next.databaseName).toBe('clean-db');
+        expect(next.steps).toEqual({ init: 'done' });
+        expect(Object.keys(next)).not.toContain('0');
+        const persisted = JSON.parse(readFileSync(buildFile, 'utf8')) as Record<string, unknown>;
+        expect(persisted).not.toHaveProperty('0');
+        expect(persisted.databaseName).toBe('clean-db');
+        expect(persisted.steps).toEqual({ init: 'done' });
+      }
+
+      // A plain object with corrupted non-object steps must not spread string indices into steps.
+      writeFileSync(buildFile, JSON.stringify({ version: 1, databaseName: 'mydb', steps: 'corrupt' }), 'utf8');
+      const repaired = writeBuildRecord(tmp, { steps: { deploy: 'done' } });
+      expect(repaired.databaseName).toBe('mydb');
+      expect(repaired.steps).toEqual({ deploy: 'done' });
+      expect(repaired.steps).not.toHaveProperty('0');
+    });
+  });
+
+  describe('probeLiveSite', () => {
+    it('stops immediately on pre-aborted signal, mid-fetch abort, and retry-sleep abort', async () => {
+      const preAborted = new AbortController();
+      preAborted.abort();
+      let preCalls = 0;
+      const preRes = await probeLiveSite('http://site.example/', preAborted.signal, {
+        attempts: 5,
+        gapMs: 5_000,
+        fetchImpl: (async () => {
+          preCalls += 1;
+          return new Response('<html>ok</html>', { status: 200 });
+        }) as typeof fetch
+      });
+      expect(preRes).toEqual({ url: 'http://site.example/', ok: false, status: null, error: 'aborted' });
+      expect(preCalls).toBe(0);
+
+      // Abort during in-flight fetch: stops immediately without retrying.
+      const fetchAbort = new AbortController();
+      let inflightCalls = 0;
+      const inflightRes = await probeLiveSite('http://site.example/', fetchAbort.signal, {
+        attempts: 5,
+        gapMs: 5_000,
+        fetchImpl: ((_input: string | URL | Request, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            inflightCalls += 1;
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+              once: true
+            });
+            setTimeout(() => fetchAbort.abort(), 10);
+          })) as typeof fetch
+      });
+      expect(inflightRes).toEqual({ url: 'http://site.example/', ok: false, status: null, error: 'aborted' });
+      expect(inflightCalls).toBe(1);
+
+      // Abort during retry sleep: cancels timer promptly instead of waiting out gapMs.
+      const sleepAbort = new AbortController();
+      let sleepCalls = 0;
+      const started = Date.now();
+      const sleepRes = await probeLiveSite('http://site.example/', sleepAbort.signal, {
+        attempts: 5,
+        gapMs: 10_000,
+        fetchImpl: (async () => {
+          sleepCalls += 1;
+          setTimeout(() => sleepAbort.abort(), 15);
+          return new Response('server error', { status: 500 });
+        }) as typeof fetch
+      });
+      expect(sleepRes).toEqual({ url: 'http://site.example/', ok: false, status: null, error: 'aborted' });
+      expect(sleepCalls).toBe(1);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    });
+
+    it('resets lastStatus to null when later attempts fail with a network error after HTTP 500', async () => {
+      let attempt = 0;
+      const res = await probeLiveSite('http://site.example/', undefined, {
+        attempts: 3,
+        gapMs: 1,
+        fetchImpl: (async () => {
+          attempt += 1;
+          if (attempt === 1) return new Response('err', { status: 500 });
+          throw new TypeError('fetch failed');
+        }) as typeof fetch
+      });
+      expect(attempt).toBe(3);
+      expect(res).toEqual({ url: 'http://site.example/', ok: false, status: null, error: 'fetch failed' });
+    });
+
+    it('rejects HTTP 200 with an empty response body and succeeds once real HTML is returned', async () => {
+      const empty = await probeLiveSite('http://site.example/', undefined, {
+        attempts: 2,
+        gapMs: 1,
+        fetchImpl: (async () => new Response('', { status: 200 })) as typeof fetch
+      });
+      expect(empty).toEqual({ url: 'http://site.example/', ok: false, status: 200, error: 'empty response body' });
+
+      let calls = 0;
+      const recovered = await probeLiveSite('http://site.example/', undefined, {
+        attempts: 3,
+        gapMs: 1,
+        fetchImpl: (async () => {
+          calls += 1;
+          return calls === 1
+            ? new Response('   \n', { status: 200 })
+            : new Response('<!doctype html><html><body>Hello</body></html>', { status: 200 });
+        }) as typeof fetch
+      });
+      expect(calls).toBe(2);
+      expect(recovered).toEqual({ url: 'http://site.example/', ok: true, status: 200 });
+    });
+  });
+
+  describe('app doctor & doctorReport', () => {
+    const origins: AppOrigins = { preview: 'http://localhost:3000', site: null, dashboard: null };
+
+    it('reports needs-fix (not waiting-for-server) when --check-only sees refused preflight', async () => {
+      const direct = doctorReport({
+        origins,
+        before: [{ origin: 'http://localhost:3000', endpoint: 'api', allowed: false }],
+        findings: [],
+        after: [],
+        checkOnly: true
+      });
+      expect(direct.verdict).toBe('needs-fix');
+      expect(direct.text).not.toContain('waiting-for-server');
+      expect(direct.text).not.toContain('The backend lists every origin');
+      expect(direct.text).toContain('--check-only');
+
+      // Also without explicit checkOnly flag when findings is empty (ensureAppOrigins never ran).
+      const implicit = doctorReport({
+        origins,
+        before: [{ origin: 'http://localhost:3000', endpoint: 'api', allowed: false }],
+        findings: [],
+        after: []
+      });
+      expect(implicit.verdict).toBe('needs-fix');
+
+      // When fix: true DID run ensureAppOrigins and refreshed, refused preflight is waiting-for-server.
+      const stale = doctorReport({
+        origins,
+        before: [{ origin: 'http://localhost:3000', endpoint: 'api', allowed: false }],
+        findings: [
+          {
+            surface: 'app data',
+            status: 'ok',
+            added: [],
+            origins: ['http://localhost:3000'],
+            refresh: { status: 'refreshed' }
+          }
+        ],
+        after: [{ origin: 'http://localhost:3000', endpoint: 'api', allowed: false }]
+      });
+      expect(stale.verdict).toBe('waiting-for-server');
+
+      // End-to-end runAppDoctor({ fix: false }) with refused preflight must not touch backend or say waiting-for-server.
+      const originalFetch = globalThis.fetch;
+      let backendTouched = false;
+      const backend: OriginsBackend = {
+        corsRow: async () => {
+          backendTouched = true;
+          return null;
+        },
+        createCorsRow: async () => {
+          backendTouched = true;
+        },
+        updateCorsRow: async () => {
+          backendTouched = true;
+        },
+        storageModules: async () => {
+          backendTouched = true;
+          return [];
+        },
+        setStorageOrigins: async () => {
+          backendTouched = true;
+        },
+        refreshServer: async () => {
+          backendTouched = true;
+          return { status: 'refreshed' };
+        }
+      };
+      globalThis.fetch = (async () => new Response(null, { status: 204 })) as typeof fetch;
+      try {
+        const result = await runAppDoctor({
+          backend,
+          endpoints: { api: 'http://api.example/graphql' },
+          origins,
+          fix: false
+        });
+        expect(backendTouched).toBe(false);
+        expect(result.before).toEqual([
+          { origin: 'http://localhost:3000', endpoint: 'api', allowed: false }
+        ]);
+        expect(result.verdict).toBe('needs-fix');
+        expect(result.text).not.toContain('The backend lists every origin');
+        expect(result.text).toContain('without --check-only');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('reports unreachable (not healthy or fixed) when only some endpoints fail to answer', async () => {
+      const partial = doctorReport({
+        origins,
+        before: [
+          { origin: 'http://localhost:3000', endpoint: 'api', allowed: null },
+          { origin: 'http://localhost:3000', endpoint: 'auth', allowed: true }
+        ],
+        findings: [],
+        after: [],
+        checkOnly: true
+      });
+      expect(partial.verdict).toBe('unreachable');
+      expect(partial.text).not.toContain('Browser access is fine.');
+      expect(partial.text).toContain('no answer from api');
+
+      // Even after a CORS repair, a still-unreachable endpoint must not report fixed.
+      const partialAfterFix = doctorReport({
+        origins,
+        before: [
+          { origin: 'http://localhost:3000', endpoint: 'api', allowed: null },
+          { origin: 'http://localhost:3000', endpoint: 'auth', allowed: false }
+        ],
+        findings: [
+          {
+            surface: 'app data',
+            status: 'added',
+            added: ['http://localhost:3000'],
+            origins: ['http://localhost:3000'],
+            refresh: { status: 'refreshed' }
+          }
+        ],
+        after: [
+          { origin: 'http://localhost:3000', endpoint: 'api', allowed: null },
+          { origin: 'http://localhost:3000', endpoint: 'auth', allowed: true }
+        ]
+      });
+      expect(partialAfterFix.verdict).toBe('unreachable');
+
+      // End-to-end runAppDoctor with api unreachable and auth allowed.
+      const originalFetch = globalThis.fetch;
+      const noopBackend: OriginsBackend = {
+        corsRow: async () => ({ id: 'c1', allowedOrigins: ['http://localhost:3000'] }),
+        createCorsRow: async () => {},
+        updateCorsRow: async () => {},
+        storageModules: async () => [],
+        setStorageOrigins: async () => {},
+        refreshServer: async () => ({ status: 'refreshed' })
+      };
+      globalThis.fetch = (async (input: string | URL | Request) => {
+        const target = String(input);
+        if (target.includes('api.example')) throw new TypeError('fetch failed');
+        return new Response(null, {
+          status: 204,
+          headers: { 'access-control-allow-origin': 'http://localhost:3000' }
+        });
+      }) as typeof fetch;
+      try {
+        const res = await runAppDoctor({
+          backend: noopBackend,
+          endpoints: {
+            api: 'http://api.example/graphql',
+            auth: 'http://auth.example/graphql'
+          },
+          origins,
+          fix: false
+        });
+        expect(res.before).toEqual([
+          { origin: 'http://localhost:3000', endpoint: 'api', allowed: null },
+          { origin: 'http://localhost:3000', endpoint: 'auth', allowed: true }
+        ]);
+        expect(res.verdict).toBe('unreachable');
+        expect(res.text).not.toContain('Browser access is fine.');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
   });
 

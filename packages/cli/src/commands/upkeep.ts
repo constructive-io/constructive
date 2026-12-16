@@ -370,7 +370,7 @@ const accountDelete: ChangeCommand<typeof AccountDeleteInput, { deleted: { userI
     'Every sign-in and key of the account ends, and this computer is signed out. It does not delete the databases of the account: the plan names them, to delete first with db delete.',
   effect: 'destructive',
   input: AccountDeleteInput,
-  examples: changeExamples('account delete', { plan: 'See what it deletes; nothing changes', scriptNote: 'it emails a token, then says the second step' }),
+  examples: changeExamples('account delete', { plan: 'See what it deletes; nothing changes', destructive: true, scriptNote: 'it emails a token, then says the second step' }),
   async plan(_input, ctx) {
     personOnly(ctx, 'account delete');
     const { session, account, who } = await personSignedIn(ctx);

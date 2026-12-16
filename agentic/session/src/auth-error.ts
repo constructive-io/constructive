@@ -183,15 +183,21 @@ export type SignInErrorKind =
   | 'backend-unreachable'
   | 'server-error';
 
+export type SignInFlow = 'password' | 'browser';
+
 /** A failed sign-in, by what the caller can do about it. `code` is the server's error code, when it gave one. */
 export class SignInError extends Error {
+  readonly flow: SignInFlow;
+
   constructor(
     readonly kind: SignInErrorKind,
     message: string,
-    readonly code?: string
+    readonly code?: string,
+    options?: { flow?: SignInFlow }
   ) {
     super(message);
     this.name = 'SignInError';
+    this.flow = options?.flow ?? 'password';
   }
 }
 

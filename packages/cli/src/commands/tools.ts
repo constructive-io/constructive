@@ -273,7 +273,7 @@ export const toolEntries: ToolCommandEntry[] = [
       'Pass --with-site to include static site-hosting modules for web app deployment. ' +
       'The old database is kept on the backend, but its tables and records do not carry over.',
     positionals: ['database_name'],
-    examples: changeExamples('db recreate my-app'),
+    examples: changeExamples('db recreate my-app', { destructive: true }),
     id: (details) => details.databaseId,
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
@@ -352,7 +352,7 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'table delete',
     summary: 'Delete a table and its data',
     positionals: ['table_name'],
-    examples: changeExamples('table delete tasks'),
+    examples: changeExamples('table delete tasks', { destructive: true }),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(createFieldTool, {
@@ -373,14 +373,14 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'field retype',
     summary: 'Change the type of a field',
     positionals: ['table_name', 'field_name'],
-    examples: changeExamples('field retype tasks estimate --type integer'),
+    examples: changeExamples('field retype tasks estimate --type integer', { destructive: true }),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(deleteFieldTool, {
     name: 'field delete',
     summary: 'Delete a field and its data',
     positionals: ['table_name', 'field_name'],
-    examples: changeExamples('field delete tasks notes'),
+    examples: changeExamples('field delete tasks notes', { destructive: true }),
     next: (_details, _params, ctx) => [SCHEMA_SHOW(ctx)]
   }),
   toolCommand(addRelationTool, {
@@ -437,7 +437,7 @@ export const toolEntries: ToolCommandEntry[] = [
       const tables = params.tables as Array<Record<string, unknown>> | undefined;
       return tables?.length === 1 ? tables[0] : undefined;
     },
-    examples: changeExamples('records delete tasks --sample', { plan: 'See the sample rows it deletes; nothing changes' })
+    examples: changeExamples('records delete tasks --sample', { plan: 'See the sample rows it deletes; nothing changes', destructive: true })
   }),
   toolCommand(listRecordsTool, {
     name: 'records list',
@@ -512,7 +512,7 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'entity-type delete',
     summary: 'Unregister an entity type; its table stays',
     positionals: ['entity_type_id'],
-    examples: changeExamples('entity-type delete 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', { plan: 'See the plan; the id comes from entity-type list' }),
+    examples: changeExamples('entity-type delete 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', { plan: 'See the plan; the id comes from entity-type list', destructive: true }),
     next: (_details, _params, ctx) => [ENTITY_TYPE_LIST(ctx)]
   }),
   toolCommand(listTemplatesTool, {
@@ -545,7 +545,7 @@ export const toolEntries: ToolCommandEntry[] = [
     name: 'template delete',
     summary: 'Delete a template',
     positionals: ['templateName'],
-    examples: changeExamples("template delete 'Task tracker'"),
+    examples: changeExamples("template delete 'Task tracker'", { destructive: true }),
     next: (_details, _params, ctx) => [TEMPLATE_LIST(ctx)]
   })
 ];

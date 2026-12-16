@@ -302,7 +302,7 @@ const dbDelete: ChangeCommand<typeof DbDeleteInput, unknown, Planned & { databas
   effect: 'destructive',
   input: DbDeleteInput,
   positionals: ['database'],
-  examples: changeExamples('db delete old-app', { plan: 'See what it deletes; nothing changes', secret: true, scriptNote: 'it emails a code or asks for an authenticator code, then says the second step' }),
+  examples: changeExamples('db delete old-app', { plan: 'See what it deletes; nothing changes', secret: true, destructive: true, scriptNote: 'it emails a code or asks for an authenticator code, then says the second step' }),
   async plan({ database }, ctx) {
     const session = await openSession(ctx);
     bindTools(session);

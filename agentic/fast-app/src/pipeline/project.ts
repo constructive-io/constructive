@@ -54,26 +54,38 @@ export function appDirOf(projectDir: string): string {
   return path.join(path.resolve(projectDir), APP_SUBDIR);
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function readBuildRecord(projectDir: string): FastAppBuildRecord | null {
   const file = path.join(path.resolve(projectDir), PROJECT_BUILD_FILE);
   if (!existsSync(file)) return null;
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as FastAppBuildRecord;
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return isPlainObject(parsed) ? (parsed as FastAppBuildRecord) : null;
   } catch {
     return null;
   }
 }
 
 export function writeBuildRecord(projectDir: string, record: Partial<FastAppBuildRecord>): FastAppBuildRecord {
-  const existing = readBuildRecord(projectDir);
+  const rawExisting = readBuildRecord(projectDir);
+  const existing: Partial<FastAppBuildRecord> = isPlainObject(rawExisting) ? rawExisting : {};
+  const existingSteps: FastAppBuildRecord['steps'] = isPlainObject(existing.steps)
+    ? (existing.steps as FastAppBuildRecord['steps'])
+    : {};
+  const recordSteps: FastAppBuildRecord['steps'] = isPlainObject(record.steps)
+    ? (record.steps as FastAppBuildRecord['steps'])
+    : {};
   const next: FastAppBuildRecord = {
-    version: 1,
-    updatedAt: new Date().toISOString(),
     ...existing,
     ...record,
+    version: 1,
+    updatedAt: record.updatedAt ?? new Date().toISOString(),
     steps: {
-      ...(existing?.steps ?? {}),
-      ...(record.steps ?? {})
+      ...existingSteps,
+      ...recordSteps
     }
   };
   const file = path.join(path.resolve(projectDir), PROJECT_BUILD_FILE);

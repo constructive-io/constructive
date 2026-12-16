@@ -293,7 +293,7 @@ export function setupCommands(): ChangeCommand<typeof SetupInput, unknown, Setup
     effect: 'destructive',
     input: SetupInput,
     positionals: ['name'],
-    examples: changeExamples('setup agent helper --host claude', { plan: 'See what it would add and write; nothing changes', secret: true }),
+    examples: changeExamples('setup agent helper --host claude', { plan: 'See what it would add and write; nothing changes', secret: true, destructive: true }),
     async plan(input, ctx) {
       personOnly(ctx, 'setup agent');
       const bound = await boundAgent(ctx.cwd);

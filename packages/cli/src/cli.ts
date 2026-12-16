@@ -104,6 +104,7 @@ const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
   'env set': { target: ['url', 'domain', 'endpoint', 'api-endpoint'], name: ['alias'] },
   'agent add': { organization: ['org'], password_stdin: ['password'] },
   'db create': { database_name: ['name', 'database', 'db'] },
+  'db recreate': { database_name: ['name', 'database', 'db'] },
   'table add': { name: ['table', 'title'], field: ['column', 'columns'], rule: ['policy', 'policies'] },
   'field add': { table_name: ['table'], field_name: ['name', 'column'], type: ['data-type'], is_required: ['required', 'not-null'], is_unique: ['unique'], default_value: ['default'] },
   'field update': { new_name: ['rename', 'to', 'name'], is_required: ['required', 'not-null'], is_unique: ['unique'], default_value: ['default'] },
@@ -205,7 +206,7 @@ export function createConstructiveCli(tools: CommandDefinition[] = toolCommands)
         "They change only the person's sign-in or stored contexts, ask a backend or an app for a new account, or narrow what an agent may do; mcp starts a server, which shows the person the plan of each change made through it.",
       `Pass --json: every command then prints one JSON envelope on stdout, but ${passthrough.join(', ')}, which take their own flags and print their own output. ` +
         'Without it a command prints text. meta.next lists the commands to run next, each with argv to run as it is and placeholders to fill first; ' +
-        'error.userActionRequired means the next step needs the person: their approval of the plan (exit 3), or their password to sign in (exit 4). ' +
+        'error.userActionRequired means the next step needs the person: their approval of the plan (exit 3), or their sign-in (browser SSO or password) or interactive confirmation of a destructive change (exit 4). ' +
         'Run the sign-in step only when the person asked you to and gave the secret in an environment variable or a file, piped to --password-stdin.',
       `"${CLI_NAME} setup agent" sets a project up for an agent host in one plan: an agent of the person, its name in the project binding (.constructive/project.json), and the MCP entry that runs the tools as that agent.`,
       'A command acts as the person who signed in unless it says --as <name>; then it acts as that agent of the person, with its own key, and it may not change the schema unless the person grants it.',

@@ -49,22 +49,23 @@ export async function runAppDoctor(options: AppDoctorOptions): Promise<AppDoctor
   const fix = options.fix !== false;
   const findings = fix
     ? await ensureAppOrigins(options.backend, options.origins, {
-        staleServer: before.some((p) => p.allowed === false)
-      })
+      staleServer: before.some((p) => p.allowed === false)
+    })
     : [];
   const acted = findings.some((f) => f.status === 'added' || f.refresh?.status === 'refreshed');
   const after = acted
     ? await probeSettled(
-        () => probeOrigins(options.endpoints, callers),
-        options.settleTries ?? 4,
-        options.settleGapMs ?? 1_500
-      )
+      () => probeOrigins(options.endpoints, callers),
+      options.settleTries ?? 4,
+      options.settleGapMs ?? 1_500
+    )
     : [];
   const report = doctorReport({
     origins: options.origins,
     before,
     findings,
     after,
+    checkOnly: !fix,
     nextHints: options.nextHints
   });
   return {

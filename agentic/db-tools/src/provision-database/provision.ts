@@ -330,6 +330,7 @@ type Run = {
   cwd: string;
   name: string;
   mode: 'ensure' | 'replace';
+  withSite?: boolean;
   apiEndpoint: string;
   modulesEndpoint: string;
   bearer: string;
@@ -408,6 +409,7 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     cwd,
     name,
     mode: input.mode ?? 'ensure',
+    withSite: input.withSite,
     apiEndpoint,
     modulesEndpoint,
     bearer: credential.bearer,
@@ -859,10 +861,13 @@ const REFUSED = 'Database provisioning was refused';
 // The tool of the same call again: a replace from the tool is its own tool.
 const againTool = (r: Run): string => (r.mode === 'replace' && r.viaTool ? 'replace_database' : 'provision_database');
 
-// The same call again, with the same name.
-const again = (r: Run, why: string) => suggest(againTool(r), { database_name: r.name }, why);
+const withSiteArg = (r: Run): Record<string, unknown> => (r.withSite ? { with_site: true } : {});
 
-const anotherName = (r: Run) => suggest(againTool(r), {}, 'Request the database under a name that is free', ['database_name']);
+// The same call again, with the same name.
+const again = (r: Run, why: string) => suggest(againTool(r), { database_name: r.name, ...withSiteArg(r) }, why);
+
+const anotherName = (r: Run) =>
+  suggest(againTool(r), withSiteArg(r), 'Request the database under a name that is free', ['database_name']);
 
 // The backend refused a read of the provision because the sign-in ended. The provision may still be running, so its
 // ticket stays recorded, and the next call after a sign-in waits on it instead of requesting another database.
