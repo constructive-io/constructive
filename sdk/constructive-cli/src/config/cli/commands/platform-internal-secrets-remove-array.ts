@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import { ensureOk, unflattenDotNotation, buildSelectFromPaths } from '../utils';
 import type { PlatformInternalSecretsRemoveArrayVariables } from '../../orm/mutation';
 import type { PlatformInternalSecretsRemoveArrayPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -41,7 +41,8 @@ export default async (
           select: PlatformInternalSecretsRemoveArrayPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: platformInternalSecretsRemoveArray');

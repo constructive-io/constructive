@@ -92,6 +92,7 @@ export interface DatabaseFunctionGraphExecution {
   currentWave: number | null;
   databaseId: string | null;
   definitionsCommitId: string | null;
+  enclosingScope: unknown | null;
   entityId: string | null;
   entityType: string | null;
   errorCode: string | null;
@@ -113,12 +114,23 @@ export interface DatabaseFunctionGraphExecution {
   outputPort: string | null;
   parentExecutionId: string | null;
   parentInvocationId: string | null;
+  parentItemIndex: number | null;
   parentNodeName: string | null;
   principalId: string | null;
+  propPayload: unknown | null;
   startedAt: string | null;
   status: string | null;
   tickCount: number | null;
   timeoutAt: string | null;
+}
+export interface DatabaseFunctionGraphExecutionNodeAnswer {
+  actorId: string | null;
+  approved: boolean | null;
+  createdAt: string | null;
+  executionId: string | null;
+  feedback: unknown | null;
+  id: string | null;
+  nodeName: string | null;
 }
 export interface DatabaseFunctionGraphExecutionNodeState {
   callbackInputs: unknown | null;
@@ -355,6 +367,7 @@ export interface FunctionGraphExecution {
   completedAt: string | null;
   currentWave: number | null;
   definitionsCommitId: string | null;
+  enclosingScope: unknown | null;
   entityId: string | null;
   entityType: string | null;
   errorCode: string | null;
@@ -376,13 +389,24 @@ export interface FunctionGraphExecution {
   outputPort: string | null;
   parentExecutionId: string | null;
   parentInvocationId: string | null;
+  parentItemIndex: number | null;
   parentNodeName: string | null;
   principalId: string | null;
+  propPayload: unknown | null;
   scopeId: string | null;
   startedAt: string | null;
   status: string | null;
   tickCount: number | null;
   timeoutAt: string | null;
+}
+export interface FunctionGraphExecutionNodeAnswer {
+  actorId: string | null;
+  approved: boolean | null;
+  createdAt: string | null;
+  executionId: string | null;
+  feedback: unknown | null;
+  id: string | null;
+  nodeName: string | null;
 }
 export interface FunctionGraphExecutionNodeState {
   callbackInputs: unknown | null;

@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import { ensureOk, unflattenDotNotation, buildSelectFromPaths } from '../utils';
 import type { DatabaseCopyGraphVariables } from '../../orm/mutation';
 import type { DatabaseCopyGraphPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -41,7 +41,8 @@ export default async (
           select: DatabaseCopyGraphPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: databaseCopyGraph');

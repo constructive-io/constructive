@@ -19,7 +19,7 @@ csdk context delete <name>
 ### Create and activate a context
 
 ```bash
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 csdk context use production
 ```
 

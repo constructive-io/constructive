@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { ApplyRlsVariables } from '../../orm/mutation';
 import type { ApplyRlsPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,23 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.grants': 'json',
+      'input.permissive': 'boolean',
+      'input.vars': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .applyRls(
-        parsedAnswers as unknown as ApplyRlsVariables,
+        coercedAnswers as unknown as ApplyRlsVariables,
         {
           select: selectFields,
         } as unknown as {
           select: ApplyRlsPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: applyRls');

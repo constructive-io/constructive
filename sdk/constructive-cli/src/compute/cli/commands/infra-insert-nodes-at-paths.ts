@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { InfraInsertNodesAtPathsVariables } from '../../orm/mutation';
 import type { InfraInsertNodesAtPathsPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,23 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.kidsList': 'json',
+      'input.ktreeList': 'json',
+      'input.paths': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .infraInsertNodesAtPaths(
-        parsedAnswers as unknown as InfraInsertNodesAtPathsVariables,
+        coercedAnswers as unknown as InfraInsertNodesAtPathsVariables,
         {
           select: selectFields,
         } as unknown as {
           select: InfraInsertNodesAtPathsPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: infraInsertNodesAtPaths');

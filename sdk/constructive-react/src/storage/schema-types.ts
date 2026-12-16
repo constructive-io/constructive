@@ -94,9 +94,13 @@ export type FileOrderBy =
   | 'IS_PUBLIC_DESC'
   | 'KEY_ASC'
   | 'KEY_DESC'
+  | 'LOGICAL_KEY_ASC'
+  | 'LOGICAL_KEY_DESC'
   | 'MIME_TYPE_ASC'
   | 'MIME_TYPE_DESC'
   | 'NATURAL'
+  | 'PREVIOUS_VERSION_ID_ASC'
+  | 'PREVIOUS_VERSION_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PROMOTED_AT_ASC'
@@ -113,7 +117,7 @@ export type FileOrderBy =
   | 'UPDATED_AT_DESC'
   | 'UPLOAD_ASC'
   | 'UPLOAD_DESC';
-export type FileStatus = 'PROCESSED' | 'REJECTED' | 'REQUESTED' | 'UPLOADED';
+export type FileStatus = 'PROCESSED' | 'REJECTED' | 'REQUESTED' | 'SUPERSEDED' | 'UPLOADED';
 /** Methods to use when ordering `PlatformBucket`. */
 export type PlatformBucketOrderBy =
   | 'ACTOR_ID_ASC'
@@ -175,9 +179,13 @@ export type PlatformFileOrderBy =
   | 'IS_PUBLIC_DESC'
   | 'KEY_ASC'
   | 'KEY_DESC'
+  | 'LOGICAL_KEY_ASC'
+  | 'LOGICAL_KEY_DESC'
   | 'MIME_TYPE_ASC'
   | 'MIME_TYPE_DESC'
   | 'NATURAL'
+  | 'PREVIOUS_VERSION_ID_ASC'
+  | 'PREVIOUS_VERSION_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PROMOTED_AT_ASC'
@@ -455,12 +463,16 @@ export interface FileFilter {
   isPublic?: BooleanFilter;
   /** Filter by the object’s `key` field. */
   key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
   /** Filter by the object’s `mimeType` field. */
   mimeType?: StringFilter;
   /** Negates the expression. */
   not?: FileFilter;
   /** Checks for any expressions in this list. */
   or?: FileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
   /** Filter by the object’s `promotedAt` field. */
   promotedAt?: DatetimeFilter;
   /** Filter by the object’s `rejectionReason` field. */
@@ -482,7 +494,7 @@ export interface FilePatch {
   actorId?: string;
   /** Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger. */
   bucketId?: string;
-  /** SHA-256 content hash for integrity verification and dedup. In default mode, equals the S3 key. In custom key mode, stored separately. */
+  /** SHA-256 content hash for integrity verification and dedup. Independent of the physical object key. */
   contentHash?: string;
   createdAt?: string;
   /** Database that owns this resource (database-scoped isolation) */
@@ -496,17 +508,21 @@ export interface FilePatch {
   id?: string;
   /** Whether this file is publicly readable. Inherited from bucket on INSERT. */
   isPublic?: boolean;
-  /** S3 object key for this file, unique within its bucket */
+  /** Server-allocated physical object key. Independent of the user logical key. */
   key?: string;
+  /** User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects. */
+  logicalKey?: string;
   /** MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT. */
   mimeType?: string;
+  /** Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time. */
+  previousVersionId?: string;
   /** When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged. */
   promotedAt?: string;
   /** Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected. */
   rejectionReason?: string;
   /** File size in bytes. Immutable after INSERT. */
   size?: string;
-  /** File lifecycle status: requested (presigned URL generated, not yet in S3), uploaded (file in S3 and content validated, ready for use), processed (image resized, text extracted, embedding computed), rejected (declared type disagreed with the bytes). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
+  /** File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
   status?: FileStatus;
   /** User-defined tags for categorization and search (mutable) */
   tags?: string[];
@@ -755,12 +771,16 @@ export interface PlatformFileFilter {
   isPublic?: BooleanFilter;
   /** Filter by the object’s `key` field. */
   key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
   /** Filter by the object’s `mimeType` field. */
   mimeType?: StringFilter;
   /** Negates the expression. */
   not?: PlatformFileFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformFileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
   /** Filter by the object’s `promotedAt` field. */
   promotedAt?: DatetimeFilter;
   /** Filter by the object’s `rejectionReason` field. */
@@ -782,7 +802,7 @@ export interface PlatformFilePatch {
   actorId?: string;
   /** Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger. */
   bucketId?: string;
-  /** SHA-256 content hash for integrity verification and dedup. In default mode, equals the S3 key. In custom key mode, stored separately. */
+  /** SHA-256 content hash for integrity verification and dedup. Independent of the physical object key. */
   contentHash?: string;
   createdAt?: string;
   /** Human-readable description or alt text for the file (mutable) */
@@ -794,17 +814,21 @@ export interface PlatformFilePatch {
   id?: string;
   /** Whether this file is publicly readable. Inherited from bucket on INSERT. */
   isPublic?: boolean;
-  /** S3 object key for this file, unique within its bucket */
+  /** Server-allocated physical object key. Independent of the user logical key. */
   key?: string;
+  /** User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects. */
+  logicalKey?: string;
   /** MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT. */
   mimeType?: string;
+  /** Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time. */
+  previousVersionId?: string;
   /** When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged. */
   promotedAt?: string;
   /** Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected. */
   rejectionReason?: string;
   /** File size in bytes. Immutable after INSERT. */
   size?: string;
-  /** File lifecycle status: requested (presigned URL generated, not yet in S3), uploaded (file in S3 and content validated, ready for use), processed (image resized, text extracted, embedding computed), rejected (declared type disagreed with the bytes). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
+  /** File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
   status?: FileStatus;
   /** User-defined tags for categorization and search (mutable) */
   tags?: string[];
@@ -857,7 +881,7 @@ export interface UploadFileBulkFileInput {
   contentType: string;
   /** Original filename (optional) */
   filename?: string;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -885,7 +909,7 @@ export interface UploadFileInput {
   filename?: string;
   /** Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given. */
   isPublic?: boolean;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -897,7 +921,7 @@ export interface UploadPlatformFileBulkFileInput {
   contentType: string;
   /** Original filename (optional) */
   filename?: string;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -921,7 +945,7 @@ export interface UploadPlatformFileInput {
   filename?: string;
   /** Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given. */
   isPublic?: boolean;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -1077,7 +1101,11 @@ export interface UploadPlatformFileBulkPayload {
 }
 /** Information about a database table */
 export interface MetaTable {
+  /** Companion tables that belong to this one (empty for a companion or a table without companions) */
+  companions: MetaRelatedTable[];
   constraints: MetaConstraints;
+  /** The table this one is a companion of (null for a primary table) */
+  derivedFrom?: MetaRelatedTable | null;
   /** Description written for this table, or null */
   description?: string | null;
   fields: MetaField[];
@@ -1164,6 +1192,16 @@ export interface UploadPlatformFileBulkFilePayload {
   /** The exact headers the PUT to uploadUrl must send. */
   uploadHeaders?: unknown | null;
   uploadUrl?: string | null;
+}
+/** A companion link between two tables (history, translations, chunks, realtime subscribers) */
+export interface MetaRelatedTable {
+  /** What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  schemaName: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
 }
 /** Table constraints */
 export interface MetaConstraints {

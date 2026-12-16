@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { DatabaseStartExecutionVariables } from '../../orm/mutation';
 import type { DatabaseStartExecutionPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,32 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.enclosingScope': 'json',
+      'input.inputPayload': 'json',
+      'input.maxPendingJobs': 'int',
+      'input.maxTicks': 'int',
+      'input.parentItemIndex': 'int',
+      'input.propPayload': 'json',
+      'input.timeoutInterval.days': 'int',
+      'input.timeoutInterval.hours': 'int',
+      'input.timeoutInterval.minutes': 'int',
+      'input.timeoutInterval.months': 'int',
+      'input.timeoutInterval.seconds': 'float',
+      'input.timeoutInterval.years': 'int',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .databaseStartExecution(
-        parsedAnswers as unknown as DatabaseStartExecutionVariables,
+        coercedAnswers as unknown as DatabaseStartExecutionVariables,
         {
           select: selectFields,
         } as unknown as {
           select: DatabaseStartExecutionPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: databaseStartExecution');

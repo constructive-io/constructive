@@ -1,13 +1,13 @@
 ---
 name: hooks-auth
-description: React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 68 custom operations
+description: React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 70 custom operations
 ---
 
 # hooks-auth
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 68 custom operations
+React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 70 custom operations
 
 ## Usage
 
@@ -60,6 +60,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [get-mfa-status](references/get-mfa-status.md)
 - [require-step-up](references/require-step-up.md)
 - [sign-in-options](references/sign-in-options.md)
+- [verify-email-password-required](references/verify-email-password-required.md)
 - [approve-device](references/approve-device.md)
 - [cancel-sign-up-handoff](references/cancel-sign-up-handoff.md)
 - [check-password](references/check-password.md)
@@ -74,6 +75,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [create-principal-from-preset](references/create-principal-from-preset.md)
 - [delete-org-principal](references/delete-org-principal.md)
 - [delete-principal](references/delete-principal.md)
+- [delete-unverified-email](references/delete-unverified-email.md)
 - [disable-email-mfa](references/disable-email-mfa.md)
 - [disable-sms-mfa](references/disable-sms-mfa.md)
 - [disable-totp](references/disable-totp.md)

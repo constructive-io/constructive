@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateAgentThreadInput,
@@ -26,6 +32,7 @@ const fieldSchema: FieldSchema = {
   model: 'string',
   ownerId: 'uuid',
   parentThreadId: 'uuid',
+  projectId: 'uuid',
   promptTemplateId: 'uuid',
   status: 'string',
   systemPrompt: 'string',
@@ -95,6 +102,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       model: true,
       ownerId: true,
       parentThreadId: true,
+      projectId: true,
       promptTemplateId: true,
       status: true,
       systemPrompt: true,
@@ -109,7 +117,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.agentThread.findMany(findManyArgs).execute();
+    const result = await client.agentThread.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -132,6 +140,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       model: true,
       ownerId: true,
       parentThreadId: true,
+      projectId: true,
       promptTemplateId: true,
       status: true,
       systemPrompt: true,
@@ -146,7 +155,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.agentThread.findFirst(findFirstArgs).execute();
+    const result = await client.agentThread.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -181,6 +190,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           model: true,
           ownerId: true,
           parentThreadId: true,
+          projectId: true,
           promptTemplateId: true,
           status: true,
           systemPrompt: true,
@@ -190,7 +200,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           visibility: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -260,6 +271,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
+        name: 'projectId',
+        message: 'projectId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
         name: 'promptTemplateId',
         message: 'promptTemplateId',
         required: false,
@@ -318,6 +336,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           model: cleanedData.model,
           ownerId: cleanedData.ownerId,
           parentThreadId: cleanedData.parentThreadId,
+          projectId: cleanedData.projectId,
           promptTemplateId: cleanedData.promptTemplateId,
           status: cleanedData.status,
           systemPrompt: cleanedData.systemPrompt,
@@ -336,6 +355,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           model: true,
           ownerId: true,
           parentThreadId: true,
+          projectId: true,
           promptTemplateId: true,
           status: true,
           systemPrompt: true,
@@ -345,7 +365,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           visibility: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -421,6 +442,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
+        name: 'projectId',
+        message: 'projectId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
         name: 'promptTemplateId',
         message: 'promptTemplateId',
         required: false,
@@ -479,6 +507,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           model: cleanedData.model,
           ownerId: cleanedData.ownerId,
           parentThreadId: cleanedData.parentThreadId,
+          projectId: cleanedData.projectId,
           promptTemplateId: cleanedData.promptTemplateId,
           status: cleanedData.status,
           systemPrompt: cleanedData.systemPrompt,
@@ -497,6 +526,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           model: true,
           ownerId: true,
           parentThreadId: true,
+          projectId: true,
           promptTemplateId: true,
           status: true,
           systemPrompt: true,
@@ -506,7 +536,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           visibility: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -537,7 +568,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

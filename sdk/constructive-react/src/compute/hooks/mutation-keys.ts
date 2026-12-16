@@ -81,6 +81,20 @@ export const databaseFunctionGraphExecutionMutationKeys = {
   /** Delete databaseFunctionGraphExecution mutation key */ delete: (id: string | number) =>
     ['mutation', 'databasefunctiongraphexecution', 'delete', id] as const,
 } as const;
+export const databaseFunctionGraphExecutionNodeAnswerMutationKeys = {
+  /** All databaseFunctionGraphExecutionNodeAnswer mutation keys */ all: [
+    'mutation',
+    'databasefunctiongraphexecutionnodeanswer',
+  ] as const,
+  /** Create databaseFunctionGraphExecutionNodeAnswer mutation key */ create: () =>
+    ['mutation', 'databasefunctiongraphexecutionnodeanswer', 'create'] as const,
+  /** Update databaseFunctionGraphExecutionNodeAnswer mutation key */ update: (
+    id: string | number
+  ) => ['mutation', 'databasefunctiongraphexecutionnodeanswer', 'update', id] as const,
+  /** Delete databaseFunctionGraphExecutionNodeAnswer mutation key */ delete: (
+    id: string | number
+  ) => ['mutation', 'databasefunctiongraphexecutionnodeanswer', 'delete', id] as const,
+} as const;
 export const databaseFunctionGraphExecutionNodeStateMutationKeys = {
   /** All databaseFunctionGraphExecutionNodeState mutation keys */ all: [
     'mutation',
@@ -264,6 +278,18 @@ export const functionGraphExecutionMutationKeys = {
     ['mutation', 'functiongraphexecution', 'update', id] as const,
   /** Delete functionGraphExecution mutation key */ delete: (id: string | number) =>
     ['mutation', 'functiongraphexecution', 'delete', id] as const,
+} as const;
+export const functionGraphExecutionNodeAnswerMutationKeys = {
+  /** All functionGraphExecutionNodeAnswer mutation keys */ all: [
+    'mutation',
+    'functiongraphexecutionnodeanswer',
+  ] as const,
+  /** Create functionGraphExecutionNodeAnswer mutation key */ create: () =>
+    ['mutation', 'functiongraphexecutionnodeanswer', 'create'] as const,
+  /** Update functionGraphExecutionNodeAnswer mutation key */ update: (id: string | number) =>
+    ['mutation', 'functiongraphexecutionnodeanswer', 'update', id] as const,
+  /** Delete functionGraphExecutionNodeAnswer mutation key */ delete: (id: string | number) =>
+    ['mutation', 'functiongraphexecutionnodeanswer', 'delete', id] as const,
 } as const;
 export const functionGraphExecutionNodeStateMutationKeys = {
   /** All functionGraphExecutionNodeState mutation keys */ all: [
@@ -1626,6 +1652,7 @@ export const mutationKeys = {
   databaseFunctionGraphExecutionCancelRequest:
     databaseFunctionGraphExecutionCancelRequestMutationKeys,
   databaseFunctionGraphExecution: databaseFunctionGraphExecutionMutationKeys,
+  databaseFunctionGraphExecutionNodeAnswer: databaseFunctionGraphExecutionNodeAnswerMutationKeys,
   databaseFunctionGraphExecutionNodeState: databaseFunctionGraphExecutionNodeStateMutationKeys,
   databaseFunctionGraphExecutionOutput: databaseFunctionGraphExecutionOutputMutationKeys,
   databaseGraphCommit: databaseGraphCommitMutationKeys,
@@ -1644,6 +1671,7 @@ export const mutationKeys = {
   functionGraph: functionGraphMutationKeys,
   functionGraphExecutionCancelRequest: functionGraphExecutionCancelRequestMutationKeys,
   functionGraphExecution: functionGraphExecutionMutationKeys,
+  functionGraphExecutionNodeAnswer: functionGraphExecutionNodeAnswerMutationKeys,
   functionGraphExecutionNodeState: functionGraphExecutionNodeStateMutationKeys,
   functionGraphExecutionOutput: functionGraphExecutionOutputMutationKeys,
   functionGraphObject: functionGraphObjectMutationKeys,

@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { CreateApiKeyVariables } from '../../orm/mutation';
 import type { CreateApiKeyPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,26 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.expiresIn.days': 'int',
+      'input.expiresIn.hours': 'int',
+      'input.expiresIn.minutes': 'int',
+      'input.expiresIn.months': 'int',
+      'input.expiresIn.seconds': 'float',
+      'input.expiresIn.years': 'int',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .createApiKey(
-        parsedAnswers as unknown as CreateApiKeyVariables,
+        coercedAnswers as unknown as CreateApiKeyVariables,
         {
           select: selectFields,
         } as unknown as {
           select: CreateApiKeyPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: createApiKey');

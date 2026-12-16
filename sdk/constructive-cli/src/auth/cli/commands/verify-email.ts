@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import { ensureOk, unflattenDotNotation, buildSelectFromPaths } from '../utils';
 import type { VerifyEmailVariables } from '../../orm/mutation';
 import type { VerifyEmailPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -39,7 +39,8 @@ export default async (
           select: VerifyEmailPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: verifyEmail');

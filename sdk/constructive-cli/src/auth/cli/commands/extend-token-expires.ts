@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { ExtendTokenExpiresVariables } from '../../orm/mutation';
 import type { ExtendTokenExpiresPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,26 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.amount.days': 'int',
+      'input.amount.hours': 'int',
+      'input.amount.minutes': 'int',
+      'input.amount.months': 'int',
+      'input.amount.seconds': 'float',
+      'input.amount.years': 'int',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .extendTokenExpires(
-        parsedAnswers as unknown as ExtendTokenExpiresVariables,
+        coercedAnswers as unknown as ExtendTokenExpiresVariables,
         {
           select: selectFields,
         } as unknown as {
           select: ExtendTokenExpiresPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: extendTokenExpires');

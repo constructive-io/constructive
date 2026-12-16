@@ -14,6 +14,8 @@
 
 **Generators:** ORM, React Query
 
+**Endpoint:** the ORM client and the hooks take an endpoint or adapter from the caller; a generated CLI reads the endpoints of its active context, with the configured endpoint as its default.
+
 ## Modules
 
 ### ORM Client (`./orm`)
@@ -24,7 +26,7 @@ Prisma-like ORM client for programmatic GraphQL access.
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
 });
 ```
 
@@ -38,7 +40,7 @@ Type-safe React Query hooks for data fetching and mutations.
 import { configure } from './hooks';
 import { useCarsQuery } from './hooks';
 
-configure({ endpoint: 'https://api.example.com/graphql' });
+configure({ endpoint: '<graphql-endpoint>' });
 ```
 
 See [hooks/README.md](./hooks/README.md) for full hook reference.

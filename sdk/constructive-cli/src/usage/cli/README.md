@@ -10,7 +10,7 @@
 
 ```bash
 # Create a context pointing at your GraphQL endpoint
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 csdk context use production

@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { CreateOrgPrincipalVariables } from '../../orm/mutation';
 import type { CreateOrgPrincipalPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -31,17 +36,23 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.bypassStepUp': 'boolean',
+      'input.isReadOnly': 'boolean',
+      'input.useAdminOwner': 'boolean',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .createOrgPrincipal(
-        parsedAnswers as unknown as CreateOrgPrincipalVariables,
+        coercedAnswers as unknown as CreateOrgPrincipalVariables,
         {
           select: selectFields,
         } as unknown as {
           select: CreateOrgPrincipalPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: createOrgPrincipal');

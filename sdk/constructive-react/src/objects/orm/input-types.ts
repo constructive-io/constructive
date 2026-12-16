@@ -310,11 +310,18 @@ export interface PageInfo {
   endCursor?: string | null;
 }
 // ============ Entity Relation Types ============
-export interface CommitRelations {}
+export interface CommitRelations {
+  store?: StoreWithRelations | null;
+}
 export interface GetAllTreeNodesRecordRelations {}
 export interface ObjectRelations {}
-export interface RefRelations {}
-export interface StoreRelations {}
+export interface RefRelations {
+  store?: StoreWithRelations | null;
+}
+export interface StoreRelations {
+  commits?: ConnectionResult<CommitWithRelations>;
+  refs?: ConnectionResult<RefWithRelations>;
+}
 // ============ Entity Types With Relations ============
 export type CommitWithRelations = Commit & CommitRelations;
 export type GetAllTreeNodesRecordWithRelations = GetAllTreeNodesRecord &
@@ -333,6 +340,9 @@ export type CommitSelect = {
   parentIds?: boolean;
   storeId?: boolean;
   treeId?: boolean;
+  store?: {
+    select: StoreSelect;
+  };
 };
 export type GetAllTreeNodesRecordSelect = {
   data?: boolean;
@@ -352,6 +362,9 @@ export type RefSelect = {
   id?: boolean;
   name?: boolean;
   storeId?: boolean;
+  store?: {
+    select: StoreSelect;
+  };
 };
 export type StoreSelect = {
   createdAt?: boolean;
@@ -359,6 +372,18 @@ export type StoreSelect = {
   hash?: boolean;
   id?: boolean;
   name?: boolean;
+  commits?: {
+    select: CommitSelect;
+    first?: number;
+    where?: CommitFilter;
+    orderBy?: CommitOrderBy[];
+  };
+  refs?: {
+    select: RefSelect;
+    first?: number;
+    where?: RefFilter;
+    orderBy?: RefOrderBy[];
+  };
 };
 // ============ Table Filter Types ============
 export interface CommitFilter {
@@ -382,6 +407,8 @@ export interface CommitFilter {
   or?: CommitFilter[];
   /** Filter by the object’s `parentIds` field. */
   parentIds?: UUIDListFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: StoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -429,12 +456,18 @@ export interface RefFilter {
   not?: RefFilter;
   /** Checks for any expressions in this list. */
   or?: RefFilter[];
+  /** Filter by the object’s `store` relation. */
+  store?: StoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
 export interface StoreFilter {
   /** Checks for all expressions in this list. */
   and?: StoreFilter[];
+  /** Filter by the object’s `commits` relation. */
+  commits?: StoreToManyCommitFilter;
+  /** `commits` exist. */
+  commitsExist?: boolean;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `databaseId` field. */
@@ -449,6 +482,10 @@ export interface StoreFilter {
   not?: StoreFilter;
   /** Checks for any expressions in this list. */
   or?: StoreFilter[];
+  /** Filter by the object’s `refs` relation. */
+  refs?: StoreToManyRefFilter;
+  /** `refs` exist. */
+  refsExist?: boolean;
 }
 // ============ OrderBy Types ============
 export type CommitOrderBy =
@@ -642,7 +679,22 @@ export interface DeleteStoreInput {
   id: string;
 }
 // ============ Connection Fields Map ============
-export const connectionFieldsMap = {} as Record<
+export const connectionFieldsMap = {
+  Commit: {
+    store: {
+      one: 'Store',
+    },
+  },
+  Ref: {
+    store: {
+      one: 'Store',
+    },
+  },
+  Store: {
+    commits: 'Commit',
+    refs: 'Ref',
+  },
+} as Record<
   string,
   Record<
     string,
@@ -711,6 +763,24 @@ export interface SetManyAndCommitInput {
   sId?: string;
   storeId?: string;
 }
+/** A filter to be used against many `Commit` object types. All fields are combined with a logical ‘and.’ */
+export interface StoreToManyCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: CommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: CommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: CommitFilter;
+}
+/** A filter to be used against many `Ref` object types. All fields are combined with a logical ‘and.’ */
+export interface StoreToManyRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: RefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: RefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: RefFilter;
+}
 /** An input for mutations affecting `Commit` */
 export interface CommitInput {
   /** User who authored the changes */
@@ -772,6 +842,249 @@ export interface StoreInput {
   id?: string;
   /** Human-readable store name */
   name: string;
+}
+/** A filter to be used against `Commit` object types. All fields are combined with a logical ‘and.’ */
+export interface CommitFilter {
+  /** Checks for all expressions in this list. */
+  and?: CommitFilter[];
+  /** Filter by the object’s `authorId` field. */
+  authorId?: UUIDFilter;
+  /** Filter by the object’s `committerId` field. */
+  committerId?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `message` field. */
+  message?: StringFilter;
+  /** Negates the expression. */
+  not?: CommitFilter;
+  /** Checks for any expressions in this list. */
+  or?: CommitFilter[];
+  /** Filter by the object’s `parentIds` field. */
+  parentIds?: UUIDListFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: StoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `treeId` field. */
+  treeId?: UUIDFilter;
+}
+/** A filter to be used against `Ref` object types. All fields are combined with a logical ‘and.’ */
+export interface RefFilter {
+  /** Checks for all expressions in this list. */
+  and?: RefFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: RefFilter;
+  /** Checks for any expressions in this list. */
+  or?: RefFilter[];
+  /** Filter by the object’s `store` relation. */
+  store?: StoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+}
+/** A filter to be used against UUID fields. All fields are combined with a logical ‘and.’ */
+export interface UUIDFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+}
+/** A filter to be used against Datetime fields. All fields are combined with a logical ‘and.’ */
+export interface DatetimeFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+}
+/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
+export interface StringFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Not equal to the specified value, treating null like an ordinary value (case-insensitive). */
+  distinctFromInsensitive?: string;
+  /** Ends with the specified string (case-sensitive). */
+  endsWith?: string;
+  /** Ends with the specified string (case-insensitive). */
+  endsWithInsensitive?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Equal to the specified value (case-insensitive). */
+  equalToInsensitive?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than the specified value (case-insensitive). */
+  greaterThanInsensitive?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Greater than or equal to the specified value (case-insensitive). */
+  greaterThanOrEqualToInsensitive?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Included in the specified list (case-insensitive). */
+  inInsensitive?: string[];
+  /** Contains the specified string (case-sensitive). */
+  includes?: string;
+  /** Contains the specified string (case-insensitive). */
+  includesInsensitive?: string;
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than the specified value (case-insensitive). */
+  lessThanInsensitive?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Less than or equal to the specified value (case-insensitive). */
+  lessThanOrEqualToInsensitive?: string;
+  /** Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  like?: string;
+  /** Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  likeInsensitive?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Equal to the specified value, treating null like an ordinary value (case-insensitive). */
+  notDistinctFromInsensitive?: string;
+  /** Does not end with the specified string (case-sensitive). */
+  notEndsWith?: string;
+  /** Does not end with the specified string (case-insensitive). */
+  notEndsWithInsensitive?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not equal to the specified value (case-insensitive). */
+  notEqualToInsensitive?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+  /** Not included in the specified list (case-insensitive). */
+  notInInsensitive?: string[];
+  /** Does not contain the specified string (case-sensitive). */
+  notIncludes?: string;
+  /** Does not contain the specified string (case-insensitive). */
+  notIncludesInsensitive?: string;
+  /** Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  notLike?: string;
+  /** Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  notLikeInsensitive?: string;
+  /** Does not start with the specified string (case-sensitive). */
+  notStartsWith?: string;
+  /** Does not start with the specified string (case-insensitive). */
+  notStartsWithInsensitive?: string;
+  /** Starts with the specified string (case-sensitive). */
+  startsWith?: string;
+  /** Starts with the specified string (case-insensitive). */
+  startsWithInsensitive?: string;
+}
+/** A filter to be used against UUID List fields. All fields are combined with a logical ‘and.’ */
+export interface UUIDListFilter {
+  /** Any array item is equal to the specified value. */
+  anyEqualTo?: string;
+  /** Any array item is greater than the specified value. */
+  anyGreaterThan?: string;
+  /** Any array item is greater than or equal to the specified value. */
+  anyGreaterThanOrEqualTo?: string;
+  /** Any array item is less than the specified value. */
+  anyLessThan?: string;
+  /** Any array item is less than or equal to the specified value. */
+  anyLessThanOrEqualTo?: string;
+  /** Any array item is not equal to the specified value. */
+  anyNotEqualTo?: string;
+  /** Contained by the specified list of values. */
+  containedBy?: string[];
+  /** Contains the specified list of values. */
+  contains?: string[];
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string[];
+  /** Equal to the specified value. */
+  equalTo?: string[];
+  /** Greater than the specified value. */
+  greaterThan?: string[];
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string[];
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string[];
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string[];
+  /** Not equal to the specified value. */
+  notEqualTo?: string[];
+  /** Overlaps the specified list of values. */
+  overlaps?: string[];
+}
+/** A filter to be used against `Store` object types. All fields are combined with a logical ‘and.’ */
+export interface StoreFilter {
+  /** Checks for all expressions in this list. */
+  and?: StoreFilter[];
+  /** Filter by the object’s `commits` relation. */
+  commits?: StoreToManyCommitFilter;
+  /** `commits` exist. */
+  commitsExist?: boolean;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `hash` field. */
+  hash?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: StoreFilter;
+  /** Checks for any expressions in this list. */
+  or?: StoreFilter[];
+  /** Filter by the object’s `refs` relation. */
+  refs?: StoreToManyRefFilter;
+  /** `refs` exist. */
+  refsExist?: boolean;
 }
 // ============ Payload/Return Types (for custom operations) ============
 export interface InitEmptyRepoPayload {

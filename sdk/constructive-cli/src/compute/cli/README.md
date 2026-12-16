@@ -10,7 +10,7 @@
 
 ```bash
 # Create a context pointing at your GraphQL endpoint
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 csdk context use production
@@ -32,6 +32,7 @@ csdk auth set-token <your-token>
 | `database-function-graph` | databaseFunctionGraph CRUD operations |
 | `database-function-graph-execution-cancel-request` | databaseFunctionGraphExecutionCancelRequest CRUD operations |
 | `database-function-graph-execution` | databaseFunctionGraphExecution CRUD operations |
+| `database-function-graph-execution-node-answer` | databaseFunctionGraphExecutionNodeAnswer CRUD operations |
 | `database-function-graph-execution-node-state` | databaseFunctionGraphExecutionNodeState CRUD operations |
 | `database-function-graph-execution-output` | databaseFunctionGraphExecutionOutput CRUD operations |
 | `database-graph-commit` | databaseGraphCommit CRUD operations |
@@ -50,6 +51,7 @@ csdk auth set-token <your-token>
 | `function-graph` | functionGraph CRUD operations |
 | `function-graph-execution-cancel-request` | functionGraphExecutionCancelRequest CRUD operations |
 | `function-graph-execution` | functionGraphExecution CRUD operations |
+| `function-graph-execution-node-answer` | functionGraphExecutionNodeAnswer CRUD operations |
 | `function-graph-execution-node-state` | functionGraphExecutionNodeState CRUD operations |
 | `function-graph-execution-output` | functionGraphExecutionOutput CRUD operations |
 | `function-graph-object` | functionGraphObject CRUD operations |
@@ -454,6 +456,7 @@ CRUD operations for DatabaseFunctionGraphExecution records.
 | `currentWave` | Int |
 | `databaseId` | UUID |
 | `definitionsCommitId` | UUID |
+| `enclosingScope` | JSON |
 | `entityId` | UUID |
 | `entityType` | String |
 | `errorCode` | String |
@@ -475,15 +478,45 @@ CRUD operations for DatabaseFunctionGraphExecution records.
 | `outputPort` | String |
 | `parentExecutionId` | UUID |
 | `parentInvocationId` | UUID |
+| `parentItemIndex` | Int |
 | `parentNodeName` | String |
 | `principalId` | UUID |
+| `propPayload` | JSON |
 | `startedAt` | Datetime |
 | `status` | String |
 | `tickCount` | Int |
 | `timeoutAt` | Datetime |
 
 **Required create fields:** `databaseId`, `graphId`
-**Optional create fields (backend defaults):** `actorId`, `completedAt`, `currentWave`, `definitionsCommitId`, `entityId`, `entityType`, `errorCode`, `errorMessage`, `executionPlan`, `inputPayload`, `invocationCreatedAt`, `invocationId`, `lastProgressAt`, `maxPendingJobs`, `maxTicks`, `nodeOutputs`, `organizationId`, `outputNames`, `outputNode`, `outputPayload`, `outputPort`, `parentExecutionId`, `parentInvocationId`, `parentNodeName`, `principalId`, `startedAt`, `status`, `tickCount`, `timeoutAt`
+**Optional create fields (backend defaults):** `actorId`, `completedAt`, `currentWave`, `definitionsCommitId`, `enclosingScope`, `entityId`, `entityType`, `errorCode`, `errorMessage`, `executionPlan`, `inputPayload`, `invocationCreatedAt`, `invocationId`, `lastProgressAt`, `maxPendingJobs`, `maxTicks`, `nodeOutputs`, `organizationId`, `outputNames`, `outputNode`, `outputPayload`, `outputPort`, `parentExecutionId`, `parentInvocationId`, `parentItemIndex`, `parentNodeName`, `principalId`, `propPayload`, `startedAt`, `status`, `tickCount`, `timeoutAt`
+
+### `database-function-graph-execution-node-answer`
+
+CRUD operations for DatabaseFunctionGraphExecutionNodeAnswer records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all databaseFunctionGraphExecutionNodeAnswer records |
+| `find-first` | Find first matching databaseFunctionGraphExecutionNodeAnswer record |
+| `get` | Get a databaseFunctionGraphExecutionNodeAnswer by id |
+| `create` | Create a new databaseFunctionGraphExecutionNodeAnswer |
+| `update` | Update an existing databaseFunctionGraphExecutionNodeAnswer |
+| `delete` | Delete a databaseFunctionGraphExecutionNodeAnswer |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `approved` | Boolean |
+| `createdAt` | Datetime |
+| `executionId` | UUID |
+| `feedback` | JSON |
+| `id` | UUID |
+| `nodeName` | String |
+
+**Required create fields:** `approved`, `executionId`, `nodeName`
+**Optional create fields (backend defaults):** `actorId`, `feedback`
 
 ### `database-function-graph-execution-node-state`
 
@@ -1054,6 +1087,7 @@ CRUD operations for FunctionGraphExecution records.
 | `completedAt` | Datetime |
 | `currentWave` | Int |
 | `definitionsCommitId` | UUID |
+| `enclosingScope` | JSON |
 | `entityId` | UUID |
 | `entityType` | String |
 | `errorCode` | String |
@@ -1075,8 +1109,10 @@ CRUD operations for FunctionGraphExecution records.
 | `outputPort` | String |
 | `parentExecutionId` | UUID |
 | `parentInvocationId` | UUID |
+| `parentItemIndex` | Int |
 | `parentNodeName` | String |
 | `principalId` | UUID |
+| `propPayload` | JSON |
 | `scopeId` | UUID |
 | `startedAt` | Datetime |
 | `status` | String |
@@ -1084,7 +1120,35 @@ CRUD operations for FunctionGraphExecution records.
 | `timeoutAt` | Datetime |
 
 **Required create fields:** `graphId`, `scopeId`
-**Optional create fields (backend defaults):** `actorId`, `completedAt`, `currentWave`, `definitionsCommitId`, `entityId`, `entityType`, `errorCode`, `errorMessage`, `executionPlan`, `inputPayload`, `invocationCreatedAt`, `invocationId`, `lastProgressAt`, `maxPendingJobs`, `maxTicks`, `nodeOutputs`, `organizationId`, `outputNames`, `outputNode`, `outputPayload`, `outputPort`, `parentExecutionId`, `parentInvocationId`, `parentNodeName`, `principalId`, `startedAt`, `status`, `tickCount`, `timeoutAt`
+**Optional create fields (backend defaults):** `actorId`, `completedAt`, `currentWave`, `definitionsCommitId`, `enclosingScope`, `entityId`, `entityType`, `errorCode`, `errorMessage`, `executionPlan`, `inputPayload`, `invocationCreatedAt`, `invocationId`, `lastProgressAt`, `maxPendingJobs`, `maxTicks`, `nodeOutputs`, `organizationId`, `outputNames`, `outputNode`, `outputPayload`, `outputPort`, `parentExecutionId`, `parentInvocationId`, `parentItemIndex`, `parentNodeName`, `principalId`, `propPayload`, `startedAt`, `status`, `tickCount`, `timeoutAt`
+
+### `function-graph-execution-node-answer`
+
+CRUD operations for FunctionGraphExecutionNodeAnswer records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all functionGraphExecutionNodeAnswer records |
+| `find-first` | Find first matching functionGraphExecutionNodeAnswer record |
+| `get` | Get a functionGraphExecutionNodeAnswer by id |
+| `create` | Create a new functionGraphExecutionNodeAnswer |
+| `update` | Update an existing functionGraphExecutionNodeAnswer |
+| `delete` | Delete a functionGraphExecutionNodeAnswer |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `approved` | Boolean |
+| `createdAt` | Datetime |
+| `executionId` | UUID |
+| `feedback` | JSON |
+| `id` | UUID |
+| `nodeName` | String |
+
+**Required create fields:** `approved`, `executionId`, `nodeName`
+**Optional create fields (backend defaults):** `actorId`, `feedback`
 
 ### `function-graph-execution-node-state`
 
@@ -5318,6 +5382,7 @@ addNode
   | `--input.context` | String |
   | `--input.graphName` | String |
   | `--input.meta` | JSON |
+  | `--input.nodeContext` | String |
   | `--input.nodeName` | String |
   | `--input.nodeType` | String |
   | `--input.props` | JSON |
@@ -5437,6 +5502,7 @@ databaseAddNode
   | `--input.databaseId` | UUID |
   | `--input.graphName` | String |
   | `--input.meta` | JSON |
+  | `--input.nodeContext` | String |
   | `--input.nodeName` | String |
   | `--input.nodeType` | String |
   | `--input.props` | JSON |
@@ -5659,6 +5725,7 @@ databaseStartExecution
   | Argument | Type |
   |----------|------|
   | `--input.clientMutationId` | String |
+  | `--input.enclosingScope` | JSON |
   | `--input.graphId` | UUID |
   | `--input.inputPayload` | JSON |
   | `--input.maxPendingJobs` | Int |
@@ -5667,7 +5734,9 @@ databaseStartExecution
   | `--input.outputNode` | String |
   | `--input.outputPort` | String |
   | `--input.parentExecutionId` | UUID |
+  | `--input.parentItemIndex` | Int |
   | `--input.parentNodeName` | String |
+  | `--input.propPayload` | JSON |
   | `--input.timeoutInterval` | IntervalInput |
 
 ### `database-validate-function-graph`
@@ -5681,6 +5750,7 @@ databaseValidateFunctionGraph
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.graphId` | UUID |
+  | `--input.subnet` | Boolean |
 
 ### `function-execution-logs-append`
 
@@ -6253,6 +6323,7 @@ startExecution
   | Argument | Type |
   |----------|------|
   | `--input.clientMutationId` | String |
+  | `--input.enclosingScope` | JSON |
   | `--input.graphId` | UUID |
   | `--input.inputPayload` | JSON |
   | `--input.maxPendingJobs` | Int |
@@ -6261,7 +6332,9 @@ startExecution
   | `--input.outputNode` | String |
   | `--input.outputPort` | String |
   | `--input.parentExecutionId` | UUID |
+  | `--input.parentItemIndex` | Int |
   | `--input.parentNodeName` | String |
+  | `--input.propPayload` | JSON |
   | `--input.timeoutInterval` | IntervalInput |
 
 ### `validate-function-graph`
@@ -6275,6 +6348,7 @@ validateFunctionGraph
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.graphId` | UUID |
+  | `--input.subnet` | Boolean |
 
 ## Output
 

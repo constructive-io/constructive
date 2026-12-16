@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import { ensureOk, unflattenDotNotation, buildSelectFromPaths } from '../utils';
 import type { VerifyStepUpCodeVariables } from '../../orm/mutation';
 import type { VerifyStepUpCodePayloadSelect } from '../../orm/input-types';
 export default async (
@@ -41,7 +41,8 @@ export default async (
           select: VerifyStepUpCodePayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: verifyStepUpCode');

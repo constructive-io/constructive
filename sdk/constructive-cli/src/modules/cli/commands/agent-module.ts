@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateAgentModuleInput,
@@ -29,6 +35,7 @@ const fieldSchema: FieldSchema = {
   hasAgents: 'boolean',
   hasAttachments: 'boolean',
   hasPlans: 'boolean',
+  hasProjects: 'boolean',
   hasRepositoryResources: 'boolean',
   hasResources: 'boolean',
   hasRuns: 'boolean',
@@ -44,6 +51,8 @@ const fieldSchema: FieldSchema = {
   privateApiName: 'string',
   privateSchemaId: 'uuid',
   privateSchemaName: 'string',
+  projectTableId: 'uuid',
+  projectTableName: 'string',
   promptsTableId: 'uuid',
   promptsTableName: 'string',
   provisions: 'json',
@@ -129,6 +138,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       hasAgents: true,
       hasAttachments: true,
       hasPlans: true,
+      hasProjects: true,
       hasRepositoryResources: true,
       hasResources: true,
       hasRuns: true,
@@ -144,6 +154,8 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       privateApiName: true,
       privateSchemaId: true,
       privateSchemaName: true,
+      projectTableId: true,
+      projectTableName: true,
       promptsTableId: true,
       promptsTableName: true,
       provisions: true,
@@ -171,7 +183,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.agentModule.findMany(findManyArgs).execute();
+    const result = await client.agentModule.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -197,6 +209,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       hasAgents: true,
       hasAttachments: true,
       hasPlans: true,
+      hasProjects: true,
       hasRepositoryResources: true,
       hasResources: true,
       hasRuns: true,
@@ -212,6 +225,8 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       privateApiName: true,
       privateSchemaId: true,
       privateSchemaName: true,
+      projectTableId: true,
+      projectTableName: true,
       promptsTableId: true,
       promptsTableName: true,
       provisions: true,
@@ -239,7 +254,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.agentModule.findFirst(findFirstArgs).execute();
+    const result = await client.agentModule.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -277,6 +292,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           hasAgents: true,
           hasAttachments: true,
           hasPlans: true,
+          hasProjects: true,
           hasRepositoryResources: true,
           hasResources: true,
           hasRuns: true,
@@ -292,6 +308,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           privateApiName: true,
           privateSchemaId: true,
           privateSchemaName: true,
+          projectTableId: true,
+          projectTableName: true,
           promptsTableId: true,
           promptsTableName: true,
           provisions: true,
@@ -314,7 +332,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           workspaceTableName: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -419,6 +438,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'boolean',
+        name: 'hasProjects',
+        message: 'hasProjects',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'boolean',
         name: 'hasRepositoryResources',
         message: 'hasRepositoryResources',
         required: false,
@@ -512,6 +538,20 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'privateSchemaName',
         message: 'privateSchemaName',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'projectTableId',
+        message: 'projectTableId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'projectTableName',
+        message: 'projectTableName',
         required: false,
         skipPrompt: true,
       },
@@ -677,6 +717,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           hasAgents: cleanedData.hasAgents,
           hasAttachments: cleanedData.hasAttachments,
           hasPlans: cleanedData.hasPlans,
+          hasProjects: cleanedData.hasProjects,
           hasRepositoryResources: cleanedData.hasRepositoryResources,
           hasResources: cleanedData.hasResources,
           hasRuns: cleanedData.hasRuns,
@@ -691,6 +732,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           privateApiName: cleanedData.privateApiName,
           privateSchemaId: cleanedData.privateSchemaId,
           privateSchemaName: cleanedData.privateSchemaName,
+          projectTableId: cleanedData.projectTableId,
+          projectTableName: cleanedData.projectTableName,
           promptsTableId: cleanedData.promptsTableId,
           promptsTableName: cleanedData.promptsTableName,
           provisions: cleanedData.provisions,
@@ -726,6 +769,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           hasAgents: true,
           hasAttachments: true,
           hasPlans: true,
+          hasProjects: true,
           hasRepositoryResources: true,
           hasResources: true,
           hasRuns: true,
@@ -741,6 +785,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           privateApiName: true,
           privateSchemaId: true,
           privateSchemaName: true,
+          projectTableId: true,
+          projectTableName: true,
           promptsTableId: true,
           promptsTableName: true,
           provisions: true,
@@ -763,7 +809,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           workspaceTableName: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -874,6 +921,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'boolean',
+        name: 'hasProjects',
+        message: 'hasProjects',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'boolean',
         name: 'hasRepositoryResources',
         message: 'hasRepositoryResources',
         required: false,
@@ -967,6 +1021,20 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'privateSchemaName',
         message: 'privateSchemaName',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'projectTableId',
+        message: 'projectTableId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'projectTableName',
+        message: 'projectTableName',
         required: false,
         skipPrompt: true,
       },
@@ -1132,6 +1200,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           hasAgents: cleanedData.hasAgents,
           hasAttachments: cleanedData.hasAttachments,
           hasPlans: cleanedData.hasPlans,
+          hasProjects: cleanedData.hasProjects,
           hasRepositoryResources: cleanedData.hasRepositoryResources,
           hasResources: cleanedData.hasResources,
           hasRuns: cleanedData.hasRuns,
@@ -1146,6 +1215,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           privateApiName: cleanedData.privateApiName,
           privateSchemaId: cleanedData.privateSchemaId,
           privateSchemaName: cleanedData.privateSchemaName,
+          projectTableId: cleanedData.projectTableId,
+          projectTableName: cleanedData.projectTableName,
           promptsTableId: cleanedData.promptsTableId,
           promptsTableName: cleanedData.promptsTableName,
           provisions: cleanedData.provisions,
@@ -1181,6 +1252,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           hasAgents: true,
           hasAttachments: true,
           hasPlans: true,
+          hasProjects: true,
           hasRepositoryResources: true,
           hasResources: true,
           hasRuns: true,
@@ -1196,6 +1268,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           privateApiName: true,
           privateSchemaId: true,
           privateSchemaName: true,
+          projectTableId: true,
+          projectTableName: true,
           promptsTableId: true,
           promptsTableName: true,
           provisions: true,
@@ -1218,7 +1292,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           workspaceTableName: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -1249,7 +1324,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

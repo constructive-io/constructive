@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateMembershipsModuleInput,
@@ -16,12 +22,14 @@ import type {
 } from '../../orm/input-types';
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
+  activeAppMembershipFunction: 'string',
   actorMaskCheck: 'string',
   actorPermCheck: 'string',
   actorTableId: 'uuid',
   adminGrantsTableId: 'uuid',
   adminGrantsTableName: 'string',
   apiName: 'string',
+  appMembershipAutoApprovesFunction: 'string',
   capabilitiesTableId: 'uuid',
   capabilityDefaultCapabilitiesTableId: 'uuid',
   capabilityDefaultGrantsTableId: 'uuid',
@@ -110,12 +118,14 @@ async function handleTableSubcommand(
 async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inquirerer) {
   try {
     const defaultSelect = {
+      activeAppMembershipFunction: true,
       actorMaskCheck: true,
       actorPermCheck: true,
       actorTableId: true,
       adminGrantsTableId: true,
       adminGrantsTableName: true,
       apiName: true,
+      appMembershipAutoApprovesFunction: true,
       capabilitiesTableId: true,
       capabilityDefaultCapabilitiesTableId: true,
       capabilityDefaultGrantsTableId: true,
@@ -159,7 +169,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.membershipsModule.findMany(findManyArgs).execute();
+    const result = await client.membershipsModule.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -172,12 +182,14 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
 async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter: Inquirerer) {
   try {
     const defaultSelect = {
+      activeAppMembershipFunction: true,
       actorMaskCheck: true,
       actorPermCheck: true,
       actorTableId: true,
       adminGrantsTableId: true,
       adminGrantsTableName: true,
       apiName: true,
+      appMembershipAutoApprovesFunction: true,
       capabilitiesTableId: true,
       capabilityDefaultCapabilitiesTableId: true,
       capabilityDefaultGrantsTableId: true,
@@ -221,7 +233,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.membershipsModule.findFirst(findFirstArgs).execute();
+    const result = await client.membershipsModule.findFirst(findFirstArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -246,12 +258,14 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
       .findOne({
         id: answers.id as string,
         select: {
+          activeAppMembershipFunction: true,
           actorMaskCheck: true,
           actorPermCheck: true,
           actorTableId: true,
           adminGrantsTableId: true,
           adminGrantsTableName: true,
           apiName: true,
+          appMembershipAutoApprovesFunction: true,
           capabilitiesTableId: true,
           capabilityDefaultCapabilitiesTableId: true,
           capabilityDefaultGrantsTableId: true,
@@ -290,7 +304,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           sprtTableId: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -303,6 +318,13 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
 async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: Inquirerer) {
   try {
     const rawAnswers = await prompter.prompt(argv, [
+      {
+        type: 'text',
+        name: 'activeAppMembershipFunction',
+        message: 'activeAppMembershipFunction',
+        required: false,
+        skipPrompt: true,
+      },
       {
         type: 'text',
         name: 'actorMaskCheck',
@@ -342,6 +364,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'apiName',
         message: 'apiName',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'appMembershipAutoApprovesFunction',
+        message: 'appMembershipAutoApprovesFunction',
         required: false,
         skipPrompt: true,
       },
@@ -598,12 +627,14 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
     const result = await client.membershipsModule
       .create({
         data: {
+          activeAppMembershipFunction: cleanedData.activeAppMembershipFunction,
           actorMaskCheck: cleanedData.actorMaskCheck,
           actorPermCheck: cleanedData.actorPermCheck,
           actorTableId: cleanedData.actorTableId,
           adminGrantsTableId: cleanedData.adminGrantsTableId,
           adminGrantsTableName: cleanedData.adminGrantsTableName,
           apiName: cleanedData.apiName,
+          appMembershipAutoApprovesFunction: cleanedData.appMembershipAutoApprovesFunction,
           capabilitiesTableId: cleanedData.capabilitiesTableId,
           capabilityDefaultCapabilitiesTableId: cleanedData.capabilityDefaultCapabilitiesTableId,
           capabilityDefaultGrantsTableId: cleanedData.capabilityDefaultGrantsTableId,
@@ -641,12 +672,14 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           sprtTableId: cleanedData.sprtTableId,
         },
         select: {
+          activeAppMembershipFunction: true,
           actorMaskCheck: true,
           actorPermCheck: true,
           actorTableId: true,
           adminGrantsTableId: true,
           adminGrantsTableName: true,
           apiName: true,
+          appMembershipAutoApprovesFunction: true,
           capabilitiesTableId: true,
           capabilityDefaultCapabilitiesTableId: true,
           capabilityDefaultGrantsTableId: true,
@@ -685,7 +718,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           sprtTableId: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -703,6 +737,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         name: 'id',
         message: 'id',
         required: true,
+      },
+      {
+        type: 'text',
+        name: 'activeAppMembershipFunction',
+        message: 'activeAppMembershipFunction',
+        required: false,
+        skipPrompt: true,
       },
       {
         type: 'text',
@@ -743,6 +784,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'apiName',
         message: 'apiName',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'appMembershipAutoApprovesFunction',
+        message: 'appMembershipAutoApprovesFunction',
         required: false,
         skipPrompt: true,
       },
@@ -999,12 +1047,14 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           id: answers.id as string,
         },
         data: {
+          activeAppMembershipFunction: cleanedData.activeAppMembershipFunction,
           actorMaskCheck: cleanedData.actorMaskCheck,
           actorPermCheck: cleanedData.actorPermCheck,
           actorTableId: cleanedData.actorTableId,
           adminGrantsTableId: cleanedData.adminGrantsTableId,
           adminGrantsTableName: cleanedData.adminGrantsTableName,
           apiName: cleanedData.apiName,
+          appMembershipAutoApprovesFunction: cleanedData.appMembershipAutoApprovesFunction,
           capabilitiesTableId: cleanedData.capabilitiesTableId,
           capabilityDefaultCapabilitiesTableId: cleanedData.capabilityDefaultCapabilitiesTableId,
           capabilityDefaultGrantsTableId: cleanedData.capabilityDefaultGrantsTableId,
@@ -1042,12 +1092,14 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           sprtTableId: cleanedData.sprtTableId,
         },
         select: {
+          activeAppMembershipFunction: true,
           actorMaskCheck: true,
           actorPermCheck: true,
           actorTableId: true,
           adminGrantsTableId: true,
           adminGrantsTableName: true,
           apiName: true,
+          appMembershipAutoApprovesFunction: true,
           capabilitiesTableId: true,
           capabilityDefaultCapabilitiesTableId: true,
           capabilityDefaultGrantsTableId: true,
@@ -1086,7 +1138,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           sprtTableId: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -1117,7 +1170,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

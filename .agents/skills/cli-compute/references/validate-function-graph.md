@@ -7,7 +7,7 @@ Execute the validateFunctionGraph mutation
 ## Usage
 
 ```bash
-csdk validate-function-graph --input.clientMutationId <String> --input.graphId <UUID>
+csdk validate-function-graph --input.clientMutationId <String> --input.graphId <UUID> --input.subnet <Boolean>
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ csdk validate-function-graph --input.clientMutationId <String> --input.graphId <
 ### Run validateFunctionGraph
 
 ```bash
-csdk validate-function-graph --input.clientMutationId <String> --input.graphId <UUID>
+csdk validate-function-graph --input.clientMutationId <String> --input.graphId <UUID> --input.subnet <Boolean>
 ```

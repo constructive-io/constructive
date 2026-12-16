@@ -5,6 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
+import { ensureOk } from '../utils';
 export default async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,
@@ -18,7 +19,7 @@ export default async (
       process.exit(0);
     }
     const client = getClient();
-    const result = await client.query.captureAppLimitDefaults().execute();
+    const result = await client.query.captureAppLimitDefaults().execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: captureAppLimitDefaults');

@@ -12,7 +12,7 @@
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 ```
@@ -27,6 +27,7 @@ const db = createClient({
 | `databaseFunctionGraph` | findMany, findOne, update, delete |
 | `databaseFunctionGraphExecutionCancelRequest` | findMany, findOne, create, update, delete |
 | `databaseFunctionGraphExecution` | findMany, findOne, create, update, delete |
+| `databaseFunctionGraphExecutionNodeAnswer` | findMany, findOne, create, update, delete |
 | `databaseFunctionGraphExecutionNodeState` | findMany, findOne, create, update, delete |
 | `databaseFunctionGraphExecutionOutput` | findMany, findOne, create, update, delete |
 | `databaseGraphCommit` | findMany, findOne, create, update, delete |
@@ -45,6 +46,7 @@ const db = createClient({
 | `functionGraph` | findMany, findOne, update, delete |
 | `functionGraphExecutionCancelRequest` | findMany, findOne, create, update, delete |
 | `functionGraphExecution` | findMany, findOne, create, update, delete |
+| `functionGraphExecutionNodeAnswer` | findMany, findOne, create, update, delete |
 | `functionGraphExecutionNodeState` | findMany, findOne, create, update, delete |
 | `functionGraphExecutionOutput` | findMany, findOne, create, update, delete |
 | `functionGraphObject` | findMany, findOne, create, update, delete |
@@ -365,6 +367,7 @@ CRUD operations for DatabaseFunctionGraphExecution records.
 | `currentWave` | Int | Yes |
 | `databaseId` | UUID | Yes |
 | `definitionsCommitId` | UUID | Yes |
+| `enclosingScope` | JSON | Yes |
 | `entityId` | UUID | Yes |
 | `entityType` | String | Yes |
 | `errorCode` | String | Yes |
@@ -386,8 +389,10 @@ CRUD operations for DatabaseFunctionGraphExecution records.
 | `outputPort` | String | Yes |
 | `parentExecutionId` | UUID | Yes |
 | `parentInvocationId` | UUID | Yes |
+| `parentItemIndex` | Int | Yes |
 | `parentNodeName` | String | Yes |
 | `principalId` | UUID | Yes |
+| `propPayload` | JSON | Yes |
 | `startedAt` | Datetime | Yes |
 | `status` | String | Yes |
 | `tickCount` | Int | Yes |
@@ -397,19 +402,54 @@ CRUD operations for DatabaseFunctionGraphExecution records.
 
 ```typescript
 // List all databaseFunctionGraphExecution records
-const items = await db.databaseFunctionGraphExecution.findMany({ select: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
+const items = await db.databaseFunctionGraphExecution.findMany({ select: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
 
 // Get one by id
-const item = await db.databaseFunctionGraphExecution.findOne({ id: '<UUID>', select: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
+const item = await db.databaseFunctionGraphExecution.findOne({ id: '<UUID>', select: { actorId: true, completedAt: true, currentWave: true, databaseId: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
 
 // Create
-const created = await db.databaseFunctionGraphExecution.create({ data: { actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', databaseId: '<UUID>', definitionsCommitId: '<UUID>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentNodeName: '<String>', principalId: '<UUID>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' }, select: { id: true } }).execute();
+const created = await db.databaseFunctionGraphExecution.create({ data: { actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', databaseId: '<UUID>', definitionsCommitId: '<UUID>', enclosingScope: '<JSON>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentItemIndex: '<Int>', parentNodeName: '<String>', principalId: '<UUID>', propPayload: '<JSON>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.databaseFunctionGraphExecution.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
 
 // Delete
 const deleted = await db.databaseFunctionGraphExecution.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.databaseFunctionGraphExecutionNodeAnswer`
+
+CRUD operations for DatabaseFunctionGraphExecutionNodeAnswer records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `actorId` | UUID | Yes |
+| `approved` | Boolean | Yes |
+| `createdAt` | Datetime | No |
+| `executionId` | UUID | Yes |
+| `feedback` | JSON | Yes |
+| `id` | UUID | No |
+| `nodeName` | String | Yes |
+
+**Operations:**
+
+```typescript
+// List all databaseFunctionGraphExecutionNodeAnswer records
+const items = await db.databaseFunctionGraphExecutionNodeAnswer.findMany({ select: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } }).execute();
+
+// Get one by id
+const item = await db.databaseFunctionGraphExecutionNodeAnswer.findOne({ id: '<UUID>', select: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } }).execute();
+
+// Create
+const created = await db.databaseFunctionGraphExecutionNodeAnswer.create({ data: { actorId: '<UUID>', approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.databaseFunctionGraphExecutionNodeAnswer.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.databaseFunctionGraphExecutionNodeAnswer.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.databaseFunctionGraphExecutionNodeState`
@@ -1090,6 +1130,7 @@ CRUD operations for FunctionGraphExecution records.
 | `completedAt` | Datetime | Yes |
 | `currentWave` | Int | Yes |
 | `definitionsCommitId` | UUID | Yes |
+| `enclosingScope` | JSON | Yes |
 | `entityId` | UUID | Yes |
 | `entityType` | String | Yes |
 | `errorCode` | String | Yes |
@@ -1111,8 +1152,10 @@ CRUD operations for FunctionGraphExecution records.
 | `outputPort` | String | Yes |
 | `parentExecutionId` | UUID | Yes |
 | `parentInvocationId` | UUID | Yes |
+| `parentItemIndex` | Int | Yes |
 | `parentNodeName` | String | Yes |
 | `principalId` | UUID | Yes |
+| `propPayload` | JSON | Yes |
 | `scopeId` | UUID | Yes |
 | `startedAt` | Datetime | Yes |
 | `status` | String | Yes |
@@ -1123,19 +1166,54 @@ CRUD operations for FunctionGraphExecution records.
 
 ```typescript
 // List all functionGraphExecution records
-const items = await db.functionGraphExecution.findMany({ select: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
+const items = await db.functionGraphExecution.findMany({ select: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
 
 // Get one by id
-const item = await db.functionGraphExecution.findOne({ id: '<UUID>', select: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentNodeName: true, principalId: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
+const item = await db.functionGraphExecution.findOne({ id: '<UUID>', select: { actorId: true, completedAt: true, currentWave: true, definitionsCommitId: true, enclosingScope: true, entityId: true, entityType: true, errorCode: true, errorMessage: true, executionPlan: true, graphId: true, id: true, inputPayload: true, invocationCreatedAt: true, invocationId: true, lastProgressAt: true, maxPendingJobs: true, maxTicks: true, nodeOutputs: true, organizationId: true, outputNames: true, outputNode: true, outputPayload: true, outputPort: true, parentExecutionId: true, parentInvocationId: true, parentItemIndex: true, parentNodeName: true, principalId: true, propPayload: true, scopeId: true, startedAt: true, status: true, tickCount: true, timeoutAt: true } }).execute();
 
 // Create
-const created = await db.functionGraphExecution.create({ data: { actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', definitionsCommitId: '<UUID>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentNodeName: '<String>', principalId: '<UUID>', scopeId: '<UUID>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' }, select: { id: true } }).execute();
+const created = await db.functionGraphExecution.create({ data: { actorId: '<UUID>', completedAt: '<Datetime>', currentWave: '<Int>', definitionsCommitId: '<UUID>', enclosingScope: '<JSON>', entityId: '<UUID>', entityType: '<String>', errorCode: '<String>', errorMessage: '<String>', executionPlan: '<JSON>', graphId: '<UUID>', inputPayload: '<JSON>', invocationCreatedAt: '<Datetime>', invocationId: '<UUID>', lastProgressAt: '<Datetime>', maxPendingJobs: '<Int>', maxTicks: '<Int>', nodeOutputs: '<JSON>', organizationId: '<UUID>', outputNames: '<String>', outputNode: '<String>', outputPayload: '<JSON>', outputPort: '<String>', parentExecutionId: '<UUID>', parentInvocationId: '<UUID>', parentItemIndex: '<Int>', parentNodeName: '<String>', principalId: '<UUID>', propPayload: '<JSON>', scopeId: '<UUID>', startedAt: '<Datetime>', status: '<String>', tickCount: '<Int>', timeoutAt: '<Datetime>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.functionGraphExecution.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
 
 // Delete
 const deleted = await db.functionGraphExecution.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.functionGraphExecutionNodeAnswer`
+
+CRUD operations for FunctionGraphExecutionNodeAnswer records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `actorId` | UUID | Yes |
+| `approved` | Boolean | Yes |
+| `createdAt` | Datetime | No |
+| `executionId` | UUID | Yes |
+| `feedback` | JSON | Yes |
+| `id` | UUID | No |
+| `nodeName` | String | Yes |
+
+**Operations:**
+
+```typescript
+// List all functionGraphExecutionNodeAnswer records
+const items = await db.functionGraphExecutionNodeAnswer.findMany({ select: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } }).execute();
+
+// Get one by id
+const item = await db.functionGraphExecutionNodeAnswer.findOne({ id: '<UUID>', select: { actorId: true, approved: true, createdAt: true, executionId: true, feedback: true, id: true, nodeName: true } }).execute();
+
+// Create
+const created = await db.functionGraphExecutionNodeAnswer.create({ data: { actorId: '<UUID>', approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.functionGraphExecutionNodeAnswer.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.functionGraphExecutionNodeAnswer.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.functionGraphExecutionNodeState`
@@ -5786,7 +5864,7 @@ databaseValidateFunctionGraph
   | `input` | DatabaseValidateFunctionGraphInput (required) |
 
 ```typescript
-const result = await db.mutation.databaseValidateFunctionGraph({ input: { graphId: '<UUID>' } }).execute();
+const result = await db.mutation.databaseValidateFunctionGraph({ input: { graphId: '<UUID>', subnet: '<Boolean>' } }).execute();
 ```
 
 ### `db.mutation.functionExecutionLogsAppend`
@@ -6361,5 +6439,5 @@ validateFunctionGraph
   | `input` | ValidateFunctionGraphInput (required) |
 
 ```typescript
-const result = await db.mutation.validateFunctionGraph({ input: { graphId: '<UUID>' } }).execute();
+const result = await db.mutation.validateFunctionGraph({ input: { graphId: '<UUID>', subnet: '<Boolean>' } }).execute();
 ```

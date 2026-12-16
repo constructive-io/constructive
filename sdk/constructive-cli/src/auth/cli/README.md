@@ -10,7 +10,7 @@
 
 ```bash
 # Create a context pointing at your GraphQL endpoint
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 csdk context use production
@@ -48,6 +48,7 @@ csdk auth set-token <your-token>
 | `get-mfa-status` | getMfaStatus |
 | `require-step-up` | requireStepUp |
 | `sign-in-options` | signInOptions |
+| `verify-email-password-required` | verifyEmailPasswordRequired |
 | `approve-device` | approveDevice |
 | `cancel-sign-up-handoff` | cancelSignUpHandoff |
 | `check-password` | checkPassword |
@@ -62,6 +63,7 @@ csdk auth set-token <your-token>
 | `create-principal-from-preset` | createPrincipalFromPreset |
 | `delete-org-principal` | deleteOrgPrincipal |
 | `delete-principal` | deletePrincipal |
+| `delete-unverified-email` | deleteUnverifiedEmail |
 | `disable-email-mfa` | disableEmailMfa |
 | `disable-sms-mfa` | disableSmsMfa |
 | `disable-totp` | disableTotp |
@@ -667,6 +669,18 @@ signInOptions
 - **Type:** query
 - **Arguments:** none
 
+### `verify-email-password-required`
+
+verifyEmailPasswordRequired
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--emailId` | UUID |
+  | `--token` | String |
+
 ### `approve-device`
 
 approveDevice
@@ -869,6 +883,18 @@ deletePrincipal
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.principalId` | UUID |
+
+### `delete-unverified-email`
+
+deleteUnverifiedEmail
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.emailId` | UUID |
 
 ### `disable-email-mfa`
 

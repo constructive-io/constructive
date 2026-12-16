@@ -710,6 +710,8 @@ export interface PlatformInfraCommitFilter {
   parentIds?: UUIDListFilter;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -847,6 +849,8 @@ export interface PlatformInfraRefFilter {
   or?: PlatformInfraRefFilter[];
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
@@ -918,6 +922,14 @@ export interface PlatformInfraStoreFilter {
   not?: PlatformInfraStoreFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformInfraStoreFilter[];
+  /** Filter by the object’s `platformInfraCommitsByStoreId` relation. */
+  platformInfraCommitsByStoreId?: PlatformInfraStoreToManyPlatformInfraCommitFilter;
+  /** `platformInfraCommitsByStoreId` exist. */
+  platformInfraCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `platformInfraRefsByStoreId` relation. */
+  platformInfraRefsByStoreId?: PlatformInfraStoreToManyPlatformInfraRefFilter;
+  /** `platformInfraRefsByStoreId` exist. */
+  platformInfraRefsByStoreIdExist?: boolean;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
 }
@@ -946,6 +958,24 @@ export interface PlatformInfraStorePatch {
   name?: string;
   /** Opaque store partition key for the global tier */
   scopeId?: string;
+}
+/** A filter to be used against many `PlatformInfraCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreToManyPlatformInfraCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformInfraCommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformInfraCommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformInfraCommitFilter;
+}
+/** A filter to be used against many `PlatformInfraRef` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreToManyPlatformInfraRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformInfraRefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformInfraRefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformInfraRefFilter;
 }
 /** A filter to be used against `PlatformNamespaceEvent` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformNamespaceEventFilter {
@@ -1475,7 +1505,11 @@ export interface UpdatePlatformNamespaceEventPayload {
 }
 /** Information about a database table */
 export interface MetaTable {
+  /** Companion tables that belong to this one (empty for a companion or a table without companions) */
+  companions: MetaRelatedTable[];
   constraints: MetaConstraints;
+  /** The table this one is a companion of (null for a primary table) */
+  derivedFrom?: MetaRelatedTable | null;
   /** Description written for this table, or null */
   description?: string | null;
   fields: MetaField[];
@@ -1582,6 +1616,16 @@ export interface PlatformNamespaceEdge {
   cursor?: string | null;
   /** The `PlatformNamespace` at the end of the edge. */
   node?: PlatformNamespace | null;
+}
+/** A companion link between two tables (history, translations, chunks, realtime subscribers) */
+export interface MetaRelatedTable {
+  /** What the companion holds for its table ('history', 'i18n', 'embedding_chunks', 'realtime', ...) */
+  kind: string;
+  /** GraphQL type name of the linked table */
+  name: string;
+  schemaName: string;
+  /** PostgreSQL name of the linked table */
+  tableName: string;
 }
 /** Table constraints */
 export interface MetaConstraints {

@@ -5,7 +5,12 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { unflattenDotNotation, buildSelectFromPaths } from '../utils';
+import {
+  ensureOk,
+  coerceNestedAnswers,
+  unflattenDotNotation,
+  buildSelectFromPaths,
+} from '../utils';
 import type { SeedPlanVariables } from '../../orm/mutation';
 import type { SeedPlanPayloadSelect } from '../../orm/input-types';
 export default async (
@@ -29,17 +34,21 @@ export default async (
     ]);
     const client = getClient();
     const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      'input.planConfig': 'json',
+    });
     const selectFields = buildSelectFromPaths((argv.select as string) ?? 'clientMutationId');
     const result = await client.mutation
       .seedPlan(
-        parsedAnswers as unknown as SeedPlanVariables,
+        coercedAnswers as unknown as SeedPlanVariables,
         {
           select: selectFields,
         } as unknown as {
           select: SeedPlanPayloadSelect;
         }
       )
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: seedPlan');

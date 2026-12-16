@@ -232,7 +232,7 @@ export interface UUIDListFilter {
 }
 // ============ Enum Types ============
 export type BucketType = 'PRIVATE' | 'PUBLIC' | 'TEMP';
-export type FileStatus = 'PROCESSED' | 'REJECTED' | 'REQUESTED' | 'UPLOADED';
+export type FileStatus = 'PROCESSED' | 'REJECTED' | 'REQUESTED' | 'SUPERSEDED' | 'UPLOADED';
 // ============ Custom Scalar Types ============
 export type ConstructiveInternalTypeUpload = unknown;
 /** Logical storage containers that group files with shared access policies and CDN behavior */
@@ -280,14 +280,14 @@ export interface File {
   actorId?: string | null;
   /** Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger. */
   bucketId?: string | null;
-  /** SHA-256 content hash for integrity verification and dedup. In default mode, equals the S3 key. In custom key mode, stored separately. */
+  /** SHA-256 content hash for integrity verification and dedup. Independent of the physical object key. */
   contentHash?: string | null;
   createdAt?: string | null;
   /** Database that owns this resource (database-scoped isolation) */
   databaseId?: string | null;
   /** Human-readable description or alt text for the file (mutable) */
   description?: string | null;
-  /** URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null until the upload is confirmed (status uploaded or processed), and for a rejected file. */
+  /** URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null unless the file is uploaded, processed, or superseded. */
   downloadUrl?: string | null;
   /** When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once. */
   expiryEnqueuedAt?: string | null;
@@ -297,17 +297,21 @@ export interface File {
   id: string;
   /** Whether this file is publicly readable. Inherited from bucket on INSERT. */
   isPublic?: boolean | null;
-  /** S3 object key for this file, unique within its bucket */
+  /** Server-allocated physical object key. Independent of the user logical key. */
   key?: string | null;
+  /** User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects. */
+  logicalKey?: string | null;
   /** MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT. */
   mimeType?: string | null;
+  /** Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time. */
+  previousVersionId?: string | null;
   /** When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged. */
   promotedAt?: string | null;
   /** Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected. */
   rejectionReason?: string | null;
   /** File size in bytes. Immutable after INSERT. */
   size?: string | null;
-  /** File lifecycle status: requested (presigned URL generated, not yet in S3), uploaded (file in S3 and content validated, ready for use), processed (image resized, text extracted, embedding computed), rejected (declared type disagreed with the bytes). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
+  /** File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
   status?: FileStatus | null;
   /** User-defined tags for categorization and search (mutable) */
   tags?: string[] | null;
@@ -361,12 +365,12 @@ export interface PlatformFile {
   actorId?: string | null;
   /** Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger. */
   bucketId?: string | null;
-  /** SHA-256 content hash for integrity verification and dedup. In default mode, equals the S3 key. In custom key mode, stored separately. */
+  /** SHA-256 content hash for integrity verification and dedup. Independent of the physical object key. */
   contentHash?: string | null;
   createdAt?: string | null;
   /** Human-readable description or alt text for the file (mutable) */
   description?: string | null;
-  /** URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null until the upload is confirmed (status uploaded or processed), and for a rejected file. */
+  /** URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null unless the file is uploaded, processed, or superseded. */
   downloadUrl?: string | null;
   /** When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once. */
   expiryEnqueuedAt?: string | null;
@@ -376,17 +380,21 @@ export interface PlatformFile {
   id: string;
   /** Whether this file is publicly readable. Inherited from bucket on INSERT. */
   isPublic?: boolean | null;
-  /** S3 object key for this file, unique within its bucket */
+  /** Server-allocated physical object key. Independent of the user logical key. */
   key?: string | null;
+  /** User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects. */
+  logicalKey?: string | null;
   /** MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT. */
   mimeType?: string | null;
+  /** Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time. */
+  previousVersionId?: string | null;
   /** When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged. */
   promotedAt?: string | null;
   /** Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected. */
   rejectionReason?: string | null;
   /** File size in bytes. Immutable after INSERT. */
   size?: string | null;
-  /** File lifecycle status: requested (presigned URL generated, not yet in S3), uploaded (file in S3 and content validated, ready for use), processed (image resized, text extracted, embedding computed), rejected (declared type disagreed with the bytes). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
+  /** File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
   status?: FileStatus | null;
   /** User-defined tags for categorization and search (mutable) */
   tags?: string[] | null;
@@ -412,20 +420,20 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface BucketRelations {
-  destinationBucket?: Bucket | null;
-  bucketsByDestinationBucketId?: ConnectionResult<Bucket>;
-  files?: ConnectionResult<File>;
+  destinationBucket?: BucketWithRelations | null;
+  bucketsByDestinationBucketId?: ConnectionResult<BucketWithRelations>;
+  files?: ConnectionResult<FileWithRelations>;
 }
 export interface FileRelations {
-  bucket?: Bucket | null;
+  bucket?: BucketWithRelations | null;
 }
 export interface PlatformBucketRelations {
-  destinationBucket?: PlatformBucket | null;
-  platformBucketsByDestinationBucketId?: ConnectionResult<PlatformBucket>;
-  platformFilesByBucketId?: ConnectionResult<PlatformFile>;
+  destinationBucket?: PlatformBucketWithRelations | null;
+  platformBucketsByDestinationBucketId?: ConnectionResult<PlatformBucketWithRelations>;
+  platformFilesByBucketId?: ConnectionResult<PlatformFileWithRelations>;
 }
 export interface PlatformFileRelations {
-  bucket?: PlatformBucket | null;
+  bucket?: PlatformBucketWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type BucketWithRelations = Bucket & BucketRelations;
@@ -476,14 +484,21 @@ export type FileSelect = {
   createdAt?: boolean;
   databaseId?: boolean;
   description?: boolean;
-  downloadUrl?: boolean;
+  downloadUrl?: {
+    args: {
+      version?: string;
+    };
+    select?: Record<string, boolean>;
+  };
   expiryEnqueuedAt?: boolean;
   filePath?: boolean;
   filename?: boolean;
   id?: boolean;
   isPublic?: boolean;
   key?: boolean;
+  logicalKey?: boolean;
   mimeType?: boolean;
+  previousVersionId?: boolean;
   promotedAt?: boolean;
   rejectionReason?: boolean;
   size?: boolean;
@@ -545,14 +560,21 @@ export type PlatformFileSelect = {
   contentHash?: boolean;
   createdAt?: boolean;
   description?: boolean;
-  downloadUrl?: boolean;
+  downloadUrl?: {
+    args: {
+      version?: string;
+    };
+    select?: Record<string, boolean>;
+  };
   expiryEnqueuedAt?: boolean;
   filePath?: boolean;
   filename?: boolean;
   id?: boolean;
   isPublic?: boolean;
   key?: boolean;
+  logicalKey?: boolean;
   mimeType?: boolean;
+  previousVersionId?: boolean;
   promotedAt?: boolean;
   rejectionReason?: boolean;
   size?: boolean;
@@ -657,12 +679,16 @@ export interface FileFilter {
   isPublic?: BooleanFilter;
   /** Filter by the object’s `key` field. */
   key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
   /** Filter by the object’s `mimeType` field. */
   mimeType?: StringFilter;
   /** Negates the expression. */
   not?: FileFilter;
   /** Checks for any expressions in this list. */
   or?: FileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
   /** Filter by the object’s `promotedAt` field. */
   promotedAt?: DatetimeFilter;
   /** Filter by the object’s `rejectionReason` field. */
@@ -757,12 +783,16 @@ export interface PlatformFileFilter {
   isPublic?: BooleanFilter;
   /** Filter by the object’s `key` field. */
   key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
   /** Filter by the object’s `mimeType` field. */
   mimeType?: StringFilter;
   /** Negates the expression. */
   not?: PlatformFileFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformFileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
   /** Filter by the object’s `promotedAt` field. */
   promotedAt?: DatetimeFilter;
   /** Filter by the object’s `rejectionReason` field. */
@@ -842,9 +872,13 @@ export type FileOrderBy =
   | 'IS_PUBLIC_DESC'
   | 'KEY_ASC'
   | 'KEY_DESC'
+  | 'LOGICAL_KEY_ASC'
+  | 'LOGICAL_KEY_DESC'
   | 'MIME_TYPE_ASC'
   | 'MIME_TYPE_DESC'
   | 'NATURAL'
+  | 'PREVIOUS_VERSION_ID_ASC'
+  | 'PREVIOUS_VERSION_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PROMOTED_AT_ASC'
@@ -920,9 +954,13 @@ export type PlatformFileOrderBy =
   | 'IS_PUBLIC_DESC'
   | 'KEY_ASC'
   | 'KEY_DESC'
+  | 'LOGICAL_KEY_ASC'
+  | 'LOGICAL_KEY_DESC'
   | 'MIME_TYPE_ASC'
   | 'MIME_TYPE_DESC'
   | 'NATURAL'
+  | 'PREVIOUS_VERSION_ID_ASC'
+  | 'PREVIOUS_VERSION_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PROMOTED_AT_ASC'
@@ -996,7 +1034,9 @@ export interface FilePatch {
   filename?: string | null;
   isPublic?: boolean | null;
   key?: string | null;
+  logicalKey?: string | null;
   mimeType?: string | null;
+  previousVersionId?: string | null;
   promotedAt?: string | null;
   rejectionReason?: string | null;
   size?: string | null;
@@ -1066,7 +1106,9 @@ export interface PlatformFilePatch {
   filename?: string | null;
   isPublic?: boolean | null;
   key?: string | null;
+  logicalKey?: string | null;
   mimeType?: string | null;
+  previousVersionId?: string | null;
   promotedAt?: string | null;
   rejectionReason?: string | null;
   size?: string | null;
@@ -1152,7 +1194,7 @@ export interface UploadFileInput {
   filename?: string;
   /** Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given. */
   isPublic?: boolean;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -1178,7 +1220,7 @@ export interface UploadPlatformFileInput {
   filename?: string;
   /** Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given. */
   isPublic?: boolean;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -1433,7 +1475,7 @@ export interface UploadFileBulkFileInput {
   contentType: string;
   /** Original filename (optional) */
   filename?: string;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -1445,7 +1487,7 @@ export interface UploadPlatformFileBulkFileInput {
   contentType: string;
   /** Original filename (optional) */
   filename?: string;
-  /** Custom S3 key (only when bucket has allow_custom_keys=true) */
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
   size: number;
@@ -1535,12 +1577,16 @@ export interface FileFilter {
   isPublic?: BooleanFilter;
   /** Filter by the object’s `key` field. */
   key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
   /** Filter by the object’s `mimeType` field. */
   mimeType?: StringFilter;
   /** Negates the expression. */
   not?: FileFilter;
   /** Checks for any expressions in this list. */
   or?: FileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
   /** Filter by the object’s `promotedAt` field. */
   promotedAt?: DatetimeFilter;
   /** Filter by the object’s `rejectionReason` field. */
@@ -1637,12 +1683,16 @@ export interface PlatformFileFilter {
   isPublic?: BooleanFilter;
   /** Filter by the object’s `key` field. */
   key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
   /** Filter by the object’s `mimeType` field. */
   mimeType?: StringFilter;
   /** Negates the expression. */
   not?: PlatformFileFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformFileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
   /** Filter by the object’s `promotedAt` field. */
   promotedAt?: DatetimeFilter;
   /** Filter by the object’s `rejectionReason` field. */

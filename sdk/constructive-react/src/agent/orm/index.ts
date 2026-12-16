@@ -10,6 +10,7 @@ import { AgentEventModel } from './models/agentEvent';
 import { AgentMessageModel } from './models/agentMessage';
 import { AgentPersonaModel } from './models/agentPersona';
 import { AgentPlanModel } from './models/agentPlan';
+import { AgentProjectModel } from './models/agentProject';
 import { AgentPromptModel } from './models/agentPrompt';
 import { AgentResourceChunkModel } from './models/agentResourceChunk';
 import { AgentResourceModel } from './models/agentResource';
@@ -22,6 +23,7 @@ import { PlatformAgentEventModel } from './models/platformAgentEvent';
 import { PlatformAgentMessageModel } from './models/platformAgentMessage';
 import { PlatformAgentPersonaModel } from './models/platformAgentPersona';
 import { PlatformAgentPlanModel } from './models/platformAgentPlan';
+import { PlatformAgentProjectModel } from './models/platformAgentProject';
 import { PlatformAgentPromptModel } from './models/platformAgentPrompt';
 import { PlatformAgentResourceChunkModel } from './models/platformAgentResourceChunk';
 import { PlatformAgentResourceModel } from './models/platformAgentResource';
@@ -67,6 +69,7 @@ export function createClient(config: OrmClientConfig) {
     agentMessage: new AgentMessageModel(client),
     agentPersona: new AgentPersonaModel(client),
     agentPlan: new AgentPlanModel(client),
+    agentProject: new AgentProjectModel(client),
     agentPrompt: new AgentPromptModel(client),
     agentResourceChunk: new AgentResourceChunkModel(client),
     agentResource: new AgentResourceModel(client),
@@ -79,6 +82,7 @@ export function createClient(config: OrmClientConfig) {
     platformAgentMessage: new PlatformAgentMessageModel(client),
     platformAgentPersona: new PlatformAgentPersonaModel(client),
     platformAgentPlan: new PlatformAgentPlanModel(client),
+    platformAgentProject: new PlatformAgentProjectModel(client),
     platformAgentPrompt: new PlatformAgentPromptModel(client),
     platformAgentResourceChunk: new PlatformAgentResourceChunkModel(client),
     platformAgentResource: new PlatformAgentResourceModel(client),

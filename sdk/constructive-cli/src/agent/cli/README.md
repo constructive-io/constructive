@@ -10,7 +10,7 @@
 
 ```bash
 # Create a context pointing at your GraphQL endpoint
-csdk context create production --endpoint https://api.example.com/graphql
+csdk context create production --endpoint <graphql-endpoint>
 
 # Set the active context
 csdk context use production
@@ -31,6 +31,7 @@ csdk auth set-token <your-token>
 | `agent-message` | agentMessage CRUD operations |
 | `agent-persona` | agentPersona CRUD operations |
 | `agent-plan` | agentPlan CRUD operations |
+| `agent-project` | agentProject CRUD operations |
 | `agent-prompt` | agentPrompt CRUD operations |
 | `agent-resource-chunk` | agentResourceChunk CRUD operations |
 | `agent-resource` | agentResource CRUD operations |
@@ -43,6 +44,7 @@ csdk auth set-token <your-token>
 | `platform-agent-message` | platformAgentMessage CRUD operations |
 | `platform-agent-persona` | platformAgentPersona CRUD operations |
 | `platform-agent-plan` | platformAgentPlan CRUD operations |
+| `platform-agent-project` | platformAgentProject CRUD operations |
 | `platform-agent-prompt` | platformAgentPrompt CRUD operations |
 | `platform-agent-resource-chunk` | platformAgentResourceChunk CRUD operations |
 | `platform-agent-resource` | platformAgentResource CRUD operations |
@@ -264,6 +266,35 @@ CRUD operations for AgentPlan records.
 
 **Required create fields:** `databaseId`, `threadId`, `title`, `visibility`
 **Optional create fields (backend defaults):** `description`, `ownerId`, `status`
+
+### `agent-project`
+
+CRUD operations for AgentProject records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all agentProject records |
+| `find-first` | Find first matching agentProject record |
+| `get` | Get a agentProject by id |
+| `create` | Create a new agentProject |
+| `update` | Update an existing agentProject |
+| `delete` | Delete a agentProject |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `createdAt` | Datetime |
+| `databaseId` | UUID |
+| `id` | UUID |
+| `name` | String |
+| `ownerId` | UUID |
+| `primaryDatabaseId` | UUID |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `databaseId`, `name`
+**Optional create fields (backend defaults):** `ownerId`, `primaryDatabaseId`, `visibility`
 
 ### `agent-prompt`
 
@@ -640,6 +671,7 @@ CRUD operations for AgentThread records.
 | `model` | String |
 | `ownerId` | UUID |
 | `parentThreadId` | UUID |
+| `projectId` | UUID |
 | `promptTemplateId` | UUID |
 | `status` | String |
 | `systemPrompt` | String |
@@ -649,7 +681,7 @@ CRUD operations for AgentThread records.
 | `visibility` | String |
 
 **Required create fields:** `databaseId`
-**Optional create fields (backend defaults):** `agentId`, `archivedAt`, `isArchived`, `mode`, `model`, `ownerId`, `parentThreadId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
+**Optional create fields (backend defaults):** `agentId`, `archivedAt`, `isArchived`, `mode`, `model`, `ownerId`, `parentThreadId`, `projectId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
 
 ### `platform-agent`
 
@@ -812,6 +844,33 @@ CRUD operations for PlatformAgentPlan records.
 
 **Required create fields:** `threadId`, `title`, `visibility`
 **Optional create fields (backend defaults):** `description`, `ownerId`, `status`
+
+### `platform-agent-project`
+
+CRUD operations for PlatformAgentProject records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all platformAgentProject records |
+| `find-first` | Find first matching platformAgentProject record |
+| `get` | Get a platformAgentProject by id |
+| `create` | Create a new platformAgentProject |
+| `update` | Update an existing platformAgentProject |
+| `delete` | Delete a platformAgentProject |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `createdAt` | Datetime |
+| `id` | UUID |
+| `name` | String |
+| `ownerId` | UUID |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `name`
+**Optional create fields (backend defaults):** `ownerId`, `visibility`
 
 ### `platform-agent-prompt`
 
@@ -1182,6 +1241,7 @@ CRUD operations for PlatformAgentThread records.
 | `model` | String |
 | `ownerId` | UUID |
 | `parentThreadId` | UUID |
+| `projectId` | UUID |
 | `promptTemplateId` | UUID |
 | `status` | String |
 | `systemPrompt` | String |
@@ -1190,7 +1250,7 @@ CRUD operations for PlatformAgentThread records.
 | `updatedAt` | Datetime |
 | `visibility` | String |
 
-**Optional create fields (backend defaults):** `agentId`, `archivedAt`, `isArchived`, `mode`, `model`, `ownerId`, `parentThreadId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
+**Optional create fields (backend defaults):** `agentId`, `archivedAt`, `isArchived`, `mode`, `model`, `ownerId`, `parentThreadId`, `projectId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
 
 ## Custom Operations
 

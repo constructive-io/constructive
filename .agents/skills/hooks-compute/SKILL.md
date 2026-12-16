@@ -1,13 +1,13 @@
 ---
 name: hooks-compute
-description: React Query hooks for the compute API — provides typed query and mutation hooks for 123 tables and 65 custom operations
+description: React Query hooks for the compute API — provides typed query and mutation hooks for 125 tables and 65 custom operations
 ---
 
 # hooks-compute
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the compute API — provides typed query and mutation hooks for 123 tables and 65 custom operations
+React Query hooks for the compute API — provides typed query and mutation hooks for 125 tables and 65 custom operations
 
 ## Usage
 
@@ -44,6 +44,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [database-function-graph](references/database-function-graph.md)
 - [database-function-graph-execution-cancel-request](references/database-function-graph-execution-cancel-request.md)
 - [database-function-graph-execution](references/database-function-graph-execution.md)
+- [database-function-graph-execution-node-answer](references/database-function-graph-execution-node-answer.md)
 - [database-function-graph-execution-node-state](references/database-function-graph-execution-node-state.md)
 - [database-function-graph-execution-output](references/database-function-graph-execution-output.md)
 - [database-graph-commit](references/database-graph-commit.md)
@@ -62,6 +63,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [function-graph](references/function-graph.md)
 - [function-graph-execution-cancel-request](references/function-graph-execution-cancel-request.md)
 - [function-graph-execution](references/function-graph-execution.md)
+- [function-graph-execution-node-answer](references/function-graph-execution-node-answer.md)
 - [function-graph-execution-node-state](references/function-graph-execution-node-state.md)
 - [function-graph-execution-output](references/function-graph-execution-output.md)
 - [function-graph-object](references/function-graph-object.md)

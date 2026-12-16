@@ -12,7 +12,7 @@
 import { createClient } from './orm';
 
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
+  endpoint: '<graphql-endpoint>',
   headers: { Authorization: 'Bearer <token>' },
 });
 ```
@@ -657,6 +657,22 @@ signInOptions
 const result = await db.query.signInOptions().execute();
 ```
 
+### `db.query.verifyEmailPasswordRequired`
+
+verifyEmailPasswordRequired
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `emailId` | UUID |
+  | `token` | String |
+
+```typescript
+const result = await db.query.verifyEmailPasswordRequired({ emailId: '<UUID>', token: '<String>' }).execute();
+```
+
 ### `db.mutation.approveDevice`
 
 approveDevice
@@ -865,6 +881,21 @@ deletePrincipal
 
 ```typescript
 const result = await db.mutation.deletePrincipal({ input: { principalId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.deleteUnverifiedEmail`
+
+deleteUnverifiedEmail
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | DeleteUnverifiedEmailInput (required) |
+
+```typescript
+const result = await db.mutation.deleteUnverifiedEmail({ input: { emailId: '<UUID>' } }).execute();
 ```
 
 ### `db.mutation.disableEmailMfa`

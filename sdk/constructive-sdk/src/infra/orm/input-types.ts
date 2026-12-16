@@ -454,11 +454,18 @@ export interface ContentPresetRelations {}
 export interface DbPresetRelations {}
 export interface NamespaceRelations {}
 export interface NamespaceEventRelations {}
-export interface PlatformInfraCommitRelations {}
+export interface PlatformInfraCommitRelations {
+  store?: PlatformInfraStoreWithRelations | null;
+}
 export interface PlatformInfraGetAllTreeNodesRecordRelations {}
 export interface PlatformInfraObjectRelations {}
-export interface PlatformInfraRefRelations {}
-export interface PlatformInfraStoreRelations {}
+export interface PlatformInfraRefRelations {
+  store?: PlatformInfraStoreWithRelations | null;
+}
+export interface PlatformInfraStoreRelations {
+  platformInfraCommitsByStoreId?: ConnectionResult<PlatformInfraCommitWithRelations>;
+  platformInfraRefsByStoreId?: ConnectionResult<PlatformInfraRefWithRelations>;
+}
 export interface PlatformNamespaceRelations {}
 export interface PlatformNamespaceEventRelations {}
 // ============ Entity Types With Relations ============
@@ -538,6 +545,9 @@ export type PlatformInfraCommitSelect = {
   scopeId?: boolean;
   storeId?: boolean;
   treeId?: boolean;
+  store?: {
+    select: PlatformInfraStoreSelect;
+  };
 };
 export type PlatformInfraGetAllTreeNodesRecordSelect = {
   data?: boolean;
@@ -557,6 +567,9 @@ export type PlatformInfraRefSelect = {
   name?: boolean;
   scopeId?: boolean;
   storeId?: boolean;
+  store?: {
+    select: PlatformInfraStoreSelect;
+  };
 };
 export type PlatformInfraStoreSelect = {
   createdAt?: boolean;
@@ -564,6 +577,18 @@ export type PlatformInfraStoreSelect = {
   id?: boolean;
   name?: boolean;
   scopeId?: boolean;
+  platformInfraCommitsByStoreId?: {
+    select: PlatformInfraCommitSelect;
+    first?: number;
+    where?: PlatformInfraCommitFilter;
+    orderBy?: PlatformInfraCommitOrderBy[];
+  };
+  platformInfraRefsByStoreId?: {
+    select: PlatformInfraRefSelect;
+    first?: number;
+    where?: PlatformInfraRefFilter;
+    orderBy?: PlatformInfraRefOrderBy[];
+  };
 };
 export type PlatformNamespaceSelect = {
   annotations?: boolean;
@@ -731,6 +756,8 @@ export interface PlatformInfraCommitFilter {
   parentIds?: UUIDListFilter;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -778,6 +805,8 @@ export interface PlatformInfraRefFilter {
   or?: PlatformInfraRefFilter[];
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
@@ -796,6 +825,14 @@ export interface PlatformInfraStoreFilter {
   not?: PlatformInfraStoreFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformInfraStoreFilter[];
+  /** Filter by the object’s `platformInfraCommitsByStoreId` relation. */
+  platformInfraCommitsByStoreId?: PlatformInfraStoreToManyPlatformInfraCommitFilter;
+  /** `platformInfraCommitsByStoreId` exist. */
+  platformInfraCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `platformInfraRefsByStoreId` relation. */
+  platformInfraRefsByStoreId?: PlatformInfraStoreToManyPlatformInfraRefFilter;
+  /** `platformInfraRefsByStoreId` exist. */
+  platformInfraRefsByStoreIdExist?: boolean;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
 }
@@ -1391,7 +1428,22 @@ export interface DeletePlatformNamespaceEventInput {
   id: string;
 }
 // ============ Connection Fields Map ============
-export const connectionFieldsMap = {} as Record<
+export const connectionFieldsMap = {
+  PlatformInfraCommit: {
+    store: {
+      one: 'PlatformInfraStore',
+    },
+  },
+  PlatformInfraRef: {
+    store: {
+      one: 'PlatformInfraStore',
+    },
+  },
+  PlatformInfraStore: {
+    platformInfraCommitsByStoreId: 'PlatformInfraCommit',
+    platformInfraRefsByStoreId: 'PlatformInfraRef',
+  },
+} as Record<
   string,
   Record<
     string,
@@ -1459,6 +1511,24 @@ export interface ProvisionBucketInput {
    * Omit for app-level (database-wide) storage.
    */
   ownerId?: string;
+}
+/** A filter to be used against many `PlatformInfraCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreToManyPlatformInfraCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformInfraCommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformInfraCommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformInfraCommitFilter;
+}
+/** A filter to be used against many `PlatformInfraRef` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreToManyPlatformInfraRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformInfraRefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformInfraRefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformInfraRefFilter;
 }
 /** An input for mutations affecting `ContentPreset` */
 export interface ContentPresetInput {
@@ -1661,6 +1731,249 @@ export interface PlatformNamespaceEventInput {
   metadata?: Record<string, unknown>;
   /** Namespace this event belongs to */
   namespaceId: string;
+}
+/** A filter to be used against `PlatformInfraCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraCommitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInfraCommitFilter[];
+  /** Filter by the object’s `authorId` field. */
+  authorId?: UUIDFilter;
+  /** Filter by the object’s `committerId` field. */
+  committerId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `message` field. */
+  message?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInfraCommitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInfraCommitFilter[];
+  /** Filter by the object’s `parentIds` field. */
+  parentIds?: UUIDListFilter;
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `treeId` field. */
+  treeId?: UUIDFilter;
+}
+/** A filter to be used against `PlatformInfraRef` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraRefFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInfraRefFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInfraRefFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInfraRefFilter[];
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+}
+/** A filter to be used against UUID fields. All fields are combined with a logical ‘and.’ */
+export interface UUIDFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+}
+/** A filter to be used against Datetime fields. All fields are combined with a logical ‘and.’ */
+export interface DatetimeFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+}
+/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
+export interface StringFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Not equal to the specified value, treating null like an ordinary value (case-insensitive). */
+  distinctFromInsensitive?: string;
+  /** Ends with the specified string (case-sensitive). */
+  endsWith?: string;
+  /** Ends with the specified string (case-insensitive). */
+  endsWithInsensitive?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Equal to the specified value (case-insensitive). */
+  equalToInsensitive?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than the specified value (case-insensitive). */
+  greaterThanInsensitive?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Greater than or equal to the specified value (case-insensitive). */
+  greaterThanOrEqualToInsensitive?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Included in the specified list (case-insensitive). */
+  inInsensitive?: string[];
+  /** Contains the specified string (case-sensitive). */
+  includes?: string;
+  /** Contains the specified string (case-insensitive). */
+  includesInsensitive?: string;
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than the specified value (case-insensitive). */
+  lessThanInsensitive?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Less than or equal to the specified value (case-insensitive). */
+  lessThanOrEqualToInsensitive?: string;
+  /** Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  like?: string;
+  /** Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  likeInsensitive?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Equal to the specified value, treating null like an ordinary value (case-insensitive). */
+  notDistinctFromInsensitive?: string;
+  /** Does not end with the specified string (case-sensitive). */
+  notEndsWith?: string;
+  /** Does not end with the specified string (case-insensitive). */
+  notEndsWithInsensitive?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not equal to the specified value (case-insensitive). */
+  notEqualToInsensitive?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+  /** Not included in the specified list (case-insensitive). */
+  notInInsensitive?: string[];
+  /** Does not contain the specified string (case-sensitive). */
+  notIncludes?: string;
+  /** Does not contain the specified string (case-insensitive). */
+  notIncludesInsensitive?: string;
+  /** Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  notLike?: string;
+  /** Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  notLikeInsensitive?: string;
+  /** Does not start with the specified string (case-sensitive). */
+  notStartsWith?: string;
+  /** Does not start with the specified string (case-insensitive). */
+  notStartsWithInsensitive?: string;
+  /** Starts with the specified string (case-sensitive). */
+  startsWith?: string;
+  /** Starts with the specified string (case-insensitive). */
+  startsWithInsensitive?: string;
+}
+/** A filter to be used against UUID List fields. All fields are combined with a logical ‘and.’ */
+export interface UUIDListFilter {
+  /** Any array item is equal to the specified value. */
+  anyEqualTo?: string;
+  /** Any array item is greater than the specified value. */
+  anyGreaterThan?: string;
+  /** Any array item is greater than or equal to the specified value. */
+  anyGreaterThanOrEqualTo?: string;
+  /** Any array item is less than the specified value. */
+  anyLessThan?: string;
+  /** Any array item is less than or equal to the specified value. */
+  anyLessThanOrEqualTo?: string;
+  /** Any array item is not equal to the specified value. */
+  anyNotEqualTo?: string;
+  /** Contained by the specified list of values. */
+  containedBy?: string[];
+  /** Contains the specified list of values. */
+  contains?: string[];
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string[];
+  /** Equal to the specified value. */
+  equalTo?: string[];
+  /** Greater than the specified value. */
+  greaterThan?: string[];
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string[];
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string[];
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string[];
+  /** Not equal to the specified value. */
+  notEqualTo?: string[];
+  /** Overlaps the specified list of values. */
+  overlaps?: string[];
+}
+/** A filter to be used against `PlatformInfraStore` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInfraStoreFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `hash` field. */
+  hash?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInfraStoreFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInfraStoreFilter[];
+  /** Filter by the object’s `platformInfraCommitsByStoreId` relation. */
+  platformInfraCommitsByStoreId?: PlatformInfraStoreToManyPlatformInfraCommitFilter;
+  /** `platformInfraCommitsByStoreId` exist. */
+  platformInfraCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `platformInfraRefsByStoreId` relation. */
+  platformInfraRefsByStoreId?: PlatformInfraStoreToManyPlatformInfraRefFilter;
+  /** `platformInfraRefsByStoreId` exist. */
+  platformInfraRefsByStoreIdExist?: boolean;
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
 }
 // ============ Payload/Return Types (for custom operations) ============
 export interface PlatformInfraInitEmptyRepoPayload {

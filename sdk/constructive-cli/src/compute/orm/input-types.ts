@@ -372,7 +372,7 @@ export interface DatabaseFunctionGraph {
 }
 /** Requests to stop a graph execution; each insert settles it cancelled and tears down the Jobs its nodes dispatched */
 export interface DatabaseFunctionGraphExecutionCancelRequest {
-  /** Who asked for the stop */
+  /** Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended */
   actorId?: string | null;
   /** When the stop was requested */
   createdAt?: string | null;
@@ -393,6 +393,8 @@ export interface DatabaseFunctionGraphExecution {
   databaseId?: string | null;
   /** Pinned definitions store commit for deterministic evaluation */
   definitionsCommitId?: string | null;
+  /** Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own */
+  enclosingScope?: Record<string, unknown> | null;
   /** Entity context propagated to asynchronous graph jobs */
   entityId?: string | null;
   /** Scope discriminator propagated to asynchronous graph jobs */
@@ -435,10 +437,14 @@ export interface DatabaseFunctionGraphExecution {
   parentExecutionId?: string | null;
   /** Function invocation parent assigned to node invocations spawned by this execution */
   parentInvocationId?: string | null;
+  /** Position of the item this sub-execution runs, when a core:forEach node spawned it */
+  parentItemIndex?: number | null;
   /** Node name in parent execution that spawned this sub-execution */
   parentNodeName?: string | null;
   /** Principal identity propagated to asynchronous graph jobs */
   principalId?: string | null;
+  /** Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default */
+  propPayload?: Record<string, unknown> | null;
   /** Execution start timestamp */
   startedAt?: string | null;
   /** Lifecycle: pending → running → completed/failed/cancelled */
@@ -447,6 +453,23 @@ export interface DatabaseFunctionGraphExecution {
   tickCount?: number | null;
   /** Absolute deadline — execution fails if still running after this time */
   timeoutAt?: string | null;
+}
+/** Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port */
+export interface DatabaseFunctionGraphExecutionNodeAnswer {
+  /** Who answered */
+  actorId?: string | null;
+  /** Whether the person approved (true) or rejected (false) */
+  approved?: boolean | null;
+  /** When the answer was given */
+  createdAt?: string | null;
+  /** The execution the answered node belongs to */
+  executionId?: string | null;
+  /** Optional structured feedback carried on the answer */
+  feedback?: Record<string, unknown> | null;
+  /** Unique answer identifier */
+  id: string;
+  /** The node being answered */
+  nodeName?: string | null;
 }
 /** Per-node execution state — tracks individual node lifecycle for debugging */
 export interface DatabaseFunctionGraphExecutionNodeState {
@@ -863,7 +886,7 @@ export interface FunctionGraph {
 }
 /** Requests to stop a graph execution; each insert settles it cancelled and tears down the Jobs its nodes dispatched */
 export interface FunctionGraphExecutionCancelRequest {
-  /** Who asked for the stop */
+  /** Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended */
   actorId?: string | null;
   /** When the stop was requested */
   createdAt?: string | null;
@@ -882,6 +905,8 @@ export interface FunctionGraphExecution {
   currentWave?: number | null;
   /** Pinned definitions store commit for deterministic evaluation */
   definitionsCommitId?: string | null;
+  /** Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own */
+  enclosingScope?: Record<string, unknown> | null;
   /** Entity context propagated to asynchronous graph jobs */
   entityId?: string | null;
   /** Scope discriminator propagated to asynchronous graph jobs */
@@ -924,10 +949,14 @@ export interface FunctionGraphExecution {
   parentExecutionId?: string | null;
   /** Function invocation parent assigned to node invocations spawned by this execution */
   parentInvocationId?: string | null;
+  /** Position of the item this sub-execution runs, when a core:forEach node spawned it */
+  parentItemIndex?: number | null;
   /** Node name in parent execution that spawned this sub-execution */
   parentNodeName?: string | null;
   /** Principal identity propagated to asynchronous graph jobs */
   principalId?: string | null;
+  /** Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default */
+  propPayload?: Record<string, unknown> | null;
   /** Opaque store partition key for the global tier */
   scopeId?: string | null;
   /** Execution start timestamp */
@@ -938,6 +967,23 @@ export interface FunctionGraphExecution {
   tickCount?: number | null;
   /** Absolute deadline — execution fails if still running after this time */
   timeoutAt?: string | null;
+}
+/** Answers people give to graph nodes parked waiting on a human; each insert settles the node on its approved or rejected port */
+export interface FunctionGraphExecutionNodeAnswer {
+  /** Who answered */
+  actorId?: string | null;
+  /** Whether the person approved (true) or rejected (false) */
+  approved?: boolean | null;
+  /** When the answer was given */
+  createdAt?: string | null;
+  /** The execution the answered node belongs to */
+  executionId?: string | null;
+  /** Optional structured feedback carried on the answer */
+  feedback?: Record<string, unknown> | null;
+  /** Unique answer identifier */
+  id: string;
+  /** The node being answered */
+  nodeName?: string | null;
 }
 /** Per-node execution state — tracks individual node lifecycle for debugging */
 export interface FunctionGraphExecutionNodeState {
@@ -3646,231 +3692,265 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface BuildRelations {
-  event?: RepositoryEvent | null;
-  proposal?: Proposal | null;
-  repository?: Repository | null;
-  workflow?: RepositoryWorkflow | null;
+  event?: RepositoryEventWithRelations | null;
+  proposal?: ProposalWithRelations | null;
+  repository?: RepositoryWithRelations | null;
+  workflow?: RepositoryWorkflowWithRelations | null;
 }
 export interface BuildStepRelations {}
 export interface ContentPresetRelations {}
 export interface DatabaseFunctionGraphRelations {
-  databaseFunctionGraphExecutionsByGraphId?: ConnectionResult<DatabaseFunctionGraphExecution>;
-  functionDefinitionsByGraphId?: ConnectionResult<FunctionDefinition>;
-  repositoryWorkflowsByGraphId?: ConnectionResult<RepositoryWorkflow>;
+  store?: DatabaseGraphStoreWithRelations | null;
+  databaseFunctionGraphExecutionsByGraphId?: ConnectionResult<DatabaseFunctionGraphExecutionWithRelations>;
+  functionDefinitionsByGraphId?: ConnectionResult<FunctionDefinitionWithRelations>;
+  repositoryWorkflowsByGraphId?: ConnectionResult<RepositoryWorkflowWithRelations>;
 }
 export interface DatabaseFunctionGraphExecutionCancelRequestRelations {}
 export interface DatabaseFunctionGraphExecutionRelations {
-  graph?: DatabaseFunctionGraph | null;
+  graph?: DatabaseFunctionGraphWithRelations | null;
 }
+export interface DatabaseFunctionGraphExecutionNodeAnswerRelations {}
 export interface DatabaseFunctionGraphExecutionNodeStateRelations {}
 export interface DatabaseFunctionGraphExecutionOutputRelations {}
-export interface DatabaseGraphCommitRelations {}
+export interface DatabaseGraphCommitRelations {
+  store?: DatabaseGraphStoreWithRelations | null;
+}
 export interface DatabaseGraphGetAllTreeNodesRecordRelations {}
 export interface DatabaseGraphObjectRelations {}
-export interface DatabaseGraphRefRelations {}
-export interface DatabaseGraphStoreRelations {}
+export interface DatabaseGraphRefRelations {
+  store?: DatabaseGraphStoreWithRelations | null;
+}
+export interface DatabaseGraphStoreRelations {
+  databaseFunctionGraphsByStoreId?: ConnectionResult<DatabaseFunctionGraphWithRelations>;
+  databaseGraphCommitsByStoreId?: ConnectionResult<DatabaseGraphCommitWithRelations>;
+  databaseGraphRefsByStoreId?: ConnectionResult<DatabaseGraphRefWithRelations>;
+}
 export interface DbPresetRelations {}
 export interface FunctionApiBindingRelations {
-  functionDefinition?: FunctionDefinition | null;
-  functionInvocationsByApiBindingId?: ConnectionResult<FunctionInvocation>;
+  functionDefinition?: FunctionDefinitionWithRelations | null;
+  functionInvocationsByApiBindingId?: ConnectionResult<FunctionInvocationWithRelations>;
 }
 export interface FunctionCapabilityBindingRelations {
-  function?: FunctionDefinition | null;
+  function?: FunctionDefinitionWithRelations | null;
 }
 export interface FunctionDefinitionRelations {
-  graph?: DatabaseFunctionGraph | null;
-  functionApiBindings?: ConnectionResult<FunctionApiBinding>;
-  functionCapabilityBindingsByFunctionId?: ConnectionResult<FunctionCapabilityBinding>;
-  functionSchedules?: ConnectionResult<FunctionSchedule>;
-  webhookEndpoints?: ConnectionResult<WebhookEndpoint>;
+  graph?: DatabaseFunctionGraphWithRelations | null;
+  functionApiBindings?: ConnectionResult<FunctionApiBindingWithRelations>;
+  functionCapabilityBindingsByFunctionId?: ConnectionResult<FunctionCapabilityBindingWithRelations>;
+  functionSchedules?: ConnectionResult<FunctionScheduleWithRelations>;
+  webhookEndpoints?: ConnectionResult<WebhookEndpointWithRelations>;
 }
 export interface FunctionDeploymentRelations {
-  namespaceByNamespaceIdAndDatabaseId?: Namespace | null;
+  namespaceByNamespaceIdAndDatabaseId?: NamespaceWithRelations | null;
 }
 export interface FunctionDeploymentEventRelations {}
 export interface FunctionExecutionLogRelations {}
-export interface FunctionGraphCommitRelations {}
+export interface FunctionGraphCommitRelations {
+  store?: FunctionGraphStoreWithRelations | null;
+}
 export interface FunctionGraphRelations {
-  functionGraphExecutionsByGraphId?: ConnectionResult<FunctionGraphExecution>;
-  platformFunctionDefinitionsByGraphId?: ConnectionResult<PlatformFunctionDefinition>;
-  platformRepositoryWorkflowsByGraphId?: ConnectionResult<PlatformRepositoryWorkflow>;
+  store?: FunctionGraphStoreWithRelations | null;
+  functionGraphExecutionsByGraphId?: ConnectionResult<FunctionGraphExecutionWithRelations>;
+  platformFunctionDefinitionsByGraphId?: ConnectionResult<PlatformFunctionDefinitionWithRelations>;
+  platformRepositoryWorkflowsByGraphId?: ConnectionResult<PlatformRepositoryWorkflowWithRelations>;
 }
 export interface FunctionGraphExecutionCancelRequestRelations {}
 export interface FunctionGraphExecutionRelations {
-  graph?: FunctionGraph | null;
+  graph?: FunctionGraphWithRelations | null;
 }
+export interface FunctionGraphExecutionNodeAnswerRelations {}
 export interface FunctionGraphExecutionNodeStateRelations {}
 export interface FunctionGraphExecutionOutputRelations {}
 export interface FunctionGraphObjectRelations {}
-export interface FunctionGraphRefRelations {}
-export interface FunctionGraphStoreRelations {}
+export interface FunctionGraphRefRelations {
+  store?: FunctionGraphStoreWithRelations | null;
+}
+export interface FunctionGraphStoreRelations {
+  functionGraphCommitsByStoreId?: ConnectionResult<FunctionGraphCommitWithRelations>;
+  functionGraphRefsByStoreId?: ConnectionResult<FunctionGraphRefWithRelations>;
+  functionGraphsByStoreId?: ConnectionResult<FunctionGraphWithRelations>;
+}
 export interface FunctionInvocationAttemptRelations {}
 export interface FunctionInvocationRelations {
-  apiBinding?: FunctionApiBinding | null;
+  apiBinding?: FunctionApiBindingWithRelations | null;
 }
 export interface FunctionScheduleRelations {
-  functionDefinition?: FunctionDefinition | null;
+  functionDefinition?: FunctionDefinitionWithRelations | null;
 }
 export interface GetAllTreeNodesRecordRelations {}
 export interface ImageRelations {
-  imageGrants?: ConnectionResult<ImageGrant>;
+  imageGrants?: ConnectionResult<ImageGrantWithRelations>;
 }
 export interface ImageGrantRelations {
-  image?: Image | null;
+  image?: ImageWithRelations | null;
 }
-export interface InfraCommitRelations {}
+export interface InfraCommitRelations {
+  store?: InfraStoreWithRelations | null;
+}
 export interface InfraGetAllTreeNodesRecordRelations {}
 export interface InfraObjectRelations {}
-export interface InfraRefRelations {}
-export interface InfraStoreRelations {}
+export interface InfraRefRelations {
+  store?: InfraStoreWithRelations | null;
+}
+export interface InfraStoreRelations {
+  infraCommitsByStoreId?: ConnectionResult<InfraCommitWithRelations>;
+  infraRefsByStoreId?: ConnectionResult<InfraRefWithRelations>;
+}
 export interface IntegrationProviderRelations {}
 export interface NamespaceRelations {
-  functionDeploymentsByNamespaceIdAndDatabaseId?: ConnectionResult<FunctionDeployment>;
-  registryBindingsByNamespaceIdAndDatabaseId?: ConnectionResult<RegistryBinding>;
-  resourceDefinitionsByNamespaceIdAndDatabaseId?: ConnectionResult<ResourceDefinition>;
-  resourceInstallationsByNamespaceIdAndDatabaseId?: ConnectionResult<ResourceInstallation>;
-  resourcesByNamespaceIdAndDatabaseId?: ConnectionResult<Resource>;
-  serviceBindingsByNamespaceIdAndDatabaseId?: ConnectionResult<ServiceBinding>;
-  webhookEndpointsByNamespaceIdAndDatabaseId?: ConnectionResult<WebhookEndpoint>;
+  functionDeploymentsByNamespaceIdAndDatabaseId?: ConnectionResult<FunctionDeploymentWithRelations>;
+  registryBindingsByNamespaceIdAndDatabaseId?: ConnectionResult<RegistryBindingWithRelations>;
+  resourceDefinitionsByNamespaceIdAndDatabaseId?: ConnectionResult<ResourceDefinitionWithRelations>;
+  resourceInstallationsByNamespaceIdAndDatabaseId?: ConnectionResult<ResourceInstallationWithRelations>;
+  resourcesByNamespaceIdAndDatabaseId?: ConnectionResult<ResourceWithRelations>;
+  serviceBindingsByNamespaceIdAndDatabaseId?: ConnectionResult<ServiceBindingWithRelations>;
+  webhookEndpointsByNamespaceIdAndDatabaseId?: ConnectionResult<WebhookEndpointWithRelations>;
 }
 export interface NamespaceEventRelations {}
 export interface PlatformBuildRelations {
-  event?: PlatformRepositoryEvent | null;
-  proposal?: PlatformProposal | null;
-  repository?: PlatformRepository | null;
-  workflow?: PlatformRepositoryWorkflow | null;
+  event?: PlatformRepositoryEventWithRelations | null;
+  proposal?: PlatformProposalWithRelations | null;
+  repository?: PlatformRepositoryWithRelations | null;
+  workflow?: PlatformRepositoryWorkflowWithRelations | null;
 }
 export interface PlatformBuildStepRelations {}
 export interface PlatformFunctionApiBindingRelations {
-  functionDefinition?: PlatformFunctionDefinition | null;
-  platformFunctionInvocationsByApiBindingId?: ConnectionResult<PlatformFunctionInvocation>;
+  functionDefinition?: PlatformFunctionDefinitionWithRelations | null;
+  platformFunctionInvocationsByApiBindingId?: ConnectionResult<PlatformFunctionInvocationWithRelations>;
 }
 export interface PlatformFunctionCapabilityBindingRelations {
-  function?: PlatformFunctionDefinition | null;
+  function?: PlatformFunctionDefinitionWithRelations | null;
 }
 export interface PlatformFunctionDefinitionRelations {
-  graph?: FunctionGraph | null;
-  platformFunctionApiBindingsByFunctionDefinitionId?: ConnectionResult<PlatformFunctionApiBinding>;
-  platformFunctionCapabilityBindingsByFunctionId?: ConnectionResult<PlatformFunctionCapabilityBinding>;
-  platformFunctionSchedulesByFunctionDefinitionId?: ConnectionResult<PlatformFunctionSchedule>;
-  platformWebhookEndpointsByFunctionDefinitionId?: ConnectionResult<PlatformWebhookEndpoint>;
+  graph?: FunctionGraphWithRelations | null;
+  platformFunctionApiBindingsByFunctionDefinitionId?: ConnectionResult<PlatformFunctionApiBindingWithRelations>;
+  platformFunctionCapabilityBindingsByFunctionId?: ConnectionResult<PlatformFunctionCapabilityBindingWithRelations>;
+  platformFunctionSchedulesByFunctionDefinitionId?: ConnectionResult<PlatformFunctionScheduleWithRelations>;
+  platformWebhookEndpointsByFunctionDefinitionId?: ConnectionResult<PlatformWebhookEndpointWithRelations>;
 }
 export interface PlatformFunctionDeploymentRelations {
-  namespace?: PlatformNamespace | null;
+  namespace?: PlatformNamespaceWithRelations | null;
 }
 export interface PlatformFunctionDeploymentEventRelations {}
 export interface PlatformFunctionExecutionLogRelations {}
 export interface PlatformFunctionInvocationAttemptRelations {}
 export interface PlatformFunctionInvocationRelations {
-  apiBinding?: PlatformFunctionApiBinding | null;
+  apiBinding?: PlatformFunctionApiBindingWithRelations | null;
 }
 export interface PlatformFunctionScheduleRelations {
-  functionDefinition?: PlatformFunctionDefinition | null;
+  functionDefinition?: PlatformFunctionDefinitionWithRelations | null;
 }
 export interface PlatformImageRelations {
-  platformImageGrantsByImageId?: ConnectionResult<PlatformImageGrant>;
+  platformImageGrantsByImageId?: ConnectionResult<PlatformImageGrantWithRelations>;
 }
 export interface PlatformImageGrantRelations {
-  image?: PlatformImage | null;
+  image?: PlatformImageWithRelations | null;
 }
-export interface PlatformInfraCommitRelations {}
+export interface PlatformInfraCommitRelations {
+  store?: PlatformInfraStoreWithRelations | null;
+}
 export interface PlatformInfraGetAllTreeNodesRecordRelations {}
 export interface PlatformInfraObjectRelations {}
-export interface PlatformInfraRefRelations {}
-export interface PlatformInfraStoreRelations {}
+export interface PlatformInfraRefRelations {
+  store?: PlatformInfraStoreWithRelations | null;
+}
+export interface PlatformInfraStoreRelations {
+  platformInfraCommitsByStoreId?: ConnectionResult<PlatformInfraCommitWithRelations>;
+  platformInfraRefsByStoreId?: ConnectionResult<PlatformInfraRefWithRelations>;
+}
 export interface PlatformK8sResourceKindRelations {}
 export interface PlatformK8sSpecRuleRelations {}
 export interface PlatformNamespaceRelations {
-  platformFunctionDeploymentsByNamespaceId?: ConnectionResult<PlatformFunctionDeployment>;
-  platformRegistryBindingsByNamespaceId?: ConnectionResult<PlatformRegistryBinding>;
-  platformResourceDefinitionsByNamespaceId?: ConnectionResult<PlatformResourceDefinition>;
-  platformResourceInstallationsByNamespaceId?: ConnectionResult<PlatformResourceInstallation>;
-  platformResourcesByNamespaceId?: ConnectionResult<PlatformResource>;
-  platformServiceBindingsByNamespaceId?: ConnectionResult<PlatformServiceBinding>;
-  platformWebhookEndpointsByNamespaceId?: ConnectionResult<PlatformWebhookEndpoint>;
+  platformFunctionDeploymentsByNamespaceId?: ConnectionResult<PlatformFunctionDeploymentWithRelations>;
+  platformRegistryBindingsByNamespaceId?: ConnectionResult<PlatformRegistryBindingWithRelations>;
+  platformResourceDefinitionsByNamespaceId?: ConnectionResult<PlatformResourceDefinitionWithRelations>;
+  platformResourceInstallationsByNamespaceId?: ConnectionResult<PlatformResourceInstallationWithRelations>;
+  platformResourcesByNamespaceId?: ConnectionResult<PlatformResourceWithRelations>;
+  platformServiceBindingsByNamespaceId?: ConnectionResult<PlatformServiceBindingWithRelations>;
+  platformWebhookEndpointsByNamespaceId?: ConnectionResult<PlatformWebhookEndpointWithRelations>;
 }
 export interface PlatformNamespaceEventRelations {}
 export interface PlatformProposalCommentRelations {
-  proposal?: PlatformProposal | null;
-  platformProposalReactionsByCommentId?: ConnectionResult<PlatformProposalReaction>;
+  proposal?: PlatformProposalWithRelations | null;
+  platformProposalReactionsByCommentId?: ConnectionResult<PlatformProposalReactionWithRelations>;
 }
 export interface PlatformProposalRelations {
-  parent?: PlatformProposal | null;
-  repository?: PlatformRepository | null;
-  childPlatformProposals?: ConnectionResult<PlatformProposal>;
-  platformBuildsByProposalId?: ConnectionResult<PlatformBuild>;
-  platformProposalCommentsByProposalId?: ConnectionResult<PlatformProposalComment>;
-  platformProposalFileViewsByProposalId?: ConnectionResult<PlatformProposalFileView>;
-  platformProposalReactionsByProposalId?: ConnectionResult<PlatformProposalReaction>;
-  platformProposalReviewsByProposalId?: ConnectionResult<PlatformProposalReview>;
-  platformProposalsChunksByPlatformProposalsId?: ConnectionResult<PlatformProposalsChunk>;
+  parent?: PlatformProposalWithRelations | null;
+  repository?: PlatformRepositoryWithRelations | null;
+  childPlatformProposals?: ConnectionResult<PlatformProposalWithRelations>;
+  platformBuildsByProposalId?: ConnectionResult<PlatformBuildWithRelations>;
+  platformProposalCommentsByProposalId?: ConnectionResult<PlatformProposalCommentWithRelations>;
+  platformProposalFileViewsByProposalId?: ConnectionResult<PlatformProposalFileViewWithRelations>;
+  platformProposalReactionsByProposalId?: ConnectionResult<PlatformProposalReactionWithRelations>;
+  platformProposalReviewsByProposalId?: ConnectionResult<PlatformProposalReviewWithRelations>;
+  platformProposalsChunksByPlatformProposalsId?: ConnectionResult<PlatformProposalsChunkWithRelations>;
 }
 export interface PlatformProposalFileViewRelations {
-  proposal?: PlatformProposal | null;
+  proposal?: PlatformProposalWithRelations | null;
 }
 export interface PlatformProposalReactionRelations {
-  comment?: PlatformProposalComment | null;
-  proposal?: PlatformProposal | null;
+  comment?: PlatformProposalCommentWithRelations | null;
+  proposal?: PlatformProposalWithRelations | null;
 }
 export interface PlatformProposalReviewRelations {
-  proposal?: PlatformProposal | null;
+  proposal?: PlatformProposalWithRelations | null;
 }
 export interface PlatformProposalsChunkRelations {
-  platformProposals?: PlatformProposal | null;
+  platformProposals?: PlatformProposalWithRelations | null;
 }
 export interface PlatformRegistryBindingRelations {
-  namespace?: PlatformNamespace | null;
-  registry?: PlatformRegistry | null;
+  namespace?: PlatformNamespaceWithRelations | null;
+  registry?: PlatformRegistryWithRelations | null;
 }
 export interface PlatformRegistryRelations {
-  installation?: PlatformResourceInstallation | null;
-  platformRegistryBindingsByRegistryId?: ConnectionResult<PlatformRegistryBinding>;
-  platformRegistryGrantsByRegistryId?: ConnectionResult<PlatformRegistryGrant>;
+  installation?: PlatformResourceInstallationWithRelations | null;
+  platformRegistryBindingsByRegistryId?: ConnectionResult<PlatformRegistryBindingWithRelations>;
+  platformRegistryGrantsByRegistryId?: ConnectionResult<PlatformRegistryGrantWithRelations>;
 }
 export interface PlatformRegistryGrantRelations {
-  registry?: PlatformRegistry | null;
+  registry?: PlatformRegistryWithRelations | null;
 }
 export interface PlatformRepositoryRelations {
-  platformBuildsByRepositoryId?: ConnectionResult<PlatformBuild>;
-  platformProposalsByRepositoryId?: ConnectionResult<PlatformProposal>;
-  platformRepositoryEventsByRepositoryId?: ConnectionResult<PlatformRepositoryEvent>;
-  platformRepositoryRequiredChecksByRepositoryId?: ConnectionResult<PlatformRepositoryRequiredCheck>;
-  platformRepositoryWorkflowsByRepositoryId?: ConnectionResult<PlatformRepositoryWorkflow>;
+  platformBuildsByRepositoryId?: ConnectionResult<PlatformBuildWithRelations>;
+  platformProposalsByRepositoryId?: ConnectionResult<PlatformProposalWithRelations>;
+  platformRepositoryEventsByRepositoryId?: ConnectionResult<PlatformRepositoryEventWithRelations>;
+  platformRepositoryRequiredChecksByRepositoryId?: ConnectionResult<PlatformRepositoryRequiredCheckWithRelations>;
+  platformRepositoryWorkflowsByRepositoryId?: ConnectionResult<PlatformRepositoryWorkflowWithRelations>;
 }
 export interface PlatformRepositoryEventRelations {
-  repository?: PlatformRepository | null;
-  platformBuildsByEventId?: ConnectionResult<PlatformBuild>;
+  repository?: PlatformRepositoryWithRelations | null;
+  platformBuildsByEventId?: ConnectionResult<PlatformBuildWithRelations>;
 }
 export interface PlatformRepositoryRequiredCheckRelations {
-  repository?: PlatformRepository | null;
-  workflow?: PlatformRepositoryWorkflow | null;
+  repository?: PlatformRepositoryWithRelations | null;
+  workflow?: PlatformRepositoryWorkflowWithRelations | null;
 }
 export interface PlatformRepositoryWorkflowRelations {
-  graph?: FunctionGraph | null;
-  repository?: PlatformRepository | null;
-  platformBuildsByWorkflowId?: ConnectionResult<PlatformBuild>;
-  platformRepositoryRequiredChecksByWorkflowId?: ConnectionResult<PlatformRepositoryRequiredCheck>;
+  graph?: FunctionGraphWithRelations | null;
+  repository?: PlatformRepositoryWithRelations | null;
+  platformBuildsByWorkflowId?: ConnectionResult<PlatformBuildWithRelations>;
+  platformRepositoryRequiredChecksByWorkflowId?: ConnectionResult<PlatformRepositoryRequiredCheckWithRelations>;
 }
 export interface PlatformResourceRelations {
-  installation?: PlatformResourceInstallation | null;
-  namespace?: PlatformNamespace | null;
-  resourceDefinition?: PlatformResourceDefinition | null;
-  platformResourceStatusChecksByResourceId?: ConnectionResult<PlatformResourceStatusCheck>;
+  installation?: PlatformResourceInstallationWithRelations | null;
+  namespace?: PlatformNamespaceWithRelations | null;
+  resourceDefinition?: PlatformResourceDefinitionWithRelations | null;
+  platformResourceStatusChecksByResourceId?: ConnectionResult<PlatformResourceStatusCheckWithRelations>;
 }
 export interface PlatformResourceDeclaredCapacityRelations {}
 export interface PlatformResourceDefinitionRelations {
-  namespace?: PlatformNamespace | null;
-  platformResourcesByResourceDefinitionId?: ConnectionResult<PlatformResource>;
+  namespace?: PlatformNamespaceWithRelations | null;
+  platformResourcesByResourceDefinitionId?: ConnectionResult<PlatformResourceWithRelations>;
 }
 export interface PlatformResourceEventRelations {}
 export interface PlatformResourceInstallationRelations {
-  namespace?: PlatformNamespace | null;
-  platformRegistriesByInstallationId?: ConnectionResult<PlatformRegistry>;
-  platformResourcesByInstallationId?: ConnectionResult<PlatformResource>;
+  namespace?: PlatformNamespaceWithRelations | null;
+  platformRegistriesByInstallationId?: ConnectionResult<PlatformRegistryWithRelations>;
+  platformResourcesByInstallationId?: ConnectionResult<PlatformResourceWithRelations>;
 }
 export interface PlatformResourceObservedStorageRelations {}
 export interface PlatformResourceStatusCheckRelations {
-  resource?: PlatformResource | null;
+  resource?: PlatformResourceWithRelations | null;
 }
 export interface PlatformResourceUsageLogRelations {}
 export interface PlatformResourceUsageSummaryRelations {}
@@ -3879,97 +3959,97 @@ export interface PlatformResourcesHealthRelations {}
 export interface PlatformResourcesRequirementsStateRelations {}
 export interface PlatformResourcesResolvedRequirementRelations {}
 export interface PlatformServiceBindingRelations {
-  namespace?: PlatformNamespace | null;
+  namespace?: PlatformNamespaceWithRelations | null;
 }
 export interface PlatformWebhookEndpointRelations {
-  functionDefinition?: PlatformFunctionDefinition | null;
-  namespace?: PlatformNamespace | null;
-  platformWebhookEventsByEndpointId?: ConnectionResult<PlatformWebhookEvent>;
+  functionDefinition?: PlatformFunctionDefinitionWithRelations | null;
+  namespace?: PlatformNamespaceWithRelations | null;
+  platformWebhookEventsByEndpointId?: ConnectionResult<PlatformWebhookEventWithRelations>;
 }
 export interface PlatformWebhookEventRelations {
-  endpoint?: PlatformWebhookEndpoint | null;
+  endpoint?: PlatformWebhookEndpointWithRelations | null;
 }
 export interface ProposalCommentRelations {
-  proposal?: Proposal | null;
-  proposalReactionsByCommentId?: ConnectionResult<ProposalReaction>;
+  proposal?: ProposalWithRelations | null;
+  proposalReactionsByCommentId?: ConnectionResult<ProposalReactionWithRelations>;
 }
 export interface ProposalRelations {
-  parent?: Proposal | null;
-  repository?: Repository | null;
-  builds?: ConnectionResult<Build>;
-  childProposals?: ConnectionResult<Proposal>;
-  proposalComments?: ConnectionResult<ProposalComment>;
-  proposalFileViews?: ConnectionResult<ProposalFileView>;
-  proposalReactions?: ConnectionResult<ProposalReaction>;
-  proposalReviews?: ConnectionResult<ProposalReview>;
-  proposalsChunksByProposalsId?: ConnectionResult<ProposalsChunk>;
+  parent?: ProposalWithRelations | null;
+  repository?: RepositoryWithRelations | null;
+  builds?: ConnectionResult<BuildWithRelations>;
+  childProposals?: ConnectionResult<ProposalWithRelations>;
+  proposalComments?: ConnectionResult<ProposalCommentWithRelations>;
+  proposalFileViews?: ConnectionResult<ProposalFileViewWithRelations>;
+  proposalReactions?: ConnectionResult<ProposalReactionWithRelations>;
+  proposalReviews?: ConnectionResult<ProposalReviewWithRelations>;
+  proposalsChunksByProposalsId?: ConnectionResult<ProposalsChunkWithRelations>;
 }
 export interface ProposalFileViewRelations {
-  proposal?: Proposal | null;
+  proposal?: ProposalWithRelations | null;
 }
 export interface ProposalReactionRelations {
-  comment?: ProposalComment | null;
-  proposal?: Proposal | null;
+  comment?: ProposalCommentWithRelations | null;
+  proposal?: ProposalWithRelations | null;
 }
 export interface ProposalReviewRelations {
-  proposal?: Proposal | null;
+  proposal?: ProposalWithRelations | null;
 }
 export interface ProposalsChunkRelations {
-  proposals?: Proposal | null;
+  proposals?: ProposalWithRelations | null;
 }
 export interface RegistryBindingRelations {
-  namespaceByNamespaceIdAndDatabaseId?: Namespace | null;
-  registry?: Registry | null;
+  namespaceByNamespaceIdAndDatabaseId?: NamespaceWithRelations | null;
+  registry?: RegistryWithRelations | null;
 }
 export interface RegistryRelations {
-  installation?: ResourceInstallation | null;
-  registryBindings?: ConnectionResult<RegistryBinding>;
-  registryGrants?: ConnectionResult<RegistryGrant>;
+  installation?: ResourceInstallationWithRelations | null;
+  registryBindings?: ConnectionResult<RegistryBindingWithRelations>;
+  registryGrants?: ConnectionResult<RegistryGrantWithRelations>;
 }
 export interface RegistryGrantRelations {
-  registry?: Registry | null;
+  registry?: RegistryWithRelations | null;
 }
 export interface RepositoryRelations {
-  builds?: ConnectionResult<Build>;
-  proposals?: ConnectionResult<Proposal>;
-  repositoryEvents?: ConnectionResult<RepositoryEvent>;
-  repositoryRequiredChecks?: ConnectionResult<RepositoryRequiredCheck>;
-  repositoryWorkflows?: ConnectionResult<RepositoryWorkflow>;
+  builds?: ConnectionResult<BuildWithRelations>;
+  proposals?: ConnectionResult<ProposalWithRelations>;
+  repositoryEvents?: ConnectionResult<RepositoryEventWithRelations>;
+  repositoryRequiredChecks?: ConnectionResult<RepositoryRequiredCheckWithRelations>;
+  repositoryWorkflows?: ConnectionResult<RepositoryWorkflowWithRelations>;
 }
 export interface RepositoryEventRelations {
-  repository?: Repository | null;
-  buildsByEventId?: ConnectionResult<Build>;
+  repository?: RepositoryWithRelations | null;
+  buildsByEventId?: ConnectionResult<BuildWithRelations>;
 }
 export interface RepositoryRequiredCheckRelations {
-  repository?: Repository | null;
-  workflow?: RepositoryWorkflow | null;
+  repository?: RepositoryWithRelations | null;
+  workflow?: RepositoryWorkflowWithRelations | null;
 }
 export interface RepositoryWorkflowRelations {
-  graph?: DatabaseFunctionGraph | null;
-  repository?: Repository | null;
-  buildsByWorkflowId?: ConnectionResult<Build>;
-  repositoryRequiredChecksByWorkflowId?: ConnectionResult<RepositoryRequiredCheck>;
+  graph?: DatabaseFunctionGraphWithRelations | null;
+  repository?: RepositoryWithRelations | null;
+  buildsByWorkflowId?: ConnectionResult<BuildWithRelations>;
+  repositoryRequiredChecksByWorkflowId?: ConnectionResult<RepositoryRequiredCheckWithRelations>;
 }
 export interface ResourceRelations {
-  installation?: ResourceInstallation | null;
-  namespaceByNamespaceIdAndDatabaseId?: Namespace | null;
-  resourceDefinition?: ResourceDefinition | null;
-  resourceStatusChecks?: ConnectionResult<ResourceStatusCheck>;
+  installation?: ResourceInstallationWithRelations | null;
+  namespaceByNamespaceIdAndDatabaseId?: NamespaceWithRelations | null;
+  resourceDefinition?: ResourceDefinitionWithRelations | null;
+  resourceStatusChecks?: ConnectionResult<ResourceStatusCheckWithRelations>;
 }
 export interface ResourceDeclaredCapacityRelations {}
 export interface ResourceDefinitionRelations {
-  namespaceByNamespaceIdAndDatabaseId?: Namespace | null;
-  resources?: ConnectionResult<Resource>;
+  namespaceByNamespaceIdAndDatabaseId?: NamespaceWithRelations | null;
+  resources?: ConnectionResult<ResourceWithRelations>;
 }
 export interface ResourceEventRelations {}
 export interface ResourceInstallationRelations {
-  namespaceByNamespaceIdAndDatabaseId?: Namespace | null;
-  registriesByInstallationId?: ConnectionResult<Registry>;
-  resourcesByInstallationId?: ConnectionResult<Resource>;
+  namespaceByNamespaceIdAndDatabaseId?: NamespaceWithRelations | null;
+  registriesByInstallationId?: ConnectionResult<RegistryWithRelations>;
+  resourcesByInstallationId?: ConnectionResult<ResourceWithRelations>;
 }
 export interface ResourceObservedStorageRelations {}
 export interface ResourceStatusCheckRelations {
-  resource?: Resource | null;
+  resource?: ResourceWithRelations | null;
 }
 export interface ResourceUsageLogRelations {}
 export interface ResourceUsageSummaryRelations {}
@@ -3978,15 +4058,15 @@ export interface ResourcesHealthRelations {}
 export interface ResourcesRequirementsStateRelations {}
 export interface ResourcesResolvedRequirementRelations {}
 export interface ServiceBindingRelations {
-  namespaceByNamespaceIdAndDatabaseId?: Namespace | null;
+  namespaceByNamespaceIdAndDatabaseId?: NamespaceWithRelations | null;
 }
 export interface WebhookEndpointRelations {
-  functionDefinition?: FunctionDefinition | null;
-  namespaceByNamespaceIdAndDatabaseId?: Namespace | null;
-  webhookEventsByEndpointId?: ConnectionResult<WebhookEvent>;
+  functionDefinition?: FunctionDefinitionWithRelations | null;
+  namespaceByNamespaceIdAndDatabaseId?: NamespaceWithRelations | null;
+  webhookEventsByEndpointId?: ConnectionResult<WebhookEventWithRelations>;
 }
 export interface WebhookEventRelations {
-  endpoint?: WebhookEndpoint | null;
+  endpoint?: WebhookEndpointWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type BuildWithRelations = Build & BuildRelations;
@@ -3999,6 +4079,8 @@ export type DatabaseFunctionGraphExecutionCancelRequestWithRelations =
     DatabaseFunctionGraphExecutionCancelRequestRelations;
 export type DatabaseFunctionGraphExecutionWithRelations = DatabaseFunctionGraphExecution &
   DatabaseFunctionGraphExecutionRelations;
+export type DatabaseFunctionGraphExecutionNodeAnswerWithRelations =
+  DatabaseFunctionGraphExecutionNodeAnswer & DatabaseFunctionGraphExecutionNodeAnswerRelations;
 export type DatabaseFunctionGraphExecutionNodeStateWithRelations =
   DatabaseFunctionGraphExecutionNodeState & DatabaseFunctionGraphExecutionNodeStateRelations;
 export type DatabaseFunctionGraphExecutionOutputWithRelations =
@@ -4025,6 +4107,8 @@ export type FunctionGraphExecutionCancelRequestWithRelations = FunctionGraphExec
   FunctionGraphExecutionCancelRequestRelations;
 export type FunctionGraphExecutionWithRelations = FunctionGraphExecution &
   FunctionGraphExecutionRelations;
+export type FunctionGraphExecutionNodeAnswerWithRelations = FunctionGraphExecutionNodeAnswer &
+  FunctionGraphExecutionNodeAnswerRelations;
 export type FunctionGraphExecutionNodeStateWithRelations = FunctionGraphExecutionNodeState &
   FunctionGraphExecutionNodeStateRelations;
 export type FunctionGraphExecutionOutputWithRelations = FunctionGraphExecutionOutput &
@@ -4264,6 +4348,9 @@ export type DatabaseFunctionGraphSelect = {
   storeId?: boolean;
   updatedAt?: boolean;
   validationErrors?: boolean;
+  store?: {
+    select: DatabaseGraphStoreSelect;
+  };
   databaseFunctionGraphExecutionsByGraphId?: {
     select: DatabaseFunctionGraphExecutionSelect;
     first?: number;
@@ -4295,6 +4382,7 @@ export type DatabaseFunctionGraphExecutionSelect = {
   currentWave?: boolean;
   databaseId?: boolean;
   definitionsCommitId?: boolean;
+  enclosingScope?: boolean;
   entityId?: boolean;
   entityType?: boolean;
   errorCode?: boolean;
@@ -4316,8 +4404,10 @@ export type DatabaseFunctionGraphExecutionSelect = {
   outputPort?: boolean;
   parentExecutionId?: boolean;
   parentInvocationId?: boolean;
+  parentItemIndex?: boolean;
   parentNodeName?: boolean;
   principalId?: boolean;
+  propPayload?: boolean;
   startedAt?: boolean;
   status?: boolean;
   tickCount?: boolean;
@@ -4325,6 +4415,15 @@ export type DatabaseFunctionGraphExecutionSelect = {
   graph?: {
     select: DatabaseFunctionGraphSelect;
   };
+};
+export type DatabaseFunctionGraphExecutionNodeAnswerSelect = {
+  actorId?: boolean;
+  approved?: boolean;
+  createdAt?: boolean;
+  executionId?: boolean;
+  feedback?: boolean;
+  id?: boolean;
+  nodeName?: boolean;
 };
 export type DatabaseFunctionGraphExecutionNodeStateSelect = {
   callbackInputs?: boolean;
@@ -4366,6 +4465,9 @@ export type DatabaseGraphCommitSelect = {
   parentIds?: boolean;
   storeId?: boolean;
   treeId?: boolean;
+  store?: {
+    select: DatabaseGraphStoreSelect;
+  };
 };
 export type DatabaseGraphGetAllTreeNodesRecordSelect = {
   data?: boolean;
@@ -4385,6 +4487,9 @@ export type DatabaseGraphRefSelect = {
   id?: boolean;
   name?: boolean;
   storeId?: boolean;
+  store?: {
+    select: DatabaseGraphStoreSelect;
+  };
 };
 export type DatabaseGraphStoreSelect = {
   createdAt?: boolean;
@@ -4392,6 +4497,24 @@ export type DatabaseGraphStoreSelect = {
   hash?: boolean;
   id?: boolean;
   name?: boolean;
+  databaseFunctionGraphsByStoreId?: {
+    select: DatabaseFunctionGraphSelect;
+    first?: number;
+    where?: DatabaseFunctionGraphFilter;
+    orderBy?: DatabaseFunctionGraphOrderBy[];
+  };
+  databaseGraphCommitsByStoreId?: {
+    select: DatabaseGraphCommitSelect;
+    first?: number;
+    where?: DatabaseGraphCommitFilter;
+    orderBy?: DatabaseGraphCommitOrderBy[];
+  };
+  databaseGraphRefsByStoreId?: {
+    select: DatabaseGraphRefSelect;
+    first?: number;
+    where?: DatabaseGraphRefFilter;
+    orderBy?: DatabaseGraphRefOrderBy[];
+  };
 };
 export type DbPresetSelect = {
   active?: boolean;
@@ -4581,6 +4704,9 @@ export type FunctionGraphCommitSelect = {
   scopeId?: boolean;
   storeId?: boolean;
   treeId?: boolean;
+  store?: {
+    select: FunctionGraphStoreSelect;
+  };
 };
 export type FunctionGraphSelect = {
   context?: boolean;
@@ -4595,6 +4721,9 @@ export type FunctionGraphSelect = {
   storeId?: boolean;
   updatedAt?: boolean;
   validationErrors?: boolean;
+  store?: {
+    select: FunctionGraphStoreSelect;
+  };
   functionGraphExecutionsByGraphId?: {
     select: FunctionGraphExecutionSelect;
     first?: number;
@@ -4625,6 +4754,7 @@ export type FunctionGraphExecutionSelect = {
   completedAt?: boolean;
   currentWave?: boolean;
   definitionsCommitId?: boolean;
+  enclosingScope?: boolean;
   entityId?: boolean;
   entityType?: boolean;
   errorCode?: boolean;
@@ -4646,8 +4776,10 @@ export type FunctionGraphExecutionSelect = {
   outputPort?: boolean;
   parentExecutionId?: boolean;
   parentInvocationId?: boolean;
+  parentItemIndex?: boolean;
   parentNodeName?: boolean;
   principalId?: boolean;
+  propPayload?: boolean;
   scopeId?: boolean;
   startedAt?: boolean;
   status?: boolean;
@@ -4656,6 +4788,15 @@ export type FunctionGraphExecutionSelect = {
   graph?: {
     select: FunctionGraphSelect;
   };
+};
+export type FunctionGraphExecutionNodeAnswerSelect = {
+  actorId?: boolean;
+  approved?: boolean;
+  createdAt?: boolean;
+  executionId?: boolean;
+  feedback?: boolean;
+  id?: boolean;
+  nodeName?: boolean;
 };
 export type FunctionGraphExecutionNodeStateSelect = {
   callbackInputs?: boolean;
@@ -4701,6 +4842,9 @@ export type FunctionGraphRefSelect = {
   name?: boolean;
   scopeId?: boolean;
   storeId?: boolean;
+  store?: {
+    select: FunctionGraphStoreSelect;
+  };
 };
 export type FunctionGraphStoreSelect = {
   createdAt?: boolean;
@@ -4708,6 +4852,24 @@ export type FunctionGraphStoreSelect = {
   id?: boolean;
   name?: boolean;
   scopeId?: boolean;
+  functionGraphCommitsByStoreId?: {
+    select: FunctionGraphCommitSelect;
+    first?: number;
+    where?: FunctionGraphCommitFilter;
+    orderBy?: FunctionGraphCommitOrderBy[];
+  };
+  functionGraphRefsByStoreId?: {
+    select: FunctionGraphRefSelect;
+    first?: number;
+    where?: FunctionGraphRefFilter;
+    orderBy?: FunctionGraphRefOrderBy[];
+  };
+  functionGraphsByStoreId?: {
+    select: FunctionGraphSelect;
+    first?: number;
+    where?: FunctionGraphFilter;
+    orderBy?: FunctionGraphOrderBy[];
+  };
 };
 export type FunctionInvocationAttemptSelect = {
   actorId?: boolean;
@@ -4832,6 +4994,9 @@ export type InfraCommitSelect = {
   parentIds?: boolean;
   storeId?: boolean;
   treeId?: boolean;
+  store?: {
+    select: InfraStoreSelect;
+  };
 };
 export type InfraGetAllTreeNodesRecordSelect = {
   data?: boolean;
@@ -4851,6 +5016,9 @@ export type InfraRefSelect = {
   id?: boolean;
   name?: boolean;
   storeId?: boolean;
+  store?: {
+    select: InfraStoreSelect;
+  };
 };
 export type InfraStoreSelect = {
   createdAt?: boolean;
@@ -4858,6 +5026,18 @@ export type InfraStoreSelect = {
   hash?: boolean;
   id?: boolean;
   name?: boolean;
+  infraCommitsByStoreId?: {
+    select: InfraCommitSelect;
+    first?: number;
+    where?: InfraCommitFilter;
+    orderBy?: InfraCommitOrderBy[];
+  };
+  infraRefsByStoreId?: {
+    select: InfraRefSelect;
+    first?: number;
+    where?: InfraRefFilter;
+    orderBy?: InfraRefOrderBy[];
+  };
 };
 export type IntegrationProviderSelect = {
   brand?: boolean;
@@ -5293,6 +5473,9 @@ export type PlatformInfraCommitSelect = {
   scopeId?: boolean;
   storeId?: boolean;
   treeId?: boolean;
+  store?: {
+    select: PlatformInfraStoreSelect;
+  };
 };
 export type PlatformInfraGetAllTreeNodesRecordSelect = {
   data?: boolean;
@@ -5312,6 +5495,9 @@ export type PlatformInfraRefSelect = {
   name?: boolean;
   scopeId?: boolean;
   storeId?: boolean;
+  store?: {
+    select: PlatformInfraStoreSelect;
+  };
 };
 export type PlatformInfraStoreSelect = {
   createdAt?: boolean;
@@ -5319,6 +5505,18 @@ export type PlatformInfraStoreSelect = {
   id?: boolean;
   name?: boolean;
   scopeId?: boolean;
+  platformInfraCommitsByStoreId?: {
+    select: PlatformInfraCommitSelect;
+    first?: number;
+    where?: PlatformInfraCommitFilter;
+    orderBy?: PlatformInfraCommitOrderBy[];
+  };
+  platformInfraRefsByStoreId?: {
+    select: PlatformInfraRefSelect;
+    first?: number;
+    where?: PlatformInfraRefFilter;
+    orderBy?: PlatformInfraRefOrderBy[];
+  };
 };
 export type PlatformK8sResourceKindSelect = {
   active?: boolean;
@@ -7166,6 +7364,8 @@ export interface DatabaseFunctionGraphFilter {
   repositoryWorkflowsByGraphId?: DatabaseFunctionGraphToManyRepositoryWorkflowFilter;
   /** `repositoryWorkflowsByGraphId` exist. */
   repositoryWorkflowsByGraphIdExist?: boolean;
+  /** Filter by the object’s `store` relation. */
+  store?: DatabaseGraphStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
@@ -7202,6 +7402,8 @@ export interface DatabaseFunctionGraphExecutionFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `definitionsCommitId` field. */
   definitionsCommitId?: UUIDFilter;
+  /** Filter by the object’s `enclosingScope` field. */
+  enclosingScope?: JSONFilter;
   /** Filter by the object’s `entityId` field. */
   entityId?: UUIDFilter;
   /** Filter by the object’s `entityType` field. */
@@ -7250,10 +7452,14 @@ export interface DatabaseFunctionGraphExecutionFilter {
   parentExecutionId?: UUIDFilter;
   /** Filter by the object’s `parentInvocationId` field. */
   parentInvocationId?: UUIDFilter;
+  /** Filter by the object’s `parentItemIndex` field. */
+  parentItemIndex?: IntFilter;
   /** Filter by the object’s `parentNodeName` field. */
   parentNodeName?: StringFilter;
   /** Filter by the object’s `principalId` field. */
   principalId?: UUIDFilter;
+  /** Filter by the object’s `propPayload` field. */
+  propPayload?: JSONFilter;
   /** Filter by the object’s `startedAt` field. */
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
@@ -7262,6 +7468,28 @@ export interface DatabaseFunctionGraphExecutionFilter {
   tickCount?: IntFilter;
   /** Filter by the object’s `timeoutAt` field. */
   timeoutAt?: DatetimeFilter;
+}
+export interface DatabaseFunctionGraphExecutionNodeAnswerFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: DatabaseFunctionGraphExecutionNodeAnswerFilter[];
+  /** Filter by the object’s `approved` field. */
+  approved?: BooleanFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `executionId` field. */
+  executionId?: UUIDFilter;
+  /** Filter by the object’s `feedback` field. */
+  feedback?: JSONFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `nodeName` field. */
+  nodeName?: StringFilter;
+  /** Negates the expression. */
+  not?: DatabaseFunctionGraphExecutionNodeAnswerFilter;
+  /** Checks for any expressions in this list. */
+  or?: DatabaseFunctionGraphExecutionNodeAnswerFilter[];
 }
 export interface DatabaseFunctionGraphExecutionNodeStateFilter {
   /** Checks for all expressions in this list. */
@@ -7352,6 +7580,8 @@ export interface DatabaseGraphCommitFilter {
   or?: DatabaseGraphCommitFilter[];
   /** Filter by the object’s `parentIds` field. */
   parentIds?: UUIDListFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: DatabaseGraphStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -7399,6 +7629,8 @@ export interface DatabaseGraphRefFilter {
   not?: DatabaseGraphRefFilter;
   /** Checks for any expressions in this list. */
   or?: DatabaseGraphRefFilter[];
+  /** Filter by the object’s `store` relation. */
+  store?: DatabaseGraphStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
@@ -7407,6 +7639,18 @@ export interface DatabaseGraphStoreFilter {
   and?: DatabaseGraphStoreFilter[];
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseFunctionGraphsByStoreId` relation. */
+  databaseFunctionGraphsByStoreId?: DatabaseGraphStoreToManyDatabaseFunctionGraphFilter;
+  /** `databaseFunctionGraphsByStoreId` exist. */
+  databaseFunctionGraphsByStoreIdExist?: boolean;
+  /** Filter by the object’s `databaseGraphCommitsByStoreId` relation. */
+  databaseGraphCommitsByStoreId?: DatabaseGraphStoreToManyDatabaseGraphCommitFilter;
+  /** `databaseGraphCommitsByStoreId` exist. */
+  databaseGraphCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `databaseGraphRefsByStoreId` relation. */
+  databaseGraphRefsByStoreId?: DatabaseGraphStoreToManyDatabaseGraphRefFilter;
+  /** `databaseGraphRefsByStoreId` exist. */
+  databaseGraphRefsByStoreIdExist?: boolean;
   /** Filter by the object’s `databaseId` field. */
   databaseId?: UUIDFilter;
   /** Filter by the object’s `hash` field. */
@@ -7761,6 +8005,8 @@ export interface FunctionGraphCommitFilter {
   parentIds?: UUIDListFilter;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: FunctionGraphStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -7803,6 +8049,8 @@ export interface FunctionGraphFilter {
   platformRepositoryWorkflowsByGraphIdExist?: boolean;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: FunctionGraphStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
@@ -7837,6 +8085,8 @@ export interface FunctionGraphExecutionFilter {
   currentWave?: IntFilter;
   /** Filter by the object’s `definitionsCommitId` field. */
   definitionsCommitId?: UUIDFilter;
+  /** Filter by the object’s `enclosingScope` field. */
+  enclosingScope?: JSONFilter;
   /** Filter by the object’s `entityId` field. */
   entityId?: UUIDFilter;
   /** Filter by the object’s `entityType` field. */
@@ -7885,10 +8135,14 @@ export interface FunctionGraphExecutionFilter {
   parentExecutionId?: UUIDFilter;
   /** Filter by the object’s `parentInvocationId` field. */
   parentInvocationId?: UUIDFilter;
+  /** Filter by the object’s `parentItemIndex` field. */
+  parentItemIndex?: IntFilter;
   /** Filter by the object’s `parentNodeName` field. */
   parentNodeName?: StringFilter;
   /** Filter by the object’s `principalId` field. */
   principalId?: UUIDFilter;
+  /** Filter by the object’s `propPayload` field. */
+  propPayload?: JSONFilter;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
   /** Filter by the object’s `startedAt` field. */
@@ -7899,6 +8153,28 @@ export interface FunctionGraphExecutionFilter {
   tickCount?: IntFilter;
   /** Filter by the object’s `timeoutAt` field. */
   timeoutAt?: DatetimeFilter;
+}
+export interface FunctionGraphExecutionNodeAnswerFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: FunctionGraphExecutionNodeAnswerFilter[];
+  /** Filter by the object’s `approved` field. */
+  approved?: BooleanFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `executionId` field. */
+  executionId?: UUIDFilter;
+  /** Filter by the object’s `feedback` field. */
+  feedback?: JSONFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `nodeName` field. */
+  nodeName?: StringFilter;
+  /** Negates the expression. */
+  not?: FunctionGraphExecutionNodeAnswerFilter;
+  /** Checks for any expressions in this list. */
+  or?: FunctionGraphExecutionNodeAnswerFilter[];
 }
 export interface FunctionGraphExecutionNodeStateFilter {
   /** Checks for all expressions in this list. */
@@ -8003,6 +8279,8 @@ export interface FunctionGraphRefFilter {
   or?: FunctionGraphRefFilter[];
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: FunctionGraphStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
@@ -8011,6 +8289,18 @@ export interface FunctionGraphStoreFilter {
   and?: FunctionGraphStoreFilter[];
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
+  /** Filter by the object’s `functionGraphCommitsByStoreId` relation. */
+  functionGraphCommitsByStoreId?: FunctionGraphStoreToManyFunctionGraphCommitFilter;
+  /** `functionGraphCommitsByStoreId` exist. */
+  functionGraphCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `functionGraphRefsByStoreId` relation. */
+  functionGraphRefsByStoreId?: FunctionGraphStoreToManyFunctionGraphRefFilter;
+  /** `functionGraphRefsByStoreId` exist. */
+  functionGraphRefsByStoreIdExist?: boolean;
+  /** Filter by the object’s `functionGraphsByStoreId` relation. */
+  functionGraphsByStoreId?: FunctionGraphStoreToManyFunctionGraphFilter;
+  /** `functionGraphsByStoreId` exist. */
+  functionGraphsByStoreIdExist?: boolean;
   /** Filter by the object’s `hash` field. */
   hash?: UUIDFilter;
   /** Filter by the object’s `id` field. */
@@ -8272,6 +8562,8 @@ export interface InfraCommitFilter {
   or?: InfraCommitFilter[];
   /** Filter by the object’s `parentIds` field. */
   parentIds?: UUIDListFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: InfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -8319,6 +8611,8 @@ export interface InfraRefFilter {
   not?: InfraRefFilter;
   /** Checks for any expressions in this list. */
   or?: InfraRefFilter[];
+  /** Filter by the object’s `store` relation. */
+  store?: InfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
@@ -8333,6 +8627,14 @@ export interface InfraStoreFilter {
   hash?: UUIDFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `infraCommitsByStoreId` relation. */
+  infraCommitsByStoreId?: InfraStoreToManyInfraCommitFilter;
+  /** `infraCommitsByStoreId` exist. */
+  infraCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `infraRefsByStoreId` relation. */
+  infraRefsByStoreId?: InfraStoreToManyInfraRefFilter;
+  /** `infraRefsByStoreId` exist. */
+  infraRefsByStoreIdExist?: boolean;
   /** Filter by the object’s `name` field. */
   name?: StringFilter;
   /** Negates the expression. */
@@ -9077,6 +9379,8 @@ export interface PlatformInfraCommitFilter {
   parentIds?: UUIDListFilter;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
   /** Filter by the object’s `treeId` field. */
@@ -9124,6 +9428,8 @@ export interface PlatformInfraRefFilter {
   or?: PlatformInfraRefFilter[];
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
   /** Filter by the object’s `storeId` field. */
   storeId?: UUIDFilter;
 }
@@ -9142,6 +9448,14 @@ export interface PlatformInfraStoreFilter {
   not?: PlatformInfraStoreFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformInfraStoreFilter[];
+  /** Filter by the object’s `platformInfraCommitsByStoreId` relation. */
+  platformInfraCommitsByStoreId?: PlatformInfraStoreToManyPlatformInfraCommitFilter;
+  /** `platformInfraCommitsByStoreId` exist. */
+  platformInfraCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `platformInfraRefsByStoreId` relation. */
+  platformInfraRefsByStoreId?: PlatformInfraStoreToManyPlatformInfraRefFilter;
+  /** `platformInfraRefsByStoreId` exist. */
+  platformInfraRefsByStoreIdExist?: boolean;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
 }
@@ -12217,6 +12531,8 @@ export type DatabaseFunctionGraphExecutionOrderBy =
   | 'DATABASE_ID_DESC'
   | 'DEFINITIONS_COMMIT_ID_ASC'
   | 'DEFINITIONS_COMMIT_ID_DESC'
+  | 'ENCLOSING_SCOPE_ASC'
+  | 'ENCLOSING_SCOPE_DESC'
   | 'ENTITY_ID_ASC'
   | 'ENTITY_ID_DESC'
   | 'ENTITY_TYPE_ASC'
@@ -12260,12 +12576,16 @@ export type DatabaseFunctionGraphExecutionOrderBy =
   | 'PARENT_EXECUTION_ID_DESC'
   | 'PARENT_INVOCATION_ID_ASC'
   | 'PARENT_INVOCATION_ID_DESC'
+  | 'PARENT_ITEM_INDEX_ASC'
+  | 'PARENT_ITEM_INDEX_DESC'
   | 'PARENT_NODE_NAME_ASC'
   | 'PARENT_NODE_NAME_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PRINCIPAL_ID_ASC'
   | 'PRINCIPAL_ID_DESC'
+  | 'PROP_PAYLOAD_ASC'
+  | 'PROP_PAYLOAD_DESC'
   | 'STARTED_AT_ASC'
   | 'STARTED_AT_DESC'
   | 'STATUS_ASC'
@@ -12274,6 +12594,24 @@ export type DatabaseFunctionGraphExecutionOrderBy =
   | 'TICK_COUNT_DESC'
   | 'TIMEOUT_AT_ASC'
   | 'TIMEOUT_AT_DESC';
+export type DatabaseFunctionGraphExecutionNodeAnswerOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'APPROVED_ASC'
+  | 'APPROVED_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'EXECUTION_ID_ASC'
+  | 'EXECUTION_ID_DESC'
+  | 'FEEDBACK_ASC'
+  | 'FEEDBACK_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'NODE_NAME_ASC'
+  | 'NODE_NAME_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
 export type DatabaseFunctionGraphExecutionNodeStateOrderBy =
   | 'CALLBACK_INPUTS_ASC'
   | 'CALLBACK_INPUTS_DESC'
@@ -12743,6 +13081,8 @@ export type FunctionGraphExecutionOrderBy =
   | 'CURRENT_WAVE_DESC'
   | 'DEFINITIONS_COMMIT_ID_ASC'
   | 'DEFINITIONS_COMMIT_ID_DESC'
+  | 'ENCLOSING_SCOPE_ASC'
+  | 'ENCLOSING_SCOPE_DESC'
   | 'ENTITY_ID_ASC'
   | 'ENTITY_ID_DESC'
   | 'ENTITY_TYPE_ASC'
@@ -12786,12 +13126,16 @@ export type FunctionGraphExecutionOrderBy =
   | 'PARENT_EXECUTION_ID_DESC'
   | 'PARENT_INVOCATION_ID_ASC'
   | 'PARENT_INVOCATION_ID_DESC'
+  | 'PARENT_ITEM_INDEX_ASC'
+  | 'PARENT_ITEM_INDEX_DESC'
   | 'PARENT_NODE_NAME_ASC'
   | 'PARENT_NODE_NAME_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PRINCIPAL_ID_ASC'
   | 'PRINCIPAL_ID_DESC'
+  | 'PROP_PAYLOAD_ASC'
+  | 'PROP_PAYLOAD_DESC'
   | 'SCOPE_ID_ASC'
   | 'SCOPE_ID_DESC'
   | 'STARTED_AT_ASC'
@@ -12802,6 +13146,24 @@ export type FunctionGraphExecutionOrderBy =
   | 'TICK_COUNT_DESC'
   | 'TIMEOUT_AT_ASC'
   | 'TIMEOUT_AT_DESC';
+export type FunctionGraphExecutionNodeAnswerOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'APPROVED_ASC'
+  | 'APPROVED_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'EXECUTION_ID_ASC'
+  | 'EXECUTION_ID_DESC'
+  | 'FEEDBACK_ASC'
+  | 'FEEDBACK_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'NODE_NAME_ASC'
+  | 'NODE_NAME_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
 export type FunctionGraphExecutionNodeStateOrderBy =
   | 'CALLBACK_INPUTS_ASC'
   | 'CALLBACK_INPUTS_DESC'
@@ -16277,6 +16639,7 @@ export interface CreateDatabaseFunctionGraphExecutionInput {
     currentWave?: number;
     databaseId: string;
     definitionsCommitId?: string;
+    enclosingScope?: Record<string, unknown>;
     entityId?: string;
     entityType?: string;
     errorCode?: string;
@@ -16297,8 +16660,10 @@ export interface CreateDatabaseFunctionGraphExecutionInput {
     outputPort?: string;
     parentExecutionId?: string;
     parentInvocationId?: string;
+    parentItemIndex?: number;
     parentNodeName?: string;
     principalId?: string;
+    propPayload?: Record<string, unknown>;
     startedAt?: string;
     status?: string;
     tickCount?: number;
@@ -16311,6 +16676,7 @@ export interface DatabaseFunctionGraphExecutionPatch {
   currentWave?: number | null;
   databaseId?: string | null;
   definitionsCommitId?: string | null;
+  enclosingScope?: Record<string, unknown> | null;
   entityId?: string | null;
   entityType?: string | null;
   errorCode?: string | null;
@@ -16331,8 +16697,10 @@ export interface DatabaseFunctionGraphExecutionPatch {
   outputPort?: string | null;
   parentExecutionId?: string | null;
   parentInvocationId?: string | null;
+  parentItemIndex?: number | null;
   parentNodeName?: string | null;
   principalId?: string | null;
+  propPayload?: Record<string, unknown> | null;
   startedAt?: string | null;
   status?: string | null;
   tickCount?: number | null;
@@ -16344,6 +16712,32 @@ export interface UpdateDatabaseFunctionGraphExecutionInput {
   databaseFunctionGraphExecutionPatch: DatabaseFunctionGraphExecutionPatch;
 }
 export interface DeleteDatabaseFunctionGraphExecutionInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateDatabaseFunctionGraphExecutionNodeAnswerInput {
+  clientMutationId?: string;
+  databaseFunctionGraphExecutionNodeAnswer: {
+    actorId?: string;
+    approved: boolean;
+    executionId: string;
+    feedback?: Record<string, unknown>;
+    nodeName: string;
+  };
+}
+export interface DatabaseFunctionGraphExecutionNodeAnswerPatch {
+  actorId?: string | null;
+  approved?: boolean | null;
+  executionId?: string | null;
+  feedback?: Record<string, unknown> | null;
+  nodeName?: string | null;
+}
+export interface UpdateDatabaseFunctionGraphExecutionNodeAnswerInput {
+  clientMutationId?: string;
+  id: string;
+  databaseFunctionGraphExecutionNodeAnswerPatch: DatabaseFunctionGraphExecutionNodeAnswerPatch;
+}
+export interface DeleteDatabaseFunctionGraphExecutionNodeAnswerInput {
   clientMutationId?: string;
   id: string;
 }
@@ -16917,6 +17311,7 @@ export interface CreateFunctionGraphExecutionInput {
     completedAt?: string;
     currentWave?: number;
     definitionsCommitId?: string;
+    enclosingScope?: Record<string, unknown>;
     entityId?: string;
     entityType?: string;
     errorCode?: string;
@@ -16937,8 +17332,10 @@ export interface CreateFunctionGraphExecutionInput {
     outputPort?: string;
     parentExecutionId?: string;
     parentInvocationId?: string;
+    parentItemIndex?: number;
     parentNodeName?: string;
     principalId?: string;
+    propPayload?: Record<string, unknown>;
     scopeId: string;
     startedAt?: string;
     status?: string;
@@ -16951,6 +17348,7 @@ export interface FunctionGraphExecutionPatch {
   completedAt?: string | null;
   currentWave?: number | null;
   definitionsCommitId?: string | null;
+  enclosingScope?: Record<string, unknown> | null;
   entityId?: string | null;
   entityType?: string | null;
   errorCode?: string | null;
@@ -16971,8 +17369,10 @@ export interface FunctionGraphExecutionPatch {
   outputPort?: string | null;
   parentExecutionId?: string | null;
   parentInvocationId?: string | null;
+  parentItemIndex?: number | null;
   parentNodeName?: string | null;
   principalId?: string | null;
+  propPayload?: Record<string, unknown> | null;
   scopeId?: string | null;
   startedAt?: string | null;
   status?: string | null;
@@ -16985,6 +17385,32 @@ export interface UpdateFunctionGraphExecutionInput {
   functionGraphExecutionPatch: FunctionGraphExecutionPatch;
 }
 export interface DeleteFunctionGraphExecutionInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateFunctionGraphExecutionNodeAnswerInput {
+  clientMutationId?: string;
+  functionGraphExecutionNodeAnswer: {
+    actorId?: string;
+    approved: boolean;
+    executionId: string;
+    feedback?: Record<string, unknown>;
+    nodeName: string;
+  };
+}
+export interface FunctionGraphExecutionNodeAnswerPatch {
+  actorId?: string | null;
+  approved?: boolean | null;
+  executionId?: string | null;
+  feedback?: Record<string, unknown> | null;
+  nodeName?: string | null;
+}
+export interface UpdateFunctionGraphExecutionNodeAnswerInput {
+  clientMutationId?: string;
+  id: string;
+  functionGraphExecutionNodeAnswerPatch: FunctionGraphExecutionNodeAnswerPatch;
+}
+export interface DeleteFunctionGraphExecutionNodeAnswerInput {
   clientMutationId?: string;
   id: string;
 }
@@ -20569,11 +20995,29 @@ export const connectionFieldsMap = {
     databaseFunctionGraphExecutionsByGraphId: 'DatabaseFunctionGraphExecution',
     functionDefinitionsByGraphId: 'FunctionDefinition',
     repositoryWorkflowsByGraphId: 'RepositoryWorkflow',
+    store: {
+      one: 'DatabaseGraphStore',
+    },
   },
   DatabaseFunctionGraphExecution: {
     graph: {
       one: 'DatabaseFunctionGraph',
     },
+  },
+  DatabaseGraphCommit: {
+    store: {
+      one: 'DatabaseGraphStore',
+    },
+  },
+  DatabaseGraphRef: {
+    store: {
+      one: 'DatabaseGraphStore',
+    },
+  },
+  DatabaseGraphStore: {
+    databaseFunctionGraphsByStoreId: 'DatabaseFunctionGraph',
+    databaseGraphCommitsByStoreId: 'DatabaseGraphCommit',
+    databaseGraphRefsByStoreId: 'DatabaseGraphRef',
   },
   FunctionApiBinding: {
     functionInvocationsByApiBindingId: 'FunctionInvocation',
@@ -20600,15 +21044,33 @@ export const connectionFieldsMap = {
       one: 'Namespace',
     },
   },
+  FunctionGraphCommit: {
+    store: {
+      one: 'FunctionGraphStore',
+    },
+  },
   FunctionGraph: {
     functionGraphExecutionsByGraphId: 'FunctionGraphExecution',
     platformFunctionDefinitionsByGraphId: 'PlatformFunctionDefinition',
     platformRepositoryWorkflowsByGraphId: 'PlatformRepositoryWorkflow',
+    store: {
+      one: 'FunctionGraphStore',
+    },
   },
   FunctionGraphExecution: {
     graph: {
       one: 'FunctionGraph',
     },
+  },
+  FunctionGraphRef: {
+    store: {
+      one: 'FunctionGraphStore',
+    },
+  },
+  FunctionGraphStore: {
+    functionGraphCommitsByStoreId: 'FunctionGraphCommit',
+    functionGraphRefsByStoreId: 'FunctionGraphRef',
+    functionGraphsByStoreId: 'FunctionGraph',
   },
   FunctionInvocation: {
     apiBinding: {
@@ -20627,6 +21089,20 @@ export const connectionFieldsMap = {
     image: {
       one: 'Image',
     },
+  },
+  InfraCommit: {
+    store: {
+      one: 'InfraStore',
+    },
+  },
+  InfraRef: {
+    store: {
+      one: 'InfraStore',
+    },
+  },
+  InfraStore: {
+    infraCommitsByStoreId: 'InfraCommit',
+    infraRefsByStoreId: 'InfraRef',
   },
   Namespace: {
     functionDeploymentsByNamespaceIdAndDatabaseId: 'FunctionDeployment',
@@ -20693,6 +21169,20 @@ export const connectionFieldsMap = {
     image: {
       one: 'PlatformImage',
     },
+  },
+  PlatformInfraCommit: {
+    store: {
+      one: 'PlatformInfraStore',
+    },
+  },
+  PlatformInfraRef: {
+    store: {
+      one: 'PlatformInfraStore',
+    },
+  },
+  PlatformInfraStore: {
+    platformInfraCommitsByStoreId: 'PlatformInfraCommit',
+    platformInfraRefsByStoreId: 'PlatformInfraRef',
   },
   PlatformNamespace: {
     platformFunctionDeploymentsByNamespaceId: 'PlatformFunctionDeployment',
@@ -21027,6 +21517,7 @@ export interface AddNodeInput {
   context?: string;
   graphName?: string;
   meta?: Record<string, unknown>;
+  nodeContext?: string;
   nodeName?: string;
   nodeType?: string;
   props?: Record<string, unknown>;
@@ -21090,6 +21581,7 @@ export interface DatabaseAddNodeInput {
   databaseId?: string;
   graphName?: string;
   meta?: Record<string, unknown>;
+  nodeContext?: string;
   nodeName?: string;
   nodeType?: string;
   props?: Record<string, unknown>;
@@ -21200,6 +21692,7 @@ export interface DatabaseSaveGraphInput {
 }
 export interface DatabaseStartExecutionInput {
   clientMutationId?: string;
+  enclosingScope?: Record<string, unknown>;
   graphId?: string;
   inputPayload?: Record<string, unknown>;
   maxPendingJobs?: number;
@@ -21208,12 +21701,15 @@ export interface DatabaseStartExecutionInput {
   outputNode?: string;
   outputPort?: string;
   parentExecutionId?: string;
+  parentItemIndex?: number;
   parentNodeName?: string;
+  propPayload?: Record<string, unknown>;
   timeoutInterval?: IntervalInput;
 }
 export interface DatabaseValidateFunctionGraphInput {
   clientMutationId?: string;
   graphId?: string;
+  subnet?: boolean;
 }
 export interface FunctionExecutionLogsAppendInput {
   clientMutationId?: string;
@@ -21490,6 +21986,7 @@ export interface SetManyAndCommitInput {
 }
 export interface StartExecutionInput {
   clientMutationId?: string;
+  enclosingScope?: Record<string, unknown>;
   graphId?: string;
   inputPayload?: Record<string, unknown>;
   maxPendingJobs?: number;
@@ -21498,12 +21995,15 @@ export interface StartExecutionInput {
   outputNode?: string;
   outputPort?: string;
   parentExecutionId?: string;
+  parentItemIndex?: number;
   parentNodeName?: string;
+  propPayload?: Record<string, unknown>;
   timeoutInterval?: IntervalInput;
 }
 export interface ValidateFunctionGraphInput {
   clientMutationId?: string;
   graphId?: string;
+  subnet?: boolean;
 }
 /** A filter to be used against ConstructiveInternalTypeUpload fields. All fields are combined with a logical ‘and.’ */
 export interface ConstructiveInternalTypeUploadFilter {
@@ -21584,6 +22084,33 @@ export interface Base64EncodedBinaryFilter {
   /** Not included in the specified list. */
   notIn?: Base64EncodedBinary[];
 }
+/** A filter to be used against many `DatabaseFunctionGraph` object types. All fields are combined with a logical ‘and.’ */
+export interface DatabaseGraphStoreToManyDatabaseFunctionGraphFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: DatabaseFunctionGraphFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: DatabaseFunctionGraphFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: DatabaseFunctionGraphFilter;
+}
+/** A filter to be used against many `DatabaseGraphCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface DatabaseGraphStoreToManyDatabaseGraphCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: DatabaseGraphCommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: DatabaseGraphCommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: DatabaseGraphCommitFilter;
+}
+/** A filter to be used against many `DatabaseGraphRef` object types. All fields are combined with a logical ‘and.’ */
+export interface DatabaseGraphStoreToManyDatabaseGraphRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: DatabaseGraphRefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: DatabaseGraphRefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: DatabaseGraphRefFilter;
+}
 /** A filter to be used against many `FunctionInvocation` object types. All fields are combined with a logical ‘and.’ */
 export interface FunctionApiBindingToManyFunctionInvocationFilter {
   /** Filters to entities where every related entity matches. */
@@ -21656,6 +22183,33 @@ export interface FunctionGraphToManyPlatformRepositoryWorkflowFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformRepositoryWorkflowFilter;
 }
+/** A filter to be used against many `FunctionGraphCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface FunctionGraphStoreToManyFunctionGraphCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: FunctionGraphCommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: FunctionGraphCommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: FunctionGraphCommitFilter;
+}
+/** A filter to be used against many `FunctionGraphRef` object types. All fields are combined with a logical ‘and.’ */
+export interface FunctionGraphStoreToManyFunctionGraphRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: FunctionGraphRefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: FunctionGraphRefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: FunctionGraphRefFilter;
+}
+/** A filter to be used against many `FunctionGraph` object types. All fields are combined with a logical ‘and.’ */
+export interface FunctionGraphStoreToManyFunctionGraphFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: FunctionGraphFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: FunctionGraphFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: FunctionGraphFilter;
+}
 /** A filter to be used against many `ImageGrant` object types. All fields are combined with a logical ‘and.’ */
 export interface ImageToManyImageGrantFilter {
   /** Filters to entities where every related entity matches. */
@@ -21664,6 +22218,24 @@ export interface ImageToManyImageGrantFilter {
   none?: ImageGrantFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: ImageGrantFilter;
+}
+/** A filter to be used against many `InfraCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface InfraStoreToManyInfraCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: InfraCommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: InfraCommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: InfraCommitFilter;
+}
+/** A filter to be used against many `InfraRef` object types. All fields are combined with a logical ‘and.’ */
+export interface InfraStoreToManyInfraRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: InfraRefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: InfraRefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: InfraRefFilter;
 }
 /** A filter to be used against ConstructiveInternalTypeImage fields. All fields are combined with a logical ‘and.’ */
 export interface ConstructiveInternalTypeImageFilter {
@@ -21816,6 +22388,24 @@ export interface PlatformImageToManyPlatformImageGrantFilter {
   none?: PlatformImageGrantFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformImageGrantFilter;
+}
+/** A filter to be used against many `PlatformInfraCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreToManyPlatformInfraCommitFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformInfraCommitFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformInfraCommitFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformInfraCommitFilter;
+}
+/** A filter to be used against many `PlatformInfraRef` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreToManyPlatformInfraRefFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformInfraRefFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformInfraRefFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformInfraRefFilter;
 }
 /** A filter to be used against many `PlatformFunctionDeployment` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformNamespaceToManyPlatformFunctionDeploymentFilter {
@@ -22563,7 +23153,7 @@ export interface ContentPresetInput {
 }
 /** An input for mutations affecting `DatabaseFunctionGraphExecutionCancelRequest` */
 export interface DatabaseFunctionGraphExecutionCancelRequestInput {
-  /** Who asked for the stop */
+  /** Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended */
   actorId?: string;
   /** When the stop was requested */
   createdAt?: string;
@@ -22584,6 +23174,8 @@ export interface DatabaseFunctionGraphExecutionInput {
   databaseId: string;
   /** Pinned definitions store commit for deterministic evaluation */
   definitionsCommitId?: string;
+  /** Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own */
+  enclosingScope?: Record<string, unknown>;
   /** Entity context propagated to asynchronous graph jobs */
   entityId?: string;
   /** Scope discriminator propagated to asynchronous graph jobs */
@@ -22626,10 +23218,14 @@ export interface DatabaseFunctionGraphExecutionInput {
   parentExecutionId?: string;
   /** Function invocation parent assigned to node invocations spawned by this execution */
   parentInvocationId?: string;
+  /** Position of the item this sub-execution runs, when a core:forEach node spawned it */
+  parentItemIndex?: number;
   /** Node name in parent execution that spawned this sub-execution */
   parentNodeName?: string;
   /** Principal identity propagated to asynchronous graph jobs */
   principalId?: string;
+  /** Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default */
+  propPayload?: Record<string, unknown>;
   /** Execution start timestamp */
   startedAt?: string;
   /** Lifecycle: pending → running → completed/failed/cancelled */
@@ -22638,6 +23234,23 @@ export interface DatabaseFunctionGraphExecutionInput {
   tickCount?: number;
   /** Absolute deadline — execution fails if still running after this time */
   timeoutAt?: string;
+}
+/** An input for mutations affecting `DatabaseFunctionGraphExecutionNodeAnswer` */
+export interface DatabaseFunctionGraphExecutionNodeAnswerInput {
+  /** Who answered */
+  actorId?: string;
+  /** Whether the person approved (true) or rejected (false) */
+  approved: boolean;
+  /** When the answer was given */
+  createdAt?: string;
+  /** The execution the answered node belongs to */
+  executionId: string;
+  /** Optional structured feedback carried on the answer */
+  feedback?: Record<string, unknown>;
+  /** Unique answer identifier */
+  id?: string;
+  /** The node being answered */
+  nodeName: string;
 }
 /** An input for mutations affecting `DatabaseFunctionGraphExecutionNodeState` */
 export interface DatabaseFunctionGraphExecutionNodeStateInput {
@@ -23019,7 +23632,7 @@ export interface FunctionGraphCommitInput {
 }
 /** An input for mutations affecting `FunctionGraphExecutionCancelRequest` */
 export interface FunctionGraphExecutionCancelRequestInput {
-  /** Who asked for the stop */
+  /** Who asked for the stop; null when the platform stopped a sub-execution because the run that spawned it ended */
   actorId?: string;
   /** When the stop was requested */
   createdAt?: string;
@@ -23038,6 +23651,8 @@ export interface FunctionGraphExecutionInput {
   currentWave?: number;
   /** Pinned definitions store commit for deterministic evaluation */
   definitionsCommitId?: string;
+  /** Where a subnet execution sits in the graph that holds it: {path, values}, the values being what the references that leave the subnet resolved to when it started. Empty for a graph run on its own */
+  enclosingScope?: Record<string, unknown>;
   /** Entity context propagated to asynchronous graph jobs */
   entityId?: string;
   /** Scope discriminator propagated to asynchronous graph jobs */
@@ -23080,10 +23695,14 @@ export interface FunctionGraphExecutionInput {
   parentExecutionId?: string;
   /** Function invocation parent assigned to node invocations spawned by this execution */
   parentInvocationId?: string;
+  /** Position of the item this sub-execution runs, when a core:forEach node spawned it */
+  parentItemIndex?: number;
   /** Node name in parent execution that spawned this sub-execution */
   parentNodeName?: string;
   /** Principal identity propagated to asynchronous graph jobs */
   principalId?: string;
+  /** Promoted parameter values (graphProp propName to value) provided at invocation time; a parameter left out takes its default */
+  propPayload?: Record<string, unknown>;
   /** Opaque store partition key for the global tier */
   scopeId: string;
   /** Execution start timestamp */
@@ -23094,6 +23713,23 @@ export interface FunctionGraphExecutionInput {
   tickCount?: number;
   /** Absolute deadline — execution fails if still running after this time */
   timeoutAt?: string;
+}
+/** An input for mutations affecting `FunctionGraphExecutionNodeAnswer` */
+export interface FunctionGraphExecutionNodeAnswerInput {
+  /** Who answered */
+  actorId?: string;
+  /** Whether the person approved (true) or rejected (false) */
+  approved: boolean;
+  /** When the answer was given */
+  createdAt?: string;
+  /** The execution the answered node belongs to */
+  executionId: string;
+  /** Optional structured feedback carried on the answer */
+  feedback?: Record<string, unknown>;
+  /** Unique answer identifier */
+  id?: string;
+  /** The node being answered */
+  nodeName: string;
 }
 /** An input for mutations affecting `FunctionGraphExecutionNodeState` */
 export interface FunctionGraphExecutionNodeStateInput {
@@ -25346,6 +25982,8 @@ export interface DatabaseFunctionGraphExecutionFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `definitionsCommitId` field. */
   definitionsCommitId?: UUIDFilter;
+  /** Filter by the object’s `enclosingScope` field. */
+  enclosingScope?: JSONFilter;
   /** Filter by the object’s `entityId` field. */
   entityId?: UUIDFilter;
   /** Filter by the object’s `entityType` field. */
@@ -25394,10 +26032,14 @@ export interface DatabaseFunctionGraphExecutionFilter {
   parentExecutionId?: UUIDFilter;
   /** Filter by the object’s `parentInvocationId` field. */
   parentInvocationId?: UUIDFilter;
+  /** Filter by the object’s `parentItemIndex` field. */
+  parentItemIndex?: IntFilter;
   /** Filter by the object’s `parentNodeName` field. */
   parentNodeName?: StringFilter;
   /** Filter by the object’s `principalId` field. */
   principalId?: UUIDFilter;
+  /** Filter by the object’s `propPayload` field. */
+  propPayload?: JSONFilter;
   /** Filter by the object’s `startedAt` field. */
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
@@ -25588,6 +26230,103 @@ export interface RepositoryWorkflowFilter {
   updatedBy?: UUIDFilter;
   /** Filter by the object’s `updatedByPrincipal` field. */
   updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `DatabaseFunctionGraph` object types. All fields are combined with a logical ‘and.’ */
+export interface DatabaseFunctionGraphFilter {
+  /** Checks for all expressions in this list. */
+  and?: DatabaseFunctionGraphFilter[];
+  /** Filter by the object’s `context` field. */
+  context?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `databaseFunctionGraphExecutionsByGraphId` relation. */
+  databaseFunctionGraphExecutionsByGraphId?: DatabaseFunctionGraphToManyDatabaseFunctionGraphExecutionFilter;
+  /** `databaseFunctionGraphExecutionsByGraphId` exist. */
+  databaseFunctionGraphExecutionsByGraphIdExist?: boolean;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `definitionsCommitId` field. */
+  definitionsCommitId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `functionDefinitionsByGraphId` relation. */
+  functionDefinitionsByGraphId?: DatabaseFunctionGraphToManyFunctionDefinitionFilter;
+  /** `functionDefinitionsByGraphId` exist. */
+  functionDefinitionsByGraphIdExist?: boolean;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isValid` field. */
+  isValid?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: DatabaseFunctionGraphFilter;
+  /** Checks for any expressions in this list. */
+  or?: DatabaseFunctionGraphFilter[];
+  /** Filter by the object’s `repositoryWorkflowsByGraphId` relation. */
+  repositoryWorkflowsByGraphId?: DatabaseFunctionGraphToManyRepositoryWorkflowFilter;
+  /** `repositoryWorkflowsByGraphId` exist. */
+  repositoryWorkflowsByGraphIdExist?: boolean;
+  /** Filter by the object’s `store` relation. */
+  store?: DatabaseGraphStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `validationErrors` field. */
+  validationErrors?: JSONFilter;
+}
+/** A filter to be used against `DatabaseGraphCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface DatabaseGraphCommitFilter {
+  /** Checks for all expressions in this list. */
+  and?: DatabaseGraphCommitFilter[];
+  /** Filter by the object’s `authorId` field. */
+  authorId?: UUIDFilter;
+  /** Filter by the object’s `committerId` field. */
+  committerId?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `message` field. */
+  message?: StringFilter;
+  /** Negates the expression. */
+  not?: DatabaseGraphCommitFilter;
+  /** Checks for any expressions in this list. */
+  or?: DatabaseGraphCommitFilter[];
+  /** Filter by the object’s `parentIds` field. */
+  parentIds?: UUIDListFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: DatabaseGraphStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `treeId` field. */
+  treeId?: UUIDFilter;
+}
+/** A filter to be used against `DatabaseGraphRef` object types. All fields are combined with a logical ‘and.’ */
+export interface DatabaseGraphRefFilter {
+  /** Checks for all expressions in this list. */
+  and?: DatabaseGraphRefFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: DatabaseGraphRefFilter;
+  /** Checks for any expressions in this list. */
+  or?: DatabaseGraphRefFilter[];
+  /** Filter by the object’s `store` relation. */
+  store?: DatabaseGraphStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
 }
 /** A filter to be used against `FunctionInvocation` object types. All fields are combined with a logical ‘and.’ */
 export interface FunctionInvocationFilter {
@@ -25816,6 +26555,8 @@ export interface FunctionGraphExecutionFilter {
   currentWave?: IntFilter;
   /** Filter by the object’s `definitionsCommitId` field. */
   definitionsCommitId?: UUIDFilter;
+  /** Filter by the object’s `enclosingScope` field. */
+  enclosingScope?: JSONFilter;
   /** Filter by the object’s `entityId` field. */
   entityId?: UUIDFilter;
   /** Filter by the object’s `entityType` field. */
@@ -25864,10 +26605,14 @@ export interface FunctionGraphExecutionFilter {
   parentExecutionId?: UUIDFilter;
   /** Filter by the object’s `parentInvocationId` field. */
   parentInvocationId?: UUIDFilter;
+  /** Filter by the object’s `parentItemIndex` field. */
+  parentItemIndex?: IntFilter;
   /** Filter by the object’s `parentNodeName` field. */
   parentNodeName?: StringFilter;
   /** Filter by the object’s `principalId` field. */
   principalId?: UUIDFilter;
+  /** Filter by the object’s `propPayload` field. */
+  propPayload?: JSONFilter;
   /** Filter by the object’s `scopeId` field. */
   scopeId?: UUIDFilter;
   /** Filter by the object’s `startedAt` field. */
@@ -26061,6 +26806,103 @@ export interface PlatformRepositoryWorkflowFilter {
   /** Filter by the object’s `updatedByPrincipal` field. */
   updatedByPrincipal?: UUIDFilter;
 }
+/** A filter to be used against `FunctionGraphCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface FunctionGraphCommitFilter {
+  /** Checks for all expressions in this list. */
+  and?: FunctionGraphCommitFilter[];
+  /** Filter by the object’s `authorId` field. */
+  authorId?: UUIDFilter;
+  /** Filter by the object’s `committerId` field. */
+  committerId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `message` field. */
+  message?: StringFilter;
+  /** Negates the expression. */
+  not?: FunctionGraphCommitFilter;
+  /** Checks for any expressions in this list. */
+  or?: FunctionGraphCommitFilter[];
+  /** Filter by the object’s `parentIds` field. */
+  parentIds?: UUIDListFilter;
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: FunctionGraphStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `treeId` field. */
+  treeId?: UUIDFilter;
+}
+/** A filter to be used against `FunctionGraphRef` object types. All fields are combined with a logical ‘and.’ */
+export interface FunctionGraphRefFilter {
+  /** Checks for all expressions in this list. */
+  and?: FunctionGraphRefFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: FunctionGraphRefFilter;
+  /** Checks for any expressions in this list. */
+  or?: FunctionGraphRefFilter[];
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: FunctionGraphStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+}
+/** A filter to be used against `FunctionGraph` object types. All fields are combined with a logical ‘and.’ */
+export interface FunctionGraphFilter {
+  /** Checks for all expressions in this list. */
+  and?: FunctionGraphFilter[];
+  /** Filter by the object’s `context` field. */
+  context?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `definitionsCommitId` field. */
+  definitionsCommitId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `functionGraphExecutionsByGraphId` relation. */
+  functionGraphExecutionsByGraphId?: FunctionGraphToManyFunctionGraphExecutionFilter;
+  /** `functionGraphExecutionsByGraphId` exist. */
+  functionGraphExecutionsByGraphIdExist?: boolean;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isValid` field. */
+  isValid?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: FunctionGraphFilter;
+  /** Checks for any expressions in this list. */
+  or?: FunctionGraphFilter[];
+  /** Filter by the object’s `platformFunctionDefinitionsByGraphId` relation. */
+  platformFunctionDefinitionsByGraphId?: FunctionGraphToManyPlatformFunctionDefinitionFilter;
+  /** `platformFunctionDefinitionsByGraphId` exist. */
+  platformFunctionDefinitionsByGraphIdExist?: boolean;
+  /** Filter by the object’s `platformRepositoryWorkflowsByGraphId` relation. */
+  platformRepositoryWorkflowsByGraphId?: FunctionGraphToManyPlatformRepositoryWorkflowFilter;
+  /** `platformRepositoryWorkflowsByGraphId` exist. */
+  platformRepositoryWorkflowsByGraphIdExist?: boolean;
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: FunctionGraphStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `validationErrors` field. */
+  validationErrors?: JSONFilter;
+}
 /** A filter to be used against `ImageGrant` object types. All fields are combined with a logical ‘and.’ */
 export interface ImageGrantFilter {
   /** Filter by the object’s `actions` field. */
@@ -26095,6 +26937,56 @@ export interface ImageGrantFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `updatedByPrincipal` field. */
   updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `InfraCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface InfraCommitFilter {
+  /** Checks for all expressions in this list. */
+  and?: InfraCommitFilter[];
+  /** Filter by the object’s `authorId` field. */
+  authorId?: UUIDFilter;
+  /** Filter by the object’s `committerId` field. */
+  committerId?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `message` field. */
+  message?: StringFilter;
+  /** Negates the expression. */
+  not?: InfraCommitFilter;
+  /** Checks for any expressions in this list. */
+  or?: InfraCommitFilter[];
+  /** Filter by the object’s `parentIds` field. */
+  parentIds?: UUIDListFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: InfraStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `treeId` field. */
+  treeId?: UUIDFilter;
+}
+/** A filter to be used against `InfraRef` object types. All fields are combined with a logical ‘and.’ */
+export interface InfraRefFilter {
+  /** Checks for all expressions in this list. */
+  and?: InfraRefFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: InfraRefFilter;
+  /** Checks for any expressions in this list. */
+  or?: InfraRefFilter[];
+  /** Filter by the object’s `store` relation. */
+  store?: InfraStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
 }
 /** A filter to be used against `FunctionDeployment` object types. All fields are combined with a logical ‘and.’ */
 export interface FunctionDeploymentFilter {
@@ -26681,6 +27573,56 @@ export interface PlatformImageGrantFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `updatedByPrincipal` field. */
   updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `PlatformInfraCommit` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraCommitFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInfraCommitFilter[];
+  /** Filter by the object’s `authorId` field. */
+  authorId?: UUIDFilter;
+  /** Filter by the object’s `committerId` field. */
+  committerId?: UUIDFilter;
+  /** Filter by the object’s `date` field. */
+  date?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `message` field. */
+  message?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInfraCommitFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInfraCommitFilter[];
+  /** Filter by the object’s `parentIds` field. */
+  parentIds?: UUIDListFilter;
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `treeId` field. */
+  treeId?: UUIDFilter;
+}
+/** A filter to be used against `PlatformInfraRef` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraRefFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInfraRefFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInfraRefFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInfraRefFilter[];
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+  /** Filter by the object’s `store` relation. */
+  store?: PlatformInfraStoreFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
 }
 /** A filter to be used against `PlatformFunctionDeployment` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformFunctionDeploymentFilter {
@@ -28395,6 +29337,41 @@ export interface IntFilter {
   /** Not included in the specified list. */
   notIn?: number[];
 }
+/** A filter to be used against JSON fields. All fields are combined with a logical ‘and.’ */
+export interface JSONFilter {
+  /** Contained by the specified JSON. */
+  containedBy?: Record<string, unknown>;
+  /** Contains the specified JSON. */
+  contains?: Record<string, unknown>;
+  /** Contains all of the specified keys. */
+  containsAllKeys?: string[];
+  /** Contains any of the specified keys. */
+  containsAnyKeys?: string[];
+  /** Contains the specified key. */
+  containsKey?: string;
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: Record<string, unknown>;
+  /** Equal to the specified value. */
+  equalTo?: Record<string, unknown>;
+  /** Greater than the specified value. */
+  greaterThan?: Record<string, unknown>;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: Record<string, unknown>;
+  /** Included in the specified list. */
+  in?: Record<string, unknown>[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: Record<string, unknown>;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: Record<string, unknown>;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: Record<string, unknown>;
+  /** Not equal to the specified value. */
+  notEqualTo?: Record<string, unknown>;
+  /** Not included in the specified list. */
+  notIn?: Record<string, unknown>[];
+}
 /** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
 export interface StringFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
@@ -28471,86 +29448,6 @@ export interface StringFilter {
   startsWith?: string;
   /** Starts with the specified string (case-insensitive). */
   startsWithInsensitive?: string;
-}
-/** A filter to be used against JSON fields. All fields are combined with a logical ‘and.’ */
-export interface JSONFilter {
-  /** Contained by the specified JSON. */
-  containedBy?: Record<string, unknown>;
-  /** Contains the specified JSON. */
-  contains?: Record<string, unknown>;
-  /** Contains all of the specified keys. */
-  containsAllKeys?: string[];
-  /** Contains any of the specified keys. */
-  containsAnyKeys?: string[];
-  /** Contains the specified key. */
-  containsKey?: string;
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: Record<string, unknown>;
-  /** Equal to the specified value. */
-  equalTo?: Record<string, unknown>;
-  /** Greater than the specified value. */
-  greaterThan?: Record<string, unknown>;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: Record<string, unknown>;
-  /** Included in the specified list. */
-  in?: Record<string, unknown>[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: Record<string, unknown>;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: Record<string, unknown>;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: Record<string, unknown>;
-  /** Not equal to the specified value. */
-  notEqualTo?: Record<string, unknown>;
-  /** Not included in the specified list. */
-  notIn?: Record<string, unknown>[];
-}
-/** A filter to be used against `DatabaseFunctionGraph` object types. All fields are combined with a logical ‘and.’ */
-export interface DatabaseFunctionGraphFilter {
-  /** Checks for all expressions in this list. */
-  and?: DatabaseFunctionGraphFilter[];
-  /** Filter by the object’s `context` field. */
-  context?: StringFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `createdBy` field. */
-  createdBy?: UUIDFilter;
-  /** Filter by the object’s `databaseFunctionGraphExecutionsByGraphId` relation. */
-  databaseFunctionGraphExecutionsByGraphId?: DatabaseFunctionGraphToManyDatabaseFunctionGraphExecutionFilter;
-  /** `databaseFunctionGraphExecutionsByGraphId` exist. */
-  databaseFunctionGraphExecutionsByGraphIdExist?: boolean;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `definitionsCommitId` field. */
-  definitionsCommitId?: UUIDFilter;
-  /** Filter by the object’s `description` field. */
-  description?: StringFilter;
-  /** Filter by the object’s `functionDefinitionsByGraphId` relation. */
-  functionDefinitionsByGraphId?: DatabaseFunctionGraphToManyFunctionDefinitionFilter;
-  /** `functionDefinitionsByGraphId` exist. */
-  functionDefinitionsByGraphIdExist?: boolean;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `isValid` field. */
-  isValid?: BooleanFilter;
-  /** Filter by the object’s `name` field. */
-  name?: StringFilter;
-  /** Negates the expression. */
-  not?: DatabaseFunctionGraphFilter;
-  /** Checks for any expressions in this list. */
-  or?: DatabaseFunctionGraphFilter[];
-  /** Filter by the object’s `repositoryWorkflowsByGraphId` relation. */
-  repositoryWorkflowsByGraphId?: DatabaseFunctionGraphToManyRepositoryWorkflowFilter;
-  /** `repositoryWorkflowsByGraphId` exist. */
-  repositoryWorkflowsByGraphIdExist?: boolean;
-  /** Filter by the object’s `storeId` field. */
-  storeId?: UUIDFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-  /** Filter by the object’s `validationErrors` field. */
-  validationErrors?: JSONFilter;
 }
 /** A filter to be used against String List fields. All fields are combined with a logical ‘and.’ */
 export interface StringListFilter {
@@ -28746,6 +29643,76 @@ export interface RepositoryFilter {
   /** Filter by the object’s `visibility` field. */
   visibility?: StringTrgmFilter;
 }
+/** A filter to be used against `DatabaseGraphStore` object types. All fields are combined with a logical ‘and.’ */
+export interface DatabaseGraphStoreFilter {
+  /** Checks for all expressions in this list. */
+  and?: DatabaseGraphStoreFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseFunctionGraphsByStoreId` relation. */
+  databaseFunctionGraphsByStoreId?: DatabaseGraphStoreToManyDatabaseFunctionGraphFilter;
+  /** `databaseFunctionGraphsByStoreId` exist. */
+  databaseFunctionGraphsByStoreIdExist?: boolean;
+  /** Filter by the object’s `databaseGraphCommitsByStoreId` relation. */
+  databaseGraphCommitsByStoreId?: DatabaseGraphStoreToManyDatabaseGraphCommitFilter;
+  /** `databaseGraphCommitsByStoreId` exist. */
+  databaseGraphCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `databaseGraphRefsByStoreId` relation. */
+  databaseGraphRefsByStoreId?: DatabaseGraphStoreToManyDatabaseGraphRefFilter;
+  /** `databaseGraphRefsByStoreId` exist. */
+  databaseGraphRefsByStoreIdExist?: boolean;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `hash` field. */
+  hash?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: DatabaseGraphStoreFilter;
+  /** Checks for any expressions in this list. */
+  or?: DatabaseGraphStoreFilter[];
+}
+/** A filter to be used against UUID List fields. All fields are combined with a logical ‘and.’ */
+export interface UUIDListFilter {
+  /** Any array item is equal to the specified value. */
+  anyEqualTo?: string;
+  /** Any array item is greater than the specified value. */
+  anyGreaterThan?: string;
+  /** Any array item is greater than or equal to the specified value. */
+  anyGreaterThanOrEqualTo?: string;
+  /** Any array item is less than the specified value. */
+  anyLessThan?: string;
+  /** Any array item is less than or equal to the specified value. */
+  anyLessThanOrEqualTo?: string;
+  /** Any array item is not equal to the specified value. */
+  anyNotEqualTo?: string;
+  /** Contained by the specified list of values. */
+  containedBy?: string[];
+  /** Contains the specified list of values. */
+  contains?: string[];
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string[];
+  /** Equal to the specified value. */
+  equalTo?: string[];
+  /** Greater than the specified value. */
+  greaterThan?: string[];
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string[];
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string[];
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string[];
+  /** Not equal to the specified value. */
+  notEqualTo?: string[];
+  /** Overlaps the specified list of values. */
+  overlaps?: string[];
+}
 /** A filter to be used against `Namespace` object types. All fields are combined with a logical ‘and.’ */
 export interface NamespaceFilter {
   /** Checks for all expressions in this list. */
@@ -28810,51 +29777,6 @@ export interface NamespaceFilter {
   webhookEndpointsByNamespaceIdAndDatabaseId?: NamespaceToManyWebhookEndpointFilter;
   /** `webhookEndpointsByNamespaceIdAndDatabaseId` exist. */
   webhookEndpointsByNamespaceIdAndDatabaseIdExist?: boolean;
-}
-/** A filter to be used against `FunctionGraph` object types. All fields are combined with a logical ‘and.’ */
-export interface FunctionGraphFilter {
-  /** Checks for all expressions in this list. */
-  and?: FunctionGraphFilter[];
-  /** Filter by the object’s `context` field. */
-  context?: StringFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `createdBy` field. */
-  createdBy?: UUIDFilter;
-  /** Filter by the object’s `definitionsCommitId` field. */
-  definitionsCommitId?: UUIDFilter;
-  /** Filter by the object’s `description` field. */
-  description?: StringFilter;
-  /** Filter by the object’s `functionGraphExecutionsByGraphId` relation. */
-  functionGraphExecutionsByGraphId?: FunctionGraphToManyFunctionGraphExecutionFilter;
-  /** `functionGraphExecutionsByGraphId` exist. */
-  functionGraphExecutionsByGraphIdExist?: boolean;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `isValid` field. */
-  isValid?: BooleanFilter;
-  /** Filter by the object’s `name` field. */
-  name?: StringFilter;
-  /** Negates the expression. */
-  not?: FunctionGraphFilter;
-  /** Checks for any expressions in this list. */
-  or?: FunctionGraphFilter[];
-  /** Filter by the object’s `platformFunctionDefinitionsByGraphId` relation. */
-  platformFunctionDefinitionsByGraphId?: FunctionGraphToManyPlatformFunctionDefinitionFilter;
-  /** `platformFunctionDefinitionsByGraphId` exist. */
-  platformFunctionDefinitionsByGraphIdExist?: boolean;
-  /** Filter by the object’s `platformRepositoryWorkflowsByGraphId` relation. */
-  platformRepositoryWorkflowsByGraphId?: FunctionGraphToManyPlatformRepositoryWorkflowFilter;
-  /** `platformRepositoryWorkflowsByGraphId` exist. */
-  platformRepositoryWorkflowsByGraphIdExist?: boolean;
-  /** Filter by the object’s `scopeId` field. */
-  scopeId?: UUIDFilter;
-  /** Filter by the object’s `storeId` field. */
-  storeId?: UUIDFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-  /** Filter by the object’s `validationErrors` field. */
-  validationErrors?: JSONFilter;
 }
 /** A filter to be used against `PlatformRepository` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformRepositoryFilter {
@@ -28959,6 +29881,37 @@ export interface PlatformRepositoryFilter {
   /** Filter by the object’s `visibility` field. */
   visibility?: StringTrgmFilter;
 }
+/** A filter to be used against `FunctionGraphStore` object types. All fields are combined with a logical ‘and.’ */
+export interface FunctionGraphStoreFilter {
+  /** Checks for all expressions in this list. */
+  and?: FunctionGraphStoreFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `functionGraphCommitsByStoreId` relation. */
+  functionGraphCommitsByStoreId?: FunctionGraphStoreToManyFunctionGraphCommitFilter;
+  /** `functionGraphCommitsByStoreId` exist. */
+  functionGraphCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `functionGraphRefsByStoreId` relation. */
+  functionGraphRefsByStoreId?: FunctionGraphStoreToManyFunctionGraphRefFilter;
+  /** `functionGraphRefsByStoreId` exist. */
+  functionGraphRefsByStoreIdExist?: boolean;
+  /** Filter by the object’s `functionGraphsByStoreId` relation. */
+  functionGraphsByStoreId?: FunctionGraphStoreToManyFunctionGraphFilter;
+  /** `functionGraphsByStoreId` exist. */
+  functionGraphsByStoreIdExist?: boolean;
+  /** Filter by the object’s `hash` field. */
+  hash?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: FunctionGraphStoreFilter;
+  /** Checks for any expressions in this list. */
+  or?: FunctionGraphStoreFilter[];
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
+}
 /** A filter to be used against `Image` object types. All fields are combined with a logical ‘and.’ */
 export interface ImageFilter {
   /** Checks for all expressions in this list. */
@@ -29009,6 +29962,33 @@ export interface ImageFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `updatedByPrincipal` field. */
   updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `InfraStore` object types. All fields are combined with a logical ‘and.’ */
+export interface InfraStoreFilter {
+  /** Checks for all expressions in this list. */
+  and?: InfraStoreFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `hash` field. */
+  hash?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `infraCommitsByStoreId` relation. */
+  infraCommitsByStoreId?: InfraStoreToManyInfraCommitFilter;
+  /** `infraCommitsByStoreId` exist. */
+  infraCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `infraRefsByStoreId` relation. */
+  infraRefsByStoreId?: InfraStoreToManyInfraRefFilter;
+  /** `infraRefsByStoreId` exist. */
+  infraRefsByStoreIdExist?: boolean;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: InfraStoreFilter;
+  /** Checks for any expressions in this list. */
+  or?: InfraStoreFilter[];
 }
 /** A filter to be used against `PlatformNamespace` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformNamespaceFilter {
@@ -29121,6 +30101,33 @@ export interface PlatformImageFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `updatedByPrincipal` field. */
   updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `PlatformInfraStore` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformInfraStoreFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformInfraStoreFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `hash` field. */
+  hash?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformInfraStoreFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformInfraStoreFilter[];
+  /** Filter by the object’s `platformInfraCommitsByStoreId` relation. */
+  platformInfraCommitsByStoreId?: PlatformInfraStoreToManyPlatformInfraCommitFilter;
+  /** `platformInfraCommitsByStoreId` exist. */
+  platformInfraCommitsByStoreIdExist?: boolean;
+  /** Filter by the object’s `platformInfraRefsByStoreId` relation. */
+  platformInfraRefsByStoreId?: PlatformInfraStoreToManyPlatformInfraRefFilter;
+  /** `platformInfraRefsByStoreId` exist. */
+  platformInfraRefsByStoreIdExist?: boolean;
+  /** Filter by the object’s `scopeId` field. */
+  scopeId?: UUIDFilter;
 }
 /** A filter to be used against Vector fields. All fields are combined with a logical ‘and.’ */
 export interface VectorFilter {
@@ -29990,6 +30997,51 @@ export type DeleteDatabaseFunctionGraphExecutionPayloadSelect = {
     select: DatabaseFunctionGraphExecutionEdgeSelect;
   };
 };
+export interface CreateDatabaseFunctionGraphExecutionNodeAnswerPayload {
+  clientMutationId?: string | null;
+  /** The `DatabaseFunctionGraphExecutionNodeAnswer` that was created by this mutation. */
+  databaseFunctionGraphExecutionNodeAnswer?: DatabaseFunctionGraphExecutionNodeAnswer | null;
+  databaseFunctionGraphExecutionNodeAnswerEdge?: DatabaseFunctionGraphExecutionNodeAnswerEdge | null;
+}
+export type CreateDatabaseFunctionGraphExecutionNodeAnswerPayloadSelect = {
+  clientMutationId?: boolean;
+  databaseFunctionGraphExecutionNodeAnswer?: {
+    select: DatabaseFunctionGraphExecutionNodeAnswerSelect;
+  };
+  databaseFunctionGraphExecutionNodeAnswerEdge?: {
+    select: DatabaseFunctionGraphExecutionNodeAnswerEdgeSelect;
+  };
+};
+export interface UpdateDatabaseFunctionGraphExecutionNodeAnswerPayload {
+  clientMutationId?: string | null;
+  /** The `DatabaseFunctionGraphExecutionNodeAnswer` that was updated by this mutation. */
+  databaseFunctionGraphExecutionNodeAnswer?: DatabaseFunctionGraphExecutionNodeAnswer | null;
+  databaseFunctionGraphExecutionNodeAnswerEdge?: DatabaseFunctionGraphExecutionNodeAnswerEdge | null;
+}
+export type UpdateDatabaseFunctionGraphExecutionNodeAnswerPayloadSelect = {
+  clientMutationId?: boolean;
+  databaseFunctionGraphExecutionNodeAnswer?: {
+    select: DatabaseFunctionGraphExecutionNodeAnswerSelect;
+  };
+  databaseFunctionGraphExecutionNodeAnswerEdge?: {
+    select: DatabaseFunctionGraphExecutionNodeAnswerEdgeSelect;
+  };
+};
+export interface DeleteDatabaseFunctionGraphExecutionNodeAnswerPayload {
+  clientMutationId?: string | null;
+  /** The `DatabaseFunctionGraphExecutionNodeAnswer` that was deleted by this mutation. */
+  databaseFunctionGraphExecutionNodeAnswer?: DatabaseFunctionGraphExecutionNodeAnswer | null;
+  databaseFunctionGraphExecutionNodeAnswerEdge?: DatabaseFunctionGraphExecutionNodeAnswerEdge | null;
+}
+export type DeleteDatabaseFunctionGraphExecutionNodeAnswerPayloadSelect = {
+  clientMutationId?: boolean;
+  databaseFunctionGraphExecutionNodeAnswer?: {
+    select: DatabaseFunctionGraphExecutionNodeAnswerSelect;
+  };
+  databaseFunctionGraphExecutionNodeAnswerEdge?: {
+    select: DatabaseFunctionGraphExecutionNodeAnswerEdgeSelect;
+  };
+};
 export interface CreateDatabaseFunctionGraphExecutionNodeStatePayload {
   clientMutationId?: string | null;
   /** The `DatabaseFunctionGraphExecutionNodeState` that was created by this mutation. */
@@ -30738,6 +31790,51 @@ export type DeleteFunctionGraphExecutionPayloadSelect = {
   };
   functionGraphExecutionEdge?: {
     select: FunctionGraphExecutionEdgeSelect;
+  };
+};
+export interface CreateFunctionGraphExecutionNodeAnswerPayload {
+  clientMutationId?: string | null;
+  /** The `FunctionGraphExecutionNodeAnswer` that was created by this mutation. */
+  functionGraphExecutionNodeAnswer?: FunctionGraphExecutionNodeAnswer | null;
+  functionGraphExecutionNodeAnswerEdge?: FunctionGraphExecutionNodeAnswerEdge | null;
+}
+export type CreateFunctionGraphExecutionNodeAnswerPayloadSelect = {
+  clientMutationId?: boolean;
+  functionGraphExecutionNodeAnswer?: {
+    select: FunctionGraphExecutionNodeAnswerSelect;
+  };
+  functionGraphExecutionNodeAnswerEdge?: {
+    select: FunctionGraphExecutionNodeAnswerEdgeSelect;
+  };
+};
+export interface UpdateFunctionGraphExecutionNodeAnswerPayload {
+  clientMutationId?: string | null;
+  /** The `FunctionGraphExecutionNodeAnswer` that was updated by this mutation. */
+  functionGraphExecutionNodeAnswer?: FunctionGraphExecutionNodeAnswer | null;
+  functionGraphExecutionNodeAnswerEdge?: FunctionGraphExecutionNodeAnswerEdge | null;
+}
+export type UpdateFunctionGraphExecutionNodeAnswerPayloadSelect = {
+  clientMutationId?: boolean;
+  functionGraphExecutionNodeAnswer?: {
+    select: FunctionGraphExecutionNodeAnswerSelect;
+  };
+  functionGraphExecutionNodeAnswerEdge?: {
+    select: FunctionGraphExecutionNodeAnswerEdgeSelect;
+  };
+};
+export interface DeleteFunctionGraphExecutionNodeAnswerPayload {
+  clientMutationId?: string | null;
+  /** The `FunctionGraphExecutionNodeAnswer` that was deleted by this mutation. */
+  functionGraphExecutionNodeAnswer?: FunctionGraphExecutionNodeAnswer | null;
+  functionGraphExecutionNodeAnswerEdge?: FunctionGraphExecutionNodeAnswerEdge | null;
+}
+export type DeleteFunctionGraphExecutionNodeAnswerPayloadSelect = {
+  clientMutationId?: boolean;
+  functionGraphExecutionNodeAnswer?: {
+    select: FunctionGraphExecutionNodeAnswerSelect;
+  };
+  functionGraphExecutionNodeAnswerEdge?: {
+    select: FunctionGraphExecutionNodeAnswerEdgeSelect;
   };
 };
 export interface CreateFunctionGraphExecutionNodeStatePayload {
@@ -34693,6 +35790,18 @@ export type DatabaseFunctionGraphExecutionEdgeSelect = {
     select: DatabaseFunctionGraphExecutionSelect;
   };
 };
+/** A `DatabaseFunctionGraphExecutionNodeAnswer` edge in the connection. */
+export interface DatabaseFunctionGraphExecutionNodeAnswerEdge {
+  cursor?: string | null;
+  /** The `DatabaseFunctionGraphExecutionNodeAnswer` at the end of the edge. */
+  node?: DatabaseFunctionGraphExecutionNodeAnswer | null;
+}
+export type DatabaseFunctionGraphExecutionNodeAnswerEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: DatabaseFunctionGraphExecutionNodeAnswerSelect;
+  };
+};
 /** A `DatabaseFunctionGraphExecutionNodeState` edge in the connection. */
 export interface DatabaseFunctionGraphExecutionNodeStateEdge {
   cursor?: string | null;
@@ -34871,6 +35980,18 @@ export type FunctionGraphExecutionEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: FunctionGraphExecutionSelect;
+  };
+};
+/** A `FunctionGraphExecutionNodeAnswer` edge in the connection. */
+export interface FunctionGraphExecutionNodeAnswerEdge {
+  cursor?: string | null;
+  /** The `FunctionGraphExecutionNodeAnswer` at the end of the edge. */
+  node?: FunctionGraphExecutionNodeAnswer | null;
+}
+export type FunctionGraphExecutionNodeAnswerEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: FunctionGraphExecutionNodeAnswerSelect;
   };
 };
 /** A `FunctionGraphExecutionNodeState` edge in the connection. */

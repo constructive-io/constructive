@@ -352,14 +352,14 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface MachineRelations {
-  machineSessions?: ConnectionResult<MachineSession>;
+  machineSessions?: ConnectionResult<MachineSessionWithRelations>;
 }
 export interface MachineMessageRelations {
-  session?: MachineSession | null;
+  session?: MachineSessionWithRelations | null;
 }
 export interface MachineSessionRelations {
-  machine?: Machine | null;
-  machineMessagesBySessionId?: ConnectionResult<MachineMessage>;
+  machine?: MachineWithRelations | null;
+  machineMessagesBySessionId?: ConnectionResult<MachineMessageWithRelations>;
 }
 // ============ Entity Types With Relations ============
 export type MachineWithRelations = Machine & MachineRelations;

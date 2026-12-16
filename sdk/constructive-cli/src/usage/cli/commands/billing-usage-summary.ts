@@ -5,7 +5,13 @@
  */
 import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import { getClient } from '../executor';
-import { coerceAnswers, parseFindFirstArgs, parseFindManyArgs, stripUndefined } from '../utils';
+import {
+  coerceAnswers,
+  ensureOk,
+  parseFindFirstArgs,
+  parseFindManyArgs,
+  stripUndefined,
+} from '../utils';
 import type { FieldSchema } from '../utils';
 import type {
   CreateBillingUsageSummaryInput,
@@ -16,17 +22,17 @@ import type {
 } from '../../orm/input-types';
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
-  creditsConsumed: 'string',
+  creditsConsumed: 'bigint',
   entityId: 'uuid',
   entityType: 'string',
   id: 'uuid',
   meterSlug: 'string',
   organizationId: 'uuid',
-  overageUnits: 'string',
+  overageUnits: 'bigint',
   periodEnd: 'string',
   periodStart: 'string',
-  planLimit: 'string',
-  quantityUsed: 'string',
+  planLimit: 'bigint',
+  quantityUsed: 'bigint',
 };
 const usage =
   '\nbilling-usage-summary <command>\n\nCommands:\n  list                  List billingUsageSummary records\n  find-first            Find first matching billingUsageSummary record\n  get                   Get a billingUsageSummary by ID\n  create                Create a new billingUsageSummary\n  update                Update an existing billingUsageSummary\n  delete                Delete a billingUsageSummary\n\nList Options:\n  --limit <n>           Max number of records to return (forward pagination)\n  --last <n>            Number of records from the end (backward pagination)\n  --after <cursor>      Cursor for forward pagination\n  --before <cursor>     Cursor for backward pagination\n  --offset <n>          Number of records to skip\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.name.equalTo foo)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\nFind-First Options:\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.status.equalTo active)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\n  --help, -h            Show this help message\n';
@@ -101,7 +107,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.billingUsageSummary.findMany(findManyArgs).execute();
+    const result = await client.billingUsageSummary.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to list records.');
@@ -136,7 +142,10 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       }
     >(argv, defaultSelect);
     const client = getClient();
-    const result = await client.billingUsageSummary.findFirst(findFirstArgs).execute();
+    const result = await client.billingUsageSummary
+      .findFirst(findFirstArgs)
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to find record.');
@@ -174,7 +183,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           quantityUsed: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Record not found.');
@@ -288,7 +298,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           quantityUsed: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to create record.');
@@ -408,7 +419,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           quantityUsed: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to update record.');
@@ -439,7 +451,8 @@ async function handleDelete(argv: Partial<Record<string, unknown>>, prompter: In
           id: true,
         },
       })
-      .execute();
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed to delete record.');

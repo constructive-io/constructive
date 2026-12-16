@@ -5,6 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
+import { ensureOk, coerceNestedAnswers } from '../utils';
 import type { OrgIsManagerOfVariables } from '../../orm/query';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -39,9 +40,13 @@ export default async (
       },
     ]);
     const client = getClient();
+    const coercedAnswers = coerceNestedAnswers(answers, {
+      maxDepth: 'int',
+    });
     const result = await client.query
-      .orgIsManagerOf(answers as unknown as OrgIsManagerOfVariables)
-      .execute();
+      .orgIsManagerOf(coercedAnswers as unknown as OrgIsManagerOfVariables)
+      .execute()
+      .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error('Failed: orgIsManagerOf');
