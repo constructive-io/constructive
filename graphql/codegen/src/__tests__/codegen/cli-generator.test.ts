@@ -443,7 +443,6 @@ describe('orm docs generator', () => {
       expect(sf.content).toMatchSnapshot();
     }
   });
-
   it('emits valid custom-operation selections for argument fields and object-only payloads', () => {
     const userTable = createTable({
       name: 'User',
@@ -539,18 +538,25 @@ describe('target docs generator', () => {
       tableCount: 2,
       customQueryCount: 1,
       customMutationCount: 1,
-      config: { cli: { toolName: 'myapp' } },
+      config: {
+        endpoint: 'http://api-abc.localhost/graphql',
+        cli: { toolName: 'myapp' },
+      },
     });
     expect(readme.fileName).toBe('README.md');
+    expect(readme.content).not.toContain('http://api-abc.localhost/graphql');
+    expect(readme.content).toContain('active context');
     expect(readme.content).toMatchSnapshot();
   });
 
   it('generates root-root README for multi-target', () => {
     const readme = generateRootRootReadme([
-      { name: 'auth', output: './generated/auth', endpoint: 'http://auth.localhost/graphql', generators: ['ORM'] },
-      { name: 'app', output: './generated/app', endpoint: 'http://app.localhost/graphql', generators: ['ORM', 'React Query', 'CLI'] },
+      { name: 'auth', output: './generated/auth', generators: ['ORM'], endpoint: 'http://api-auth.localhost/graphql' },
+      { name: 'app', output: './generated/app', generators: ['ORM', 'React Query', 'CLI'], endpoint: 'http://api-app.localhost/graphql' },
     ]);
     expect(readme.fileName).toBe('README.md');
+    expect(readme.content).not.toContain('localhost');
+    expect(readme.content).toContain('active context');
     expect(readme.content).toMatchSnapshot();
   });
 });
@@ -864,20 +870,18 @@ describe('multi-target cli docs', () => {
     targets: [
       {
         name: 'auth',
-        endpoint: 'http://auth.localhost/graphql',
+        endpoint: 'http://api-auth.localhost/graphql',
         tables: [userTable],
         customOperations: [currentUserQuery, loginMutation],
         isAuthTarget: true,
       },
       {
         name: 'members',
-        endpoint: 'http://members.localhost/graphql',
         tables: [memberTable],
         customOperations: [],
       },
       {
         name: 'app',
-        endpoint: 'http://app.localhost/graphql',
         tables: [carTable],
         customOperations: [],
       },
@@ -893,6 +897,8 @@ describe('multi-target cli docs', () => {
     expect(readme.content).toContain('app:car');
     expect(readme.content).toContain('credentials');
     expect(readme.content).toContain('context');
+    expect(readme.content).not.toContain('localhost');
+    expect(readme.content).toContain('baked in from the codegen config');
     expect(readme.content).toMatchSnapshot();
   });
 
