@@ -10,7 +10,12 @@ import { clearStorageModuleCache } from 'graphile-presigned-url-plugin';
 import { getPgPool } from 'pg-cache';
 
 import { invalidateApiSettings } from './api';
-import { evictAllServiceKeys, evictServiceKey } from './cache-generation';
+import {
+  currentGenerationSequence,
+  evictAllServiceKeys,
+  evictServiceKey,
+  generationOf
+} from './cache-generation';
 
 
 const log = new Logger('flush');
@@ -95,6 +100,14 @@ export const flushService = async (
   const pgPool = getPgPool(opts.pg);
   log.info('flushing db ' + databaseId);
 
+  // Snapshot the eviction sequence before our synchronous pass. Every key we
+  // evict below — or that a newer flush/reconnect evicts while api_hostnames
+  // is in flight — advances past `flushSeq`, so the post-query loop only
+  // evicts hostnames that were not yet invalidated for this flush (e.g. cold
+  // keys with pre-commit lookups in flight), never double-evicting a key or
+  // clobbering a post-commit rebuild started during the SQL await.
+  const flushSeq = currentGenerationSequence();
+
   const api = new RegExp(`^api:${databaseId}:.*`);
   const schemata = new RegExp(`^schemata:${databaseId}:.*`);
   const meta = new RegExp(`^metaschema:api:${databaseId}`);
@@ -129,7 +142,7 @@ export const flushService = async (
 
   for (const row of svc.rows) {
     const key: string | undefined = row.hostname || undefined;
-    if (key) {
+    if (key && generationOf(key) <= flushSeq) {
       evictServiceKey(key);
     }
   }

@@ -9,6 +9,16 @@ const generations = new Map<string, number>();
 let sequence = 0;
 let globalGeneration = 0;
 
+/**
+ * Seconds a client is asked to wait (`Retry-After`) when its service kept
+ * changing during route resolution or handler builds. The changes come in
+ * bursts of a few seconds, and a retry that meets another burst is refused
+ * the same way.
+ */
+export const SERVICE_CHANGING_RETRY_AFTER_SECONDS = 2;
+
+export const currentGenerationSequence = (): number => sequence;
+
 export const generationOf = (key: string): number => generations.get(key) ?? globalGeneration;
 
 export const evictServiceKey = (key: string): void => {

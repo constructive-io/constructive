@@ -8,9 +8,10 @@
  *   pnpm test -- --testPathPattern=service-changing.integration
  */
 
-// A test-only hook inside the real handler build: what a setup job does to
-// the service while the build runs.
+// Test-only hooks inside the real handler build and route resolution: what a
+// setup job does to the service while a build or route lookup runs.
 let mockDuringBuild: (() => Promise<void>) | undefined;
+let mockDuringResolve: (() => Promise<void>) | undefined;
 
 jest.mock('graphile-cache', () => {
   const actual = jest.requireActual('graphile-cache');
@@ -19,6 +20,32 @@ jest.mock('graphile-cache', () => {
     createGraphileInstance: async (...args: Parameters<typeof actual.createGraphileInstance>) => {
       await mockDuringBuild?.();
       return actual.createGraphileInstance(...args);
+    }
+  };
+});
+
+jest.mock('pg-cache', () => {
+  const actual = jest.requireActual('pg-cache');
+  const wrapped = new WeakSet<object>();
+  return {
+    ...actual,
+    getPgPool: (...args: Parameters<typeof actual.getPgPool>) => {
+      const pool = actual.getPgPool(...args);
+      if (pool && !wrapped.has(pool)) {
+        wrapped.add(pool);
+        const origQuery = pool.query.bind(pool);
+        pool.query = (async (...queryArgs: unknown[]) => {
+          const text = typeof queryArgs[0] === 'string'
+            ? queryArgs[0]
+            : (queryArgs[0] as { text?: string } | undefined)?.text ?? '';
+          const result = await (origQuery as (...a: unknown[]) => Promise<unknown>)(...queryArgs);
+          if (mockDuringResolve && text.includes('resolve_route(')) {
+            await mockDuringResolve();
+          }
+          return result;
+        }) as typeof pool.query;
+      }
+      return pool;
     }
   };
 });
@@ -61,6 +88,12 @@ describe('a service that keeps changing while its handler builds', () => {
       .set('X-Schemata', schemas.join(','))
       .send({ query: '{ __typename }' });
 
+  const postHost = () =>
+    request
+      .post('/graphql')
+      .set('Host', 'app.test.constructive.io')
+      .send({ query: '{ __typename }' });
+
   beforeAll(async () => {
     ({ request, pg, db, teardown } = await getConnections(
       {
@@ -86,6 +119,7 @@ describe('a service that keeps changing while its handler builds', () => {
 
   afterEach(async () => {
     mockDuringBuild = undefined;
+    mockDuringResolve = undefined;
     await db.afterEach();
     await pg.afterEach();
   });
@@ -117,6 +151,56 @@ describe('a service that keeps changing while its handler builds', () => {
     };
     const retry = await post();
     expect(builds).toBe(4);
+    expect(retry.status).toBe(200);
+    expect(retry.body).toEqual({ data: { __typename: 'Query' } });
+  });
+
+  it('answers a retryable 503 when the service keeps changing during API route resolution', async () => {
+    await flushService({ pg: pg.config, api }, databaseId);
+    let resolves = 0;
+    mockDuringResolve = async () => {
+      resolves += 1;
+      await flushService({ pg: pg.config, api }, databaseId);
+    };
+
+    const refused = await postHost();
+
+    expect(resolves).toBe(3);
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('2');
+    expect(refused.body.errors).toHaveLength(1);
+    expect(refused.body.errors[0].extensions.code).toBe('SCHEMA_BUILD_UNAVAILABLE');
+    expect(refused.body.data).toBeUndefined();
+
+    // Once flushes stop, the retry resolves and serves 200.
+    mockDuringResolve = undefined;
+    const retry = await postHost();
+    expect(retry.status).toBe(200);
+    expect(retry.body).toEqual({ data: { __typename: 'Query' } });
+  });
+
+  it('answers a retryable 503 when re-resolving inside graphile keeps changing', async () => {
+    await flushService({ pg: pg.config, api }, databaseId);
+    // Initial createApiMiddleware resolves cleanly, then the handler build is flushed,
+    // and every subsequent re-resolution inside graphile is flushed too.
+    mockDuringBuild = async () => {
+      mockDuringBuild = undefined;
+      mockDuringResolve = async () => {
+        await flushService({ pg: pg.config, api }, databaseId);
+      };
+      await flushService({ pg: pg.config, api }, databaseId);
+    };
+
+    const refused = await postHost();
+
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('2');
+    expect(refused.body.errors).toHaveLength(1);
+    expect(refused.body.errors[0].extensions.code).toBe('SCHEMA_BUILD_UNAVAILABLE');
+    expect(refused.body.data).toBeUndefined();
+
+    mockDuringResolve = undefined;
+    const retry = await postHost();
     expect(retry.status).toBe(200);
     expect(retry.body).toEqual({ data: { __typename: 'Query' } });
   });
