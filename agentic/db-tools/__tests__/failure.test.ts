@@ -141,6 +141,15 @@ describe('failureFromErrors', () => {
     expect(failureFromErrors([reworded], 'Failed', { taken: 'the name "posts" is taken.' }).code).toBe('name-taken');
   });
 
+  it('maps DOMAIN_ALREADY_CLAIMED to name-taken/conflict and SUBDOMAIN_LABEL_RESERVED to invalid-input', () => {
+    const claimed = answer('Domain already claimed.', { code: 'DOMAIN_ALREADY_CLAIMED', class: 'public' });
+    expect(failureFromErrors([claimed], 'Failed', { taken: 'the domain is already taken.' }).code).toBe('name-taken');
+    expect(failureFromErrors([claimed], 'Failed').code).toBe('conflict');
+
+    const reserved = answer('Subdomain label reserved.', { code: 'SUBDOMAIN_LABEL_RESERVED', class: 'public' });
+    expect(failureFromErrors([reserved], 'Failed').code).toBe('invalid-input');
+  });
+
   it('says what was attempted and what the backend answered, in the words of its error registry, with no rename hint for a duplicate row', () => {
     const failure = failureFromErrors([EVENTS[2].sent], 'Failed to insert into "posts"');
     expect(failure).toEqual({

@@ -4,6 +4,7 @@ import {
   openStore,
   OVERRIDE_ENV_VARS,
   selectBackend,
+  SignInError,
   storeDirs
 } from '@agentic-kit/session';
 import * as fs from 'fs';
@@ -15,6 +16,7 @@ import { PassThrough, Writable } from 'stream';
 import { gzipSync } from 'zlib';
 
 import { createConstructiveCli } from '../src/cli';
+import { signInFailed } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
 import { storeSignedIn } from '../test-utils/sessions';
@@ -597,5 +599,128 @@ describe('headless fast-app CLI commands', () => {
     } finally {
       await fake.close();
     }
+  });
+
+  it('derives a deterministic suffixed default DB name in app apply --dry-run and preserves explicit --database-name', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      return { data: {} };
+    });
+    const spec = JSON.stringify({
+      version: 1,
+      name: 'Fundraise',
+      backend: { kind: 'blueprint', slug: 'fundraise' }
+    });
+    try {
+      const first = await run(['app', 'apply', '--spec', spec, '--skip-init', '--skip-generate', '--dry-run']);
+      expect(first.code).toBe(0);
+      const match = /provision "(fundraise-[0-9a-f]{6})" with static site hosting enabled/.exec(first.json.data.plan.message);
+      expect(match).not.toBeNull();
+
+      // Identical across repeat --dry-run in the same directory so --approve <planId> stays deterministic.
+      const second = await run(['app', 'apply', '--spec', spec, '--skip-init', '--skip-generate', '--dry-run']);
+      expect(second.code).toBe(0);
+      expect(second.json.data.planId).toBe(first.json.data.planId);
+      expect(second.json.data.plan.message).toBe(first.json.data.plan.message);
+
+      // Explicit --database-name is used verbatim.
+      const explicit = await run(['app', 'apply', '--spec', spec, '--database-name', 'my-custom-raise', '--skip-init', '--skip-generate', '--dry-run']);
+      expect(explicit.code).toBe(0);
+      expect(explicit.json.data.plan.message).toContain('provision "my-custom-raise" with static site hosting enabled');
+
+      // Whitespace or >55-char explicit --database-name is rejected during planning (exit 2).
+      const blankName = await run(['app', 'apply', '--spec', spec, '--database-name', '   ', '--skip-init', '--skip-generate', '--dry-run']);
+      expect(blankName.code).toBe(2);
+      expect(blankName.json.error.code).toBe('invalid-input');
+
+      const overlongExplicit = await run(['app', 'apply', '--spec', spec, '--database-name', 'a'.repeat(56), '--skip-init', '--skip-generate', '--dry-run']);
+      expect(overlongExplicit.code).toBe(2);
+      expect(overlongExplicit.json.error.code).toBe('invalid-input');
+
+      // Underscores and overlong names are sanitized into DNS-safe subdomain labels (<= 55 chars so storage-<db> <= 63).
+      const longSpec = JSON.stringify({
+        version: 1,
+        name: 'my_very_long_blueprint_name_for_admin_subdomains_1234567890',
+        backend: { kind: 'custom', entities: [{ name: 'items', fields: [{ name: 'title', type: 'text', required: true }] }] }
+      });
+      const sanitized = await run(['app', 'apply', '--spec', longSpec, '--skip-init', '--skip-generate', '--dry-run']);
+      expect(sanitized.code).toBe(0);
+      const longMatch = /provision "([a-z0-9-]+)" with static site hosting enabled/.exec(sanitized.json.data.plan.message);
+      expect(longMatch).not.toBeNull();
+      expect(longMatch![1]).not.toContain('_');
+      expect(longMatch![1].length).toBeLessThanOrEqual(55);
+
+      // Plan target binds apiEndpoint and account so switching backends invalidates --approve <planId>.
+      expect(explicit.json.data.plan.target).toMatchObject({
+        kind: 'workspace',
+        apiEndpoint: expect.any(String),
+        account: expect.any(Object)
+      });
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('surfaces name-taken and a --database-name retry step when app apply hits DOMAIN_ALREADY_CLAIMED', async () => {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('databaseProvisionModules')) {
+        return { data: { databaseProvisionModules: { nodes: [] } } };
+      }
+      if (query.includes('requestDatabase')) {
+        return {
+          data: {
+            requestDatabase: {
+              result: {
+                id: 'req-claimed-1',
+                status: 'failed',
+                bootstrapStatus: null,
+                databaseId: null,
+                errorMessage: 'DOMAIN_ALREADY_CLAIMED',
+                bootstrapError: null
+              }
+            }
+          }
+        };
+      }
+      return { data: {} };
+    });
+    const spec = JSON.stringify({
+      version: 1,
+      name: 'Fundraise',
+      backend: { kind: 'blueprint', slug: 'fundraise' }
+    });
+    try {
+      const failed = await run(['app', 'apply', '--spec', spec, '--database-name', 'fundraise', '--skip-init', '--skip-generate', '--yes']);
+      expect(failed.code).toBe(1);
+      expect(failed.json.error.code).toBe('name-taken');
+      expect(failed.json.error.hint).toContain('--database-name');
+      expect(failed.json.meta.next).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            argv: expect.arrayContaining(['constructive', 'app', 'apply', '--database-name', '<new-name>'])
+          })
+        ])
+      );
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('gives a shell-safe owner-email hint for browser NOT_DATABASE_OWNER errors', () => {
+    const err = new SignInError('refused', 'Only the owner of this database can sign in to its app session.', 'NOT_DATABASE_OWNER', { flow: 'browser' });
+    const quotedStep = {
+      command: "constructive app login --email 'owner;id@example.com'",
+      argv: ['constructive', 'app', 'login', '--email', 'owner;id@example.com'],
+      why: 'Or sign in with email and password'
+    };
+    const withOwner = signInFailed(err, [quotedStep], undefined, { browser: true, ownerEmail: 'owner;id@example.com\n\u001b[31m' });
+    expect(withOwner.hint).toContain("constructive app login --email 'owner;id@example.com'");
+    expect(withOwner.hint).not.toContain('\n');
+    expect(withOwner.hint).not.toContain('\u001b');
+
+    const withoutOwner = signInFailed(err, undefined, undefined, { browser: true });
+    expect(withoutOwner.hint).toContain('same account that owns this database');
+    expect(withoutOwner.hint).toContain('constructive app login --email <email>');
   });
 });

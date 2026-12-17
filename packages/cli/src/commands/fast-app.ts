@@ -46,6 +46,7 @@ import {
   type ToolFailure
 } from '@agentic-kit/harness';
 import { appEndpoint, loadAppSession } from '@agentic-kit/session';
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
@@ -63,6 +64,7 @@ import {
   controlPlane,
   openSession,
   personOnly,
+  planAccount,
   refuseRejectedCredential,
   type Session,
   signedOutError,
@@ -427,24 +429,48 @@ type AppApplyPlan = Planned & {
   willInit: boolean;
   willProvision: boolean;
   databaseName?: string;
+  apiEndpoint: string;
+  accountUserId?: string;
   tables: string[];
   relationsCount: number;
   blueprintDefinition: Record<string, unknown>;
   spec: Record<string, unknown>;
 };
 
+// Longest service subdomain prefix is "storage-" (8 chars); RFC 1035 caps labels at 63 chars.
+const MAX_SUBDOMAIN_DB_NAME = 55;
+const APP_DATABASE_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
+
+function derivedDatabaseName(baseName: string, cwd: string, userId?: string): string {
+  const cleaned = baseName
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const base = cleaned
+    ? (/^[a-z]/.test(cleaned) ? cleaned : `app-${cleaned}`)
+    : 'app';
+  const suffix = createHash('sha256')
+    .update(`${userId ?? ''}\0${path.resolve(cwd)}\0${base}`)
+    .digest('hex')
+    .slice(0, 6);
+  const maxBase = Math.max(1, MAX_SUBDOMAIN_DB_NAME - 1 - suffix.length);
+  const trimmed = base.slice(0, maxBase).replace(/-+$/, '') || 'app';
+  return `${trimmed}-${suffix}`;
+}
+
 function suggestedSiteDatabaseName(databaseName: string): string {
   const cleaned = databaseName
     .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/[^a-z0-9-]+/g, '-')
     .replace(/-{2,}/g, '-')
-    .replace(/^[-_]+|[-_]+$/g, '');
+    .replace(/^-+|-+$/g, '');
   const base = cleaned
     ? (/^[a-z]/.test(cleaned) ? cleaned : `app-${cleaned}`)
     : 'app';
   const suffix = /-site$/i.test(base) ? '-2' : '-site';
-  const maxBase = Math.max(1, 63 - suffix.length);
-  const trimmed = base.slice(0, maxBase).replace(/[-_]+$/, '') || 'app';
+  const maxBase = Math.max(1, MAX_SUBDOMAIN_DB_NAME - suffix.length);
+  const trimmed = base.slice(0, maxBase).replace(/-+$/, '') || 'app';
   return `${trimmed}${suffix}`;
 }
 
@@ -555,7 +581,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     }
 
     let session = await openSession(ctx);
-    controlPlane(session);
+    const plane = controlPlane(session);
     const bound = await boundDatabaseId(ctx.cwd, session);
     if (bound.status === 'invalid') {
       throw new CliError<CliCode>({
@@ -574,7 +600,22 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         await assertSiteHostingEnabled(backend.modulesEndpoint, session, db.id, db.name, ctx, 'apply');
       }
     }
-    const dbName = input.database_name || plan.blueprintDefinition.name;
+    let dbName: string;
+    if (input.database_name !== undefined) {
+      const explicitName = input.database_name.trim();
+      if (explicitName.length < 3 || explicitName.length > MAX_SUBDOMAIN_DB_NAME || !APP_DATABASE_NAME_PATTERN.test(explicitName)) {
+        throw new CliError<CliCode>({
+          code: 'invalid-input',
+          message: `--database-name "${explicitName}" must be 3–${MAX_SUBDOMAIN_DB_NAME} characters, start with a letter, and contain only letters, digits, hyphens, or underscores.`,
+          hint: 'Pass a valid database name with --database-name <name>, or omit --database-name to derive one automatically.',
+          exitCode: ExitCode.usage,
+          details: { flag: '--database-name' }
+        });
+      }
+      dbName = explicitName;
+    } else {
+      dbName = derivedDatabaseName(plan.blueprintDefinition.name, ctx.cwd, activeAccount(session)?.userId);
+    }
 
     const framework = input.framework ?? resolveFrameworkFromEnv(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
     const fw = frameworkDescriptor(framework);
@@ -594,13 +635,15 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       plan: {
         title: `Build fast-app "${plan.summary.name}"`,
         message: lines.join('\n'),
-        target: { kind: 'workspace', cwd: ctx.cwd }
+        target: { kind: 'workspace', cwd: ctx.cwd, apiEndpoint: plane.endpoint, account: planAccount(session) }
       },
       specName: plan.summary.name,
       framework,
       willInit,
       willProvision: !hasDb,
       databaseName: dbName,
+      apiEndpoint: plane.endpoint,
+      accountUserId: activeAccount(session)?.userId,
       tables: plan.summary.tables,
       relationsCount: plan.summary.relationsCount,
       blueprintDefinition: plan.blueprintDefinition,
@@ -609,7 +652,15 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
   },
   async apply(input, planned, ctx) {
     const session = await openSession(ctx);
-    controlPlane(session);
+    const plane = controlPlane(session);
+    if (plane.endpoint !== planned.apiEndpoint || activeAccount(session)?.userId !== planned.accountUserId) {
+      throw new CliError<CliCode>({
+        code: 'plan-changed',
+        message: 'The active backend or signed-in account changed after this plan was created.',
+        hint: 'Re-run with --dry-run to generate a new plan for the current backend and account.',
+        exitCode: ExitCode.approvalRequired
+      });
+    }
     bindTools(session);
     const backend = activeBackend(session);
     if (!backend) throw signedOutError(session);
@@ -644,11 +695,23 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         { cwd: ctx.cwd, signal: ctx.signal }
       );
       if (provRes.failure) {
+        const isNameCollision = provRes.failure.code === 'name-taken' || provRes.failure.code === 'invalid-input';
+        const collisionNext = isNameCollision
+          ? [
+            ctx.followUp(['--database-name', { placeholder: 'new-name' }], {
+              why: 'Retry app apply with a different database name',
+              drop: ['approve', 'yes', 'database-name']
+            })
+          ]
+          : undefined;
         throw new CliError<CliCode>({
           code: provRes.failure.code,
           message: provRes.failure.message,
-          hint: provRes.failure.hint,
-          exitCode: ExitCode.failure
+          hint: provRes.failure.code === 'name-taken'
+            ? 'Choose an unused database name and re-run with --database-name <new-name>.'
+            : provRes.failure.hint,
+          exitCode: provRes.failure.code === 'invalid-input' ? ExitCode.usage : ExitCode.failure,
+          ...(collisionNext ? { next: collisionNext } : {})
         });
       }
       const provDetails = provRes.details as { databaseId?: string; databaseName?: string } | undefined;

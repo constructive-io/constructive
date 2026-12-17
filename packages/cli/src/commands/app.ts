@@ -7,6 +7,23 @@ import type { CliCode } from '../errors';
 import { activeAccount, type ActiveBackend, activeBackend, AFTER_APP_SIGN_IN, appSignInSteps, AS_PERSON, CLI_NAME, CODE_STDIN, NO_PROMPT_CAUSE, openPersonSession, openSession, PASSWORD_STDIN, passwordWords, personOnly, resendStep, runSignUp, type Session, SIGN_UP_FLAGS, signedOutError, signInFailed, type SignUpData, signUpText, withSignInProof } from '../session';
 import { readBoundDatabase } from './bound-database';
 
+function singleLine(text: string): string {
+  return visibleText(text).replace(/[\r\n\t]+/g, ' ').trim();
+}
+
+async function boundOwnerEmail(session: Session, cwd: string): Promise<string | undefined> {
+  const account = activeAccount(session);
+  const email = account?.email ? singleLine(account.email) : '';
+  if (!email || !session.context) return undefined;
+  const file = await readProjectFile(cwd);
+  if (file.kind === 'failed') return undefined;
+  const binding = projectBindingFromFile(file.value, session.context, session.store);
+  if (binding.kind !== 'ok') return undefined;
+  const scopeUserId = binding.value.project.scope?.userId;
+  if (scopeUserId && scopeUserId !== account?.userId) return undefined;
+  return email;
+}
+
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
 export type BoundApp = { database: { id: string; name: string }; context: string; backend: ActiveBackend; signIn: AppSession | null };
 
@@ -184,7 +201,13 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
           ]
         });
       }
-      ctx.stderr.write(`Signing in to the app ${app.database.name} as its database owner via browser SSO.\n`);
+      const ownerEmail = await boundOwnerEmail(session, ctx.cwd);
+      const safeDbName = singleLine(app.database.name);
+      ctx.stderr.write(
+        ownerEmail
+          ? `Signing in to the app ${safeDbName} as its database owner (currently signed in as ${ownerEmail}) via browser SSO.\n`
+          : `Signing in to the app ${safeDbName} as its database owner via browser SSO.\n`
+      );
       try {
         signedIn = await appBrowserSignIn({
           store: session.store,
@@ -194,7 +217,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
           ...(input.provider ? { provider: input.provider.trim() } : {}),
           signal: ctx.signal,
           onUrl: ({ url, displayName, opened }) => {
-            const safeName = visibleText(displayName);
+            const safeName = singleLine(displayName);
             ctx.stderr.write(
               opened
                 ? `Opened ${safeName} sign-in in your browser.\n`
@@ -206,7 +229,13 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
         });
       } catch (error) {
         if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-        if (error instanceof SignInError) throw signInFailed(error, undefined, undefined, { browser: true });
+        if (error instanceof SignInError) {
+          const emailFlag = ownerEmail && ownerEmail.startsWith('--') ? [`--email=${ownerEmail}`] : ownerEmail ? ['--email', ownerEmail] : [];
+          const passwordFallback = ownerEmail && error.code === 'NOT_DATABASE_OWNER'
+            ? [ctx.next(['app', 'login', ...emailFlag], `Or sign in to ${safeDbName} with email and password as ${ownerEmail}`, AS_PERSON)]
+            : undefined;
+          throw signInFailed(error, passwordFallback, undefined, { browser: true, ownerEmail });
+        }
         throw error;
       }
     } else {
