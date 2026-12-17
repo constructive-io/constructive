@@ -39,6 +39,7 @@ import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
 import { createCaptchaPlugin } from '../plugins/captcha-plugin';
 import { DatabaseConnectionLossPlugin } from '../plugins/database-connection-loss-plugin';
 import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
+import { GraphqlRequestSummaryPlugin } from '../plugins/graphql-request-summary-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
 import { WebauthnPlugin } from '../plugins/webauthn-plugin';
@@ -226,6 +227,7 @@ const buildPreset = (
     plugins: [
       ...(configuredPreset.plugins ?? []),
       ...introspection.plugins,
+      GraphqlRequestSummaryPlugin,
       AuthCookiePlugin,
       RequestProtectionPlugin,
       createCaptchaPlugin(serverOptions.captcha),
@@ -431,6 +433,7 @@ const buildPreset = (
           // must not assert identity.
           const headerActorId = req.get('X-Actor-Id');
           if (req.api?.isPublic === false && headerActorId) {
+            req.authMode = 'header';
             const pgSettings: Record<string, string> = {
               ...timeouts,
               role: roleName,

@@ -1,7 +1,7 @@
 import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
 import { createCsrfMiddleware } from '@constructive-io/csrf';
 import type { RefusalRecorder } from '@constructive-io/express-context';
-import { createContextMiddleware, createDefaultRegistry, requestIdMiddleware } from '@constructive-io/express-context';
+import { createContextMiddleware, createDefaultRegistry } from '@constructive-io/express-context';
 import { getEnvOptions } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { serverHttpDefaults } from '@constructive-io/graphql-types';
@@ -200,7 +200,6 @@ class Server {
     app.use(cookieParser());
     app.use(parseDomains() as RequestHandler);
     app.use(clientIpMiddleware);
-    app.use(requestIdMiddleware());
     app.use(requestLogger);
     // CORS runs twice. Before routing it can only allow the platform fallback,
     // so a 404/500 from `api` still reaches that origin readably. After routing

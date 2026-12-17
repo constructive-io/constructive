@@ -44,6 +44,7 @@ const createApp = () => {
 describe('auth middleware when the database cannot be reached', () => {
   beforeEach(() => {
     mockPgQueryContext.mockReset();
+    jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'info').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -78,8 +79,10 @@ describe('auth middleware when the database cannot be reached', () => {
     expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.objectContaining({
       event: 'database_unavailable',
       cause: fail().message,
-      requestId: 'request-1'
+      requestId: 'request-1',
+      databaseId: 'db-1'
     }));
+    expect(Logger.prototype.info).not.toHaveBeenCalled();
     expect(Logger.prototype.error).not.toHaveBeenCalled();
   });
 
@@ -125,6 +128,47 @@ describe('auth middleware when the database cannot be reached', () => {
     expect(res.status).toBe(200);
     expect(res.headers['retry-after']).toBeUndefined();
     expect(res.body.errors[0].extensions.code).toBe('INTERNAL_FAILURE');
-    expect(Logger.prototype.error).toHaveBeenCalled();
+    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.objectContaining({
+      event: 'auth_query_failed',
+      requestId: 'request-1',
+      databaseId: 'db-1'
+    }));
+    expect(Logger.prototype.info).not.toHaveBeenCalled();
+  });
+
+  it('emits no info logs on anonymous or authenticated requests and sets req.authMode', async () => {
+    const anonReq = {
+      api: createApi(),
+      headers: {},
+      requestId: 'req-anon',
+      get: (): undefined => undefined
+    } as unknown as express.Request;
+
+    expect(await authenticateRequest(anonReq, {} as PgpmOptions)).toBeUndefined();
+    expect(anonReq.authMode).toBe('anonymous');
+    expect(Logger.prototype.info).not.toHaveBeenCalled();
+
+    mockPgQueryContext.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'tok-1', user_id: 'user-1' }] });
+    const bearerReq = {
+      api: createApi(),
+      headers: { authorization: 'Bearer token-123' },
+      requestId: 'req-bearer',
+      get: (): undefined => undefined
+    } as unknown as express.Request;
+
+    expect(await authenticateRequest(bearerReq, {} as PgpmOptions)).toBeUndefined();
+    expect(bearerReq.authMode).toBe('bearer');
+    expect(Logger.prototype.info).not.toHaveBeenCalled();
+    expect(Logger.prototype.debug).toHaveBeenCalledWith('[auth] Auth success: user_id=user-1');
+
+    const strictReq = {
+      api: createApi(),
+      headers: {},
+      requestId: 'req-strict',
+      get: (): undefined => undefined
+    } as unknown as express.Request;
+    const strictFailure = await authenticateRequest(strictReq, { server: { strictAuth: true } } as PgpmOptions);
+    expect(strictFailure?.status).toBe(503);
+    expect(strictReq.authMode).toBe('anonymous');
   });
 });

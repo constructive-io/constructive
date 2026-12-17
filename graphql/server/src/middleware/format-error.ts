@@ -16,6 +16,17 @@ import { connectionLossOperations } from '../plugins/database-connection-loss-pl
 
 const formatErrorLog = new Logger('graphile:formatError');
 
+export interface FormattedErrorMeta {
+  code?: string;
+  errorClass: 'public' | 'internal';
+  errorId?: string;
+}
+
+const formattedErrorMeta = new WeakMap<GraphQLError, FormattedErrorMeta>();
+
+export const getFormattedErrorMeta = (error: GraphQLError): FormattedErrorMeta | undefined =>
+  formattedErrorMeta.get(error);
+
 export const logInternalError = (error: unknown, label?: string): string => {
   const errorId = crypto.randomBytes(8).toString('hex');
   formatErrorLog.error(`[graphql-error:${errorId}]${label ? ` ${label}` : ''}`, error);
@@ -128,6 +139,9 @@ export const formatError = (error: GraphQLError): GraphQLFormattedError => {
   if (isDatabaseUnavailableError(error)) {
     const operation = connectionLossOperations.get(error);
     const outcomeUnknown = operation === 'mutation';
+    const code = outcomeUnknown ? 'MUTATION_OUTCOME_UNKNOWN' : 'DATABASE_CONNECTION_LOST';
+    const errorId = logInternalError(error);
+    formattedErrorMeta.set(error, { code, errorClass: 'internal', errorId });
     return {
       message: outcomeUnknown
         ? 'The database connection was lost. The outcome of the mutation is unknown.'
@@ -135,10 +149,10 @@ export const formatError = (error: GraphQLError): GraphQLFormattedError => {
       ...(error.locations ? { locations: error.locations } : {}),
       ...(error.path ? { path: error.path } : {}),
       extensions: {
-        code: outcomeUnknown ? 'MUTATION_OUTCOME_UNKNOWN' : 'DATABASE_CONNECTION_LOST',
+        code,
         class: 'public',
         retryable: operation === 'query',
-        errorId: logInternalError(error)
+        errorId
       }
     };
   }
@@ -183,6 +197,12 @@ export const formatError = (error: GraphQLError): GraphQLFormattedError => {
     }
     extensions.errorId = logInternalError(error);
   }
+
+  formattedErrorMeta.set(error, {
+    code: typeof extensions.code === 'string' ? extensions.code : undefined,
+    errorClass: internal ? 'internal' : 'public',
+    errorId: typeof extensions.errorId === 'string' ? extensions.errorId : undefined
+  });
 
   // grafserv strips originalError before serializing to the client.
   return {

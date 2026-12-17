@@ -1,5 +1,3 @@
-import './types'; // for Request type
-
 import { type ConstructiveError, errors } from '@constructive-io/errors';
 import { getNodeEnv } from '@pgpmjs/env';
 import { Logger } from '@pgpmjs/logger';
@@ -7,8 +5,10 @@ import { PgpmOptions } from '@pgpmjs/types';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import pgQueryContext from 'pg-query-context';
 
+import { routedHostOf } from '../captcha/providers';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithError } from '../errors/graphql-response';
+import type { RequestAuthMode } from './types';
 
 const log = new Logger('auth');
 const isDev = () => getNodeEnv() === 'development';
@@ -39,20 +39,26 @@ export const getBearerToken = (req: Request): string | undefined => {
   return authType?.toLowerCase() === 'bearer' && authToken ? authToken : undefined;
 };
 
+const fallbackAuthMode = (req: Request, api: NonNullable<Request['api']>): RequestAuthMode =>
+  api.isPublic === false && req.get('X-Actor-Id') ? 'header' : 'anonymous';
+
 export const authenticateRequest = async (
   req: Request,
   opts: PgpmOptions
 ): Promise<{ error: ConstructiveError; status?: number; headers?: Record<string, string>; requestId?: string } | undefined> => {
   const api = req.api;
-  log.info(`[auth] middleware called, api=${api ? 'present' : 'missing'}`);
+  const host = routedHostOf(req) || undefined;
+  log.debug(`[auth] middleware called, api=${api ? 'present' : 'missing'}`);
   if (!api) {
     throw new Error('Missing API info');
   }
 
+  req.authMode = fallbackAuthMode(req, api);
+
   const pool = api.tenantPool;
   const rlsModule = api.rlsModule;
 
-  log.info(
+  log.debug(
     `[auth] rlsModule=${rlsModule ? 'present' : 'missing'}, ` +
         `authenticate=${rlsModule?.authenticate ?? 'none'}, ` +
         `authenticateStrict=${rlsModule?.authenticateStrict ?? 'none'}, ` +
@@ -63,12 +69,19 @@ export const authenticateRequest = async (
     opts.server?.strictAuth &&
       !(rlsModule?.authenticateStrict && rlsModule.privateSchema?.schemaName)
   ) {
-    log.error(`[auth] strictAuth is on but API ${api.apiId ?? 'unknown'} has no authenticateStrict; refusing`);
+    log.error({
+      event: 'strict_auth_unavailable',
+      requestId: req.requestId,
+      host,
+      databaseId: api.databaseId,
+      apiId: api.apiId,
+      message: `[auth] strictAuth is on but API ${api.apiId ?? 'unknown'} has no authenticateStrict; refusing`
+    });
     return { error: errors.STRICT_AUTH_UNAVAILABLE(), status: 503 };
   }
 
   if (!rlsModule) {
-    log.info('[auth] No RLS module configured, skipping auth');
+    log.debug('[auth] No RLS module configured, skipping auth');
     return;
   }
 
@@ -76,7 +89,7 @@ export const authenticateRequest = async (
     ? rlsModule.authenticateStrict
     : rlsModule.authenticate;
 
-  log.info(
+  log.debug(
     `[auth] strictAuth=${opts.server?.strictAuth ?? false}, authFn=${authFn ?? 'none'}`
   );
 
@@ -86,7 +99,7 @@ export const authenticateRequest = async (
     const bearerToken = getBearerToken(req);
     let token: any = {};
 
-    log.info(
+    log.debug(
       `[auth] authorization header present=${!!authorization}, ` +
           `authType=${authType ?? 'none'}, hasToken=${!!bearerToken}`
     );
@@ -95,9 +108,11 @@ export const authenticateRequest = async (
     const cookieToken = parseCookieToken(req, SESSION_COOKIE_NAME);
     const effectiveToken = bearerToken ?? cookieToken;
     const tokenSource = bearerToken ? 'bearer' : (cookieToken ? 'cookie' : 'none');
+    if (bearerToken) req.authMode = 'bearer';
+    else if (cookieToken) req.authMode = 'cookie';
 
     if (effectiveToken) {
-      log.info(`[auth] Processing ${tokenSource} authentication`);
+      log.debug(`[auth] Processing ${tokenSource} authentication`);
       const context: Record<string, any> = {
         'jwt.claims.ip_address': req.clientIp,
       };
@@ -110,7 +125,7 @@ export const authenticateRequest = async (
       }
 
       const authQuery = `SELECT * FROM "${rlsModule.privateSchema.schemaName}"."${authFn}"($1)`;
-      log.info(`[auth] Executing auth query: ${authQuery}`);
+      log.debug(`[auth] Executing auth query: ${authQuery}`);
 
       try {
         const result = await pgQueryContext({
@@ -120,22 +135,27 @@ export const authenticateRequest = async (
           variables: [effectiveToken],
         });
 
-        log.info(`[auth] Query result: rowCount=${result?.rowCount}`);
+        log.debug(`[auth] Query result: rowCount=${result?.rowCount}`);
 
         if (result?.rowCount === 0) {
-          log.info('[auth] No rows returned, returning UNAUTHENTICATED');
+          log.debug('[auth] No rows returned, returning UNAUTHENTICATED');
           return { error: errors.UNAUTHENTICATED() };
         }
 
         token = result.rows[0];
-        log.info(`[auth] Auth success: role=${token.role}, user_id=${token.user_id}`);
+        log.debug(
+          `[auth] Auth success: user_id=${token.user_id}` +
+            (token.role ? `, role=${token.role}` : '')
+        );
       } catch (e: any) {
         if (isDatabaseUnavailableError(e)) {
           log.warn({
             event: 'database_unavailable',
             cause: e.message,
             causeCode: (e as { code?: unknown }).code,
-            requestId: req.requestId
+            requestId: req.requestId,
+            host,
+            databaseId: api.databaseId
           });
           return {
             error: errors.SERVICE_UNAVAILABLE(),
@@ -144,18 +164,24 @@ export const authenticateRequest = async (
             requestId: req.requestId
           };
         }
-        log.error('[auth] Auth error:', e.message);
+        log.error({
+          event: 'auth_query_failed',
+          cause: e.message,
+          requestId: req.requestId,
+          host,
+          databaseId: api.databaseId
+        });
         return { error: errors.INTERNAL_FAILURE({
           details: isDev() ? e.message : 'authentication failed',
         }) };
       }
     } else {
-      log.info('[auth] No credential provided (no bearer token or session cookie), using anonymous auth');
+      log.debug('[auth] No credential provided (no bearer token or session cookie), using anonymous auth');
     }
 
     req.token = token;
   } else {
-    log.info(
+    log.debug(
       `[auth] Skipping auth: authFn=${authFn ?? 'none'}, ` +
           `privateSchema=${rlsModule.privateSchema?.schemaName ?? 'none'}`
     );
@@ -165,7 +191,7 @@ export const authenticateRequest = async (
   const deviceToken = parseCookieToken(req, DEVICE_TOKEN_COOKIE_NAME);
   if (deviceToken) {
     req.deviceToken = deviceToken;
-    log.info('[auth] Device token cookie present');
+    log.debug('[auth] Device token cookie present');
   }
 
 };

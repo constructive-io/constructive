@@ -14,6 +14,8 @@
 import type { ConstructiveError } from '@constructive-io/errors';
 import type { Request, Response } from 'express';
 
+import { recordGraphQLError } from '../middleware/observability/graphql-summary';
+
 /** Transport-level overrides for a short-circuited response. */
 export interface GraphQLErrorResponseInit {
   /** Reference to the logged exception, if one was recorded. */
@@ -30,6 +32,8 @@ export interface GraphQLErrorResponseInit {
   headers?: Record<string, string>;
   /** The request's id, so a client can quote it when it reports the failure. */
   requestId?: string;
+  /** Express request, when `res.req` may not be attached. */
+  req?: Request;
 }
 
 /**
@@ -44,6 +48,12 @@ export function respondWithGraphQLError(
   error: ConstructiveError,
   init: GraphQLErrorResponseInit = {}
 ): void {
+  recordGraphQLError(
+    init.req ?? (res as Response & { req?: Request }).req,
+    error.code,
+    error.errorClass,
+    init.errorId
+  );
   if (init.headers) res.set(init.headers);
   res.status(init.status ?? 200).json({
     errors: [{
@@ -81,7 +91,7 @@ export function respondWithError(
   init: GraphQLErrorResponseInit = {}
 ): void {
   if (isGraphQLPath(req)) {
-    respondWithGraphQLError(res, error, init);
+    respondWithGraphQLError(res, error, { ...init, req });
     return;
   }
   if (init.headers) res.set(init.headers);
