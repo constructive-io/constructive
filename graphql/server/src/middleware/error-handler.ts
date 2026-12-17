@@ -11,7 +11,7 @@ import errorPage404Message from '../errors/404-message';
 import { isApiError } from '../errors/api-errors';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { isGraphQLPath, respondWithGraphQLError } from '../errors/graphql-response';
-import { recordRawError } from './observability/graphql-summary';
+import { recordGraphQLError } from './observability/graphql-summary';
 
 const log = new Logger('error-handler');
 
@@ -108,19 +108,18 @@ const sendResponse = (
 ): void => {
   if (unavailableError) res.set('Retry-After', String(DATABASE_RETRY_AFTER_SECONDS));
   if (bodyError && isGraphQLPath(req)) {
-    respondWithGraphQLError(res, bodyError, { status: statusCode });
+    respondWithGraphQLError(res, bodyError, { status: statusCode, req });
   } else if (unavailableError && isGraphQLPath(req)) {
-    respondWithGraphQLError(res, unavailableError, { status: statusCode, requestId: req.requestId });
-  } else if (wantsJson(req)) {
-    if (isGraphQLPath(req)) {
-      recordRawError(req, code, statusCode >= 500 ? 'internal' : 'public');
-    }
-    res.status(statusCode).json({ error: { code, message, requestId: req.requestId } });
+    respondWithGraphQLError(res, unavailableError, { status: statusCode, requestId: req.requestId, req });
   } else {
     if (isGraphQLPath(req)) {
-      recordRawError(req, code, statusCode >= 500 ? 'internal' : 'public');
+      recordGraphQLError(req, code, statusCode >= 500 ? 'internal' : 'public');
     }
-    res.status(statusCode).send(statusCode >= 500 ? errorPage50x : errorPage404Message(message));
+    if (wantsJson(req)) {
+      res.status(statusCode).json({ error: { code, message, requestId: req.requestId } });
+    } else {
+      res.status(statusCode).send(statusCode >= 500 ? errorPage50x : errorPage404Message(message));
+    }
   }
 };
 

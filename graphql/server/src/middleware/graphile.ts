@@ -50,7 +50,6 @@ import { generationOf } from './cache-generation';
 import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
-import { extractOperationSummaryFromSource, mergeGraphQLSummary } from './observability/graphql-summary';
 import { IdleReleasingPgSubscriber } from './pg-subscriber';
 import type { ClosableWebSocket } from './websocket';
 import {
@@ -772,11 +771,6 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         return instance.handler(req, res, next);
       }
     } catch (error) {
-      if (req.body && typeof req.body === 'object') {
-        const body = req.body as { query?: unknown; operationName?: unknown };
-        const { summary } = extractOperationSummaryFromSource(body.query, body.operationName);
-        mergeGraphQLSummary(req, summary);
-      }
       // As with admission control, a 200 would hide a refusal that clients,
       // proxies and load balancers have to act on: answer 503 with a retry hint.
       if (isRetryableRefusal(error) && !res.headersSent) {

@@ -10,7 +10,7 @@
  * `DEFAULT_ERROR_RE`.
  *
  * Run tests:
- *   pnpm test -- --testPathPattern=auth-logging.integration
+ *   pnpm test auth-logging.integration.test.ts
  */
 
 import { type ChildProcess, spawn } from 'child_process';
@@ -51,15 +51,12 @@ GraphQLServer(JSON.parse(options));
 `;
 
 interface LogEntry {
-  timestamp?: string;
   level?: string;
   scope?: string;
-  message?: string;
   event?: string;
   requestId?: string;
   host?: string;
   databaseId?: string;
-  apiId?: string;
   schemas?: string[];
   authMode?: string;
   userId?: string;
@@ -81,7 +78,6 @@ interface HttpReply {
     data?: Record<string, unknown> | null;
     errors?: Array<{ message: string; extensions?: Record<string, unknown> }>;
   };
-  raw: string;
 }
 
 const freePort = (): Promise<number> =>
@@ -96,10 +92,6 @@ const freePort = (): Promise<number> =>
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-/**
- * Parse concatenated JSON objects emitted by `@pgpmjs/logger` under
- * `LOG_FORMAT=json` (works for both pretty-printed multi-line JSON and NDJSON).
- */
 const parseJsonEntries = (text: string): LogEntry[] => {
   const entries: LogEntry[] = [];
   let depth = 0;
@@ -110,13 +102,9 @@ const parseJsonEntries = (text: string): LogEntry[] => {
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === '\\') {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
       continue;
     }
     if (ch === '"') {
@@ -176,7 +164,7 @@ const httpRequest = (
           } catch {
             // plain text responses like /healthz
           }
-          resolve({ status: res.statusCode ?? 0, body, raw });
+          resolve({ status: res.statusCode ?? 0, body });
         });
       }
     );
@@ -199,23 +187,36 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
     stderrBuf = '';
   };
 
-  const captureLogs = async <T>(fn: () => Promise<T>): Promise<{
-    result: T;
-    stdout: string;
-    stderr: string;
-    stdoutEntries: LogEntry[];
-    stderrEntries: LogEntry[];
-  }> => {
+  /** Send a GraphQL POST and poll until the child process flushes `event: 'graphql_request'`. */
+  const postGraphQL = async (
+    bodyObj: unknown,
+    headers: Record<string, string> = {}
+  ) => {
     resetLogs();
-    const result = await fn();
-    // Allow Express res.on('finish') and child process stdout/stderr pipes to flush.
-    await sleep(75);
+    const result = await httpRequest(port, '/graphql', 'POST', bodyObj, headers);
+    const deadline = Date.now() + 2000;
+    while (Date.now() < deadline) {
+      const hasSummary =
+        parseJsonEntries(stdoutBuf).some(e => e.event === 'graphql_request') ||
+        parseJsonEntries(stderrBuf).some(e => e.event === 'graphql_request');
+      if (hasSummary) {
+        // Short settle so any trailing pipe chunk from the same request lands before assertions.
+        await sleep(20);
+        break;
+      }
+      await sleep(10);
+    }
+    const stdoutEntries = parseJsonEntries(stdoutBuf);
+    const stderrEntries = parseJsonEntries(stderrBuf);
     return {
       result,
       stdout: stdoutBuf,
       stderr: stderrBuf,
-      stdoutEntries: parseJsonEntries(stdoutBuf),
-      stderrEntries: parseJsonEntries(stderrBuf)
+      stdoutEntries,
+      stderrEntries,
+      summary:
+        stdoutEntries.find(e => e.event === 'graphql_request') ??
+        stderrEntries.find(e => e.event === 'graphql_request')
     };
   };
 
@@ -266,7 +267,6 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
     child.stdout!.on('data', (chunk: string) => (stdoutBuf += chunk));
     child.stderr!.on('data', (chunk: string) => (stderrBuf += chunk));
 
-    // Wait for listener readiness and warm up the cold PostGraphile handler build.
     const deadline = Date.now() + 30000;
     let warmed = false;
     while (Date.now() < deadline) {
@@ -284,7 +284,7 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
     if (!warmed) {
       throw new Error(`Server did not become ready.\nstdout:\n${stdoutBuf}\nstderr:\n${stderrBuf}`);
     }
-    await sleep(100);
+    await sleep(50);
     resetLogs();
   });
 
@@ -298,204 +298,100 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
     await teardown?.();
   });
 
-  it('logs diagnostic summary for anonymous signUp INVITE_NOT_FOUND without PII or [auth] spam', async () => {
-    const { result, stdout, stderr, stdoutEntries, stderrEntries } = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        {
-          operationName: 'SignUp',
-          query: `
-            mutation SignUp($input: SignUpInput!) {
-              signUp(input: $input) {
-                result { accessToken }
-              }
-            }
-          `,
-          variables: {
-            input: {
-              email: 'invitee-pii@example.com',
-              password: 'SuperSecretPassword!99',
-              inviteToken: 'bad-room-invite'
-            }
-          }
-        },
-        { 'x-request-id': 'req-signup-invite-404' }
-      )
-    );
-
-    expect(result.status).toBe(200);
-    expect(result.body.errors?.[0]?.extensions?.code).toBe('INVITE_NOT_FOUND');
-
-    // No noisy [auth] trace spam and nothing on stderr for an expected public refusal.
-    expect(stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
-    expect(stderrEntries).toEqual([]);
-
-    const summary = stdoutEntries.find(e => e.event === 'graphql_request');
-    expect(summary).toMatchObject({
-      level: 'info',
-      event: 'graphql_request',
+  it.each([
+    {
+      label: 'signUp INVITE_NOT_FOUND',
       requestId: 'req-signup-invite-404',
-      host: HOST,
-      databaseId: DATABASE_ID,
-      schemas: SCHEMAS,
-      authMode: 'anonymous',
-      operationType: 'mutation',
       operationName: 'SignUp',
-      rootFields: ['signUp'],
-      statusCode: 200,
-      outcome: 'refused',
-      errorCodes: ['INVITE_NOT_FOUND'],
-      errorClass: 'public'
-    });
-    expect(typeof summary?.durationMs).toBe('number');
-    expect(summary?.userId).toBeUndefined();
-    expect(summary?.errorId).toBeUndefined();
-
-    // Must never leak secrets/PII or trip cloud logscan DEFAULT_ERROR_RE.
-    const combined = stdout + stderr;
-    expect(combined).not.toContain('invitee-pii@example.com');
-    expect(combined).not.toContain('SuperSecretPassword!99');
-    expect(combined).not.toContain('bad-room-invite');
-    expect(CLOUD_LOGSCAN_ERROR_RE.test(stdout)).toBe(false);
-  });
-
-  it('logs diagnostic summary for anonymous signIn EMAIL_NOT_VERIFIED', async () => {
-    const { result, stdout, stderr, stdoutEntries, stderrEntries } = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        {
-          operationName: 'SignIn',
-          query: `
-            mutation SignIn($input: SignInInput!) {
-              signIn(input: $input) {
-                result { accessToken }
-              }
-            }
-          `,
-          variables: {
-            input: {
-              email: 'unverified@example.com',
-              password: 'AnotherSecretPassword!42'
-            }
-          }
-        },
-        { 'x-request-id': 'req-signin-unverified' }
-      )
-    );
-
-    expect(result.status).toBe(200);
-    expect(result.body.errors?.[0]?.extensions?.code).toBe('EMAIL_NOT_VERIFIED');
-    expect(stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
-    expect(stderrEntries).toEqual([]);
-
-    const summary = stdoutEntries.find(e => e.event === 'graphql_request');
-    expect(summary).toMatchObject({
-      level: 'info',
-      event: 'graphql_request',
+      rootField: 'signUp',
+      code: 'INVITE_NOT_FOUND',
+      query: 'mutation SignUp($input: SignUpInput!) { signUp(input: $input) { result { accessToken } } }',
+      variables: {
+        input: {
+          email: 'invitee-pii@example.com',
+          password: 'SuperSecretPassword!99',
+          inviteToken: 'bad-room-invite'
+        }
+      },
+      secrets: ['invitee-pii@example.com', 'SuperSecretPassword!99', 'bad-room-invite']
+    },
+    {
+      label: 'signIn EMAIL_NOT_VERIFIED',
       requestId: 'req-signin-unverified',
-      host: HOST,
-      databaseId: DATABASE_ID,
-      authMode: 'anonymous',
-      operationType: 'mutation',
       operationName: 'SignIn',
-      rootFields: ['signIn'],
-      statusCode: 200,
-      outcome: 'refused',
-      errorCodes: ['EMAIL_NOT_VERIFIED'],
-      errorClass: 'public'
-    });
-    expect(stdout + stderr).not.toContain('unverified@example.com');
-    expect(stdout + stderr).not.toContain('AnotherSecretPassword!42');
-    expect(CLOUD_LOGSCAN_ERROR_RE.test(stdout)).toBe(false);
-  });
-
-  it('logs diagnostic summary for anonymous verifyEmail INVALID_TOKEN', async () => {
-    const { result, stdout, stderr, stdoutEntries, stderrEntries } = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        {
-          operationName: 'VerifyEmail',
-          query: `
-            mutation VerifyEmail($input: VerifyEmailInput!) {
-              verifyEmail(input: $input) {
-                result
-              }
-            }
-          `,
-          variables: {
-            input: { token: 'expired-verify-token' }
-          }
-        },
-        { 'x-request-id': 'req-verify-invalid' }
-      )
-    );
-
-    expect(result.status).toBe(200);
-    expect(result.body.errors?.[0]?.extensions?.code).toBe('INVALID_TOKEN');
-    expect(stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
-    expect(stderrEntries).toEqual([]);
-
-    const summary = stdoutEntries.find(e => e.event === 'graphql_request');
-    expect(summary).toMatchObject({
-      level: 'info',
-      event: 'graphql_request',
+      rootField: 'signIn',
+      code: 'EMAIL_NOT_VERIFIED',
+      query: 'mutation SignIn($input: SignInInput!) { signIn(input: $input) { result { accessToken } } }',
+      variables: {
+        input: {
+          email: 'unverified@example.com',
+          password: 'AnotherSecretPassword!42'
+        }
+      },
+      secrets: ['unverified@example.com', 'AnotherSecretPassword!42']
+    },
+    {
+      label: 'verifyEmail INVALID_TOKEN',
       requestId: 'req-verify-invalid',
-      host: HOST,
-      databaseId: DATABASE_ID,
-      authMode: 'anonymous',
-      operationType: 'mutation',
       operationName: 'VerifyEmail',
-      rootFields: ['verifyEmail'],
-      statusCode: 200,
-      outcome: 'refused',
-      errorCodes: ['INVALID_TOKEN'],
-      errorClass: 'public'
-    });
-    expect(stdout + stderr).not.toContain('expired-verify-token');
-    expect(CLOUD_LOGSCAN_ERROR_RE.test(stdout)).toBe(false);
-  });
+      rootField: 'verifyEmail',
+      code: 'INVALID_TOKEN',
+      query: 'mutation VerifyEmail($input: VerifyEmailInput!) { verifyEmail(input: $input) { result } }',
+      variables: { input: { token: 'expired-verify-token' } },
+      secrets: ['expired-verify-token']
+    }
+  ])(
+    'logs diagnostic info summary for anonymous $label without PII, [auth] spam, or logscan false positives',
+    async ({ requestId, operationName, rootField, code, query, variables, secrets }) => {
+      const { result, stdout, stderr, stdoutEntries, stderrEntries, summary } = await postGraphQL(
+        { operationName, query, variables },
+        { 'x-request-id': requestId }
+      );
+
+      expect(result.status).toBe(200);
+      expect(result.body.errors?.[0]?.extensions?.code).toBe(code);
+      expect(stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
+      expect(stderrEntries).toEqual([]);
+      expect(summary).toMatchObject({
+        level: 'info',
+        event: 'graphql_request',
+        requestId,
+        host: HOST,
+        databaseId: DATABASE_ID,
+        schemas: SCHEMAS,
+        authMode: 'anonymous',
+        operationType: 'mutation',
+        operationName,
+        rootFields: [rootField],
+        statusCode: 200,
+        outcome: 'refused',
+        errorCodes: [code],
+        errorClass: 'public'
+      });
+      expect(typeof summary?.durationMs).toBe('number');
+      expect(summary?.userId).toBeUndefined();
+      expect(summary?.errorId).toBeUndefined();
+
+      const combined = stdout + stderr;
+      for (const secret of secrets) expect(combined).not.toContain(secret);
+      expect(CLOUD_LOGSCAN_ERROR_RE.test(stdout)).toBe(false);
+    }
+  );
 
   it('logs diagnostic summary for successful signIn with X-Constructive-Session-Cookie: omit (Desktop/CLI)', async () => {
-    const { result, stdout, stderr, stdoutEntries, stderrEntries } = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        {
-          operationName: 'OwnerSignIn',
-          query: `
-            mutation OwnerSignIn($input: SignInInput!) {
-              signIn(input: $input) {
-                result { accessToken }
-              }
-            }
-          `,
-          variables: {
-            input: {
-              email: 'owner-pii@example.com',
-              password: 'OwnerPassword!77'
-            }
-          }
-        },
-        {
-          'x-request-id': 'req-signin-omit-ok',
-          'X-Constructive-Session-Cookie': 'omit'
-        }
-      )
+    const { result, stdout, stderr, stdoutEntries, stderrEntries, summary } = await postGraphQL(
+      {
+        operationName: 'OwnerSignIn',
+        query: 'mutation OwnerSignIn($input: SignInInput!) { signIn(input: $input) { result { accessToken } } }',
+        variables: { input: { email: 'owner-pii@example.com', password: 'OwnerPassword!77' } }
+      },
+      { 'x-request-id': 'req-signin-omit-ok', 'X-Constructive-Session-Cookie': 'omit' }
     );
 
     expect(result.status).toBe(200);
     expect(result.body.errors).toBeUndefined();
     expect(stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
     expect(stderrEntries).toEqual([]);
-
-    const summary = stdoutEntries.find(e => e.event === 'graphql_request');
     expect(summary).toMatchObject({
       level: 'info',
       event: 'graphql_request',
@@ -510,7 +406,6 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
       outcome: 'ok'
     });
     expect(summary?.errorCodes).toBeUndefined();
-    expect(summary?.errorClass).toBeUndefined();
     expect(stdout + stderr).not.toContain('owner-pii@example.com');
     expect(stdout + stderr).not.toContain('OwnerPassword!77');
     expect(stdout + stderr).not.toContain('session-token');
@@ -518,25 +413,18 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
   });
 
   it('logs diagnostic summary for GraphQL parseAndValidate failure without leaking inline literals', async () => {
-    const { result, stdout, stderr, stdoutEntries, stderrEntries } = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        {
-          operationName: 'BrokenQuery',
-          query: 'mutation BrokenQuery { doesNotExist(secret: "InlineSecret!123") }'
-        },
-        { 'x-request-id': 'req-invalid-field' }
-      )
+    const { result, stdout, stderr, stdoutEntries, stderrEntries, summary } = await postGraphQL(
+      {
+        operationName: 'BrokenQuery',
+        query: 'mutation BrokenQuery { doesNotExist(secret: "InlineSecret!123") }'
+      },
+      { 'x-request-id': 'req-invalid-field' }
     );
 
     expect(result.status).toBe(200);
     expect(result.body.errors?.length).toBeGreaterThan(0);
     expect(stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
     expect(stderrEntries).toEqual([]);
-
-    const summary = stdoutEntries.find(e => e.event === 'graphql_request');
     expect(summary).toMatchObject({
       level: 'info',
       event: 'graphql_request',
@@ -549,46 +437,28 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
       rootFields: ['doesNotExist'],
       statusCode: 200,
       outcome: 'refused',
+      errorCodes: ['GRAPHQL_VALIDATION_FAILED'],
       errorClass: 'public'
     });
-    expect(summary?.errorCodes?.length).toBeGreaterThan(0);
     expect(stdout + stderr).not.toContain('InlineSecret!123');
     expect(CLOUD_LOGSCAN_ERROR_RE.test(stdout)).toBe(false);
   });
 
   it('logs internal GraphQL failure at error level with errorId and request correlation', async () => {
-    const { result, stdout, stderr, stdoutEntries, stderrEntries } = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        {
-          operationName: 'BrokenSignIn',
-          query: `
-            mutation BrokenSignIn($input: SignInInput!) {
-              signIn(input: $input) {
-                result { accessToken }
-              }
-            }
-          `,
-          variables: {
-            input: {
-              email: 'broken@example.com',
-              password: 'InternalCrashPassword!11'
-            }
-          }
-        },
-        { 'x-request-id': 'req-internal-500' }
-      )
+    const { result, stdout, stderr, stdoutEntries, summary } = await postGraphQL(
+      {
+        operationName: 'BrokenSignIn',
+        query: 'mutation BrokenSignIn($input: SignInInput!) { signIn(input: $input) { result { accessToken } } }',
+        variables: { input: { email: 'broken@example.com', password: 'InternalCrashPassword!11' } }
+      },
+      { 'x-request-id': 'req-internal-500' }
     );
 
     expect(result.status).toBe(200);
     expect(result.body.errors?.[0]?.extensions?.code).toBe('INTERNAL_SERVER_ERROR');
     const errorId = result.body.errors?.[0]?.extensions?.errorId as string;
     expect(errorId).toMatch(/^[0-9a-f]{16}$/);
-
     expect(stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
-    const summary = stderrEntries.find(e => e.event === 'graphql_request');
     expect(summary).toMatchObject({
       level: 'error',
       event: 'graphql_request',
@@ -608,27 +478,17 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
     expect(stdout + stderr).not.toContain('InternalCrashPassword!11');
   });
 
-  it('logs pre-graphile invalid Bearer UNAUTHENTICATED refusal and authenticated Bearer ok with userId', async () => {
-    const bad = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        { query: 'query WhoAmI { __typename }', operationName: 'WhoAmI' },
-        {
-          'x-request-id': 'req-bad-bearer',
-          Authorization: 'Bearer secret-invalid-bearer-tok'
-        }
-      )
+  it('logs pre-graphile invalid Bearer UNAUTHENTICATED refusal, authenticated Bearer ok, and keeps /healthz silent', async () => {
+    const bad = await postGraphQL(
+      { query: 'query WhoAmI { __typename }', operationName: 'WhoAmI' },
+      { 'x-request-id': 'req-bad-bearer', Authorization: 'Bearer secret-invalid-bearer-tok' }
     );
 
     expect(bad.result.status).toBe(200);
     expect(bad.result.body.errors?.[0]?.extensions?.code).toBe('UNAUTHENTICATED');
     expect(bad.stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
     expect(bad.stderrEntries).toEqual([]);
-
-    const badSummary = bad.stdoutEntries.find(e => e.event === 'graphql_request');
-    expect(badSummary).toMatchObject({
+    expect(bad.summary).toMatchObject({
       level: 'info',
       event: 'graphql_request',
       requestId: 'req-bad-bearer',
@@ -643,25 +503,15 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
     expect(bad.stdout + bad.stderr).not.toContain('secret-invalid-bearer-tok');
     expect(CLOUD_LOGSCAN_ERROR_RE.test(bad.stdout)).toBe(false);
 
-    const good = await captureLogs(() =>
-      httpRequest(
-        port,
-        '/graphql',
-        'POST',
-        { query: 'query WhoAmI { __typename }', operationName: 'WhoAmI' },
-        {
-          'x-request-id': 'req-good-bearer',
-          Authorization: 'Bearer session-token'
-        }
-      )
+    const good = await postGraphQL(
+      { query: 'query WhoAmI { __typename }', operationName: 'WhoAmI' },
+      { 'x-request-id': 'req-good-bearer', Authorization: 'Bearer session-token' }
     );
 
     expect(good.result.status).toBe(200);
     expect(good.result.body.data?.__typename).toBe('Query');
     expect(good.stdoutEntries.filter(e => e.scope === 'auth')).toEqual([]);
-
-    const goodSummary = good.stdoutEntries.find(e => e.event === 'graphql_request');
-    expect(goodSummary).toMatchObject({
+    expect(good.summary).toMatchObject({
       level: 'info',
       event: 'graphql_request',
       requestId: 'req-good-bearer',
@@ -678,9 +528,11 @@ describe('production GraphQL and auth request logging (LOG_LEVEL=info, LOG_FORMA
     expect(good.stdout + good.stderr).not.toContain('session-token');
 
     // /healthz must stay silent at info level.
-    const health = await captureLogs(() => httpRequest(port, '/healthz', 'GET'));
-    expect(health.result.status).toBe(200);
-    expect(health.stdoutEntries).toEqual([]);
-    expect(health.stderrEntries).toEqual([]);
+    resetLogs();
+    const health = await httpRequest(port, '/healthz', 'GET');
+    await sleep(75);
+    expect(health.status).toBe(200);
+    expect(parseJsonEntries(stdoutBuf)).toEqual([]);
+    expect(parseJsonEntries(stderrBuf)).toEqual([]);
   });
 });

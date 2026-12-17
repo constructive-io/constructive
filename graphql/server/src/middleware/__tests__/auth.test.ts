@@ -160,5 +160,15 @@ describe('auth middleware when the database cannot be reached', () => {
     expect(bearerReq.authMode).toBe('bearer');
     expect(Logger.prototype.info).not.toHaveBeenCalled();
     expect(Logger.prototype.debug).toHaveBeenCalledWith('[auth] Auth success: user_id=user-1');
+
+    const strictReq = {
+      api: createApi(),
+      headers: {},
+      requestId: 'req-strict',
+      get: (): undefined => undefined
+    } as unknown as express.Request;
+    const strictFailure = await authenticateRequest(strictReq, { server: { strictAuth: true } } as PgpmOptions);
+    expect(strictFailure?.status).toBe(503);
+    expect(strictReq.authMode).toBe('anonymous');
   });
 });

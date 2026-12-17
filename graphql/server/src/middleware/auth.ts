@@ -1,5 +1,3 @@
-import './types'; // for Request type
-
 import { type ConstructiveError, errors } from '@constructive-io/errors';
 import { getNodeEnv } from '@pgpmjs/env';
 import { Logger } from '@pgpmjs/logger';
@@ -10,6 +8,7 @@ import pgQueryContext from 'pg-query-context';
 import { routedHostOf } from '../captcha/providers';
 import { DATABASE_RETRY_AFTER_SECONDS, isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithError } from '../errors/graphql-response';
+import type { RequestAuthMode } from './types';
 
 const log = new Logger('auth');
 const isDev = () => getNodeEnv() === 'development';
@@ -40,6 +39,9 @@ export const getBearerToken = (req: Request): string | undefined => {
   return authType?.toLowerCase() === 'bearer' && authToken ? authToken : undefined;
 };
 
+const fallbackAuthMode = (req: Request, api: NonNullable<Request['api']>): RequestAuthMode =>
+  api.isPublic === false && req.get('X-Actor-Id') ? 'header' : 'anonymous';
+
 export const authenticateRequest = async (
   req: Request,
   opts: PgpmOptions
@@ -50,6 +52,8 @@ export const authenticateRequest = async (
   if (!api) {
     throw new Error('Missing API info');
   }
+
+  req.authMode = fallbackAuthMode(req, api);
 
   const pool = api.tenantPool;
   const rlsModule = api.rlsModule;
@@ -77,7 +81,6 @@ export const authenticateRequest = async (
   }
 
   if (!rlsModule) {
-    req.authMode = api.isPublic === false && req.get('X-Actor-Id') ? 'header' : 'anonymous';
     log.debug('[auth] No RLS module configured, skipping auth');
     return;
   }
@@ -105,11 +108,8 @@ export const authenticateRequest = async (
     const cookieToken = parseCookieToken(req, SESSION_COOKIE_NAME);
     const effectiveToken = bearerToken ?? cookieToken;
     const tokenSource = bearerToken ? 'bearer' : (cookieToken ? 'cookie' : 'none');
-    req.authMode = bearerToken
-      ? 'bearer'
-      : cookieToken
-        ? 'cookie'
-        : (api.isPublic === false && req.get('X-Actor-Id') ? 'header' : 'anonymous');
+    if (bearerToken) req.authMode = 'bearer';
+    else if (cookieToken) req.authMode = 'cookie';
 
     if (effectiveToken) {
       log.debug(`[auth] Processing ${tokenSource} authentication`);
@@ -181,7 +181,6 @@ export const authenticateRequest = async (
 
     req.token = token;
   } else {
-    req.authMode = api.isPublic === false && req.get('X-Actor-Id') ? 'header' : 'anonymous';
     log.debug(
       `[auth] Skipping auth: authFn=${authFn ?? 'none'}, ` +
           `privateSchema=${rlsModule.privateSchema?.schemaName ?? 'none'}`

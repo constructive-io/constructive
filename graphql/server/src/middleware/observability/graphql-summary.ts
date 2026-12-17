@@ -1,6 +1,5 @@
 import '../types';
 
-import type { ConstructiveError } from '@constructive-io/errors';
 import type { Request } from 'express';
 import type { DocumentNode, SelectionSetNode } from 'graphql';
 import { getOperationAST, Kind, parse } from 'graphql';
@@ -71,19 +70,22 @@ export const extractOperationSummary = (
 
 /**
  * Best-effort AST metadata extraction from raw GraphQL request fields.
- * Never retains or logs query source text or inline arguments.
+ * Only called on rare pre-execute failure paths; never retains or logs query
+ * source text or inline arguments.
  */
 export const extractOperationSummaryFromSource = (
   query: unknown,
   operationName?: unknown
 ): {
   summary: Pick<GraphQLRequestSummary, 'operationType' | 'operationName' | 'rootFields'>;
+  parsed: boolean;
   parseFailed: boolean;
 } => {
   const safeName = sanitizeOperationName(operationName);
   if (typeof query !== 'string' || query.trim().length === 0) {
     return {
       summary: safeName ? { operationName: safeName } : {},
+      parsed: false,
       parseFailed: false
     };
   }
@@ -92,11 +94,13 @@ export const extractOperationSummaryFromSource = (
     const document = parse(query, { noLocation: true });
     return {
       summary: extractOperationSummary(document, typeof operationName === 'string' ? operationName : undefined),
+      parsed: true,
       parseFailed: false
     };
   } catch {
     return {
       summary: safeName ? { operationName: safeName } : {},
+      parsed: false,
       parseFailed: true
     };
   }
@@ -107,21 +111,19 @@ export const mergeGraphQLSummary = (
   patch: Partial<GraphQLRequestSummary>
 ): void => {
   if (!req) return;
-  const current: GraphQLRequestSummary = req.graphqlSummary ?? {};
+  const current: GraphQLRequestSummary = (req.graphqlSummary ??= {});
 
   if (patch.operationType) current.operationType = patch.operationType;
   if (patch.operationName) current.operationName = patch.operationName;
   if (patch.rootFields?.length) current.rootFields = patch.rootFields;
 
   if (patch.errorCodes?.length) {
-    const existing = current.errorCodes ?? [];
-    const merged = [...existing];
+    const codes = (current.errorCodes ??= []);
     for (const code of patch.errorCodes) {
-      if (!code || merged.includes(code)) continue;
-      if (merged.length >= MAX_ERROR_CODES) break;
-      merged.push(code);
+      if (!code || codes.includes(code)) continue;
+      if (codes.length >= MAX_ERROR_CODES) break;
+      codes.push(code);
     }
-    if (merged.length > 0) current.errorCodes = merged;
   }
 
   if (patch.errorClass) {
@@ -135,23 +137,9 @@ export const mergeGraphQLSummary = (
   if (patch.errorId && !current.errorId) {
     current.errorId = patch.errorId;
   }
-
-  req.graphqlSummary = current;
 };
 
-export const recordConstructiveError = (
-  req: Request | undefined,
-  error: ConstructiveError,
-  errorId?: string
-): void => {
-  mergeGraphQLSummary(req, {
-    errorCodes: [error.code],
-    errorClass: error.errorClass,
-    ...(errorId ? { errorId } : {})
-  });
-};
-
-export const recordRawError = (
+export const recordGraphQLError = (
   req: Request | undefined,
   code: string,
   errorClass: 'public' | 'internal',
