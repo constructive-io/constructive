@@ -364,22 +364,22 @@ export function computedFieldReads(params: ComputedFieldParams, table: ResolvedT
 export function computedFieldNote(params: ComputedFieldParams): string | undefined {
   if (params.generation_expression === undefined) return undefined;
   const read = readGeneration(params.generation_expression);
-  const sql = generationSql(params.generation_expression);
+  const formula = generationFormula(params.generation_expression);
   const storage = params.generation_type ?? 'stored';
   const from = read.kind === 'ok' && read.columns.length ? ` from ${listed(quoted(read.columns))}` : '';
   const when = storage === 'stored' ? 'each time a row is written' : 'each time it is read';
-  return `A computed column (${storage}), read-only: the database sets ${params.field_name} to ${sql ?? 'the expression given'}${from} ${when}.`;
+  return `A computed column (${storage}), read-only: the database sets ${params.field_name} to ${formula ?? 'the expression given'}${from} ${when}.`;
 }
 
-/** A computed column as read back: how it is kept, and its expression as SQL when this package can print it. */
-export function generationOf(storage: unknown, expression: unknown): { storage: GenerationStorage; sql?: string } {
-  const sql = generationSql(expression);
-  return { storage: storage === 'virtual' ? 'virtual' : 'stored', ...(sql === undefined ? {} : { sql }) };
+/** A computed column as read back: how it is kept, and its formula (the expression as SQL) when this package can print it. */
+export function generationOf(storage: unknown, expression: unknown): { storage: GenerationStorage; formula?: string } {
+  const formula = generationFormula(expression);
+  return { storage: storage === 'virtual' ? 'virtual' : 'stored', ...(formula === undefined ? {} : { formula }) };
 }
 
 /** A computed column in a line of describe_schema. */
-export const generationText = (generation: { storage: GenerationStorage; sql?: string }): string =>
-  generation.sql === undefined ? `computed (${generation.storage}; its expression cannot be shown here)` : `computed: ${generation.sql} (${generation.storage})`;
+export const generationText = (generation: { storage: GenerationStorage; formula?: string }): string =>
+  generation.formula === undefined ? `computed (${generation.storage}; its expression cannot be shown here)` : `computed: ${generation.formula} (${generation.storage})`;
 
 // ---- the expression as SQL ----------------------------------------------
 
@@ -400,7 +400,7 @@ const castTo = (printed: Printed, type: string): Printed => atom(`${operand(prin
  * keeps: both print the same text for the same expression, so a planner can compare what it asked for with what
  * was stored. Undefined when a part has a shape neither form gives. The text is shown, never run.
  */
-export function generationSql(expression: unknown): string | undefined {
+export function generationFormula(expression: unknown): string | undefined {
   try {
     return print(expression).text;
   } catch (err) {

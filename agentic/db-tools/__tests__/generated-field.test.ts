@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import type { AnyHarnessTool } from '@agentic-kit/harness';
 
-import { constructiveDbTools, constructiveGateDeps, generationSql } from '../src';
+import { constructiveDbTools, constructiveGateDeps, generationFormula } from '../src';
 import type { ProjectContext } from '../src/context';
 import { readGeneration } from '../src/generated-field';
 import { configureHost } from '../src/host';
@@ -42,7 +42,7 @@ const caseOf = (whens: Array<[unknown, unknown]>, defresult?: unknown) => ({
 
 const OVER_50K = { operator: '>', left: { column: 'amount' }, right: 50000 };
 
-describe('generationSql', () => {
+describe('generationFormula', () => {
   // Each expression as create_field sends it, as the backend keeps it, and as both print.
   it.each<[string, unknown, unknown, string]>([
     ['a comparison', OVER_50K, op('>', col('amount'), int(50000)), 'amount > 50000'],
@@ -81,9 +81,9 @@ describe('generationSql', () => {
     ['an operator before its operand', { operator: '-', right: { column: 'discount' } }, op('-', undefined, col('discount')), '- discount'],
     // The backend keeps the value's JSON text as Postgres prints jsonb: shorter keys first.
     ['JSON cast to jsonb', { value: { bb: [1, 2], a: 'x' }, cast: { name: 'jsonb' } }, cast(text('{"a": "x", "bb": [1, 2]}'), 'jsonb'), '\'{"a": "x", "bb": [1, 2]}\'::jsonb'],
-  ])('prints %s the same from both forms', (_case, form, stored, sql) => {
-    expect(generationSql(form)).toBe(sql);
-    expect(generationSql(stored)).toBe(sql);
+  ])('prints %s the same from both forms', (_case, form, stored, formula) => {
+    expect(generationFormula(form)).toBe(formula);
+    expect(generationFormula(stored)).toBe(formula);
   });
 
   it("reads the parser's shapes for the same SQL: wrapped constants, zero, pg_catalog types and boolean nodes", () => {
@@ -103,13 +103,13 @@ describe('generationSql', () => {
       },
     };
 
-    expect(generationSql({ expression: parsed })).toBe("(qty >= 0) AND (note IS NOT NULL) AND 'true'::bool(1)");
+    expect(generationFormula({ expression: parsed })).toBe("(qty >= 0) AND (note IS NOT NULL) AND 'true'::bool(1)");
   });
 
   it('gives nothing for a part neither form has', () => {
-    expect(generationSql({ SubLink: { subLinkType: 'EXISTS_SUBLINK' } })).toBeUndefined();
-    expect(generationSql(op('>', col('amount'), { SubLink: {} }))).toBeUndefined();
-    expect(generationSql({ sql_keyword: 'CURRENT_DATE' })).toBeUndefined();
+    expect(generationFormula({ SubLink: { subLinkType: 'EXISTS_SUBLINK' } })).toBeUndefined();
+    expect(generationFormula(op('>', col('amount'), { SubLink: {} }))).toBeUndefined();
+    expect(generationFormula({ sql_keyword: 'CURRENT_DATE' })).toBeUndefined();
   });
 });
 
@@ -333,7 +333,7 @@ describe('create_field with generation_expression', () => {
     const result = await tool('describe_schema').execute({ table_name: 'orders' }, { cwd });
     const fields = result.details.tables[0].fields;
 
-    expect(fields.find((field: { name: string }) => field.name === 'total')).toMatchObject({ generation: { storage: 'stored', sql: 'qty * price' } });
+    expect(fields.find((field: { name: string }) => field.name === 'total')).toMatchObject({ generation: { storage: 'stored', formula: 'qty * price' } });
     expect(fields.find((field: { name: string }) => field.name === 'band')).toEqual(expect.objectContaining({ generation: { storage: 'virtual' } }));
     expect(fields.find((field: { name: string }) => field.name === 'amount')).not.toHaveProperty('generation');
     const lines = (result.content[0] as { text: string }).text.split('\n');
@@ -343,7 +343,7 @@ describe('create_field with generation_expression', () => {
 });
 
 describe('readSchemaModel', () => {
-  it('gives a computed column its storage, its SQL and the expression as the backend keeps it, and an identity column none', async () => {
+  it('gives a computed column its storage, its formula and the expression as the backend keeps it, and an identity column none', async () => {
     const rows: Record<string, unknown> = {
       database: { databases: { nodes: [{ id: 'db-1', hash: 'h1' }] } },
       table: { tables: { nodes: [{ id: 't1', name: 'orders', category: 'APP' }] } },
@@ -373,7 +373,7 @@ describe('readSchemaModel', () => {
     expect(column('requires_approval')).toMatchObject({
       generated: true,
       type: 'boolean',
-      generation: { storage: 'stored', sql: 'amount > 50000', expression: op('>', col('amount'), int(50000)) },
+      generation: { storage: 'stored', formula: 'amount > 50000', expression: op('>', col('amount'), int(50000)) },
     });
     expect(column('no')).toMatchObject({ generated: true });
     expect(column('no')).not.toHaveProperty('generation');

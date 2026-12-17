@@ -53,9 +53,9 @@ export type ModelColumn = {
 export type ColumnGeneration = {
   /** `stored`: computed when its row is written; `virtual`: computed each time it is read. */
   storage: 'stored' | 'virtual';
-  /** The expression as SQL, as `generationSql` prints it; absent when that cannot print a part of it. */
-  sql?: string;
-  /** The expression as the backend keeps it (Postgres syntax tree JSON), to keep or compare when `sql` is absent. */
+  /** The expression as SQL, as `generationFormula` prints it; absent when that cannot print a part of it. */
+  formula?: string;
+  /** The expression as the backend keeps it (Postgres syntax tree JSON), to keep or compare when `formula` is absent. */
   expression: Record<string, unknown>;
 };
 

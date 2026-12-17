@@ -136,7 +136,7 @@ export {
 } from './db-probe';
 export { failureFromErrors,type FailureMeaning,passwordMeetsStepUp,stepUpWords } from './failure';
 export { constructiveGateDeps, type ConstructiveGateResolvers } from './gate';
-export { type GenerationCast, type GenerationExpression, generationSql, type GenerationStorage, type GenerationWhen } from './generated-field';
+export { type GenerationCast, type GenerationExpression, generationFormula, type GenerationStorage, type GenerationWhen } from './generated-field';
 export {
   answerText,
   type BackendErrorKind,

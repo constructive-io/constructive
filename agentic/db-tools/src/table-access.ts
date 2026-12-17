@@ -33,8 +33,8 @@ export type SchemaField = {
   type: string;
   isRequired: boolean;
   defaultValue: string | null;
-  /** Set for a computed column: how Postgres keeps it, and its expression as SQL when this package can print it. */
-  generation?: { storage: GenerationStorage; sql?: string };
+  /** Set for a computed column: how Postgres keeps it, and its formula (the expression as SQL) when this package can print it. */
+  generation?: { storage: GenerationStorage; formula?: string };
   min?: number;
   max?: number;
   regexp?: string;

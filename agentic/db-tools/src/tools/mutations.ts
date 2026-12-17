@@ -5,7 +5,7 @@ import { tablesNamed } from '../access';
 import { toFieldDefault, toFieldType } from '../blueprint/field-type';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
-import { computedFieldProblem, computedFieldReads, generationSql } from '../generated-field';
+import { computedFieldProblem, computedFieldReads, generationFormula } from '../generated-field';
 import { projectReady } from '../ready';
 import {
   findUniqueConstraintId,
@@ -281,7 +281,7 @@ export const createFieldTool: HarnessTool<typeof CreateFieldZod, MutationDetails
       // The backend stores the name it was given in its own form (inflection.underscore).
       const stored = result.createField.field.name ?? params.field_name;
       const field = stored === params.field_name ? stored : `${stored} (stored from "${params.field_name}")`;
-      const computed = params.generation_expression === undefined ? undefined : generationSql(params.generation_expression);
+      const computed = params.generation_expression === undefined ? undefined : generationFormula(params.generation_expression);
       const added = params.generation_expression === undefined
         ? `Added field ${table.name}.${field}.`
         : `Added computed field ${table.name}.${field} (${params.generation_type ?? 'stored'}, read-only)${computed ? ` = ${computed}` : ''}.`;
