@@ -1,13 +1,13 @@
 ---
 name: orm-agent
-description: ORM client for the agent API — provides typed CRUD operations for 26 tables and 1 custom operations
+description: ORM client for the agent API — provides typed CRUD operations for 24 tables and 1 custom operations
 ---
 
 # orm-agent
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the agent API — provides typed CRUD operations for 26 tables and 1 custom operations
+ORM client for the agent API — provides typed CRUD operations for 24 tables and 1 custom operations
 
 ## Usage
 
@@ -15,7 +15,7 @@ ORM client for the agent API — provides typed CRUD operations for 26 tables an
 // Import the ORM client
 import { db } from './orm';
 
-// Available models: agent, agentEvent, agentMessage, agentPersona, agentPlan, agentProject, agentPrompt, agentResourceChunk, ...
+// Available models: agent, agentEvent, agentMessage, agentPersona, agentPlan, agentPrompt, agentResourceChunk, agentResource, ...
 db.<model>.findMany({ select: { id: true } }).execute()
 db.<model>.findOne({ id: '<UUID>', select: { id: true } }).execute()
 db.<model>.create({ data: { ... }, select: { id: true } }).execute()
@@ -42,7 +42,6 @@ See the `references/` directory for detailed per-entity API documentation:
 - [agent-message](references/agent-message.md)
 - [agent-persona](references/agent-persona.md)
 - [agent-plan](references/agent-plan.md)
-- [agent-project](references/agent-project.md)
 - [agent-prompt](references/agent-prompt.md)
 - [agent-resource-chunk](references/agent-resource-chunk.md)
 - [agent-resource](references/agent-resource.md)
@@ -55,7 +54,6 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-agent-message](references/platform-agent-message.md)
 - [platform-agent-persona](references/platform-agent-persona.md)
 - [platform-agent-plan](references/platform-agent-plan.md)
-- [platform-agent-project](references/platform-agent-project.md)
 - [platform-agent-prompt](references/platform-agent-prompt.md)
 - [platform-agent-resource-chunk](references/platform-agent-resource-chunk.md)
 - [platform-agent-resource](references/platform-agent-resource.md)

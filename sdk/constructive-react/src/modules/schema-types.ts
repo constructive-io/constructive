@@ -142,8 +142,6 @@ export type AgentModuleOrderBy =
   | 'HAS_MACHINE_PLACEMENT_DESC'
   | 'HAS_PLANS_ASC'
   | 'HAS_PLANS_DESC'
-  | 'HAS_PROJECTS_ASC'
-  | 'HAS_PROJECTS_DESC'
   | 'HAS_REPOSITORY_RESOURCES_ASC'
   | 'HAS_REPOSITORY_RESOURCES_DESC'
   | 'HAS_RESOURCES_ASC'
@@ -177,10 +175,6 @@ export type AgentModuleOrderBy =
   | 'PRIVATE_SCHEMA_ID_DESC'
   | 'PRIVATE_SCHEMA_NAME_ASC'
   | 'PRIVATE_SCHEMA_NAME_DESC'
-  | 'PROJECT_TABLE_ID_ASC'
-  | 'PROJECT_TABLE_ID_DESC'
-  | 'PROJECT_TABLE_NAME_ASC'
-  | 'PROJECT_TABLE_NAME_DESC'
   | 'PROMPTS_TABLE_ID_ASC'
   | 'PROMPTS_TABLE_ID_DESC'
   | 'PROMPTS_TABLE_NAME_ASC'
@@ -4163,8 +4157,6 @@ export interface AgentModuleFilter {
   hasMachinePlacement?: BooleanFilter;
   /** Filter by the object’s `hasPlans` field. */
   hasPlans?: BooleanFilter;
-  /** Filter by the object’s `hasProjects` field. */
-  hasProjects?: BooleanFilter;
   /** Filter by the object’s `hasRepositoryResources` field. */
   hasRepositoryResources?: BooleanFilter;
   /** Filter by the object’s `hasResources` field. */
@@ -4199,10 +4191,6 @@ export interface AgentModuleFilter {
   privateSchemaId?: UUIDFilter;
   /** Filter by the object’s `privateSchemaName` field. */
   privateSchemaName?: StringFilter;
-  /** Filter by the object’s `projectTableId` field. */
-  projectTableId?: UUIDFilter;
-  /** Filter by the object’s `projectTableName` field. */
-  projectTableName?: StringFilter;
   /** Filter by the object’s `promptsTableId` field. */
   promptsTableId?: UUIDFilter;
   /** Filter by the object’s `promptsTableName` field. */
@@ -4260,7 +4248,6 @@ export interface AgentModuleInput {
   hasAttachments?: boolean;
   hasMachinePlacement?: boolean;
   hasPlans?: boolean;
-  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -4276,8 +4263,6 @@ export interface AgentModuleInput {
   privateApiName?: string;
   privateSchemaId?: string;
   privateSchemaName?: string;
-  projectTableId?: string;
-  projectTableName?: string;
   promptsTableId?: string;
   promptsTableName?: string;
   provisions?: unknown;
@@ -4315,7 +4300,6 @@ export interface AgentModulePatch {
   hasAttachments?: boolean;
   hasMachinePlacement?: boolean;
   hasPlans?: boolean;
-  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -4331,8 +4315,6 @@ export interface AgentModulePatch {
   privateApiName?: string;
   privateSchemaId?: string;
   privateSchemaName?: string;
-  projectTableId?: string;
-  projectTableName?: string;
   promptsTableId?: string;
   promptsTableName?: string;
   provisions?: unknown;

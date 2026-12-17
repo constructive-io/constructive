@@ -64,15 +64,6 @@ export const agentPlanKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...agentPlanKeys.details(), id] as const,
 } as const;
-export const agentProjectKeys = {
-  /** All agentProject queries */ all: ['agentproject'] as const,
-  /** List query keys */ lists: () => [...agentProjectKeys.all, 'list'] as const,
-  /** List query key with variables */ list: (variables?: object) =>
-    [...agentProjectKeys.lists(), variables] as const,
-  /** Detail query keys */ details: () => [...agentProjectKeys.all, 'detail'] as const,
-  /** Detail query key for specific item */ detail: (id: string | number) =>
-    [...agentProjectKeys.details(), id] as const,
-} as const;
 export const agentPromptKeys = {
   /** All agentPrompt queries */ all: ['agentprompt'] as const,
   /** List query keys */ lists: () => [...agentPromptKeys.all, 'list'] as const,
@@ -181,15 +172,6 @@ export const platformAgentPlanKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformAgentPlanKeys.details(), id] as const,
 } as const;
-export const platformAgentProjectKeys = {
-  /** All platformAgentProject queries */ all: ['platformagentproject'] as const,
-  /** List query keys */ lists: () => [...platformAgentProjectKeys.all, 'list'] as const,
-  /** List query key with variables */ list: (variables?: object) =>
-    [...platformAgentProjectKeys.lists(), variables] as const,
-  /** Detail query keys */ details: () => [...platformAgentProjectKeys.all, 'detail'] as const,
-  /** Detail query key for specific item */ detail: (id: string | number) =>
-    [...platformAgentProjectKeys.details(), id] as const,
-} as const;
 export const platformAgentPromptKeys = {
   /** All platformAgentPrompt queries */ all: ['platformagentprompt'] as const,
   /** List query keys */ lists: () => [...platformAgentPromptKeys.all, 'list'] as const,
@@ -282,7 +264,6 @@ export const queryKeys = {
   agentMessage: agentMessageKeys,
   agentPersona: agentPersonaKeys,
   agentPlan: agentPlanKeys,
-  agentProject: agentProjectKeys,
   agentPrompt: agentPromptKeys,
   agentResourceChunk: agentResourceChunkKeys,
   agentResource: agentResourceKeys,
@@ -295,7 +276,6 @@ export const queryKeys = {
   platformAgentMessage: platformAgentMessageKeys,
   platformAgentPersona: platformAgentPersonaKeys,
   platformAgentPlan: platformAgentPlanKeys,
-  platformAgentProject: platformAgentProjectKeys,
   platformAgentPrompt: platformAgentPromptKeys,
   platformAgentResourceChunk: platformAgentResourceChunkKeys,
   platformAgentResource: platformAgentResourceKeys,

@@ -13,7 +13,6 @@ type AgentModule {
   hasAttachments: Boolean!
   hasMachinePlacement: Boolean!
   hasPlans: Boolean!
-  hasProjects: Boolean!
   hasRepositoryResources: Boolean!
   hasResources: Boolean!
   hasRuns: Boolean!
@@ -29,8 +28,6 @@ type AgentModule {
   privateApiName: String
   privateSchemaId: UUID!
   privateSchemaName: String
-  projectTableId: UUID
-  projectTableName: String!
   promptsTableId: UUID!
   promptsTableName: String!
   provisions: JSON
@@ -128,9 +125,6 @@ input AgentModuleFilter {
   """Filter by the object’s `hasPlans` field."""
   hasPlans: BooleanFilter
 
-  """Filter by the object’s `hasProjects` field."""
-  hasProjects: BooleanFilter
-
   """Filter by the object’s `hasRepositoryResources` field."""
   hasRepositoryResources: BooleanFilter
 
@@ -181,12 +175,6 @@ input AgentModuleFilter {
 
   """Filter by the object’s `privateSchemaName` field."""
   privateSchemaName: StringFilter
-
-  """Filter by the object’s `projectTableId` field."""
-  projectTableId: UUIDFilter
-
-  """Filter by the object’s `projectTableName` field."""
-  projectTableName: StringFilter
 
   """Filter by the object’s `promptsTableId` field."""
   promptsTableId: UUIDFilter
@@ -265,7 +253,6 @@ input AgentModuleInput {
   hasAttachments: Boolean
   hasMachinePlacement: Boolean
   hasPlans: Boolean
-  hasProjects: Boolean
   hasRepositoryResources: Boolean
   hasResources: Boolean
   hasRuns: Boolean
@@ -281,8 +268,6 @@ input AgentModuleInput {
   privateApiName: String
   privateSchemaId: UUID
   privateSchemaName: String
-  projectTableId: UUID
-  projectTableName: String
   promptsTableId: UUID
   promptsTableName: String
   provisions: JSON
@@ -335,8 +320,6 @@ enum AgentModuleOrderBy {
   HAS_MACHINE_PLACEMENT_DESC
   HAS_PLANS_ASC
   HAS_PLANS_DESC
-  HAS_PROJECTS_ASC
-  HAS_PROJECTS_DESC
   HAS_REPOSITORY_RESOURCES_ASC
   HAS_REPOSITORY_RESOURCES_DESC
   HAS_RESOURCES_ASC
@@ -370,10 +353,6 @@ enum AgentModuleOrderBy {
   PRIVATE_SCHEMA_ID_DESC
   PRIVATE_SCHEMA_NAME_ASC
   PRIVATE_SCHEMA_NAME_DESC
-  PROJECT_TABLE_ID_ASC
-  PROJECT_TABLE_ID_DESC
-  PROJECT_TABLE_NAME_ASC
-  PROJECT_TABLE_NAME_DESC
   PROMPTS_TABLE_ID_ASC
   PROMPTS_TABLE_ID_DESC
   PROMPTS_TABLE_NAME_ASC
@@ -434,7 +413,6 @@ input AgentModulePatch {
   hasAttachments: Boolean
   hasMachinePlacement: Boolean
   hasPlans: Boolean
-  hasProjects: Boolean
   hasRepositoryResources: Boolean
   hasResources: Boolean
   hasRuns: Boolean
@@ -450,8 +428,6 @@ input AgentModulePatch {
   privateApiName: String
   privateSchemaId: UUID
   privateSchemaName: String
-  projectTableId: UUID
-  projectTableName: String
   promptsTableId: UUID
   promptsTableName: String
   provisions: JSON

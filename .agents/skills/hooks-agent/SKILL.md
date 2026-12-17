@@ -1,13 +1,13 @@
 ---
 name: hooks-agent
-description: React Query hooks for the agent API — provides typed query and mutation hooks for 26 tables and 1 custom operations
+description: React Query hooks for the agent API — provides typed query and mutation hooks for 24 tables and 1 custom operations
 ---
 
 # hooks-agent
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the agent API — provides typed query and mutation hooks for 26 tables and 1 custom operations
+React Query hooks for the agent API — provides typed query and mutation hooks for 24 tables and 1 custom operations
 
 ## Usage
 
@@ -43,7 +43,6 @@ See the `references/` directory for detailed per-entity API documentation:
 - [agent-message](references/agent-message.md)
 - [agent-persona](references/agent-persona.md)
 - [agent-plan](references/agent-plan.md)
-- [agent-project](references/agent-project.md)
 - [agent-prompt](references/agent-prompt.md)
 - [agent-resource-chunk](references/agent-resource-chunk.md)
 - [agent-resource](references/agent-resource.md)
@@ -56,7 +55,6 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-agent-message](references/platform-agent-message.md)
 - [platform-agent-persona](references/platform-agent-persona.md)
 - [platform-agent-plan](references/platform-agent-plan.md)
-- [platform-agent-project](references/platform-agent-project.md)
 - [platform-agent-prompt](references/platform-agent-prompt.md)
 - [platform-agent-resource-chunk](references/platform-agent-resource-chunk.md)
 - [platform-agent-resource](references/platform-agent-resource.md)

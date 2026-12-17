@@ -26,7 +26,6 @@ const db = createClient({
 | `agentMessage` | findMany, findOne, create, update, delete |
 | `agentPersona` | findMany, findOne, create, update, delete |
 | `agentPlan` | findMany, findOne, create, update, delete |
-| `agentProject` | findMany, findOne, create, update, delete |
 | `agentPrompt` | findMany, findOne, create, update, delete |
 | `agentResourceChunk` | findMany, findOne, create, update, delete |
 | `agentResource` | findMany, findOne, create, update, delete |
@@ -39,7 +38,6 @@ const db = createClient({
 | `platformAgentMessage` | findMany, findOne, create, update, delete |
 | `platformAgentPersona` | findMany, findOne, create, update, delete |
 | `platformAgentPlan` | findMany, findOne, create, update, delete |
-| `platformAgentProject` | findMany, findOne, create, update, delete |
 | `platformAgentPrompt` | findMany, findOne, create, update, delete |
 | `platformAgentResourceChunk` | findMany, findOne, create, update, delete |
 | `platformAgentResource` | findMany, findOne, create, update, delete |
@@ -250,42 +248,6 @@ const updated = await db.agentPlan.update({ where: { id: '<UUID>' }, data: { dat
 
 // Delete
 const deleted = await db.agentPlan.delete({ where: { id: '<UUID>' } }).execute();
-```
-
-### `db.agentProject`
-
-CRUD operations for AgentProject records.
-
-**Fields:**
-
-| Field | Type | Editable |
-|-------|------|----------|
-| `createdAt` | Datetime | No |
-| `databaseId` | UUID | Yes |
-| `id` | UUID | No |
-| `name` | String | Yes |
-| `ownerId` | UUID | Yes |
-| `primaryDatabaseId` | UUID | Yes |
-| `updatedAt` | Datetime | No |
-| `visibility` | String | Yes |
-
-**Operations:**
-
-```typescript
-// List all agentProject records
-const items = await db.agentProject.findMany({ select: { createdAt: true, databaseId: true, id: true, name: true, ownerId: true, primaryDatabaseId: true, updatedAt: true, visibility: true } }).execute();
-
-// Get one by id
-const item = await db.agentProject.findOne({ id: '<UUID>', select: { createdAt: true, databaseId: true, id: true, name: true, ownerId: true, primaryDatabaseId: true, updatedAt: true, visibility: true } }).execute();
-
-// Create
-const created = await db.agentProject.create({ data: { databaseId: '<UUID>', name: '<String>', ownerId: '<UUID>', primaryDatabaseId: '<UUID>', visibility: '<String>' }, select: { id: true } }).execute();
-
-// Update
-const updated = await db.agentProject.update({ where: { id: '<UUID>' }, data: { databaseId: '<UUID>' }, select: { id: true } }).execute();
-
-// Delete
-const deleted = await db.agentProject.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.agentPrompt`
@@ -602,7 +564,6 @@ CRUD operations for AgentThread records.
 | `model` | String | Yes |
 | `ownerId` | UUID | Yes |
 | `parentThreadId` | UUID | Yes |
-| `projectId` | UUID | Yes |
 | `promptTemplateId` | UUID | Yes |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
@@ -615,13 +576,13 @@ CRUD operations for AgentThread records.
 
 ```typescript
 // List all agentThread records
-const items = await db.agentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.agentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.agentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.agentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.agentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.agentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agentThread.update({ where: { id: '<UUID>' }, data: { agentId: '<UUID>' }, select: { id: true } }).execute();
@@ -825,40 +786,6 @@ const updated = await db.platformAgentPlan.update({ where: { id: '<UUID>' }, dat
 
 // Delete
 const deleted = await db.platformAgentPlan.delete({ where: { id: '<UUID>' } }).execute();
-```
-
-### `db.platformAgentProject`
-
-CRUD operations for PlatformAgentProject records.
-
-**Fields:**
-
-| Field | Type | Editable |
-|-------|------|----------|
-| `createdAt` | Datetime | No |
-| `id` | UUID | No |
-| `name` | String | Yes |
-| `ownerId` | UUID | Yes |
-| `updatedAt` | Datetime | No |
-| `visibility` | String | Yes |
-
-**Operations:**
-
-```typescript
-// List all platformAgentProject records
-const items = await db.platformAgentProject.findMany({ select: { createdAt: true, id: true, name: true, ownerId: true, updatedAt: true, visibility: true } }).execute();
-
-// Get one by id
-const item = await db.platformAgentProject.findOne({ id: '<UUID>', select: { createdAt: true, id: true, name: true, ownerId: true, updatedAt: true, visibility: true } }).execute();
-
-// Create
-const created = await db.platformAgentProject.create({ data: { name: '<String>', ownerId: '<UUID>', visibility: '<String>' }, select: { id: true } }).execute();
-
-// Update
-const updated = await db.platformAgentProject.update({ where: { id: '<UUID>' }, data: { name: '<String>' }, select: { id: true } }).execute();
-
-// Delete
-const deleted = await db.platformAgentProject.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.platformAgentPrompt`
@@ -1169,7 +1096,6 @@ CRUD operations for PlatformAgentThread records.
 | `model` | String | Yes |
 | `ownerId` | UUID | Yes |
 | `parentThreadId` | UUID | Yes |
-| `projectId` | UUID | Yes |
 | `promptTemplateId` | UUID | Yes |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
@@ -1182,13 +1108,13 @@ CRUD operations for PlatformAgentThread records.
 
 ```typescript
 // List all platformAgentThread records
-const items = await db.platformAgentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.platformAgentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.platformAgentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.platformAgentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.platformAgentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.platformAgentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformAgentThread.update({ where: { id: '<UUID>' }, data: { agentId: '<UUID>' }, select: { id: true } }).execute();
