@@ -39,6 +39,7 @@ import { AuthCookiePlugin } from '../plugins/auth-cookie-plugin';
 import { createCaptchaPlugin } from '../plugins/captcha-plugin';
 import { DatabaseConnectionLossPlugin } from '../plugins/database-connection-loss-plugin';
 import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
+import { GraphqlRequestSummaryPlugin } from '../plugins/graphql-request-summary-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
 import { WebauthnPlugin } from '../plugins/webauthn-plugin';
@@ -49,6 +50,7 @@ import { generationOf } from './cache-generation';
 import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
+import { extractOperationSummaryFromSource, mergeGraphQLSummary } from './observability/graphql-summary';
 import { IdleReleasingPgSubscriber } from './pg-subscriber';
 import type { ClosableWebSocket } from './websocket';
 import {
@@ -226,6 +228,7 @@ const buildPreset = (
     plugins: [
       ...(configuredPreset.plugins ?? []),
       ...introspection.plugins,
+      GraphqlRequestSummaryPlugin,
       AuthCookiePlugin,
       RequestProtectionPlugin,
       createCaptchaPlugin(serverOptions.captcha),
@@ -431,6 +434,7 @@ const buildPreset = (
           // must not assert identity.
           const headerActorId = req.get('X-Actor-Id');
           if (req.api?.isPublic === false && headerActorId) {
+            req.authMode = 'header';
             const pgSettings: Record<string, string> = {
               ...timeouts,
               role: roleName,
@@ -768,6 +772,11 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         return instance.handler(req, res, next);
       }
     } catch (error) {
+      if (req.body && typeof req.body === 'object') {
+        const body = req.body as { query?: unknown; operationName?: unknown };
+        const { summary } = extractOperationSummaryFromSource(body.query, body.operationName);
+        mergeGraphQLSummary(req, summary);
+      }
       // As with admission control, a 200 would hide a refusal that clients,
       // proxies and load balancers have to act on: answer 503 with a retry hint.
       if (isRetryableRefusal(error) && !res.headersSent) {
