@@ -534,8 +534,8 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
     key: string,
     label: string
   ): Promise<GraphileCacheEntry> => {
-    // Authentication and other middleware may await between API resolution
-    // and handler creation. A pre-recovery request must resolve again too.
+    // Guard against a flush landing between API resolution (or resolveAgain)
+    // and handler creation.
     if (req.apiGeneration !== undefined && req.apiGeneration !== generationOf(key)) {
       throw new ServiceInvalidatedError(key);
     }
@@ -737,9 +737,9 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
             log.warn(`${label} Resolving service ${key} again could not reach the database: ${cause}`);
             throw errors.SERVICE_UNAVAILABLE();
           }
-          if (isRetryableRefusal(resolveError)) {
+          if (resolveError instanceof ConstructiveError && resolveError.code === 'SCHEMA_BUILD_UNAVAILABLE') {
             log.warn(`${label} Service ${key} kept changing while resolving it again; asking the client to retry`);
-            if (resolveError.code === 'SCHEMA_BUILD_UNAVAILABLE') serviceKeptChanging = true;
+            serviceKeptChanging = true;
             throw resolveError;
           }
           log.error(`${label} Resolving service ${key} again failed`, resolveError);

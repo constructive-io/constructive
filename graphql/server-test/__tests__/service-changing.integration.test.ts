@@ -94,6 +94,14 @@ describe('a service that keeps changing while its handler builds', () => {
       .set('Host', 'app.test.constructive.io')
       .send({ query: '{ __typename }' });
 
+  const expectRetryable503 = (res: supertest.Response) => {
+    expect(res.status).toBe(503);
+    expect(res.headers['retry-after']).toBe('2');
+    expect(res.body.errors).toHaveLength(1);
+    expect(res.body.errors[0].extensions.code).toBe('SCHEMA_BUILD_UNAVAILABLE');
+    expect(res.body.data).toBeUndefined();
+  };
+
   beforeAll(async () => {
     ({ request, pg, db, teardown } = await getConnections(
       {
@@ -139,11 +147,7 @@ describe('a service that keeps changing while its handler builds', () => {
     const refused = await post();
 
     expect(builds).toBe(3);
-    expect(refused.status).toBe(503);
-    expect(refused.headers['retry-after']).toBe('2');
-    expect(refused.body.errors).toHaveLength(1);
-    expect(refused.body.errors[0].extensions.code).toBe('SCHEMA_BUILD_UNAVAILABLE');
-    expect(refused.body.data).toBeUndefined();
+    expectRetryable503(refused);
 
     // The setup jobs are done: the retry is built once and served.
     mockDuringBuild = async () => {
@@ -166,11 +170,7 @@ describe('a service that keeps changing while its handler builds', () => {
     const refused = await postHost();
 
     expect(resolves).toBe(3);
-    expect(refused.status).toBe(503);
-    expect(refused.headers['retry-after']).toBe('2');
-    expect(refused.body.errors).toHaveLength(1);
-    expect(refused.body.errors[0].extensions.code).toBe('SCHEMA_BUILD_UNAVAILABLE');
-    expect(refused.body.data).toBeUndefined();
+    expectRetryable503(refused);
 
     // Once flushes stop, the retry resolves and serves 200.
     mockDuringResolve = undefined;
@@ -181,11 +181,15 @@ describe('a service that keeps changing while its handler builds', () => {
 
   it('answers a retryable 503 when re-resolving inside graphile keeps changing', async () => {
     await flushService({ pg: pg.config, api }, databaseId);
+    let builds = 0;
+    let resolves = 0;
     // Initial createApiMiddleware resolves cleanly, then the handler build is flushed,
     // and every subsequent re-resolution inside graphile is flushed too.
     mockDuringBuild = async () => {
+      builds += 1;
       mockDuringBuild = undefined;
       mockDuringResolve = async () => {
+        resolves += 1;
         await flushService({ pg: pg.config, api }, databaseId);
       };
       await flushService({ pg: pg.config, api }, databaseId);
@@ -193,11 +197,9 @@ describe('a service that keeps changing while its handler builds', () => {
 
     const refused = await postHost();
 
-    expect(refused.status).toBe(503);
-    expect(refused.headers['retry-after']).toBe('2');
-    expect(refused.body.errors).toHaveLength(1);
-    expect(refused.body.errors[0].extensions.code).toBe('SCHEMA_BUILD_UNAVAILABLE');
-    expect(refused.body.data).toBeUndefined();
+    expect(builds).toBe(1);
+    expect(resolves).toBe(3);
+    expectRetryable503(refused);
 
     mockDuringResolve = undefined;
     const retry = await postHost();

@@ -287,18 +287,26 @@ describe('API resolution across listener recovery', () => {
     }
   );
 
-  it('answers a retryable GraphQL 503 with Retry-After when API config keeps changing during resolution', async () => {
-    clearGenerations();
+  const mockRes = () => {
+    const set = jest.fn();
+    const json = jest.fn();
+    const send = jest.fn();
+    const status = jest.fn(() => ({ json, send }));
+    const res = { headersSent: false, set, status } as unknown as Response;
+    return { res, set, status, json, send };
+  };
+
+  const mockFlushingQuery = (stage: 'lookup' | 'validation') => {
     let reads = 0;
     const query = jest.fn(async (sql: string, params: unknown[]) => {
-      if (sql === SERVER_LOGIN_VALIDATION_SQL || sql.includes('pg_catalog.pg_roles')) {
+      if (sql === SERVER_LOGIN_VALIDATION_SQL) return { rows: [] };
+      if (sql.includes('pg_catalog.pg_roles')) {
+        if (stage === 'validation') evictServiceKey('api:db-123:customer-api');
         return { rows: [] };
       }
-      if (Array.isArray(params[0])) {
-        return { rows: [{ schema_name: 'metaschema_public' }] };
-      }
+      if (Array.isArray(params[0])) return { rows: [{ schema_name: 'metaschema_public' }] };
       reads += 1;
-      evictServiceKey('api:db-123:customer-api');
+      if (stage === 'lookup') evictServiceKey('api:db-123:customer-api');
       return {
         rows: [{
           api_id: 'api-123',
@@ -311,12 +319,13 @@ describe('API resolution across listener recovery', () => {
       };
     });
     mockGetPgPool.mockReturnValue({ query } as unknown as Pool);
+    return () => reads;
+  };
 
-    const set = jest.fn();
-    const json = jest.fn();
-    const send = jest.fn();
-    const status = jest.fn(() => ({ json, send }));
-    const res = { headersSent: false, set, status } as unknown as Response;
+  it('answers a retryable GraphQL 503 with Retry-After when API config keeps changing during resolution', async () => {
+    clearGenerations();
+    const getReads = mockFlushingQuery('lookup');
+    const { res, set, status, json, send } = mockRes();
     const next = jest.fn();
     const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const logWarn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -328,7 +337,7 @@ describe('API resolution across listener recovery', () => {
         next
       );
 
-      expect(reads).toBe(3);
+      expect(getReads()).toBe(3);
       expect(next).not.toHaveBeenCalled();
       expect(send).not.toHaveBeenCalled();
       expect(status).toHaveBeenCalledWith(503);
@@ -351,34 +360,10 @@ describe('API resolution across listener recovery', () => {
 
   it('answers a retryable REST JSON 503 with Retry-After on non-GraphQL paths when API config keeps changing', async () => {
     clearGenerations();
-    const query = jest.fn(async (sql: string, params: unknown[]) => {
-      if (sql === SERVER_LOGIN_VALIDATION_SQL || sql.includes('pg_catalog.pg_roles')) {
-        return { rows: [] };
-      }
-      if (Array.isArray(params[0])) {
-        return { rows: [{ schema_name: 'metaschema_public' }] };
-      }
-      evictServiceKey('api:db-123:customer-api');
-      return {
-        rows: [{
-          api_id: 'api-123',
-          database_id: 'db-123',
-          role_name: 'authenticated',
-          anon_role: 'anonymous',
-          is_public: false,
-          schemas: ['api_public']
-        }]
-      };
-    });
-    mockGetPgPool.mockReturnValue({ query } as unknown as Pool);
-
+    mockFlushingQuery('lookup');
     const req = createRequest({ host: 'admin.localhost', 'X-Database-Id': 'db-123', 'X-Api-Name': 'customer-api' });
     (req as { path: string }).path = '/v1/threads';
-    const set = jest.fn();
-    const json = jest.fn();
-    const send = jest.fn();
-    const status = jest.fn(() => ({ json, send }));
-    const res = { headersSent: false, set, status } as unknown as Response;
+    const { res, set, status, json, send } = mockRes();
     const next = jest.fn();
     const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const logWarn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -405,25 +390,7 @@ describe('API resolution across listener recovery', () => {
 
   it('rejects getApiConfig with SCHEMA_BUILD_UNAVAILABLE when role validation keeps straddling flushes', async () => {
     clearGenerations();
-    const query = jest.fn(async (sql: string, params: unknown[]) => {
-      if (sql === SERVER_LOGIN_VALIDATION_SQL) return { rows: [] };
-      if (sql.includes('pg_catalog.pg_roles')) {
-        evictServiceKey('api:db-123:customer-api');
-        return { rows: [] };
-      }
-      if (Array.isArray(params[0])) return { rows: [{ schema_name: 'metaschema_public' }] };
-      return {
-        rows: [{
-          api_id: 'api-123',
-          database_id: 'db-123',
-          role_name: 'authenticated',
-          anon_role: 'anonymous',
-          is_public: false,
-          schemas: ['api_public']
-        }]
-      };
-    });
-    mockGetPgPool.mockReturnValue({ query } as unknown as Pool);
+    mockFlushingQuery('validation');
     const req = createRequest({ host: 'admin.localhost', 'X-Database-Id': 'db-123', 'X-Api-Name': 'customer-api' });
 
     const rejected = await getApiConfig(createPrivateOptions(), req).catch((e: unknown) => e);

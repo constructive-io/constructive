@@ -310,15 +310,19 @@ describe('flushService generation eviction', () => {
     clearGenerations();
   });
 
+  const deferredHostnames = () => {
+    let resolve!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
+    mockRoutingQuery.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    return (...hostnames: string[]) => resolve({
+      rows: hostnames.map((hostname) => ({ hostname })),
+      rowCount: hostnames.length
+    });
+  };
+
   it('evicts a cached hostname only once across the api_hostnames await boundary', async () => {
     svcCache.set(HOST, { databaseId: DATABASE_ID } as any);
     graphileCache.set(HOST, { cached: true, heapBytes: 1 } as any);
-
-    let resolveHostnames!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
-    const hostnamesPending = new Promise<{ rows: Array<{ hostname: string }>; rowCount: number }>((resolve) => {
-      resolveHostnames = resolve;
-    });
-    mockRoutingQuery.mockReturnValueOnce(hostnamesPending);
+    const resolveHostnames = deferredHostnames();
 
     const before = generationOf(HOST);
     const flushing = flushService(publicOpts, DATABASE_ID);
@@ -333,7 +337,7 @@ describe('flushService generation eviction', () => {
     const postCommitEntry = { databaseId: DATABASE_ID, fresh: true } as any;
     svcCache.set(HOST, postCommitEntry);
 
-    resolveHostnames({ rows: [{ hostname: HOST }], rowCount: 1 });
+    resolveHostnames(HOST);
     await flushing;
 
     // A single flushService call must not bump generation a second time or drop the post-commit entry.
@@ -342,11 +346,7 @@ describe('flushService generation eviction', () => {
   });
 
   it('still evicts a cold hostname returned by api_hostnames once and deduplicates duplicate rows', async () => {
-    let resolveHostnames!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
-    const hostnamesPending = new Promise<{ rows: Array<{ hostname: string }>; rowCount: number }>((resolve) => {
-      resolveHostnames = resolve;
-    });
-    mockRoutingQuery.mockReturnValueOnce(hostnamesPending);
+    const resolveHostnames = deferredHostnames();
 
     const before = generationOf(HOST);
     const flushing = flushService(publicOpts, DATABASE_ID);
@@ -356,7 +356,7 @@ describe('flushService generation eviction', () => {
     // Pre-commit lookup finishes during the SQL await and populates svcCache with stale data.
     svcCache.set(HOST, { databaseId: DATABASE_ID, stale: true } as any);
 
-    resolveHostnames({ rows: [{ hostname: HOST }, { hostname: HOST }], rowCount: 2 });
+    resolveHostnames(HOST, HOST);
     await flushing;
 
     expect(generationOf(HOST)).toBe(before + 1);
@@ -364,11 +364,8 @@ describe('flushService generation eviction', () => {
   });
 
   it('prevents an older in-flight flush from evicting a hostname rebuilt after a newer flush', async () => {
-    let resolveFirst!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
-    let resolveSecond!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
-    mockRoutingQuery
-      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
-      .mockReturnValueOnce(new Promise((resolve) => { resolveSecond = resolve; }));
+    const resolveFirst = deferredHostnames();
+    const resolveSecond = deferredHostnames();
 
     // Flush #1 starts while HOST is cold.
     const flush1 = flushService(publicOpts, DATABASE_ID);
@@ -385,23 +382,20 @@ describe('flushService generation eviction', () => {
     svcCache.set(HOST, postCommit2);
 
     // Both api_hostnames queries finish out of order.
-    resolveFirst({ rows: [{ hostname: HOST }], rowCount: 1 });
+    resolveFirst(HOST);
     await flush1;
     expect(generationOf(HOST)).toBe(genAfterFlush2);
     expect(svcCache.get(HOST)).toBe(postCommit2);
 
-    resolveSecond({ rows: [{ hostname: HOST }], rowCount: 1 });
+    resolveSecond(HOST);
     await flush2;
     expect(generationOf(HOST)).toBe(genAfterFlush2);
     expect(svcCache.get(HOST)).toBe(postCommit2);
   });
 
   it('still evicts an entry cached between two sequential flushes when the second flush started while cold', async () => {
-    let resolveFirst!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
-    let resolveSecond!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
-    mockRoutingQuery
-      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
-      .mockReturnValueOnce(new Promise((resolve) => { resolveSecond = resolve; }));
+    const resolveFirst = deferredHostnames();
+    const resolveSecond = deferredHostnames();
 
     // Flush #1 evicts cached HOST synchronously (gen 0 -> 1).
     svcCache.set(HOST, { databaseId: DATABASE_ID, version: 0 } as any);
@@ -415,20 +409,19 @@ describe('flushService generation eviction', () => {
     svcCache.set(HOST, { databaseId: DATABASE_ID, version: 1 } as any);
 
     // Flush #1 finishes: HOST was already evicted by flush #1, so flush #1 doesn't touch it.
-    resolveFirst({ rows: [{ hostname: HOST }], rowCount: 1 });
+    resolveFirst(HOST);
     await flush1;
     expect(generationOf(HOST)).toBe(genAfterFlush1);
 
     // Flush #2 finishes: HOST has NOT been evicted since flush #2 started, so flush #2 MUST evict it.
-    resolveSecond({ rows: [{ hostname: HOST }], rowCount: 1 });
+    resolveSecond(HOST);
     await flush2;
     expect(generationOf(HOST)).toBeGreaterThan(genAfterFlush1);
     expect(svcCache.get(HOST)).toBeUndefined();
   });
 
   it('does not re-evict after listener reconnect already invalidated all keys', async () => {
-    let resolveHostnames!: (value: { rows: Array<{ hostname: string }>; rowCount: number }) => void;
-    mockRoutingQuery.mockReturnValueOnce(new Promise((resolve) => { resolveHostnames = resolve; }));
+    const resolveHostnames = deferredHostnames();
 
     const flushing = flushService(publicOpts, DATABASE_ID);
     evictAllServiceKeys();
@@ -436,7 +429,7 @@ describe('flushService generation eviction', () => {
     const postReconnect = { databaseId: DATABASE_ID, fresh: true } as any;
     svcCache.set(HOST, postReconnect);
 
-    resolveHostnames({ rows: [{ hostname: HOST }], rowCount: 1 });
+    resolveHostnames(HOST);
     await flushing;
 
     expect(generationOf(HOST)).toBe(genAfterReconnect);
