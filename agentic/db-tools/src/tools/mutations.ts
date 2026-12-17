@@ -2,7 +2,7 @@ import { type HarnessTool, identifierParam, listed, strictObject, textParam, typ
 import { z } from 'zod';
 
 import { tablesNamed } from '../access';
-import { toFieldDefault, toFieldType } from '../blueprint/field-type';
+import { DEFAULT_FORMS, sqlExpressionKind, toFieldDefault, toFieldType } from '../blueprint/field-type';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
 import { projectReady } from '../ready';
@@ -180,6 +180,21 @@ export const deleteTableTool: HarnessTool<typeof DeleteTableZod, MutationDetails
 
 // ── create_field ──────────────────────────────────────────────────────────
 
+const DEFAULT_VALUE_WORDS =
+  'A plain value as it is stored (draft, 42, true, a uuid), a function call ("now()", "uuid_generate_v4()"), a keyword ' +
+  '("CURRENT_TIMESTAMP"), or a value with its type in SQL ("\'{}\'::jsonb"). Other SQL expressions are not taken.';
+
+// A field's default as text, a number, true or false, or null; text that is a SQL expression no default can hold is
+// refused before anything changes, since it would otherwise be stored as the value itself.
+const defaultValueParam = (description: string) =>
+  z
+    .union([z.string(), z.number(), z.boolean(), z.null()])
+    .superRefine((value, ctx) => {
+      const kind = sqlExpressionKind(value);
+      if (kind) ctx.addIssue({ code: 'custom', message: `${kind} is not a default the field can hold: give ${DEFAULT_FORMS}` });
+    })
+    .describe(description);
+
 const CreateFieldZod = strictObject('the input', {
   table_name: identifierParam().describe('Name of the table to add the field to'),
   field_name: identifierParam().describe('Field name in snake_case'),
@@ -188,10 +203,7 @@ const CreateFieldZod = strictObject('the input', {
       'PostgreSQL type: text, integer, smallint, numeric, boolean, date, timestamp, timestamptz, time, json, jsonb, inet, email, url, image, upload',
     ),
   is_required: z.boolean().describe('Whether the field is NOT NULL. Defaults to false.').optional(),
-  default_value: z
-    .union([z.string(), z.number(), z.boolean(), z.null()])
-    .describe('SQL default expression as text, e.g. "now()", "\'draft\'"; or a number, true or false for a constant')
-    .optional(),
+  default_value: defaultValueParam(DEFAULT_VALUE_WORDS).optional(),
   is_unique: z
     .boolean()
     .describe('Whether the field has a unique constraint. Defaults to false.')
@@ -289,10 +301,7 @@ const UpdateFieldZod = strictObject('the input', {
   field_name: identifierParam().describe('Current field name'),
   new_name: identifierParam().describe('New field name in snake_case (if renaming)').optional(),
   is_required: z.boolean().describe('Set NOT NULL constraint').optional(),
-  default_value: z
-    .union([z.string(), z.number(), z.boolean(), z.null()])
-    .describe('New SQL default expression as text, a number, true or false for a constant, or null to remove')
-    .optional(),
+  default_value: defaultValueParam(`The new default, or null to remove it. ${DEFAULT_VALUE_WORDS}`).optional(),
   is_unique: z.boolean().describe('Set or remove unique constraint').optional(),
 })
   .superRefine((params, ctx) => {
