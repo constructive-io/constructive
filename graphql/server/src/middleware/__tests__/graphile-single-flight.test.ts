@@ -267,7 +267,7 @@ describe('graphile single-flight handler creation', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('fails the request with the reason when the service keeps changing during every build', async () => {
+  it('answers a retryable 503 when the service keeps changing during every build', async () => {
     const handler = jest.fn();
     const release = jest.fn().mockResolvedValue(undefined);
     mockCreateGraphileInstance.mockImplementation(async () => {
@@ -283,18 +283,31 @@ describe('graphile single-flight handler creation', () => {
     mockGetApiConfig.mockImplementation(async () => makeRequest().api);
 
     const middleware = graphile({ graphile: {} } as any);
-    const response = { headersSent: true } as unknown as Response;
+    const set = jest.fn();
+    const json = jest.fn();
+    const status = jest.fn(() => ({ json }));
+    const response = { headersSent: false, set, status } as unknown as Response;
     const next = jest.fn();
+    const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     await middleware(makeRequest(), response, next);
 
     expect(mockCreateGraphileInstance).toHaveBeenCalledTimes(3);
     expect(mockGetApiConfig).toHaveBeenCalledTimes(2);
     expect(release).toHaveBeenCalledTimes(3);
     expect(handler).not.toHaveBeenCalled();
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(next.mock.calls[0][0].message).toContain('invalidated while its handler was being built');
+    expect(next).not.toHaveBeenCalled();
+    // A refusal the client retries, not a masked internal error under HTTP 200.
+    expect(status).toHaveBeenCalledWith(503);
+    expect(set).toHaveBeenCalledWith({ 'Retry-After': '2' });
+    const [error] = json.mock.calls[0][0].errors;
+    expect(error.extensions).toEqual(
+      expect.objectContaining({ code: 'SCHEMA_BUILD_UNAVAILABLE', http: 503, requestId: 'request-id' })
+    );
+    expect(error.extensions.errorId).toBeUndefined();
     // The service cache key stays in the log, never in what the client is sent.
-    expect(next.mock.calls[0][0].message).not.toContain('service-key');
+    expect(JSON.stringify(json.mock.calls[0][0])).not.toContain('service-key');
+    expect(logError).not.toHaveBeenCalled();
+    logError.mockRestore();
     expect(getInFlightCount()).toBe(0);
   });
 

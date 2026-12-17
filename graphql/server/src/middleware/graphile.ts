@@ -115,7 +115,8 @@ export function getBuildSlotStats(): { active: number; queued: number } {
 
 /**
  * The retryable refusals this middleware answers with 503: a build that could
- * not get a slot, and a build that could not reach the database.
+ * not get a slot or whose service kept changing under it, and a build that
+ * could not reach the database.
  */
 const RETRYABLE_REFUSALS = new Set(['SCHEMA_BUILD_UNAVAILABLE', 'SERVICE_UNAVAILABLE']);
 const isRetryableRefusal = (error: unknown): error is ConstructiveError =>
@@ -511,9 +512,18 @@ const handlerFailure = (reason: string, context: Record<string, unknown>) =>
 /**
  * How many times one request resolves its service. A request that starts a
  * handler build just before a schema change's flush resolves once more; a
- * service that keeps changing past that fails the request with the reason.
+ * service that keeps changing past that (a new database whose post-provision
+ * jobs are still writing its routes) is refused as retryable. The request
+ * holds no more builds: the client's retry arrives after the changes settle.
  */
 const MAX_SERVICE_RESOLUTIONS = 3;
+
+/**
+ * Seconds a client is asked to wait (`Retry-After`) when its service kept
+ * changing during every handler build. The changes come in bursts of a few
+ * seconds, and a retry that meets another burst is refused the same way.
+ */
+const SERVICE_CHANGING_RETRY_AFTER_SECONDS = 2;
 
 export const graphile = (opts: ConstructiveOptions): RequestHandler => {
   const observabilityEnabled = isGraphqlObservabilityEnabled(opts.server?.host);
@@ -699,6 +709,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
 
   return async (req: Request, res: Response, next: NextFunction) => {
     const label = reqLabel(req);
+    let serviceKeptChanging = false;
     try {
       let api = req.api;
       if (!api) {
@@ -723,8 +734,9 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         } catch (error) {
           if (!(error instanceof ServiceInvalidatedError)) throw error;
           if (resolution >= MAX_SERVICE_RESOLUTIONS) {
-            log.warn(`${label} Service ${key} changed during ${resolution} handler builds; giving up`);
-            throw handlerFailure(error.message, { cacheKey: key, cause: error.message });
+            log.warn(`${label} Service ${key} changed during ${resolution} handler builds; asking the client to retry`);
+            serviceKeptChanging = true;
+            throw errors.SCHEMA_BUILD_UNAVAILABLE();
           }
           log.info(`${label} Service ${key} changed while its handler was being built; resolving it again`);
           let resolved: Awaited<ReturnType<typeof getApiConfig>>;
@@ -760,11 +772,14 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
       // proxies and load balancers have to act on: answer 503 with a retry hint.
       if (isRetryableRefusal(error) && !res.headersSent) {
         // The queue turns over within its wait; the database is expected back
-        // sooner, as the error handler tells clients for every other route.
+        // sooner, as the error handler tells clients for every other route, and
+        // a burst of service changes sooner still.
         const retryAfter =
           error.code === 'SERVICE_UNAVAILABLE'
             ? String(DATABASE_RETRY_AFTER_SECONDS)
-            : retryAfterSeconds(buildLimits.queueWaitMs);
+            : serviceKeptChanging
+              ? String(SERVICE_CHANGING_RETRY_AFTER_SECONDS)
+              : retryAfterSeconds(buildLimits.queueWaitMs);
         respondWithGraphQLError(res, error, {
           status: 503,
           headers: { 'Retry-After': retryAfter },
