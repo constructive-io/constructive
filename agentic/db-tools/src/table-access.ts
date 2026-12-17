@@ -25,6 +25,7 @@ import { AUTHZ_NODES, isObject, part } from './access/policies';
 import { fieldTypeToTypeName } from './blueprint/field-type';
 import type { ProjectContext } from './context';
 import { DESCRIBE_SCHEMA, failureFromError, failureFromErrors, type FailureMeaning, type Result, suggest } from './failure';
+import { generationOf, type GenerationStorage } from './generated-field';
 import { notFound, renamed, type ResolvedSchema } from './schema-resolve';
 
 export type SchemaField = {
@@ -32,6 +33,8 @@ export type SchemaField = {
   type: string;
   isRequired: boolean;
   defaultValue: string | null;
+  /** Set for a computed column: how Postgres keeps it, and its expression as SQL when this package can print it. */
+  generation?: { storage: GenerationStorage; sql?: string };
   min?: number;
   max?: number;
   regexp?: string;
@@ -186,7 +189,22 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     const where = { tableId: { in: tableIds } };
     const [fieldsResult, policiesResult, grantsResult, derivesResult] = await Promise.all([
       api.field
-        .findMany({ select: { id: true, name: true, type: true, isRequired: true, defaultValue: true, min: true, max: true, regexp: true, tableId: true }, where })
+        .findMany({
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            isRequired: true,
+            defaultValue: true,
+            generationExpression: true,
+            generationType: true,
+            min: true,
+            max: true,
+            regexp: true,
+            tableId: true,
+          },
+          where,
+        })
         .execute(),
       api.policy
         .findMany({
@@ -234,6 +252,7 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
           type: fieldTypeToTypeName(field.type),
           isRequired: Boolean(field.isRequired),
           defaultValue: toDefaultValueString(field.defaultValue),
+          ...(field.generationExpression == null ? {} : { generation: generationOf(field.generationType, field.generationExpression) }),
           ...(field.min == null ? {} : { min: field.min }),
           ...(field.max == null ? {} : { max: field.max }),
           ...(field.regexp == null ? {} : { regexp: field.regexp }),

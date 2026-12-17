@@ -5,6 +5,7 @@ import { tablesNamed } from '../access';
 import { toFieldDefault, toFieldType } from '../blueprint/field-type';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
+import { computedFieldProblem, computedFieldReads, generationSql } from '../generated-field';
 import { projectReady } from '../ready';
 import {
   findUniqueConstraintId,
@@ -196,21 +197,56 @@ const CreateFieldZod = strictObject('the input', {
     .boolean()
     .describe('Whether the field has a unique constraint. Defaults to false.')
     .optional(),
+  generation_expression: z
+    .record(z.string(), z.unknown())
+    .describe(
+      'Makes the field a computed column: the database computes its value from other fields of the same row and keeps it up to date, ' +
+        'so no one writes it. The expression as JSON: {"column": "amount"} reads a field; {"value": 50000}, or a plain number, text or ' +
+        'boolean, is a constant; {"operator": ">", "left": …, "right": …} applies an operator (=, <>, <, >, <=, >=, +, -, *, /, ||, AND, OR); ' +
+        '{"function": "round", "args": […]} calls a function that always gives the same result (not now(), random() or concat()); ' +
+        '{"case": [{"when": …, "then": …}], "else": …} picks a value; any of them takes "cast": {"name": "numeric"}. It reads only ' +
+        'fields of this table that are not computed themselves, and its result must fit type: a comparison needs boolean. ' +
+        'Example: {"operator": ">", "left": {"column": "amount"}, "right": 50000}. Takes no default_value.',
+    )
+    .optional(),
+  generation_type: z
+    .enum(['stored', 'virtual'])
+    .describe(
+      'How a computed column is kept: "stored" (the default) computes it when the row is written; "virtual" computes it each time it is read, ' +
+        'takes only types built into PostgreSQL and cannot be unique. Only with generation_expression.',
+    )
+    .optional(),
 });
 
-/** What create_field checks before it changes anything: the project, the table, and that the field's stored name is free. */
+/**
+ * What create_field checks before it changes anything: a computed column's input, the project, the table, that the
+ * field's stored name is free, and the fields a computed column reads.
+ */
 export async function createFieldReady(params: z.infer<typeof CreateFieldZod>, cwd: string): Promise<Result<Named>> {
+  const computed = computedFieldProblem(params);
+  if (computed) return { kind: 'failed', failure: computed };
   const ready = await namedReady(cwd, params.table_name);
   if (ready.kind === 'failed') return ready;
   const taken = fieldTaken(ready.value.table, params.field_name, storedName(params.field_name) ?? params.field_name);
-  return taken ? { kind: 'failed', failure: taken } : ready;
+  if (taken) return { kind: 'failed', failure: taken };
+  const reads = computedFieldReads(params, ready.value.table);
+  return reads ? { kind: 'failed', failure: reads } : ready;
 }
+
+// Postgres refuses a computed column it cannot build, and the backend keeps its words from the caller.
+const COMPUTED_REFUSED_HINT =
+  'Postgres most often refuses a computed column whose expression calls a function that can change (now(), concat()), reads a computed ' +
+  'field, gives a value that does not fit the type, or fails on a row the table already has (a division by zero). Check those; if the ' +
+  'expression is right, give the error id to the backend operator.';
 
 export const createFieldTool: HarnessTool<typeof CreateFieldZod, MutationDetails> = {
   name: 'create_field',
   label: 'Create field',
-  description: 'Add a new field (column) to an existing table in the project database.',
-  promptSnippet: 'create_field: add a column to an existing table. Gated.',
+  description:
+    'Add a new field (column) to an existing table in the project database. With generation_expression the field is a computed column: ' +
+    'Postgres computes it from the other fields of its row whenever the row is written (stored) or read (virtual), so it is read-only ' +
+    'and stays up to date, rows the table already has included.',
+  promptSnippet: 'create_field: add a column to an existing table, or a computed column from the fields of its row. Gated.',
   parameters: CreateFieldZod,
   effect: 'write',
   async execute(params: z.infer<typeof CreateFieldZod>, ctx) {
@@ -231,6 +267,8 @@ export const createFieldTool: HarnessTool<typeof CreateFieldZod, MutationDetails
             defaultValue: toFieldDefault(params.default_value) as unknown as
               | Record<string, unknown>
               | undefined,
+            ...(params.generation_expression === undefined ? {} : { generationExpression: params.generation_expression }),
+            ...(params.generation_type === undefined ? {} : { generationType: params.generation_type }),
           },
           select: { id: true, name: true, type: true },
         })
@@ -243,7 +281,10 @@ export const createFieldTool: HarnessTool<typeof CreateFieldZod, MutationDetails
       // The backend stores the name it was given in its own form (inflection.underscore).
       const stored = result.createField.field.name ?? params.field_name;
       const field = stored === params.field_name ? stored : `${stored} (stored from "${params.field_name}")`;
-      const added = `Added field ${table.name}.${field}.`;
+      const computed = params.generation_expression === undefined ? undefined : generationSql(params.generation_expression);
+      const added = params.generation_expression === undefined
+        ? `Added field ${table.name}.${field}.`
+        : `Added computed field ${table.name}.${field} (${params.generation_type ?? 'stored'}, read-only)${computed ? ` = ${computed}` : ''}.`;
       if (params.is_unique) {
         const hint = 'Add the unique constraint to the field again.';
         const retry = suggest('update_field', { table_name: table.name, field_name: stored, is_unique: true }, 'Add the unique constraint');
@@ -270,12 +311,22 @@ export const createFieldTool: HarnessTool<typeof CreateFieldZod, MutationDetails
 
       return ok(added);
     } catch (err) {
-      return fail(
-        failureFromError(err, `Failed to add field "${params.field_name}" to "${params.table_name}"`, {
-          taken: `a field named "${params.field_name}" already exists on "${params.table_name}".`,
-          check: DESCRIBE_SCHEMA,
-        }),
-      );
+      const failure = failureFromError(err, `Failed to add field "${params.field_name}" to "${params.table_name}"`, {
+        taken: `a field named "${params.field_name}" already exists on "${params.table_name}".`,
+        check: DESCRIBE_SCHEMA,
+        ...(params.generation_expression === undefined
+          ? {}
+          : {
+            notNull: {
+              message: 'a row the table already has gives the expression no value (a field it reads is empty), so the computed column cannot be required.',
+              hint: 'Leave is_required off, or give the empty case a value with coalesce() or case.',
+              calls: [DESCRIBE_SCHEMA],
+            },
+          }),
+      });
+      // An internal error while Postgres builds a computed column most often comes from its expression.
+      const computedRefused = params.generation_expression !== undefined && failure.code === 'failed' && failure.errorId !== undefined;
+      return fail(computedRefused ? { ...failure, hint: COMPUTED_REFUSED_HINT } : failure);
     }
   },
 };

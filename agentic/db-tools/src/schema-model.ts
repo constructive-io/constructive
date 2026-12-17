@@ -7,6 +7,7 @@ import type { QueryResult } from '@constructive-io/graphql-query/runtime';
 
 import { isInternalPolicy } from './blueprint/internal-policies';
 import type { ProjectContext } from './context';
+import { generationOf } from './generated-field';
 import { answerText, type GraphQLError, thrownText } from './graphql-http';
 import { columnDefault, fkAction, normalizeType, readCheck } from './schema-model/normalize';
 
@@ -41,9 +42,21 @@ export type ModelColumn = {
   isUnique: boolean;
   /** An identity or generated column. */
   generated: boolean;
+  /** Set for a generated (computed) column, not an identity one: how Postgres keeps it, and its expression. */
+  generation?: ColumnGeneration;
   label?: string;
   description?: string;
   smartTags?: Record<string, unknown>;
+};
+
+/** A computed column: how Postgres keeps it, and its expression. */
+export type ColumnGeneration = {
+  /** `stored`: computed when its row is written; `virtual`: computed each time it is read. */
+  storage: 'stored' | 'virtual';
+  /** The expression as SQL, as `generationSql` prints it; absent when that cannot print a part of it. */
+  sql?: string;
+  /** The expression as the backend keeps it (Postgres syntax tree JSON), to keep or compare when `sql` is absent. */
+  expression: Record<string, unknown>;
 };
 
 export type FkAction = 'cascade' | 'set_null' | 'restrict' | 'no_action' | 'set_default';
@@ -272,6 +285,7 @@ export async function readSchemaModel(context: ProjectContext): Promise<SchemaMo
           defaultValue: true,
           chk: true,
           chkExpr: true,
+          generationExpression: true,
           generationType: true,
           identityGeneration: true,
           label: true,
@@ -376,6 +390,8 @@ export async function readSchemaModel(context: ProjectContext): Promise<SchemaMo
     const columns = (fieldsByTable.get(table.id) ?? [])
       .map((field, index): ModelColumn => {
         const chk = asRecord(field.chk);
+        const expression = asRecord(field.generationExpression);
+        const generation: ColumnGeneration | undefined = expression ? { ...generationOf(field.generationType, expression), expression } : undefined;
         const sources = [
           chk && 'expression' in chk ? chk.expression : field.chk,
           field.chkExpr,
@@ -397,6 +413,7 @@ export async function readSchemaModel(context: ProjectContext): Promise<SchemaMo
           isPrimaryKey: pkIds.has(field.id),
           isUnique: uniqueIds.has(field.id),
           generated: Boolean(field.generationType || field.identityGeneration),
+          ...(generation ? { generation } : {}),
           ...(field.label ? { label: field.label } : {}),
           ...(field.description ? { description: field.description } : {}),
           ...(field.smartTags ? { smartTags: field.smartTags } : {}),
