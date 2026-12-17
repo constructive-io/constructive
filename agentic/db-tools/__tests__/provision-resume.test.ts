@@ -326,4 +326,49 @@ describe('provision_database pending tickets', () => {
       expect.objectContaining({ tool: 'replace_database', input: { database_name: 'my-app-site-2', with_site: true } }),
     ]);
   });
+
+  it('classifies DOMAIN_ALREADY_CLAIMED failed tickets as name-taken and SUBDOMAIN_LABEL_RESERVED as invalid-input', async () => {
+    const claimedTicket = {
+      id: 'a0000000-0000-4000-8000-000000000011',
+      status: 'failed',
+      bootstrapStatus: null as string | null,
+      databaseId: null as string | null,
+      errorMessage: '[run] DOMAIN_ALREADY_CLAIMED',
+      bootstrapError: null as string | null,
+    };
+    mockRequestDatabase.mockResolvedValueOnce(requested(claimedTicket));
+    mockFindTicket.mockResolvedValueOnce(ticketRead(claimedTicket));
+    mockListOwn.mockResolvedValueOnce({ databaseProvisionModules: { nodes: [] } });
+
+    const claimed = await createProvisionDatabaseTool(refuse).execute(
+      { database_name: 'fundraise', with_site: true },
+      { cwd },
+    );
+    expect(claimed.details).toMatchObject({ success: false, code: 'name-taken' });
+    expect(claimed.failure?.message).toMatch(/already taken/i);
+    expect(claimed.failure?.calls).toEqual([
+      expect.objectContaining({ tool: 'provision_database', input: { with_site: true }, choose: ['database_name'] }),
+    ]);
+
+    const reservedTicket = {
+      id: 'a0000000-0000-4000-8000-000000000012',
+      status: 'failed',
+      bootstrapStatus: null as string | null,
+      databaseId: null as string | null,
+      errorMessage: '[run] SUBDOMAIN_LABEL_RESERVED',
+      bootstrapError: null as string | null,
+    };
+    mockRequestDatabase.mockResolvedValueOnce(requested(reservedTicket));
+    mockFindTicket.mockResolvedValueOnce(ticketRead(reservedTicket));
+
+    const reserved = await createProvisionDatabaseTool(refuse).execute(
+      { database_name: 'admin', with_site: true },
+      { cwd },
+    );
+    expect(reserved.details).toMatchObject({ success: false, code: 'invalid-input' });
+    expect(reserved.failure?.message).toContain('SUBDOMAIN_LABEL_RESERVED');
+    expect(reserved.failure?.calls).toEqual([
+      expect.objectContaining({ tool: 'provision_database', input: { with_site: true }, choose: ['database_name'] }),
+    ]);
+  });
 });

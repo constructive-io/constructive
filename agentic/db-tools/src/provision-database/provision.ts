@@ -853,8 +853,10 @@ function refusalCode(err: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
+const NAME_TAKEN_CODES = new Set(['UNIQUE_VIOLATION', 'DOMAIN_ALREADY_CLAIMED']);
+
 const isNameTaken = (err: unknown): boolean =>
-  refusalCode(err) === 'UNIQUE_VIOLATION' || (err instanceof ProvisionJobError && TICKET_UNIQUE_RE.test(err.ticketError));
+  NAME_TAKEN_CODES.has(refusalCode(err) ?? '') || (err instanceof ProvisionJobError && TICKET_UNIQUE_RE.test(err.ticketError));
 
 const REFUSED = 'Database provisioning was refused';
 
@@ -929,6 +931,12 @@ async function requestFailure(r: Run, err: unknown): Promise<Outcome> {
       message: `${REFUSED} (BILLING_QUOTA_EXCEEDED): this account has used up the allowance of its plan.`,
       hint: 'Choose a plan with a larger allowance under Billing → Plans in the Constructive dashboard, or wait for the allowance to renew, then try again.',
       calls: [again(r, 'Request the database again once the allowance allows it')],
+    });
+  case 'SUBDOMAIN_LABEL_RESERVED':
+    return refuse('invalid-input', {
+      message: `${REFUSED} (SUBDOMAIN_LABEL_RESERVED): the database name "${r.name}" is a reserved subdomain label on this backend.`,
+      hint: 'Try again with another database name.',
+      calls: [anotherName(r)],
     });
   default:
     break;

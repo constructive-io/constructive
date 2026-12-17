@@ -46,6 +46,7 @@ import {
   type ToolFailure
 } from '@agentic-kit/harness';
 import { appEndpoint, loadAppSession } from '@agentic-kit/session';
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
@@ -433,6 +434,25 @@ type AppApplyPlan = Planned & {
   spec: Record<string, unknown>;
 };
 
+function derivedDatabaseName(baseName: string, cwd: string, userId?: string): string {
+  const cleaned = baseName
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const base = cleaned
+    ? (/^[a-z]/.test(cleaned) ? cleaned : `app-${cleaned}`)
+    : 'app';
+  const suffix = createHash('sha256')
+    .update(`${userId ?? ''}\0${path.resolve(cwd)}\0${base}`)
+    .digest('hex')
+    .slice(0, 4);
+  // Keep admin-<db> within the 63-char DNS label limit.
+  const maxBase = Math.max(1, 57 - 1 - suffix.length);
+  const trimmed = base.slice(0, maxBase).replace(/-+$/, '') || 'app';
+  return `${trimmed}-${suffix}`;
+}
+
 function suggestedSiteDatabaseName(databaseName: string): string {
   const cleaned = databaseName
     .toLowerCase()
@@ -574,7 +594,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         await assertSiteHostingEnabled(backend.modulesEndpoint, session, db.id, db.name, ctx, 'apply');
       }
     }
-    const dbName = input.database_name || plan.blueprintDefinition.name;
+    const dbName = input.database_name || derivedDatabaseName(plan.blueprintDefinition.name, ctx.cwd, activeAccount(session)?.userId);
 
     const framework = input.framework ?? resolveFrameworkFromEnv(ctx.env.CONSTRUCTIVE_APP_FRAMEWORK, 'nextjs');
     const fw = frameworkDescriptor(framework);
@@ -644,11 +664,23 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         { cwd: ctx.cwd, signal: ctx.signal }
       );
       if (provRes.failure) {
+        const isNameCollision = provRes.failure.code === 'name-taken' || provRes.failure.code === 'invalid-input';
+        const collisionNext = isNameCollision
+          ? [
+            ctx.followUp(['--database-name', { placeholder: 'new-name' }], {
+              why: 'Retry app apply with a different database name',
+              drop: ['approve', 'yes', 'database-name']
+            })
+          ]
+          : undefined;
         throw new CliError<CliCode>({
           code: provRes.failure.code,
           message: provRes.failure.message,
-          hint: provRes.failure.hint,
-          exitCode: ExitCode.failure
+          hint: provRes.failure.code === 'name-taken'
+            ? 'Choose an unused database name and re-run with --database-name <new-name>.'
+            : provRes.failure.hint,
+          exitCode: provRes.failure.code === 'invalid-input' ? ExitCode.usage : ExitCode.failure,
+          ...(collisionNext ? { next: collisionNext } : {})
         });
       }
       const provDetails = provRes.details as { databaseId?: string; databaseName?: string } | undefined;

@@ -184,7 +184,12 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
           ]
         });
       }
-      ctx.stderr.write(`Signing in to the app ${app.database.name} as its database owner via browser SSO.\n`);
+      const ownerEmail = activeAccount(session)?.email;
+      ctx.stderr.write(
+        ownerEmail
+          ? `Signing in to the app ${app.database.name} as its database owner (${ownerEmail}) via browser SSO.\n`
+          : `Signing in to the app ${app.database.name} as its database owner via browser SSO.\n`
+      );
       try {
         signedIn = await appBrowserSignIn({
           store: session.store,
@@ -206,7 +211,12 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
         });
       } catch (error) {
         if (error instanceof OperationStoppedError) throw new CliError<CliCode>({ code: 'interrupted', message: error.message, exitCode: ExitCode.interrupted, details: { signedIn: false } });
-        if (error instanceof SignInError) throw signInFailed(error, undefined, undefined, { browser: true });
+        if (error instanceof SignInError) {
+          const passwordFallback = ownerEmail && error.code === 'NOT_DATABASE_OWNER'
+            ? [ctx.next(['app', 'login', '--email', ownerEmail], `Or sign in to ${app.database.name} with email and password as ${ownerEmail}`, AS_PERSON)]
+            : undefined;
+          throw signInFailed(error, passwordFallback, undefined, { browser: true, ownerEmail });
+        }
         throw error;
       }
     } else {

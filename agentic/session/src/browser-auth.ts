@@ -18,7 +18,7 @@ const DEFAULT_BROWSER_TIMEOUT_MS = 5 * 60_000;
 
 const DONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>Return to your terminal</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f7f9;color:#1b1f24}main{max-width:28rem;padding:2rem;text-align:center}p{color:#5c6470}</style>
-</head><body><main><h1>Return to your terminal</h1><p>You can close this tab. The Constructive CLI is finishing your sign-in.</p></main></body></html>`;
+</head><body><main><h1>Return to your terminal</h1><p>Check your terminal to confirm sign-in completed. You can close this tab.</p></main></body></html>`;
 
 /** A PKCE verifier and its S256 challenge (RFC 7636). */
 export interface PkcePair {

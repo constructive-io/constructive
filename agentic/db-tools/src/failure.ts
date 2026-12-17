@@ -290,6 +290,7 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
     return { code: 'step-up-required', message: `this change needs a recent sign-in${demand ? `: ${demand}` : ''}.`, hint: 'Sign in again, then retry.' };
   }
   case 'UNIQUE_VIOLATION':
+  case 'DOMAIN_ALREADY_CLAIMED':
     return duplicate(meaning);
   case 'EXCLUSION_VIOLATION':
     return { code: 'conflict' };
@@ -300,6 +301,7 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
   case 'CHECK_VIOLATION':
   case 'BAD_USER_INPUT':
   case 'VALIDATION_FAILED':
+  case 'SUBDOMAIN_LABEL_RESERVED':
     return { code: 'invalid-input' };
   case 'NOT_FOUND':
     return { code: 'not-found' };
