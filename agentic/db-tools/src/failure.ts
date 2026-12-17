@@ -227,6 +227,24 @@ function blueprintRefusal(context: Context): Why {
   };
 }
 
+// The public codes the backend's field check raises with what is wrong in its context's detail, each with the part of
+// the field it refused. The detail never repeats a default value it was sent.
+const FIELD_CODES: Record<string, string> = {
+  BAD_FIELD_INPUT_INVALID_DEFAULT: "the field's default value",
+  BAD_FIELD_INPUT_INVALID_TYPE: "the field's type",
+};
+
+function fieldRefusal(code: string, context: Context): Why | undefined {
+  const part = FIELD_CODES[code];
+  if (!part) return undefined;
+  const detail = typeof context?.detail === 'string' ? context.detail : undefined;
+  return {
+    code: 'invalid-input',
+    message: `the backend refused ${part}${detail ? `: ${detail.replace(/\.?$/, '.')}` : '.'}`,
+    hint: `Fix ${part} as the message says, then send the call again; the field was not changed.`,
+  };
+}
+
 // An internal error while the backend builds the rules: its text is not for the person, and can hold the whole rule tree.
 function policyInternal(meaning: FailureMeaning, errorId: string | undefined): Why {
   return {
@@ -336,7 +354,7 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
       hint: 'Send less in one request, for example fewer rows in each call.',
     };
   default:
-    return BLUEPRINT_CODES.has(code) ? blueprintRefusal(context) : policyRefusal(code, meaning, context);
+    return BLUEPRINT_CODES.has(code) ? blueprintRefusal(context) : (fieldRefusal(code, context) ?? policyRefusal(code, meaning, context));
   }
 }
 
