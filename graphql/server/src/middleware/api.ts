@@ -1,5 +1,6 @@
 import './types';
 
+import { ConstructiveError, errors } from '@constructive-io/errors';
 import {
   createDefaultRegistry,
   LoaderContext,
@@ -15,9 +16,10 @@ import { getPgPool } from 'pg-cache';
 import errorPage50x from '../errors/50x';
 import errorPage404Message from '../errors/404-message';
 import { isDatabaseUnavailableError } from '../errors/database-availability';
+import { respondWithError } from '../errors/graphql-response';
 import { ApiConfigResult, ApiError, ApiOptions, ApiStructure, AuthSettings, DatabaseSettings, PubkeyChallengeSettings, RlsModule, WebauthnSettings } from '../types';
 import { validateApiRoles, validateServerLogin } from './api-roles';
-import { generationOf } from './cache-generation';
+import { generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
 import { requireApiRole, resolveRouteAcrossPlanes, routeToApiStructure, servedDatabasePool } from './routing';
 
 const log = new Logger('api');
@@ -468,7 +470,7 @@ const resolveApiConfig = async (
   // A lookup can straddle a flush too. Do not repopulate the routing cache
   // (or hand a request a route) read before that invalidation.
   if (generationOf(cacheKey) !== startedUnder) {
-    if (retries === 0) throw new Error('API configuration kept changing during resolution');
+    if (retries === 0) throw errors.SCHEMA_BUILD_UNAVAILABLE();
     return resolveApiConfig(opts, req, retries - 1);
   }
 
@@ -482,7 +484,7 @@ const resolveApiConfig = async (
       if (generationOf(cacheKey) === startedUnder) throw error;
     }
     if (generationOf(cacheKey) !== startedUnder) {
-      if (retries === 0) throw new Error('API configuration kept changing during resolution');
+      if (retries === 0) throw errors.SCHEMA_BUILD_UNAVAILABLE();
       return resolveApiConfig(opts, req, retries - 1);
     }
     svcCache.set(cacheKey, result);
@@ -524,6 +526,22 @@ export const createApiMiddleware = (opts: ApiOptions) => {
       // a retryable 503, the same way for every route.
       if (isDatabaseUnavailableError(error)) {
         next(error);
+        return;
+      }
+
+      // The service kept changing while its route was resolved: answer a
+      // retryable 503 with Retry-After, never a 500 HTML page.
+      if (error instanceof ConstructiveError && error.code === 'SCHEMA_BUILD_UNAVAILABLE') {
+        log.warn(
+          `[api-middleware] Service ${req.svc_key ?? '<unknown>'} kept changing during resolution; asking the client to retry`
+        );
+        if (!res.headersSent) {
+          respondWithError(req, res, error, {
+            status: 503,
+            headers: { 'Retry-After': String(SERVICE_CHANGING_RETRY_AFTER_SECONDS) },
+            requestId: req.requestId
+          });
+        }
         return;
       }
 

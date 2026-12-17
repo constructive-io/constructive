@@ -45,7 +45,7 @@ import { WebauthnPlugin } from '../plugins/webauthn-plugin';
 import { recordRefusal } from '../refusals/recorder';
 import type { ApiOptions, DatabaseSettings } from '../types';
 import { getApiConfig, isApiError } from './api';
-import { generationOf } from './cache-generation';
+import { generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
 import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
@@ -518,13 +518,6 @@ const handlerFailure = (reason: string, context: Record<string, unknown>) =>
  */
 const MAX_SERVICE_RESOLUTIONS = 3;
 
-/**
- * Seconds a client is asked to wait (`Retry-After`) when its service kept
- * changing during every handler build. The changes come in bursts of a few
- * seconds, and a retry that meets another burst is refused the same way.
- */
-const SERVICE_CHANGING_RETRY_AFTER_SECONDS = 2;
-
 export const graphile = (opts: ConstructiveOptions): RequestHandler => {
   const observabilityEnabled = isGraphqlObservabilityEnabled(opts.server?.host);
   const configuredLimits = opts.graphile?.buildLimits;
@@ -541,8 +534,8 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
     key: string,
     label: string
   ): Promise<GraphileCacheEntry> => {
-    // Authentication and other middleware may await between API resolution
-    // and handler creation. A pre-recovery request must resolve again too.
+    // Guard against a flush landing between API resolution (or resolveAgain)
+    // and handler creation.
     if (req.apiGeneration !== undefined && req.apiGeneration !== generationOf(key)) {
       throw new ServiceInvalidatedError(key);
     }
@@ -727,6 +720,54 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         return;
       }
 
+      const resolveAgain = async (
+        reason: 'before-build' | 'during-build'
+      ): Promise<NonNullable<Request['api']> | null> => {
+        log.info(
+          reason === 'before-build'
+            ? `${label} Service ${key} changed before its handler was built; resolving it again`
+            : `${label} Service ${key} changed while its handler was being built; resolving it again`
+        );
+        let resolved: Awaited<ReturnType<typeof getApiConfig>>;
+        try {
+          resolved = await getApiConfig(opts as ApiOptions, req);
+        } catch (resolveError) {
+          if (isDatabaseUnavailableError(resolveError)) {
+            const cause = resolveError instanceof Error ? resolveError.message : String(resolveError);
+            log.warn(`${label} Resolving service ${key} again could not reach the database: ${cause}`);
+            throw errors.SERVICE_UNAVAILABLE();
+          }
+          if (resolveError instanceof ConstructiveError && resolveError.code === 'SCHEMA_BUILD_UNAVAILABLE') {
+            log.warn(`${label} Service ${key} kept changing while resolving it again; asking the client to retry`);
+            serviceKeptChanging = true;
+            throw resolveError;
+          }
+          log.error(`${label} Resolving service ${key} again failed`, resolveError);
+          throw handlerFailure('the service could not be resolved again', { cacheKey: key });
+        }
+        // Gone meanwhile: answer as the api middleware answers a fresh request for it.
+        if (!resolved || isApiError(resolved)) {
+          log.info(`${label} Service ${key} no longer resolves`);
+          res
+            .status(404)
+            .send(errorPage404Message('API not found', isApiError(resolved) ? resolved.errorHtml : undefined));
+          return null;
+        }
+        req.api = resolved;
+        req.databaseId = resolved.databaseId;
+        return resolved;
+      };
+
+      // Authentication and other middleware may await between API resolution
+      // and handler creation. Refresh a pre-flush resolution once before
+      // entering the build loop so an upstream flush does not spend one of the
+      // handler build attempts.
+      if (req.apiGeneration !== undefined && req.apiGeneration !== generationOf(key)) {
+        const refreshed = await resolveAgain('before-build');
+        if (!refreshed) return;
+        api = refreshed;
+      }
+
       for (let resolution = 1; ; resolution++) {
         let instance: GraphileCacheEntry;
         try {
@@ -738,29 +779,8 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
             serviceKeptChanging = true;
             throw errors.SCHEMA_BUILD_UNAVAILABLE();
           }
-          log.info(`${label} Service ${key} changed while its handler was being built; resolving it again`);
-          let resolved: Awaited<ReturnType<typeof getApiConfig>>;
-          try {
-            resolved = await getApiConfig(opts as ApiOptions, req);
-          } catch (resolveError) {
-            if (isDatabaseUnavailableError(resolveError)) {
-              const cause = resolveError instanceof Error ? resolveError.message : String(resolveError);
-              log.warn(`${label} Resolving service ${key} again could not reach the database: ${cause}`);
-              throw errors.SERVICE_UNAVAILABLE();
-            }
-            log.error(`${label} Resolving service ${key} again failed`, resolveError);
-            throw handlerFailure('the service could not be resolved again', { cacheKey: key });
-          }
-          // Gone meanwhile: answer as the api middleware answers a fresh request for it.
-          if (!resolved || isApiError(resolved)) {
-            log.info(`${label} Service ${key} no longer resolves`);
-            res
-              .status(404)
-              .send(errorPage404Message('API not found', isApiError(resolved) ? resolved.errorHtml : undefined));
-            return;
-          }
-          req.api = resolved;
-          req.databaseId = resolved.databaseId;
+          const resolved = await resolveAgain('during-build');
+          if (!resolved) return;
           api = resolved;
           continue;
         }

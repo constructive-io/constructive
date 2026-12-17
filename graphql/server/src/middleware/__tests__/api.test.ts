@@ -9,6 +9,7 @@ jest.mock('@constructive-io/express-context', () => ({
   }))
 }));
 
+import { ConstructiveError } from '@constructive-io/errors';
 import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
 import type { Request, Response } from 'express';
@@ -18,7 +19,7 @@ import { getPgPool } from 'pg-cache';
 import type { ApiOptions } from '../../types';
 import { createApiMiddleware, getApiConfig, getSvcKey } from '../api';
 import { API_ROLE_VALIDATION_SQL, SERVER_LOGIN_VALIDATION_SQL } from '../api-roles';
-import { evictAllServiceKeys } from '../cache-generation';
+import { clearGenerations, evictAllServiceKeys, evictServiceKey } from '../cache-generation';
 
 const mockGetPgPool = getPgPool as jest.MockedFunction<typeof getPgPool>;
 const SERVED_DATABASE = 'constructive';
@@ -30,7 +31,9 @@ const createRequest = (headers: Record<string, string>): Request => {
 
   return {
     protocol: 'http',
+    path: '/graphql',
     originalUrl: '/graphql',
+    requestId: 'request-id',
     get: jest.fn((name: string) => normalized.get(name.toLowerCase()))
   } as unknown as Request;
 };
@@ -283,6 +286,118 @@ describe('API resolution across listener recovery', () => {
       expect(validations).toBe(2);
     }
   );
+
+  const mockRes = () => {
+    const set = jest.fn();
+    const json = jest.fn();
+    const send = jest.fn();
+    const status = jest.fn(() => ({ json, send }));
+    const res = { headersSent: false, set, status } as unknown as Response;
+    return { res, set, status, json, send };
+  };
+
+  const mockFlushingQuery = (stage: 'lookup' | 'validation') => {
+    let reads = 0;
+    const query = jest.fn(async (sql: string, params: unknown[]) => {
+      if (sql === SERVER_LOGIN_VALIDATION_SQL) return { rows: [] };
+      if (sql.includes('pg_catalog.pg_roles')) {
+        if (stage === 'validation') evictServiceKey('api:db-123:customer-api');
+        return { rows: [] };
+      }
+      if (Array.isArray(params[0])) return { rows: [{ schema_name: 'metaschema_public' }] };
+      reads += 1;
+      if (stage === 'lookup') evictServiceKey('api:db-123:customer-api');
+      return {
+        rows: [{
+          api_id: 'api-123',
+          database_id: 'db-123',
+          role_name: 'authenticated',
+          anon_role: 'anonymous',
+          is_public: false,
+          schemas: ['api_public']
+        }]
+      };
+    });
+    mockGetPgPool.mockReturnValue({ query } as unknown as Pool);
+    return () => reads;
+  };
+
+  it('answers a retryable GraphQL 503 with Retry-After when API config keeps changing during resolution', async () => {
+    clearGenerations();
+    const getReads = mockFlushingQuery('lookup');
+    const { res, set, status, json, send } = mockRes();
+    const next = jest.fn();
+    const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const logWarn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    try {
+      await createApiMiddleware(createPrivateOptions())(
+        createRequest({ host: 'admin.localhost', 'X-Database-Id': 'db-123', 'X-Api-Name': 'customer-api' }),
+        res,
+        next
+      );
+
+      expect(getReads()).toBe(3);
+      expect(next).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(status).toHaveBeenCalledWith(503);
+      expect(set).toHaveBeenCalledWith({ 'Retry-After': '2' });
+      const [payload] = json.mock.calls[0];
+      expect(payload.errors).toHaveLength(1);
+      expect(payload.errors[0].extensions).toEqual(
+        expect.objectContaining({ code: 'SCHEMA_BUILD_UNAVAILABLE', http: 503, requestId: 'request-id' })
+      );
+      expect(payload.errors[0].extensions.errorId).toBeUndefined();
+      expect(JSON.stringify(payload)).not.toContain('api:db-123:customer-api');
+      expect(logError).not.toHaveBeenCalled();
+      expect(logWarn).toHaveBeenCalledTimes(1);
+      expect(svcCache.size).toBe(0);
+    } finally {
+      logError.mockRestore();
+      logWarn.mockRestore();
+    }
+  });
+
+  it('answers a retryable REST JSON 503 with Retry-After on non-GraphQL paths when API config keeps changing', async () => {
+    clearGenerations();
+    mockFlushingQuery('lookup');
+    const req = createRequest({ host: 'admin.localhost', 'X-Database-Id': 'db-123', 'X-Api-Name': 'customer-api' });
+    (req as { path: string }).path = '/v1/threads';
+    const { res, set, status, json, send } = mockRes();
+    const next = jest.fn();
+    const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const logWarn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    try {
+      await createApiMiddleware(createPrivateOptions())(req, res, next);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(status).toHaveBeenCalledWith(503);
+      expect(set).toHaveBeenCalledWith({ 'Retry-After': '2' });
+      expect(json).toHaveBeenCalledWith({
+        error: expect.objectContaining({
+          code: 'SCHEMA_BUILD_UNAVAILABLE',
+          requestId: 'request-id'
+        })
+      });
+      expect(logError).not.toHaveBeenCalled();
+    } finally {
+      logError.mockRestore();
+      logWarn.mockRestore();
+    }
+  });
+
+  it('rejects getApiConfig with SCHEMA_BUILD_UNAVAILABLE when role validation keeps straddling flushes', async () => {
+    clearGenerations();
+    mockFlushingQuery('validation');
+    const req = createRequest({ host: 'admin.localhost', 'X-Database-Id': 'db-123', 'X-Api-Name': 'customer-api' });
+
+    const rejected = await getApiConfig(createPrivateOptions(), req).catch((e: unknown) => e);
+    expect(rejected).toBeInstanceOf(ConstructiveError);
+    expect(rejected).toMatchObject({ code: 'SCHEMA_BUILD_UNAVAILABLE', http: 503 });
+    expect(svcCache.size).toBe(0);
+  });
 });
 
 describe('api middleware when the database cannot be reached', () => {

@@ -35,6 +35,7 @@ jest.mock('../api', () => ({
     !!result && typeof result.errorHtml === 'string'
 }));
 
+import { errors } from '@constructive-io/errors';
 import { Logger } from '@pgpmjs/logger';
 import type { Request, Response } from 'express';
 
@@ -379,5 +380,90 @@ describe('graphile single-flight handler creation', () => {
     expect(message).toBe('Failed to create handler for this API: the service could not be resolved again');
     expect(message).not.toContain('service-key');
     expect(message).not.toContain('tenant_private');
+  });
+
+  it('answers a retryable 503 with Retry-After: 2 when re-resolving the service keeps changing', async () => {
+    const handler = jest.fn();
+    const release = jest.fn().mockResolvedValue(undefined);
+    mockCreateGraphileInstance.mockImplementationOnce(async () => {
+      evictServiceKey('service-key');
+      return { handler, pgl: { release } };
+    });
+    mockMakeIntrospectionWiring.mockReturnValue({
+      pgService: {},
+      pgMultipassIntrospection: true,
+      plugins: []
+    });
+    mockGetApiConfig.mockRejectedValueOnce(errors.SCHEMA_BUILD_UNAVAILABLE());
+
+    const middleware = graphile({ graphile: {} } as any);
+    const set = jest.fn();
+    const json = jest.fn();
+    const status = jest.fn(() => ({ json }));
+    const response = { headersSent: false, set, status } as unknown as Response;
+    const next = jest.fn();
+    const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    try {
+      await middleware(makeRequest(), response, next);
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(next).not.toHaveBeenCalled();
+      expect(status).toHaveBeenCalledWith(503);
+      expect(set).toHaveBeenCalledWith({ 'Retry-After': '2' });
+      const [error] = json.mock.calls[0][0].errors;
+      expect(error.extensions).toEqual(
+        expect.objectContaining({ code: 'SCHEMA_BUILD_UNAVAILABLE', http: 503, requestId: 'request-id' })
+      );
+      expect(error.extensions.errorId).toBeUndefined();
+      expect(JSON.stringify(json.mock.calls[0][0])).not.toContain('service-key');
+      expect(logError).not.toHaveBeenCalled();
+    } finally {
+      logError.mockRestore();
+    }
+  });
+
+  it('does not spend a handler build resolution when flushed before entering graphile', async () => {
+    const req = makeRequest();
+    req.apiGeneration = generationOf(req.svc_key!);
+    // Flushed during upstream middleware (e.g. auth) before graphile runs.
+    evictServiceKey(req.svc_key!);
+
+    const handler = jest.fn();
+    const release = jest.fn().mockResolvedValue(undefined);
+    // After the pre-build refresh, builds 1 and 2 are invalidated, build 3 succeeds.
+    mockCreateGraphileInstance
+      .mockImplementationOnce(async () => {
+        evictServiceKey('service-key');
+        return { handler: jest.fn(), pgl: { release } };
+      })
+      .mockImplementationOnce(async () => {
+        evictServiceKey('service-key');
+        return { handler: jest.fn(), pgl: { release } };
+      })
+      .mockImplementationOnce(async () => ({ handler, pgl: { release } }));
+    mockMakeIntrospectionWiring.mockReturnValue({
+      pgService: {},
+      pgMultipassIntrospection: true,
+      plugins: []
+    });
+    mockGetApiConfig.mockImplementation(async () => {
+      req.apiGeneration = generationOf(req.svc_key!);
+      return makeRequest().api;
+    });
+
+    const middleware = graphile({ graphile: {} } as any);
+    const set = jest.fn();
+    const json = jest.fn();
+    const status = jest.fn(() => ({ json }));
+    const next = jest.fn();
+
+    await middleware(req, { headersSent: false, set, status } as unknown as Response, next);
+
+    expect(mockCreateGraphileInstance).toHaveBeenCalledTimes(3);
+    expect(mockGetApiConfig).toHaveBeenCalledTimes(3);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(status).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
   });
 });
