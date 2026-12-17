@@ -290,6 +290,17 @@ describe('a change whose answer failed', () => {
     expect(transportFailure(result.errors)).toMatchObject({ code: 'backend-error', hint: 'Check whether the change was applied before you retry it.', retryable: false });
   });
 
+  it('a 503 for an API not prepared yet never ran it: wait as long as it asks, then retry', async () => {
+    const notPrepared = { message: "This API's schema cannot be prepared right now. Please retry in a moment.", extensions: { code: 'SCHEMA_BUILD_UNAVAILABLE', class: 'public', http: 503 } };
+    const fetchFn = (async () => new Response(JSON.stringify({ errors: [notPrepared] }), { status: 503, headers: { 'Retry-After': '2' } })) as unknown as typeof fetch;
+
+    const result = await postGraphQL({ endpoint: ENDPOINT, query: DROP, fetchFn });
+
+    expect(result.errors).toMatchObject([{ extensions: { code: 'SCHEMA_BUILD_UNAVAILABLE', httpStatus: 503, retryAfterSeconds: 2 } }]);
+    expect(result.errors[0].extensions).not.toHaveProperty('mayHaveApplied');
+    expect(transportFailure(result.errors)).toMatchObject({ code: 'backend-error', hint: expect.stringMatching(/^Wait 2 seconds, then retry;/), retryable: true });
+  });
+
   it('a 200 whose body is not JSON may have applied it too', async () => {
     const result = await postGraphQL({ endpoint: ENDPOINT, query: DROP, fetchFn: respond(200) });
 

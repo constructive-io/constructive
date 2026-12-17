@@ -244,9 +244,6 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
 
   const httpStatus = response.status;
   const retryAfter = retryAfterSeconds(response.headers?.get?.('Retry-After') ?? null);
-  // A 5xx says nothing of whether a change ran before the failure; a 429 refused it before it ran.
-  const unsure = isChange(request) && httpStatus >= 500 ? { mayHaveApplied: true } : {};
-  const waited = retryAfter === undefined ? unsure : { retryAfterSeconds: retryAfter, ...unsure };
   let body: { data?: T | null; errors?: GraphQLError[] } | null = null;
   try {
     body = (await response.json()) as typeof body;
@@ -255,6 +252,10 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
   }
 
   const bodyErrors = Array.isArray(body?.errors) ? body.errors : [];
+  // A 5xx says nothing of whether a change ran before the failure; a 429, or a 503 for an API not prepared yet,
+  // refused it before it ran.
+  const unsure = isChange(request) && httpStatus >= 500 && !bodyErrors.some(isNotPrepared) ? { mayHaveApplied: true } : {};
+  const waited = retryAfter === undefined ? unsure : { retryAfterSeconds: retryAfter, ...unsure };
   if (bodyErrors.length > 0) {
     return {
       httpStatus,
@@ -318,6 +319,10 @@ const LIMITED = new Set(['RATE_LIMITED', 'CONCURRENCY_LIMIT_REACHED']);
 
 /** Whether the backend limited the request (a 429, or its code): the step is to wait. */
 export const isRateLimited = (error: GraphQLError): boolean => LIMITED.has(codeOf(error) ?? '') || statusOf(error) === 429;
+
+// The backend's code for an API whose schema it could not prepare (graphile.ts), answered with 503 before the
+// operation reached it: its builds were busy, or a new database's setup kept changing it.
+const isNotPrepared = (error: GraphQLError): boolean => codeOf(error) === 'SCHEMA_BUILD_UNAVAILABLE';
 
 /** The seconds the backend asked to wait (its Retry-After), when it said. */
 export function retryAfterOf(errors: readonly GraphQLError[]): number | undefined {
@@ -440,8 +445,11 @@ export function transportFailure(errors: readonly GraphQLError[]): TransportFail
       ? { code: 'rate-limited', detail, hint: 'Wait a moment, then retry.', retryable: true }
       : { code: 'rate-limited', detail: `${detail}; it asks to wait ${seconds} seconds`, hint: `Wait ${seconds} seconds, then retry.`, retryable: true };
   }
-  case 'server':
-    return { code: 'backend-error', detail, hint: "Retry later; if it keeps failing, tell the backend's operator.", retryable: true, ...unsure };
+  case 'server': {
+    const seconds = retryAfterOf(errors);
+    const hint = seconds === undefined ? 'Retry later' : `Wait ${seconds} seconds, then retry`;
+    return { code: 'backend-error', detail, hint: `${hint}; if it keeps failing, tell the backend's operator.`, retryable: true, ...unsure };
+  }
   default:
     return undefined;
   }
