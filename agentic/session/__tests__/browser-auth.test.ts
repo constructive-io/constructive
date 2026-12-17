@@ -839,17 +839,17 @@ describe('browser-auth', () => {
   });
 
   it('hardens loopback callback against non-origin targets, whitespace codes, duplicate callbacks, and abort-before-wait race', async () => {
-    const rawHttpRequest = (port: number, requestTarget: string): Promise<{ status: number; body: string }> =>
+    const rawHttpRequest = (port: number, requestTarget: string, hostHeader = `127.0.0.1:${port}`): Promise<{ status: number; headers: string; body: string }> =>
       new Promise((resolve, reject) => {
         const socket = net.createConnection({ host: '127.0.0.1', port }, () => {
-          socket.write(`GET ${requestTarget} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`);
+          socket.write(`GET ${requestTarget} HTTP/1.1\r\nHost: ${hostHeader}\r\nConnection: close\r\n\r\n`);
         });
         let raw = '';
         socket.on('data', (chunk) => (raw += chunk.toString()));
         socket.on('end', () => {
           const [head, body = ''] = raw.split('\r\n\r\n');
           const status = Number(head.split(' ')[1] ?? 0);
-          resolve({ status, body });
+          resolve({ status, headers: head.toLowerCase(), body });
         });
         socket.on('error', reject);
       });
@@ -858,7 +858,9 @@ describe('browser-auth', () => {
     let duplicateBody = '';
     let schemeRelStatus = 0;
     let absTargetStatus = 0;
+    let rebindHostStatus = 0;
     let blankCodeStatus = 0;
+    let doneHeaders = '';
 
     const result = await browserSignIn({
       store,
@@ -869,6 +871,9 @@ describe('browser-auth', () => {
         const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
         const port = Number(new URL(redirectUri).port);
 
+        // DNS rebinding via mismatched Host header must be rejected (HTTP 400)
+        rebindHostStatus = (await rawHttpRequest(port, '/auth/callback?code=pwn-rebind', `attacker.example:${port}`)).status;
+
         // Non-origin targets must be rejected (HTTP 400) and never accepted
         schemeRelStatus = (await rawHttpRequest(port, '//evil.com/auth/callback?code=pwn-scheme-rel')).status;
         absTargetStatus = (await rawHttpRequest(port, 'http://evil.com/auth/callback?code=pwn-abs')).status;
@@ -876,9 +881,10 @@ describe('browser-auth', () => {
         // Whitespace-only code must return 404 and keep waiting
         blankCodeStatus = (await getUrl(`${redirectUri}?code=%20%20%20`)).status;
 
-        // First valid callback succeeds with trimmed code
-        const firstRes = await getUrl(`${redirectUri}?code=%20good-code-1%20`);
-        expect(firstRes.status).toBe(200);
+        // First valid callback succeeds with trimmed code and strict security headers
+        const firstRaw = await rawHttpRequest(port, '/auth/callback?code=%20good-code-1%20');
+        expect(firstRaw.status).toBe(200);
+        doneHeaders = firstRaw.headers;
 
         // Second/late callback receives 409 plain text (not DONE_PAGE 200)
         const secondRes = await getUrl(`${redirectUri}?code=late-code-2`);
@@ -888,9 +894,14 @@ describe('browser-auth', () => {
       }
     });
 
+    expect(rebindHostStatus).toBe(400);
     expect(schemeRelStatus).toBe(400);
     expect(absTargetStatus).toBe(400);
     expect(blankCodeStatus).toBe(404);
+    expect(doneHeaders).toContain('referrer-policy: no-referrer');
+    expect(doneHeaders).toContain('x-frame-options: deny');
+    expect(doneHeaders).toContain('x-content-type-options: nosniff');
+    expect(doneHeaders).toContain('content-security-policy:');
     expect(duplicateStatus).toBe(409);
     expect(duplicateBody).not.toContain('Return to your terminal');
     const exchangeCall = fake.calls.find((c) => c.op === 'exchangeNativeHandoff')!;

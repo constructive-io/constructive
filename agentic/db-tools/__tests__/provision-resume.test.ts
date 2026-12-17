@@ -370,5 +370,23 @@ describe('provision_database pending tickets', () => {
     expect(reserved.failure?.calls).toEqual([
       expect.objectContaining({ tool: 'provision_database', input: { with_site: true }, choose: ['database_name'] }),
     ]);
+
+    // Owner-bootstrap failures must never be misclassified as name-taken even if bootstrapError matches unique violation.
+    const bootstrapFailedTicket = {
+      id: 'a0000000-0000-4000-8000-000000000013',
+      status: 'completed',
+      bootstrapStatus: 'failed',
+      databaseId: 'd0000000-0000-4000-8000-000000000013',
+      errorMessage: null as string | null,
+      bootstrapError: 'duplicate key value violates unique constraint "users_pkey"',
+    };
+    mockRequestDatabase.mockResolvedValueOnce(requested(bootstrapFailedTicket));
+    mockFindTicket.mockResolvedValueOnce(ticketRead(bootstrapFailedTicket));
+    const bootstrapFailed = await createProvisionDatabaseTool(refuse).execute(
+      { database_name: 'boot-fail-db', with_site: true },
+      { cwd },
+    );
+    expect(bootstrapFailed.details).toMatchObject({ success: false, code: 'failed' });
+    expect(bootstrapFailed.details).not.toHaveProperty('heldBy');
   });
 });

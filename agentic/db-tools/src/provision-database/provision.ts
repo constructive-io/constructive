@@ -844,19 +844,26 @@ async function pendingResult(r: Run, ticket: PendingTicket, reason: string, reco
 const TICKET_CODE_RE = /^(?:\[[^\]]*\]\s*)?([A-Z][A-Z0-9_]+)\b/;
 const TICKET_UNIQUE_RE = /duplicate key value violates unique constraint/;
 
-/** The public code of a refusal: from the request's GraphQL answer, or from a failed ticket. */
+/** The public code of a refusal: from the request's GraphQL answer, or from a failed provisioning ticket. */
 function refusalCode(err: unknown): string | undefined {
-  if (err instanceof ProvisionJobError) return TICKET_CODE_RE.exec(err.ticketError)?.[1];
-  const errors = (err as { errors?: { extensions?: { code?: unknown; class?: unknown } }[] } | null)?.errors;
+  if (err instanceof ProvisionJobError) {
+    return err.step === 'provisioning' ? TICKET_CODE_RE.exec(err.ticketError)?.[1] : undefined;
+  }
+  const errors = (err as { errors?: { extensions?: { code?: unknown; class?: unknown; errorId?: unknown } }[] } | null)?.errors;
   if (!Array.isArray(errors)) return undefined;
-  const code = errors.find((error) => error?.extensions?.class !== 'internal')?.extensions?.code;
-  return typeof code === 'string' ? code : undefined;
+  for (const error of errors) {
+    const ext = error?.extensions;
+    if (ext?.class === 'internal' || ext?.errorId !== undefined) continue;
+    if (typeof ext?.code === 'string' && ext.code.length > 0) return ext.code;
+  }
+  return undefined;
 }
 
 const NAME_TAKEN_CODES = new Set(['UNIQUE_VIOLATION', 'DOMAIN_ALREADY_CLAIMED']);
 
 const isNameTaken = (err: unknown): boolean =>
-  NAME_TAKEN_CODES.has(refusalCode(err) ?? '') || (err instanceof ProvisionJobError && TICKET_UNIQUE_RE.test(err.ticketError));
+  NAME_TAKEN_CODES.has(refusalCode(err) ?? '') ||
+  (err instanceof ProvisionJobError && err.step === 'provisioning' && TICKET_UNIQUE_RE.test(err.ticketError));
 
 const REFUSED = 'Database provisioning was refused';
 
@@ -972,11 +979,18 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
   } catch {
     return undefined;
   }
-  const done = tickets.find((t) => t.status === 'completed' && t.databaseId && !isTicketInFlight(t));
+  const done = tickets.find(
+    (t) =>
+      t.status === 'completed' &&
+      (t.bootstrapStatus === 'completed' || t.bootstrapStatus == null) &&
+      t.databaseId &&
+      !isTicketInFlight(t),
+  );
   if (!done) return undefined;
   const probe = await r.probe(done.databaseId);
   if (probe.status !== 'found' && probe.status !== 'suspended') return undefined;
-  if (probe.ownerId && probe.ownerId !== r.ownerId) return undefined;
+  if (probe.ownerId !== r.ownerId) return undefined;
+  if (probe.name && probe.name !== r.name) return undefined;
   return { databaseId: done.databaseId, yours: true, ...(done.createdAt ? { createdAt: done.createdAt } : {}) };
 }
 

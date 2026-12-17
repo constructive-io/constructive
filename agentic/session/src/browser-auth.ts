@@ -275,6 +275,12 @@ export async function exchangeNativeHandoff(
   };
 }
 
+function sanitizeEmail(raw: string): string {
+  const cleaned = sanitizeVisibleText(raw);
+  if (!cleaned || cleaned.length > 254 || /\s/.test(cleaned) || !cleaned.includes('@')) return '';
+  return cleaned;
+}
+
 /** Best-effort lookup of the signed-in account's primary email after browser SSO. */
 async function primaryEmailOf(authEndpoint: Endpoint, bearer: string): Promise<string> {
   try {
@@ -286,9 +292,12 @@ async function primaryEmailOf(authEndpoint: Endpoint, bearer: string): Promise<s
     const data = (await client.email.findMany({ select: { email: true, isPrimary: true }, first: 20 }).unwrap()) as
       | { emails?: { nodes?: Array<{ email?: unknown; isPrimary?: boolean | null }> } }
       | undefined;
-    const nodes = (data?.emails?.nodes ?? []).filter(
-      (node): node is { email: string; isPrimary?: boolean | null } => typeof node.email === 'string' && node.email.length > 0
-    );
+    const nodes = (data?.emails?.nodes ?? [])
+      .map((node) => ({
+        email: typeof node.email === 'string' ? sanitizeEmail(node.email) : '',
+        isPrimary: node.isPrimary
+      }))
+      .filter((node) => node.email.length > 0);
     return (nodes.find((node) => node.isPrimary) ?? nodes[0])?.email ?? '';
   } catch {
     return '';
@@ -371,16 +380,32 @@ interface LoopbackListener {
   close: () => void;
 }
 
+const LOOPBACK_SECURITY_HEADERS = {
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+  connection: 'close'
+} as const;
+
 async function startLoopbackListener(): Promise<LoopbackListener> {
   let resolveCallback: ((result: HandoffCallback) => void) | undefined;
   let pending: HandoffCallback | undefined;
   let accepted = false;
   let loopbackBase = `http://${LOOPBACK_HOST}`;
+  let expectedHost = LOOPBACK_HOST;
 
   const server = http.createServer((req, res) => {
+    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host.trim().toLowerCase() : '';
+    if (hostHeader !== expectedHost) {
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', ...LOOPBACK_SECURITY_HEADERS });
+      res.end('Bad Request');
+      return;
+    }
     const rawUrl = req.url ?? '';
     if (!rawUrl.startsWith('/') || rawUrl.startsWith('//') || rawUrl.startsWith('/\\')) {
-      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', ...LOOPBACK_SECURITY_HEADERS });
       res.end('Bad Request');
       return;
     }
@@ -388,29 +413,29 @@ async function startLoopbackListener(): Promise<LoopbackListener> {
     try {
       url = new URL(rawUrl, loopbackBase);
     } catch {
-      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', ...LOOPBACK_SECURITY_HEADERS });
       res.end('Bad Request');
       return;
     }
     if (url.origin !== loopbackBase) {
-      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', ...LOOPBACK_SECURITY_HEADERS });
       res.end('Bad Request');
       return;
     }
     const code = url.searchParams.get('code')?.trim() || '';
     const error = url.searchParams.get('error')?.trim() || '';
     if (req.method !== 'GET' || url.pathname !== LOOPBACK_PATH || (!code && !error)) {
-      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', ...LOOPBACK_SECURITY_HEADERS });
       res.end('Not Found');
       return;
     }
     if (accepted) {
-      res.writeHead(409, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.writeHead(409, { 'content-type': 'text/plain; charset=utf-8', ...LOOPBACK_SECURITY_HEADERS });
       res.end('Browser sign-in callback already received.');
       return;
     }
     accepted = true;
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...LOOPBACK_SECURITY_HEADERS });
     res.end(DONE_PAGE);
     const result: HandoffCallback = code ? { code } : { error };
     if (resolveCallback) {
@@ -428,7 +453,8 @@ async function startLoopbackListener(): Promise<LoopbackListener> {
   });
 
   const port = (server.address() as AddressInfo).port;
-  loopbackBase = `http://${LOOPBACK_HOST}:${port}`;
+  expectedHost = `${LOOPBACK_HOST}:${port}`;
+  loopbackBase = `http://${expectedHost}`;
   const redirectUri = `${loopbackBase}${LOOPBACK_PATH}`;
 
   const close = () => {

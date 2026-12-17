@@ -1215,9 +1215,11 @@ export function signInFailed(
       ? 'The backend reported an authentication method mismatch for this account or app database. Verify which account is signed in, or complete sign-in in the web app.'
       : `This account signs in through a browser identity provider (such as Google), not with email and password. Run \`${account?.browser?.command ?? `${CLI_NAME} login --browser`}\` in a terminal instead.`;
   } else if (isBrowser && error.code === 'NOT_DATABASE_OWNER') {
-    hint = options?.ownerEmail
-      ? `Sign in through the browser as the database owner (${options.ownerEmail}), or sign in with \`${CLI_NAME} app login --email ${options.ownerEmail}\` if that account uses a password.`
-      : `Sign in through the browser with the same account that owns this database, or use \`${CLI_NAME} app login --email <email>\` if the owner account uses a password.`;
+    const safeOwnerEmail = options?.ownerEmail ? visibleText(options.ownerEmail).replace(/[\r\n\t]+/g, ' ').trim() : '';
+    const fallbackCmd = next?.[0]?.command ?? `${CLI_NAME} app login --email <email>`;
+    hint = safeOwnerEmail
+      ? `Sign in through the browser as the database owner (${safeOwnerEmail}), or sign in with \`${fallbackCmd}\` if that account uses a password.`
+      : `Sign in through the browser with the same account that owns this database, or use \`${fallbackCmd}\` if the owner account uses a password.`;
   } else if (isBrowser && error.kind === 'invalid-input') {
     hint = 'Pass a valid provider slug with --provider <slug>, or omit --provider to use the default browser provider.';
   } else if (isBrowser && error.kind === 'invalid-credentials') {

@@ -125,7 +125,7 @@ export class ProvisionTicketLostError extends Error {
 export class ProvisionJobError extends Error {
   constructor(
     readonly ticketError: string,
-    step: 'provisioning' | 'owner bootstrap',
+    readonly step: 'provisioning' | 'owner bootstrap',
     ticketId: string,
   ) {
     super(`the backend's ${step} job failed (ticket ${ticketId})`);
