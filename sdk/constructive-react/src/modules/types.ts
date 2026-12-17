@@ -18,7 +18,6 @@ export interface AgentModule {
   hasAttachments: boolean | null;
   hasMachinePlacement: boolean | null;
   hasPlans: boolean | null;
-  hasProjects: boolean | null;
   hasRepositoryResources: boolean | null;
   hasResources: boolean | null;
   hasRuns: boolean | null;
@@ -34,8 +33,6 @@ export interface AgentModule {
   privateApiName: string | null;
   privateSchemaId: string | null;
   privateSchemaName: string | null;
-  projectTableId: string | null;
-  projectTableName: string | null;
   promptsTableId: string | null;
   promptsTableName: string | null;
   provisions: unknown | null;

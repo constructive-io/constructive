@@ -1,13 +1,13 @@
 ---
 name: cli-agent
-description: CLI tool (csdk) for the agent API — provides CRUD commands for 26 tables and 1 custom operations
+description: CLI tool (csdk) for the agent API — provides CRUD commands for 24 tables and 1 custom operations
 ---
 
 # cli-agent
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the agent API — provides CRUD commands for 26 tables and 1 custom operations
+CLI tool (csdk) for the agent API — provides CRUD commands for 24 tables and 1 custom operations
 
 ## Usage
 
@@ -62,7 +62,6 @@ See the `references/` directory for detailed per-entity API documentation:
 - [agent-message](references/agent-message.md)
 - [agent-persona](references/agent-persona.md)
 - [agent-plan](references/agent-plan.md)
-- [agent-project](references/agent-project.md)
 - [agent-prompt](references/agent-prompt.md)
 - [agent-resource-chunk](references/agent-resource-chunk.md)
 - [agent-resource](references/agent-resource.md)
@@ -75,7 +74,6 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-agent-message](references/platform-agent-message.md)
 - [platform-agent-persona](references/platform-agent-persona.md)
 - [platform-agent-plan](references/platform-agent-plan.md)
-- [platform-agent-project](references/platform-agent-project.md)
 - [platform-agent-prompt](references/platform-agent-prompt.md)
 - [platform-agent-resource-chunk](references/platform-agent-resource-chunk.md)
 - [platform-agent-resource](references/platform-agent-resource.md)

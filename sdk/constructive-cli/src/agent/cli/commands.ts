@@ -11,7 +11,6 @@ import agentEventCmd from './commands/agent-event';
 import agentMessageCmd from './commands/agent-message';
 import agentPersonaCmd from './commands/agent-persona';
 import agentPlanCmd from './commands/agent-plan';
-import agentProjectCmd from './commands/agent-project';
 import agentPromptCmd from './commands/agent-prompt';
 import agentResourceChunkCmd from './commands/agent-resource-chunk';
 import agentResourceCmd from './commands/agent-resource';
@@ -24,7 +23,6 @@ import platformAgentEventCmd from './commands/platform-agent-event';
 import platformAgentMessageCmd from './commands/platform-agent-message';
 import platformAgentPersonaCmd from './commands/platform-agent-persona';
 import platformAgentPlanCmd from './commands/platform-agent-plan';
-import platformAgentProjectCmd from './commands/platform-agent-project';
 import platformAgentPromptCmd from './commands/platform-agent-prompt';
 import platformAgentResourceChunkCmd from './commands/platform-agent-resource-chunk';
 import platformAgentResourceCmd from './commands/platform-agent-resource';
@@ -48,7 +46,6 @@ const createCommandMap: () => Record<
   'agent-message': agentMessageCmd,
   'agent-persona': agentPersonaCmd,
   'agent-plan': agentPlanCmd,
-  'agent-project': agentProjectCmd,
   'agent-prompt': agentPromptCmd,
   'agent-resource-chunk': agentResourceChunkCmd,
   'agent-resource': agentResourceCmd,
@@ -61,7 +58,6 @@ const createCommandMap: () => Record<
   'platform-agent-message': platformAgentMessageCmd,
   'platform-agent-persona': platformAgentPersonaCmd,
   'platform-agent-plan': platformAgentPlanCmd,
-  'platform-agent-project': platformAgentProjectCmd,
   'platform-agent-prompt': platformAgentPromptCmd,
   'platform-agent-resource-chunk': platformAgentResourceChunkCmd,
   'platform-agent-resource': platformAgentResourceCmd,
@@ -72,7 +68,7 @@ const createCommandMap: () => Record<
   'provision-bucket': provisionBucketCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  agent                agent CRUD operations\n  agent-event          agentEvent CRUD operations\n  agent-message        agentMessage CRUD operations\n  agent-persona        agentPersona CRUD operations\n  agent-plan           agentPlan CRUD operations\n  agent-project        agentProject CRUD operations\n  agent-prompt         agentPrompt CRUD operations\n  agent-resource-chunk agentResourceChunk CRUD operations\n  agent-resource       agentResource CRUD operations\n  agent-run            agentRun CRUD operations\n  agent-run-workspace  agentRunWorkspace CRUD operations\n  agent-task           agentTask CRUD operations\n  agent-thread         agentThread CRUD operations\n  platform-agent       platformAgent CRUD operations\n  platform-agent-event platformAgentEvent CRUD operations\n  platform-agent-message platformAgentMessage CRUD operations\n  platform-agent-persona platformAgentPersona CRUD operations\n  platform-agent-plan  platformAgentPlan CRUD operations\n  platform-agent-project platformAgentProject CRUD operations\n  platform-agent-prompt platformAgentPrompt CRUD operations\n  platform-agent-resource-chunk platformAgentResourceChunk CRUD operations\n  platform-agent-resource platformAgentResource CRUD operations\n  platform-agent-run   platformAgentRun CRUD operations\n  platform-agent-run-workspace platformAgentRunWorkspace CRUD operations\n  platform-agent-task  platformAgentTask CRUD operations\n  platform-agent-thread platformAgentThread CRUD operations\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  agent                agent CRUD operations\n  agent-event          agentEvent CRUD operations\n  agent-message        agentMessage CRUD operations\n  agent-persona        agentPersona CRUD operations\n  agent-plan           agentPlan CRUD operations\n  agent-prompt         agentPrompt CRUD operations\n  agent-resource-chunk agentResourceChunk CRUD operations\n  agent-resource       agentResource CRUD operations\n  agent-run            agentRun CRUD operations\n  agent-run-workspace  agentRunWorkspace CRUD operations\n  agent-task           agentTask CRUD operations\n  agent-thread         agentThread CRUD operations\n  platform-agent       platformAgent CRUD operations\n  platform-agent-event platformAgentEvent CRUD operations\n  platform-agent-message platformAgentMessage CRUD operations\n  platform-agent-persona platformAgentPersona CRUD operations\n  platform-agent-plan  platformAgentPlan CRUD operations\n  platform-agent-prompt platformAgentPrompt CRUD operations\n  platform-agent-resource-chunk platformAgentResourceChunk CRUD operations\n  platform-agent-resource platformAgentResource CRUD operations\n  platform-agent-run   platformAgentRun CRUD operations\n  platform-agent-run-workspace platformAgentRunWorkspace CRUD operations\n  platform-agent-task  platformAgentTask CRUD operations\n  platform-agent-thread platformAgentThread CRUD operations\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

@@ -20,7 +20,6 @@ import {
   agentMessageKeys,
   agentPersonaKeys,
   agentPlanKeys,
-  agentProjectKeys,
   agentPromptKeys,
   agentResourceChunkKeys,
   agentResourceKeys,
@@ -33,7 +32,6 @@ import {
   platformAgentMessageKeys,
   platformAgentPersonaKeys,
   platformAgentPlanKeys,
-  platformAgentProjectKeys,
   platformAgentPromptKeys,
   platformAgentResourceChunkKeys,
   platformAgentResourceKeys,
@@ -142,23 +140,6 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: agentPlanKeys.detail(id),
-      }),
-  },
-  /** Invalidate agentProject queries */ agentProject: {
-    /** Invalidate all agentProject queries */ all: (queryClient: QueryClient) =>
-      queryClient.invalidateQueries({
-        queryKey: agentProjectKeys.all,
-      }),
-    /** Invalidate agentProject list queries */ lists: (queryClient: QueryClient) =>
-      queryClient.invalidateQueries({
-        queryKey: agentProjectKeys.lists(),
-      }),
-    /** Invalidate a specific agentProject */ detail: (
-      queryClient: QueryClient,
-      id: string | number
-    ) =>
-      queryClient.invalidateQueries({
-        queryKey: agentProjectKeys.detail(id),
       }),
   },
   /** Invalidate agentPrompt queries */ agentPrompt: {
@@ -362,23 +343,6 @@ export const invalidate = {
         queryKey: platformAgentPlanKeys.detail(id),
       }),
   },
-  /** Invalidate platformAgentProject queries */ platformAgentProject: {
-    /** Invalidate all platformAgentProject queries */ all: (queryClient: QueryClient) =>
-      queryClient.invalidateQueries({
-        queryKey: platformAgentProjectKeys.all,
-      }),
-    /** Invalidate platformAgentProject list queries */ lists: (queryClient: QueryClient) =>
-      queryClient.invalidateQueries({
-        queryKey: platformAgentProjectKeys.lists(),
-      }),
-    /** Invalidate a specific platformAgentProject */ detail: (
-      queryClient: QueryClient,
-      id: string | number
-    ) =>
-      queryClient.invalidateQueries({
-        queryKey: platformAgentProjectKeys.detail(id),
-      }),
-  },
   /** Invalidate platformAgentPrompt queries */ platformAgentPrompt: {
     /** Invalidate all platformAgentPrompt queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -545,14 +509,6 @@ export const remove = {
       queryKey: agentPlanKeys.detail(id),
     });
   },
-  /** Remove agentProject from cache */ agentProject: (
-    queryClient: QueryClient,
-    id: string | number
-  ) => {
-    queryClient.removeQueries({
-      queryKey: agentProjectKeys.detail(id),
-    });
-  },
   /** Remove agentPrompt from cache */ agentPrompt: (
     queryClient: QueryClient,
     id: string | number
@@ -641,14 +597,6 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: platformAgentPlanKeys.detail(id),
-    });
-  },
-  /** Remove platformAgentProject from cache */ platformAgentProject: (
-    queryClient: QueryClient,
-    id: string | number
-  ) => {
-    queryClient.removeQueries({
-      queryKey: platformAgentProjectKeys.detail(id),
     });
   },
   /** Remove platformAgentPrompt from cache */ platformAgentPrompt: (

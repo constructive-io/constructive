@@ -57,11 +57,6 @@ function App() {
 | `useCreateAgentPlanMutation` | Mutation | Workflow plan attached to an agent thread with ordered tasks and optional approval gates |
 | `useUpdateAgentPlanMutation` | Mutation | Workflow plan attached to an agent thread with ordered tasks and optional approval gates |
 | `useDeleteAgentPlanMutation` | Mutation | Workflow plan attached to an agent thread with ordered tasks and optional approval gates |
-| `useAgentProjectsQuery` | Query | A named project that agent threads are filed under |
-| `useAgentProjectQuery` | Query | A named project that agent threads are filed under |
-| `useCreateAgentProjectMutation` | Mutation | A named project that agent threads are filed under |
-| `useUpdateAgentProjectMutation` | Mutation | A named project that agent threads are filed under |
-| `useDeleteAgentProjectMutation` | Mutation | A named project that agent threads are filed under |
 | `useAgentPromptsQuery` | Query | Shared system prompt templates for agent conversations |
 | `useAgentPromptQuery` | Query | Shared system prompt templates for agent conversations |
 | `useCreateAgentPromptMutation` | Mutation | Shared system prompt templates for agent conversations |
@@ -122,11 +117,6 @@ function App() {
 | `useCreatePlatformAgentPlanMutation` | Mutation | Workflow plan attached to an agent thread with ordered tasks and optional approval gates |
 | `useUpdatePlatformAgentPlanMutation` | Mutation | Workflow plan attached to an agent thread with ordered tasks and optional approval gates |
 | `useDeletePlatformAgentPlanMutation` | Mutation | Workflow plan attached to an agent thread with ordered tasks and optional approval gates |
-| `usePlatformAgentProjectsQuery` | Query | A named project that agent threads are filed under |
-| `usePlatformAgentProjectQuery` | Query | A named project that agent threads are filed under |
-| `useCreatePlatformAgentProjectMutation` | Mutation | A named project that agent threads are filed under |
-| `useUpdatePlatformAgentProjectMutation` | Mutation | A named project that agent threads are filed under |
-| `useDeletePlatformAgentProjectMutation` | Mutation | A named project that agent threads are filed under |
 | `usePlatformAgentPromptsQuery` | Query | Shared system prompt templates for agent conversations |
 | `usePlatformAgentPromptQuery` | Query | Shared system prompt templates for agent conversations |
 | `useCreatePlatformAgentPromptMutation` | Mutation | Shared system prompt templates for agent conversations |
@@ -276,27 +266,6 @@ const { mutate: create } = useCreateAgentPlanMutation({
 create({ databaseId: '<UUID>', description: '<String>', ownerId: '<UUID>', status: '<String>', threadId: '<UUID>', title: '<String>', visibility: '<String>' });
 ```
 
-### AgentProject
-
-```typescript
-// List all agentProjects
-const { data, isLoading } = useAgentProjectsQuery({
-  selection: { fields: { createdAt: true, databaseId: true, id: true, name: true, ownerId: true, primaryDatabaseId: true, updatedAt: true, visibility: true } },
-});
-
-// Get one agentProject
-const { data: item } = useAgentProjectQuery({
-  id: '<UUID>',
-  selection: { fields: { createdAt: true, databaseId: true, id: true, name: true, ownerId: true, primaryDatabaseId: true, updatedAt: true, visibility: true } },
-});
-
-// Create a agentProject
-const { mutate: create } = useCreateAgentProjectMutation({
-  selection: { fields: { id: true } },
-});
-create({ databaseId: '<UUID>', name: '<String>', ownerId: '<UUID>', primaryDatabaseId: '<UUID>', visibility: '<String>' });
-```
-
 ### AgentPrompt
 
 ```typescript
@@ -428,20 +397,20 @@ create({ actorId: '<UUID>', approvalFeedback: '<String>', approvalStatus: '<Stri
 ```typescript
 // List all agentThreads
 const { data, isLoading } = useAgentThreadsQuery({
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Get one agentThread
 const { data: item } = useAgentThreadQuery({
   id: '<UUID>',
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Create a agentThread
 const { mutate: create } = useCreateAgentThreadMutation({
   selection: { fields: { id: true } },
 });
-create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' });
+create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' });
 ```
 
 ### PlatformAgent
@@ -547,27 +516,6 @@ const { mutate: create } = useCreatePlatformAgentPlanMutation({
   selection: { fields: { id: true } },
 });
 create({ description: '<String>', ownerId: '<UUID>', status: '<String>', threadId: '<UUID>', title: '<String>', visibility: '<String>' });
-```
-
-### PlatformAgentProject
-
-```typescript
-// List all platformAgentProjects
-const { data, isLoading } = usePlatformAgentProjectsQuery({
-  selection: { fields: { createdAt: true, id: true, name: true, ownerId: true, updatedAt: true, visibility: true } },
-});
-
-// Get one platformAgentProject
-const { data: item } = usePlatformAgentProjectQuery({
-  id: '<UUID>',
-  selection: { fields: { createdAt: true, id: true, name: true, ownerId: true, updatedAt: true, visibility: true } },
-});
-
-// Create a platformAgentProject
-const { mutate: create } = useCreatePlatformAgentProjectMutation({
-  selection: { fields: { id: true } },
-});
-create({ name: '<String>', ownerId: '<UUID>', visibility: '<String>' });
 ```
 
 ### PlatformAgentPrompt
@@ -701,20 +649,20 @@ create({ actorId: '<UUID>', approvalFeedback: '<String>', approvalStatus: '<Stri
 ```typescript
 // List all platformAgentThreads
 const { data, isLoading } = usePlatformAgentThreadsQuery({
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Get one platformAgentThread
 const { data: item } = usePlatformAgentThreadQuery({
   id: '<UUID>',
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, projectId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Create a platformAgentThread
 const { mutate: create } = useCreatePlatformAgentThreadMutation({
   selection: { fields: { id: true } },
 });
-create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', projectId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' });
+create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' });
 ```
 
 ## Custom Operation Hooks

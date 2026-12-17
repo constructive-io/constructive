@@ -12,8 +12,8 @@ csdk platform-agent-thread list --where.<field>.<op> <value> --orderBy <values>
 csdk platform-agent-thread list --limit 10 --after <cursor>
 csdk platform-agent-thread find-first --where.<field>.<op> <value>
 csdk platform-agent-thread get --id <UUID>
-csdk platform-agent-thread create [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--projectId <UUID>] [--promptTemplateId <UUID>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--title <String>] [--visibility <String>]
-csdk platform-agent-thread update --id <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--projectId <UUID>] [--promptTemplateId <UUID>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--title <String>] [--visibility <String>]
+csdk platform-agent-thread create [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--promptTemplateId <UUID>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--title <String>] [--visibility <String>]
+csdk platform-agent-thread update --id <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--promptTemplateId <UUID>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--title <String>] [--visibility <String>]
 csdk platform-agent-thread delete --id <UUID>
 ```
 
@@ -58,7 +58,7 @@ csdk platform-agent-thread list --where.id.equalTo <value> --orderBy ID_ASC
 ### Create a platformAgentThread
 
 ```bash
-csdk platform-agent-thread create [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--projectId <UUID>] [--promptTemplateId <UUID>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--title <String>] [--visibility <String>]
+csdk platform-agent-thread create [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--promptTemplateId <UUID>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--title <String>] [--visibility <String>]
 ```
 
 ### Get a platformAgentThread by id

@@ -246,7 +246,6 @@ export interface AgentModule {
   hasAttachments?: boolean | null;
   hasMachinePlacement?: boolean | null;
   hasPlans?: boolean | null;
-  hasProjects?: boolean | null;
   hasRepositoryResources?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
@@ -262,8 +261,6 @@ export interface AgentModule {
   privateApiName?: string | null;
   privateSchemaId?: string | null;
   privateSchemaName?: string | null;
-  projectTableId?: string | null;
-  projectTableName?: string | null;
   promptsTableId?: string | null;
   promptsTableName?: string | null;
   provisions?: Record<string, unknown> | null;
@@ -2967,7 +2964,6 @@ export type AgentModuleSelect = {
   hasAttachments?: boolean;
   hasMachinePlacement?: boolean;
   hasPlans?: boolean;
-  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -2983,8 +2979,6 @@ export type AgentModuleSelect = {
   privateApiName?: boolean;
   privateSchemaId?: boolean;
   privateSchemaName?: boolean;
-  projectTableId?: boolean;
-  projectTableName?: boolean;
   promptsTableId?: boolean;
   promptsTableName?: boolean;
   provisions?: boolean;
@@ -5192,8 +5186,6 @@ export interface AgentModuleFilter {
   hasMachinePlacement?: BooleanFilter;
   /** Filter by the object’s `hasPlans` field. */
   hasPlans?: BooleanFilter;
-  /** Filter by the object’s `hasProjects` field. */
-  hasProjects?: BooleanFilter;
   /** Filter by the object’s `hasRepositoryResources` field. */
   hasRepositoryResources?: BooleanFilter;
   /** Filter by the object’s `hasResources` field. */
@@ -5228,10 +5220,6 @@ export interface AgentModuleFilter {
   privateSchemaId?: UUIDFilter;
   /** Filter by the object’s `privateSchemaName` field. */
   privateSchemaName?: StringFilter;
-  /** Filter by the object’s `projectTableId` field. */
-  projectTableId?: UUIDFilter;
-  /** Filter by the object’s `projectTableName` field. */
-  projectTableName?: StringFilter;
   /** Filter by the object’s `promptsTableId` field. */
   promptsTableId?: UUIDFilter;
   /** Filter by the object’s `promptsTableName` field. */
@@ -9675,8 +9663,6 @@ export type AgentModuleOrderBy =
   | 'HAS_MACHINE_PLACEMENT_DESC'
   | 'HAS_PLANS_ASC'
   | 'HAS_PLANS_DESC'
-  | 'HAS_PROJECTS_ASC'
-  | 'HAS_PROJECTS_DESC'
   | 'HAS_REPOSITORY_RESOURCES_ASC'
   | 'HAS_REPOSITORY_RESOURCES_DESC'
   | 'HAS_RESOURCES_ASC'
@@ -9710,10 +9696,6 @@ export type AgentModuleOrderBy =
   | 'PRIVATE_SCHEMA_ID_DESC'
   | 'PRIVATE_SCHEMA_NAME_ASC'
   | 'PRIVATE_SCHEMA_NAME_DESC'
-  | 'PROJECT_TABLE_ID_ASC'
-  | 'PROJECT_TABLE_ID_DESC'
-  | 'PROJECT_TABLE_NAME_ASC'
-  | 'PROJECT_TABLE_NAME_DESC'
   | 'PROMPTS_TABLE_ID_ASC'
   | 'PROMPTS_TABLE_ID_DESC'
   | 'PROMPTS_TABLE_NAME_ASC'
@@ -13594,7 +13576,6 @@ export interface CreateAgentModuleInput {
     hasAttachments?: boolean;
     hasMachinePlacement?: boolean;
     hasPlans?: boolean;
-    hasProjects?: boolean;
     hasRepositoryResources?: boolean;
     hasResources?: boolean;
     hasRuns?: boolean;
@@ -13609,8 +13590,6 @@ export interface CreateAgentModuleInput {
     privateApiName?: string;
     privateSchemaId?: string;
     privateSchemaName?: string;
-    projectTableId?: string;
-    projectTableName?: string;
     promptsTableId?: string;
     promptsTableName?: string;
     provisions?: Record<string, unknown>;
@@ -13648,7 +13627,6 @@ export interface AgentModulePatch {
   hasAttachments?: boolean | null;
   hasMachinePlacement?: boolean | null;
   hasPlans?: boolean | null;
-  hasProjects?: boolean | null;
   hasRepositoryResources?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
@@ -13663,8 +13641,6 @@ export interface AgentModulePatch {
   privateApiName?: string | null;
   privateSchemaId?: string | null;
   privateSchemaName?: string | null;
-  projectTableId?: string | null;
-  projectTableName?: string | null;
   promptsTableId?: string | null;
   promptsTableName?: string | null;
   provisions?: Record<string, unknown> | null;
@@ -18879,7 +18855,6 @@ export interface AgentModuleInput {
   hasAttachments?: boolean;
   hasMachinePlacement?: boolean;
   hasPlans?: boolean;
-  hasProjects?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
@@ -18895,8 +18870,6 @@ export interface AgentModuleInput {
   privateApiName?: string;
   privateSchemaId?: string;
   privateSchemaName?: string;
-  projectTableId?: string;
-  projectTableName?: string;
   promptsTableId?: string;
   promptsTableName?: string;
   provisions?: Record<string, unknown>;
