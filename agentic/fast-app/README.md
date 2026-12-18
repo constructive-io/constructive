@@ -8,3 +8,9 @@ Host-neutral fast-app kit shared across the Constructive CLI (`@constructive-io/
 - **Static site deploy** (`src/deploy/`): `ensureAuthSite` + `@constructive-io/site-deploy` immutable CAS releases + live URL verification.
 - **Template preflight & unpack** (`src/template/`): loud `node >= 22.19.0` & `pnpm` preflight, zip-slip/symlink/SHA-256 safe Option B `.tgz` unpack, and Option A `compose.ts` fallback preserving `packages/app/` + `.constructive/`.
 - **Headless verification** (`src/headless/`, `src/pipeline/`): `tsc --noEmit`, ephemeral `next dev` server with process-group teardown, pure-Node CDP render checks, and static export verification.
+
+## App builder phases
+
+- **Plan:** Use `planAppSpec` for a new app or `planAppUpdate` with a rendered view and the current live model for an existing app. `resolveAppPlan` selects only the destructive changes explicitly approved by the caller and preserves declined removals in the resulting spec.
+- **Build:** Pass the resolved spec and approved calls to `generateApp` using its `schema` option, or use `applyAppSchema` separately. The host supplies the authenticated mutation and metadata readers. Calls run once, in order, and generation waits for the API to expose their changes. Database bindings, approval UI, and credentials stay with the host.
+- **Verify:** Use `verifyApp` with its own ephemeral server or supply `devServer` for an existing preview. If the host supplies a restart callback, verification retries only the routes that returned 404, after one restart. The host still owns the preview lifecycle.

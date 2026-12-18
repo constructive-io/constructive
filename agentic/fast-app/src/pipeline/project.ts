@@ -189,6 +189,13 @@ export async function fetchAndSaveLiveMeta(
   options: { dataEndpoint: string; bearer?: string }
 ): Promise<{ metaFile: string; tables: LiveMetaTable[] }> {
   const allTables = await fetchLiveMeta(options.dataEndpoint, options.bearer);
+  return saveLiveMeta(projectDir, allTables);
+}
+
+export function saveLiveMeta(
+  projectDir: string,
+  allTables: LiveMetaTable[]
+): { metaFile: string; tables: LiveMetaTable[] } {
   const generated = generatedMetaTables(allTables);
   const tables = allTables
     .filter((table) => !isPlatformTable(table) && !generated.has(table))

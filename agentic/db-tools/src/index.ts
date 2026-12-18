@@ -211,6 +211,7 @@ export {
   SchemaReadError,
   type TableAccess,
 } from './schema-model';
+export { waitForSchema, type WaitForSchemaOptions } from './schema-settle';
 export { accessState, asWritten, grantWords, planRule, ruleWords, type TableFinding, type WrittenRule } from './table-access';
 export { toolSchema } from './tool-schema';
 export { type ExplainedRule, type ExplainedTable } from './tools/access';

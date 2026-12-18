@@ -80,6 +80,8 @@ Tenant APIs answer `ACCESS_SUSPENDED` (a 403 with a JSON body) for a deleted or 
 
 ## The live schema
 
+`waitForSchema` polls a host-provided schema reader until the required changes are visible. It returns the last snapshot and any unmet expectations at the deadline, and supports cancellation through an `AbortSignal`.
+
 `readSchemaModel(context)` reads the app tables (category `APP`, whoever created them) from the metaschema in one piece, or throws `SchemaReadError`; a partial read would look like columns dropped outside. Each table has its stable metaschema id, every field with its category (a status column made by `DataStatusField` is `MODULE`), a normalised type, `isRequired`, a structured default (`value`, `now`, `today`, `generated` or `expression`), the values an IN-list check allows, primary-key and unique flags, foreign keys with their delete and update actions (targets outside the app tables still resolve), and its policies. `accessOf(policies)` maps them to `shared`, `private` or `custom`. The model's `hash` is read before anything else.
 
 ## Provisioning

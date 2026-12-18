@@ -3,7 +3,15 @@ export {
   type GenerateAppOptions,
   type GenerateAppResult
 } from './generate';
-export { planAppSpec, type PlanAppResult } from './plan';
+export {
+  type PlanAppResult,
+  planAppSpec
+} from './plan';
+export {
+  planAppUpdate,
+  resolveAppPlan,
+  type ResolvedAppPlan
+} from './plan-update';
 export {
   APP_ENV_RELATIVE,
   APP_META_RELATIVE,
@@ -24,6 +32,12 @@ export {
   writeAppSpecFile,
   writeBuildRecord
 } from './project';
+export {
+  applyAppSchema,
+  type AppSchemaOptions,
+  type SchemaExpectation,
+  schemaExpectations
+} from './schema';
 export {
   type RouteHttpCheck,
   verifyApp,

@@ -11,18 +11,22 @@ import {
   appDirOf,
   type AppEndpointsConfig,
   fetchAndSaveLiveMeta,
+  saveLiveMeta,
   withProjectLock,
   writeAppEnvLocal,
   writeAppSpecFile,
   writeBuildRecord
 } from './project';
+import { applyAppSchema, type AppSchemaOptions } from './schema';
 
 export type GenerateAppOptions = {
   endpoints?: AppEndpointsConfig;
   spec?: AppSpec;
   /** Bearer token for `_meta` introspection (optional; anonymous works for public schemas). */
   bearer?: string;
-  /** Skip fetching live `_meta` (use existing `packages/app/.constructive/meta.json`). */
+  /** Apply an approved schema plan and use the settled API metadata for generation. */
+  schema?: Omit<AppSchemaOptions, 'signal'>;
+  /** Without a schema phase, use the existing `packages/app/.constructive/meta.json`. */
   skipMetaFetch?: boolean;
   /** Skip running `pnpm codegen`. */
   skipCodegen?: boolean;
@@ -63,6 +67,9 @@ export async function generateApp(
   }
 
   return withProjectLock(resolvedProject, async () => {
+    const settled = options.schema
+      ? await applyAppSchema({ ...options.schema, signal: options.signal })
+      : undefined;
     let envFile: string | undefined;
     if (options.endpoints) {
       envFile = writeAppEnvLocal(resolvedProject, options.endpoints);
@@ -75,11 +82,13 @@ export async function generateApp(
 
     let metaFile: string | undefined;
     let tablesDiscovered: number | undefined;
-    if (!options.skipMetaFetch && options.endpoints?.appEndpoint) {
-      const fetched = await fetchAndSaveLiveMeta(resolvedProject, {
-        dataEndpoint: options.endpoints.appEndpoint,
-        bearer: options.bearer
-      });
+    if (settled || (!options.skipMetaFetch && options.endpoints?.appEndpoint)) {
+      const fetched = settled
+        ? saveLiveMeta(resolvedProject, settled)
+        : await fetchAndSaveLiveMeta(resolvedProject, {
+          dataEndpoint: options.endpoints.appEndpoint,
+          bearer: options.bearer
+        });
       metaFile = fetched.metaFile;
       tablesDiscovered = fetched.tables.length;
     } else if (existsSync(path.join(appDir, APP_META_RELATIVE))) {
