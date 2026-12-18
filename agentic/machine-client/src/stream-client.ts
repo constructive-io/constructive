@@ -196,7 +196,7 @@ export class TunnelStreamClient {
           }
         })
         .catch(() => {
-          this.socket?.close(1006, 'wake probe failed');
+          this.socket?.close(TUNNEL_CLOSE_OFFLINE, 'wake probe failed');
         });
       return;
     }

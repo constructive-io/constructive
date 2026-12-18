@@ -371,4 +371,50 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
       expect(sockets[0].socket.readyState).toBe(3);
     }
   });
+
+  test('uses valid close code (not reserved 1006) when wake probe fails', async () => {
+    let statusCalls = 0;
+    const closedWith: number[] = [];
+    const client = createMachineClient({
+      transport: {
+        relayUrl: 'https://relay.example.com',
+        databaseId: dbId,
+        machineId,
+        reconnectInitialMs: 500,
+        fetchFn: async () => {
+          statusCalls++;
+          if (statusCalls === 1) return jsonResponse({ online: true, machineId, facts: null });
+          throw new Error('network down');
+        },
+        createWebSocket: (url, protocols) => {
+          const ctrl = createFakeSocket(url, protocols);
+          const origClose = ctrl.socket.close.bind(ctrl.socket);
+          ctrl.socket.close = (code?: number, reason?: string) => {
+            if (code !== undefined && code !== 1000 && (code < 3000 || code > 4999)) {
+              throw new RangeError(`Invalid WebSocket close code: ${code}`);
+            }
+            if (code !== undefined) closedWith.push(code);
+            origClose(code, reason);
+          };
+          queueMicrotask(() => ctrl.emitOpen());
+          return ctrl.socket;
+        }
+      },
+      authorization: { getBearer: () => validToken }
+    });
+
+    try {
+      client.connect();
+      await new Promise(r => setTimeout(r, 20));
+      expect(client.connectionState.status).toBe('connected');
+
+      client.wake();
+      await new Promise(r => setTimeout(r, 20));
+      expect(closedWith.length).toBe(1);
+      expect(closedWith[0]).toBeGreaterThanOrEqual(3000);
+      expect(closedWith[0]).toBeLessThanOrEqual(4999);
+    } finally {
+      client.close();
+    }
+  });
 });
