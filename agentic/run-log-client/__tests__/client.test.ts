@@ -74,6 +74,48 @@ describe('GraphqlRunLogClient reads', () => {
 });
 
 describe('GraphqlRunLogClient appends', () => {
+  it.each([
+    ['agent_event', 'AgentEventAppendInput', 'agentEventAppend'],
+    ['platform_agent_event', 'PlatformAgentEventAppendInput', 'platformAgentEventAppend'],
+  ])('opts in to one server-owned append for %s and leaves retries to that mutation', async (eventTable, input, field) => {
+    const entries = [messageEntry('a', 'one'), messageEntry('b', 'two', 'a')];
+    const recordedAt = '2026-02-01T00:00:00.000Z';
+    const records = entries.map((entry, index) => ({
+      runId: RUN_ID, seq: index + 3, entry, recordedAt, transcriptFormat: 'pi', transcriptVersion: 3,
+    }));
+    let attempts = 0;
+    const client = new GraphqlRunLogClient({
+      eventTable,
+      serverOwnedAppend: true,
+      request: async <T,>(query: string, variables?: Record<string, unknown>) => {
+        expect(query).toContain(`$input: ${input}!`);
+        expect(query).toContain(`append: ${field}(input: $input)`);
+        expect(variables).toEqual({
+          input: {
+            targetRunId: RUN_ID,
+            events: [
+              { key: `${RUN_ID}:message:a`, entry: entries[0], recordedAt, transcriptFormat: 'pi', transcriptVersion: 3 },
+              { key: `${RUN_ID}:message:b`, entry: entries[1], recordedAt, transcriptFormat: 'pi', transcriptVersion: 3 },
+            ],
+          },
+        });
+        const inserted = attempts++ === 0;
+        return { append: { result: records.map((record) => ({ inserted, record })) } } as T;
+      },
+    });
+    await expect(client.append(RUN_ID, entries, { recordedAt, transcriptVersion: 3 })).resolves.toEqual(records);
+    await expect(client.append(RUN_ID, entries, { recordedAt, transcriptVersion: 3 })).resolves.toEqual([]);
+    expect(attempts).toBe(2);
+  });
+
+  it('surfaces an opted-in server append failure without probing or writing by the default path', async () => {
+    const failure = new Error('Cannot query field agentEventAppend');
+    const request = jest.fn().mockRejectedValue(failure);
+    const client = new GraphqlRunLogClient({ request, serverOwnedAppend: true });
+    await expect(client.append(RUN_ID, [messageEntry('a', 'one')])).rejects.toBe(failure);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('allocates seq from the run cursor and advances it', async () => {
     const api = fakeApi();
     const client = clientFor(api);
@@ -261,6 +303,34 @@ describe('GraphqlRunLogClient is transcript-neutral', () => {
       now: () => new Date('2026-01-01T00:00:00.000Z'),
     });
   const dshOptions = { transcriptFormat: 'dsh', transcriptVersion: 1 };
+
+  it('keeps ID-less DeepSeek events with distinct source sequences and deduplicates retries', async () => {
+    const byKey = new Map<string, RunEventRecord>();
+    const client = new GraphqlRunLogClient({
+      readers: dshReaders,
+      serverOwnedAppend: true,
+      request: async <T,>(_query: string, variables?: Record<string, unknown>) => {
+        const input = variables?.input as {
+          targetRunId: string;
+          events: (Omit<RunEventRecord, 'seq' | 'runId'> & { key: string })[];
+        };
+        return { append: { result: input.events.map(({ key, ...event }) => {
+          const existing = byKey.get(key);
+          if (existing) return { inserted: false, record: existing };
+          const record = { ...event, seq: byKey.size + 1, runId: input.targetRunId };
+          byKey.set(key, record);
+          return { inserted: true, record };
+        }) } } as T;
+      },
+    });
+    const entries = [
+      { type: 'user/message', seq: 4, time: 1_700_000_000_000 },
+      { type: 'user/message', seq: 9, time: 1_700_000_001_000 },
+    ];
+    const written = await client.append(RUN_ID, entries, dshOptions);
+    expect(written.map(({ entry }) => entry)).toEqual(entries);
+    await expect(client.append(RUN_ID, [entries[1]], dshOptions)).resolves.toEqual([]);
+  });
 
   it('stores a foreign harness entry under the format the caller names', async () => {
     const api = fakeApi();

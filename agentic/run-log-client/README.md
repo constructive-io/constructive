@@ -7,6 +7,11 @@ It also includes the follower loop shared by each run surface.
 Use it to read append-only run entries and project them into browser-facing views.
 The client works with the published `@agentic-kit/run-log` data model.
 
+Set `serverOwnedAppend: true` in `createRunLogClient` only when the endpoint
+exposes the module's batch append mutation. It allocates event sequences and
+deduplicates retries on the server. The option is off by default; clients do
+not probe the schema or retry a failed batch through the default write path.
+
 ## Thread history and resume
 
 Pass the thread's run references in oldest-first order; the caller owns run

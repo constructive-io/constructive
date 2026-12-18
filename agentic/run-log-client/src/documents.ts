@@ -77,6 +77,13 @@ mutation AppendRunEvent($input: Create${names.eventType}Input!) {
   }
 }`;
 
+export const serverAppendDocument = (names: RunLogNames): string => `
+mutation ServerAppendRunEvents($input: ${names.eventType}AppendInput!) {
+  append: ${names.event}Append(input: $input) {
+    result
+  }
+}`;
+
 /**
  * Open a run.
  *
