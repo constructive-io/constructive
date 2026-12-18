@@ -55,6 +55,46 @@ test('a refusal with an empty body still surfaces its HTTP status', async () => 
   });
 });
 
+test('an envelope without data or errors is not a successful query', async () => {
+  const executor = fetchExecutor(endpoint, 'token', async () => Response.json({}));
+  await expect(execGql(executor, query, {})).rejects.toMatchObject({
+    kind: 'unknown',
+    message: 'HTTP 200 (invalid GraphQL response)',
+  });
+});
+
+test('accepts explicit null data', async () => {
+  const executor = fetchExecutor(endpoint, 'token', async () => Response.json({ data: null }));
+  await expect(execGql(executor, query, {})).resolves.toBeNull();
+});
+
+test.each([{}, [], [null, 42, { message: 123 }]])(
+  'rejects malformed errors even with data (%j)',
+  async (errors) => {
+    const executor = fetchExecutor(endpoint, 'token', async () =>
+      Response.json({ data: { __typename: 'Query' }, errors }),
+    );
+    await expect(execGql(executor, query, {})).rejects.toMatchObject({
+      message: 'HTTP 200 (invalid GraphQL response)',
+    });
+  },
+);
+
+test('keeps valid refusals alongside malformed errors and retains transport metadata', async () => {
+  const executor = fetchExecutor(endpoint, 'token', async () =>
+    Response.json(
+      { errors: [null, { extensions: { code: 'SCHEMA_BUILD_UNAVAILABLE', retryAfterSeconds: 99 } }] },
+      { status: 503, headers: { 'Retry-After': '2' } },
+    ),
+  );
+  await expect(execGql(executor, query, {})).rejects.toMatchObject({
+    kind: 'server',
+    code: 'SCHEMA_BUILD_UNAVAILABLE',
+    httpStatus: 503,
+    retryAfterSeconds: 2,
+  });
+});
+
 test('an unreachable backend is classified from nested transport errors', async () => {
   const executor = fetchExecutor(endpoint, 'token', async () => {
     throw new AggregateError([new Error('connect ECONNREFUSED ::1:3000')]);

@@ -250,9 +250,9 @@ export class RemoteHostBridge implements HostBridge {
     return token;
   }
 
-  private async rpc<T>(method: string, routePath: string, body?: unknown): Promise<T> {
+  private async request(url: () => string, method: string, body?: unknown): Promise<Response> {
     const bearer = await this.bearerOrThrow();
-    const res = await this.fetchFn(this.rpcUrl(routePath), {
+    const res = await this.fetchFn(url(), {
       method,
       headers: {
         authorization: `Bearer ${bearer}`,
@@ -263,13 +263,18 @@ export class RemoteHostBridge implements HostBridge {
 
     if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
     if (res.status === 403) this.failAuth('You do not have permission to access this machine.', 403);
+    return res;
+  }
 
+  private async rpc<T>(method: string, routePath: string, body?: unknown): Promise<T> {
+    const res = await this.request(() => this.rpcUrl(routePath), method, body);
     const text = await res.text();
-    let parsed: unknown = {};
+    let parsed: unknown;
     if (text) {
       try {
         parsed = JSON.parse(text);
       } catch {
+        if (res.ok) throw new RemoteBridgeError(res.status, 'Host returned invalid JSON');
         parsed = { error: text };
       }
     }
@@ -281,17 +286,15 @@ export class RemoteHostBridge implements HostBridge {
           : `Host request failed (HTTP ${res.status})`;
       throw new RemoteBridgeError(res.status, message);
     }
+    if (!text) throw new RemoteBridgeError(res.status, 'Host returned an empty response');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new RemoteBridgeError(res.status, 'Host response must be a JSON object');
+    }
     return parsed as T;
   }
 
   async getStatus(): Promise<HostMachineStatus> {
-    const bearer = await this.bearerOrThrow();
-    const res = await this.fetchFn(this.statusUrl(), {
-      method: 'GET',
-      headers: { authorization: `Bearer ${bearer}` }
-    });
-    if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
-    if (res.status === 403) this.failAuth('You do not have permission to access this machine.', 403);
+    const res = await this.request(() => this.statusUrl(), 'GET');
     if (!res.ok) {
       throw new RemoteBridgeError(res.status, `Machine status failed (HTTP ${res.status})`);
     }

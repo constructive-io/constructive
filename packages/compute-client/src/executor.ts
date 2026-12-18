@@ -116,6 +116,28 @@ export function parseRetryAfterSeconds(value: string | null | undefined): number
   return Number.isNaN(at) ? undefined : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseGqlError(value: unknown, meta: ComputeGqlErrorMeta): compute.GraphQLError[] {
+  if (!isRecord(value)) return [];
+  const extensions = isRecord(value.extensions) ? value.extensions : {};
+  const { code, class: errorClass, ...details } = extensions;
+  const message = typeof value.message === 'string' ? value.message : undefined;
+  if (message === undefined && typeof code !== 'string') return [];
+  return [{
+    ...value,
+    message: message ?? String(code),
+    extensions: {
+      ...details,
+      ...(typeof code === 'string' ? { code } : {}),
+      ...(typeof errorClass === 'string' ? { class: errorClass } : {}),
+      ...meta,
+    },
+  }];
+}
+
 /**
  * GraphQL fetch executor that keeps non-2xx GraphQL JSON error bodies, HTTP
  * status codes, and `Retry-After` headers instead of dropping them like the
@@ -144,32 +166,25 @@ export function gqlExecutor(
           : {}),
         ...(retryAfter !== undefined ? { retryAfterSeconds: retryAfter } : {}),
       };
-      const json = (await response.json().catch((): null => null)) as {
-        data?: T;
-        errors?: GqlError[];
-      } | null;
-      if (Array.isArray(json?.errors) && json.errors.length > 0) {
-        return {
-          ok: false,
-          data: null,
-          errors: json.errors.map((error) => ({
-            ...error,
-            extensions: { ...meta, ...error?.extensions },
-          })) as compute.GraphQLError[],
-        };
+      const json: unknown = await response.json().catch((): null => null);
+      if (isRecord(json)) {
+        if (Object.hasOwn(json, 'errors')) {
+          const errors = Array.isArray(json.errors)
+            ? json.errors.flatMap((error: unknown) => parseGqlError(error, meta))
+            : [];
+          if (errors.length) return { ok: false, data: null, errors };
+        } else if (response.ok && Object.hasOwn(json, 'data') &&
+          (json.data === null || isRecord(json.data))) {
+          return { ok: true, data: json.data as T, errors: undefined };
+        }
       }
-      if (!response.ok || !json) {
-        const text = response.statusText ? `: ${response.statusText}` : '';
-        const suffix = response.ok ? ' (invalid JSON)' : '';
-        return {
-          ok: false,
-          data: null,
-          errors: [
-            { message: `HTTP ${response.status}${text}${suffix}`, extensions: meta },
-          ] as compute.GraphQLError[],
-        };
-      }
-      return { ok: true, data: json.data as T, errors: undefined };
+      const text = response.statusText ? `: ${response.statusText}` : '';
+      const suffix = response.ok ? ' (invalid GraphQL response)' : '';
+      return {
+        ok: false,
+        data: null,
+        errors: [{ message: `HTTP ${response.status}${text}${suffix}`, extensions: meta }],
+      };
     },
   };
 }
