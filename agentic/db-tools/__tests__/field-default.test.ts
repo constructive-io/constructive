@@ -70,7 +70,7 @@ describe('a function call with calls, casts or keywords in its arguments', () =>
       function: 'date_trunc',
       args: ['day', { value: '2026-12-31', cast: { name: 'timestamptz' } }],
     });
-    expect(toFieldDefault('coalesce(NULL, CURRENT_TIMESTAMP)')).toEqual({ function: 'coalesce', args: [null, { sql_keyword: 'CURRENT_TIMESTAMP' }] });
+    expect(toFieldDefault('coalesce(NULL, CURRENT_TIMESTAMP)')).toEqual({ function: 'coalesce', args: [{ value: null }, { sql_keyword: 'CURRENT_TIMESTAMP' }] });
     expect(toFieldDefault("encode(gen_random_bytes(16), 'hex')::text")).toEqual({
       function: 'encode',
       args: [{ function: 'gen_random_bytes', args: [16] }, 'hex'],

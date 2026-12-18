@@ -216,7 +216,10 @@ type DefaultArg = NonNullable<FieldDefault['args']>[number];
 // not as text ('gen_random_bytes(16)' as a string would make every row's value the same); anything else is a constant.
 function argument(text: string): DefaultArg {
   const nested = functionCall(text) || splitCast(text) || SQL_KEYWORDS.has(text.toUpperCase()) ? toFieldDefault(text) : undefined;
-  return nested ?? parseScalarLiteral(text);
+  if (nested) return nested;
+  const scalar = parseScalarLiteral(text);
+  // NULL goes as a value: the backend builds SQL from a bare string, number or boolean argument, but not from a bare null.
+  return scalar === null ? { value: null } : scalar;
 }
 
 export function toFieldDefault(def?: string | number | boolean | null): FieldDefault | undefined {
