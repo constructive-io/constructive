@@ -305,7 +305,7 @@ describe('ConversationRestoreService', () => {
     // First pullChanged has no checkpoint -> full listing
     await restore.pullChanged();
     expect(seenFilters[0]).toBeUndefined();
-    expect(checkpoints.get('user-1::prod')).toBe(now);
+    expect(checkpoints.get('user-1::prod')).toBeNull();
 
     // Next pullChanged uses since - CHANGE_OVERLAP_MS and retries t-flaky by id
     now += 30_000;
@@ -322,6 +322,87 @@ describe('ConversationRestoreService', () => {
     await restore.pullChanged();
     expect(seenFilters.at(-1)).toBeUndefined();
     expect(checkpoints.get('user-1::prod')).toBeNull();
+  });
+
+  it('resumes a shared checkpoint without missing previously failed or live-deferred threads', async () => {
+    const h = makeHarness();
+    const scopeKey = 'user-1::prod';
+    const checkpoints = new MemoryCheckpointStore();
+    const safe = Date.parse('2026-01-01T00:00:00.000Z');
+    const changedAt = new Date(safe + 1_000).toISOString();
+    let now = safe + CHANGE_OVERLAP_MS + 60_000;
+    checkpoints.set(scopeKey, safe);
+    const threads: RemoteThread[] = ['failed', 'deferred'].map((id) => ({
+      id,
+      title: id,
+      ownerId: scopeA.userId,
+      createdAt: changedAt,
+      updatedAt: changedAt,
+    }));
+    h.chats.set('deferred', {
+      id: 'deferred',
+      title: 'deferred',
+      remoteId: 'deferred',
+      scope: scopeA,
+    });
+    const listThreads = jest.fn<ReturnType<ThreadSyncClient['listThreads']>, Parameters<ThreadSyncClient['listThreads']>>(
+      async (filter) => threads.filter((thread) =>
+        !filter ||
+        filter.ids?.includes(thread.id) ||
+        (filter.changedSince !== undefined && thread.updatedAt >= filter.changedSince)
+      )
+    );
+    let fail = true;
+    let live = true;
+    const listRuns = jest.fn(async (threadId: string): Promise<RemoteRun[]> => {
+      if (fail && threadId === 'failed') throw new Error('transient read error');
+      return [{ id: `run-${threadId}`, threadId, status: 'idle', updatedAt: changedAt }];
+    });
+    const makeRestore = () => new ConversationRestoreService({
+      conversations: h.conversations,
+      projects: h.projectStore,
+      localSessions: h.localSessions,
+      deletions: new ThreadDeletions({
+        store: new MemoryThreadDeletionStore(),
+        getDrainContext: () => null,
+      }),
+      checkpoints,
+      clock: { now: () => now },
+      getClients: () => ({
+        threads: { listThreads },
+        runLog: {
+          listRuns,
+          listChangedRuns: async () => [],
+          read: async (runId) => ({
+            records: makeRunRecords(runId, [{ id: 'm1', text: 'recovered' }]),
+            cursor: { afterSeq: 2 },
+          }),
+        },
+        scope: scopeA,
+        scopeKey,
+      }),
+      isSessionLive: (id) => id === 'deferred' && live,
+    });
+
+    const first = makeRestore();
+    expect(await first.pullChanged()).toEqual([]);
+    for (let i = 0; i < MAX_RESTORE_ATTEMPTS; i++) {
+      now += 10_000;
+      expect(await first.pullChanged()).toEqual([]);
+    }
+    expect(listThreads).toHaveBeenLastCalledWith({ ids: ['deferred'] });
+    expect(listRuns.mock.calls.filter(([id]) => id === 'failed')).toHaveLength(MAX_RESTORE_ATTEMPTS);
+    expect(checkpoints.get(scopeKey)).toBe(safe);
+
+    fail = false;
+    live = false;
+    listThreads.mockClear();
+    expect(await makeRestore().pullChanged()).toEqual(['failed', 'deferred']);
+    expect(listThreads).toHaveBeenCalledTimes(1);
+    expect(listThreads).toHaveBeenCalledWith({
+      changedSince: new Date(safe - CHANGE_OVERLAP_MS).toISOString(),
+    });
+    expect(checkpoints.get(scopeKey)).toBe(now);
   });
 
   it('sorts newest-first runs chronologically, retains live-deferred threads for poll, and preserves unsynced local messages on cloud runs', async () => {

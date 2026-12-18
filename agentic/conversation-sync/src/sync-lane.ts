@@ -1,5 +1,6 @@
 import { coalesceRuns } from './coalesce-runs';
 import type { SyncStatusEvent } from './sync-status';
+import { SyncWork } from './sync-work';
 
 export interface SyncLaneDeps {
   /** Settles pending deletions; resolves the most actionable failure, or idle. */
@@ -34,33 +35,34 @@ export class SyncLane {
   readonly poll: () => Promise<void>;
   readonly deletions: () => Promise<void>;
   private tail: Promise<unknown> = Promise.resolve();
+  private closed = false;
 
-  constructor(deps: SyncLaneDeps) {
+  constructor(deps: SyncLaneDeps, private readonly work = new SyncWork()) {
     // A drain failure is reported on its own only when no push follows to fold it
     // into one terminal status; success says nothing, so it can't hide a pending push.
     const reportFailure = (status: SyncStatusEvent) => {
       if (status.kind !== 'idle') deps.onStatus(status);
     };
-    this.full = coalesceRuns(() =>
+    this.full = this.coalesce(() =>
       this.enqueue(async () => {
         await deps.pushPending(await deps.drainDeletions());
         await deps.flushRunLog();
         await deps.pullThreads();
       })
     );
-    this.pull = coalesceRuns(() =>
+    this.pull = this.coalesce(() =>
       this.enqueue(async () => {
         reportFailure(await deps.drainDeletions());
         await deps.pullThreads();
       })
     );
-    this.poll = coalesceRuns(() =>
+    this.poll = this.coalesce(() =>
       this.enqueue(async () => {
         reportFailure(await deps.drainDeletions());
         await deps.pullChanged();
       })
     );
-    this.deletions = coalesceRuns(() =>
+    this.deletions = this.coalesce(() =>
       this.enqueue(async () => reportFailure(await deps.drainDeletions()))
     );
   }
@@ -71,7 +73,22 @@ export class SyncLane {
    * another lane job, because that one runs only after it.
    */
   exclusive<T>(job: () => Promise<T>): Promise<T> {
-    return this.enqueue(job);
+    if (this.isClosed()) return Promise.reject(new Error('sync lane is closed'));
+    return this.work.run(() => this.enqueue(job));
+  }
+
+  close(): Promise<void> {
+    this.closed = true;
+    return this.work.idle();
+  }
+
+  private coalesce(run: () => Promise<void>): () => Promise<void> {
+    const schedule = coalesceRuns(() => this.isClosed() ? Promise.resolve() : run());
+    return () => this.isClosed() ? Promise.resolve() : this.work.track(schedule());
+  }
+
+  private isClosed(): boolean {
+    return this.closed || this.work.closed;
   }
 
   // A failed job rejects its caller but never blocks the jobs queued after it.

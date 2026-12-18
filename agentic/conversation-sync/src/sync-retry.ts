@@ -10,6 +10,7 @@ export const SYNC_RETRY_DELAY_MS = 10 * 60_000;
  */
 export class SyncRetry {
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private closed = false;
   private readonly run: () => Promise<void>;
   private readonly delayMs: number;
   private readonly logger?: SyncLogger;
@@ -21,6 +22,7 @@ export class SyncRetry {
   }
 
   note(event: SyncStatusEvent): void {
+    if (this.closed) return;
     if (event.kind === 'error' || event.kind === 'offline') this.schedule();
     else if (event.kind === 'idle' || event.kind === 'session-expired') this.cancel();
   }
@@ -28,6 +30,11 @@ export class SyncRetry {
   cancel(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+  }
+
+  close(): void {
+    this.closed = true;
+    this.cancel();
   }
 
   private schedule(): void {

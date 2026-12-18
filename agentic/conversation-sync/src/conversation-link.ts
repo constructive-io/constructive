@@ -45,13 +45,21 @@ export type ConversationLink = (
 ) &
   LinkFlags;
 
-// Orders a pull's listing against a hold within this process. The wall clock
-// can step back, so the order comes from a counter. A hold loaded from disk has
-// no step, so it is older than every listing.
-let lastSyncStep = 0;
+export interface SyncOrder {
+  next(): number;
+}
+
+/** Orders holds and listings sharing the same in-memory conversation store. */
+export function createSyncOrder(): SyncOrder {
+  let step = 0;
+  return { next: () => ++step };
+}
+
+const defaultSyncOrder = createSyncOrder();
+
+/** Legacy process-local ordering shared with hosts that do not supply a counter. */
 export function nextSyncStep(): number {
-  lastSyncStep += 1;
-  return lastSyncStep;
+  return defaultSyncOrder.next();
 }
 
 const flagsOf = (link: ConversationLink): LinkFlags => ({

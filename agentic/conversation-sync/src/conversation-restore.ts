@@ -1,6 +1,6 @@
 import { isTerminalStatus } from '@agentic-kit/run-log-client';
 
-import { isHeld, nextSyncStep } from './conversation-link';
+import { isHeld, nextSyncStep, type SyncOrder } from './conversation-link';
 import {
   projectRestoredSession,
   readRestoreLogs,
@@ -18,6 +18,7 @@ import {
   type SyncErrorClassifier,
   type SyncStatusEvent,
 } from './sync-status';
+import { SyncWork } from './sync-work';
 import { isOwnThread, type ThreadDeletions } from './thread-deletions';
 import {
   type CheckpointStore,
@@ -101,6 +102,7 @@ export interface LocalSessionStore {
 }
 
 export interface ConversationRestoreDeps {
+  order?: SyncOrder;
   conversations: RestoreConversationStorePort;
   projects: RestoreProjectStorePort;
   deletions: Pick<ThreadDeletions, 'covers'>;
@@ -149,10 +151,11 @@ export class ConversationRestoreService {
   private readonly clock: SyncClock;
   private readonly cloudAgentsEnabled: boolean;
   private activeScopeKey: string | null = null;
+  private listingCursor: number | null = null;
   private readonly failedRestores = new Map<string, number>();
   private readonly liveDeferred = new Set<string>();
 
-  constructor(deps: ConversationRestoreDeps) {
+  constructor(deps: ConversationRestoreDeps, private readonly work = new SyncWork()) {
     this.deps = deps;
     this.checkpoints = deps.checkpoints ?? new MemoryCheckpointStore();
     this.clock = deps.clock ?? systemClock;
@@ -160,16 +163,16 @@ export class ConversationRestoreService {
   }
 
   /** Restores every thread the account owns that this client is behind on. */
-  async pull(): Promise<string[]> {
-    return this.restore('full');
+  pull(): Promise<string[]> {
+    return this.work.closed ? Promise.resolve([]) : this.work.run(() => this.restore('full'));
   }
 
   /**
    * Incremental pull: lists only threads and runs that changed since the last
    * settled listing cursor, plus threads whose last restore failed (up to `MAX_RESTORE_ATTEMPTS`).
    */
-  async pullChanged(): Promise<string[]> {
-    return this.restore('incremental');
+  pullChanged(): Promise<string[]> {
+    return this.work.closed ? Promise.resolve([]) : this.work.run(() => this.restore('incremental'));
   }
 
   private async restore(mode: 'full' | 'incremental'): Promise<string[]> {
@@ -177,6 +180,7 @@ export class ConversationRestoreService {
     if (!clients) {
       if (this.activeScopeKey) await this.checkpoints.clear(this.activeScopeKey);
       this.activeScopeKey = null;
+      this.listingCursor = null;
       this.failedRestores.clear();
       this.liveDeferred.clear();
       return [];
@@ -185,25 +189,22 @@ export class ConversationRestoreService {
     const currentScope = this.deps.projects.currentScope();
     if (!currentScope || !sameSyncScope(currentScope, clients.scope)) return [];
 
-    let since: number | null =
-      mode === 'incremental' ? await this.checkpoints.get(clients.scopeKey) : null;
-
     if (this.activeScopeKey !== clients.scopeKey) {
       if (this.activeScopeKey !== null) {
         await this.checkpoints.clear(this.activeScopeKey);
-        since = null;
+        this.listingCursor = null;
+      } else if (mode === 'incremental') {
+        this.listingCursor = await this.checkpoints.get(clients.scopeKey);
       }
+      if (this.work.closed) return [];
       this.activeScopeKey = clients.scopeKey;
       this.failedRestores.clear();
       this.liveDeferred.clear();
     }
 
-    const listedAt = nextSyncStep();
+    const since = mode === 'incremental' ? this.listingCursor : null;
+    const listedAt = this.deps.order?.next() ?? nextSyncStep();
     const listingStartedAt = this.clock.now();
-    if (since === null) {
-      this.failedRestores.clear();
-      this.liveDeferred.clear();
-    }
 
     let threads: RemoteThread[];
     try {
@@ -217,6 +218,16 @@ export class ConversationRestoreService {
       );
       this.deps.onStatus?.(classifySyncError(err, this.deps.classifyError));
       return [];
+    }
+
+    if (this.work.closed || this.activeScopeKey !== clients.scopeKey) return [];
+    if (since === null) {
+      // A full listing can uncover unfinished work older than the stored cursor.
+      await this.checkpoints.clear(clients.scopeKey);
+      if (this.work.closed || this.activeScopeKey !== clients.scopeKey) return [];
+      this.listingCursor = null;
+      this.failedRestores.clear();
+      this.liveDeferred.clear();
     }
 
     const restored: string[] = [];
@@ -251,9 +262,12 @@ export class ConversationRestoreService {
       this.activeScopeKey === clients.scopeKey &&
       this.scopeStillActive(clients.scope)
     ) {
-      await this.checkpoints.set(clients.scopeKey, listingStartedAt);
+      this.listingCursor = listingStartedAt;
+      if (this.failedRestores.size === 0 && this.liveDeferred.size === 0) {
+        await this.checkpoints.set(clients.scopeKey, listingStartedAt);
+      }
     }
-    if (restored.length) {
+    if (restored.length && !this.work.closed) {
       this.deps.logger?.info?.(
         `[conversation-sync] restored ${restored.length} conversation(s) from backend`
       );
@@ -306,7 +320,7 @@ export class ConversationRestoreService {
   }
 
   private scopeStillActive(scope: SyncScope): boolean {
-    return sameSyncScope(scope, this.deps.projects.currentScope());
+    return !this.work.closed && sameSyncScope(scope, this.deps.projects.currentScope());
   }
 
   private stillWanted(scope: SyncScope, identity: ThreadIdentity): boolean {
@@ -359,6 +373,7 @@ export class ConversationRestoreService {
     if (local && isHeld(local) && !unheld) {
       return { kind: 'skipped', reason: 'held-after-listing' };
     }
+    if (!this.scopeStillActive(scope)) return { kind: 'skipped', reason: 'deletion-pending' };
     if (local) await this.adoptRemoteTitle(local, thread);
     const skip = (reason: RestoreSkipReason): RestoreOutcome =>
       unheld && local
@@ -369,6 +384,7 @@ export class ConversationRestoreService {
           }
         : { kind: 'skipped', reason };
 
+    if (!this.scopeStillActive(scope)) return skip('deletion-pending');
     const rawRuns = await runLog.listRuns(thread.id);
     if (rawRuns.length === 0) return skip('no-runs');
     const runs = sortRunsChronologically(rawRuns);

@@ -6,6 +6,7 @@ import {
   isThreadGone,
   nextSyncStep,
   type PushStart,
+  type SyncOrder,
 } from './conversation-link';
 import {
   classifySyncError,
@@ -16,6 +17,7 @@ import {
   type SyncErrorClassifier,
   type SyncStatusEvent,
 } from './sync-status';
+import { SyncWork } from './sync-work';
 import {
   machineTags,
   projectTags,
@@ -79,6 +81,7 @@ export interface PushProjectStorePort {
 }
 
 export interface ConversationSyncDeps {
+  order?: SyncOrder;
   conversations: ConversationStorePort;
   projects: PushProjectStorePort;
   deletions: Pick<ThreadDeletions, 'covers' | 'record' | 'requestDrain' | 'retire'>;
@@ -125,7 +128,7 @@ export class ConversationSyncService {
   private readonly threadCreates = new Map<string, Promise<string | null>>();
   private readonly claimedMachineByThread = new Map<string, string>();
 
-  constructor(deps: ConversationSyncDeps) {
+  constructor(deps: ConversationSyncDeps, private readonly work = new SyncWork()) {
     this.deps = deps;
     this.clock = deps.clock ?? systemClock;
   }
@@ -202,7 +205,11 @@ export class ConversationSyncService {
    * Ensures a remote thread exists for the conversation. Benign skips resolve
    * `null`; network/backend errors throw so callers can surface them.
    */
-  async ensureThread(conversationId: string): Promise<string | null> {
+  ensureThread(conversationId: string): Promise<string | null> {
+    return this.work.closed ? Promise.resolve(null) : this.work.run(() => this.ensure(conversationId));
+  }
+
+  private async ensure(conversationId: string): Promise<string | null> {
     const chat = this.deps.conversations.get(conversationId);
     if (!chat) return null;
     const auth = await this.authorize(chat);
@@ -303,9 +310,18 @@ export class ConversationSyncService {
    * Upserts a conversation's thread metadata (title, tags, machine).
    * Never throws to the local hot path; returns the terminal status event.
    */
-  async syncConversation(
+  syncConversation(
     conversationId: string,
     opts: SyncConversationOptions = {}
+  ): Promise<SyncStatusEvent> {
+    return this.work.closed
+      ? Promise.resolve(SYNC_IDLE)
+      : this.work.run(() => this.syncOne(conversationId, opts));
+  }
+
+  private async syncOne(
+    conversationId: string,
+    opts: SyncConversationOptions
   ): Promise<SyncStatusEvent> {
     const chat = this.deps.conversations.get(conversationId);
     if (!chat) return SYNC_IDLE;
@@ -359,7 +375,11 @@ export class ConversationSyncService {
    * Best-effort turn-start attribution: stamps this enrolled host's machineId +
    * `agentMode: 'embedded'` once per `(endpointKey, threadId, machineId)`.
    */
-  async claimThreadMachine(conversationId: string): Promise<void> {
+  claimThreadMachine(conversationId: string): Promise<void> {
+    return this.work.closed ? Promise.resolve() : this.work.run(() => this.claimMachine(conversationId));
+  }
+
+  private async claimMachine(conversationId: string): Promise<void> {
     try {
       const chat = this.deps.conversations.get(conversationId);
       if (!chat) return;
@@ -391,6 +411,7 @@ export class ConversationSyncService {
    * silent sync to confirm and hold the conversation. Never rejects.
    */
   async settleGoneThread(conversationId: string, err: unknown): Promise<GoneThreadOutcome> {
+    if (this.work.closed) return 'unchanged';
     const threadId = this.deps.conversations.get(conversationId)?.remoteId;
     if (!threadId || !isThreadGone(err, threadId)) return 'unchanged';
     await this.syncConversation(conversationId, { silent: true }).catch(() => SYNC_IDLE);
@@ -412,7 +433,16 @@ export class ConversationSyncService {
    * Keep a conversation held on `threadId`: checks if the thread came back
    * (`revived`), otherwise retires it and links a fresh thread (`kept`).
    */
-  async syncAgain(
+  syncAgain(
+    conversationId: string,
+    threadId: string | undefined
+  ): Promise<SyncAgainResult> {
+    return this.work.closed
+      ? Promise.resolve(UNCHANGED)
+      : this.work.run(() => this.keepOrRevive(conversationId, threadId));
+  }
+
+  private async keepOrRevive(
     conversationId: string,
     threadId: string | undefined
   ): Promise<SyncAgainResult> {
@@ -422,6 +452,7 @@ export class ConversationSyncService {
     }
     if (threadId) {
       const lookup = await this.lookUpThread(chat, threadId);
+      if (this.work.closed) return UNCHANGED;
       if (lookup.kind === 'failed') {
         this.settle(lookup.fail, {}, lookup.emit);
         return { kind: 'unreachable' };
@@ -446,7 +477,7 @@ export class ConversationSyncService {
   private async lookUpThread(chat: ConversationRecord, threadId: string): Promise<ThreadLookup> {
     const auth = this.credentials(chat);
     if ('fail' in auth) return { kind: 'failed', fail: auth.fail, emit: auth.emit };
-    const at = nextSyncStep();
+    const at = this.deps.order?.next() ?? nextSyncStep();
     try {
       const found = await auth.client.getThread(threadId);
       return found ? { kind: 'found', at, scope: auth.scope } : { kind: 'not-found', scope: auth.scope };
@@ -473,7 +504,11 @@ export class ConversationSyncService {
    * Pushes every owned, non-held local or dirty conversation to the backend and
    * settles one terminal status folded with `prior` (typically the deletion drain outcome).
    */
-  async reconcile(prior: SyncStatusEvent = SYNC_IDLE): Promise<void> {
+  reconcile(prior: SyncStatusEvent = SYNC_IDLE): Promise<void> {
+    return this.work.closed ? Promise.resolve() : this.work.run(() => this.reconcilePending(prior));
+  }
+
+  private async reconcilePending(prior: SyncStatusEvent): Promise<void> {
     const auth = this.deps.getAuth();
     if ('fail' in auth) {
       this.emit({ kind: 'session-expired' });

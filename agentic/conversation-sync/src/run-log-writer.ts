@@ -30,6 +30,7 @@ import {
   type SyncErrorClassifier,
   type SyncStatusEvent,
 } from './sync-status';
+import { SyncWork } from './sync-work';
 import {
   assertNever,
   type ConversationRecord,
@@ -140,14 +141,17 @@ export class RunLogWriter {
   private readonly transcriptVersion: number;
   private readonly slots = new ChatSlots();
   private readonly queue = new KeyedQueue();
+  private closeTask?: Promise<void>;
+  private readonly parkingDrains = new Set<OpenRun>();
 
-  constructor(deps: RunLogWriterDeps) {
+  constructor(deps: RunLogWriterDeps, private readonly work = new SyncWork()) {
     this.deps = deps;
     this.clock = deps.clock ?? systemClock;
     this.transcriptVersion = deps.transcriptVersion ?? SUPPORTED_PI_TRANSCRIPT_VERSION;
   }
 
   open(conversationId: string): Promise<OpenedRunLog | null> {
+    if (this.isClosed()) return Promise.resolve(null);
     const slot = this.slots.get(conversationId);
     switch (slot.kind) {
       case 'open':
@@ -157,7 +161,7 @@ export class RunLogWriter {
       case 'idle':
       case 'bare':
       case 'parking': {
-        const opened = this.openAndEnter(conversationId);
+        const opened = this.work.run(() => this.openAndEnter(conversationId));
         this.slots.moveTo(conversationId, { kind: 'opening', opened });
         return opened;
       }
@@ -264,6 +268,7 @@ export class RunLogWriter {
         seen: seed.seen,
         transcriptVersion: this.transcriptVersion,
         client: () => this.clientFor(conversationId, run),
+        canAppend: () => this.canAppend(run),
         admit: () => this.admit(conversationId, run),
         onWritten: () => {
           if (!run.skippedEntry) this.onWritten(conversationId);
@@ -272,7 +277,7 @@ export class RunLogWriter {
           run.skippedEntry = true;
           this.fail(conversationId, error);
         },
-      }),
+      }, this.work),
       handedOff: false,
       reportedHandoff: false,
       warnedFailure: false,
@@ -282,11 +287,13 @@ export class RunLogWriter {
   }
 
   attach(conversationId: string, lane: RunLogLane): void {
+    if (this.isClosed()) return;
     const run = openRun(this.slots.get(conversationId));
     if (run) run.lane = lane;
   }
 
   onEvent(conversationId: string, event: RunLifecycleEvent): void {
+    if (this.isClosed()) return;
     const slot = this.slots.get(conversationId);
     switch (slot.kind) {
       case 'open':
@@ -310,13 +317,13 @@ export class RunLogWriter {
       case 'agent_start':
         delete run.error;
         run.turn = this.refreshPlacement(conversationId, run);
-        void this.setStatus(conversationId, run, 'running');
+        void this.work.run(() => this.setStatus(conversationId, run, 'running'));
         break;
       case 'agent_settled':
         run.reportedHandoff = false;
         run.warnedFailure = false;
         run.skippedEntry = false;
-        void this.setStatus(conversationId, run, 'idle');
+        void this.work.run(() => this.setStatus(conversationId, run, 'idle'));
         break;
       case 'auto_retry_end': {
         const retryEvent = event as { type: 'auto_retry_end'; success: boolean; finalError?: string };
@@ -327,13 +334,18 @@ export class RunLogWriter {
   }
 
   linkChanged(conversationId: string): void {
+    if (this.isClosed()) return;
     this.move(
       conversationId,
       afterLinkChange(this.slots.get(conversationId), this.laneThread(conversationId))
     );
   }
 
-  async park(conversationId: string): Promise<void> {
+  park(conversationId: string): Promise<void> {
+    return this.isClosed() ? Promise.resolve() : this.work.run(() => this.parkSession(conversationId));
+  }
+
+  private async parkSession(conversationId: string): Promise<void> {
     const slot = this.slots.get(conversationId);
     switch (slot.kind) {
       case 'open':
@@ -352,7 +364,12 @@ export class RunLogWriter {
     this.slots.moveTo(conversationId, { kind: 'parking', run });
     await this.queue.run(conversationId, async () => {
       if (!this.mirrors(conversationId, run)) return;
-      await this.drain(conversationId, run);
+      this.parkingDrains.add(run);
+      try {
+        await this.drain(conversationId, run);
+      } finally {
+        this.parkingDrains.delete(run);
+      }
       if (run.handedOff) return;
       const auth = this.deps.authorizeRun(conversationId);
       if ('fail' in auth) return;
@@ -375,7 +392,11 @@ export class RunLogWriter {
     await Promise.all(this.slots.openChats().map((id) => this.park(id)));
   }
 
-  async flush(conversationId?: string): Promise<void> {
+  flush(conversationId?: string): Promise<void> {
+    return this.isClosed() ? Promise.resolve() : this.work.run(() => this.flushSessions(conversationId));
+  }
+
+  private async flushSessions(conversationId?: string): Promise<void> {
     for (const id of conversationId ? [conversationId] : this.slots.openChats()) {
       const run = openRun(this.slots.get(id));
       if (run) await this.queue.run(id, () => this.drain(id, run));
@@ -383,10 +404,27 @@ export class RunLogWriter {
   }
 
   recoverStale(): Promise<void> {
-    return recoverStaleRuns(this.deps, (id) => {
+    if (this.isClosed()) return Promise.resolve();
+    return this.work.run(() => recoverStaleRuns(this.deps, (id) => {
       const { kind } = this.slots.get(id);
       return kind === 'open' || kind === 'opening';
+    }));
+  }
+
+  close(): Promise<void> {
+    this.closeTask ??= this.work.idle().then(async () => {
+      await Promise.all(this.slots.openChats().map((id) => this.parkSession(id)));
+      await this.work.idle();
     });
+    return this.closeTask;
+  }
+
+  private isClosed(): boolean {
+    return this.work.closed || this.closeTask !== undefined;
+  }
+
+  private canAppend(run: OpenRun): boolean {
+    return !this.isClosed() || this.parkingDrains.has(run);
   }
 
   private laneFor(conversationId: string, run: OpenRun): OpenedRunLog {
@@ -487,7 +525,7 @@ export class RunLogWriter {
   }
 
   private emit(event: SyncStatusEvent): void {
-    this.deps.onStatus?.(event);
+    if (!this.isClosed()) this.deps.onStatus?.(event);
   }
 
   private laneThread(conversationId: string): string | undefined {

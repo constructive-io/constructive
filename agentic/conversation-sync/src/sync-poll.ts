@@ -39,6 +39,8 @@ export class SyncPoll {
   private visible = false;
   private pulling = false;
   private waitingForSignIn = false;
+  private closed = false;
+  private subscribed = true;
   private failed: SyncStatusEvent | null = null;
   private readonly unsubscribeStatus: () => void;
 
@@ -80,7 +82,15 @@ export class SyncPoll {
   /** Stops polling and unsubscribes from status updates. */
   dispose(): void {
     this.stop();
-    this.unsubscribeStatus();
+    if (this.subscribed) {
+      this.subscribed = false;
+      this.unsubscribeStatus();
+    }
+  }
+
+  close(): void {
+    this.closed = true;
+    this.dispose();
   }
 
   private note(event: SyncStatusEvent): void {
@@ -122,7 +132,7 @@ export class SyncPoll {
   }
 
   private canPoll(): boolean {
-    return this.visible && !this.waitingForSignIn && this.deps.isSignedIn();
+    return !this.closed && this.visible && !this.waitingForSignIn && this.deps.isSignedIn();
   }
 
   private gateOpen(): boolean {
