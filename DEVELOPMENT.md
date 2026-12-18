@@ -1,4 +1,4 @@
-Requires Node.js >= 22 (`nvm use` picks it up from `.nvmrc`); CI and our images run Node 26.15.0.
+Requires Node.js >= 22 (`nvm use` picks it up from `.nvmrc`); CI and our images run Node 26.15.1.
 
 Older Node does **not** fail fast. `grafast` and `@dataplan/pg` use
 `Promise.withResolvers()`, unavailable before Node 22, in their query execution
