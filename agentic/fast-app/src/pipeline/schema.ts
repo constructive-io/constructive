@@ -3,7 +3,7 @@ import { waitForSchema, type WaitForSchemaOptions } from '@agentic-kit/db-tools/
 
 import type { DeltaCall } from '../app-spec/delta-types';
 import type { LiveMetaTable } from '../meta/live-meta';
-import { MetaIndex, normalizeKey } from '../meta/live-meta-index';
+import { columnNameOf, MetaIndex, normalizeKey } from '../meta/live-meta-index';
 
 type ColumnDefinition = { type?: string; required?: boolean };
 export type SchemaExpectation = { table: string; column?: string; present: boolean } & ColumnDefinition;
@@ -36,9 +36,7 @@ export async function applyAppSchema({
     return expected.flatMap(({ table, column, present, type, required }) => {
       const found = meta.find(table);
       const field = column === undefined ? undefined : found?.fields?.find(
-        (field) => [field.name, field.columnName].some(
-          (name) => name && normalizeKey(name) === normalizeKey(column)
-        )
+        (field) => columnNameOf(field) === column
       );
       const visible = Boolean(column === undefined ? found : field);
       if (visible === present && (!present || (
@@ -61,7 +59,7 @@ export function schemaExpectations(
 ): SchemaExpectation[] {
   const changes = new Map<string, SchemaExpectation>();
   const keyOf = (table: string, column?: string) =>
-    `${normalizeKey(table)}.${column === undefined ? '' : normalizeKey(column)}`;
+    `${normalizeKey(table)}.${column ?? ''}`;
   const set = (table: string, present: boolean, column?: string, definition: ColumnDefinition = {}) => {
     const key = keyOf(table, column);
     const prior = changes.get(key);

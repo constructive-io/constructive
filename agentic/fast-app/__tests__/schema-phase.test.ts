@@ -85,3 +85,19 @@ it('waits until a field reflects both its new type and nullability', async () =>
   })).resolves.toEqual(after);
   expect(readMeta).toHaveBeenCalledTimes(3);
 });
+
+it('distinguishes two SQL column names that differ only by an underscore', async () => {
+  const before = [{ name: 'Projects', fields: [{ name: 'timeZone', columnName: 'time_zone' }] }];
+  const after = [{ name: 'Projects', fields: [{ name: 'timezone', columnName: 'timezone' }] }];
+  const readMeta = jest.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+  await expect(applyAppSchema({
+    calls: [{
+      tool: 'update_field',
+      params: { table_name: 'projects', field_name: 'time_zone', new_name: 'timezone' }
+    }],
+    apply: async () => {},
+    readMeta,
+    pollMs: 0
+  })).resolves.toEqual(after);
+  expect(readMeta).toHaveBeenCalledTimes(2);
+});
