@@ -76,14 +76,27 @@ export function bindPiSession(
       break;
     case 'agent_end': {
       if (event.willRetry) break;
-      const last = event.messages.at(-1);
-      if (last?.role === 'assistant') {
-        turnError = last.stopReason === 'error' || last.stopReason === 'aborted'
-          ? last.errorMessage ?? last.stopReason
-          : undefined;
+      const last = event.messages.filter((message) => message.role === 'assistant').at(-1);
+      switch (last?.stopReason) {
+      case 'error':
+      case 'aborted':
+        turnError = last.errorMessage ?? last.stopReason;
+        break;
+      case 'length':
+        turnError ??= 'The model response reached its length limit.';
+        break;
+      case 'stop':
+      case 'deferred':
+        turnError = undefined;
+        break;
       }
       break;
     }
+    case 'compaction_end':
+      if (turnError && event.reason === 'overflow' && !event.willRetry && event.errorMessage) {
+        turnError = event.errorMessage;
+      }
+      break;
     }
   });
 
