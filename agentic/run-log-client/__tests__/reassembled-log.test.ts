@@ -67,6 +67,30 @@ test.each([true, false])('the canonical writer retries a fitted record without d
   expect(parseSessionJsonl(projectSession(written).jsonl).slice(1)).toEqual([original]);
 });
 
+test('a fitted image upload retries within GraphQL page limits', async () => {
+  const api = fakeApi();
+  const reads: number[] = [];
+  const client = new GraphqlRunLogClient({
+    request: <T>(query: string, vars?: Record<string, unknown>) => {
+      if (query.includes('query RunEvents(')) {
+        const first = Number(vars?.first);
+        if (first > 1000) throw new Error('Requested page size exceeds 1000');
+        reads.push(first);
+      }
+      return api.request<T>(query, vars);
+    },
+  });
+  await client.append(RUN_ID, [messageEntry('call', 'earlier')]);
+  const outgoing = fitRunLogEntry(makeResult({ image: 'A'.repeat(4 * 1024 * 1024) }));
+  expect(outgoing.length).toBeGreaterThan(1000);
+  expect(await client.append(RUN_ID, outgoing)).toHaveLength(outgoing.length);
+  reads.length = 0;
+  expect(await client.append(RUN_ID, outgoing)).toEqual([]);
+  expect(api.events).toHaveLength(outgoing.length + 1);
+  expect(reads.length).toBeGreaterThan(1);
+  expect(Math.max(...reads)).toBe(200);
+});
+
 test('a live follower resumes across old Desktop chunks and a concurrent logical record', async () => {
   const api = fakeApi();
   const original = messageEntry('old', 'kept from Desktop', 'prior');
