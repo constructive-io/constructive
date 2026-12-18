@@ -64,6 +64,13 @@ describe('coalesceRuns & KeyedQueue', () => {
 });
 
 describe('sync-status classification', () => {
+  it('falls back when the structured kind is a prototype key', () => {
+    expect(classifySyncError({ kind: 'toString', message: 'fixture' })).toEqual({
+      kind: 'error',
+      message: 'fixture',
+    });
+  });
+
   it('ranks status severity and classifies common errors', () => {
     expect(moreActionable(SYNC_IDLE, { kind: 'offline' })).toEqual({ kind: 'offline' });
     expect(

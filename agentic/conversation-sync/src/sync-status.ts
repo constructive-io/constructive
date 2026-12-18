@@ -71,7 +71,7 @@ export function classifySyncError(
   const message = describeSyncError(err);
   if (err && typeof err === 'object') {
     const structured = err as ClassifiedSyncError;
-    if (structured.kind && structured.kind in KIND_STATUS) {
+    if (structured.kind && Object.hasOwn(KIND_STATUS, structured.kind)) {
       const statusKind = KIND_STATUS[structured.kind];
       return statusKind === 'error' ? { kind: 'error', message } : { kind: statusKind };
     }
