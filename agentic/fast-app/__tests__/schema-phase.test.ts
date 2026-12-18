@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 
-import { APP_META_RELATIVE, type DeltaCall, generateApp, type LiveMetaTable, schemaExpectations } from '../src';
+import { APP_META_RELATIVE, applyAppSchema, type DeltaCall, generateApp, type LiveMetaTable, schemaExpectations } from '../src';
 
 it('waits for a renamed column before writing generation metadata, without replaying the call', async () => {
   const project = mkdtempSync(path.join(os.tmpdir(), 'app-schema-'));
@@ -41,4 +41,25 @@ it('lets a table removal supersede earlier column expectations for that table', 
     [{ tool: 'delete_table', params: { table_name: 'work_items' } }],
     [{ table: 'workItems', column: 'title', present: true }]
   )).toEqual([{ table: 'work_items', present: false }]);
+});
+
+it('waits for blueprint fields added to an existing entity table', async () => {
+  const before = [{ name: 'Projects', fields: [{ name: 'id' }] }];
+  const after = [{ name: 'Projects', fields: [{ name: 'id' }, { name: 'dueDate' }] }];
+  const readMeta = jest.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+  await expect(applyAppSchema({
+    calls: [{
+      tool: 'provision_blueprint',
+      params: {
+        name: 'project_extension', description: 'Add due date',
+        definition: {
+          tables: [{ table_name: 'projects', policies: [], fields: [{ name: 'due_date', type: 'date' }] }]
+        }
+      }
+    }],
+    apply: async () => {},
+    readMeta,
+    pollMs: 0
+  })).resolves.toEqual(after);
+  expect(readMeta).toHaveBeenCalledTimes(2);
 });

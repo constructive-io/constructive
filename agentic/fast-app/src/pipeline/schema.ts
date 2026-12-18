@@ -62,7 +62,10 @@ export function schemaExpectations(
   for (const call of calls) {
     switch (call.tool) {
     case 'provision_blueprint':
-      for (const table of call.params.definition.tables) set(table.table_name, true);
+      for (const table of call.params.definition.tables) {
+        set(table.table_name, true);
+        for (const field of table.fields ?? []) set(table.table_name, true, field.name);
+      }
       for (const relation of call.params.definition.relations ?? []) {
         set(relation.source_table, true, relation.field_name);
       }
