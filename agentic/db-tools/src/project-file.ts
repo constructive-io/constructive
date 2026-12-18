@@ -2,8 +2,9 @@
 // shared projects store. This file names no endpoint and holds no secret, so a cloned project can't send a token anywhere.
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 
 import type { Result } from './failure';
 
@@ -11,7 +12,7 @@ import type { Result } from './failure';
 export const PROJECT_FILE = path.join('.constructive', 'project.json');
 
 /** The project file is the person's own, so git leaves it out (other .constructive files stay). */
-const GITIGNORE = path.join('.constructive', '.gitignore');
+const GITIGNORE = '.gitignore';
 
 /**
  * The provision request provision_database stopped waiting on: the next call with the same name resumes it. Only a
@@ -90,9 +91,13 @@ function invalidKeys(file: Record<string, unknown>): string[] {
  * its form. A cloned project's file is not the person's text, so a value that fails its check is never used, sent or shown.
  */
 export async function readProjectFile(cwd: string): Promise<Result<ProjectFile | null>> {
+  return readProjectFileAt(path.join(cwd, PROJECT_FILE));
+}
+
+async function readProjectFileAt(file: string): Promise<Result<ProjectFile | null>> {
   let text: string;
   try {
-    text = await readFile(path.join(cwd, PROJECT_FILE), 'utf8');
+    text = await readFile(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'ok', value: null };
     return { kind: 'failed', failure: { code: 'missing-credentials', message: `${PROJECT_FILE} could not be read (${(err as Error).message}).` } };
@@ -127,27 +132,49 @@ export async function readProjectFile(cwd: string): Promise<Result<ProjectFile |
   return { kind: 'ok', value: parsed as ProjectFile };
 }
 
+async function acquireProjectFileLock(lock: string): Promise<void> {
+  const deadline = performance.now() + 5_000;
+  for (;;) {
+    try {
+      await mkdir(lock);
+      return;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      if (performance.now() >= deadline) {
+        throw new Error(`${PROJECT_FILE} is locked. If no writer is running, remove ${lock} and retry.`);
+      }
+      await setTimeout(25);
+    }
+  }
+}
+
 /**
- * Change the project file of `cwd` from its current content, read right before the write, so a change another tool or
- * the person made while this call waited on the backend is kept. The write replaces the file in one step. The first write
- * also tells git to leave the file out. A file that can't be read is left as it is, and the edit throws, as it does
- * when .constructive links outside the project.
+ * Serialize cooperating writers across processes, then read the latest project file and atomically replace it.
+ * The first write tells git to leave the file out. An unreadable file or a .constructive directory outside the project
+ * is left unchanged, and the edit throws.
  */
 export async function updateProjectFile(cwd: string, edit: (file: ProjectFile) => ProjectFile): Promise<void> {
-  const current = await readProjectFile(cwd);
-  if (current.kind === 'failed') throw new Error(current.failure.message);
-  const file = path.join(cwd, PROJECT_FILE);
-  await mkdir(path.dirname(file), { recursive: true });
-  const inside = path.relative(await realpath(cwd), await realpath(path.dirname(file)));
+  const projectStateDir = path.join(cwd, path.dirname(PROJECT_FILE));
+  await mkdir(projectStateDir, { recursive: true });
+  const dir = await realpath(projectStateDir);
+  const inside = path.relative(await realpath(cwd), dir);
   if (inside.startsWith('..') || path.isAbsolute(inside)) throw new Error(`${PROJECT_FILE} was not written: .constructive links outside the project.`);
-  if (current.value === null) await writeFile(path.join(cwd, GITIGNORE), 'project.json\n', { flag: 'wx' }).catch((): void => undefined);
-  const temporary = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  const file = path.join(dir, path.basename(PROJECT_FILE));
+  const lock = `${file}.lock`;
+  await acquireProjectFileLock(lock);
   try {
-    await writeFile(temporary, `${JSON.stringify(edit(current.value ?? {}), null, 2)}\n`, { flag: 'wx' });
-    await rename(temporary, file);
-  } catch (err) {
-    await rm(temporary, { force: true });
-    throw err;
+    const current = await readProjectFileAt(file);
+    if (current.kind === 'failed') throw new Error(current.failure.message);
+    if (current.value === null) await writeFile(path.join(dir, GITIGNORE), 'project.json\n', { flag: 'wx' }).catch((): void => undefined);
+    const temporary = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+    try {
+      await writeFile(temporary, `${JSON.stringify(edit(current.value ?? {}), null, 2)}\n`, { flag: 'wx' });
+      await rename(temporary, file);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  } finally {
+    await rmdir(lock);
   }
 }
 

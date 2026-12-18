@@ -1,5 +1,7 @@
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -385,6 +387,74 @@ describe('@agentic-kit/fast-app', () => {
       expect(repaired.databaseName).toBe('mydb');
       expect(repaired.steps).toEqual({ deploy: 'done' });
       expect(repaired.steps).not.toHaveProperty('0');
+    });
+
+    it('replaces the receipt without altering an open reader’s snapshot', () => {
+      const initial = writeBuildRecord(tmp, { steps: { init: 'done' } });
+      const fd = openSync(path.join(tmp, '.constructive', 'build.json'), 'r');
+      try {
+        writeBuildRecord(tmp, { steps: { provision: 'done' } });
+        expect(JSON.parse(readFileSync(fd, 'utf8'))).toMatchObject(initial);
+        expect(readBuildRecord(tmp)?.steps).toEqual({ init: 'done', provision: 'done' });
+      } finally {
+        closeSync(fd);
+      }
+    });
+
+    it('hides a verdict stamped with a different generation', () => {
+      const buildFile = path.join(tmp, '.constructive', 'build.json');
+      mkdirSync(path.dirname(buildFile), { recursive: true });
+      writeFileSync(buildFile, JSON.stringify({ version: 1, revision: 2, verifyRevision: 1, steps: { verify: 'done' } }));
+      expect(readBuildRecord(tmp)?.steps).toEqual({});
+    });
+
+    it('records a late upload without marking the newer output deployed', () => {
+      const uploaded = writeBuildRecord(tmp, { steps: { generate: 'done' } });
+      const current = writeBuildRecord(tmp, { steps: { generate: 'done' } });
+      writeBuildRecord(tmp, {
+        deployRevision: uploaded.revision,
+        siteUrl: 'https://app.example',
+        lastCommitId: 'upload-id',
+        steps: { deploy: 'done' }
+      });
+      expect(readBuildRecord(tmp)).toMatchObject({
+        revision: current.revision,
+        siteUrl: 'https://app.example',
+        lastCommitId: 'upload-id',
+        steps: { generate: 'done' }
+      });
+      expect(readBuildRecord(tmp)?.steps.deploy).toBeUndefined();
+
+      writeBuildRecord(tmp, { deployRevision: current.revision, steps: { deploy: 'done' } });
+      writeBuildRecord(tmp, { deployRevision: uploaded.revision, steps: { deploy: 'failed' } });
+      expect(readBuildRecord(tmp)).toMatchObject({ deployRevision: current.revision, steps: { deploy: 'done' } });
+    });
+
+    it('waits for a competing receipt writer before recording a published upload', async () => {
+      const lock = path.join(tmp, '.constructive', 'build.json.lock');
+      writeBuildRecord(tmp, { steps: { verify: 'done' } });
+      const child = spawn(process.execPath, ['-e', `
+        const { mkdirSync, rmdirSync } = require('node:fs');
+        mkdirSync(process.argv[1]);
+        process.stdout.write('locked');
+        setTimeout(() => rmdirSync(process.argv[1]), 300);
+      `, lock]);
+      const exited = once(child, 'exit');
+      try {
+        await Promise.race([
+          once(child.stdout, 'data'),
+          exited.then(([code]) => { throw new Error(`Receipt lock helper exited early (${code})`); })
+        ]);
+        expect(existsSync(lock)).toBe(true);
+        writeBuildRecord(tmp, { siteUrl: 'https://app.example', steps: { deploy: 'done' } });
+        expect(readBuildRecord(tmp)).toMatchObject({
+          siteUrl: 'https://app.example',
+          steps: { verify: 'done', deploy: 'done' }
+        });
+      } finally {
+        child.kill();
+        await exited;
+      }
     });
   });
 
