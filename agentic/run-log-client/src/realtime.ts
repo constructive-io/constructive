@@ -81,14 +81,12 @@ export function createRealtimeWakeup(
   options: RealtimeWakeupOptions
 ): RealtimeWakeup {
   let pendingChange = false;
-  let wake: (() => void) | null = null;
+  const waiters = new Set<() => void>();
   let closed = false;
 
   const signalChange = () => {
     pendingChange = true;
-    const resume = wake;
-    wake = null;
-    if (resume) resume();
+    for (const finish of waiters) finish();
   };
 
   const unsubscribe = options.client.subscribe(
@@ -122,19 +120,29 @@ export function createRealtimeWakeup(
 
   return {
     waitForChange: (signal?: AbortSignal) => {
+      if (signal?.aborted) return Promise.resolve();
       if (pendingChange || closed) {
         pendingChange = false;
         return Promise.resolve();
       }
       return new Promise<void>((resolve) => {
-        wake = resolve;
-        signal?.addEventListener('abort', () => resolve(), { once: true });
+        const finish = () => {
+          waiters.delete(finish);
+          signal?.removeEventListener('abort', finish);
+          resolve();
+        };
+        waiters.add(finish);
+        signal?.addEventListener('abort', finish, { once: true });
       });
     },
     close: () => {
+      if (closed) return;
       closed = true;
-      unsubscribe();
-      signalChange();
+      try {
+        unsubscribe();
+      } finally {
+        signalChange();
+      }
     },
   };
 }

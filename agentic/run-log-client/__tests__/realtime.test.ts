@@ -1,3 +1,5 @@
+import { getEventListeners } from 'node:events';
+
 import { runLogNames } from '../src/names';
 import {
   changedSubscriptionDocument,
@@ -106,5 +108,35 @@ describe('the realtime wakeup', () => {
     wakeup.close();
     expect(ws.closed).toBe(true);
     await expect(wakeup.waitForChange()).resolves.toBeUndefined();
+  });
+
+  it.each(['push', 'abort', 'close'] as const)('removes the listener on %s', async (winner) => {
+    const ws = fakeWs();
+    const wakeup = createRealtimeWakeup({ client: ws, names });
+    const controller = new AbortController();
+    const waiting = wakeup.waitForChange(controller.signal);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(1);
+
+    if (winner === 'push') ws.push();
+    else if (winner === 'abort') controller.abort();
+    else wakeup.close();
+
+    await expect(waiting).resolves.toBeUndefined();
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+    wakeup.close();
+  });
+
+  it('does not consume a pending notification when already aborted', async () => {
+    const ws = fakeWs();
+    const wakeup = createRealtimeWakeup({ client: ws, names });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(wakeup.waitForChange(controller.signal)).resolves.toBeUndefined();
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+
+    ws.push();
+    await wakeup.waitForChange(controller.signal);
+    await expect(wakeup.waitForChange()).resolves.toBeUndefined();
+    wakeup.close();
   });
 });

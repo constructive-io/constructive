@@ -1,3 +1,5 @@
+import { getEventListeners } from 'node:events';
+
 import { cursorAfter, follow, MemoryRunLogStore, readAll, START } from '../src';
 import { assistantText, header, resetIds, userMessage } from './fixtures';
 
@@ -131,5 +133,66 @@ describe('follow', () => {
     await iteration;
     expect(wakeups).toBeGreaterThan(0);
     expect(store.snapshot('run-1')).toHaveLength(1);
+  });
+
+  it.each(['poll', 'push', 'abort'] as const)('cleans up the wait when %s wins', async (winner) => {
+    jest.useFakeTimers();
+    const controller = new AbortController();
+    try {
+      let ready!: (signal?: AbortSignal) => void;
+      const started = new Promise<AbortSignal>((resolve) => { ready = resolve; });
+      let push!: () => void;
+      const iterator = follow(store, 'run-1', {
+        signal: controller.signal,
+        pollIntervalMs: 100,
+        waitForChange: (signal) => new Promise<void>((resolve) => {
+          push = () => {
+            signal?.removeEventListener('abort', push);
+            resolve();
+          };
+          if (signal?.aborted) push();
+          else signal?.addEventListener('abort', push, { once: true });
+          ready(signal);
+        })
+      });
+      const next = iterator.next();
+      const signal = await started;
+      expect(getEventListeners(controller.signal, 'abort')).toHaveLength(1);
+      expect(jest.getTimerCount()).toBe(1);
+      if (winner === 'abort') {
+        controller.abort();
+        expect(await next).toEqual({ done: true, value: undefined });
+      } else {
+        await store.append('run-1', [userMessage('a')]);
+        if (winner === 'push') push();
+        else jest.advanceTimersByTime(100);
+        expect((await next).done).toBe(false);
+      }
+      expect(signal.aborted).toBe(true);
+      expect(controller.signal.aborted).toBe(winner === 'abort');
+      expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+      expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+      expect(jest.getTimerCount()).toBe(0);
+      await iterator.return();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('removes the abort listener when polling without a push wait', async () => {
+    jest.useFakeTimers();
+    const controller = new AbortController();
+    try {
+      const iterator = follow(store, 'run-1', { signal: controller.signal, pollIntervalMs: 100 });
+      const next = iterator.next();
+      await store.append('run-1', [userMessage('a')]);
+      expect(getEventListeners(controller.signal, 'abort')).toHaveLength(1);
+      jest.advanceTimersByTime(100);
+      expect((await next).done).toBe(false);
+      expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+      await iterator.return();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -14,7 +14,7 @@
  */
 
 import type { RunEventRecord, RunLogCursor } from '@agentic-kit/run-log';
-import { START } from '@agentic-kit/run-log';
+import { START, waitForRunChange } from '@agentic-kit/run-log';
 
 import type { GraphqlRunLogClient } from './client';
 import {
@@ -32,9 +32,10 @@ export interface FollowRunOptions {
   pollIntervalMs?: number;
   /** Records per read; a backlog is drained in pages, not in one query. */
   limit?: number;
-  /** From `createRealtimeWakeup`, when the app has DataRealtime on the table. */
+  /** From `createRealtimeWakeup`; use the signal to cancel the wait. */
   waitForChange?: (signal?: AbortSignal) => Promise<void>;
   signal?: AbortSignal;
+  /** Injectable delay; use the signal to cancel it. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /**
    * Reads after a terminal status, so the tail written as a run finishes is not
@@ -47,19 +48,6 @@ const DEFAULT_POLL_INTERVAL_MS = 2000;
 const DEFAULT_LIMIT = 200;
 const DEFAULT_DRAIN_READS = 1;
 
-const defaultSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true }
-    );
-  });
-
 /**
  * Yield a view whenever the run changes. The first yield is the run's whole
  * history, so a caller renders once rather than animating a backlog.
@@ -69,7 +57,6 @@ export async function* followRun(
   runId: string,
   options: FollowRunOptions = {}
 ): AsyncGenerator<RunView, void, void> {
-  const sleep = options.sleep ?? defaultSleep;
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
   const limit = options.limit ?? DEFAULT_LIMIT;
   const drainReads = options.drainReads ?? DEFAULT_DRAIN_READS;
@@ -84,28 +71,33 @@ export async function* followRun(
 
   while (!options.signal?.aborted) {
     let batch: RunEventRecord[] = [];
+    let pageCursor = cursor;
     try {
       view = applyRun(view, await client.getRun(runId), projection);
       // Drain the backlog before yielding: a run with a thousand events should
       // render once, not a thousand times.
       for (;;) {
-        const page = await client.read(runId, cursor, limit);
+        const page = await client.read(runId, pageCursor, limit);
         if (page.records.length === 0) break;
-        cursor = page.cursor;
         batch = batch.concat(page.records);
+        pageCursor = page.cursor;
         if (page.records.length < limit) break;
       }
     } catch (error) {
+      if (batch.length > 0) {
+        view = applyRecords(view, batch, projection);
+        cursor = pageCursor;
+      }
       // Yielded, not thrown: a surface that loses the API for a moment should
       // show that it did, and the caller decides whether to abort.
       yield applyError(view, error, projection);
-      if (options.signal?.aborted) return;
-      await sleep(pollIntervalMs, options.signal);
+      await waitForRunChange(pollIntervalMs, options.signal, undefined, options.sleep);
       continue;
     }
 
     // A successful pass clears a previous failure: the surface is reading again.
     view = applyRecords({ ...view, error: undefined }, batch, projection);
+    cursor = pageCursor;
     yield view;
 
     if (!isFollowable(view)) {
@@ -115,14 +107,6 @@ export async function* followRun(
       drainsLeft = drainReads;
     }
 
-    if (options.signal?.aborted) return;
-    if (options.waitForChange) {
-      await Promise.race([
-        options.waitForChange(options.signal),
-        sleep(pollIntervalMs, options.signal),
-      ]);
-    } else {
-      await sleep(pollIntervalMs, options.signal);
-    }
+    await waitForRunChange(pollIntervalMs, options.signal, options.waitForChange, options.sleep);
   }
 }

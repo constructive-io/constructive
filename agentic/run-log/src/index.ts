@@ -188,3 +188,4 @@ export {
   TranscriptReaderRegistry
 } from './transcripts/reader';
 export { defaultTranscriptReaders, transcriptReaders } from './transcripts/registry';
+export { waitForRunChange } from './wait';
