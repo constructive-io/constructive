@@ -245,7 +245,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
   }
 
   const liveCheck =
-    options.verifyLive !== false && !options.dryRun && options.publish !== false
+    options.verifyLive !== false && !options.dryRun && options.publish !== false && (deploy.published || deploy.unchanged)
       ? await probeLiveSite(site.siteUrl, options.signal)
       : undefined;
 

@@ -242,7 +242,7 @@ describe('headless fast-app CLI commands', () => {
     );
   }
 
-  async function deployReceipt(args: string[], publish: boolean) {
+  async function deployReceipt(args: string[], publish: boolean, activation = { published: publish, unchanged: false }) {
     const fake = await startFakeControlPlane((query) => {
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
@@ -268,9 +268,9 @@ describe('headless fast-app CLI commands', () => {
           uploaded: 1,
           skipped: 0,
           bytesUploaded: 1,
-          published: publish,
+          published: activation.published,
           previewUrl: null,
-          unchanged: false,
+          unchanged: activation.unchanged,
           manifest: { files: {}, file_count: 1, total_bytes: 1 }
         }
       });
@@ -279,7 +279,7 @@ describe('headless fast-app CLI commands', () => {
       expect(res.json).toMatchObject({ data: { commitId: 'release-commit' } });
       expect(res.code).toBe(0);
       expect(deploy).toHaveBeenLastCalledWith(expect.objectContaining({ publish }));
-      return readBuildRecord(project);
+      return { receipt: readBuildRecord(project), warnings: res.json.meta.warnings };
     } finally {
       endpoint.mockImplementation(originalEndpoint);
       await fake.close();
@@ -288,7 +288,7 @@ describe('headless fast-app CLI commands', () => {
 
   it('does not stamp prebuilt bundles with the current generation', async () => {
     jest.mocked(runSubcommand).mockClear();
-    const receipt = await deployReceipt(['--skip-build'], true);
+    const { receipt } = await deployReceipt(['--skip-build'], true);
     expect(runSubcommand).not.toHaveBeenCalled();
     expect(receipt).toMatchObject({ revision: 1, lastCommitId: 'release-commit', steps: { deploy: 'done' } });
     expect(receipt).not.toHaveProperty('deployRevision');
@@ -296,10 +296,25 @@ describe('headless fast-app CLI commands', () => {
 
   it('does not stamp a built bundle when it is not published live', async () => {
     jest.mocked(runSubcommand).mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' });
-    const receipt = await deployReceipt(['--no-publish'], false);
+    const { receipt } = await deployReceipt(['--no-publish'], false);
     expect(runSubcommand).toHaveBeenLastCalledWith('pnpm', ['run', 'build'], expect.any(Object));
     expect(receipt).toMatchObject({ revision: 1, lastCommitId: 'release-commit', steps: { deploy: 'done' } });
     expect(receipt).not.toHaveProperty('deployRevision');
+  });
+
+  it('records a superseded publish as failed without stamping its generation', async () => {
+    jest.mocked(runSubcommand).mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' });
+    const { receipt, warnings } = await deployReceipt([], true, { published: false, unchanged: false });
+    expect(receipt).toMatchObject({ revision: 1, steps: { deploy: 'failed' } });
+    expect(receipt).not.toHaveProperty('deployRevision');
+    expect(warnings).toContain('Activation was skipped because a newer release was already committed.');
+  });
+
+  it('records an unchanged release as completed when publishing is requested', async () => {
+    jest.mocked(runSubcommand).mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' });
+    const { receipt, warnings } = await deployReceipt([], true, { published: false, unchanged: true });
+    expect(receipt).toMatchObject({ revision: 1, deployRevision: 1, steps: { deploy: 'done' } });
+    expect(warnings).toBeUndefined();
   });
 
   it('fails fast in app deploy --dry-run with app-signed-out (exit 4) when missing or expired app owner login', async () => {

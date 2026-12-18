@@ -1167,6 +1167,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     });
 
     const liveFailed = Boolean(deployed.liveCheck && !deployed.liveCheck.ok);
+    const publishSkipped = !input.no_publish && !deployed.deploy.published && !deployed.deploy.unchanged;
     writeBuildRecord(ctx.cwd, {
       databaseId: app.database.id,
       databaseName: app.database.name,
@@ -1174,8 +1175,8 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       siteName: deployed.site.siteName,
       siteUrl: deployed.site.siteUrl,
       lastCommitId: deployed.deploy.commitId,
-      ...(deployRevision !== undefined && !input.no_publish ? { deployRevision } : {}),
-      steps: { deploy: liveFailed ? 'failed' : 'done' }
+      ...(deployRevision !== undefined && !input.no_publish && !publishSkipped ? { deployRevision } : {}),
+      steps: { deploy: liveFailed || publishSkipped ? 'failed' : 'done' }
     });
 
     const liveNote = deployed.liveCheck
@@ -1183,11 +1184,13 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         ? `Live check OK (HTTP ${deployed.liveCheck.status})`
         : `Live check failed (${deployed.liveCheck.error ?? `HTTP ${deployed.liveCheck.status}`})`
       : 'Live check skipped';
-    const warnings = liveFailed
-      ? [
-        `Site files were uploaded, but live verification failed for ${deployed.site.siteUrl} (${deployed.liveCheck?.error ?? `HTTP ${deployed.liveCheck?.status}`}). Inspect routing or run \`${CLI_NAME} app doctor --site ${deployed.site.siteUrl}\`.`
-      ]
-      : undefined;
+    const warnings = publishSkipped
+      ? ['Activation was skipped because a newer release was already committed.']
+      : liveFailed
+        ? [
+          `Site files were uploaded, but live verification failed for ${deployed.site.siteUrl} (${deployed.liveCheck?.error ?? `HTTP ${deployed.liveCheck?.status}`}). Inspect routing or run \`${CLI_NAME} app doctor --site ${deployed.site.siteUrl}\`.`
+        ]
+        : undefined;
 
     return {
       data: {
