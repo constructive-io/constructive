@@ -50,7 +50,7 @@ docker buildx build \
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
   --build-arg BASE=node \
-  --build-arg BASE_VERSION=26.15.0-bookworm \
+  --build-arg BASE_VERSION=26.15.1-bookworm \
   --file Dockerfile \
   -t ghcr.io/constructive-io/constructive:22-bookworm \
   .

@@ -2,8 +2,10 @@ import { spawnSync } from 'node:child_process';
 
 export const MIN_NODE_VERSION = [22, 19, 0] as const;
 export const MIN_NODE_VERSION_STR = MIN_NODE_VERSION.join('.');
+export const MIN_SAFE_NODE_26_VERSION = [26, 15, 1] as const;
+export const MIN_SAFE_NODE_26_VERSION_STR = MIN_SAFE_NODE_26_VERSION.join('.');
 
-export type ToolchainErrorCode = 'node-too-old' | 'pnpm-missing';
+export type ToolchainErrorCode = 'node-too-old' | 'node-vulnerable' | 'pnpm-missing';
 
 export class ToolchainError extends Error {
   readonly code: ToolchainErrorCode;
@@ -34,6 +36,27 @@ export function isAtLeast(actual: [number, number, number], minimum: readonly [n
   return actual[2] >= minimum[2];
 }
 
+/**
+ * Detects Node.js releases affected by CVE-2026-143945 (V8 14.6 JSON.parse memory corruption):
+ *   - Node.js 26.x < 26.15.1
+ *   - Node.js 27.0.0-alpha.0.0 through 27.0.0-alpha.0.3(.0) (fixed in 27.0.0-alpha.0.4.0)
+ */
+export function isVulnerableNodeVersion(raw: string): boolean {
+  const parsed = parseSemver(raw);
+  if (!parsed) return false;
+  if (parsed[0] === 26 && !isAtLeast(parsed, MIN_SAFE_NODE_26_VERSION)) {
+    return true;
+  }
+  if (parsed[0] === 27 && parsed[1] === 0 && parsed[2] === 0) {
+    const normalized = raw.trim().replace(/^v/, '');
+    const alpha = normalized.match(/^27\.0\.0-alpha\.(\d+)\.(\d+)(?:\.(\d+))?(?:$|[+-])/i);
+    if (alpha && Number(alpha[1]) === 0 && Number(alpha[2]) < 4) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export type AssertToolchainOptions = {
   /** Override Node version string for testing (defaults to process.versions.node). */
   nodeVersion?: string;
@@ -59,6 +82,14 @@ export function assertToolchain(options: AssertToolchainOptions = {}): Toolchain
       'node-too-old',
       `Node.js v${nodeVersion} is too old for Constructive fast-app (requires Node.js >= ${MIN_NODE_VERSION_STR}).`,
       `Install Node.js ${MIN_NODE_VERSION_STR} or newer (e.g. "nvm install 22 && nvm use 22" or https://nodejs.org/) and retry.`
+    );
+  }
+
+  if (isVulnerableNodeVersion(nodeVersion)) {
+    throw new ToolchainError(
+      'node-vulnerable',
+      `Node.js v${nodeVersion} is affected by CVE-2026-143945 (V8 JSON.parse memory corruption; https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).`,
+      `Upgrade to Node.js ${MIN_SAFE_NODE_26_VERSION_STR}+ (or Node.js 24 LTS / 22 LTS >= ${MIN_NODE_VERSION_STR}) and retry.`
     );
   }
 

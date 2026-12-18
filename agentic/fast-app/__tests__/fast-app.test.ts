@@ -95,6 +95,29 @@ describe('@agentic-kit/fast-app', () => {
       }
     });
 
+    it('fails loudly on Node.js versions vulnerable to CVE-2026-143945', () => {
+      for (const version of ['26.0.0', '26.13.1', '26.15.0', '27.0.0-alpha.0.0', '27.0.0-alpha.0.3', '27.0.0-alpha.0.3.0']) {
+        expect(() => assertToolchain({ nodeVersion: version, requirePnpm: false })).toThrow(ToolchainError);
+        try {
+          assertToolchain({ nodeVersion: version, requirePnpm: false });
+        } catch (err) {
+          const te = err as ToolchainError;
+          expect(te.code).toBe('node-vulnerable');
+          expect(te.message).toContain('CVE-2026-143945');
+          expect(te.fix).toContain('26.15.1');
+        }
+      }
+    });
+
+    it('accepts safe Node.js 22, 24, 26.15.1+, and patched 27 alpha releases', () => {
+      for (const version of ['22.19.0', '24.18.0', '26.15.1', '26.16.0', '27.0.0-alpha.0.4.0', '27.0.0']) {
+        expect(assertToolchain({ nodeVersion: version, requirePnpm: false })).toEqual({
+          nodeVersion: version,
+          pnpmVersion: 'skipped'
+        });
+      }
+    });
+
     it('fails loudly with actionable fix when pnpm is missing from PATH (Ben Holfeld regression)', () => {
       const emptyBin = mkdtempSync(path.join(tmp, 'empty-bin-'));
       try {

@@ -9,7 +9,7 @@
   "homepage": "https://github.com/constructive-io/constructive",
   "license": "MIT",
   "engines": {
-    "node": ">=22.19.0"
+    "node": "^22.19.0 || ^24.0.0 || ^26.15.1"
   },
   "publishConfig": {
     "access": "public",

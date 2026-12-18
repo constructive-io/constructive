@@ -42,7 +42,7 @@
     "pgsql-test": "workspace:^"
   },
   "engines": {
-    "node": ">=22"
+    "node": "^22.0.0 || ^24.0.0 || ^26.15.1"
   },
   "license": "MIT"
 }
