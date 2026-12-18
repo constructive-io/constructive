@@ -197,6 +197,19 @@ importers:
         version: 4.10.1
     publishDirectory: dist
 
+  agentic/coding-host:
+    dependencies:
+      '@agentic-kit/pi':
+        specifier: workspace:^
+        version: link:../pi/dist
+      '@constructive-db/machine-protocol':
+        specifier: workspace:^
+        version: link:../machine-protocol/dist
+      '@earendil-works/pi-coding-agent':
+        specifier: 1.7.0
+        version: 1.7.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)
+    publishDirectory: dist
+
   agentic/command:
     dependencies:
       '@agentic-kit/harness':

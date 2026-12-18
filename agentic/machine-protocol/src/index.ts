@@ -304,7 +304,7 @@ export type ApprovalDecision = 'allow' | 'deny';
 //   stderr — plain output;
 //   exit   — the program's own.
 //
-// `constructive-agent-host` (`@constructive-db/agent-host`) speaks it natively.
+// `constructive-agent-host` (`@constructive-db/coding-host`) speaks it natively.
 // `constructive-agent-cli` (`@constructive-db/agent-cli`) speaks it on behalf
 // of a coding-agent CLI (`claude`, `codex`) that does not.
 // ---------------------------------------------------------------------------
