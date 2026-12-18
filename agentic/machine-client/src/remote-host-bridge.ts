@@ -146,6 +146,11 @@ export class RemoteHostBridge implements HostBridge {
         err instanceof RemoteBridgeError && (err.status === 401 || err.status === 403),
       onAuthRefused: options.onAuthRefused,
       requiredCapabilities: options.requiredCapabilities,
+      onCapabilitiesNegotiated: caps => {
+        if (caps.length === 0) {
+          this.latestFacts = null;
+        }
+      },
       onUnsupportedCapability: options.onUnsupportedCapability,
       createWs:
         options.createWebSocket ??

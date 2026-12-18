@@ -584,6 +584,8 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
         missing: ['fs'],
         message: 'Local Host is missing required capabilities: fs'
       });
+      expect(client.hasCapability('fs')).toBe(false);
+      expect(() => client.assertCapabilities(['fs'])).toThrow(UnsupportedCapabilityError);
     } finally {
       client.close();
     }
