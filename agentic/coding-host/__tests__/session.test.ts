@@ -90,6 +90,39 @@ it.each(['eof', 'timeout'] as const)('denies a pending approval on %s', async (e
   const reason = end === 'eof' ? 'The approval input closed.' : 'Approval timed out.';
   expect(resolved).toHaveBeenCalledWith({ decision: 'deny', reason });
   expect(events).toContainEqual({ kind: 'approval_resolved', requestId: request.requestId, decision: 'deny', reason });
+  expect(resolved).toHaveBeenCalledTimes(1);
+  expect(events.filter(({ kind }) => kind === 'approval_resolved')).toHaveLength(1);
+});
+
+it('closes a session created after stop without starting a prompt or requesting approval', async () => {
+  const stop = new AbortController();
+  let onCreating: () => void;
+  const creating = new Promise<void>((resolve) => { onCreating = resolve; });
+  let finishCreation: () => void;
+  const creation = new Promise<void>((resolve) => { finishCreation = resolve; });
+  const prompt = jest.fn(async () => {});
+  const close = jest.fn(async () => {});
+  const approval = jest.fn();
+  const { stdin, events, closed } = start(async ({ approve }) => {
+    onCreating();
+    await creation;
+    approval(await approve('edit', {}));
+    return { id: 'pi-session', prompt, abort: async () => {}, close };
+  }, stop.signal);
+
+  stdin.write('first\nsecond\n');
+  await creating;
+  stop.abort();
+  finishCreation();
+  await closed;
+
+  expect(approval).toHaveBeenCalledWith({
+    decision: 'deny',
+    reason: 'The host can no longer receive approvals.'
+  });
+  expect(prompt).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(events).toEqual([]);
 });
 
 it('aborts the active turn, drops queued prompts, and disposes the session when stopped', async () => {

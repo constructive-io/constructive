@@ -38,11 +38,48 @@ export interface CodingHostOptions {
   approvalTimeoutMs?: number;
 }
 
+function createPendingApprovals(
+  emit: (event: AgentEvent) => void,
+  timeoutMs: number
+) {
+  const pending = new Map<string, (answer: Approval) => void>();
+  let closed = false;
+
+  return {
+    request(tool: string, input: unknown, reason?: string): Promise<Approval> {
+      if (closed) {
+        return Promise.resolve({ decision: 'deny', reason: 'The host can no longer receive approvals.' });
+      }
+      return new Promise((resolve) => {
+        const requestId = randomUUID();
+        const timer = setTimeout(
+          () => settle({ decision: 'deny', reason: 'Approval timed out.' }),
+          timeoutMs
+        );
+        const settle = (answer: Approval) => {
+          pending.delete(requestId);
+          clearTimeout(timer);
+          emit({ kind: 'approval_resolved', requestId, ...answer });
+          resolve(answer);
+        };
+        pending.set(requestId, settle);
+        emit({ kind: 'approval_requested', requestId, tool, input, reason });
+      });
+    },
+    settle(requestId: string, answer: Approval): void {
+      pending.get(requestId)?.(answer);
+    },
+    close(reason: string): void {
+      closed = true;
+      for (const settle of pending.values()) settle({ decision: 'deny', reason });
+    }
+  };
+}
+
 export async function runCodingHost(options: CodingHostOptions): Promise<void> {
   const { stdin, stdout, stderr, signal } = options;
   const lines = new LineSplitter();
   const queue: string[] = [];
-  const pending = new Map<string, (answer: Approval) => void>();
   let session: CodingSession | undefined;
   let inputEnded = false;
   let stopped = false;
@@ -59,36 +96,12 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
   };
   const report = (message: string) => { stderr.write(`coding-host: ${message}\n`); };
 
-  const denyPending = (reason: string) => {
-    for (const settle of pending.values()) settle({ decision: 'deny', reason });
-  };
-
-  const approve = (tool: string, input: unknown, reason?: string): Promise<Approval> => {
-    if (inputEnded || stopped) {
-      return Promise.resolve({ decision: 'deny', reason: 'The host can no longer receive approvals.' });
-    }
-
-    return new Promise((resolve) => {
-      const requestId = randomUUID();
-      const timer = setTimeout(
-        () => settle({ decision: 'deny', reason: 'Approval timed out.' }),
-        options.approvalTimeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS
-      );
-      const settle = (answer: Approval) => {
-        pending.delete(requestId);
-        clearTimeout(timer);
-        emit({ kind: 'approval_resolved', requestId, ...answer });
-        resolve(answer);
-      };
-      pending.set(requestId, settle);
-      emit({ kind: 'approval_requested', requestId, tool, input, reason });
-    });
-  };
+  const approvals = createPendingApprovals(emit, options.approvalTimeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS);
 
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    denyPending('The host was stopped.');
+    approvals.close('The host was stopped.');
     if (session) {
       aborting = session.abort().catch((error: unknown) => report(String(error)));
     }
@@ -100,7 +113,7 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
     if (!line.trim()) return;
     const answer = parseApprovalDecisionLine(line);
     if (answer) {
-      pending.get(answer.requestId)?.({
+      approvals.settle(answer.requestId, {
         decision: answer.decision,
         ...(answer.reason === undefined ? {} : { reason: answer.reason })
       });
@@ -132,7 +145,7 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
       onError(error as Error);
     } finally {
       inputEnded = true;
-      denyPending('The approval input closed.');
+      approvals.close('The approval input closed.');
       wake?.();
     }
   };
@@ -159,7 +172,7 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
         continue;
       }
       if (!session) {
-        session = await options.createSession({ emit, approve });
+        session = await options.createSession({ emit, approve: approvals.request });
         if (stopped) break;
         emit({ kind: 'session', cliSessionId: session.id });
       }
@@ -178,8 +191,7 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
     stdin.off('close', onClose);
     stdin.pause();
     signal?.removeEventListener('abort', stop);
-    inputEnded = true;
-    denyPending('The host is closing.');
+    approvals.close('The host is closing.');
     await aborting;
     await session?.close();
   }
