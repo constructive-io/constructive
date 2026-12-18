@@ -7,7 +7,7 @@ Requests a build of a blueprint: snapshots its definition into a pending bluepri
 ## Usage
 
 ```typescript
-db.mutation.constructBlueprint({ input: { blueprintId: '<UUID>', schemaId: '<UUID>' } }).execute()
+db.mutation.constructBlueprint({ input: { blueprintId: '<UUID>', schemaId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.constructBlueprint({ input: { blueprintId: '<UUID>', schemaId: '<UUI
 ### Run constructBlueprint
 
 ```typescript
-const result = await db.mutation.constructBlueprint({ input: { blueprintId: '<UUID>', schemaId: '<UUID>' } }).execute();
+const result = await db.mutation.constructBlueprint({ input: { blueprintId: '<UUID>', schemaId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

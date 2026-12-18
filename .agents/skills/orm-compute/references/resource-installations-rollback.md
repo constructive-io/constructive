@@ -7,7 +7,7 @@ Execute the resourceInstallationsRollback mutation
 ## Usage
 
 ```typescript
-db.mutation.resourceInstallationsRollback({ input: { commitId: '<UUID>', targetInstallationId: '<UUID>' } }).execute()
+db.mutation.resourceInstallationsRollback({ input: { commitId: '<UUID>', targetInstallationId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.resourceInstallationsRollback({ input: { commitId: '<UUID>', targetI
 ### Run resourceInstallationsRollback
 
 ```typescript
-const result = await db.mutation.resourceInstallationsRollback({ input: { commitId: '<UUID>', targetInstallationId: '<UUID>' } }).execute();
+const result = await db.mutation.resourceInstallationsRollback({ input: { commitId: '<UUID>', targetInstallationId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

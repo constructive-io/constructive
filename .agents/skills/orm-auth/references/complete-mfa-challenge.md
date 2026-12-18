@@ -7,7 +7,7 @@ Execute the completeMfaChallenge mutation
 ## Usage
 
 ```typescript
-db.mutation.completeMfaChallenge({ input: '<CompleteMfaChallengeInput>' }).execute()
+db.mutation.completeMfaChallenge({ input: '<CompleteMfaChallengeInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.completeMfaChallenge({ input: '<CompleteMfaChallengeInput>' }).execu
 ### Run completeMfaChallenge
 
 ```typescript
-const result = await db.mutation.completeMfaChallenge({ input: '<CompleteMfaChallengeInput>' }).execute();
+const result = await db.mutation.completeMfaChallenge({ input: '<CompleteMfaChallengeInput>' }, { select: { clientMutationId: true } }).execute();
 ```

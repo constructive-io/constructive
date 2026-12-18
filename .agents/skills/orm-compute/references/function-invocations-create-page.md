@@ -7,7 +7,7 @@ Execute the functionInvocationsCreatePage mutation
 ## Usage
 
 ```typescript
-db.mutation.functionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }).execute()
+db.mutation.functionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.functionInvocationsCreatePage({ input: { entityId: '<UUID>', payload
 ### Run functionInvocationsCreatePage
 
 ```typescript
-const result = await db.mutation.functionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }).execute();
+const result = await db.mutation.functionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

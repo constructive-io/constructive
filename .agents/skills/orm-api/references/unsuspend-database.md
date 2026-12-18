@@ -7,7 +7,7 @@ Execute the unsuspendDatabase mutation
 ## Usage
 
 ```typescript
-db.mutation.unsuspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }).execute()
+db.mutation.unsuspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.unsuspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>
 ### Run unsuspendDatabase
 
 ```typescript
-const result = await db.mutation.unsuspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }).execute();
+const result = await db.mutation.unsuspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for databaseAddEdgeAndSave
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseAddEdgeAndSaveMutation(); mutate({ input: '<DatabaseAddEdgeAndSaveInput>' });
+const { mutate } = useDatabaseAddEdgeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DatabaseAddEdgeAndSaveInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseAddEdgeAndSaveMutation(); mutate({ input: '<Databa
 ### Use useDatabaseAddEdgeAndSaveMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseAddEdgeAndSaveMutation();
+const { mutate, isPending } = useDatabaseAddEdgeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DatabaseAddEdgeAndSaveInput>' });
 ```

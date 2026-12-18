@@ -7,7 +7,7 @@ React Query mutation hook for resourceInstallationsUpgrade
 ## Usage
 
 ```typescript
-const { mutate } = useResourceInstallationsUpgradeMutation(); mutate({ input: { newParams: '<JSON>', targetInstallationId: '<UUID>' } });
+const { mutate } = useResourceInstallationsUpgradeMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { newParams: '<JSON>', targetInstallationId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useResourceInstallationsUpgradeMutation(); mutate({ input: { 
 ### Use useResourceInstallationsUpgradeMutation
 
 ```typescript
-const { mutate, isLoading } = useResourceInstallationsUpgradeMutation();
+const { mutate, isPending } = useResourceInstallationsUpgradeMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { newParams: '<JSON>', targetInstallationId: '<UUID>' } });
 ```

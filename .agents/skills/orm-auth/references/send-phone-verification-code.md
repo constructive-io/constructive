@@ -7,7 +7,7 @@ Execute the sendPhoneVerificationCode mutation
 ## Usage
 
 ```typescript
-db.mutation.sendPhoneVerificationCode({ input: { phone: '<String>' } }).execute()
+db.mutation.sendPhoneVerificationCode({ input: { phone: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.sendPhoneVerificationCode({ input: { phone: '<String>' } }).execute(
 ### Run sendPhoneVerificationCode
 
 ```typescript
-const result = await db.mutation.sendPhoneVerificationCode({ input: { phone: '<String>' } }).execute();
+const result = await db.mutation.sendPhoneVerificationCode({ input: { phone: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

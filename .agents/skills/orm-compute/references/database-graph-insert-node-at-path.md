@@ -7,7 +7,7 @@ Execute the databaseGraphInsertNodeAtPath mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseGraphInsertNodeAtPath({ input: '<DatabaseGraphInsertNodeAtPathInput>' }).execute()
+db.mutation.databaseGraphInsertNodeAtPath({ input: '<DatabaseGraphInsertNodeAtPathInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseGraphInsertNodeAtPath({ input: '<DatabaseGraphInsertNodeAtPa
 ### Run databaseGraphInsertNodeAtPath
 
 ```typescript
-const result = await db.mutation.databaseGraphInsertNodeAtPath({ input: '<DatabaseGraphInsertNodeAtPathInput>' }).execute();
+const result = await db.mutation.databaseGraphInsertNodeAtPath({ input: '<DatabaseGraphInsertNodeAtPathInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

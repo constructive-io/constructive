@@ -7,7 +7,7 @@ Execute the refreshAccessToken mutation
 ## Usage
 
 ```typescript
-db.mutation.refreshAccessToken({ input: { token: '<String>' } }).execute()
+db.mutation.refreshAccessToken({ input: { token: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.refreshAccessToken({ input: { token: '<String>' } }).execute()
 ### Run refreshAccessToken
 
 ```typescript
-const result = await db.mutation.refreshAccessToken({ input: { token: '<String>' } }).execute();
+const result = await db.mutation.refreshAccessToken({ input: { token: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

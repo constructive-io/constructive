@@ -7,7 +7,7 @@ Execute the verifyTotp mutation
 ## Usage
 
 ```typescript
-db.mutation.verifyTotp({ input: { totpValue: '<String>' } }).execute()
+db.mutation.verifyTotp({ input: { totpValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.verifyTotp({ input: { totpValue: '<String>' } }).execute()
 ### Run verifyTotp
 
 ```typescript
-const result = await db.mutation.verifyTotp({ input: { totpValue: '<String>' } }).execute();
+const result = await db.mutation.verifyTotp({ input: { totpValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -179,6 +179,25 @@ export function createQueryOperations(client: OrmClient) {
           'SignInOptionsRecord'
         ),
       }),
+    stepUpCaptchaSiteKey: (options?: { select?: Record<string, unknown> }) =>
+      new QueryBuilder<{
+        stepUpCaptchaSiteKey: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'StepUpCaptchaSiteKey',
+        fieldName: 'stepUpCaptchaSiteKey',
+        ...buildCustomDocument(
+          'query',
+          'StepUpCaptchaSiteKey',
+          'stepUpCaptchaSiteKey',
+          options?.select,
+          undefined,
+          [],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
     verifyEmailPasswordRequired: (
       args: VerifyEmailPasswordRequiredVariables,
       options?: {

@@ -15,5 +15,5 @@ useEmailSharedAccountQuery()
 ### Use useEmailSharedAccountQuery
 
 ```typescript
-const { data, isLoading } = useEmailSharedAccountQuery();
+const { data, isPending } = useEmailSharedAccountQuery();
 ```

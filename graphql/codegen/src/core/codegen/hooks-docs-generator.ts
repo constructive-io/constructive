@@ -8,11 +8,14 @@ import {
   buildSkillReference,
   fieldPlaceholder,
   formatArgType,
+  formatOperationSelectFields,
   getEditableFields,
   getExampleSelectFields,
+  getOperationSelectFields,
   getReadmeHeader,
   pkPlaceholder,
 } from './docs-utils';
+import { getSelectTypeName } from './select-helpers';
 import {
   getBulkCreateMutationHookName,
   getBulkDeleteMutationHookName,
@@ -359,6 +362,19 @@ export function generateHooksSkills(
       op.args.length > 0
         ? `{ ${op.args.map((a) => `${a.name}: ${argPlaceholder(a, registry)}`).join(', ')} }`
         : '';
+    const hasSelection = getSelectTypeName(op.returnType) !== null;
+    const selectFields = hasSelection
+      ? formatOperationSelectFields(getOperationSelectFields(op, registry, tables))
+      : '';
+    const selection = hasSelection
+      ? `selection: { fields: { ${selectFields} } }`
+      : '';
+    const hookCall =
+      op.kind === 'mutation'
+        ? `${hookName}(${selection ? `{ ${selection} }` : ''})`
+        : op.args.length > 0
+          ? `${hookName}({ variables: ${callArgs}${selection ? `, ${selection}` : ''} })`
+          : `${hookName}(${selection ? `{ ${selection} }` : ''})`;
 
     const refName = toKebabCase(op.name);
     referenceNames.push(refName);
@@ -373,8 +389,8 @@ export function generateHooksSkills(
         language: 'typescript',
         usage: [
           op.kind === 'mutation'
-            ? `const { mutate } = ${hookName}(); mutate(${callArgs});`
-            : `${hookName}(${callArgs})`,
+            ? `const { mutate } = ${hookCall}; mutate(${callArgs});`
+            : hookCall,
         ],
         examples: [
           {
@@ -382,13 +398,13 @@ export function generateHooksSkills(
             code:
               op.kind === 'mutation'
                 ? [
-                  `const { mutate, isLoading } = ${hookName}();`,
+                  `const { mutate, isPending } = ${hookCall};`,
                   ...(callArgs
                     ? [`mutate(${callArgs});`]
                     : ['mutate();']),
                 ]
                 : [
-                  `const { data, isLoading } = ${hookName}(${callArgs});`,
+                  `const { data, isPending } = ${hookCall};`,
                 ],
           },
         ],

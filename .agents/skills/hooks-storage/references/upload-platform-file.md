@@ -7,7 +7,7 @@ Upload a file: resolves the bucket by key, creates the file row, and returns a p
 ## Usage
 
 ```typescript
-const { mutate } = useUploadPlatformFileMutation(); mutate({ input: '<UploadPlatformFileInput>' });
+const { mutate } = useUploadPlatformFileMutation({ selection: { fields: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } }); mutate({ input: '<UploadPlatformFileInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useUploadPlatformFileMutation(); mutate({ input: '<UploadPlat
 ### Use useUploadPlatformFileMutation
 
 ```typescript
-const { mutate, isLoading } = useUploadPlatformFileMutation();
+const { mutate, isPending } = useUploadPlatformFileMutation({ selection: { fields: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } });
 mutate({ input: '<UploadPlatformFileInput>' });
 ```

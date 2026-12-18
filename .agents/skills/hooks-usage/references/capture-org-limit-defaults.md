@@ -15,5 +15,5 @@ useCaptureOrgLimitDefaultsQuery()
 ### Use useCaptureOrgLimitDefaultsQuery
 
 ```typescript
-const { data, isLoading } = useCaptureOrgLimitDefaultsQuery();
+const { data, isPending } = useCaptureOrgLimitDefaultsQuery();
 ```

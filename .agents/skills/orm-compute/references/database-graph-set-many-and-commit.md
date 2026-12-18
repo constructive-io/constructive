@@ -7,7 +7,7 @@ Execute the databaseGraphSetManyAndCommit mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseGraphSetManyAndCommit({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } }).execute()
+db.mutation.databaseGraphSetManyAndCommit({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseGraphSetManyAndCommit({ input: { entries: '<JSON>', message:
 ### Run databaseGraphSetManyAndCommit
 
 ```typescript
-const result = await db.mutation.databaseGraphSetManyAndCommit({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } }).execute();
+const result = await db.mutation.databaseGraphSetManyAndCommit({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

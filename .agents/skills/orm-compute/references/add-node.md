@@ -7,7 +7,7 @@ Execute the addNode mutation
 ## Usage
 
 ```typescript
-db.mutation.addNode({ input: '<AddNodeInput>' }).execute()
+db.mutation.addNode({ input: '<AddNodeInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.addNode({ input: '<AddNodeInput>' }).execute()
 ### Run addNode
 
 ```typescript
-const result = await db.mutation.addNode({ input: '<AddNodeInput>' }).execute();
+const result = await db.mutation.addNode({ input: '<AddNodeInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

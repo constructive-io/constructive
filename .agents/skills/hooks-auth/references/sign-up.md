@@ -7,7 +7,7 @@ React Query mutation hook for signUp
 ## Usage
 
 ```typescript
-const { mutate } = useSignUpMutation(); mutate({ input: '<SignUpInput>' });
+const { mutate } = useSignUpMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<SignUpInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSignUpMutation(); mutate({ input: '<SignUpInput>' });
 ### Use useSignUpMutation
 
 ```typescript
-const { mutate, isLoading } = useSignUpMutation();
+const { mutate, isPending } = useSignUpMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<SignUpInput>' });
 ```

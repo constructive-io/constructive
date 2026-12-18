@@ -7,7 +7,7 @@ Execute the filesRename mutation
 ## Usage
 
 ```typescript
-db.mutation.filesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }).execute()
+db.mutation.filesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.filesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }
 ### Run filesRename
 
 ```typescript
-const result = await db.mutation.filesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }).execute();
+const result = await db.mutation.filesRename({ input: { fileId: '<UUID>', newFilename: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

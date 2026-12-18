@@ -7,7 +7,7 @@ Execute the setSitePreview mutation
 ## Usage
 
 ```typescript
-db.mutation.setSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }).execute()
+db.mutation.setSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.setSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<St
 ### Run setSitePreview
 
 ```typescript
-const result = await db.mutation.setSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }).execute();
+const result = await db.mutation.setSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

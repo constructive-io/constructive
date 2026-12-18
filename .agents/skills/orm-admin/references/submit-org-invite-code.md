@@ -7,7 +7,7 @@ Execute the submitOrgInviteCode mutation
 ## Usage
 
 ```typescript
-db.mutation.submitOrgInviteCode({ input: { token: '<String>' } }).execute()
+db.mutation.submitOrgInviteCode({ input: { token: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.submitOrgInviteCode({ input: { token: '<String>' } }).execute()
 ### Run submitOrgInviteCode
 
 ```typescript
-const result = await db.mutation.submitOrgInviteCode({ input: { token: '<String>' } }).execute();
+const result = await db.mutation.submitOrgInviteCode({ input: { token: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

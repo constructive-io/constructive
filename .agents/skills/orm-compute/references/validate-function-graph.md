@@ -7,7 +7,7 @@ Execute the validateFunctionGraph mutation
 ## Usage
 
 ```typescript
-db.mutation.validateFunctionGraph({ input: { graphId: '<UUID>', subnet: '<Boolean>' } }).execute()
+db.mutation.validateFunctionGraph({ input: { graphId: '<UUID>', subnet: '<Boolean>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.validateFunctionGraph({ input: { graphId: '<UUID>', subnet: '<Boolea
 ### Run validateFunctionGraph
 
 ```typescript
-const result = await db.mutation.validateFunctionGraph({ input: { graphId: '<UUID>', subnet: '<Boolean>' } }).execute();
+const result = await db.mutation.validateFunctionGraph({ input: { graphId: '<UUID>', subnet: '<Boolean>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the platformProvisionSitePreview mutation
 ## Usage
 
 ```typescript
-db.mutation.platformProvisionSitePreview({ input: { apex: '<String>', commitId: '<UUID>', name: '<String>', siteId: '<UUID>' } }).execute()
+db.mutation.platformProvisionSitePreview({ input: { apex: '<String>', commitId: '<UUID>', name: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformProvisionSitePreview({ input: { apex: '<String>', commitId: 
 ### Run platformProvisionSitePreview
 
 ```typescript
-const result = await db.mutation.platformProvisionSitePreview({ input: { apex: '<String>', commitId: '<UUID>', name: '<String>', siteId: '<UUID>' } }).execute();
+const result = await db.mutation.platformProvisionSitePreview({ input: { apex: '<String>', commitId: '<UUID>', name: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

@@ -67,4 +67,43 @@ describe('captcha environment variables', () => {
       expectedHostnames: ['']
     });
   });
+
+  it('omits allowTestingKey unless CAPTCHA_ALLOW_TESTING_KEY is set', () => {
+    expect(
+      getGraphQLEnvVars({ CAPTCHA_SECRET_KEY: 'test-secret', CAPTCHA_SITE_KEY: '0x4AAAAAAA' }).captcha
+    ).toEqual({
+      secretKey: 'test-secret',
+      siteKey: '0x4AAAAAAA'
+    });
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false]
+  ])('parses CAPTCHA_ALLOW_TESTING_KEY=%s as %s', (value, expected) => {
+    expect(
+      getGraphQLEnvVars({
+        CAPTCHA_SECRET_KEY: 'test-secret',
+        CAPTCHA_SITE_KEY: '0x4AAAAAAA',
+        CAPTCHA_ALLOW_TESTING_KEY: value
+      }).captcha
+    ).toEqual({
+      secretKey: 'test-secret',
+      siteKey: '0x4AAAAAAA',
+      allowTestingKey: expected
+    });
+  });
+
+  it('keeps CAPTCHA_ALLOW_TESTING_KEY through getEnvOptions', () => {
+    const opts = getEnvOptions({}, process.cwd(), {
+      CAPTCHA_SECRET_KEY: 'test-secret',
+      CAPTCHA_SITE_KEY: '0x4AAAAAAA',
+      CAPTCHA_ALLOW_TESTING_KEY: 'true'
+    });
+    expect(opts.captcha).toEqual({
+      secretKey: 'test-secret',
+      siteKey: '0x4AAAAAAA',
+      allowTestingKey: true
+    });
+  });
 });

@@ -7,7 +7,7 @@ Execute the databaseImportDefinitions mutation
 ## Usage
 
 ```typescript
-db.mutation.databaseImportDefinitions({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } }).execute()
+db.mutation.databaseImportDefinitions({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.databaseImportDefinitions({ input: { contexts: '<String>', graphId: 
 ### Run databaseImportDefinitions
 
 ```typescript
-const result = await db.mutation.databaseImportDefinitions({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } }).execute();
+const result = await db.mutation.databaseImportDefinitions({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

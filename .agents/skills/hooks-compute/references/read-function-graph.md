@@ -7,7 +7,7 @@ React Query query hook for readFunctionGraph
 ## Usage
 
 ```typescript
-useReadFunctionGraphQuery({ graphId: '<UUID>' })
+useReadFunctionGraphQuery({ variables: { graphId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useReadFunctionGraphQuery({ graphId: '<UUID>' })
 ### Use useReadFunctionGraphQuery
 
 ```typescript
-const { data, isLoading } = useReadFunctionGraphQuery({ graphId: '<UUID>' });
+const { data, isPending } = useReadFunctionGraphQuery({ variables: { graphId: '<UUID>' } });
 ```

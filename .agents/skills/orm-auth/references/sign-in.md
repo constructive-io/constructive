@@ -7,7 +7,7 @@ Execute the signIn mutation
 ## Usage
 
 ```typescript
-db.mutation.signIn({ input: '<SignInInput>' }).execute()
+db.mutation.signIn({ input: '<SignInInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.signIn({ input: '<SignInInput>' }).execute()
 ### Run signIn
 
 ```typescript
-const result = await db.mutation.signIn({ input: '<SignInInput>' }).execute();
+const result = await db.mutation.signIn({ input: '<SignInInput>' }, { select: { clientMutationId: true } }).execute();
 ```

@@ -91,4 +91,5 @@ export * from './useVerifyEmailHandoffMutation';
 export * from './useVerifyPasswordMutation';
 export * from './useVerifyPhoneMutation';
 export * from './useVerifyStepUpCodeMutation';
+export * from './useVerifyStepUpProofMutation';
 export * from './useVerifyTotpMutation';

@@ -7,7 +7,7 @@ Execute the provisionAppUsersBulk mutation
 ## Usage
 
 ```typescript
-db.mutation.provisionAppUsersBulk({ input: { users: '<JSON>' } }).execute()
+db.mutation.provisionAppUsersBulk({ input: { users: '<JSON>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.provisionAppUsersBulk({ input: { users: '<JSON>' } }).execute()
 ### Run provisionAppUsersBulk
 
 ```typescript
-const result = await db.mutation.provisionAppUsersBulk({ input: { users: '<JSON>' } }).execute();
+const result = await db.mutation.provisionAppUsersBulk({ input: { users: '<JSON>' } }, { select: { clientMutationId: true } }).execute();
 ```

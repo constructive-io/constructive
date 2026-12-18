@@ -7,7 +7,7 @@ Execute the platformSetSitePreview mutation
 ## Usage
 
 ```typescript
-db.mutation.platformSetSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }).execute()
+db.mutation.platformSetSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformSetSitePreview({ input: { targetCommitId: '<UUID>', targetNa
 ### Run platformSetSitePreview
 
 ```typescript
-const result = await db.mutation.platformSetSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }).execute();
+const result = await db.mutation.platformSetSitePreview({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

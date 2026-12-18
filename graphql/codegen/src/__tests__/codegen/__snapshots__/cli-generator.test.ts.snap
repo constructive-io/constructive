@@ -1128,7 +1128,7 @@ export default async (argv: Partial<Record<string, unknown>>, prompter: Inquirer
       process.exit(0);
     }
     const client = getClient();
-    const selectFields = buildSelectFromPaths(argv.select as string ?? "");
+    const selectFields = buildSelectFromPaths(argv.select as string ?? "id");
     const result = await client.query.currentUser({
       select: selectFields
     } as unknown as {
@@ -1663,7 +1663,7 @@ Get the currently authenticated user
 ## Usage
 
 \`\`\`typescript
-useCurrentUserQuery()
+useCurrentUserQuery({ selection: { fields: { id: true } } })
 \`\`\`
 
 ## Examples
@@ -1671,7 +1671,7 @@ useCurrentUserQuery()
 ### Use useCurrentUserQuery
 
 \`\`\`typescript
-const { data, isLoading } = useCurrentUserQuery();
+const { data, isPending } = useCurrentUserQuery({ selection: { fields: { id: true } } });
 \`\`\`
 "
 `;
@@ -1686,7 +1686,7 @@ Authenticate a user
 ## Usage
 
 \`\`\`typescript
-const { mutate } = useLoginMutation(); mutate({ email: '<String>', password: '<String>' });
+const { mutate } = useLoginMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ email: '<String>', password: '<String>' });
 \`\`\`
 
 ## Examples
@@ -1694,7 +1694,7 @@ const { mutate } = useLoginMutation(); mutate({ email: '<String>', password: '<S
 ### Use useLoginMutation
 
 \`\`\`typescript
-const { mutate, isLoading } = useLoginMutation();
+const { mutate, isPending } = useLoginMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ email: '<String>', password: '<String>' });
 \`\`\`
 "
@@ -4101,7 +4101,7 @@ Get the currently authenticated user
 ## Usage
 
 \`\`\`typescript
-db.query.currentUser().execute()
+db.query.currentUser({ select: { id: true } }).execute()
 \`\`\`
 
 ## Examples
@@ -4109,7 +4109,7 @@ db.query.currentUser().execute()
 ### Run currentUser
 
 \`\`\`typescript
-const result = await db.query.currentUser().execute();
+const result = await db.query.currentUser({ select: { id: true } }).execute();
 \`\`\`
 "
 `;
@@ -4124,7 +4124,7 @@ Authenticate a user
 ## Usage
 
 \`\`\`typescript
-db.mutation.login({ email: '<String>', password: '<String>' }).execute()
+db.mutation.login({ email: '<String>', password: '<String>' }, { select: { clientMutationId: true } }).execute()
 \`\`\`
 
 ## Examples
@@ -4132,7 +4132,7 @@ db.mutation.login({ email: '<String>', password: '<String>' }).execute()
 ### Run login
 
 \`\`\`typescript
-const result = await db.mutation.login({ email: '<String>', password: '<String>' }).execute();
+const result = await db.mutation.login({ email: '<String>', password: '<String>' }, { select: { clientMutationId: true } }).execute();
 \`\`\`
 "
 `;

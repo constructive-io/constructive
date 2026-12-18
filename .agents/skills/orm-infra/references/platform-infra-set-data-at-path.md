@@ -7,7 +7,7 @@ Execute the platformInfraSetDataAtPath mutation
 ## Usage
 
 ```typescript
-db.mutation.platformInfraSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }).execute()
+db.mutation.platformInfraSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformInfraSetDataAtPath({ input: { data: '<JSON>', path: '<String
 ### Run platformInfraSetDataAtPath
 
 ```typescript
-const result = await db.mutation.platformInfraSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }).execute();
+const result = await db.mutation.platformInfraSetDataAtPath({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

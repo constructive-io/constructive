@@ -7,7 +7,7 @@ Execute the startExecution mutation
 ## Usage
 
 ```typescript
-db.mutation.startExecution({ input: '<StartExecutionInput>' }).execute()
+db.mutation.startExecution({ input: '<StartExecutionInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.startExecution({ input: '<StartExecutionInput>' }).execute()
 ### Run startExecution
 
 ```typescript
-const result = await db.mutation.startExecution({ input: '<StartExecutionInput>' }).execute();
+const result = await db.mutation.startExecution({ input: '<StartExecutionInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

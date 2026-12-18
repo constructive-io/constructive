@@ -7,7 +7,7 @@ Execute the platformInfraInsertNodesAtPaths mutation
 ## Usage
 
 ```typescript
-db.mutation.platformInfraInsertNodesAtPaths({ input: '<PlatformInfraInsertNodesAtPathsInput>' }).execute()
+db.mutation.platformInfraInsertNodesAtPaths({ input: '<PlatformInfraInsertNodesAtPathsInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformInfraInsertNodesAtPaths({ input: '<PlatformInfraInsertNodesA
 ### Run platformInfraInsertNodesAtPaths
 
 ```typescript
-const result = await db.mutation.platformInfraInsertNodesAtPaths({ input: '<PlatformInfraInsertNodesAtPathsInput>' }).execute();
+const result = await db.mutation.platformInfraInsertNodesAtPaths({ input: '<PlatformInfraInsertNodesAtPathsInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the disableEmailMfa mutation
 ## Usage
 
 ```typescript
-db.mutation.disableEmailMfa({ input: '<DisableEmailMfaInput>' }).execute()
+db.mutation.disableEmailMfa({ input: '<DisableEmailMfaInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.disableEmailMfa({ input: '<DisableEmailMfaInput>' }).execute()
 ### Run disableEmailMfa
 
 ```typescript
-const result = await db.mutation.disableEmailMfa({ input: '<DisableEmailMfaInput>' }).execute();
+const result = await db.mutation.disableEmailMfa({ input: '<DisableEmailMfaInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

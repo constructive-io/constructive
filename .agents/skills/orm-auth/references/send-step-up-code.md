@@ -7,7 +7,7 @@ Execute the sendStepUpCode mutation
 ## Usage
 
 ```typescript
-db.mutation.sendStepUpCode({ input: { method: '<String>' } }).execute()
+db.mutation.sendStepUpCode({ input: { method: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.sendStepUpCode({ input: { method: '<String>' } }).execute()
 ### Run sendStepUpCode
 
 ```typescript
-const result = await db.mutation.sendStepUpCode({ input: { method: '<String>' } }).execute();
+const result = await db.mutation.sendStepUpCode({ input: { method: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

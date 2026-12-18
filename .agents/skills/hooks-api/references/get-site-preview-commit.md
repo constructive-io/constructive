@@ -7,7 +7,7 @@ React Query query hook for getSitePreviewCommit
 ## Usage
 
 ```typescript
-useGetSitePreviewCommitQuery({ targetName: '<String>', targetSiteId: '<UUID>' })
+useGetSitePreviewCommitQuery({ variables: { targetName: '<String>', targetSiteId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useGetSitePreviewCommitQuery({ targetName: '<String>', targetSiteId: '<UUID>' })
 ### Use useGetSitePreviewCommitQuery
 
 ```typescript
-const { data, isLoading } = useGetSitePreviewCommitQuery({ targetName: '<String>', targetSiteId: '<UUID>' });
+const { data, isPending } = useGetSitePreviewCommitQuery({ variables: { targetName: '<String>', targetSiteId: '<UUID>' } });
 ```

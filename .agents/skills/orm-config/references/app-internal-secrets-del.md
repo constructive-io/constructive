@@ -7,7 +7,7 @@ Execute the appInternalSecretsDel mutation
 ## Usage
 
 ```typescript
-db.mutation.appInternalSecretsDel({ input: { realm: '<String>', secretName: '<String>' } }).execute()
+db.mutation.appInternalSecretsDel({ input: { realm: '<String>', secretName: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.appInternalSecretsDel({ input: { realm: '<String>', secretName: '<St
 ### Run appInternalSecretsDel
 
 ```typescript
-const result = await db.mutation.appInternalSecretsDel({ input: { realm: '<String>', secretName: '<String>' } }).execute();
+const result = await db.mutation.appInternalSecretsDel({ input: { realm: '<String>', secretName: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

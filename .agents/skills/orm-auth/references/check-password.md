@@ -7,7 +7,7 @@ Execute the checkPassword mutation
 ## Usage
 
 ```typescript
-db.mutation.checkPassword({ input: { password: '<String>' } }).execute()
+db.mutation.checkPassword({ input: { password: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.checkPassword({ input: { password: '<String>' } }).execute()
 ### Run checkPassword
 
 ```typescript
-const result = await db.mutation.checkPassword({ input: { password: '<String>' } }).execute();
+const result = await db.mutation.checkPassword({ input: { password: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

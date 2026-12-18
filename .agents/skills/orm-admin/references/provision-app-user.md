@@ -7,7 +7,7 @@ Execute the provisionAppUser mutation
 ## Usage
 
 ```typescript
-db.mutation.provisionAppUser({ input: { email: '<String>', phone: '<String>', profileId: '<UUID>' } }).execute()
+db.mutation.provisionAppUser({ input: { email: '<String>', phone: '<String>', profileId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.provisionAppUser({ input: { email: '<String>', phone: '<String>', pr
 ### Run provisionAppUser
 
 ```typescript
-const result = await db.mutation.provisionAppUser({ input: { email: '<String>', phone: '<String>', profileId: '<UUID>' } }).execute();
+const result = await db.mutation.provisionAppUser({ input: { email: '<String>', phone: '<String>', profileId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

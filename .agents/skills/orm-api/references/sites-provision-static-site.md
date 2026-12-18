@@ -7,7 +7,7 @@ Execute the sitesProvisionStaticSite mutation
 ## Usage
 
 ```typescript
-db.mutation.sitesProvisionStaticSite({ input: '<SitesProvisionStaticSiteInput>' }).execute()
+db.mutation.sitesProvisionStaticSite({ input: '<SitesProvisionStaticSiteInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.sitesProvisionStaticSite({ input: '<SitesProvisionStaticSiteInput>' 
 ### Run sitesProvisionStaticSite
 
 ```typescript
-const result = await db.mutation.sitesProvisionStaticSite({ input: '<SitesProvisionStaticSiteInput>' }).execute();
+const result = await db.mutation.sitesProvisionStaticSite({ input: '<SitesProvisionStaticSiteInput>' }, { select: { clientMutationId: true } }).execute();
 ```

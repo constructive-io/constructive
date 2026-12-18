@@ -7,7 +7,7 @@ Execute the platformInfraInitEmptyRepo mutation
 ## Usage
 
 ```typescript
-db.mutation.platformInfraInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }).execute()
+db.mutation.platformInfraInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformInfraInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID
 ### Run platformInfraInitEmptyRepo
 
 ```typescript
-const result = await db.mutation.platformInfraInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }).execute();
+const result = await db.mutation.platformInfraInitEmptyRepo({ input: { sId: '<UUID>', storeId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

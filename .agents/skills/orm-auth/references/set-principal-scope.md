@@ -7,7 +7,7 @@ Execute the setPrincipalScope mutation
 ## Usage
 
 ```typescript
-db.mutation.setPrincipalScope({ input: '<SetPrincipalScopeInput>' }).execute()
+db.mutation.setPrincipalScope({ input: '<SetPrincipalScopeInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.setPrincipalScope({ input: '<SetPrincipalScopeInput>' }).execute()
 ### Run setPrincipalScope
 
 ```typescript
-const result = await db.mutation.setPrincipalScope({ input: '<SetPrincipalScopeInput>' }).execute();
+const result = await db.mutation.setPrincipalScope({ input: '<SetPrincipalScopeInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

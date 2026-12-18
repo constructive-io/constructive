@@ -7,7 +7,7 @@ Execute the insertNodesAtPaths mutation
 ## Usage
 
 ```typescript
-db.mutation.insertNodesAtPaths({ input: '<InsertNodesAtPathsInput>' }).execute()
+db.mutation.insertNodesAtPaths({ input: '<InsertNodesAtPathsInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.insertNodesAtPaths({ input: '<InsertNodesAtPathsInput>' }).execute()
 ### Run insertNodesAtPaths
 
 ```typescript
-const result = await db.mutation.insertNodesAtPaths({ input: '<InsertNodesAtPathsInput>' }).execute();
+const result = await db.mutation.insertNodesAtPaths({ input: '<InsertNodesAtPathsInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

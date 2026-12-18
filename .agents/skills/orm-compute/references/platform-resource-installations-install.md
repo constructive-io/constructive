@@ -7,7 +7,7 @@ Execute the platformResourceInstallationsInstall mutation
 ## Usage
 
 ```typescript
-db.mutation.platformResourceInstallationsInstall({ input: { definitionIds: '<UUID>', name: '<String>', namespaceId: '<UUID>', newParams: '<JSON>', slug: '<String>' } }).execute()
+db.mutation.platformResourceInstallationsInstall({ input: { definitionIds: '<UUID>', name: '<String>', namespaceId: '<UUID>', newParams: '<JSON>', slug: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformResourceInstallationsInstall({ input: { definitionIds: '<UUI
 ### Run platformResourceInstallationsInstall
 
 ```typescript
-const result = await db.mutation.platformResourceInstallationsInstall({ input: { definitionIds: '<UUID>', name: '<String>', namespaceId: '<UUID>', newParams: '<JSON>', slug: '<String>' } }).execute();
+const result = await db.mutation.platformResourceInstallationsInstall({ input: { definitionIds: '<UUID>', name: '<String>', namespaceId: '<UUID>', newParams: '<JSON>', slug: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

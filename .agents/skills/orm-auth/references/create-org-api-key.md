@@ -7,7 +7,7 @@ Execute the createOrgApiKey mutation
 ## Usage
 
 ```typescript
-db.mutation.createOrgApiKey({ input: '<CreateOrgApiKeyInput>' }).execute()
+db.mutation.createOrgApiKey({ input: '<CreateOrgApiKeyInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.createOrgApiKey({ input: '<CreateOrgApiKeyInput>' }).execute()
 ### Run createOrgApiKey
 
 ```typescript
-const result = await db.mutation.createOrgApiKey({ input: '<CreateOrgApiKeyInput>' }).execute();
+const result = await db.mutation.createOrgApiKey({ input: '<CreateOrgApiKeyInput>' }, { select: { clientMutationId: true } }).execute();
 ```

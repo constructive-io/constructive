@@ -7,7 +7,7 @@ Execute the addEdge mutation
 ## Usage
 
 ```typescript
-db.mutation.addEdge({ input: '<AddEdgeInput>' }).execute()
+db.mutation.addEdge({ input: '<AddEdgeInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.addEdge({ input: '<AddEdgeInput>' }).execute()
 ### Run addEdge
 
 ```typescript
-const result = await db.mutation.addEdge({ input: '<AddEdgeInput>' }).execute();
+const result = await db.mutation.addEdge({ input: '<AddEdgeInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

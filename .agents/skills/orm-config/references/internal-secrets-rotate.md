@@ -7,7 +7,7 @@ Execute the _internalSecretsRotate mutation
 ## Usage
 
 ```typescript
-db.mutation._internalSecretsRotate({ input: { algo: '<String>', databaseId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } }).execute()
+db.mutation._internalSecretsRotate({ input: { algo: '<String>', databaseId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation._internalSecretsRotate({ input: { algo: '<String>', databaseId: '<UU
 ### Run _internalSecretsRotate
 
 ```typescript
-const result = await db.mutation._internalSecretsRotate({ input: { algo: '<String>', databaseId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } }).execute();
+const result = await db.mutation._internalSecretsRotate({ input: { algo: '<String>', databaseId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

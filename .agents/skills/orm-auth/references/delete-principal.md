@@ -7,7 +7,7 @@ Execute the deletePrincipal mutation
 ## Usage
 
 ```typescript
-db.mutation.deletePrincipal({ input: { principalId: '<UUID>' } }).execute()
+db.mutation.deletePrincipal({ input: { principalId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.deletePrincipal({ input: { principalId: '<UUID>' } }).execute()
 ### Run deletePrincipal
 
 ```typescript
-const result = await db.mutation.deletePrincipal({ input: { principalId: '<UUID>' } }).execute();
+const result = await db.mutation.deletePrincipal({ input: { principalId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

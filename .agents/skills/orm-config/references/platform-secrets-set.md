@@ -7,7 +7,7 @@ Execute the platformSecretsSet mutation
 ## Usage
 
 ```typescript
-db.mutation.platformSecretsSet({ input: '<PlatformSecretsSetInput>' }).execute()
+db.mutation.platformSecretsSet({ input: '<PlatformSecretsSetInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformSecretsSet({ input: '<PlatformSecretsSetInput>' }).execute()
 ### Run platformSecretsSet
 
 ```typescript
-const result = await db.mutation.platformSecretsSet({ input: '<PlatformSecretsSetInput>' }).execute();
+const result = await db.mutation.platformSecretsSet({ input: '<PlatformSecretsSetInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

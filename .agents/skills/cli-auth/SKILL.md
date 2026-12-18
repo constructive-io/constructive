@@ -1,13 +1,13 @@
 ---
 name: cli-auth
-description: CLI tool (csdk) for the auth API — provides CRUD commands for 15 tables and 70 custom operations
+description: CLI tool (csdk) for the auth API — provides CRUD commands for 15 tables and 72 custom operations
 ---
 
 # cli-auth
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the auth API — provides CRUD commands for 15 tables and 70 custom operations
+CLI tool (csdk) for the auth API — provides CRUD commands for 15 tables and 72 custom operations
 
 ## Usage
 
@@ -78,6 +78,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [get-mfa-status](references/get-mfa-status.md)
 - [require-step-up](references/require-step-up.md)
 - [sign-in-options](references/sign-in-options.md)
+- [step-up-captcha-site-key](references/step-up-captcha-site-key.md)
 - [verify-email-password-required](references/verify-email-password-required.md)
 - [approve-device](references/approve-device.md)
 - [cancel-sign-up-handoff](references/cancel-sign-up-handoff.md)
@@ -140,4 +141,5 @@ See the `references/` directory for detailed per-entity API documentation:
 - [verify-password](references/verify-password.md)
 - [verify-phone](references/verify-phone.md)
 - [verify-step-up-code](references/verify-step-up-code.md)
+- [verify-step-up-proof](references/verify-step-up-proof.md)
 - [verify-totp](references/verify-totp.md)

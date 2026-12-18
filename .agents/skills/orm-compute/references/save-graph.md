@@ -7,7 +7,7 @@ Execute the saveGraph mutation
 ## Usage
 
 ```typescript
-db.mutation.saveGraph({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } }).execute()
+db.mutation.saveGraph({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.saveGraph({ input: { graphId: '<UUID>', message: '<String>', rootHas
 ### Run saveGraph
 
 ```typescript
-const result = await db.mutation.saveGraph({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } }).execute();
+const result = await db.mutation.saveGraph({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

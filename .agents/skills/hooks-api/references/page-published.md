@@ -7,7 +7,7 @@ React Query query hook for pagePublished
 ## Usage
 
 ```typescript
-usePagePublishedQuery({ pageSlug: '<String>', targetSiteId: '<UUID>' })
+usePagePublishedQuery({ variables: { pageSlug: '<String>', targetSiteId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ usePagePublishedQuery({ pageSlug: '<String>', targetSiteId: '<UUID>' })
 ### Use usePagePublishedQuery
 
 ```typescript
-const { data, isLoading } = usePagePublishedQuery({ pageSlug: '<String>', targetSiteId: '<UUID>' });
+const { data, isPending } = usePagePublishedQuery({ variables: { pageSlug: '<String>', targetSiteId: '<UUID>' } });
 ```

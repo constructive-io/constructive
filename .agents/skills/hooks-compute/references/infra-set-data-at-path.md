@@ -7,7 +7,7 @@ React Query mutation hook for infraSetDataAtPath
 ## Usage
 
 ```typescript
-const { mutate } = useInfraSetDataAtPathMutation(); mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
+const { mutate } = useInfraSetDataAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useInfraSetDataAtPathMutation(); mutate({ input: { data: '<JS
 ### Use useInfraSetDataAtPathMutation
 
 ```typescript
-const { mutate, isLoading } = useInfraSetDataAtPathMutation();
+const { mutate, isPending } = useInfraSetDataAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
 ```

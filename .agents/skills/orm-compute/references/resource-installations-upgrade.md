@@ -7,7 +7,7 @@ Execute the resourceInstallationsUpgrade mutation
 ## Usage
 
 ```typescript
-db.mutation.resourceInstallationsUpgrade({ input: { newParams: '<JSON>', targetInstallationId: '<UUID>' } }).execute()
+db.mutation.resourceInstallationsUpgrade({ input: { newParams: '<JSON>', targetInstallationId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.resourceInstallationsUpgrade({ input: { newParams: '<JSON>', targetI
 ### Run resourceInstallationsUpgrade
 
 ```typescript
-const result = await db.mutation.resourceInstallationsUpgrade({ input: { newParams: '<JSON>', targetInstallationId: '<UUID>' } }).execute();
+const result = await db.mutation.resourceInstallationsUpgrade({ input: { newParams: '<JSON>', targetInstallationId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

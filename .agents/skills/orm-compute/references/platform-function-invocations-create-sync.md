@@ -7,7 +7,7 @@ Execute the platformFunctionInvocationsCreateSync mutation
 ## Usage
 
 ```typescript
-db.mutation.platformFunctionInvocationsCreateSync({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }).execute()
+db.mutation.platformFunctionInvocationsCreateSync({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformFunctionInvocationsCreateSync({ input: { entityId: '<UUID>',
 ### Run platformFunctionInvocationsCreateSync
 
 ```typescript
-const result = await db.mutation.platformFunctionInvocationsCreateSync({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }).execute();
+const result = await db.mutation.platformFunctionInvocationsCreateSync({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

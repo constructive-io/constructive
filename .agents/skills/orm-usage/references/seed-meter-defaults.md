@@ -7,7 +7,7 @@ Execute the seedMeterDefaults mutation
 ## Usage
 
 ```typescript
-db.mutation.seedMeterDefaults({ input: { defaults: '<JSON>' } }).execute()
+db.mutation.seedMeterDefaults({ input: { defaults: '<JSON>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.seedMeterDefaults({ input: { defaults: '<JSON>' } }).execute()
 ### Run seedMeterDefaults
 
 ```typescript
-const result = await db.mutation.seedMeterDefaults({ input: { defaults: '<JSON>' } }).execute();
+const result = await db.mutation.seedMeterDefaults({ input: { defaults: '<JSON>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

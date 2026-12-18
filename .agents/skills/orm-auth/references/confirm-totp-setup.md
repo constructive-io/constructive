@@ -7,7 +7,7 @@ Execute the confirmTotpSetup mutation
 ## Usage
 
 ```typescript
-db.mutation.confirmTotpSetup({ input: { totpValue: '<String>' } }).execute()
+db.mutation.confirmTotpSetup({ input: { totpValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.confirmTotpSetup({ input: { totpValue: '<String>' } }).execute()
 ### Run confirmTotpSetup
 
 ```typescript
-const result = await db.mutation.confirmTotpSetup({ input: { totpValue: '<String>' } }).execute();
+const result = await db.mutation.confirmTotpSetup({ input: { totpValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

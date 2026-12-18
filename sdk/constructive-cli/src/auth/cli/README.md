@@ -48,6 +48,7 @@ csdk auth set-token <your-token>
 | `get-mfa-status` | getMfaStatus |
 | `require-step-up` | requireStepUp |
 | `sign-in-options` | signInOptions |
+| `step-up-captcha-site-key` | The realm's public Turnstile site key when this server can verify its step-up widget. |
 | `verify-email-password-required` | verifyEmailPasswordRequired |
 | `approve-device` | approveDevice |
 | `cancel-sign-up-handoff` | cancelSignUpHandoff |
@@ -115,6 +116,7 @@ errors. |
 | `verify-password` | verifyPassword |
 | `verify-phone` | verifyPhone |
 | `verify-step-up-code` | verifyStepUpCode |
+| `verify-step-up-proof` | Verify a step-up proof and stamp it on the signed-in caller's session. |
 | `verify-totp` | verifyTotp |
 
 ## Infrastructure Commands
@@ -665,6 +667,13 @@ requireStepUp
 ### `sign-in-options`
 
 signInOptions
+
+- **Type:** query
+- **Arguments:** none
+
+### `step-up-captcha-site-key`
+
+The realm's public Turnstile site key when this server can verify its step-up widget.
 
 - **Type:** query
 - **Arguments:** none
@@ -1506,6 +1515,19 @@ verifyStepUpCode
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.code` | String (required) |
+
+### `verify-step-up-proof`
+
+Verify a step-up proof and stamp it on the signed-in caller's session.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.method` | String (required) |
+  | `--input.token` | String (required) |
 
 ### `verify-totp`
 

@@ -1,18 +1,46 @@
 {
   "api": {
     "typed": {
-      "createCheckConstraint": ["blueprint apply"],
-      "createField": ["field add"],
-      "createForeignKeyConstraint": ["relation add", "blueprint apply"],
-      "createFullTextSearch": ["blueprint apply"],
-      "createIndex": ["blueprint apply"],
-      "createUniqueConstraint": ["field add", "field update"],
-      "deleteDatabase": ["db delete"],
-      "deleteField": ["field delete"],
-      "deleteTable": ["table delete"],
-      "deleteUniqueConstraint": ["field update"],
-      "requestDatabase": ["db create", "db recreate"],
-      "updateField": ["field update", "field retype"]
+      "createCheckConstraint": [
+        "blueprint apply"
+      ],
+      "createField": [
+        "field add"
+      ],
+      "createForeignKeyConstraint": [
+        "relation add",
+        "blueprint apply"
+      ],
+      "createFullTextSearch": [
+        "blueprint apply"
+      ],
+      "createIndex": [
+        "blueprint apply"
+      ],
+      "createUniqueConstraint": [
+        "field add",
+        "field update"
+      ],
+      "deleteDatabase": [
+        "db delete"
+      ],
+      "deleteField": [
+        "field delete"
+      ],
+      "deleteTable": [
+        "table delete"
+      ],
+      "deleteUniqueConstraint": [
+        "field update"
+      ],
+      "requestDatabase": [
+        "db create",
+        "db recreate"
+      ],
+      "updateField": [
+        "field update",
+        "field retype"
+      ]
     },
     "generic": [
       "acceptDatabaseTransfer",
@@ -44,34 +72,102 @@
   },
   "auth": {
     "typed": {
-      "completeMfaChallenge": ["login"],
-      "confirmDeleteAccount": ["account delete"],
-      "confirmTotpSetup": ["mfa add"],
-      "createApiKey": ["agent add", "agent renew"],
-      "createPrincipal": ["agent add", "setup agent"],
-      "deletePrincipal": ["agent delete"],
-      "disableEmailMfa": ["mfa remove"],
-      "disableTotp": ["mfa remove"],
-      "enableEmailMfa": ["mfa add"],
-      "enableTotp": ["mfa add"],
-      "forgotPassword": ["password reset"],
-      "generateBackupCodes": ["mfa backup-codes"],
-      "mintAccessToken": ["--as"],
-      "resetPassword": ["password reset"],
-      "revokeApiKey": ["logout", "agent renew", "agent delete"],
-      "sendAccountDeletionEmail": ["account delete"],
-      "sendMfaChallengeCode": ["login"],
-      "sendStepUpCode": ["db delete", "mfa remove"],
-      "sendVerificationEmail": ["signup"],
-      "setPassword": ["password change"],
-      "setPrincipalScope": ["agent grant", "agent revoke"],
-      "signIn": ["login"],
-      "signOut": ["logout", "context remove"],
-      "signUp": ["signup"],
-      "updatePrincipal": ["agent add", "agent renew"],
-      "verifyEmail": ["signup"],
-      "verifyPassword": ["db delete", "mfa add", "mfa backup-codes", "password change"],
-      "verifyStepUpCode": ["db delete", "mfa remove"]
+      "completeMfaChallenge": [
+        "login"
+      ],
+      "confirmDeleteAccount": [
+        "account delete"
+      ],
+      "confirmTotpSetup": [
+        "mfa add"
+      ],
+      "createApiKey": [
+        "agent add",
+        "agent renew"
+      ],
+      "createPrincipal": [
+        "agent add",
+        "setup agent"
+      ],
+      "deletePrincipal": [
+        "agent delete"
+      ],
+      "disableEmailMfa": [
+        "mfa remove"
+      ],
+      "disableTotp": [
+        "mfa remove"
+      ],
+      "enableEmailMfa": [
+        "mfa add"
+      ],
+      "enableTotp": [
+        "mfa add"
+      ],
+      "forgotPassword": [
+        "password reset"
+      ],
+      "generateBackupCodes": [
+        "mfa backup-codes"
+      ],
+      "mintAccessToken": [
+        "--as"
+      ],
+      "resetPassword": [
+        "password reset"
+      ],
+      "revokeApiKey": [
+        "logout",
+        "agent renew",
+        "agent delete"
+      ],
+      "sendAccountDeletionEmail": [
+        "account delete"
+      ],
+      "sendMfaChallengeCode": [
+        "login"
+      ],
+      "sendStepUpCode": [
+        "db delete",
+        "mfa remove"
+      ],
+      "sendVerificationEmail": [
+        "signup"
+      ],
+      "setPassword": [
+        "password change"
+      ],
+      "setPrincipalScope": [
+        "agent grant",
+        "agent revoke"
+      ],
+      "signIn": [
+        "login"
+      ],
+      "signOut": [
+        "logout",
+        "context remove"
+      ],
+      "signUp": [
+        "signup"
+      ],
+      "updatePrincipal": [
+        "agent add",
+        "agent renew"
+      ],
+      "verifyEmail": [
+        "signup"
+      ],
+      "verifyPassword": [
+        "db delete",
+        "mfa add",
+        "mfa backup-codes",
+        "password change"
+      ],
+      "verifyStepUpCode": [
+        "db delete",
+        "mfa remove"
+      ]
     },
     "generic": [
       "approveDevice",
@@ -107,21 +203,46 @@
       "signUpSms",
       "verifyEmailHandoff",
       "verifyPhone",
+      "verifyStepUpProof",
       "verifyTotp"
     ],
     "not-for-agents": {}
   },
   "modules": {
     "typed": {
-      "constructBlueprint": ["table add", "blueprint apply", "relation add", "template apply"],
-      "copyTemplateToBlueprint": ["template apply"],
-      "createBlueprint": ["table add", "blueprint apply", "relation add"],
-      "createBlueprintTemplate": ["template create"],
-      "createEntityTypeProvision": ["entity-type create"],
-      "createSecureTableProvision": ["access set", "access add"],
-      "deleteBlueprintTemplate": ["template delete"],
-      "deleteEntityTypeProvision": ["entity-type delete"],
-      "updateBlueprintTemplate": ["template update"]
+      "constructBlueprint": [
+        "table add",
+        "blueprint apply",
+        "relation add",
+        "template apply"
+      ],
+      "copyTemplateToBlueprint": [
+        "template apply"
+      ],
+      "createBlueprint": [
+        "table add",
+        "blueprint apply",
+        "relation add"
+      ],
+      "createBlueprintTemplate": [
+        "template create"
+      ],
+      "createEntityTypeProvision": [
+        "entity-type create"
+      ],
+      "createSecureTableProvision": [
+        "access set",
+        "access add"
+      ],
+      "deleteBlueprintTemplate": [
+        "template delete"
+      ],
+      "deleteEntityTypeProvision": [
+        "entity-type delete"
+      ],
+      "updateBlueprintTemplate": [
+        "template update"
+      ]
     },
     "generic": [
       "provisionBucket"

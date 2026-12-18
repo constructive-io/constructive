@@ -7,7 +7,7 @@ Execute the appInternalSecretsSet mutation
 ## Usage
 
 ```typescript
-db.mutation.appInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }).execute()
+db.mutation.appInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.appInternalSecretsSet({ input: { algo: '<String>', secretName: '<Str
 ### Run appInternalSecretsSet
 
 ```typescript
-const result = await db.mutation.appInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }).execute();
+const result = await db.mutation.appInternalSecretsSet({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the verifyPassword mutation
 ## Usage
 
 ```typescript
-db.mutation.verifyPassword({ input: { password: '<String>' } }).execute()
+db.mutation.verifyPassword({ input: { password: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.verifyPassword({ input: { password: '<String>' } }).execute()
 ### Run verifyPassword
 
 ```typescript
-const result = await db.mutation.verifyPassword({ input: { password: '<String>' } }).execute();
+const result = await db.mutation.verifyPassword({ input: { password: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

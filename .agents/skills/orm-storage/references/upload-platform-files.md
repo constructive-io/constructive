@@ -7,7 +7,7 @@ Upload multiple files: resolves the bucket by key, creates file rows, and return
 ## Usage
 
 ```typescript
-db.mutation.uploadPlatformFiles({ input: { bucketKey: '<String>', files: '<UploadPlatformFileBulkFileInput>', isPublic: '<Boolean>' } }).execute()
+db.mutation.uploadPlatformFiles({ input: { bucketKey: '<String>', files: '<UploadPlatformFileBulkFileInput>', isPublic: '<Boolean>' } }, { select: { files: { select: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.uploadPlatformFiles({ input: { bucketKey: '<String>', files: '<Uploa
 ### Run uploadPlatformFiles
 
 ```typescript
-const result = await db.mutation.uploadPlatformFiles({ input: { bucketKey: '<String>', files: '<UploadPlatformFileBulkFileInput>', isPublic: '<Boolean>' } }).execute();
+const result = await db.mutation.uploadPlatformFiles({ input: { bucketKey: '<String>', files: '<UploadPlatformFileBulkFileInput>', isPublic: '<Boolean>' } }, { select: { files: { select: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } } }).execute();
 ```

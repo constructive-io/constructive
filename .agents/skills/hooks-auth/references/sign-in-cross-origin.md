@@ -7,7 +7,7 @@ React Query mutation hook for signInCrossOrigin
 ## Usage
 
 ```typescript
-const { mutate } = useSignInCrossOriginMutation(); mutate({ input: { credentialKind: '<String>', token: '<String>' } });
+const { mutate } = useSignInCrossOriginMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { credentialKind: '<String>', token: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSignInCrossOriginMutation(); mutate({ input: { credentialK
 ### Use useSignInCrossOriginMutation
 
 ```typescript
-const { mutate, isLoading } = useSignInCrossOriginMutation();
+const { mutate, isPending } = useSignInCrossOriginMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { credentialKind: '<String>', token: '<String>' } });
 ```

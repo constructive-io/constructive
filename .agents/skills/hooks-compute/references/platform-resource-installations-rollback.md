@@ -7,7 +7,7 @@ React Query mutation hook for platformResourceInstallationsRollback
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformResourceInstallationsRollbackMutation(); mutate({ input: { commitId: '<UUID>', targetInstallationId: '<UUID>' } });
+const { mutate } = usePlatformResourceInstallationsRollbackMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { commitId: '<UUID>', targetInstallationId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformResourceInstallationsRollbackMutation(); mutate({ 
 ### Use usePlatformResourceInstallationsRollbackMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformResourceInstallationsRollbackMutation();
+const { mutate, isPending } = usePlatformResourceInstallationsRollbackMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { commitId: '<UUID>', targetInstallationId: '<UUID>' } });
 ```

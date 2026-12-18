@@ -7,7 +7,7 @@ Execute the billingUsageSyncStatus query
 ## Usage
 
 ```typescript
-db.query.billingUsageSyncStatus().execute()
+db.query.billingUsageSyncStatus({ select: { lastRunAt: true, pending: true, reported: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.query.billingUsageSyncStatus().execute()
 ### Run billingUsageSyncStatus
 
 ```typescript
-const result = await db.query.billingUsageSyncStatus().execute();
+const result = await db.query.billingUsageSyncStatus({ select: { lastRunAt: true, pending: true, reported: true } }).execute();
 ```

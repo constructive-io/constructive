@@ -7,7 +7,7 @@ Execute the platformFunctionInvocationsCreatePage mutation
 ## Usage
 
 ```typescript
-db.mutation.platformFunctionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }).execute()
+db.mutation.platformFunctionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformFunctionInvocationsCreatePage({ input: { entityId: '<UUID>',
 ### Run platformFunctionInvocationsCreatePage
 
 ```typescript
-const result = await db.mutation.platformFunctionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }).execute();
+const result = await db.mutation.platformFunctionInvocationsCreatePage({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

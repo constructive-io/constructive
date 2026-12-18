@@ -7,7 +7,7 @@ Execute the sitesInstallMantra mutation
 ## Usage
 
 ```typescript
-db.mutation.sitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }).execute()
+db.mutation.sitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.sitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<Str
 ### Run sitesInstallMantra
 
 ```typescript
-const result = await db.mutation.sitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }).execute();
+const result = await db.mutation.sitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

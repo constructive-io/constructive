@@ -7,7 +7,7 @@ Execute the resourceInstallationsUninstall mutation
 ## Usage
 
 ```typescript
-db.mutation.resourceInstallationsUninstall({ input: { targetInstallationId: '<UUID>' } }).execute()
+db.mutation.resourceInstallationsUninstall({ input: { targetInstallationId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.resourceInstallationsUninstall({ input: { targetInstallationId: '<UU
 ### Run resourceInstallationsUninstall
 
 ```typescript
-const result = await db.mutation.resourceInstallationsUninstall({ input: { targetInstallationId: '<UUID>' } }).execute();
+const result = await db.mutation.resourceInstallationsUninstall({ input: { targetInstallationId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

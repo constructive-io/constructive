@@ -10,11 +10,14 @@ import {
   categorizeSpecialFields,
   fieldPlaceholder,
   formatArgType,
+  formatOperationSelectFields,
   getEditableFields,
   getExampleSelectFields,
+  getOperationSelectFields,
   getReadmeHeader,
   pkPlaceholder,
 } from '../docs-utils';
+import { getSelectTypeName } from '../select-helpers';
 import {
   getBulkInsertMutationName,
   getBulkUpsertMutationName,
@@ -366,6 +369,11 @@ export function generateOrmSkills(
       op.args.length > 0
         ? `{ ${op.args.map((a) => `${a.name}: ${argPlaceholder(a, registry)}`).join(', ')} }`
         : '';
+    const hasSelection = getSelectTypeName(op.returnType) !== null;
+    const selectOption = hasSelection
+      ? `${callArgs ? ', ' : ''}{ select: { ${formatOperationSelectFields(getOperationSelectFields(op, registry, tables))} } }`
+      : '';
+    const call = `db.${accessor}.${op.name}(${callArgs}${selectOption})`;
 
     const refName = toKebabCase(op.name);
     referenceNames.push(refName);
@@ -376,11 +384,11 @@ export function generateOrmSkills(
         title: op.name,
         description: op.description || `Execute the ${op.name} ${op.kind}`,
         language: 'typescript',
-        usage: [`db.${accessor}.${op.name}(${callArgs}).execute()`],
+        usage: [`${call}.execute()`],
         examples: [
           {
             description: `Run ${op.name}`,
-            code: [`const result = await db.${accessor}.${op.name}(${callArgs}).execute();`],
+            code: [`const result = await ${call}.execute();`],
           },
         ],
       }),

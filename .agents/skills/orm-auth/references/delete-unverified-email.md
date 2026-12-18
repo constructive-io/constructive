@@ -7,7 +7,7 @@ Execute the deleteUnverifiedEmail mutation
 ## Usage
 
 ```typescript
-db.mutation.deleteUnverifiedEmail({ input: { emailId: '<UUID>' } }).execute()
+db.mutation.deleteUnverifiedEmail({ input: { emailId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.deleteUnverifiedEmail({ input: { emailId: '<UUID>' } }).execute()
 ### Run deleteUnverifiedEmail
 
 ```typescript
-const result = await db.mutation.deleteUnverifiedEmail({ input: { emailId: '<UUID>' } }).execute();
+const result = await db.mutation.deleteUnverifiedEmail({ input: { emailId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

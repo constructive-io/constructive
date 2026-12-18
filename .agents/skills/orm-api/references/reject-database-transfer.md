@@ -7,7 +7,7 @@ Execute the rejectDatabaseTransfer mutation
 ## Usage
 
 ```typescript
-db.mutation.rejectDatabaseTransfer({ input: { transferId: '<UUID>' } }).execute()
+db.mutation.rejectDatabaseTransfer({ input: { transferId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.rejectDatabaseTransfer({ input: { transferId: '<UUID>' } }).execute(
 ### Run rejectDatabaseTransfer
 
 ```typescript
-const result = await db.mutation.rejectDatabaseTransfer({ input: { transferId: '<UUID>' } }).execute();
+const result = await db.mutation.rejectDatabaseTransfer({ input: { transferId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -15,5 +15,5 @@ useCaptureAppLimitDefaultsQuery()
 ### Use useCaptureAppLimitDefaultsQuery
 
 ```typescript
-const { data, isLoading } = useCaptureAppLimitDefaultsQuery();
+const { data, isPending } = useCaptureAppLimitDefaultsQuery();
 ```

@@ -7,7 +7,7 @@ Execute the currentUser query
 ## Usage
 
 ```typescript
-db.query.currentUser().execute()
+db.query.currentUser({ select: { createdAt: true, displayName: true, displayNameTrgmSimilarity: true, id: true, profilePicture: true, searchScore: true, searchTsv: true, searchTsvRank: true, type: true, updatedAt: true, username: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.query.currentUser().execute()
 ### Run currentUser
 
 ```typescript
-const result = await db.query.currentUser().execute();
+const result = await db.query.currentUser({ select: { createdAt: true, displayName: true, displayNameTrgmSimilarity: true, id: true, profilePicture: true, searchScore: true, searchTsv: true, searchTsvRank: true, type: true, updatedAt: true, username: true } }).execute();
 ```

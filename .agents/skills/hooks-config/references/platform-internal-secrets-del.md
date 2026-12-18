@@ -7,7 +7,7 @@ React Query mutation hook for platformInternalSecretsDel
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformInternalSecretsDelMutation(); mutate({ input: { realm: '<String>', secretName: '<String>' } });
+const { mutate } = usePlatformInternalSecretsDelMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { realm: '<String>', secretName: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformInternalSecretsDelMutation(); mutate({ input: { re
 ### Use usePlatformInternalSecretsDelMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformInternalSecretsDelMutation();
+const { mutate, isPending } = usePlatformInternalSecretsDelMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { realm: '<String>', secretName: '<String>' } });
 ```

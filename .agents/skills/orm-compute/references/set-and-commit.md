@@ -7,7 +7,7 @@ Execute the setAndCommit mutation
 ## Usage
 
 ```typescript
-db.mutation.setAndCommit({ input: '<SetAndCommitInput>' }).execute()
+db.mutation.setAndCommit({ input: '<SetAndCommitInput>' }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.setAndCommit({ input: '<SetAndCommitInput>' }).execute()
 ### Run setAndCommit
 
 ```typescript
-const result = await db.mutation.setAndCommit({ input: '<SetAndCommitInput>' }).execute();
+const result = await db.mutation.setAndCommit({ input: '<SetAndCommitInput>' }, { select: { clientMutationId: true } }).execute();
 ```

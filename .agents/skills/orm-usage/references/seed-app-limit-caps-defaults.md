@@ -7,7 +7,7 @@ Execute the seedAppLimitCapsDefaults mutation
 ## Usage
 
 ```typescript
-db.mutation.seedAppLimitCapsDefaults({ input: { defaults: '<JSON>' } }).execute()
+db.mutation.seedAppLimitCapsDefaults({ input: { defaults: '<JSON>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.seedAppLimitCapsDefaults({ input: { defaults: '<JSON>' } }).execute(
 ### Run seedAppLimitCapsDefaults
 
 ```typescript
-const result = await db.mutation.seedAppLimitCapsDefaults({ input: { defaults: '<JSON>' } }).execute();
+const result = await db.mutation.seedAppLimitCapsDefaults({ input: { defaults: '<JSON>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

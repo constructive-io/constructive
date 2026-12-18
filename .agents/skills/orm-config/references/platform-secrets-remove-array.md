@@ -7,7 +7,7 @@ Execute the platformSecretsRemoveArray mutation
 ## Usage
 
 ```typescript
-db.mutation.platformSecretsRemoveArray({ input: { namespaceId: '<UUID>', realm: '<String>', secretNames: '<String>' } }).execute()
+db.mutation.platformSecretsRemoveArray({ input: { namespaceId: '<UUID>', realm: '<String>', secretNames: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformSecretsRemoveArray({ input: { namespaceId: '<UUID>', realm: 
 ### Run platformSecretsRemoveArray
 
 ```typescript
-const result = await db.mutation.platformSecretsRemoveArray({ input: { namespaceId: '<UUID>', realm: '<String>', secretNames: '<String>' } }).execute();
+const result = await db.mutation.platformSecretsRemoveArray({ input: { namespaceId: '<UUID>', realm: '<String>', secretNames: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

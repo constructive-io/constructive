@@ -22,4 +22,11 @@ export interface CaptchaOptions {
    * every token.
    */
   expectedHostnames?: string[];
+  /**
+   * Whether a token Cloudflare answers with its testing-key flag may stamp a
+   * step-up proof, from `CAPTCHA_ALLOW_TESTING_KEY`. Defaults to false: a
+   * testing key does not check for bots, so it must not satisfy a human
+   * check. The anonymous gate is unchanged.
+   */
+  allowTestingKey?: boolean;
 }

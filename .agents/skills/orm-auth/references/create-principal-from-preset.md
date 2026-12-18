@@ -7,7 +7,7 @@ Execute the createPrincipalFromPreset mutation
 ## Usage
 
 ```typescript
-db.mutation.createPrincipalFromPreset({ input: { entityIds: '<UUID>', name: '<String>', overrides: '<JSON>', slug: '<String>' } }).execute()
+db.mutation.createPrincipalFromPreset({ input: { entityIds: '<UUID>', name: '<String>', overrides: '<JSON>', slug: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.createPrincipalFromPreset({ input: { entityIds: '<UUID>', name: '<St
 ### Run createPrincipalFromPreset
 
 ```typescript
-const result = await db.mutation.createPrincipalFromPreset({ input: { entityIds: '<UUID>', name: '<String>', overrides: '<JSON>', slug: '<String>' } }).execute();
+const result = await db.mutation.createPrincipalFromPreset({ input: { entityIds: '<UUID>', name: '<String>', overrides: '<JSON>', slug: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ Execute the suspendDatabase mutation
 ## Usage
 
 ```typescript
-db.mutation.suspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }).execute()
+db.mutation.suspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.suspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' 
 ### Run suspendDatabase
 
 ```typescript
-const result = await db.mutation.suspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }).execute();
+const result = await db.mutation.suspendDatabase({ input: { databaseId: '<UUID>', reason: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

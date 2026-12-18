@@ -7,7 +7,7 @@ React Query query hook for verifyEmailPasswordRequired
 ## Usage
 
 ```typescript
-useVerifyEmailPasswordRequiredQuery({ emailId: '<UUID>', token: '<String>' })
+useVerifyEmailPasswordRequiredQuery({ variables: { emailId: '<UUID>', token: '<String>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useVerifyEmailPasswordRequiredQuery({ emailId: '<UUID>', token: '<String>' })
 ### Use useVerifyEmailPasswordRequiredQuery
 
 ```typescript
-const { data, isLoading } = useVerifyEmailPasswordRequiredQuery({ emailId: '<UUID>', token: '<String>' });
+const { data, isPending } = useVerifyEmailPasswordRequiredQuery({ variables: { emailId: '<UUID>', token: '<String>' } });
 ```

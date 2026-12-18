@@ -7,7 +7,7 @@ Execute the acceptAppInvite mutation
 ## Usage
 
 ```typescript
-db.mutation.acceptAppInvite({ input: { inviteId: '<UUID>' } }).execute()
+db.mutation.acceptAppInvite({ input: { inviteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.acceptAppInvite({ input: { inviteId: '<UUID>' } }).execute()
 ### Run acceptAppInvite
 
 ```typescript
-const result = await db.mutation.acceptAppInvite({ input: { inviteId: '<UUID>' } }).execute();
+const result = await db.mutation.acceptAppInvite({ input: { inviteId: '<UUID>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

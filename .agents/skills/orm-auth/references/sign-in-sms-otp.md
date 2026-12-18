@@ -7,7 +7,7 @@ Execute the signInSmsOtp mutation
 ## Usage
 
 ```typescript
-db.mutation.signInSmsOtp({ input: { code: '<String>', credentialKind: '<String>', deviceToken: '<String>', phone: '<String>', rememberMe: '<Boolean>' } }).execute()
+db.mutation.signInSmsOtp({ input: { code: '<String>', credentialKind: '<String>', deviceToken: '<String>', phone: '<String>', rememberMe: '<Boolean>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.signInSmsOtp({ input: { code: '<String>', credentialKind: '<String>'
 ### Run signInSmsOtp
 
 ```typescript
-const result = await db.mutation.signInSmsOtp({ input: { code: '<String>', credentialKind: '<String>', deviceToken: '<String>', phone: '<String>', rememberMe: '<Boolean>' } }).execute();
+const result = await db.mutation.signInSmsOtp({ input: { code: '<String>', credentialKind: '<String>', deviceToken: '<String>', phone: '<String>', rememberMe: '<Boolean>' } }, { select: { clientMutationId: true } }).execute();
 ```

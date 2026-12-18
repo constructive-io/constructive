@@ -7,7 +7,7 @@ Execute the sendSmsOtp mutation
 ## Usage
 
 ```typescript
-db.mutation.sendSmsOtp({ input: { phone: '<String>' } }).execute()
+db.mutation.sendSmsOtp({ input: { phone: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.sendSmsOtp({ input: { phone: '<String>' } }).execute()
 ### Run sendSmsOtp
 
 ```typescript
-const result = await db.mutation.sendSmsOtp({ input: { phone: '<String>' } }).execute();
+const result = await db.mutation.sendSmsOtp({ input: { phone: '<String>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

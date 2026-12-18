@@ -7,7 +7,7 @@ Execute the platformInternalSecretsRemoveArray mutation
 ## Usage
 
 ```typescript
-db.mutation.platformInternalSecretsRemoveArray({ input: { realm: '<String>', secretNames: '<String>' } }).execute()
+db.mutation.platformInternalSecretsRemoveArray({ input: { realm: '<String>', secretNames: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformInternalSecretsRemoveArray({ input: { realm: '<String>', sec
 ### Run platformInternalSecretsRemoveArray
 
 ```typescript
-const result = await db.mutation.platformInternalSecretsRemoveArray({ input: { realm: '<String>', secretNames: '<String>' } }).execute();
+const result = await db.mutation.platformInternalSecretsRemoveArray({ input: { realm: '<String>', secretNames: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

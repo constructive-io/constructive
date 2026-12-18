@@ -15,5 +15,5 @@ useCurrentUserIdQuery()
 ### Use useCurrentUserIdQuery
 
 ```typescript
-const { data, isLoading } = useCurrentUserIdQuery();
+const { data, isPending } = useCurrentUserIdQuery();
 ```

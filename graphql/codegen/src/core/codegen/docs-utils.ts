@@ -93,6 +93,92 @@ export function getExampleSelectFields(table: Table, typeRegistry?: TypeRegistry
   return getScalarFields(table).filter((f) => isPlainSelectableField(f, typeRegistry));
 }
 
+/** One field in a custom-operation example selection; nested fields use `{ select: ... }`. */
+export interface OperationSelectField {
+  name: string;
+  nested?: OperationSelectField[];
+}
+
+const unwrapTypeRef = (typeRef: TypeRef): TypeRef => {
+  let current = typeRef;
+  while ((current.kind === 'NON_NULL' || current.kind === 'LIST') && current.ofType) {
+    current = current.ofType;
+  }
+  return current;
+};
+
+const isScalarType = (typeRef: TypeRef, typeRegistry?: TypeRegistry): boolean => {
+  const base = unwrapTypeRef(typeRef);
+  if (base.kind === 'SCALAR' || base.kind === 'ENUM') return true;
+  if (!base.name) return false;
+  const resolved = typeRegistry?.get(base.name);
+  return resolved?.kind === 'SCALAR' || resolved?.kind === 'ENUM';
+};
+
+const fieldsWithArguments = (tables: Table[] | undefined, typeName: string): Set<string> => {
+  const table = tables?.find((candidate) => candidate.name === typeName);
+  return new Set(
+    (table?.fields ?? [])
+      .filter((field) => !!(field.args && field.args.length > 0))
+      .map((field) => field.name),
+  );
+};
+
+/**
+ * Build a valid example selection for a custom operation's return type.
+ * Fields that take arguments are skipped (their selection needs an args
+ * object), and an object-only payload recurses into its first selectable
+ * object field instead of inventing a field the schema does not have.
+ */
+export function getOperationSelectFields(
+  operation: Operation,
+  typeRegistry?: TypeRegistry,
+  tables?: Table[],
+): OperationSelectField[] {
+  const seen = new Set<string>();
+  const build = (typeRef: TypeRef, depth: number): OperationSelectField[] => {
+    const base = unwrapTypeRef(typeRef);
+    const typeName = base.name;
+    if (!typeName || depth > 3 || seen.has(typeName)) return [];
+    let fields = base.fields;
+    if ((!fields || fields.length === 0) && typeRegistry) {
+      fields = typeRegistry.get(typeName)?.fields;
+    }
+    if (!fields || fields.length === 0) return [];
+
+    const blocked = fieldsWithArguments(tables, typeName);
+    const candidates = fields.filter((field) => !blocked.has(field.name));
+    const scalarFields = candidates.filter((field) => isScalarType(field.type, typeRegistry));
+    if (scalarFields.length > 0) {
+      return scalarFields.map((field) => ({ name: field.name }));
+    }
+
+    seen.add(typeName);
+    try {
+      for (const field of candidates) {
+        const inner = unwrapTypeRef(field.type);
+        if (!inner.name) continue;
+        const nested = build(inner, depth + 1);
+        if (nested.length > 0) return [{ name: field.name, nested }];
+      }
+    } finally {
+      seen.delete(typeName);
+    }
+    return [];
+  };
+  return build(operation.returnType, 0);
+};
+
+export function formatOperationSelectFields(fields: OperationSelectField[]): string {
+  return fields
+    .map((field) =>
+      field.nested && field.nested.length > 0
+        ? `${field.name}: { select: { ${formatOperationSelectFields(field.nested)} } }`
+        : `${field.name}: true`,
+    )
+    .join(', ');
+}
+
 export function getEditableFields(table: Table, typeRegistry?: TypeRegistry): Field[] {
   const pk = getPrimaryKeyInfo(table)[0];
   const writableFields = getWritableFieldNames(table, typeRegistry);

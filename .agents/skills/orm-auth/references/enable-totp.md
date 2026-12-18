@@ -7,7 +7,7 @@ Execute the enableTotp mutation
 ## Usage
 
 ```typescript
-db.mutation.enableTotp({ input: '<EnableTotpInput>' }).execute()
+db.mutation.enableTotp({ input: '<EnableTotpInput>' }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.enableTotp({ input: '<EnableTotpInput>' }).execute()
 ### Run enableTotp
 
 ```typescript
-const result = await db.mutation.enableTotp({ input: '<EnableTotpInput>' }).execute();
+const result = await db.mutation.enableTotp({ input: '<EnableTotpInput>' }, { select: { clientMutationId: true, result: true } }).execute();
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for requestCrossOriginToken
 ## Usage
 
 ```typescript
-const { mutate } = useRequestCrossOriginTokenMutation(); mutate({ input: { email: '<String>', origin: '<Origin>', password: '<String>', rememberMe: '<Boolean>' } });
+const { mutate } = useRequestCrossOriginTokenMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { email: '<String>', origin: '<Origin>', password: '<String>', rememberMe: '<Boolean>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useRequestCrossOriginTokenMutation(); mutate({ input: { email
 ### Use useRequestCrossOriginTokenMutation
 
 ```typescript
-const { mutate, isLoading } = useRequestCrossOriginTokenMutation();
+const { mutate, isPending } = useRequestCrossOriginTokenMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { email: '<String>', origin: '<Origin>', password: '<String>', rememberMe: '<Boolean>' } });
 ```

@@ -7,7 +7,7 @@ Execute the platformSitesInstallMantra mutation
 ## Usage
 
 ```typescript
-db.mutation.platformSitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }).execute()
+db.mutation.platformSitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.platformSitesInstallMantra({ input: { entityId: '<UUID>', routePrese
 ### Run platformSitesInstallMantra
 
 ```typescript
-const result = await db.mutation.platformSitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }).execute();
+const result = await db.mutation.platformSitesInstallMantra({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```

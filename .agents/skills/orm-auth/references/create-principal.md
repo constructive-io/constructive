@@ -7,7 +7,7 @@ Execute the createPrincipal mutation
 ## Usage
 
 ```typescript
-db.mutation.createPrincipal({ input: { bypassStepUp: '<Boolean>', entityIds: '<UUID>', isReadOnly: '<Boolean>', name: '<String>', useAdminOwner: '<Boolean>' } }).execute()
+db.mutation.createPrincipal({ input: { bypassStepUp: '<Boolean>', entityIds: '<UUID>', isReadOnly: '<Boolean>', name: '<String>', useAdminOwner: '<Boolean>' } }, { select: { clientMutationId: true, result: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.createPrincipal({ input: { bypassStepUp: '<Boolean>', entityIds: '<U
 ### Run createPrincipal
 
 ```typescript
-const result = await db.mutation.createPrincipal({ input: { bypassStepUp: '<Boolean>', entityIds: '<UUID>', isReadOnly: '<Boolean>', name: '<String>', useAdminOwner: '<Boolean>' } }).execute();
+const result = await db.mutation.createPrincipal({ input: { bypassStepUp: '<Boolean>', entityIds: '<UUID>', isReadOnly: '<Boolean>', name: '<String>', useAdminOwner: '<Boolean>' } }, { select: { clientMutationId: true, result: true } }).execute();
 ```

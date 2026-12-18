@@ -7,7 +7,7 @@ Execute the _internalSecretsRemoveArray mutation
 ## Usage
 
 ```typescript
-db.mutation._internalSecretsRemoveArray({ input: { databaseId: '<UUID>', realm: '<String>', secretNames: '<String>' } }).execute()
+db.mutation._internalSecretsRemoveArray({ input: { databaseId: '<UUID>', realm: '<String>', secretNames: '<String>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation._internalSecretsRemoveArray({ input: { databaseId: '<UUID>', realm: 
 ### Run _internalSecretsRemoveArray
 
 ```typescript
-const result = await db.mutation._internalSecretsRemoveArray({ input: { databaseId: '<UUID>', realm: '<String>', secretNames: '<String>' } }).execute();
+const result = await db.mutation._internalSecretsRemoveArray({ input: { databaseId: '<UUID>', realm: '<String>', secretNames: '<String>' } }, { select: { clientMutationId: true } }).execute();
 ```

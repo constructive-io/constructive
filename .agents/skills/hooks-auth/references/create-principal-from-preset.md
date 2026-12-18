@@ -7,7 +7,7 @@ React Query mutation hook for createPrincipalFromPreset
 ## Usage
 
 ```typescript
-const { mutate } = useCreatePrincipalFromPresetMutation(); mutate({ input: { entityIds: '<UUID>', name: '<String>', overrides: '<JSON>', slug: '<String>' } });
+const { mutate } = useCreatePrincipalFromPresetMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { entityIds: '<UUID>', name: '<String>', overrides: '<JSON>', slug: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCreatePrincipalFromPresetMutation(); mutate({ input: { ent
 ### Use useCreatePrincipalFromPresetMutation
 
 ```typescript
-const { mutate, isLoading } = useCreatePrincipalFromPresetMutation();
+const { mutate, isPending } = useCreatePrincipalFromPresetMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { entityIds: '<UUID>', name: '<String>', overrides: '<JSON>', slug: '<String>' } });
 ```

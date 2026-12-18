@@ -7,7 +7,7 @@ Execute the mintAccessToken mutation
 ## Usage
 
 ```typescript
-db.mutation.mintAccessToken({ input: { accessTtl: '<IntervalInput>', intent: '<String>', principalId: '<UUID>' } }).execute()
+db.mutation.mintAccessToken({ input: { accessTtl: '<IntervalInput>', intent: '<String>', principalId: '<UUID>' } }, { select: { clientMutationId: true } }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.mutation.mintAccessToken({ input: { accessTtl: '<IntervalInput>', intent: '<S
 ### Run mintAccessToken
 
 ```typescript
-const result = await db.mutation.mintAccessToken({ input: { accessTtl: '<IntervalInput>', intent: '<String>', principalId: '<UUID>' } }).execute();
+const result = await db.mutation.mintAccessToken({ input: { accessTtl: '<IntervalInput>', intent: '<String>', principalId: '<UUID>' } }, { select: { clientMutationId: true } }).execute();
 ```
