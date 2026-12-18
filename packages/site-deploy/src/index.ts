@@ -31,6 +31,7 @@ export type {
   DeploySource,
   GraphQLExecutor,
   ManifestEntry,
+  PublishCommitOptions,
   PutObject,
   ReleaseManifest,
   SiteDeployNames,

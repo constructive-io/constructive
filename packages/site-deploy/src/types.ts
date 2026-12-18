@@ -129,7 +129,7 @@ export interface DeploySiteOptions {
   scope?: 'database' | 'platform';
   /** Override individual generated field names. */
   names?: Partial<SiteDeployNames>;
-  /** Move `site.activeCommitId` to the new release when it lands. */
+  /** Move `site.activeCommitId` to the new release if it is still the release head. */
   publish?: boolean;
   /** Also point `preview/<name>` at the new release. */
   preview?: string;
@@ -157,6 +157,13 @@ export interface DeploySiteOptions {
   putObject?: PutObject;
 }
 
+export interface PublishCommitOptions {
+  /** Skip activation when the site's current release points to another commit. */
+  onlyIfLatest?: boolean;
+  /** Cancel before sending the activation mutation. */
+  signal?: AbortSignal;
+}
+
 export interface DeploySiteResult {
   /** The release commit — the immutable id of this deploy. */
   commitId: string;
@@ -174,7 +181,7 @@ export interface DeploySiteResult {
   skipped: number;
   /** Bytes actually PUT. */
   bytesUploaded: number;
-  /** Whether `site.activeCommitId` now points at this release. */
+  /** Whether this deploy activated the release. */
   published: boolean;
   /** Preview hostname, when a preview was provisioned with an apex. */
   previewUrl: string | null;

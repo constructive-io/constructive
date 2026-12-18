@@ -29,6 +29,7 @@ import type {
   DeploySiteResult,
   DeploySource,
   GraphQLExecutor,
+  PublishCommitOptions,
   ReleaseManifest,
   SiteDeployNames,
 } from './types';
@@ -37,6 +38,7 @@ import { walkDirectory } from './walk';
 
 /** Preview ref names become hostname labels, so they must be one. */
 const PREVIEW_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const siteLocks = new Map<string, Promise<void>>();
 
 /** The existing release row of a site, if it has one. */
 interface ExistingRelease {
@@ -179,12 +181,14 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
     },
   });
   await waitForConfirmation([...diff.missing.map(({ file }) => file), ...diff.pending], uploadOptions);
-  throwIfAborted(signal);
 
   // 5. Write the manifest — this is the commit.
-  const release = existing
-    ? await updateRelease(api, names, existing.id, manifest)
-    : await createRelease(api, names, siteId, databaseId, manifest);
+  const release = await withSiteLock(siteId, () => {
+    throwIfAborted(signal);
+    return existing
+      ? updateRelease(api, names, existing.id, manifest)
+      : createRelease(api, names, siteId, databaseId, manifest);
+  });
   onProgress?.({
     type: 'manifest',
     commitId: release.commitId,
@@ -224,31 +228,64 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
   }
 
   if (publish) {
-    await publishCommit(api, names, siteId, release.commitId);
-    result.published = true;
-    onProgress?.({ type: 'published', commitId: release.commitId });
+    result.published = await activateCommit(api, names, siteId, release.commitId, { onlyIfLatest: true, signal });
+    if (result.published) {
+      onProgress?.({ type: 'published', commitId: release.commitId });
+    }
   }
 
   return result;
 }
 
-/** Move `site.activeCommitId` — the go-live and the rollback are one thing. */
+/** Move `site.activeCommitId`, optionally skipping commits that are no longer the release head. */
 export async function publishCommit(
   api: GraphQLExecutor,
   names: SiteDeployNames,
   siteId: string,
   commitId: string,
+  options?: PublishCommitOptions,
 ): Promise<void> {
+  await activateCommit(api, names, siteId, commitId, options);
+}
+
+async function activateCommit(
+  api: GraphQLExecutor,
+  names: SiteDeployNames,
+  siteId: string,
+  commitId: string,
+  options?: PublishCommitOptions,
+): Promise<boolean> {
+  const { onlyIfLatest, signal } = options ?? {};
+  return withSiteLock(siteId, async () => {
+    try {
+      throwIfAborted(signal);
+      const existing = onlyIfLatest ? await fetchExistingRelease(api, names, siteId) : null;
+      throwIfAborted(signal);
+      if (existing?.commitId && existing.commitId !== commitId) return false;
+      await api(buildPublishMutation(names), {
+        input: { id: siteId, [names.sitePatchField]: { activeCommitId: commitId } },
+      });
+      return true;
+    } catch (err) {
+      if (err instanceof DeployError && err.code === 'ABORTED') throw err;
+      throw new DeployError(
+        'PUBLISH_FAILED',
+        `Release ${commitId} was written but publishing it failed: ${errorMessage(err)}`,
+        err,
+      );
+    }
+  });
+}
+
+async function withSiteLock<T>(siteId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = siteLocks.get(siteId) ?? Promise.resolve();
+  const work = previous.then(fn);
+  const settled = work.then((): void => undefined, (): void => undefined);
+  siteLocks.set(siteId, settled);
   try {
-    await api(buildPublishMutation(names), {
-      input: { id: siteId, [names.sitePatchField]: { activeCommitId: commitId } },
-    });
-  } catch (err) {
-    throw new DeployError(
-      'PUBLISH_FAILED',
-      `Release ${commitId} was written but publishing it failed: ${errorMessage(err)}`,
-      err,
-    );
+    return await work;
+  } finally {
+    if (siteLocks.get(siteId) === settled) siteLocks.delete(siteId);
   }
 }
 
