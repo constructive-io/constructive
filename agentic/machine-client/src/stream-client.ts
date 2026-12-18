@@ -92,6 +92,10 @@ export class TunnelStreamClient {
     return this._state;
   }
 
+  get isStarted(): boolean {
+    return this.started;
+  }
+
   get lastSeq(): number {
     return this._lastSeq;
   }

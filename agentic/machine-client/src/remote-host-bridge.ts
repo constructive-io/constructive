@@ -396,23 +396,21 @@ export class RemoteHostBridge implements HostBridge {
 
   async getChatSnapshot(chatId: string): Promise<HostChatSnapshot | null> {
     try {
-      const snap = await this.rpc<HostChatSnapshot>(
+      return await this.rpc<HostChatSnapshot>(
         'GET',
         `/chats/${encodeURIComponent(chatId)}/snapshot`
       );
-      this.stream.advanceSeq(snap.lastSeq);
-      return snap;
     } catch (err) {
       if (err instanceof RemoteBridgeError && (err.status === 404 || err.status === 502)) {
+        const hostOffline =
+          err.status === 502 ||
+          /offline|not connected|unreachable/i.test(err.message) ||
+          (this.stream.isStarted && this.stream.state.status === 'offline');
+        if (err.status === 404 && !hostOffline) return null;
         if (this.opts.offlineReader?.getChatSnapshot) {
           const fallback = await this.opts.offlineReader.getChatSnapshot(chatId);
           if (fallback) return fallback;
         }
-        const hostOffline =
-          err.status === 502 ||
-          /offline|not connected|unreachable/i.test(err.message) ||
-          this.stream.state.status === 'offline';
-        if (err.status === 404 && !hostOffline) return null;
       }
       throw err;
     }

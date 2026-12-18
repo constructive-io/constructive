@@ -126,6 +126,84 @@ describe('RemoteHostBridge offline handling', () => {
     }
   });
 
+  test('getChatSnapshot returns null on 404 chat not found before connect() and does not resurrect via offlineReader', async () => {
+    let offlineReads = 0;
+    const bridge = new RemoteHostBridge({
+      relayUrl: 'http://localhost:7788',
+      databaseId: 'db-1',
+      machineId: 'm-1',
+      label: 'MacBook',
+      getBearer: () => 'tok',
+      offlineReader: {
+        getChatSnapshot: async () => {
+          offlineReads++;
+          return {
+            chat: {
+              id: 'deleted-chat',
+              workspaceId: 'ws-1',
+              title: 'Deleted',
+              status: 'idle',
+              createdAt: 1,
+              updatedAt: 1
+            },
+            messages: [],
+            tools: [],
+            pendingApprovals: [],
+            activeTurnId: null,
+            lastSeq: 5
+          };
+        }
+      },
+      fetchFn: async () =>
+        new Response(JSON.stringify({ error: 'chat not found' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' }
+        })
+    });
+
+    try {
+      const snap = await bridge.getChatSnapshot('deleted-chat');
+      expect(snap).toBeNull();
+      expect(offlineReads).toBe(0);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  test('getChatSnapshot does not advance machine-wide lastSeq cursor', async () => {
+    const bridge = new RemoteHostBridge({
+      relayUrl: 'http://localhost:7788',
+      databaseId: 'db-1',
+      machineId: 'm-1',
+      label: 'MacBook',
+      getBearer: () => 'tok',
+      fetchFn: async () =>
+        new Response(
+          JSON.stringify({
+            chat: {
+              id: 'chat-1',
+              workspaceId: 'ws-1',
+              title: 'Chat 1',
+              status: 'idle',
+              createdAt: 1,
+              updatedAt: 1
+            },
+            messages: [],
+            pendingApprovals: [],
+            lastSeq: 42
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+    });
+
+    try {
+      await bridge.getChatSnapshot('chat-1');
+      expect(bridge.lastSeq).toBe(0);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
   test('RemoteBridgeError preserves HTTP status and message', () => {
     const err = new RemoteBridgeError(503, 'relay busy');
     expect(err).toBeInstanceOf(Error);
