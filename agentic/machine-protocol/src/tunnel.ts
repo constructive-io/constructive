@@ -32,9 +32,36 @@ export const tunnelRpcPath = (databaseId: string, machineId: string, routePath: 
   return `/v2/databases/${encodeURIComponent(databaseId)}/machines/${encodeURIComponent(machineId)}/rpc${clean}`;
 };
 
+/** Optional query parameters for {@link tunnelStreamPath}. */
+export interface TunnelStreamPathOptions {
+  /** Resume event replay strictly after this monotonic sequence cursor. */
+  after?: number;
+  /** Optional fanout topic filter (e.g. 'chat'). */
+  topic?: string;
+}
+
 /** Client live event stream path (SSE or WebSocket upgrade) on the relay. */
-export const tunnelStreamPath = (databaseId: string, machineId: string): string =>
-  `/v2/databases/${encodeURIComponent(databaseId)}/machines/${encodeURIComponent(machineId)}/stream`;
+export const tunnelStreamPath = (
+  databaseId: string,
+  machineId: string,
+  options?: TunnelStreamPathOptions
+): string => {
+  const base = `/v2/databases/${encodeURIComponent(databaseId)}/machines/${encodeURIComponent(machineId)}/stream`;
+  if (!options) return base;
+  const params = new URLSearchParams();
+  if (
+    typeof options.after === 'number' &&
+    Number.isSafeInteger(options.after) &&
+    options.after > 0
+  ) {
+    params.set('after', String(options.after));
+  }
+  if (typeof options.topic === 'string' && options.topic.trim().length > 0) {
+    params.set('topic', options.topic.trim());
+  }
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+};
 
 /** Client liveness & metadata status probe path on the relay. */
 export const tunnelStatusPath = (databaseId: string, machineId: string): string =>
@@ -200,6 +227,74 @@ export interface TunnelHostFacts {
   kind: TunnelHostKind;
   workspaces?: TunnelWorkspaceFact[];
   capabilities?: string[];
+}
+
+/**
+ * Response body of `GET /v2/databases/:databaseId/machines/:machineId/status`.
+ * Mirrors the relay status probe payload.
+ */
+export interface TunnelMachineStatus {
+  online: boolean;
+  machineId: string;
+  facts: TunnelHostFacts | null;
+  connectedAt: string | null;
+  activeStreams: number;
+  viewerCount: number;
+}
+
+/** Return true when `facts` advertises `capability`. */
+export function hasTunnelCapability(
+  facts: TunnelHostFacts | null | undefined,
+  capability: string
+): boolean {
+  if (!facts || !Array.isArray(facts.capabilities)) return false;
+  return facts.capabilities.includes(capability);
+}
+
+/** Return any required capabilities missing from `facts`. */
+export function missingTunnelCapabilities(
+  facts: TunnelHostFacts | null | undefined,
+  required: readonly string[]
+): string[] {
+  if (required.length === 0) return [];
+  const advertised = new Set(facts?.capabilities ?? []);
+  return required.filter(cap => !advertised.has(cap));
+}
+
+/** Validate and normalize one `/v2/.../status` JSON payload. */
+export function parseTunnelMachineStatus(raw: unknown): TunnelMachineStatus {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('machine-protocol: tunnel status payload must be an object');
+  }
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.online !== 'boolean') {
+    throw new Error('machine-protocol: tunnel status missing boolean online');
+  }
+  if (!isNonEmptyString(obj.machineId)) {
+    throw new Error('machine-protocol: tunnel status missing machineId');
+  }
+  if (obj.facts !== null && obj.facts !== undefined) {
+    assertHostFacts(obj.facts);
+  }
+  if (obj.connectedAt !== null && obj.connectedAt !== undefined && typeof obj.connectedAt !== 'string') {
+    throw new Error('machine-protocol: tunnel status connectedAt must be string or null');
+  }
+  const activeStreams = obj.activeStreams ?? 0;
+  if (typeof activeStreams !== 'number' || !Number.isInteger(activeStreams) || activeStreams < 0) {
+    throw new Error('machine-protocol: tunnel status activeStreams must be a non-negative integer');
+  }
+  const viewerCount = obj.viewerCount ?? 0;
+  if (typeof viewerCount !== 'number' || !Number.isInteger(viewerCount) || viewerCount < 0) {
+    throw new Error('machine-protocol: tunnel status viewerCount must be a non-negative integer');
+  }
+  return {
+    online: obj.online,
+    machineId: obj.machineId,
+    facts: (obj.facts ?? null) as TunnelHostFacts | null,
+    connectedAt: (obj.connectedAt ?? null) as string | null,
+    activeStreams,
+    viewerCount
+  };
 }
 
 export type TunnelStreamKind = 'rpc' | 'sse';

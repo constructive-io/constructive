@@ -1,9 +1,12 @@
 import {
   decodeTunnelFrame,
   encodeTunnelFrame,
+  hasTunnelCapability,
   isSafeTunnelRoutePath,
   MAX_HOST_FACTS_BYTES,
   MAX_TUNNEL_CHUNK_BYTES,
+  missingTunnelCapabilities,
+  parseTunnelMachineStatus,
   parseTunnelRpcPath,
   parseTunnelStatusPath,
   parseTunnelStreamPath,
@@ -251,5 +254,69 @@ describe('machine-protocol v2 tunnel codec', () => {
     };
     expect(() => encodeTunnelFrame(wideChunk)).toThrow(/exceeds/);
     expect(() => decodeTunnelFrame(JSON.stringify(wideChunk))).toThrow(/exceeds/);
+  });
+
+  test('tunnelStreamPath encodes optional after cursor and topic', () => {
+    expect(tunnelStreamPath('db-1', 'm-1', { after: 42 })).toBe(
+      '/v2/databases/db-1/machines/m-1/stream?after=42'
+    );
+    expect(tunnelStreamPath('db-1', 'm-1', { after: 42, topic: 'chat' })).toBe(
+      '/v2/databases/db-1/machines/m-1/stream?after=42&topic=chat'
+    );
+    expect(tunnelStreamPath('db-1', 'm-1', { after: 0 })).toBe(
+      '/v2/databases/db-1/machines/m-1/stream'
+    );
+    expect(tunnelStreamPath('db-1', 'm-1', { after: -1, topic: '  ' })).toBe(
+      '/v2/databases/db-1/machines/m-1/stream'
+    );
+  });
+
+  test('parseTunnelMachineStatus validates relay status payloads and rejects malformed ones', () => {
+    const parsed = parseTunnelMachineStatus({
+      online: true,
+      machineId: 'm-1',
+      facts: {
+        hostname: 'macbook',
+        platform: 'darwin',
+        arch: 'arm64',
+        version: '0.5.0',
+        kind: 'desktop',
+        capabilities: ['fs', 'git', 'agent']
+      },
+      connectedAt: '2026-12-18T00:00:00.000Z',
+      activeStreams: 2,
+      viewerCount: 1
+    });
+    expect(parsed.online).toBe(true);
+    expect(parsed.viewerCount).toBe(1);
+    expect(hasTunnelCapability(parsed.facts, 'git')).toBe(true);
+    expect(hasTunnelCapability(parsed.facts, 'terminal')).toBe(false);
+    expect(missingTunnelCapabilities(parsed.facts, ['fs', 'terminal'])).toEqual(['terminal']);
+
+    const minimal = parseTunnelMachineStatus({ online: false, machineId: 'm-1', facts: null });
+    expect(minimal).toEqual({
+      online: false,
+      machineId: 'm-1',
+      facts: null,
+      connectedAt: null,
+      activeStreams: 0,
+      viewerCount: 0
+    });
+    expect(hasTunnelCapability(minimal.facts, 'fs')).toBe(false);
+    expect(missingTunnelCapabilities(minimal.facts, ['fs'])).toEqual(['fs']);
+
+    expect(() => parseTunnelMachineStatus(null)).toThrow(/must be an object/);
+    expect(() => parseTunnelMachineStatus({ online: 'yes', machineId: 'm-1' })).toThrow(/online/);
+    expect(() => parseTunnelMachineStatus({ online: true, machineId: '' })).toThrow(/machineId/);
+    expect(() =>
+      parseTunnelMachineStatus({ online: true, machineId: 'm-1', activeStreams: -1 })
+    ).toThrow(/activeStreams/);
+    expect(() =>
+      parseTunnelMachineStatus({
+        online: true,
+        machineId: 'm-1',
+        facts: { hostname: 'h', platform: 'linux', arch: 'x64', version: '1', kind: 'bogus' }
+      })
+    ).toThrow(/kind/);
   });
 });
