@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import { quoted, type RuleProblem } from '../access/policies';
 import { blueprintValidator, jsonCopy } from '../access/rule-check';
-import { DEFAULT_FORMS, sqlExpressionKind } from './field-type';
+import { DEFAULT_FORMS, fixedMomentWord, fixedMomentWords, sqlExpressionKind } from './field-type';
 
 const POLICY_TYPES = policyNodeTypes.map((node) => node.name);
 
@@ -181,7 +181,7 @@ const unreadKeys = (definition: unknown): string[] =>
     });
 
 // A sentence for each field default written as a SQL expression no default can hold, which the build would store as
-// the value itself.
+// the value itself, and for each time word a date or time field would keep as the moment it was created.
 function expressionDefaults(definition: unknown): string[] {
   const tables = (definition as { tables?: unknown } | null)?.tables;
   if (!Array.isArray(tables)) return [];
@@ -189,8 +189,12 @@ function expressionDefaults(definition: unknown): string[] {
     const fields = (table as { fields?: unknown } | null)?.fields;
     if (!Array.isArray(fields)) return [];
     return fields.flatMap((field, f) => {
-      const kind = sqlExpressionKind((field as { default?: unknown } | null)?.default);
-      return kind ? [`definition.tables.${t}.fields.${f}.default is ${kind}, which is not a default a field can hold: give ${DEFAULT_FORMS}, or a default object.`] : [];
+      const { default: given, type } = (field ?? {}) as { default?: unknown; type?: unknown };
+      const place = `definition.tables.${t}.fields.${f}.default`;
+      const kind = sqlExpressionKind(given);
+      if (kind) return [`${place} is ${kind}, which is not a default a field can hold: give ${DEFAULT_FORMS}, or a default object.`];
+      const word = fixedMomentWord(given, type);
+      return word ? [`${place}: ${fixedMomentWords(word)}.`] : [];
     });
   });
 }
@@ -261,7 +265,7 @@ export function blueprintDefinitionShape(words: { node: string; rule: string }):
       properties: {
         ...field,
         type: { anyOf: [{ type: 'string' }, { $ref: '#/$defs/FieldType' }], description: 'A type name, such as "text", "integer", "timestamptz" or "text[]", or a type object.' },
-        default: { anyOf: [{ type: ['string', 'number', 'boolean'] }, { type: 'object', description: DEFS.FieldDefault.description }], description: 'A plain value as it is stored ("draft"), a function call ("now()"), a keyword ("CURRENT_TIMESTAMP"), a value with its type in SQL ("\'{}\'::jsonb"), a number, true or false, or a default object. Other SQL expressions are not taken.' },
+        default: { anyOf: [{ type: ['string', 'number', 'boolean'] }, { type: 'object', description: DEFS.FieldDefault.description }], description: 'A plain value as it is stored ("draft"), a function call ("now()"), a keyword ("CURRENT_TIMESTAMP"), a value with its type in SQL ("\'{}\'::jsonb"), a number, true or false, or a default object. Other SQL expressions are not taken; for the time of each insert give now() with its parentheses.' },
         min: { ...field.min, description: limitWords('lowest', 'shortest') },
         max: { ...field.max, description: limitWords('highest', 'longest') },
         regexp: { ...field.regexp, description: 'A regular expression each value of a text or citext field matches. Other types get no check.' },

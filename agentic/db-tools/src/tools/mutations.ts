@@ -2,7 +2,7 @@ import { type HarnessTool, identifierParam, listed, strictObject, textParam, typ
 import { z } from 'zod';
 
 import { tablesNamed } from '../access';
-import { DEFAULT_FORMS, sqlExpressionKind, toFieldDefault, toFieldType } from '../blueprint/field-type';
+import { DEFAULT_FORMS, fixedMomentWord, fixedMomentWords, sqlExpressionKind, toFieldDefault, toFieldType } from '../blueprint/field-type';
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
 import { projectReady } from '../ready';
@@ -182,7 +182,8 @@ export const deleteTableTool: HarnessTool<typeof DeleteTableZod, MutationDetails
 
 const DEFAULT_VALUE_WORDS =
   'A plain value as it is stored (draft, 42, true, a uuid), a function call ("now()", "uuid_generate_v4()"), a keyword ' +
-  '("CURRENT_TIMESTAMP"), or a value with its type in SQL ("\'{}\'::jsonb"). Other SQL expressions are not taken.';
+  '("CURRENT_TIMESTAMP"), or a value with its type in SQL ("\'{}\'::jsonb"). Other SQL expressions are not taken. ' +
+  'For the time of each insert give now() with its parentheses: a bare now or today is read once, when the field is created.';
 
 // A field's default as text, a number, true or false, or null; text that is a SQL expression no default can hold is
 // refused before anything changes, since it would otherwise be stored as the value itself.
@@ -208,6 +209,10 @@ const CreateFieldZod = strictObject('the input', {
     .boolean()
     .describe('Whether the field has a unique constraint. Defaults to false.')
     .optional(),
+}).superRefine((params, ctx) => {
+  // The field's type is known here, so a time word that would be fixed at creation is refused before anything is sent.
+  const word = fixedMomentWord(params.default_value, params.type);
+  if (word) ctx.addIssue({ code: 'custom', path: ['default_value'], message: fixedMomentWords(word) });
 });
 
 /** What create_field checks before it changes anything: the project, the table, and that the field's stored name is free. */

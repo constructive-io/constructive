@@ -1,5 +1,5 @@
 import { blueprintProblems } from '../src/blueprint/blueprint-schema';
-import { sqlExpressionKind, toFieldDefault } from '../src/blueprint/field-type';
+import { fixedMomentWord, sqlExpressionKind, toFieldDefault } from '../src/blueprint/field-type';
 import { createFieldTool, updateFieldTool } from '../src/tools/mutations';
 
 const UUID = '11111111-1111-4111-8111-111111111111';
@@ -55,12 +55,72 @@ describe('a default written as plain text', () => {
   });
 });
 
+describe('a function call with calls, casts or keywords in its arguments', () => {
+  it('keeps each nested part as the default it is, not as text', () => {
+    // As text, 'gen_random_bytes(16)' would be read as bytes, and every row would get the same "random" value.
+    expect(toFieldDefault("encode(gen_random_bytes(16), 'hex')")).toEqual({
+      function: 'encode',
+      args: [{ function: 'gen_random_bytes', args: [16] }, 'hex'],
+    });
+    expect(toFieldDefault("concat('ORD-', nextval('orders_seq'))")).toEqual({
+      function: 'concat',
+      args: ['ORD-', { function: 'nextval', args: ['orders_seq'] }],
+    });
+    expect(toFieldDefault("date_trunc('day', '2026-12-31'::timestamptz)")).toEqual({
+      function: 'date_trunc',
+      args: ['day', { value: '2026-12-31', cast: { name: 'timestamptz' } }],
+    });
+    expect(toFieldDefault('coalesce(NULL, CURRENT_TIMESTAMP)')).toEqual({ function: 'coalesce', args: [null, { sql_keyword: 'CURRENT_TIMESTAMP' }] });
+    expect(toFieldDefault("encode(gen_random_bytes(16), 'hex')::text")).toEqual({
+      function: 'encode',
+      args: [{ function: 'gen_random_bytes', args: [16] }, 'hex'],
+      cast: { name: 'text' },
+    });
+  });
+
+  it('splits arguments only at the commas outside quotes and parentheses', () => {
+    expect(toFieldDefault("concat('a,b', 'c')")).toEqual({ function: 'concat', args: ['a,b', 'c'] });
+    expect(toFieldDefault("lpad('', 3, '0')")).toEqual({ function: 'lpad', args: ['', 3, '0'] });
+    expect(toFieldDefault('now()')).toEqual({ function: 'now' });
+  });
+});
+
+describe('a time word as the default of a date or time field', () => {
+  it('is found where the field or the cast is a date or time type, and nowhere else', () => {
+    expect(fixedMomentWord('now', 'timestamptz')).toBe('now');
+    expect(fixedMomentWord(' Today ', 'date')).toBe('today');
+    expect(fixedMomentWord('tomorrow', { name: 'timestamp' })).toBe('tomorrow');
+    expect(fixedMomentWord("'now'::timestamptz", 'text')).toBe('now');
+    for (const [def, type] of [['now', 'text'], ['infinity', 'timestamptz'], ['now()', 'timestamptz'], ['now', 'timestamptz[]'], ['2026-12-31', 'date']] as const) {
+      expect(fixedMomentWord(def, type)).toBeUndefined();
+    }
+  });
+
+  it('is refused by create_field and in a blueprint, before anything is sent', () => {
+    const create = createFieldTool.parameters.safeParse({ table_name: 'shipments', field_name: 'picked_up_at', type: 'timestamptz', default_value: 'now' });
+    expect(create.success).toBe(false);
+    expect(create.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['default_value'],
+        message: '"now" is read once, when the field is created, so every row would get that moment: give now() for the time of each insert, or CURRENT_DATE for its date',
+      }),
+    ]);
+    expect(createFieldTool.parameters.safeParse({ table_name: 'shipments', field_name: 'note', type: 'text', default_value: 'now' }).success).toBe(true);
+
+    const definition = { tables: [{ table_name: 'shipments', fields: [{ name: 'opened_on', type: 'date', default: 'today' }] }] };
+    expect(blueprintProblems(definition)).toContain(
+      'definition.tables.0.fields.0.default: "today" is read once, when the field is created, so every row would get that moment: give now() for the time of each insert, or CURRENT_DATE for its date.',
+    );
+  });
+});
+
 describe('a SQL expression no field default can hold', () => {
   it('is named by its kind', () => {
     expect(sqlExpressionKind(CASE_DEFAULT)).toBe('a CASE expression');
     expect(sqlExpressionKind('(SELECT max(id) FROM orders)')).toBe('a subquery');
     expect(sqlExpressionKind("now() + interval '1 day'")).toBe('an expression with an operator');
     expect(sqlExpressionKind("'ORD-' || nextval('orders_seq')")).toBe('an expression with an operator');
+    expect(sqlExpressionKind("encode(gen_random_bytes(16), 'hex') || '-x'")).toBe('an expression with an operator');
   });
 
   it('is not found in plain text, a value with a cast, a call or a constant', () => {
