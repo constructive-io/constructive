@@ -96,7 +96,7 @@ test('server append sends a fitted image in ordered requests within the default 
   const outgoing = fitRunLogEntry(original);
   const received: TranscriptEntry[] = [];
   const request = jest.fn(async (query: string, variables: Record<string, unknown>) => {
-    expect(Buffer.byteLength(JSON.stringify({ query, variables }))).toBeLessThanOrEqual(1_000_000);
+    expect(Buffer.byteLength(JSON.stringify({ query, variables }))).toBeLessThanOrEqual(100 * 1024);
     const { input } = variables as { input: { events: { entry: TranscriptEntry }[] } };
     return {
       append: { result: input.events.map(({ entry }) => ({

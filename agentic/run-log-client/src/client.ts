@@ -42,7 +42,7 @@ import {
 import { type RunLogNames, runLogNames } from './names';
 import type { GraphqlRequest } from './transport';
 
-const DEFAULT_GRAPHQL_REQUEST_BYTES = 1_000_000;
+const GRAPHQL_JSON_PARSER_LIMIT_BYTES = 100 * 1024;
 
 export type RunStatus =
   | 'pending'
@@ -484,7 +484,7 @@ export class GraphqlRunLogClient implements RunLogStore {
     };
     for (const event of events) {
       const eventBytes = encoder.encode(JSON.stringify(event)).length;
-      if (batch.length && bytes + 1 + eventBytes > DEFAULT_GRAPHQL_REQUEST_BYTES) {
+      if (batch.length && bytes + 1 + eventBytes > GRAPHQL_JSON_PARSER_LIMIT_BYTES) {
         await flush();
       }
       bytes += eventBytes + (batch.length ? 1 : 0);
