@@ -197,6 +197,19 @@ importers:
         version: 4.10.1
     publishDirectory: dist
 
+  agentic/coding-host:
+    dependencies:
+      '@agentic-kit/pi':
+        specifier: workspace:^
+        version: link:../pi/dist
+      '@constructive-db/machine-protocol':
+        specifier: workspace:^
+        version: link:../machine-protocol/dist
+      '@earendil-works/pi-coding-agent':
+        specifier: 1.7.0
+        version: 1.7.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)
+    publishDirectory: dist
+
   agentic/command:
     dependencies:
       '@agentic-kit/harness':
@@ -2834,6 +2847,23 @@ importers:
     publishDirectory: dist
 
   packages/coerce:
+    devDependencies:
+      makage:
+        specifier: ^0.8.0
+        version: 0.8.0
+    publishDirectory: dist
+
+  packages/compute-client:
+    dependencies:
+      '@constructive-io/fetch':
+        specifier: ^1.2.0
+        version: 1.2.0
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
+      cronstrue:
+        specifier: ^3.27.0
+        version: 3.69.0
     devDependencies:
       makage:
         specifier: ^0.8.0
@@ -7765,6 +7795,10 @@ packages:
 
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
+
+  cronstrue@3.69.0:
+    resolution: {integrity: sha512-zn3jLjOzRZFiFRJTZpHqAoipzFDHo5VzvU3bUnfuh5DeKGk6LHzjYwyAoIz42FC4X/vi7C/26UDRrg1k588Xcg==}
+    hasBin: true
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
@@ -15918,6 +15952,8 @@ snapshots:
       typescript: 5.9.3
 
   create-require@1.1.1: {}
+
+  cronstrue@3.69.0: {}
 
   cross-spawn@7.0.6:
     dependencies:
