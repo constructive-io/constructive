@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
  *
- * Source of truth: the constructive-db error audit (1017 distinct codes
+ * Source of truth: the constructive-db error audit (1020 distinct codes
  * raised via EXCEPTION/THROW across deploy sources + generated output).
  * Regenerate with `python3 scripts/generate-registry.py` (see README.md).
  *
@@ -10,7 +10,7 @@
  * codes carry their raw message (with %-args rendered as {{argN}}). Curated
  * entries in `registry.ts` override anything here (typed context + refined copy).
  *
- * Counts: 1017 total, 698 public, 319 internal.
+ * Counts: 1020 total, 701 public, 319 internal.
  */
 import { defineError, type DefinedError } from '../define';
 import type { ErrorContext } from '../types';
@@ -306,6 +306,7 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'DATA_LOCK_TABLE_NOT_FOUND': defineError({ code: 'DATA_LOCK_TABLE_NOT_FOUND', class: 'public', http: 404, message: 'Data lock table not found.' }),
   'DATA_LOCK_USER_AUTH_MODULE_NOT_FOUND': defineError({ code: 'DATA_LOCK_USER_AUTH_MODULE_NOT_FOUND', class: 'public', http: 404, message: 'Data lock user auth module not found.' }),
   'DATA_MEMBERSHIP_BY_FIELD_TABLE_NOT_FOUND': defineError({ code: 'DATA_MEMBERSHIP_BY_FIELD_TABLE_NOT_FOUND', class: 'public', http: 404, message: 'Data membership by field table not found.' }),
+  'DATA_MEMBERSHIP_BY_FIELD_UNKNOWN_ENTITY_TYPE': defineError({ code: 'DATA_MEMBERSHIP_BY_FIELD_UNKNOWN_ENTITY_TYPE', class: 'public', http: 400, message: 'Data membership by field unknown entity type.' }),
   'DATA_MEMBER_OWNER_AMBIGUOUS_SCOPE': defineError({ code: 'DATA_MEMBER_OWNER_AMBIGUOUS_SCOPE', class: 'public', http: 400, message: 'Data member owner ambiguous scope.' }),
   'DATA_MEMBER_OWNER_TABLE_NOT_FOUND': defineError({ code: 'DATA_MEMBER_OWNER_TABLE_NOT_FOUND', class: 'public', http: 404, message: 'Data member owner table not found.' }),
   'DATA_OWNED_FIELDS_PROTECTED_FIELD_NAMES_REQUIRED': defineError({ code: 'DATA_OWNED_FIELDS_PROTECTED_FIELD_NAMES_REQUIRED', class: 'public', http: 400, message: 'Data owned fields protected field names required.' }),
@@ -837,6 +838,8 @@ export const generatedRegistry: Record<string, DefinedError<ErrorContext>> = {
   'ROUTING_TABLES_NOT_FOUND': defineError({ code: 'ROUTING_TABLES_NOT_FOUND', class: 'internal', http: 500, message: 'ROUTING_TABLES_NOT_FOUND: site_surface_module registration references a missing table' }),
   'ROUTING_TABLES_SCOPE_REQUIRED': defineError({ code: 'ROUTING_TABLES_SCOPE_REQUIRED', class: 'internal', http: 500, message: 'ROUTING_TABLES_SCOPE_REQUIRED: scope is required (no default scope)' }),
   'ROW_LOCKED': defineError({ code: 'ROW_LOCKED', class: 'public', http: 423, message: 'Row locked.' }),
+  'RUN_LOG_APPEND_ENTRY_NOT_OBJECT': defineError({ code: 'RUN_LOG_APPEND_ENTRY_NOT_OBJECT', class: 'public', http: 400, message: 'Run log append entry not object.' }),
+  'RUN_LOG_APPEND_RESPONSE_TOO_LARGE': defineError({ code: 'RUN_LOG_APPEND_RESPONSE_TOO_LARGE', class: 'public', http: 400, message: 'Run log append response too large.' }),
   'SCHEDULED_JOB_NOT_ENQUEUED': defineError({ code: 'SCHEDULED_JOB_NOT_ENQUEUED', class: 'internal', http: 500, message: 'Scheduled job not enqueued.' }),
   'SCHEDULED_TASK_IDENTIFIER_REQUIRED': defineError({ code: 'SCHEDULED_TASK_IDENTIFIER_REQUIRED', class: 'public', http: 400, message: 'Scheduled task identifier required.' }),
   'SCHEDULE_BATCH_SIZE_INVALID': defineError({ code: 'SCHEDULE_BATCH_SIZE_INVALID', class: 'public', http: 400, message: 'Schedule batch size invalid.' }),
@@ -1327,6 +1330,7 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'DATA_LOCK_TABLE_NOT_FOUND': { class: 'public', dynamic: false, generatedOnly: false },
   'DATA_LOCK_USER_AUTH_MODULE_NOT_FOUND': { class: 'public', dynamic: false, generatedOnly: false },
   'DATA_MEMBERSHIP_BY_FIELD_TABLE_NOT_FOUND': { class: 'public', dynamic: false, generatedOnly: false },
+  'DATA_MEMBERSHIP_BY_FIELD_UNKNOWN_ENTITY_TYPE': { class: 'public', dynamic: false, generatedOnly: false },
   'DATA_MEMBER_OWNER_AMBIGUOUS_SCOPE': { class: 'public', dynamic: false, generatedOnly: false },
   'DATA_MEMBER_OWNER_TABLE_NOT_FOUND': { class: 'public', dynamic: false, generatedOnly: false },
   'DATA_OWNED_FIELDS_PROTECTED_FIELD_NAMES_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
@@ -1858,6 +1862,8 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
   'ROUTING_TABLES_NOT_FOUND': { class: 'internal', dynamic: false, generatedOnly: false },
   'ROUTING_TABLES_SCOPE_REQUIRED': { class: 'internal', dynamic: false, generatedOnly: false },
   'ROW_LOCKED': { class: 'public', dynamic: false, generatedOnly: false },
+  'RUN_LOG_APPEND_ENTRY_NOT_OBJECT': { class: 'public', dynamic: false, generatedOnly: false },
+  'RUN_LOG_APPEND_RESPONSE_TOO_LARGE': { class: 'public', dynamic: false, generatedOnly: false },
   'SCHEDULED_JOB_NOT_ENQUEUED': { class: 'internal', dynamic: false, generatedOnly: false },
   'SCHEDULED_TASK_IDENTIFIER_REQUIRED': { class: 'public', dynamic: false, generatedOnly: false },
   'SCHEDULE_BATCH_SIZE_INVALID': { class: 'public', dynamic: false, generatedOnly: false },
@@ -2065,4 +2071,4 @@ export const GENERATED_CODE_META: Record<string, GeneratedCodeMeta> = {
 };
 
 /** Total number of codes collected from constructive-db. */
-export const GENERATED_CODE_COUNT = 1017;
+export const GENERATED_CODE_COUNT = 1020;
