@@ -90,8 +90,8 @@ Apply `withoutImageData` separately if the display should omit base64 images.
 
 For a transport with Desktop's 64 KiB entry limit, pass the result of
 `fitRunLogEntry(entry)` to the existing store's `append`. The
-`airpage.transport.chunk` and `airpage.transport.reference` wire types are
-preserved for historical logs. `reassembleRunLog` returns only committed
+`desktop.transport.chunk` and `desktop.transport.reference` wire types carry
+oversized entries. `reassembleRunLog` returns only committed
 logical records and preserves their original payload at the reference sequence.
 `projectSession` also accepts physical chunk records directly.
 
