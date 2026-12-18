@@ -1,0 +1,583 @@
+// RemoteHostBridge: drives any Constructive v2 machine host across the /v2/
+// reverse tunnel (or directly against a loopback daemon when `local: true`):
+//  - Works identically in browsers, Electron, and Node (zero Node imports)
+//  - Browser-safe WebSocket subprotocol (`['constructive.tunnel.v2', token]`)
+//  - Monotonic `lastSeq` cursor + automatic `?after=<seq>` lossless reconnect
+//  - `: gap` event triggers clean full snapshot reload
+//  - Negotiated capability validation + `setHidden()` / `wake()` reconciler
+//  - Optional `offlineReader` fallback when host is asleep
+
+import {
+  hasTunnelCapability,
+  isSafeTunnelRoutePath,
+  missingTunnelCapabilities,
+  parseTunnelMachineStatus,
+  tunnelRpcPath,
+  tunnelStatusPath,
+  tunnelStreamPath
+} from '@constructive-db/machine-protocol';
+
+import type {
+  BridgeConnectionState,
+  FsDirEntry,
+  FsReadResult,
+  GitStatusResult,
+  HostApprovalDecision,
+  HostApprovalRequest,
+  HostBridge,
+  HostChatSnapshot,
+  HostChatSummary,
+  HostEvent,
+  HostFacts,
+  HostMachineStatus,
+  HostModelInfo,
+  HostOverview,
+  HostWorkspace,
+  PermissionMode
+} from './host-types';
+import {
+  type StreamSocketLike,
+  TunnelStreamClient,
+  type WebSocketFactory
+} from './stream-client';
+
+export type { StreamSocketLike, WebSocketFactory };
+
+/** Optional read-only history provider (e.g. synced mirror) used when host is asleep. */
+export interface OfflineHistoryReader {
+  getOverview?(): Promise<HostOverview | null>;
+  listChats?(workspaceId?: string): Promise<HostChatSummary[]>;
+  getChatSnapshot?(chatId: string): Promise<HostChatSnapshot | null>;
+}
+
+export interface RemoteHostBridgeOptions {
+  /** Base HTTP(S) or WS(S) URL of the Constructive machine-relay (or loopback daemon when `local: true`). */
+  relayUrl: string;
+  databaseId: string;
+  machineId: string;
+  label: string;
+  /** Returns bearer credential (`apiKey ?? accessToken`). */
+  getBearer: () => Promise<string | null> | string | null;
+  /** Optional hook invoked when relay rejects auth with HTTP 401 or WS 4001. */
+  onAuthRefused?: (message: string) => void;
+  /** Optional read-only fallback when the host is asleep / offline. */
+  offlineReader?: OfflineHistoryReader;
+  /** True only for a direct loopback bridge. */
+  local?: boolean;
+  /** Optional fanout topic filter for the event stream. */
+  topic?: string;
+  /** Capabilities the host must advertise before streaming attaches. */
+  requiredCapabilities?: readonly string[];
+  /** Optional hook invoked when the host lacks one or more `requiredCapabilities`. */
+  onUnsupportedCapability?: (missing: string[], message: string) => void;
+  /** Override fetch implementation (defaults to globalThis.fetch). */
+  fetchFn?: typeof fetch;
+  /** Override WebSocket constructor (defaults to globalThis.WebSocket). */
+  createWebSocket?: WebSocketFactory;
+  reconnectInitialMs?: number;
+  reconnectMaxMs?: number;
+}
+
+export class RemoteBridgeError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'RemoteBridgeError';
+    this.status = status;
+  }
+}
+
+export class UnsupportedCapabilityError extends Error {
+  readonly missing: string[];
+  constructor(missing: string[], message?: string) {
+    super(message ?? `Host is missing required capabilities: ${missing.join(', ')}`);
+    this.name = 'UnsupportedCapabilityError';
+    this.missing = [...missing];
+  }
+}
+
+function toOrigin(urlStr: string, kind: 'http' | 'ws'): string {
+  const u = new URL(urlStr);
+  if (kind === 'http') {
+    if (u.protocol === 'wss:') u.protocol = 'https:';
+    if (u.protocol === 'ws:') u.protocol = 'http:';
+  } else {
+    if (u.protocol === 'https:') u.protocol = 'wss:';
+    if (u.protocol === 'http:') u.protocol = 'ws:';
+  }
+  return u.origin;
+}
+
+export class RemoteHostBridge implements HostBridge {
+  readonly machineId: string;
+  readonly label: string;
+  readonly capabilities: { local: boolean };
+
+  private readonly opts: RemoteHostBridgeOptions;
+  private readonly httpOrigin: string;
+  private readonly wsOrigin: string;
+  private readonly fetchFn: typeof fetch;
+  private readonly stream: TunnelStreamClient;
+  private latestFacts: HostFacts | null = null;
+
+  constructor(options: RemoteHostBridgeOptions) {
+    this.opts = options;
+    this.machineId = options.machineId;
+    this.label = options.label;
+    this.capabilities = { local: options.local === true };
+    this.httpOrigin = toOrigin(options.relayUrl, 'http');
+    this.wsOrigin = toOrigin(options.relayUrl, 'ws');
+    this.fetchFn = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init));
+
+    this.stream = new TunnelStreamClient({
+      label: options.label,
+      local: this.capabilities.local,
+      hasOfflineReader: Boolean(options.offlineReader),
+      streamWsUrl: lastSeq => {
+        const path = tunnelStreamPath(this.opts.databaseId, this.machineId, {
+          after: lastSeq > 0 ? lastSeq : undefined,
+          topic: this.opts.topic
+        });
+        return `${this.wsOrigin}${path}`;
+      },
+      getBearer: () => this.bearerOrThrow(),
+      getStatus: () => this.getStatus(),
+      isAuthError: err =>
+        err instanceof RemoteBridgeError && (err.status === 401 || err.status === 403),
+      onAuthRefused: options.onAuthRefused,
+      requiredCapabilities: options.requiredCapabilities,
+      onCapabilitiesNegotiated: caps => {
+        if (caps.length === 0) {
+          this.latestFacts = null;
+        }
+      },
+      onUnsupportedCapability: options.onUnsupportedCapability,
+      createWs:
+        options.createWebSocket ??
+        ((url, protocols) => new globalThis.WebSocket(url, protocols) as unknown as StreamSocketLike),
+      reconnectInitialMs: options.reconnectInitialMs ?? 250,
+      reconnectMaxMs: options.reconnectMaxMs ?? 10_000
+    });
+  }
+
+  get connectionState(): BridgeConnectionState {
+    return this.stream.state;
+  }
+
+  get lastSeq(): number {
+    return this.stream.lastSeq;
+  }
+
+  get negotiatedCapabilities(): readonly string[] {
+    if (this.latestFacts?.capabilities) return this.latestFacts.capabilities;
+    return this.stream.capabilities;
+  }
+
+  hasCapability(capability: string): boolean {
+    if (this.latestFacts) {
+      return hasTunnelCapability(this.latestFacts, capability);
+    }
+    return this.stream.capabilities.includes(capability);
+  }
+
+  assertCapabilities(required: readonly string[]): void {
+    const missing = this.latestFacts
+      ? missingTunnelCapabilities(this.latestFacts, required)
+      : required.filter(cap => !this.stream.capabilities.includes(cap));
+    if (missing.length > 0) {
+      throw new UnsupportedCapabilityError(
+        missing,
+        `${this.label} is missing required capabilities: ${missing.join(', ')}`
+      );
+    }
+  }
+
+  onEvent(listener: (event: HostEvent) => void): () => void {
+    return this.stream.onEvent(listener);
+  }
+
+  onGap(listener: () => void): () => void {
+    return this.stream.onGap(listener);
+  }
+
+  onConnectionChange(listener: (state: BridgeConnectionState) => void): () => void {
+    return this.stream.onConnectionChange(listener);
+  }
+
+  connect(): void {
+    this.stream.connect();
+  }
+
+  setHidden(hidden: boolean): void {
+    this.stream.setHidden(hidden);
+  }
+
+  wake(): void {
+    this.stream.wake();
+  }
+
+  dispose(): void {
+    this.stream.dispose();
+  }
+
+  close(): void {
+    this.dispose();
+  }
+
+  private rpcUrl(routePath: string): string {
+    const clean = routePath.startsWith('/') ? routePath : `/${routePath}`;
+    if (!isSafeTunnelRoutePath(clean)) {
+      throw new RemoteBridgeError(400, `Unsafe tunnel route path: ${routePath}`);
+    }
+    if (this.capabilities.local) return `${this.httpOrigin}${clean}`;
+    return `${this.httpOrigin}${tunnelRpcPath(this.opts.databaseId, this.machineId, clean)}`;
+  }
+
+  private statusUrl(): string {
+    if (this.capabilities.local) return `${this.httpOrigin}/health`;
+    return `${this.httpOrigin}${tunnelStatusPath(this.opts.databaseId, this.machineId)}`;
+  }
+
+  private failAuth(message: string, status = 401): never {
+    this.stream.setState({ status: 'auth_error', message });
+    this.opts.onAuthRefused?.(message);
+    throw new RemoteBridgeError(status, message);
+  }
+
+  private async bearerOrThrow(): Promise<string> {
+    const token = await this.opts.getBearer();
+    if (!token) this.failAuth('Not signed in — sign in to reach this machine.');
+    return token;
+  }
+
+  private async rpc<T>(method: string, routePath: string, body?: unknown): Promise<T> {
+    const bearer = await this.bearerOrThrow();
+    const res = await this.fetchFn(this.rpcUrl(routePath), {
+      method,
+      headers: {
+        authorization: `Bearer ${bearer}`,
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {})
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+
+    if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
+    if (res.status === 403) this.failAuth('You do not have permission to access this machine.', 403);
+
+    const text = await res.text();
+    let parsed: unknown = {};
+    if (text) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = { error: text };
+      }
+    }
+
+    if (!res.ok) {
+      const message =
+        typeof (parsed as { error?: unknown })?.error === 'string'
+          ? (parsed as { error: string }).error
+          : `Host request failed (HTTP ${res.status})`;
+      throw new RemoteBridgeError(res.status, message);
+    }
+    return parsed as T;
+  }
+
+  async getStatus(): Promise<HostMachineStatus> {
+    const bearer = await this.bearerOrThrow();
+    const res = await this.fetchFn(this.statusUrl(), {
+      method: 'GET',
+      headers: { authorization: `Bearer ${bearer}` }
+    });
+    if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
+    if (res.status === 403) this.failAuth('You do not have permission to access this machine.', 403);
+    if (!res.ok) {
+      throw new RemoteBridgeError(res.status, `Machine status failed (HTTP ${res.status})`);
+    }
+    if (this.capabilities.local) {
+      let facts: HostFacts | null = null;
+      try {
+        const body = (await res.json()) as { facts?: HostFacts | null } | null;
+        if (body && typeof body === 'object' && body.facts && typeof body.facts === 'object') {
+          facts = body.facts;
+        }
+      } catch {
+        // Local /health endpoints may return plain text without JSON facts
+      }
+      if (facts) {
+        this.latestFacts = facts;
+      }
+      return {
+        online: true,
+        machineId: this.machineId,
+        facts,
+        connectedAt: null,
+        activeStreams: 0,
+        viewerCount: 1
+      };
+    }
+    const status = parseTunnelMachineStatus(await res.json());
+    if (status.facts) {
+      this.latestFacts = status.facts;
+    }
+    return status;
+  }
+
+  async getOverview(): Promise<HostOverview> {
+    try {
+      const overview = await this.rpc<HostOverview>('GET', '/overview');
+      if (overview.facts) {
+        this.latestFacts = overview.facts;
+      }
+      this.stream.advanceSeq(overview.lastSeq);
+      return overview;
+    } catch (err) {
+      if (
+        err instanceof RemoteBridgeError &&
+        (err.status === 404 || err.status === 502) &&
+        this.opts.offlineReader?.getOverview
+      ) {
+        const cached = await this.opts.offlineReader.getOverview();
+        if (cached) {
+          this.stream.setState({
+            status: 'offline',
+            reason: `${this.label} is offline — showing read-only synced history`,
+            readOnlyHistoryAvailable: true
+          });
+          return cached;
+        }
+      }
+      throw err;
+    }
+  }
+
+  async listWorkspaces(): Promise<HostWorkspace[]> {
+    const res = await this.rpc<{ workspaces: HostWorkspace[] }>('GET', '/workspaces');
+    return res.workspaces;
+  }
+
+  async addWorkspace(input: { name?: string; cwd: string }): Promise<HostWorkspace> {
+    const res = await this.rpc<{ workspace: HostWorkspace }>('POST', '/workspaces', input);
+    return res.workspace;
+  }
+
+  async removeWorkspace(id: string): Promise<boolean> {
+    const res = await this.rpc<{ removed: boolean }>(
+      'DELETE',
+      `/workspaces/${encodeURIComponent(id)}`
+    );
+    return res.removed;
+  }
+
+  async listChats(workspaceId?: string): Promise<HostChatSummary[]> {
+    try {
+      const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : '';
+      const res = await this.rpc<{ chats: HostChatSummary[] }>('GET', `/chats${qs}`);
+      return res.chats;
+    } catch (err) {
+      if (
+        err instanceof RemoteBridgeError &&
+        (err.status === 404 || err.status === 502) &&
+        this.opts.offlineReader?.listChats
+      ) {
+        return this.opts.offlineReader.listChats(workspaceId);
+      }
+      throw err;
+    }
+  }
+
+  async createChat(input: {
+    workspaceId: string;
+    title?: string;
+    permissionMode?: PermissionMode;
+  }): Promise<HostChatSummary> {
+    const res = await this.rpc<{ chat: HostChatSummary }>('POST', '/chats', input);
+    return res.chat;
+  }
+
+  async renameChat(chatId: string, title: string): Promise<HostChatSummary | null> {
+    const res = await this.rpc<{ chat: HostChatSummary }>(
+      'POST',
+      `/chats/${encodeURIComponent(chatId)}/rename`,
+      { title }
+    );
+    return res.chat;
+  }
+
+  async deleteChat(chatId: string): Promise<boolean> {
+    const res = await this.rpc<{ deleted: boolean }>(
+      'DELETE',
+      `/chats/${encodeURIComponent(chatId)}`
+    );
+    return res.deleted;
+  }
+
+  async getChatSnapshot(chatId: string): Promise<HostChatSnapshot | null> {
+    try {
+      return await this.rpc<HostChatSnapshot>(
+        'GET',
+        `/chats/${encodeURIComponent(chatId)}/snapshot`
+      );
+    } catch (err) {
+      if (err instanceof RemoteBridgeError && (err.status === 404 || err.status === 502)) {
+        const hostOffline =
+          err.status === 502 ||
+          /offline|not connected|unreachable/i.test(err.message) ||
+          (this.stream.isStarted && this.stream.state.status === 'offline');
+        if (err.status === 404 && !hostOffline) return null;
+        if (this.opts.offlineReader?.getChatSnapshot) {
+          const fallback = await this.opts.offlineReader.getChatSnapshot(chatId);
+          if (fallback) return fallback;
+        }
+      }
+      throw err;
+    }
+  }
+
+  async prompt(
+    chatId: string,
+    input: {
+      text: string;
+      whenBusy?: 'queue' | 'steer';
+      images?: Array<{ name: string; mimeType: string; base64: string }>;
+    }
+  ): Promise<{ turnId: string; steered: boolean }> {
+    return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/prompt`, input);
+  }
+
+  async steer(chatId: string, text: string): Promise<{ steered: boolean }> {
+    return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/steer`, { text });
+  }
+
+  async interrupt(chatId: string): Promise<{ stopped: boolean }> {
+    return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/interrupt`, {});
+  }
+
+  async listApprovals(chatId?: string): Promise<HostApprovalRequest[]> {
+    const qs = chatId ? `?chatId=${encodeURIComponent(chatId)}` : '';
+    const res = await this.rpc<{ approvals: HostApprovalRequest[] }>('GET', `/approvals${qs}`);
+    return res.approvals;
+  }
+
+  async resolveApproval(
+    approvalId: string,
+    decision: HostApprovalDecision
+  ): Promise<{ resolved: boolean; reason?: string }> {
+    const bearer = await this.bearerOrThrow();
+    const res = await this.fetchFn(
+      this.rpcUrl(`/approvals/${encodeURIComponent(approvalId)}`),
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${bearer}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ decision })
+      }
+    );
+    if (res.status === 401) {
+      const msg = 'Your Constructive session expired — sign in again.';
+      this.stream.setState({ status: 'auth_error', message: msg });
+      this.opts.onAuthRefused?.(msg);
+      throw new RemoteBridgeError(401, msg);
+    }
+    const data = (await res.json().catch(() => ({}))) as {
+      resolved?: boolean;
+      reason?: string;
+      error?: string;
+    };
+    return {
+      resolved: data.resolved === true,
+      reason: data.reason ?? data.error
+    };
+  }
+
+  async listModels(): Promise<HostModelInfo[]> {
+    const res = await this.rpc<{ models: HostModelInfo[] }>('GET', '/models');
+    return res.models;
+  }
+
+  async setModel(chatId: string, provider: string, id: string): Promise<{ ok: boolean }> {
+    return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/model`, { provider, id });
+  }
+
+  async setThinkingLevel(chatId: string, level: string): Promise<{ ok: boolean }> {
+    return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/thinking`, { level });
+  }
+
+  async getDefaultPermissionMode(): Promise<PermissionMode> {
+    return (await this.rpc<{ permissionMode: PermissionMode }>('GET', '/permissions/default'))
+      .permissionMode;
+  }
+
+  async setDefaultPermissionMode(
+    mode: PermissionMode
+  ): Promise<{ permissionMode: PermissionMode }> {
+    return this.rpc('POST', '/permissions/default', { permissionMode: mode });
+  }
+
+  async setChatPermissionMode(
+    chatId: string,
+    mode: PermissionMode
+  ): Promise<{ permissionMode: PermissionMode }> {
+    return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/permission-mode`, {
+      permissionMode: mode
+    });
+  }
+
+  async fsList(workspaceId: string, relPath = ''): Promise<FsDirEntry[]> {
+    const res = await this.rpc<{ entries: FsDirEntry[] }>('POST', '/fs/list', {
+      workspaceId,
+      relPath
+    });
+    return res.entries;
+  }
+
+  async fsRead(workspaceId: string, relPath: string, maxBytes?: number): Promise<FsReadResult> {
+    return this.rpc('POST', '/fs/read', { workspaceId, relPath, maxBytes });
+  }
+
+  async fsWrite(workspaceId: string, relPath: string, content: string): Promise<{ ok: boolean }> {
+    return this.rpc('POST', '/fs/write', { workspaceId, relPath, content });
+  }
+
+  async fsSearch(workspaceId: string, query: string, limit?: number): Promise<string[]> {
+    const res = await this.rpc<{ matches: string[] }>('POST', '/fs/search', {
+      workspaceId,
+      query,
+      limit
+    });
+    return res.matches;
+  }
+
+  async gitStatus(workspaceId: string): Promise<GitStatusResult> {
+    return this.rpc('POST', '/git/status', { workspaceId });
+  }
+
+  async gitDiff(workspaceId: string, relPath?: string, staged = false): Promise<{ diff: string }> {
+    return this.rpc('POST', '/git/diff', { workspaceId, relPath, staged });
+  }
+
+  async gitStage(workspaceId: string, paths: string[]): Promise<{ ok: boolean }> {
+    return this.rpc('POST', '/git/stage', { workspaceId, paths });
+  }
+
+  async gitUnstage(workspaceId: string, paths: string[]): Promise<{ ok: boolean }> {
+    return this.rpc('POST', '/git/unstage', { workspaceId, paths });
+  }
+
+  async gitCommit(workspaceId: string, message: string): Promise<{ sha: string }> {
+    return this.rpc('POST', '/git/commit', { workspaceId, message });
+  }
+
+  async gitLog(
+    workspaceId: string,
+    limit = 20
+  ): Promise<Array<{ sha: string; subject: string; author: string; date: string }>> {
+    const res = await this.rpc<{
+      commits: Array<{ sha: string; subject: string; author: string; date: string }>;
+    }>('POST', '/git/log', { workspaceId, limit });
+    return res.commits;
+  }
+}
