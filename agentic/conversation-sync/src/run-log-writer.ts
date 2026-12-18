@@ -444,7 +444,6 @@ export class RunLogWriter {
       const remote = await auth.client.getRun(run.runId);
       if (!remote) return;
       run.handedOff = isHandedOff(remote);
-      run.status = remote.status;
       if (run.handedOff) this.reportHandoff(conversationId, run);
     } catch (err) {
       this.fail(conversationId, err);
