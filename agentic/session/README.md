@@ -36,11 +36,13 @@ npm install @agentic-kit/session
 A credential is only paired with the backend of its own source. Every stored session records the whole backend it was issued for (`issuedFor`, all five endpoints), and it is used only while the context it is filed under names exactly those five endpoints; the compare is exact, so a trailing slash or another letter case is a difference. The session also keeps `authEndpoint`, the field Constructive Desktop reads and writes, so Desktop still sees which auth plane issued it. A session that records only `authEndpoint`, as Desktop writes it, or nothing, cannot show which api, modules, agent and compute endpoints it belongs to: it is never used, and a new sign-in replaces it. Its key can still be revoked, at the recorded `authEndpoint` only, since that is where the token came from. A stored session is used with the endpoints of the context it is filed under, and never with a backend that `CONSTRUCTIVE_API_ENDPOINT` names, unless the override names exactly that context's backend. An environment credential needs the backend from the environment too. `sessionToolsHost({ signInHint, repairHint?, context?, env? })` builds the host of [`@agentic-kit/db-tools`](https://www.npmjs.com/package/@agentic-kit/db-tools) on it. It resolves again on every call, so a sign-in mid-session is picked up. With no backend, `backendConfig()` is undefined and `account()` is null; signed out, `backendConfig()` gives the backend and `account()` is null; for `issuer-mismatch`, `backendConfig()` gives the backend and `account()` throws `sessionProblem`, which names the planes that differ. For `invalid-override`, `conflict`, `incomplete-backend` and `invalid-backend` both getters throw an `Error` with `sessionProblem(session, repairHint)`, the problem and its fix, and a store that cannot be read throws its own error. The db tools turn such a throw into a failure that carries the message. `repairHint` is the binary's command that stores a complete context, for example ``Run `agent login` to store a complete backend.``
 
 ```ts
-import { createConstructiveDbTools } from '@agentic-kit/db-tools';
+import { createDbTools } from '@agentic-kit/db-tools';
 import { sessionToolsHost } from '@agentic-kit/session';
 
-const tools = createConstructiveDbTools(sessionToolsHost({ signInHint: 'Run `constructive login` to sign in.' }));
+const { tools } = createDbTools({ host: sessionToolsHost({ signInHint: 'Run `constructive login` to sign in.' }) });
 ```
+
+For app data tokens, pass `toDbToolsDataAuthBroker(broker)` as the host's `dataAuthBroker` to share the broker's expiry policy with preview harvest. `createDataTokenBroker({ expiryPolicy })` accepts a policy from `createDataTokenExpiryPolicy({ skewMs, now? })`; without one the broker still defaults to a five-minute skew. `broker.clearRealm(realm?)` drops that realm's app and builder credentials and rejected-token state, notifies subscribers, and blocks any preview harvest still pending for that realm. Omit the argument to clear the current realm.
 
 ## Signing in and out
 

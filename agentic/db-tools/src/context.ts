@@ -1,6 +1,7 @@
 import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import { api, auth, modules } from '@constructive-io/sdk';
 
+import { createDataTokenExpiryPolicy, type DataTokenExpiryPolicy } from './data-token-expiry';
 import { phantomFailure, probeDatabase, probeDatabaseDataPlane, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure, signedOutFailure } from './failure';
 import { statusAdapter } from './graphql-http';
@@ -13,6 +14,7 @@ import {
   readBackendConfig,
   replaceCall,
   reprovisionAdvice,
+  type ToolsHost,
 } from './host';
 import { readProjectBinding } from './project-binding';
 import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE } from './project-file';
@@ -398,11 +400,11 @@ function unreachableFailure(endpoint: string, cause: UnreachableCause, detail: s
   }
 }
 
-function appSignedOut(context: ProjectContext, why?: string): DataTokenResult {
+function appSignedOut(context: ProjectContext, host: ToolsHost, why?: string): DataTokenResult {
   const failure: ToolFailure = {
     code: 'app-signed-out',
     message: why ?? `There is no usable sign-in to ${context.databaseName ? `the app ${context.databaseName}` : 'the app of this database'}, and the record tools act as a user signed in to it.`,
-    hint: getHost().appSignInHint ?? 'Sign in from the Sheets tab, or open the Preview and sign in to your app, then try again.',
+    hint: host.appSignInHint ?? 'Sign in from the Sheets tab, or open the Preview and sign in to your app, then try again.',
   };
   return { reason: failureText(failure), failure };
 }
@@ -412,9 +414,14 @@ function appSignedOut(context: ProjectContext, why?: string): DataTokenResult {
  * still act as it: only while more than `skewMs` of it is left.
  */
 export function appTokenExpiry(accessTokenExpiresAt: string | undefined, skewMs = DEFAULT_DATA_TOKEN_SKEW_MS): { expiresAt: number; usable: boolean } {
+  return previewExpiry(accessTokenExpiresAt, createDataTokenExpiryPolicy({ skewMs }));
+}
+
+function previewExpiry(accessTokenExpiresAt: string | undefined, policy: DataTokenExpiryPolicy): { expiresAt: number; usable: boolean } {
+  const now = policy.now();
   const parsed = accessTokenExpiresAt ? Date.parse(accessTokenExpiresAt) : NaN;
-  const expiresAt = Number.isNaN(parsed) ? Date.now() + 60 * 60 * 1000 : parsed;
-  return { expiresAt, usable: expiresAt > Date.now() + skewMs };
+  const expiresAt = Number.isNaN(parsed) ? now + 60 * 60 * 1000 : parsed;
+  return { expiresAt, usable: !policy.isExpired(expiresAt, now) };
 }
 
 /** A token, or the `reason` and `failure` that say why there is none. */
@@ -432,17 +439,21 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
   const active = broker?.getActiveToken(context.databaseId);
   if (active) return { token: active.token, userId: active.userId, email: active.email };
 
+  if (!host.previewToken) return appSignedOut(context, host);
+  const isCurrent = broker?.captureScope?.();
   let preview: PreviewToken | null = null;
   try {
-    preview = host.previewToken ? await host.previewToken({ databaseId: context.databaseId, databaseName: context.databaseName }) : null;
+    preview = await host.previewToken({ databaseId: context.databaseId, databaseName: context.databaseName });
   } catch (err) {
-    return appSignedOut(context, `Could not read the app sign-in: ${err instanceof Error ? err.message : String(err)}`);
+    return appSignedOut(context, host, `Could not read the app sign-in: ${err instanceof Error ? err.message : String(err)}`);
   }
-  if (!preview) return appSignedOut(context);
-  if (broker?.isInvalidToken(context.databaseId, preview.accessToken)) return appSignedOut(context);
+  if (!preview || isCurrent?.() === false) return appSignedOut(context, host);
+  if (broker?.isInvalidToken(context.databaseId, preview.accessToken)) return appSignedOut(context, host);
 
-  const { expiresAt, usable } = appTokenExpiry(preview.accessTokenExpiresAt, host.dataTokenSkewMs);
-  if (!usable) return appSignedOut(context);
+  const policy = broker?.expiryPolicy ?? host.dataTokenExpiryPolicy
+    ?? createDataTokenExpiryPolicy({ skewMs: host.dataTokenSkewMs ?? DEFAULT_DATA_TOKEN_SKEW_MS });
+  const { expiresAt, usable } = previewExpiry(preview.accessTokenExpiresAt, policy);
+  if (!usable || isCurrent?.() === false) return appSignedOut(context, host);
 
   broker?.adoptToken(context.databaseId, {
     userId: preview.userId,
@@ -451,6 +462,9 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
     expiresAt,
     origin: 'harvest',
   });
+  if (isCurrent && (!isCurrent() || broker?.getActiveToken(context.databaseId)?.token !== preview.accessToken)) {
+    return appSignedOut(context, host);
+  }
   return { token: preview.accessToken, userId: preview.userId, email: preview.email };
 }
 

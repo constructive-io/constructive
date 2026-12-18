@@ -1,4 +1,5 @@
 import type { ActiveDataToken, DataAuthBroker as DbToolsDataAuthBroker } from '@agentic-kit/db-tools';
+import { createDataTokenExpiryPolicy, type DataTokenExpiryPolicy } from '@agentic-kit/db-tools/data-token-expiry.js';
 
 export const DATA_TOKEN_SKEW_MS = 5 * 60_000;
 
@@ -52,6 +53,8 @@ export type DataTokenBrokerOptions = {
   realm?: () => string | undefined;
   now?: () => number;
   skewMs?: number;
+  /** Overrides now and skewMs when supplied. */
+  expiryPolicy?: DataTokenExpiryPolicy;
   maxRejectedTokens?: number;
 };
 
@@ -65,6 +68,8 @@ type DatabaseAuthState = {
   builder: DataAuthAccount | null;
   rejectedTokens: string[];
 };
+
+type RealmAuthState = { generation: symbol; databases: Map<string, DatabaseAuthState> };
 
 export function validAuthEndpoint(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -80,19 +85,20 @@ export function validAuthEndpoint(value: unknown): string | undefined {
 }
 
 export class DataTokenBroker {
-  private readonly realms = new Map<string, Map<string, DatabaseAuthState>>();
+  private readonly realms = new Map<string, RealmAuthState>();
   private readonly listeners = new Set<(change: DataAuthChange) => void>();
   private readonly builderUserId: () => string | undefined;
   private readonly realm: () => string | undefined;
-  private readonly now: () => number;
-  private readonly skewMs: number;
+  readonly expiryPolicy: DataTokenExpiryPolicy;
   private readonly maxRejectedTokens: number;
 
   constructor(options: DataTokenBrokerOptions = {}) {
     this.builderUserId = options.builderUserId ?? (() => undefined);
     this.realm = options.realm ?? (() => undefined);
-    this.now = options.now ?? (() => Date.now());
-    this.skewMs = options.skewMs ?? DATA_TOKEN_SKEW_MS;
+    this.expiryPolicy = options.expiryPolicy ?? createDataTokenExpiryPolicy({
+      now: options.now,
+      skewMs: options.skewMs ?? DATA_TOKEN_SKEW_MS
+    });
     this.maxRejectedTokens = options.maxRejectedTokens ?? 8;
   }
 
@@ -109,16 +115,36 @@ export class DataTokenBroker {
   }
 
   private findDatabase(databaseId: string, realm: string | undefined): DatabaseAuthState | undefined {
-    return this.realms.get(realm ?? '')?.get(databaseId);
+    return this.realms.get(realm ?? '')?.databases.get(databaseId);
+  }
+
+  private realmState(key: string): RealmAuthState {
+    let state = this.realms.get(key);
+    if (!state) {
+      state = { generation: Symbol(), databases: new Map() };
+      this.realms.set(key, state);
+    }
+    return state;
+  }
+
+  /** Guard async work against a realm switch or teardown, even if the realm is recreated. */
+  captureScope(): () => boolean {
+    const key = this.realm() ?? '';
+    const { generation } = this.realmState(key);
+    return () => (this.realm() ?? '') === key && this.realms.get(key)?.generation === generation;
+  }
+
+  /** Drop the realm's app, builder and rejected-token state. Defaults to the current realm. */
+  clearRealm(realm = this.realm()): void {
+    const key = realm ?? '';
+    const state = this.realms.get(key);
+    if (!state) return;
+    this.realms.delete(key);
+    for (const databaseId of state.databases.keys()) this.emit(databaseId, realm, 'invalidate');
   }
 
   private db(databaseId: string, realm: string | undefined): DatabaseAuthState {
-    const key = realm ?? '';
-    let databases = this.realms.get(key);
-    if (!databases) {
-      databases = new Map();
-      this.realms.set(key, databases);
-    }
+    const { databases } = this.realmState(realm ?? '');
     let state = databases.get(databaseId);
     if (!state) {
       state = { account: null, builder: null, rejectedTokens: [] };
@@ -133,7 +159,7 @@ export class DataTokenBroker {
 
   getActiveToken(databaseId: string): { token: string; userId: string } | null {
     const account = this.getActiveAccount(databaseId);
-    if (!account || account.expiresAt <= this.now() + this.skewMs) return null;
+    if (!account || this.expiryPolicy.isExpired(account.expiresAt)) return null;
     return { token: account.token, userId: account.userId };
   }
 
@@ -144,7 +170,7 @@ export class DataTokenBroker {
   getBuilderToken(databaseId: string): { token: string; userId: string } | null {
     const account = this.getBuilderAccount(databaseId);
     if (!account || account.userId !== this.builderUserId()) return null;
-    if (account.expiresAt <= this.now() + this.skewMs) return null;
+    if (this.expiryPolicy.isExpired(account.expiresAt)) return null;
     return { token: account.token, userId: account.userId };
   }
 
@@ -287,7 +313,7 @@ export class DataTokenBroker {
 
   private exportSlot(slot: 'account' | 'builder'): BrokerSnapshot[] {
     const snapshots: BrokerSnapshot[] = [];
-    for (const [realm, databases] of this.realms) {
+    for (const [realm, { databases }] of this.realms) {
       for (const [databaseId, state] of databases) {
         const account = state[slot];
         if (account) snapshots.push({ databaseId, ...(realm ? { realm } : {}), account });
@@ -336,6 +362,8 @@ export function toDbToolsDataAuthBroker(
   options?: DbToolsBrokerAdapterOptions
 ): DbToolsDataAuthBroker {
   return {
+    expiryPolicy: broker.expiryPolicy,
+    captureScope: () => broker.captureScope(),
     getActiveToken(databaseId) {
       const active = broker.getActiveToken(databaseId);
       if (!active) return null;
@@ -350,12 +378,15 @@ export function toDbToolsDataAuthBroker(
     adoptToken(databaseId, token: ActiveDataToken) {
       if (!token.userId) return;
       const requestOrigin = token.origin === 'harvest' ? undefined : token.origin;
+      const isCurrent = broker.captureScope();
+      const origin = requestOrigin ?? options?.requestOrigin?.();
+      if (!isCurrent()) return;
       broker.adoptToken(databaseId, {
         userId: token.userId,
         token: token.token,
         expiresAt: token.expiresAt,
         ...(token.email ? { email: token.email } : {}),
-        requestOrigin: requestOrigin ?? options?.requestOrigin?.(),
+        requestOrigin: origin,
         origin: options?.origin ?? 'harvest'
       });
     }

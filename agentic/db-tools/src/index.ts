@@ -1,6 +1,9 @@
-import type { AnyHarnessTool } from '@agentic-kit/harness';
+import type { AnyHarnessTool, ConstructiveGateDeps } from '@agentic-kit/harness';
 
-import { configureHost, type ToolsHost } from './host';
+import { prewarmAppWorkspaceForHost, type RunCommand } from './app-workspace';
+import { resolveDataToken, resolveProjectContext } from './context';
+import { constructiveGateDeps } from './gate';
+import { configureHost, type ToolsHost, withToolsHost } from './host';
 import { constructiveDbTools, servedTools } from './tools';
 
 export { constructiveDbTools };
@@ -10,6 +13,38 @@ export function createConstructiveDbTools(host: ToolsHost): readonly AnyHarnessT
   configureHost(host);
   return constructiveDbTools;
 }
+
+/** Bind a host for this set of tools and its context, without changing the legacy host. */
+export function createDbTools({ host }: { host: ToolsHost }): DbToolsInstance {
+  const bind = <Args extends unknown[], Result>(work: (...args: Args) => Result) =>
+    (...args: Args): Result => withToolsHost(host, () => work(...args));
+  const tools: readonly AnyHarnessTool[] = constructiveDbTools.map((tool) => ({
+    ...tool,
+    execute: bind((params, ctx) => tool.execute(params, ctx)),
+  }));
+  return {
+    tools,
+    resolveProjectContext: bind(resolveProjectContext),
+    resolveDataToken: bind(resolveDataToken),
+    constructiveGateDeps: (...args: Parameters<typeof constructiveGateDeps>) => {
+      const deps = constructiveGateDeps(...args);
+      return {
+        ...deps,
+        precondition: bind(deps.precondition),
+        resolveTemplatePreview: bind(deps.resolveTemplatePreview),
+      };
+    },
+    prewarmAppWorkspace: bind((cwd: string, exec?: RunCommand) => prewarmAppWorkspaceForHost(host, cwd, exec)),
+  };
+}
+
+export type DbToolsInstance = {
+  tools: readonly AnyHarnessTool[];
+  resolveProjectContext: typeof resolveProjectContext;
+  resolveDataToken: typeof resolveDataToken;
+  constructiveGateDeps: (...args: Parameters<typeof constructiveGateDeps>) => ConstructiveGateDeps;
+  prewarmAppWorkspace(cwd: string, exec?: RunCommand): Promise<{ ok: boolean; out: string }>;
+};
 
 export {
   ACCESS_CHECKS,
