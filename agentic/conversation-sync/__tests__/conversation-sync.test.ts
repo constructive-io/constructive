@@ -257,6 +257,30 @@ describe('createConversationSync lifecycle', () => {
     await expect(opened!.store.append(run.id, [])).rejects.toBeInstanceOf(RunLogPaused);
   });
 
+  it('writes run-log appends admitted before close without an attached replay lane', async () => {
+    const { handle, chat, run, runs } = facadeHarness();
+    const opened = await handle.runLogWriter.open(chat.id);
+    const admitted = opened!.store.append(run.id, [{
+      type: 'session',
+      version: 3,
+      id: run.id,
+      timestamp: run.updatedAt,
+      cwd: '/tmp',
+    }]);
+    expect(runs.appendEvent).not.toHaveBeenCalled();
+
+    const closing = handle.close();
+    await expect(opened!.store.append(run.id, [])).rejects.toBeInstanceOf(RunLogPaused);
+    await expect(admitted).resolves.toHaveLength(1);
+    await closing;
+    expect(runs.appendEvent).toHaveBeenCalledTimes(1);
+    expect(runs.appendEvent).toHaveBeenCalledWith(expect.objectContaining({ runId: run.id, seq: 1 }));
+    expect(runs.appendEvent.mock.invocationCallOrder[0]).toBeLessThan(
+      runs.updateRun.mock.invocationCallOrder.at(-1)!
+    );
+    expect(runs.updateRun).toHaveBeenLastCalledWith(run.id, { status: 'idle' });
+  });
+
   it('shares a scoped order across a host hold, an older listing, and a newer Keep lookup', async () => {
     const order = createSyncOrder();
     const { handle, chat, thread, threads, conversations } = facadeHarness(order);

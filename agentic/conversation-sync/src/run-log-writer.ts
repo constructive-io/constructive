@@ -439,7 +439,6 @@ export class RunLogWriter {
   }
 
   private clientFor(conversationId: string, run: OpenRun): RunLogStoreClient | null {
-    if (!this.canAppend(run)) return null;
     if (!this.mirrors(conversationId, run)) return null;
     const auth = this.deps.authorizeRun(conversationId);
     if (!('fail' in auth)) return auth.client;
