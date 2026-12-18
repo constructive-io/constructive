@@ -1174,7 +1174,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       siteName: deployed.site.siteName,
       siteUrl: deployed.site.siteUrl,
       lastCommitId: deployed.deploy.commitId,
-      ...(deployRevision !== undefined ? { deployRevision } : {}),
+      ...(deployRevision !== undefined && !input.no_publish ? { deployRevision } : {}),
       steps: { deploy: liveFailed ? 'failed' : 'done' }
     });
 

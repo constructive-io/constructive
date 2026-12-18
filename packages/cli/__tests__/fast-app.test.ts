@@ -1,6 +1,7 @@
 import { deployStaticApp, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
 import {
   addBackend,
+  appEndpoint,
   backendFromEndpoints,
   openStore,
   OVERRIDE_ENV_VARS,
@@ -29,6 +30,11 @@ jest.mock('@agentic-kit/fast-app', () => {
     deployStaticApp: jest.fn(actual.deployStaticApp),
     runSubcommand: jest.fn(actual.runSubcommand)
   };
+});
+
+jest.mock('@agentic-kit/session', () => {
+  const actual = jest.requireActual<typeof import('@agentic-kit/session')>('@agentic-kit/session');
+  return { ...actual, appEndpoint: jest.fn(actual.appEndpoint) };
 });
 
 function makeTarEntry(name: string, content: Buffer): Buffer {
@@ -241,6 +247,9 @@ describe('headless fast-app CLI commands', () => {
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
     });
+    const endpoint = jest.mocked(appEndpoint);
+    const originalEndpoint = endpoint.getMockImplementation();
+    endpoint.mockReturnValue(fake.ep as ReturnType<typeof appEndpoint>);
     try {
       const dbId = 'd0000000-0000-4000-8000-000000000010';
       bindDatabase(dbId, 'demoapp');
@@ -272,6 +281,7 @@ describe('headless fast-app CLI commands', () => {
       expect(deploy).toHaveBeenLastCalledWith(expect.objectContaining({ publish }));
       return readBuildRecord(project);
     } finally {
+      endpoint.mockImplementation(originalEndpoint);
       await fake.close();
     }
   }
@@ -280,6 +290,14 @@ describe('headless fast-app CLI commands', () => {
     jest.mocked(runSubcommand).mockClear();
     const receipt = await deployReceipt(['--skip-build'], true);
     expect(runSubcommand).not.toHaveBeenCalled();
+    expect(receipt).toMatchObject({ revision: 1, lastCommitId: 'release-commit', steps: { deploy: 'done' } });
+    expect(receipt).not.toHaveProperty('deployRevision');
+  });
+
+  it('does not stamp a built bundle when it is not published live', async () => {
+    jest.mocked(runSubcommand).mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' });
+    const receipt = await deployReceipt(['--no-publish'], false);
+    expect(runSubcommand).toHaveBeenLastCalledWith('pnpm', ['run', 'build'], expect.any(Object));
     expect(receipt).toMatchObject({ revision: 1, lastCommitId: 'release-commit', steps: { deploy: 'done' } });
     expect(receipt).not.toHaveProperty('deployRevision');
   });
