@@ -255,7 +255,11 @@ describe('headless fast-app CLI commands', () => {
       bindDatabase(dbId, 'demoapp');
       saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
       const generated = writeBuildRecord(project, { steps: { generate: 'done' } });
-      writeBuildRecord(project, { deployRevision: generated.revision, steps: { deploy: 'done' } });
+      const previousReceipt = writeBuildRecord(project, {
+        deployRevision: generated.revision,
+        lastCommitId: 'live-commit',
+        steps: { deploy: 'done' }
+      });
       const deploy = jest.mocked(deployStaticApp);
       deploy.mockResolvedValueOnce({
         site: { siteId: 'site-1', siteName: 'demoapp', siteUrl: 'https://demo.example.test', changes: [], extraSites: [] },
@@ -279,7 +283,7 @@ describe('headless fast-app CLI commands', () => {
       expect(res.json).toMatchObject({ data: { commitId: 'release-commit' } });
       expect(res.code).toBe(0);
       expect(deploy).toHaveBeenLastCalledWith(expect.objectContaining({ publish }));
-      return { receipt: readBuildRecord(project), warnings: res.json.meta.warnings };
+      return { receipt: readBuildRecord(project), previousReceipt, warnings: res.json.meta.warnings };
     } finally {
       endpoint.mockImplementation(originalEndpoint);
       await fake.close();
@@ -302,11 +306,10 @@ describe('headless fast-app CLI commands', () => {
     expect(receipt).not.toHaveProperty('deployRevision');
   });
 
-  it('records a superseded publish as failed without stamping its generation', async () => {
+  it('preserves the successful build receipt when activation is superseded', async () => {
     jest.mocked(runSubcommand).mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' });
-    const { receipt, warnings } = await deployReceipt([], true, { published: false, unchanged: false });
-    expect(receipt).toMatchObject({ revision: 1, steps: { deploy: 'failed' } });
-    expect(receipt).not.toHaveProperty('deployRevision');
+    const { receipt, previousReceipt, warnings } = await deployReceipt([], true, { published: false, unchanged: false });
+    expect(receipt).toEqual(previousReceipt);
     expect(warnings).toContain('Activation was skipped because a newer release was already committed.');
   });
 

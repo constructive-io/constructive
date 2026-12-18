@@ -1168,16 +1168,18 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
 
     const liveFailed = Boolean(deployed.liveCheck && !deployed.liveCheck.ok);
     const publishSkipped = !input.no_publish && !deployed.deploy.published && !deployed.deploy.unchanged;
-    writeBuildRecord(ctx.cwd, {
-      databaseId: app.database.id,
-      databaseName: app.database.name,
-      siteId: deployed.site.siteId,
-      siteName: deployed.site.siteName,
-      siteUrl: deployed.site.siteUrl,
-      lastCommitId: deployed.deploy.commitId,
-      ...(deployRevision !== undefined && !input.no_publish && !publishSkipped ? { deployRevision } : {}),
-      steps: { deploy: liveFailed || publishSkipped ? 'failed' : 'done' }
-    });
+    if (!publishSkipped) {
+      writeBuildRecord(ctx.cwd, {
+        databaseId: app.database.id,
+        databaseName: app.database.name,
+        siteId: deployed.site.siteId,
+        siteName: deployed.site.siteName,
+        siteUrl: deployed.site.siteUrl,
+        lastCommitId: deployed.deploy.commitId,
+        ...(deployRevision !== undefined && !input.no_publish ? { deployRevision } : {}),
+        steps: { deploy: liveFailed ? 'failed' : 'done' }
+      });
+    }
 
     const liveNote = deployed.liveCheck
       ? deployed.liveCheck.ok
