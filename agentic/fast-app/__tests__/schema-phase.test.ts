@@ -36,6 +36,52 @@ it('waits for a renamed column before writing generation metadata, without repla
   }
 });
 
+it('reads metadata once without applying mutations when there are no calls or expectations', async () => {
+  const snapshot = [{ name: 'Projects' }];
+  const apply = jest.fn(async () => {});
+  const readMeta = jest.fn(async () => snapshot);
+  await expect(applyAppSchema({ calls: [], apply, readMeta })).resolves.toBe(snapshot);
+  expect(apply).not.toHaveBeenCalled();
+  expect(readMeta).toHaveBeenCalledTimes(1);
+});
+
+it('stops later mutations and skips polling when a mutation rejects', async () => {
+  const calls: DeltaCall[] = [
+    { tool: 'delete_table', params: { table_name: 'projects' } },
+    { tool: 'delete_table', params: { table_name: 'tasks' } },
+    { tool: 'delete_table', params: { table_name: 'notes' } }
+  ];
+  const error = new Error('mutation rejected');
+  const apply = jest.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(error);
+  const readMeta = jest.fn();
+  await expect(applyAppSchema({ calls, apply, readMeta })).rejects.toBe(error);
+  expect(apply.mock.calls).toEqual([[calls[0], undefined], [calls[1], undefined]]);
+  expect(readMeta).not.toHaveBeenCalled();
+});
+
+it('reports unmet metadata at the deadline without replaying mutations', async () => {
+  const call: DeltaCall = { tool: 'delete_table', params: { table_name: 'projects' } };
+  const apply = jest.fn(async () => {});
+  const readMeta = jest.fn(async () => [{ name: 'Projects' }]);
+  const deadlineMs = 1000;
+  let now = 0;
+  const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+  try {
+    await expect(applyAppSchema({
+      calls: [call],
+      apply,
+      readMeta,
+      deadlineMs,
+      pollMs: 0,
+      onWaiting: () => { now = deadlineMs; }
+    })).rejects.toThrow('The API did not show these schema changes in time: projects removed.');
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(readMeta).toHaveBeenCalledTimes(2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it('lets a table removal supersede earlier column expectations for that table', () => {
   expect(schemaExpectations(
     [{ tool: 'delete_table', params: { table_name: 'work_items' } }],

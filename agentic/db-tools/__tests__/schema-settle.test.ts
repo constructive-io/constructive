@@ -18,6 +18,15 @@ it('returns unmet expectations at the deadline', async () => {
   expect(read).toHaveBeenCalledTimes(1);
 });
 
+it('propagates a read rejection without retrying or checking the snapshot', async () => {
+  const error = new Error('metadata unavailable');
+  const read = jest.fn().mockRejectedValueOnce(error).mockResolvedValue([]);
+  const pending = jest.fn((): string[] => []);
+  await expect(waitForSchema(read, pending, { pollMs: 0 })).rejects.toBe(error);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(pending).not.toHaveBeenCalled();
+});
+
 it('aborts the wait without another read', async () => {
   const controller = new AbortController();
   const reason = new Error('stopped');

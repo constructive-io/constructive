@@ -19,6 +19,26 @@ export type AppSchemaOptions = WaitForSchemaOptions & {
   readMeta: (signal?: AbortSignal) => Promise<LiveMetaTable[]>;
 };
 
+function missingSchemaChanges(
+  tables: LiveMetaTable[],
+  expected: readonly SchemaExpectation[]
+): string[] {
+  const meta = new MetaIndex(tables);
+  return expected.flatMap(({ table, column, present, type, required }) => {
+    const found = meta.find(table);
+    const field = column === undefined ? undefined : found?.fields?.find(
+      (field) => columnNameOf(field) === column
+    );
+    const visible = Boolean(column === undefined ? found : field);
+    if (visible === present && (!present || (
+      (type === undefined || normalizeType(field?.type?.pgType) === type) &&
+      (required === undefined || (field?.isNotNull ?? field?.type?.isNotNull) === required)
+    ))) return [];
+    const name = column === undefined ? table : `${table}.${column}`;
+    return [present ? name : `${name} removed`];
+  });
+}
+
 /** Apply the schema phase and wait for the API used by codegen to expose the changes. */
 export async function applyAppSchema({
   calls,
@@ -32,22 +52,11 @@ export async function applyAppSchema({
     wait.signal?.throwIfAborted();
     await apply(call, wait.signal);
   }
-  const { snapshot, missing } = await waitForSchema(readMeta, (tables) => {
-    const meta = new MetaIndex(tables);
-    return expected.flatMap(({ table, column, present, type, required }) => {
-      const found = meta.find(table);
-      const field = column === undefined ? undefined : found?.fields?.find(
-        (field) => columnNameOf(field) === column
-      );
-      const visible = Boolean(column === undefined ? found : field);
-      if (visible === present && (!present || (
-        (type === undefined || normalizeType(field?.type?.pgType) === type) &&
-        (required === undefined || (field?.isNotNull ?? field?.type?.isNotNull) === required)
-      ))) return [];
-      const name = column === undefined ? table : `${table}.${column}`;
-      return [present ? name : `${name} removed`];
-    });
-  }, wait);
+  const { snapshot, missing } = await waitForSchema(
+    readMeta,
+    (tables) => missingSchemaChanges(tables, expected),
+    wait
+  );
   if (missing.length) {
     throw new Error(`The API did not show these schema changes in time: ${missing.join(', ')}.`);
   }
