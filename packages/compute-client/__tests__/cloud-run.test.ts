@@ -31,7 +31,7 @@ function client(executor: GqlExecutor): CloudRunGql {
   return new CloudRunGql({ endpoint: 'http://compute.localhost/graphql', bearer: 'k', executor });
 }
 
-const REPO = { repo: 'database-db_1/project', baseBranch: 'airpage/base/thr_1' };
+const REPO = { repo: 'database-db_1/project', baseBranch: 'desktop/base/thr_1' };
 
 const found = (id: string | null) => ({
   data: { databaseFunctionGraphs: { nodes: id ? [{ id }] : [] } },
@@ -96,7 +96,7 @@ test('start runs the graph parked on the chat thread in its repo with the harnes
     threadId: 'thr_1',
     prompt: 'hi',
     repo: REPO,
-    harnessBundle: 'airpage',
+    harnessBundle: 'desktop',
   });
 
   assert.equal(id, 'exec_1');
@@ -109,8 +109,8 @@ test('start runs the graph parked on the chat thread in its repo with the harnes
         thread_id: 'thr_1',
         park: true,
         repo: 'database-db_1/project',
-        base_branch: 'airpage/base/thr_1',
-        harness_bundle: 'airpage',
+        base_branch: 'desktop/base/thr_1',
+        harness_bundle: 'desktop',
       },
       timeoutInterval: { hours: 6 },
     },
@@ -125,7 +125,7 @@ test('start continues a run when it gets the run id', async () => {
     prompt: 'hi',
     runId: 'run_1',
     repo: REPO,
-    harnessBundle: 'airpage',
+    harnessBundle: 'desktop',
   });
   assert.deepEqual((calls[0].variables!.input as { inputPayload: unknown }).inputPayload, {
     prompt: 'hi',
@@ -133,8 +133,8 @@ test('start continues a run when it gets the run id', async () => {
     park: true,
     run_id: 'run_1',
     repo: 'database-db_1/project',
-    base_branch: 'airpage/base/thr_1',
-    harness_bundle: 'airpage',
+    base_branch: 'desktop/base/thr_1',
+    harness_bundle: 'desktop',
   });
 });
 
@@ -221,7 +221,7 @@ test('a start has no client timeout, and the reads keep theirs', async () => {
       threadId: 'thr_1',
       prompt: 'hi',
       repo: REPO,
-      harnessBundle: 'airpage',
+      harnessBundle: 'desktop',
     }),
     'exec_1',
   );

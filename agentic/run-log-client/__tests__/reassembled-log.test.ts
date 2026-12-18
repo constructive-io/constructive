@@ -127,7 +127,7 @@ test('a live follower resumes across old Desktop chunks and a concurrent logical
     id: `old:chunk:${index}`,
     parentId: null as null,
     timestamp: T,
-    customType: 'airpage.transport.chunk',
+    customType: 'desktop.transport.chunk',
     data: { entryId: 'old', index, text },
   }));
   const reference = {
@@ -135,7 +135,7 @@ test('a live follower resumes across old Desktop chunks and a concurrent logical
     id: 'old',
     parentId: 'prior',
     timestamp: T,
-    customType: 'airpage.transport.reference',
+    customType: 'desktop.transport.reference',
     data: { chunks: 2 },
   };
   api.events.push(...physical([...parts, messageEntry('prior', 'earlier')]));

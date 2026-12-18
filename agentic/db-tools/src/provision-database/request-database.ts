@@ -61,7 +61,7 @@ function stageOf(ticket: ProvisionTicket): ProvisionStage {
 }
 
 export const POLL_INTERVAL_MS = 2_000;
-/** Stays under airpage's 5-minute per-tool timeout. */
+/** Stays under desktop's 5-minute per-tool timeout. */
 export const POLL_DEADLINE_MS = 240_000;
 /**
  * Consecutive unreadable polls tolerated before giving up. Provisioning keeps
