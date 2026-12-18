@@ -62,6 +62,11 @@ import { deployNames, publishCommit } from '@constructive-io/site-deploy';
 await publishCommit(api, deployNames(), siteId, previousCommitId);
 ```
 
+Pass `{ onlyIfLatest: true }` as the fifth argument to skip activation if the
+release head has moved to another commit. Automatic publishing in `deploySite`
+uses this guard and returns `published: false` if it skips activation. Activations
+for the same site are serialized within the process, not across processes.
+
 ## What it does
 
 1. **Walks and hashes** the build, normalizing paths to POSIX and including

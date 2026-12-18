@@ -29,6 +29,7 @@ import type {
   DeploySiteResult,
   DeploySource,
   GraphQLExecutor,
+  PublishCommitOptions,
   ReleaseManifest,
   SiteDeployNames,
 } from './types';
@@ -37,6 +38,7 @@ import { walkDirectory } from './walk';
 
 /** Preview ref names become hostname labels, so they must be one. */
 const PREVIEW_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const siteActivations = new Map<string, Promise<boolean>>();
 
 /** The existing release row of a site, if it has one. */
 interface ExistingRelease {
@@ -224,31 +226,58 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
   }
 
   if (publish) {
-    await publishCommit(api, names, siteId, release.commitId);
-    result.published = true;
-    onProgress?.({ type: 'published', commitId: release.commitId });
+    result.published = await activateCommit(api, names, siteId, release.commitId, { onlyIfLatest: true });
+    if (result.published) {
+      onProgress?.({ type: 'published', commitId: release.commitId });
+    }
   }
 
   return result;
 }
 
-/** Move `site.activeCommitId` — the go-live and the rollback are one thing. */
+/** Move `site.activeCommitId`, optionally skipping commits that are no longer the release head. */
 export async function publishCommit(
   api: GraphQLExecutor,
   names: SiteDeployNames,
   siteId: string,
   commitId: string,
+  options?: PublishCommitOptions,
 ): Promise<void> {
+  await activateCommit(api, names, siteId, commitId, options);
+}
+
+async function activateCommit(
+  api: GraphQLExecutor,
+  names: SiteDeployNames,
+  siteId: string,
+  commitId: string,
+  options?: PublishCommitOptions,
+): Promise<boolean> {
+  const onlyIfLatest = options?.onlyIfLatest;
+  const previous = siteActivations.get(siteId) ?? Promise.resolve(false);
+  const activation = previous.catch(() => false).then(async () => {
+    try {
+      if (onlyIfLatest) {
+        const existing = await fetchExistingRelease(api, names, siteId);
+        if (existing?.commitId && existing.commitId !== commitId) return false;
+      }
+      await api(buildPublishMutation(names), {
+        input: { id: siteId, [names.sitePatchField]: { activeCommitId: commitId } },
+      });
+      return true;
+    } catch (err) {
+      throw new DeployError(
+        'PUBLISH_FAILED',
+        `Release ${commitId} was written but publishing it failed: ${errorMessage(err)}`,
+        err,
+      );
+    }
+  });
+  siteActivations.set(siteId, activation);
   try {
-    await api(buildPublishMutation(names), {
-      input: { id: siteId, [names.sitePatchField]: { activeCommitId: commitId } },
-    });
-  } catch (err) {
-    throw new DeployError(
-      'PUBLISH_FAILED',
-      `Release ${commitId} was written but publishing it failed: ${errorMessage(err)}`,
-      err,
-    );
+    return await activation;
+  } finally {
+    if (siteActivations.get(siteId) === activation) siteActivations.delete(siteId);
   }
 }
 

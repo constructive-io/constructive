@@ -1,4 +1,4 @@
-import { deploySite } from '../src/deploy';
+import { deployNames, deploySite, publishCommit } from '../src';
 import type { DeployProgress, GraphQLExecutor, PutObject } from '../src/types';
 import { DeployError } from '../src/types';
 import { createMockServer, failingPut, file, hashOf } from './mock-api';
@@ -9,6 +9,12 @@ const base = {
 };
 
 const build = [file('index.html', '<h1>home</h1>'), file('assets/app.js', 'console.log(1)')];
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 describe('deploySite', () => {
   it('hashes the build, uploads the bytes and commits one manifest', async () => {
@@ -174,8 +180,49 @@ describe('deploySite', () => {
       'uploadSiteFiles',
       'uploadSiteFiles',
       'createSiteRelease',
+      'siteReleases',
       'updateSite',
     ]);
+  });
+
+  it('does not publish a release superseded while its manifest response is pending', async () => {
+    const server = createMockServer();
+    const firstCommitted = deferred();
+    const resumeFirst = deferred();
+    const firstEvents: DeployProgress[] = [];
+    const firstApi: GraphQLExecutor = async (query, variables) => {
+      const data = await server.api(query, variables);
+      if (data.createSiteRelease) {
+        firstCommitted.resolve();
+        await resumeFirst.promise;
+      }
+      return data;
+    };
+    const options = { ...base, putObject: server.putObject, publish: true };
+    const first = deploySite({
+      ...options,
+      api: firstApi,
+      source: build,
+      onProgress: (event) => firstEvents.push(event),
+    });
+
+    await firstCommitted.promise;
+    try {
+      const second = await deploySite({
+        ...options,
+        api: server.api,
+        source: [file('index.html', '<h1>new home</h1>')],
+      });
+      expect(second).toMatchObject({ commitId: 'commit-2', published: true });
+      expect(server.activeCommitId).toBe(second.commitId);
+    } finally {
+      resumeFirst.resolve();
+    }
+
+    await expect(first).resolves.toMatchObject({ commitId: 'commit-1', published: false });
+    expect(firstEvents.some((event) => event.type === 'published')).toBe(false);
+    expect(server.activeCommitId).toBe('commit-2');
+    expect(server.countOf('updateSite')).toBe(1);
   });
 
   it('points a preview ref at the new commit and returns its hostname', async () => {
@@ -462,5 +509,69 @@ describe('deploySite', () => {
       }),
     ).rejects.toThrow('stop');
     expect(seen[0]).toContain('platformSiteReleases');
+  });
+});
+
+describe('publishCommit', () => {
+  const names = deployNames();
+
+  it('skips a stale commit in latest-only mode but allows explicit rollback', async () => {
+    const server = createMockServer();
+    const options = { ...base, api: server.api, putObject: server.putObject };
+    const first = await deploySite({ ...options, source: build });
+    const second = await deploySite({
+      ...options,
+      source: [file('index.html', '<h1>new home</h1>')],
+      publish: true,
+    });
+
+    await expect(publishCommit(server.api, names, base.siteId, first.commitId, { onlyIfLatest: true }))
+      .resolves.toBeUndefined();
+    expect(server.activeCommitId).toBe(second.commitId);
+    expect(server.countOf('updateSite')).toBe(1);
+
+    await expect(publishCommit(server.api, names, base.siteId, first.commitId)).resolves.toBeUndefined();
+    expect(server.activeCommitId).toBe(first.commitId);
+  });
+
+  it('waits for an in-flight activation before checking a second activation for the same site', async () => {
+    const server = createMockServer();
+    const updating = deferred();
+    const resume = deferred();
+    const api: GraphQLExecutor = async (query, variables) => {
+      if (query.includes('mutation PublishSiteRelease')) {
+        updating.resolve();
+        await resume.promise;
+      }
+      return server.api(query, variables);
+    };
+    const first = publishCommit(api, names, base.siteId, 'commit-1', { onlyIfLatest: true });
+    await updating.promise;
+    const second = publishCommit(server.api, names, base.siteId, 'commit-2', { onlyIfLatest: true });
+
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    resume.resolve();
+    await Promise.all([first, second]);
+
+    expect(server.calls.map((call) => call.operation)).toEqual([
+      'siteReleases',
+      'updateSite',
+      'siteReleases',
+      'updateSite',
+    ]);
+    expect(server.activeCommitId).toBe('commit-2');
+  });
+
+  it('rejects a failed latest-release check without blocking the next activation', async () => {
+    const failure = new Error('permission denied');
+    const server = createMockServer({ failOn: { siteReleases: failure } });
+    const options = { onlyIfLatest: true };
+    const first = publishCommit(server.api, names, base.siteId, 'commit-1', options);
+    const retry = publishCommit(server.api, names, base.siteId, 'commit-2', options);
+
+    await expect(first).rejects.toMatchObject({ code: 'PUBLISH_FAILED', cause: failure });
+    await expect(retry).resolves.toBeUndefined();
+    expect(server.countOf('updateSite')).toBe(1);
+    expect(server.activeCommitId).toBe('commit-2');
   });
 });
