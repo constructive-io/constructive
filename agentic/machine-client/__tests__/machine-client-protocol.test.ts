@@ -529,4 +529,63 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
       client.close();
     }
   });
+
+  test('does not reuse stale facts on local reconnect when /health omits facts', async () => {
+    let healthCalls = 0;
+    const sockets: FakeSocketController[] = [];
+    const client = createMachineClient({
+      transport: {
+        relayUrl: 'http://127.0.0.1:7788',
+        databaseId: dbId,
+        machineId,
+        label: 'Local Host',
+        local: true,
+        requiredCapabilities: ['fs'],
+        reconnectInitialMs: 10,
+        fetchFn: async () => {
+          healthCalls++;
+          if (healthCalls === 1) {
+            return jsonResponse({
+              ok: true,
+              facts: {
+                hostname: 'localhost',
+                platform: 'linux',
+                arch: 'x64',
+                version: '0.5.0',
+                kind: 'desktop',
+                capabilities: ['fs']
+              }
+            });
+          }
+          return jsonResponse({ ok: true });
+        },
+        createWebSocket: (url, protocols) => {
+          const ctrl = createFakeSocket(url, protocols);
+          sockets.push(ctrl);
+          queueMicrotask(() => ctrl.emitOpen());
+          return ctrl.socket;
+        }
+      },
+      authorization: { getBearer: () => validToken }
+    });
+
+    try {
+      client.connect();
+      await new Promise(r => setTimeout(r, 20));
+      expect(sockets).toHaveLength(1);
+      expect(client.connectionState.status).toBe('connected');
+
+      // Daemon replaced by one whose /health omits facts -> reconnect must not pass stale caps
+      sockets[0].emitClose(1006, 'daemon restarted');
+      await new Promise(r => setTimeout(r, 40));
+      expect(sockets).toHaveLength(1);
+      expect(client.connectionState).toEqual({
+        status: 'unsupported_capability',
+        missing: ['fs'],
+        message: 'Local Host is missing required capabilities: fs'
+      });
+    } finally {
+      client.close();
+    }
+  });
 });
