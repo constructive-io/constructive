@@ -11,7 +11,7 @@ it('writes module metadata files without modifying fixture', async () => {
   const project = new PgpmPackage(dst);
 
   expect(() =>
-    project.setModuleDependencies(['plpgsql', 'uuid-ossp', 'airpage', 'constructive', 'cosmology'])
+    project.setModuleDependencies(['plpgsql', 'uuid-ossp', 'desktop', 'constructive', 'cosmology'])
   ).not.toThrow();
 
   const controlFile = fs.readFileSync(
@@ -21,7 +21,7 @@ it('writes module metadata files without modifying fixture', async () => {
   const makefile = fs.readFileSync(path.join(dst, 'Makefile'), 'utf8');
 
   expect(controlFile).toContain(
-    "requires = 'plpgsql,uuid-ossp,airpage,constructive,cosmology'"
+    "requires = 'plpgsql,uuid-ossp,desktop,constructive,cosmology'"
   );
   expect(makefile).toContain('EXTENSION = secrets');
 
