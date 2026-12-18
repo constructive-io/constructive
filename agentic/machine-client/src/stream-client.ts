@@ -185,7 +185,7 @@ export class TunnelStreamClient {
           if (!st.online) {
             this.socket?.close(TUNNEL_CLOSE_OFFLINE, 'host offline on wake probe');
           } else {
-            this.recordCapabilities(st);
+            if (st.facts) this.recordCapabilities(st);
             this.setState({
               status: 'connected',
               viewerCount: st.viewerCount,

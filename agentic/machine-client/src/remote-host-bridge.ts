@@ -300,7 +300,9 @@ export class RemoteHostBridge implements HostBridge {
       } catch {
         // Local /health endpoints may return plain text without JSON facts
       }
-      this.latestFacts = facts;
+      if (facts) {
+        this.latestFacts = facts;
+      }
       return {
         online: true,
         machineId: this.machineId,
