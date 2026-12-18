@@ -158,7 +158,7 @@ function mergeBuildRecord(
   const generated = recordSteps.generate === 'done';
   const revision = (existing.revision ?? 0) + (generated ? 1 : 0);
   const { deploy, ...otherSteps } = recordSteps;
-  const currentDeploy = deploy && (record.deployRevision ?? revision) === revision;
+  const currentDeploy = deploy && (record.deployRevision === undefined || record.deployRevision === revision);
   const next: FastAppBuildRecord = {
     ...existing,
     ...record,
@@ -166,7 +166,7 @@ function mergeBuildRecord(
     updatedAt: record.updatedAt ?? new Date().toISOString(),
     revision: generated || recordSteps.verify ? revision : existing.revision,
     verifyRevision: recordSteps.verify ? revision : existing.verifyRevision,
-    deployRevision: currentDeploy ? revision : existing.deployRevision,
+    deployRevision: currentDeploy ? record.deployRevision : existing.deployRevision,
     steps: {
       ...existingSteps,
       ...otherSteps,

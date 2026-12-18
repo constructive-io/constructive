@@ -1119,7 +1119,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     }
 
     const existingBuild = readBuildRecord(ctx.cwd);
-    const deployRevision = existingBuild?.revision ?? 0;
+    const deployRevision = planned.willBuild ? (existingBuild?.revision ?? 0) : undefined;
     if (planned.willBuild) {
       const appDir = appDirOf(ctx.cwd);
       const build = await runSubcommand('pnpm', ['run', 'build'], {
@@ -1174,7 +1174,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       siteName: deployed.site.siteName,
       siteUrl: deployed.site.siteUrl,
       lastCommitId: deployed.deploy.commitId,
-      deployRevision,
+      ...(deployRevision !== undefined ? { deployRevision } : {}),
       steps: { deploy: liveFailed ? 'failed' : 'done' }
     });
 

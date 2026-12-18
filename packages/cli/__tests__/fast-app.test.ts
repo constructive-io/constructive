@@ -1,3 +1,4 @@
+import { deployStaticApp, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
 import {
   addBackend,
   backendFromEndpoints,
@@ -20,6 +21,15 @@ import { signInFailed } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
 import { storeSignedIn } from '../test-utils/sessions';
+
+jest.mock('@agentic-kit/fast-app', () => {
+  const actual = jest.requireActual<typeof import('@agentic-kit/fast-app')>('@agentic-kit/fast-app');
+  return {
+    ...actual,
+    deployStaticApp: jest.fn(actual.deployStaticApp),
+    runSubcommand: jest.fn(actual.runSubcommand)
+  };
+});
 
 function makeTarEntry(name: string, content: Buffer): Buffer {
   const header = Buffer.alloc(512, 0);
@@ -225,6 +235,54 @@ describe('headless fast-app CLI commands', () => {
       })
     );
   }
+
+  async function deployReceipt(args: string[], publish: boolean) {
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
+    });
+    try {
+      const dbId = 'd0000000-0000-4000-8000-000000000010';
+      bindDatabase(dbId, 'demoapp');
+      saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
+      const generated = writeBuildRecord(project, { steps: { generate: 'done' } });
+      writeBuildRecord(project, { deployRevision: generated.revision, steps: { deploy: 'done' } });
+      const deploy = jest.mocked(deployStaticApp);
+      deploy.mockResolvedValueOnce({
+        site: { siteId: 'site-1', siteName: 'demoapp', siteUrl: 'https://demo.example.test', changes: [], extraSites: [] },
+        mode: 'cas',
+        deploy: {
+          commitId: 'release-commit',
+          storeId: 'store-1',
+          releaseId: 'release-1',
+          files: 1,
+          uploaded: 1,
+          skipped: 0,
+          bytesUploaded: 1,
+          published: publish,
+          previewUrl: null,
+          unchanged: false,
+          manifest: { files: {}, file_count: 1, total_bytes: 1 }
+        }
+      });
+
+      const res = await run(['app', 'deploy', '--yes', ...args]);
+      expect(res.json).toMatchObject({ data: { commitId: 'release-commit' } });
+      expect(res.code).toBe(0);
+      expect(deploy).toHaveBeenLastCalledWith(expect.objectContaining({ publish }));
+      return readBuildRecord(project);
+    } finally {
+      await fake.close();
+    }
+  }
+
+  it('does not stamp prebuilt bundles with the current generation', async () => {
+    jest.mocked(runSubcommand).mockClear();
+    const receipt = await deployReceipt(['--skip-build'], true);
+    expect(runSubcommand).not.toHaveBeenCalled();
+    expect(receipt).toMatchObject({ revision: 1, lastCommitId: 'release-commit', steps: { deploy: 'done' } });
+    expect(receipt).not.toHaveProperty('deployRevision');
+  });
 
   it('fails fast in app deploy --dry-run with app-signed-out (exit 4) when missing or expired app owner login', async () => {
     const fake = await startFakeControlPlane((query) => {
