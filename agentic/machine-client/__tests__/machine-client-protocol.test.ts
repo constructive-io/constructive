@@ -461,4 +461,32 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
       client.close();
     }
   });
+
+  test('transitions to auth_error and invokes onAuthRefused on HTTP 403 status response', async () => {
+    const authErrors: string[] = [];
+    const client = createMachineClient({
+      transport: {
+        relayUrl: 'https://relay.example.com',
+        databaseId: dbId,
+        machineId,
+        fetchFn: async () => jsonResponse({ error: 'forbidden' }, 403)
+      },
+      authorization: {
+        getBearer: () => validToken,
+        onAuthRefused: msg => authErrors.push(msg)
+      }
+    });
+
+    try {
+      client.connect();
+      await new Promise(r => setTimeout(r, 25));
+      expect(client.connectionState).toEqual({
+        status: 'auth_error',
+        message: 'You do not have permission to access this machine.'
+      });
+      expect(authErrors).toEqual(['You do not have permission to access this machine.']);
+    } finally {
+      client.close();
+    }
+  });
 });

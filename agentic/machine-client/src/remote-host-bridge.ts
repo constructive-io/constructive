@@ -233,10 +233,10 @@ export class RemoteHostBridge implements HostBridge {
     return `${this.httpOrigin}${tunnelStatusPath(this.opts.databaseId, this.machineId)}`;
   }
 
-  private failAuth(message: string): never {
+  private failAuth(message: string, status = 401): never {
     this.stream.setState({ status: 'auth_error', message });
     this.opts.onAuthRefused?.(message);
-    throw new RemoteBridgeError(401, message);
+    throw new RemoteBridgeError(status, message);
   }
 
   private async bearerOrThrow(): Promise<string> {
@@ -256,7 +256,8 @@ export class RemoteHostBridge implements HostBridge {
       body: body !== undefined ? JSON.stringify(body) : undefined
     });
 
-    if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.');
+    if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
+    if (res.status === 403) this.failAuth('You do not have permission to access this machine.', 403);
 
     const text = await res.text();
     let parsed: unknown = {};
@@ -284,7 +285,8 @@ export class RemoteHostBridge implements HostBridge {
       method: 'GET',
       headers: { authorization: `Bearer ${bearer}` }
     });
-    if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.');
+    if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
+    if (res.status === 403) this.failAuth('You do not have permission to access this machine.', 403);
     if (!res.ok) {
       throw new RemoteBridgeError(res.status, `Machine status failed (HTTP ${res.status})`);
     }
