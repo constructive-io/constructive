@@ -332,4 +332,43 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
       client.close();
     }
   });
+
+  test('does not orphan sockets when wake() fires during WebSocket handshake', async () => {
+    const sockets: FakeSocketController[] = [];
+    const client = createMachineClient({
+      transport: {
+        relayUrl: 'https://relay.example.com',
+        databaseId: dbId,
+        machineId,
+        fetchFn: async () => jsonResponse({ online: true, machineId, facts: null }),
+        createWebSocket: (url, protocols) => {
+          const ctrl = createFakeSocket(url, protocols);
+          sockets.push(ctrl);
+          // Stay in CONNECTING (readyState === 0) until manually opened
+          return ctrl.socket;
+        }
+      },
+      authorization: { getBearer: () => validToken }
+    });
+
+    try {
+      client.connect();
+      // Wake while openStream status fetch is in flight
+      client.wake();
+      await new Promise(r => setTimeout(r, 20));
+      expect(sockets).toHaveLength(1);
+
+      // Wake while WebSocket is still CONNECTING (readyState === 0)
+      client.wake();
+      client.connect();
+      await new Promise(r => setTimeout(r, 20));
+      expect(sockets).toHaveLength(1);
+
+      sockets[0].emitOpen();
+      expect(client.connectionState.status).toBe('connected');
+    } finally {
+      client.close();
+      expect(sockets[0].socket.readyState).toBe(3);
+    }
+  });
 });

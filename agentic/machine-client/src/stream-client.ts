@@ -60,6 +60,7 @@ export class TunnelStreamClient {
   private hidden = false;
   private disposed = false;
   private started = false;
+  private opening = false;
   private lastWakeProbeAt = 0;
   private negotiatedCapabilities: string[] = [];
 
@@ -146,7 +147,12 @@ export class TunnelStreamClient {
     if (this.disposed) return;
     this.started = true;
     if (this.hidden) return;
-    if (this.socket && this.socket.readyState === 1) return;
+    if (
+      this.opening ||
+      (this.socket && (this.socket.readyState === 0 || this.socket.readyState === 1))
+    ) {
+      return;
+    }
     void this.openStream();
   }
 
@@ -194,6 +200,7 @@ export class TunnelStreamClient {
         });
       return;
     }
+    if (this.opening || (this.socket && this.socket.readyState === 0)) return;
     this.attempt = 0;
     void this.openStream();
   }
@@ -230,105 +237,116 @@ export class TunnelStreamClient {
   }
 
   private async openStream(): Promise<void> {
-    if (this.disposed || !this.started || this.hidden) return;
-    this.setState({ status: 'connecting', attempt: this.attempt });
-
-    let bearer: string;
+    if (this.opening || this.disposed || !this.started || this.hidden) return;
+    this.opening = true;
     try {
-      bearer = await this.opts.getBearer();
-    } catch {
-      return;
-    }
+      this.setState({ status: 'connecting', attempt: this.attempt });
 
-    let initialViewerCount: number | undefined;
-    if (!this.opts.local) {
+      let bearer: string;
       try {
-        const status = await this.opts.getStatus();
-        if (!status.online) {
+        bearer = await this.opts.getBearer();
+      } catch {
+        return;
+      }
+
+      let initialViewerCount: number | undefined;
+      if (!this.opts.local) {
+        try {
+          const status = await this.opts.getStatus();
+          if (!status.online) {
+            this.setState({
+              status: 'offline',
+              reason: `${this.opts.label} is offline`,
+              readOnlyHistoryAvailable: this.opts.hasOfflineReader
+            });
+            this.scheduleReconnect();
+            return;
+          }
+          this.recordCapabilities(status);
+          initialViewerCount = status.viewerCount;
+          const required = this.opts.requiredCapabilities;
+          if (required && required.length > 0) {
+            const missing = missingTunnelCapabilities(status.facts, required);
+            if (missing.length > 0) {
+              const message = `${this.opts.label} is missing required capabilities: ${missing.join(', ')}`;
+              this.setState({ status: 'unsupported_capability', missing, message });
+              this.opts.onUnsupportedCapability?.(missing, message);
+              return;
+            }
+          }
+        } catch (err) {
+          if (this.opts.isAuthError(err)) return;
           this.setState({
             status: 'offline',
-            reason: `${this.opts.label} is offline`,
+            reason: err instanceof Error ? err.message : 'Unable to reach machine relay',
             readOnlyHistoryAvailable: this.opts.hasOfflineReader
           });
           this.scheduleReconnect();
           return;
         }
-        this.recordCapabilities(status);
-        initialViewerCount = status.viewerCount;
-        const required = this.opts.requiredCapabilities;
-        if (required && required.length > 0) {
-          const missing = missingTunnelCapabilities(status.facts, required);
-          if (missing.length > 0) {
-            const message = `${this.opts.label} is missing required capabilities: ${missing.join(', ')}`;
-            this.setState({ status: 'unsupported_capability', missing, message });
-            this.opts.onUnsupportedCapability?.(missing, message);
-            return;
-          }
+      }
+
+      if (this.disposed || !this.started || this.hidden) return;
+      this.parser.reset();
+
+      const prev = this.socket;
+      if (prev) {
+        this.socket = null;
+        prev.close(1000, 'replaced');
+      }
+
+      const ws = this.opts.createWs(
+        this.opts.streamWsUrl(this._lastSeq),
+        tunnelSubprotocols(bearer)
+      );
+      this.socket = ws;
+
+      ws.addEventListener('open', () => {
+        if (this.socket !== ws) return;
+        this.attempt = 0;
+        this.setState({
+          status: 'connected',
+          ...(initialViewerCount !== undefined ? { viewerCount: initialViewerCount } : {}),
+          ...(this.negotiatedCapabilities.length > 0
+            ? { capabilities: [...this.negotiatedCapabilities] }
+            : {})
+        });
+      });
+
+      ws.addEventListener('message', ev => {
+        if (this.socket !== ws) return;
+        const text =
+          typeof ev.data === 'string'
+            ? ev.data
+            : ev.data instanceof ArrayBuffer
+              ? new TextDecoder().decode(ev.data)
+              : String(ev.data ?? '');
+        this.parser.feed(text);
+      });
+
+      ws.addEventListener('error', () => {
+        // Handled in close listener
+      });
+
+      ws.addEventListener('close', ev => {
+        if (this.socket !== ws) return;
+        this.socket = null;
+        if (this.disposed || !this.started) return;
+        if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED || ev.code === TUNNEL_CLOSE_FORBIDDEN) {
+          const msg = ev.reason || 'Machine access refused';
+          this.setState({ status: 'auth_error', message: msg });
+          if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED) this.opts.onAuthRefused?.(msg);
+          return;
         }
-      } catch (err) {
-        if (this.opts.isAuthError(err)) return;
         this.setState({
           status: 'offline',
-          reason: err instanceof Error ? err.message : 'Unable to reach machine relay',
+          reason: ev.reason || `${this.opts.label} disconnected`,
           readOnlyHistoryAvailable: this.opts.hasOfflineReader
         });
         this.scheduleReconnect();
-        return;
-      }
+      });
+    } finally {
+      this.opening = false;
     }
-
-    if (this.disposed || !this.started || this.hidden) return;
-    this.parser.reset();
-
-    const ws = this.opts.createWs(
-      this.opts.streamWsUrl(this._lastSeq),
-      tunnelSubprotocols(bearer)
-    );
-    this.socket = ws;
-
-    ws.addEventListener('open', () => {
-      if (this.socket !== ws) return;
-      this.attempt = 0;
-      this.setState({
-        status: 'connected',
-        ...(initialViewerCount !== undefined ? { viewerCount: initialViewerCount } : {}),
-        ...(this.negotiatedCapabilities.length > 0
-          ? { capabilities: [...this.negotiatedCapabilities] }
-          : {})
-      });
-    });
-
-    ws.addEventListener('message', ev => {
-      if (this.socket !== ws) return;
-      const text =
-        typeof ev.data === 'string'
-          ? ev.data
-          : ev.data instanceof ArrayBuffer
-            ? new TextDecoder().decode(ev.data)
-            : String(ev.data ?? '');
-      this.parser.feed(text);
-    });
-
-    ws.addEventListener('error', () => {
-      // Handled in close listener
-    });
-
-    ws.addEventListener('close', ev => {
-      if (this.socket !== ws) return;
-      this.socket = null;
-      if (this.disposed || !this.started) return;
-      if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED || ev.code === TUNNEL_CLOSE_FORBIDDEN) {
-        const msg = ev.reason || 'Machine access refused';
-        this.setState({ status: 'auth_error', message: msg });
-        if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED) this.opts.onAuthRefused?.(msg);
-        return;
-      }
-      this.setState({
-        status: 'offline',
-        reason: ev.reason || `${this.opts.label} disconnected`,
-        readOnlyHistoryAvailable: this.opts.hasOfflineReader
-      });
-      this.scheduleReconnect();
-    });
   }
 }
