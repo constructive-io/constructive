@@ -91,6 +91,31 @@ test('a fitted image upload retries within GraphQL page limits', async () => {
   expect(Math.max(...reads)).toBe(200);
 });
 
+test('server append sends a fitted image in ordered requests within the default GraphQL body limit', async () => {
+  const original = makeResult({ image: 'A'.repeat(4 * 1024 * 1024) });
+  const outgoing = fitRunLogEntry(original);
+  const received: TranscriptEntry[] = [];
+  const request = jest.fn(async (query: string, variables: Record<string, unknown>) => {
+    expect(Buffer.byteLength(JSON.stringify({ query, variables }))).toBeLessThanOrEqual(1_000_000);
+    const { input } = variables as { input: { events: { entry: TranscriptEntry }[] } };
+    return {
+      append: { result: input.events.map(({ entry }) => ({
+        inserted: true,
+        record: { ...physical([entry])[0], seq: received.push(entry) },
+      })) },
+    };
+  });
+  const client = new GraphqlRunLogClient({
+    request: async <T,>(query: string, variables?: Record<string, unknown>) =>
+      await request(query, variables ?? {}) as T,
+    serverOwnedAppend: true,
+  });
+  const written = await client.append(RUN_ID, outgoing);
+  expect(request.mock.calls.length).toBeGreaterThan(1);
+  expect(received).toEqual(outgoing);
+  expect(reassembleRunLog(written).map((record) => record.entry)).toEqual([original]);
+});
+
 test('a live follower resumes across old Desktop chunks and a concurrent logical record', async () => {
   const api = fakeApi();
   const original = messageEntry('old', 'kept from Desktop', 'prior');

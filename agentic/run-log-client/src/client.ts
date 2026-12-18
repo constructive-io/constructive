@@ -42,6 +42,8 @@ import {
 import { type RunLogNames, runLogNames } from './names';
 import type { GraphqlRequest } from './transport';
 
+const DEFAULT_GRAPHQL_REQUEST_BYTES = 1_000_000;
+
 export type RunStatus =
   | 'pending'
   | 'running'
@@ -444,31 +446,48 @@ export class GraphqlRunLogClient implements RunLogStore {
     options?: AppendOptions
   ): Promise<RunEventRecord[]> {
     const recordedAt = options?.recordedAt ?? this.now().toISOString();
-    const { append } = await this.request<{ append: { result: unknown } | null }>(
-      serverAppendDocument(this.names),
-      {
-        input: {
-          targetRunId: runId,
-          events: entries.map((entry) => ({
-            key: idempotencyKey(runId, entry),
-            recordedAt,
-            transcriptFormat: options?.transcriptFormat ?? PI_TRANSCRIPT_FORMAT,
-            transcriptVersion: options?.transcriptVersion ?? SUPPORTED_PI_TRANSCRIPT_VERSION,
-            entry,
-          })),
-        },
-      }
-    );
-    if (!Array.isArray(append?.result) || append.result.length !== entries.length) {
-      throw new Error(`run ${runId}: server append returned an invalid result`);
-    }
-    return append.result.flatMap((item) => {
-      if (typeof item?.inserted !== 'boolean') {
+    const query = serverAppendDocument(this.names);
+    const encoder = new TextEncoder();
+    const events = entries.map((entry) => ({
+      key: idempotencyKey(runId, entry),
+      recordedAt,
+      transcriptFormat: options?.transcriptFormat ?? PI_TRANSCRIPT_FORMAT,
+      transcriptVersion: options?.transcriptVersion ?? SUPPORTED_PI_TRANSCRIPT_VERSION,
+      entry,
+    }));
+    const envelopeBytes = encoder.encode(JSON.stringify({
+      query, variables: { input: { targetRunId: runId, events: [] } },
+    })).length;
+    const written: RunEventRecord[] = [];
+    let batch: typeof events = [];
+    let bytes = envelopeBytes;
+    const flush = async () => {
+      const { append } = await this.request<{ append: { result: unknown } | null }>(
+        query, { input: { targetRunId: runId, events: batch } }
+      );
+      if (!Array.isArray(append?.result) || append.result.length !== batch.length) {
         throw new Error(`run ${runId}: server append returned an invalid result`);
       }
-      const record = assertRunEventRecord(item.record, this.readers);
-      return item.inserted ? [record] : [];
-    });
+      for (const item of append.result) {
+        if (typeof item?.inserted !== 'boolean') {
+          throw new Error(`run ${runId}: server append returned an invalid result`);
+        }
+        const record = assertRunEventRecord(item.record, this.readers);
+        if (item.inserted) written.push(record);
+      }
+      batch = [];
+      bytes = envelopeBytes;
+    };
+    for (const event of events) {
+      const eventBytes = encoder.encode(JSON.stringify(event)).length;
+      if (batch.length && bytes + 1 + eventBytes > DEFAULT_GRAPHQL_REQUEST_BYTES) {
+        await flush();
+      }
+      bytes += eventBytes + (batch.length ? 1 : 0);
+      batch.push(event);
+    }
+    await flush();
+    return written;
   }
 
   private async insertEvent(
