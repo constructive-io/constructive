@@ -15,7 +15,7 @@ import {
   detectAppOutDir
 } from '../template/frameworks';
 import { assertToolchain } from '../template/toolchain';
-import { appDirOf, discoverAppRoutes, writeBuildRecord } from './project';
+import { appDirOf, discoverAppRoutes, readBuildRecord, recordBuildVerification, withProjectLock } from './project';
 
 export type RouteHttpCheck = {
   route: string;
@@ -115,6 +115,7 @@ export async function verifyApp(
   if (!existsSync(path.join(appDir, 'package.json'))) {
     throw new Error(`No fast-app project found at ${appDir}. Run "constructive app init" first.`);
   }
+  const revision = await withProjectLock(resolvedProject, async () => readBuildRecord(resolvedProject)?.revision ?? 0);
   const framework = detectAppFramework(appDir);
   const outDirName = detectAppOutDir(appDir);
 
@@ -218,13 +219,13 @@ export async function verifyApp(
     }
   }
 
-  const ok = failures.length === 0;
-  writeBuildRecord(resolvedProject, {
-    steps: { verify: ok ? 'done' : 'failed' }
-  });
+  const recorded = await withProjectLock(resolvedProject, async () =>
+    recordBuildVerification(resolvedProject, revision, failures.length === 0 ? 'done' : 'failed')
+  );
+  if (!recorded) failures.push('App output changed during verification. Run verification again.');
 
   return {
-    ok,
+    ok: failures.length === 0,
     appDir,
     framework,
     typecheck: typecheckResult,

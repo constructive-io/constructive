@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   closeSync,
   existsSync,
@@ -5,6 +6,8 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  renameSync,
+  rmdirSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -38,6 +41,10 @@ export type BuildStepState = 'pending' | 'done' | 'failed';
 export type FastAppBuildRecord = {
   version: 1;
   updatedAt: string;
+  /** Generation of the app output; receipts written before revisions start at 0. */
+  revision?: number;
+  /** Output revision checked by the recorded verify step. */
+  verifyRevision?: number;
   framework?: AppFramework;
   outDir?: string;
   databaseId?: string;
@@ -63,34 +70,94 @@ export function readBuildRecord(projectDir: string): FastAppBuildRecord | null {
   if (!existsSync(file)) return null;
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    return isPlainObject(parsed) ? (parsed as FastAppBuildRecord) : null;
+    if (!isPlainObject(parsed)) return null;
+    const record = parsed as FastAppBuildRecord;
+    if (isPlainObject(record.steps) && record.revision !== undefined && record.verifyRevision !== record.revision) {
+      delete record.steps.verify;
+      delete record.verifyRevision;
+    }
+    return record;
   } catch {
     return null;
   }
 }
 
 export function writeBuildRecord(projectDir: string, record: Partial<FastAppBuildRecord>): FastAppBuildRecord {
-  const rawExisting = readBuildRecord(projectDir);
-  const existing: Partial<FastAppBuildRecord> = isPlainObject(rawExisting) ? rawExisting : {};
+  return updateBuildRecord(projectDir, () => record);
+}
+
+export function recordBuildVerification(
+  projectDir: string,
+  expectedRevision: number,
+  verdict: 'done' | 'failed'
+): boolean {
+  return updateBuildRecord(projectDir, (existing) =>
+    (existing.revision ?? 0) === expectedRevision ? { steps: { verify: verdict } } : null
+  ) !== null;
+}
+
+function updateBuildRecord(
+  projectDir: string,
+  edit: (existing: Partial<FastAppBuildRecord>) => Partial<FastAppBuildRecord> | null
+): FastAppBuildRecord | null {
+  const file = path.join(path.resolve(projectDir), PROJECT_BUILD_FILE);
+  const lock = `${file}.lock`;
+  mkdirSync(path.dirname(file), { recursive: true });
+  try {
+    mkdirSync(lock);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    throw new Error(`Another fast-app operation is writing ${file}. If no writer is running, remove ${lock} and retry.`);
+  }
+  try {
+    const existing = readBuildRecord(projectDir) ?? {};
+    const record = edit(existing);
+    if (!record) return null;
+    const next = mergeBuildRecord(existing, record);
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`, { flag: 'wx' });
+      renameSync(temporary, file);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
+    return next;
+  } finally {
+    rmdirSync(lock);
+  }
+}
+
+function mergeBuildRecord(
+  existing: Partial<FastAppBuildRecord>,
+  record: Partial<FastAppBuildRecord>
+): FastAppBuildRecord {
   const existingSteps: FastAppBuildRecord['steps'] = isPlainObject(existing.steps)
     ? (existing.steps as FastAppBuildRecord['steps'])
     : {};
   const recordSteps: FastAppBuildRecord['steps'] = isPlainObject(record.steps)
     ? (record.steps as FastAppBuildRecord['steps'])
     : {};
+  const generated = recordSteps.generate === 'done';
+  const revision = (existing.revision ?? 0) + (generated ? 1 : 0);
   const next: FastAppBuildRecord = {
     ...existing,
     ...record,
     version: 1,
     updatedAt: record.updatedAt ?? new Date().toISOString(),
+    revision: generated || recordSteps.verify ? revision : existing.revision,
+    verifyRevision: recordSteps.verify ? revision : existing.verifyRevision,
     steps: {
       ...existingSteps,
       ...recordSteps
     }
   };
-  const file = path.join(path.resolve(projectDir), PROJECT_BUILD_FILE);
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  if (generated) {
+    delete next.steps.verify;
+    delete next.steps.deploy;
+    delete next.verifyRevision;
+  }
+  if (next.revision === undefined) delete next.revision;
+  if (next.verifyRevision === undefined) delete next.verifyRevision;
   return next;
 }
 

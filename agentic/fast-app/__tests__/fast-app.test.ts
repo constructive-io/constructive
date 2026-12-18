@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -385,6 +385,25 @@ describe('@agentic-kit/fast-app', () => {
       expect(repaired.databaseName).toBe('mydb');
       expect(repaired.steps).toEqual({ deploy: 'done' });
       expect(repaired.steps).not.toHaveProperty('0');
+    });
+
+    it('replaces the receipt without altering an open reader’s snapshot', () => {
+      const initial = writeBuildRecord(tmp, { steps: { init: 'done' } });
+      const fd = openSync(path.join(tmp, '.constructive', 'build.json'), 'r');
+      try {
+        writeBuildRecord(tmp, { steps: { provision: 'done' } });
+        expect(JSON.parse(readFileSync(fd, 'utf8'))).toMatchObject(initial);
+        expect(readBuildRecord(tmp)?.steps).toEqual({ init: 'done', provision: 'done' });
+      } finally {
+        closeSync(fd);
+      }
+    });
+
+    it('hides a verdict stamped with a different generation', () => {
+      const buildFile = path.join(tmp, '.constructive', 'build.json');
+      mkdirSync(path.dirname(buildFile), { recursive: true });
+      writeFileSync(buildFile, JSON.stringify({ version: 1, revision: 2, verifyRevision: 1, steps: { verify: 'done' } }));
+      expect(readBuildRecord(tmp)?.steps).toEqual({});
     });
   });
 
