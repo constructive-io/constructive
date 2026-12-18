@@ -436,25 +436,24 @@ export class RunLogWriter {
     }
   }
 
-  private refreshPlacement(conversationId: string, run: OpenRun): Promise<void> {
-    return this.queue.run(conversationId, async () => {
-      if (!openRun(this.slots.get(conversationId)) || !this.mirrors(conversationId, run)) return;
-      const auth = this.deps.authorizeRun(conversationId);
-      if ('fail' in auth) return;
-      try {
-        const remote = await auth.client.getRun(run.runId);
-        if (!remote) return;
-        run.handedOff = isHandedOff(remote);
-        run.status = remote.status;
-        if (run.handedOff) this.reportHandoff(conversationId, run);
-      } catch (err) {
-        this.fail(conversationId, err);
-      }
-    });
+  private async refreshPlacement(conversationId: string, run: OpenRun): Promise<void> {
+    if (!openRun(this.slots.get(conversationId)) || !this.mirrors(conversationId, run)) return;
+    const auth = this.deps.authorizeRun(conversationId);
+    if ('fail' in auth) return;
+    try {
+      const remote = await auth.client.getRun(run.runId);
+      if (!remote) return;
+      run.handedOff = isHandedOff(remote);
+      run.status = remote.status;
+      if (run.handedOff) this.reportHandoff(conversationId, run);
+    } catch (err) {
+      this.fail(conversationId, err);
+    }
   }
 
   private setStatus(conversationId: string, run: OpenRun, status: RunStatus): Promise<void> {
     return this.queue.run(conversationId, async () => {
+      await run.turn;
       if (run.handedOff || !openRun(this.slots.get(conversationId)) || !this.mirrors(conversationId, run)) {
         return;
       }
