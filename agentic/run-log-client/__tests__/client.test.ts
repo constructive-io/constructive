@@ -304,6 +304,34 @@ describe('GraphqlRunLogClient is transcript-neutral', () => {
     });
   const dshOptions = { transcriptFormat: 'dsh', transcriptVersion: 1 };
 
+  it('keeps ID-less DeepSeek events with distinct source sequences and deduplicates retries', async () => {
+    const byKey = new Map<string, RunEventRecord>();
+    const client = new GraphqlRunLogClient({
+      readers: dshReaders,
+      serverOwnedAppend: true,
+      request: async <T,>(_query: string, variables?: Record<string, unknown>) => {
+        const input = variables?.input as {
+          targetRunId: string;
+          events: (Omit<RunEventRecord, 'seq' | 'runId'> & { key: string })[];
+        };
+        return { append: { result: input.events.map(({ key, ...event }) => {
+          const existing = byKey.get(key);
+          if (existing) return { inserted: false, record: existing };
+          const record = { ...event, seq: byKey.size + 1, runId: input.targetRunId };
+          byKey.set(key, record);
+          return { inserted: true, record };
+        }) } } as T;
+      },
+    });
+    const entries = [
+      { type: 'user/message', seq: 4, time: 1_700_000_000_000 },
+      { type: 'user/message', seq: 9, time: 1_700_000_001_000 },
+    ];
+    const written = await client.append(RUN_ID, entries, dshOptions);
+    expect(written.map(({ entry }) => entry)).toEqual(entries);
+    await expect(client.append(RUN_ID, [entries[1]], dshOptions)).resolves.toEqual([]);
+  });
+
   it('stores a foreign harness entry under the format the caller names', async () => {
     const api = fakeApi();
     const client = dshClient(api);

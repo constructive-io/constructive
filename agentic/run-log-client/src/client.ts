@@ -446,12 +446,16 @@ export class GraphqlRunLogClient implements RunLogStore {
     options?: AppendOptions
   ): Promise<RunEventRecord[]> {
     const recordedAt = options?.recordedAt ?? this.now().toISOString();
+    const transcriptFormat = options?.transcriptFormat ?? PI_TRANSCRIPT_FORMAT;
     const query = serverAppendDocument(this.names);
     const encoder = new TextEncoder();
     const events = entries.map((entry) => ({
-      key: idempotencyKey(runId, entry),
+      key: (typeof entry.id !== 'string' || !entry.id) &&
+        typeof entry.seq === 'number' && Number.isFinite(entry.seq)
+        ? JSON.stringify([runId, transcriptFormat, entry.type, entry.seq])
+        : idempotencyKey(runId, entry),
       recordedAt,
-      transcriptFormat: options?.transcriptFormat ?? PI_TRANSCRIPT_FORMAT,
+      transcriptFormat,
       transcriptVersion: options?.transcriptVersion ?? SUPPORTED_PI_TRANSCRIPT_VERSION,
       entry,
     }));
