@@ -117,3 +117,16 @@ test('history hands off the newest run cursor and the write time of its last pro
     runId: 'new', seq: 0,
   });
 });
+
+test('history uses the client read default and supports a stricter tenant page size', async () => {
+  const store = new MemoryRunLogStore();
+  const runs = [{ id: 'run' }];
+  await store.append('run', [message('u1', ask('first')), message('u2', ask('next'))]);
+  const read = jest.spyOn(store, 'read');
+  await readThreadLogs(store, runs);
+  expect(read).toHaveBeenCalledWith('run', { afterSeq: 0 }, 200);
+  read.mockClear();
+  const { logs } = await readThreadLogs(store, runs, { pageSize: 1 });
+  expect(ids(threadEntries(logs))).toEqual(['u1', 'u2']);
+  expect(read.mock.calls).toEqual([0, 1, 2].map((afterSeq) => ['run', { afterSeq }, 1]));
+});

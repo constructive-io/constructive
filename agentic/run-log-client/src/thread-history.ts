@@ -8,8 +8,10 @@ import {
   reassembleRunLog,
   type RunEventRecord,
   type RunLogReadStore,
+  START,
 } from '@agentic-kit/run-log';
 
+import { DEFAULT_READ_LIMIT } from './client';
 import { withReassembledRunLog } from './reassembled-log';
 
 export interface ThreadHistoryCursor {
@@ -18,13 +20,22 @@ export interface ThreadHistoryCursor {
   turnStartedAt?: number;
 }
 
+export interface ThreadHistoryOptions {
+  /** Events per read, including when reassembling chunks. Defaults to 200. */
+  pageSize?: number;
+}
+
 /** Read the complete logs of runs selected by the caller, oldest run first. */
 export async function readThreadLogs(
   source: RunLogReadStore,
-  runs: readonly { id: string }[]
+  runs: readonly { id: string }[],
+  { pageSize = DEFAULT_READ_LIMIT }: ThreadHistoryOptions = {}
 ): Promise<{ logs: RunEventRecord[][]; cursor: ThreadHistoryCursor | null }> {
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1) {
+    throw new RangeError('thread history pageSize must be a positive integer');
+  }
   const logicalSource = withReassembledRunLog(source);
-  const logs = await Promise.all(runs.map(({ id }) => readAll(logicalSource, id)));
+  const logs = await Promise.all(runs.map(({ id }) => readAll(logicalSource, id, START, pageSize)));
   const newest = runs.at(-1);
   if (!newest) return { logs, cursor: null };
 

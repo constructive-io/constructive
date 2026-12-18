@@ -65,7 +65,7 @@ export {
 } from './realtime';
 export { withReassembledRunLog } from './reassembled-log';
 export { isMissingRunSurface } from './surface';
-export { readThreadLogs, threadEntries, type ThreadHistoryCursor } from './thread-history';
+export { readThreadLogs, threadEntries, type ThreadHistoryCursor, type ThreadHistoryOptions } from './thread-history';
 export {
   createGraphqlRequest,
   type GraphqlRequest,

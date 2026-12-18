@@ -7,9 +7,11 @@ import {
   START,
 } from '@agentic-kit/run-log';
 
+import { DEFAULT_READ_LIMIT } from './client';
+
 /** Read logical entries while retaining the physical sequence of each commit. */
 export function withReassembledRunLog<T extends RunLogReadStore>(source: T): T {
-  const read: RunLogReadStore['read'] = async (runId, cursor = START, limit = 500) => {
+  const read: RunLogReadStore['read'] = async (runId, cursor = START, limit = DEFAULT_READ_LIMIT) => {
     if (limit <= 0) return { records: [], cursor };
     const readFrom = async (start: typeof cursor): Promise<RunEventRecord[]> => {
       const decoder = new RunLogReassembler();

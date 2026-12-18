@@ -166,7 +166,7 @@ export interface RunLogClientOptions {
 }
 
 const DEFAULT_MAX_APPEND_ATTEMPTS = 5;
-const DEFAULT_READ_LIMIT = 200;
+export const DEFAULT_READ_LIMIT = 200;
 const DEFAULT_RUN_LIMIT = 50;
 
 /**

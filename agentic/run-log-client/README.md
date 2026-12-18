@@ -12,6 +12,8 @@ The client works with the published `@agentic-kit/run-log` data model.
 Pass the thread's run references in oldest-first order; the caller owns run
 selection and pagination. The history reader returns each run's logical
 records and a cursor for following the newest run.
+Reads default to 200 events per page; pass `{ pageSize }` as the third argument
+if the tenant enforces a smaller limit.
 
 ```ts
 import { followRun, readThreadLogs, threadEntries, withReassembledRunLog } from '@agentic-kit/run-log-client';
