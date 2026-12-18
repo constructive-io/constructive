@@ -181,12 +181,14 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
     },
   });
   await waitForConfirmation([...diff.missing.map(({ file }) => file), ...diff.pending], uploadOptions);
-  throwIfAborted(signal);
 
   // 5. Write the manifest — this is the commit.
-  const release = await withSiteLock(siteId, () => existing
-    ? updateRelease(api, names, existing.id, manifest)
-    : createRelease(api, names, siteId, databaseId, manifest));
+  const release = await withSiteLock(siteId, () => {
+    throwIfAborted(signal);
+    return existing
+      ? updateRelease(api, names, existing.id, manifest)
+      : createRelease(api, names, siteId, databaseId, manifest);
+  });
   onProgress?.({
     type: 'manifest',
     commitId: release.commitId,
@@ -226,7 +228,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
   }
 
   if (publish) {
-    result.published = await activateCommit(api, names, siteId, release.commitId, { onlyIfLatest: true });
+    result.published = await activateCommit(api, names, siteId, release.commitId, { onlyIfLatest: true, signal });
     if (result.published) {
       onProgress?.({ type: 'published', commitId: release.commitId });
     }
@@ -253,18 +255,19 @@ async function activateCommit(
   commitId: string,
   options?: PublishCommitOptions,
 ): Promise<boolean> {
-  const onlyIfLatest = options?.onlyIfLatest;
+  const { onlyIfLatest, signal } = options ?? {};
   return withSiteLock(siteId, async () => {
     try {
-      if (onlyIfLatest) {
-        const existing = await fetchExistingRelease(api, names, siteId);
-        if (existing?.commitId && existing.commitId !== commitId) return false;
-      }
+      throwIfAborted(signal);
+      const existing = onlyIfLatest ? await fetchExistingRelease(api, names, siteId) : null;
+      throwIfAborted(signal);
+      if (existing?.commitId && existing.commitId !== commitId) return false;
       await api(buildPublishMutation(names), {
         input: { id: siteId, [names.sitePatchField]: { activeCommitId: commitId } },
       });
       return true;
     } catch (err) {
+      if (err instanceof DeployError && err.code === 'ABORTED') throw err;
       throw new DeployError(
         'PUBLISH_FAILED',
         `Release ${commitId} was written but publishing it failed: ${errorMessage(err)}`,

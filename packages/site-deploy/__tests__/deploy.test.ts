@@ -523,6 +523,23 @@ describe('deploySite', () => {
     expect(server.activeCommitId).toBeNull();
   });
 
+  it('does not activate the release when aborted during the latest-release check', async () => {
+    const server = createMockServer();
+    const controller = new AbortController();
+    const api: GraphQLExecutor = async (query, variables) => {
+      const response = await server.api(query, variables);
+      if (response.siteReleases && server.release) controller.abort();
+      return response;
+    };
+
+    await expect(deploySite({
+      ...base, api, putObject: server.putObject, source: build, signal: controller.signal, publish: true,
+    })).rejects.toMatchObject({ name: 'DeployError', code: 'ABORTED' });
+    expect(server.release?.commitId).toBe('commit-1');
+    expect(server.countOf('updateSite')).toBe(0);
+    expect(server.activeCommitId).toBeNull();
+  });
+
   it('talks to the platform surface when asked', async () => {
     const server = createMockServer();
     const seen: string[] = [];

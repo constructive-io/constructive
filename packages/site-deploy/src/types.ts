@@ -160,6 +160,8 @@ export interface DeploySiteOptions {
 export interface PublishCommitOptions {
   /** Skip activation when the site's current release points to another commit. */
   onlyIfLatest?: boolean;
+  /** Cancel before sending the activation mutation. */
+  signal?: AbortSignal;
 }
 
 export interface DeploySiteResult {
