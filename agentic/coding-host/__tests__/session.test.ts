@@ -4,7 +4,9 @@ import { PassThrough, Writable } from 'node:stream';
 import {
   type AgentEvent,
   assertAgentEvent,
-  encodeApprovalDecisionLine
+  encodeApprovalDecisionLine,
+  LineSplitter,
+  MAX_LINE_LENGTH
 } from '@constructive-db/machine-protocol';
 
 import { type CreateCodingSession, runCodingHost } from '../src';
@@ -131,4 +133,30 @@ it('reports a failed turn and still handles the next queued prompt', async () =>
     { kind: 'result', ok: false, summary: 'Error: Model unavailable' },
     { kind: 'result', ok: true }
   ]);
+});
+
+it('keeps a large image tool result within the machine protocol line limit', async () => {
+  const output = {
+    content: [{ type: 'image', mimeType: 'image/png', data: Buffer.alloc(800 * 1024).toString('base64') }]
+  };
+  const { stdin, events, closed } = start(async ({ emit }) => ({
+    id: 'pi-session',
+    async prompt() { emit({ kind: 'tool_result', id: 'read-image', output, isError: false }); },
+    abort: async () => {},
+    close: async () => {}
+  }));
+  stdin.end('read image\n');
+  await closed;
+  expect(JSON.stringify(output).length).toBeGreaterThan(MAX_LINE_LENGTH);
+  const result = events.find(event => event.kind === 'tool_result');
+  expect(result).toEqual({
+    kind: 'tool_result',
+    id: 'read-image',
+    output: '[Tool output omitted: exceeds the machine protocol line limit.]',
+    isError: false
+  });
+  const line = JSON.stringify(result);
+  const decoder = new LineSplitter();
+  expect(decoder.push(line)).toEqual([]);
+  expect(decoder.push('\n')).toEqual([line]);
 });

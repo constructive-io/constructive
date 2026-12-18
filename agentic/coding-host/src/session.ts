@@ -51,7 +51,11 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
   let aborting: Promise<void> | undefined;
 
   const emit = (event: AgentEvent) => {
-    stdout.write(`${JSON.stringify(event)}\n`);
+    const serialized = JSON.stringify(event);
+    const line = event.kind === 'tool_result' && serialized.length > MAX_LINE_LENGTH
+      ? JSON.stringify({ ...event, output: '[Tool output omitted: exceeds the machine protocol line limit.]' })
+      : serialized;
+    stdout.write(`${line}\n`);
   };
   const report = (message: string) => { stderr.write(`coding-host: ${message}\n`); };
 
