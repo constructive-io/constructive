@@ -60,6 +60,7 @@ export class RunLogEventStore implements RunLogAppendStore {
   private readonly transcriptFormat: string;
   private readonly transcriptVersion: number;
   private seq: number;
+  private committedSeq: number;
   private readonly seen: Set<string>;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -68,6 +69,7 @@ export class RunLogEventStore implements RunLogAppendStore {
     this.transcriptFormat = options.transcriptFormat ?? PI_TRANSCRIPT_FORMAT;
     this.transcriptVersion = options.transcriptVersion ?? SUPPORTED_PI_TRANSCRIPT_VERSION;
     this.seq = options.seq;
+    this.committedSeq = options.seq;
     this.seen = options.seen;
   }
 
@@ -97,14 +99,20 @@ export class RunLogEventStore implements RunLogAppendStore {
     if (!client) throw new RunLogPaused();
 
     const fresh = entries.filter((entry) => !this.seen.has(this.keyOf(entry)));
-    if (fresh.length === 0) return [];
+    if (fresh.length === 0) {
+      if (this.seq !== this.committedSeq) {
+        await client.updateRun(runId, { lastEventSeq: this.seq });
+        this.committedSeq = this.seq;
+        this.options.onWritten();
+      }
+      return [];
+    }
 
     if (!(await this.options.admit())) {
       for (const entry of fresh) this.seen.add(this.keyOf(entry));
       return [];
     }
 
-    const startSeq = this.seq;
     const written: RunEventRecord[] = [];
     for (const entry of fresh) {
       for (const part of fitRunLogEntry(entry)) {
@@ -116,8 +124,9 @@ export class RunLogEventStore implements RunLogAppendStore {
         }
       }
     }
-    if (this.seq !== startSeq) {
+    if (this.seq !== this.committedSeq) {
       await client.updateRun(runId, { lastEventSeq: this.seq });
+      this.committedSeq = this.seq;
       this.options.onWritten();
     }
     return written;

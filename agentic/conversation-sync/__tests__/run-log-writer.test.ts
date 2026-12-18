@@ -164,6 +164,24 @@ describe('RunLogEventStore', () => {
 
     // Duplicate append is a no-op
     expect(await store.append(run.id, [makeEntry('e1', 'hi')])).toEqual([]);
+
+    // If updateRun fails after appendEvent succeeds, retrying the same batch advances lastEventSeq
+    let failUpdateOnce = true;
+    const origUpdate = client.updateRun.bind(client);
+    client.updateRun = async (id, patch) => {
+      if (failUpdateOnce) {
+        failUpdateOnce = false;
+        throw new Error('transient updateRun failure');
+      }
+      return origUpdate(id, patch);
+    };
+    await expect(store.append(run.id, [makeEntry('e2', 'cursor retry')])).rejects.toThrow(
+      'transient updateRun failure'
+    );
+    expect(client.runs.get(run.id)?.lastEventSeq).toBe(2);
+    // Retrying with the same (now seen) entry commits the pending cursor update
+    await store.append(run.id, [makeEntry('e2', 'cursor retry')]);
+    expect(client.runs.get(run.id)?.lastEventSeq).toBe(3);
   });
 });
 
