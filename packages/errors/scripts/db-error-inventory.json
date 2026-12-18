@@ -4995,6 +4995,14 @@
     "n_source": 1,
     "n_generated": 1
   },
+  "MFA_SECURITY_SETTINGS_MISSING": {
+    "count": 32,
+    "dynamic": false,
+    "sample": "MFA_SECURITY_SETTINGS_MISSING",
+    "n_source": 8,
+    "n_generated": 10,
+    "class": "public"
+  },
   "MISSING_FIXTURE_TYPE": {
     "count": 2,
     "dynamic": false,
