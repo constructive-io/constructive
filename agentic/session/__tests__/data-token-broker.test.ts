@@ -229,6 +229,52 @@ test('a sign-in filling both slots emits one event', () => {
   expect(change.mock.calls).toEqual([[{ databaseId: 'db', origin: 'sign-in' }]]);
 });
 
+test('readopting the same token refreshes app account fields without updating the builder or notifying', () => {
+  const { broker } = setup();
+  const token = input('owner', 'owner-token');
+  broker.adoptToken('db', { ...token, email: 'old@example.test', rememberMe: false });
+  const change = jest.fn();
+  broker.onChange(change);
+
+  expect(broker.adoptToken('db', {
+    ...token, email: 'new@example.test', expiresAt: FRESH + 1, rememberMe: true
+  })).toBe(false);
+  expect(broker.getActiveAccount('db')).toMatchObject({
+    email: 'new@example.test', expiresAt: FRESH + 1, rememberMe: true
+  });
+  expect(broker.getBuilderAccount('db')).toMatchObject({
+    email: 'old@example.test', expiresAt: FRESH, rememberMe: false
+  });
+  expect(change).not.toHaveBeenCalled();
+});
+
+test('only the app slot records request origins and retains them across reads of the same token', () => {
+  const { broker } = setup();
+  const token = input('owner', 'owner-token');
+  const authEndpoint = 'https://auth.example.test/graphql';
+  const requestOrigin = 'https://app.example.test';
+  broker.adoptToken('db', { ...token, authEndpoint, requestOrigin, rememberMe: false });
+  expect(broker.getBuilderAccount('db')).toMatchObject({ authEndpoint });
+  expect(broker.getBuilderAccount('db')).not.toHaveProperty('requestOrigin');
+
+  expect(broker.adoptToken('db', {
+    ...token, authEndpoint: 'https://other-auth.example.test/graphql'
+  })).toBe(false);
+  expect(broker.getActiveAccount('db')).toMatchObject({ requestOrigin, authEndpoint });
+
+  const newOrigin = 'https://other-app.example.test';
+  expect(broker.adoptToken('db', { ...token, requestOrigin: newOrigin })).toBe(true);
+  expect(broker.getActiveAccount('db')).toMatchObject({ requestOrigin: newOrigin, authEndpoint });
+  expect(broker.getBuilderAccount('db')).not.toHaveProperty('requestOrigin');
+
+  expect(broker.adoptToken('db', input('owner', 'new-token'))).toBe(true);
+  for (const account of [broker.getActiveAccount('db'), broker.getBuilderAccount('db')]) {
+    expect(account).toMatchObject({ token: 'new-token', rememberMe: false });
+    expect(account).not.toHaveProperty('requestOrigin');
+    expect(account).not.toHaveProperty('authEndpoint');
+  }
+});
+
 test('exportBuilders and restoreBuilder carry the builder slot', () => {
   const { broker } = setup();
   broker.adoptToken('db', input('owner', 'owner-token'));

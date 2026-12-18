@@ -84,6 +84,22 @@ export function validAuthEndpoint(value: unknown): string | undefined {
   }
 }
 
+function createAccount(
+  input: AdoptTokenInput,
+  previous: DataAuthAccount | null,
+  authEndpoint: string | undefined
+): DataAuthAccount {
+  const sameUser = previous?.userId === input.userId ? previous : null;
+  return {
+    userId: input.userId,
+    email: input.email || (sameUser ? sameUser.email : ''),
+    token: input.token,
+    expiresAt: input.expiresAt,
+    rememberMe: input.rememberMe ?? (sameUser ? sameUser.rememberMe : true),
+    ...(authEndpoint ? { authEndpoint } : {})
+  };
+}
+
 export class DataTokenBroker {
   private readonly realms = new Map<string, RealmAuthState>();
   private readonly listeners = new Set<(change: DataAuthChange) => void>();
@@ -185,17 +201,8 @@ export class DataTokenBroker {
 
   private setBuilder(state: DatabaseAuthState, input: AdoptTokenInput): boolean {
     const existing = state.builder;
-    const sameUser = existing?.userId === input.userId;
-    if (sameUser && existing.token === input.token) return false;
-    const authEndpoint = validAuthEndpoint(input.authEndpoint);
-    state.builder = {
-      userId: input.userId,
-      email: input.email || (sameUser ? existing.email : ''),
-      token: input.token,
-      expiresAt: input.expiresAt,
-      rememberMe: input.rememberMe ?? (sameUser ? existing.rememberMe : true),
-      ...(authEndpoint ? { authEndpoint } : {})
-    };
+    if (existing?.userId === input.userId && existing.token === input.token) return false;
+    state.builder = createAccount(input, existing, validAuthEndpoint(input.authEndpoint));
     return true;
   }
 
@@ -205,8 +212,7 @@ export class DataTokenBroker {
     const state = this.db(databaseId, realm);
     if (state.rejectedTokens.includes(input.token)) return false;
     const existing = state.account;
-    const sameUser = existing?.userId === input.userId;
-    const sameToken = sameUser && existing.token === input.token;
+    const sameToken = existing?.userId === input.userId && existing.token === input.token;
     const requestOrigin = input.requestOrigin || (sameToken ? existing.requestOrigin : undefined);
     const authEndpoint =
       (sameToken ? existing.authEndpoint : undefined) ?? validAuthEndpoint(input.authEndpoint);
@@ -215,12 +221,7 @@ export class DataTokenBroker {
       existing.requestOrigin === requestOrigin &&
       existing.authEndpoint === authEndpoint;
     state.account = {
-      userId: input.userId,
-      email: input.email || (sameUser ? existing.email : ''),
-      token: input.token,
-      expiresAt: input.expiresAt,
-      rememberMe: input.rememberMe ?? (sameUser ? existing.rememberMe : true),
-      ...(authEndpoint ? { authEndpoint } : {}),
+      ...createAccount(input, existing, authEndpoint),
       ...(requestOrigin ? { requestOrigin } : {})
     };
     const builderChanged = input.userId === this.builderUserId() && this.setBuilder(state, input);
