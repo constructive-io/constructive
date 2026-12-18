@@ -296,11 +296,11 @@ export class DataTokenBroker {
     return snapshots;
   }
 
-  restoreState(databaseId: string, account: DataAuthAccount, realm = this.realm()): void {
+  restoreState(databaseId: string, account: DataAuthAccount, realm?: string): void {
     this.restoreSlot('account', databaseId, account, realm);
   }
 
-  restoreBuilder(databaseId: string, account: DataAuthAccount, realm = this.realm()): void {
+  restoreBuilder(databaseId: string, account: DataAuthAccount, realm?: string): void {
     this.restoreSlot('builder', databaseId, account, realm);
   }
 

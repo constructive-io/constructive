@@ -236,6 +236,33 @@ test('both snapshot kinds preserve their realm even when restored from another r
   expect(restored.getBuilderToken('db')?.token).toBe('first-token');
 });
 
+test('unscoped snapshots restore to the default realm even when a named realm is active', () => {
+  let realm: string | undefined;
+  const options = { realm: () => realm, builderUserId: () => 'owner', now: () => NOW };
+  const broker = createDataTokenBroker(options);
+  broker.adoptToken('db', input('owner', 'default-token'));
+  realm = 'named';
+  broker.adoptToken('db', input('owner', 'named-token'));
+  const restored = createDataTokenBroker(options);
+
+  const [defaultAccount, namedAccount] = broker.exportState();
+  const [defaultBuilder, namedBuilder] = broker.exportBuilders();
+  expect(defaultAccount.realm).toBeUndefined();
+  expect(defaultBuilder.realm).toBeUndefined();
+  restored.restoreState(defaultAccount.databaseId, defaultAccount.account, defaultAccount.realm);
+  restored.restoreBuilder(defaultBuilder.databaseId, defaultBuilder.account, defaultBuilder.realm);
+  expect(restored.getActiveToken('db')).toBeNull();
+  expect(restored.getBuilderToken('db')).toBeNull();
+  restored.restoreState(namedAccount.databaseId, namedAccount.account, namedAccount.realm);
+  restored.restoreBuilder(namedBuilder.databaseId, namedBuilder.account, namedBuilder.realm);
+  expect(restored.getActiveToken('db')?.token).toBe('named-token');
+  expect(restored.getBuilderToken('db')?.token).toBe('named-token');
+
+  realm = undefined;
+  expect(restored.getActiveToken('db')?.token).toBe('default-token');
+  expect(restored.getBuilderToken('db')?.token).toBe('default-token');
+});
+
 test('observation exposes only metadata and subscriptions can be removed', () => {
   const broker = createDataTokenBroker({ realm: () => 'realm' });
   const changes: DataAuthChange[] = [];
