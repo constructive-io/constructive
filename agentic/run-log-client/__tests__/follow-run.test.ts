@@ -1,3 +1,5 @@
+import { getEventListeners } from 'node:events';
+
 import { passthroughReader, TranscriptReaderRegistry } from '@agentic-kit/run-log';
 
 import { GraphqlRunLogClient } from '../src/client';
@@ -119,6 +121,40 @@ describe('followRun', () => {
     await iterator.return();
   });
 
+  it('keeps records from successful pages when a later page fails', async () => {
+    const client = clientFor(fakeApi());
+    await client.append(RUN_ID, [messageEntry('a', 'one')]);
+    const iterator = followRun(client, RUN_ID, { sleep: noSleep, limit: 2 });
+
+    const initial = (await iterator.next()).value as RunView;
+    expect(initial.records.map((r) => r.seq)).toEqual([1]);
+
+    await client.append(RUN_ID, [
+      messageEntry('b', 'two', 'a'),
+      messageEntry('c', 'three', 'b'),
+      messageEntry('d', 'four', 'c'),
+    ]);
+    const read = client.read.bind(client);
+    const readSpy = jest
+      .spyOn(client, 'read')
+      .mockImplementationOnce(read)
+      .mockRejectedValueOnce(new Error('later page failed'));
+
+    const failed = (await iterator.next()).value as RunView;
+    expect(failed.phase).toBe('error');
+    expect(failed.error).toBe('later page failed');
+    expect(failed.records.map((r) => r.seq)).toEqual([1, 2, 3]);
+    expect(failed.cursor).toEqual({ afterSeq: 3 });
+
+    const recovered = (await iterator.next()).value as RunView;
+    expect(readSpy).toHaveBeenNthCalledWith(3, RUN_ID, { afterSeq: 3 }, 2);
+    expect(recovered.phase).toBe('live');
+    expect(recovered.error).toBeUndefined();
+    expect(recovered.records.map((r) => r.seq)).toEqual([1, 2, 3, 4]);
+    expect(recovered.cursor).toEqual({ afterSeq: 4 });
+    await iterator.return();
+  });
+
   it('wakes on a push instead of waiting out the poll delay', async () => {
     const api = fakeApi();
     const client = clientFor(api);
@@ -154,6 +190,28 @@ describe('followRun', () => {
       controller.abort();
     }
     expect(views).toHaveLength(1);
+  });
+
+  it('cancels the push wait before reading again after a poll', async () => {
+    const client = clientFor(fakeApi());
+    const controller = new AbortController();
+    let wakeSignal: AbortSignal | undefined;
+    const iterator = followRun(client, RUN_ID, {
+      signal: controller.signal,
+      sleep: noSleep,
+      waitForChange: (signal) => {
+        wakeSignal = signal;
+        return new Promise<void>((resolve) => {
+          signal?.addEventListener('abort', () => resolve(), { once: true });
+        });
+      },
+    });
+    await iterator.next();
+    expect((await iterator.next()).done).toBe(false);
+    expect(wakeSignal?.aborted).toBe(true);
+    expect(getEventListeners(wakeSignal!, 'abort')).toHaveLength(0);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+    await iterator.return();
   });
 
   it('renders a run written by a foreign harness, from the client’s readers', async () => {

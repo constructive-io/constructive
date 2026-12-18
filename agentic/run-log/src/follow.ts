@@ -13,6 +13,7 @@
 
 import type { RunEventRecord } from './record';
 import { cursorAfter, type RunLogCursor, type RunLogReadStore, START } from './store';
+import { waitForRunChange } from './wait';
 
 export interface FollowOptions {
   cursor?: RunLogCursor;
@@ -20,27 +21,14 @@ export interface FollowOptions {
   pollIntervalMs?: number;
   /** Records per read. */
   limit?: number;
-  /** Resolves when the run may have new records; races the poll delay. */
+  /** Resolves when the run may have new records; use the signal to cancel the wait. */
   waitForChange?: (signal?: AbortSignal) => Promise<void>;
   /** Stop following once this returns true for the batch just yielded. */
   isTerminal?: (records: readonly RunEventRecord[]) => boolean;
   signal?: AbortSignal;
-  /** Injectable for tests; defaults to `setTimeout`. */
+  /** Injectable for tests; use the signal to cancel the delay. Defaults to `setTimeout`. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
-
-const defaultSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true }
-    );
-  });
 
 /**
  * Yield every batch of new records until the run reaches a terminal state or
@@ -53,7 +41,6 @@ export async function* follow(
   options: FollowOptions = {}
 ): AsyncGenerator<RunEventRecord[], void, void> {
   const pollIntervalMs = options.pollIntervalMs ?? 500;
-  const sleep = options.sleep ?? defaultSleep;
   let cursor = options.cursor ?? START;
 
   while (!options.signal?.aborted) {
@@ -67,14 +54,7 @@ export async function* follow(
       continue;
     }
 
-    if (options.waitForChange) {
-      await Promise.race([
-        options.waitForChange(options.signal),
-        sleep(pollIntervalMs, options.signal)
-      ]);
-    } else {
-      await sleep(pollIntervalMs, options.signal);
-    }
+    await waitForRunChange(pollIntervalMs, options.signal, options.waitForChange, options.sleep);
   }
 }
 
