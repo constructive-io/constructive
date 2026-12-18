@@ -417,4 +417,48 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
       client.close();
     }
   });
+
+  test('enforces requiredCapabilities even when local: true', async () => {
+    let wsAttempts = 0;
+    const client = createMachineClient({
+      transport: {
+        relayUrl: 'http://127.0.0.1:7788',
+        databaseId: dbId,
+        machineId,
+        label: 'Local Host',
+        local: true,
+        requiredCapabilities: ['fs', 'terminal'],
+        fetchFn: async () =>
+          jsonResponse({
+            ok: true,
+            facts: {
+              hostname: 'localhost',
+              platform: 'linux',
+              arch: 'x64',
+              version: '0.5.0',
+              kind: 'desktop',
+              capabilities: ['fs']
+            }
+          }),
+        createWebSocket: (url, protocols) => {
+          wsAttempts++;
+          return createFakeSocket(url, protocols).socket;
+        }
+      },
+      authorization: { getBearer: () => validToken }
+    });
+
+    try {
+      client.connect();
+      await new Promise(r => setTimeout(r, 25));
+      expect(wsAttempts).toBe(0);
+      expect(client.connectionState).toEqual({
+        status: 'unsupported_capability',
+        missing: ['terminal'],
+        message: 'Local Host is missing required capabilities: terminal'
+      });
+    } finally {
+      client.close();
+    }
+  });
 });

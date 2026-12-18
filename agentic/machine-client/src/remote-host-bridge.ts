@@ -289,10 +289,20 @@ export class RemoteHostBridge implements HostBridge {
       throw new RemoteBridgeError(res.status, `Machine status failed (HTTP ${res.status})`);
     }
     if (this.capabilities.local) {
+      let facts = this.latestFacts;
+      try {
+        const body = (await res.json()) as { facts?: HostFacts | null } | null;
+        if (body && typeof body === 'object' && body.facts && typeof body.facts === 'object') {
+          facts = body.facts;
+          this.latestFacts = facts;
+        }
+      } catch {
+        // Local /health endpoints may return plain text without JSON facts
+      }
       return {
         online: true,
         machineId: this.machineId,
-        facts: this.latestFacts,
+        facts,
         connectedAt: null,
         activeStreams: 0,
         viewerCount: 1

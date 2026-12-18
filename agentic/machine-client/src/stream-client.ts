@@ -250,7 +250,9 @@ export class TunnelStreamClient {
       }
 
       let initialViewerCount: number | undefined;
-      if (!this.opts.local) {
+      const needsCapabilityCheck =
+        Boolean(this.opts.requiredCapabilities && this.opts.requiredCapabilities.length > 0);
+      if (!this.opts.local || needsCapabilityCheck) {
         try {
           const status = await this.opts.getStatus();
           if (!status.online) {
