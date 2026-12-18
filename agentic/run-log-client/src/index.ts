@@ -13,8 +13,8 @@
  */
 export {
   ATTACHABLE_STATUSES,
-  createRunLogClient,
   type CreateRunInput,
+  createRunLogClient,
   type CreateThreadInput,
   GraphqlRunLogClient,
   isSeqConflict,
@@ -63,7 +63,9 @@ export {
   type RealtimeWakeupOptions,
   type RunLogWsClient,
 } from './realtime';
+export { withReassembledRunLog } from './reassembled-log';
 export { isMissingRunSurface } from './surface';
+export { readThreadLogs, threadEntries, type ThreadHistoryCursor } from './thread-history';
 export {
   createGraphqlRequest,
   type GraphqlRequest,
@@ -94,3 +96,4 @@ export type {
   ToolCallStatus,
   ToolStateProjection,
 } from '@agentic-kit/run-log';
+export { turnInProgress } from '@agentic-kit/run-log';

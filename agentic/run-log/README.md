@@ -81,6 +81,19 @@ for await (const batch of follow(store, 'run-1', { waitForChange })) {
 | `projectToolState` | what is running, what is waiting on a human, and how the gate settled each call (approvals and gate decisions ride in the log as pi `custom` messages, so a surface that reconnects hours later still sees a pending request) |
 | `projectSpans` | how long each step took, and inside what — tool spans (call → result), model spans, approval spans (request → answer) with parents, for a timeline |
 | `projectSession` | a pi session file — the resume path, cloud → local included |
+| `statsFromRecords` | transcript counts, context size, activity times, and metered usage; use `transcriptStats` for unwrapped Pi history |
+| `projectPiTurnSpans` | completed Pi turns timed from session write times, including steer and stop markers |
+
+For raw Pi history inspectors, `rawRows` labels entries without changing them.
+Apply `withoutImageData` separately if the display should omit base64 images.
+`toPiTranscriptRecords` adapts older, unwrapped Pi entries for the record projectors.
+
+For a transport with Desktop's 64 KiB entry limit, pass the result of
+`fitRunLogEntry(entry)` to the existing store's `append`. The
+`airpage.transport.chunk` and `airpage.transport.reference` wire types are
+preserved for historical logs. `reassembleRunLog` returns only committed
+logical records and preserves their original payload at the reference sequence.
+`projectSession` also accepts physical chunk records directly.
 
 All of them are pure and total: the same records always produce the same output, whichever host wrote them, which is the property the tests assert as *placement invariance*.
 
