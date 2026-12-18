@@ -80,6 +80,7 @@ export interface RemoteRun {
   status: RunStatus;
   placement?: string | null;
   lastEventSeq?: number | null;
+  createdAt?: string;
   updatedAt: string;
 }
 

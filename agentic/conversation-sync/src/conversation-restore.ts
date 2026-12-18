@@ -135,7 +135,7 @@ export type RestoreSkipReason =
 
 export type RestoreOutcome =
   | { kind: 'restored'; conversationId: string }
-  | { kind: 'updated'; conversationId: string }
+  | { kind: 'updated'; conversationId: string; deferredLive?: boolean }
   | { kind: 'skipped'; reason: RestoreSkipReason };
 
 /**
@@ -150,6 +150,7 @@ export class ConversationRestoreService {
   private readonly cloudAgentsEnabled: boolean;
   private activeScopeKey: string | null = null;
   private readonly failedRestores = new Map<string, number>();
+  private readonly liveDeferred = new Set<string>();
 
   constructor(deps: ConversationRestoreDeps) {
     this.deps = deps;
@@ -177,6 +178,7 @@ export class ConversationRestoreService {
       if (this.activeScopeKey) await this.checkpoints.clear(this.activeScopeKey);
       this.activeScopeKey = null;
       this.failedRestores.clear();
+      this.liveDeferred.clear();
       return [];
     }
 
@@ -193,11 +195,15 @@ export class ConversationRestoreService {
       }
       this.activeScopeKey = clients.scopeKey;
       this.failedRestores.clear();
+      this.liveDeferred.clear();
     }
 
     const listedAt = nextSyncStep();
     const listingStartedAt = this.clock.now();
-    if (since === null) this.failedRestores.clear();
+    if (since === null) {
+      this.failedRestores.clear();
+      this.liveDeferred.clear();
+    }
 
     let threads: RemoteThread[];
     try {
@@ -224,7 +230,14 @@ export class ConversationRestoreService {
       try {
         const outcome = await this.restoreThread(clients.runLog, thread, clients.scope, listedAt);
         if (outcome.kind !== 'skipped') restored.push(outcome.conversationId);
-        if (this.activeScopeKey === clients.scopeKey) this.failedRestores.delete(thread.id);
+        if (this.activeScopeKey === clients.scopeKey) {
+          this.failedRestores.delete(thread.id);
+          const deferredLive =
+            (outcome.kind === 'skipped' && outcome.reason === 'live-session') ||
+            (outcome.kind === 'updated' && outcome.deferredLive === true);
+          if (deferredLive) this.liveDeferred.add(thread.id);
+          else this.liveDeferred.delete(thread.id);
+        }
       } catch (err) {
         this.deps.logger?.warn?.(
           `[conversation-sync] pull failed for thread ${thread.id}: ${describeSyncError(err)}`
@@ -259,15 +272,18 @@ export class ConversationRestoreService {
       clients.runLog.listChangedRuns(changedSince),
     ]);
     const listed = new Map(threads.map((thread) => [thread.id, thread]));
-    const missing = [...new Set([...runs.map((run) => run.threadId), ...this.retryIds()])].filter(
-      (id) => !listed.has(id)
-    );
+    const missing = [
+      ...new Set([...runs.map((run) => run.threadId), ...this.retryIds(), ...this.liveDeferred]),
+    ].filter((id) => !listed.has(id));
     if (missing.length) {
       for (const thread of await clients.threads.listThreads({ ids: missing })) {
         listed.set(thread.id, thread);
       }
       for (const threadId of this.retryIds()) {
         if (!listed.has(threadId)) this.failedRestores.delete(threadId);
+      }
+      for (const threadId of [...this.liveDeferred]) {
+        if (!listed.has(threadId)) this.liveDeferred.delete(threadId);
       }
     }
     return [...listed.values()];
@@ -346,17 +362,31 @@ export class ConversationRestoreService {
     if (local) await this.adoptRemoteTitle(local, thread);
     const skip = (reason: RestoreSkipReason): RestoreOutcome =>
       unheld && local
-        ? { kind: 'updated', conversationId: local.id }
+        ? {
+            kind: 'updated',
+            conversationId: local.id,
+            ...(reason === 'live-session' ? { deferredLive: true } : {}),
+          }
         : { kind: 'skipped', reason };
 
-    const runs = await runLog.listRuns(thread.id);
-    if (runs.length === 0) return skip('no-runs');
+    const rawRuns = await runLog.listRuns(thread.id);
+    if (rawRuns.length === 0) return skip('no-runs');
+    const runs = sortRunsChronologically(rawRuns);
     if (!this.stillWanted(scope, identity)) return skip('deletion-pending');
 
     const remoteLatestAt = Math.max(...runs.map((run) => Date.parse(run.updatedAt)));
     if (local && this.deps.isSessionLive(local.id)) return skip('live-session');
 
     if (this.cloudAgentsEnabled && runs.at(-1)?.placement === PLACEMENT_CLOUD) {
+      if (local?.placement === PLACEMENT_CLOUD) return skip('up-to-date');
+      if (local?.sessionKey) {
+        const localText = await this.deps.localSessions.read(local.sessionKey);
+        if (localText.trim()) {
+          const remoteLogs = await readRestoreLogs(runLog, runs);
+          if (this.deps.isSessionLive(local.id)) return skip('live-session');
+          if (shouldKeepLocalSession(localText, remoteLogs)) return skip('up-to-date');
+        }
+      }
       const restored = await this.restoreCloudThread(thread, identity, runs, local, scope);
       return restored ?? skip('up-to-date');
     }
@@ -378,6 +408,7 @@ export class ConversationRestoreService {
     const conversationId = local?.id ?? thread.id;
 
     if (!this.stillWanted(scope, identity)) return skip('deletion-pending');
+    if (this.deps.isSessionLive(conversationId)) return skip('live-session');
     const jsonl = projectRestoredSession(logs, {
       sessionId: conversationId,
       cwd: projectId ? projects.get(projectId)?.cwd : undefined,
@@ -390,6 +421,7 @@ export class ConversationRestoreService {
     });
 
     if (!this.stillWanted(scope, identity)) return skip('deletion-pending');
+    if (this.deps.isSessionLive(conversationId)) return skip('live-session');
     const open = findLastRun(runs, (run) => !isTerminalStatus(run.status));
     await conversations.upsertRestored({
       id: conversationId,
@@ -466,6 +498,14 @@ export class ConversationRestoreService {
     );
     return { kind: 'project', projectId: created.id };
   }
+}
+
+function sortRunsChronologically(runs: readonly RemoteRun[]): RemoteRun[] {
+  return [...runs].sort((a, b) => {
+    const aTime = Date.parse(a.createdAt ?? a.updatedAt);
+    const bTime = Date.parse(b.createdAt ?? b.updatedAt);
+    return aTime - bTime;
+  });
 }
 
 function findLastRun<T>(items: readonly T[], predicate: (item: T) => boolean): T | undefined {
