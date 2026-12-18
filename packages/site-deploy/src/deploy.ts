@@ -38,7 +38,7 @@ import { walkDirectory } from './walk';
 
 /** Preview ref names become hostname labels, so they must be one. */
 const PREVIEW_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
-const siteActivations = new Map<string, Promise<boolean>>();
+const siteLocks = new Map<string, Promise<void>>();
 
 /** The existing release row of a site, if it has one. */
 interface ExistingRelease {
@@ -184,9 +184,9 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
   throwIfAborted(signal);
 
   // 5. Write the manifest — this is the commit.
-  const release = existing
-    ? await updateRelease(api, names, existing.id, manifest)
-    : await createRelease(api, names, siteId, databaseId, manifest);
+  const release = await withSiteLock(siteId, () => existing
+    ? updateRelease(api, names, existing.id, manifest)
+    : createRelease(api, names, siteId, databaseId, manifest));
   onProgress?.({
     type: 'manifest',
     commitId: release.commitId,
@@ -254,8 +254,7 @@ async function activateCommit(
   options?: PublishCommitOptions,
 ): Promise<boolean> {
   const onlyIfLatest = options?.onlyIfLatest;
-  const previous = siteActivations.get(siteId) ?? Promise.resolve(false);
-  const activation = previous.catch(() => false).then(async () => {
+  return withSiteLock(siteId, async () => {
     try {
       if (onlyIfLatest) {
         const existing = await fetchExistingRelease(api, names, siteId);
@@ -273,11 +272,17 @@ async function activateCommit(
       );
     }
   });
-  siteActivations.set(siteId, activation);
+}
+
+async function withSiteLock<T>(siteId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = siteLocks.get(siteId) ?? Promise.resolve();
+  const work = previous.then(fn);
+  const settled = work.then((): void => undefined, (): void => undefined);
+  siteLocks.set(siteId, settled);
   try {
-    return await activation;
+    return await work;
   } finally {
-    if (siteActivations.get(siteId) === activation) siteActivations.delete(siteId);
+    if (siteLocks.get(siteId) === settled) siteLocks.delete(siteId);
   }
 }
 

@@ -185,15 +185,15 @@ describe('deploySite', () => {
     ]);
   });
 
-  it('does not publish a release superseded while its manifest response is pending', async () => {
+  it('does not publish a release superseded while previewing it', async () => {
     const server = createMockServer();
-    const firstCommitted = deferred();
+    const firstPreviewed = deferred();
     const resumeFirst = deferred();
     const firstEvents: DeployProgress[] = [];
     const firstApi: GraphQLExecutor = async (query, variables) => {
       const data = await server.api(query, variables);
-      if (data.createSiteRelease) {
-        firstCommitted.resolve();
+      if (data.setSitePreview) {
+        firstPreviewed.resolve();
         await resumeFirst.promise;
       }
       return data;
@@ -203,10 +203,11 @@ describe('deploySite', () => {
       ...options,
       api: firstApi,
       source: build,
+      preview: 'staging',
       onProgress: (event) => firstEvents.push(event),
     });
 
-    await firstCommitted.promise;
+    await firstPreviewed.promise;
     try {
       const second = await deploySite({
         ...options,
@@ -223,6 +224,37 @@ describe('deploySite', () => {
     expect(firstEvents.some((event) => event.type === 'published')).toBe(false);
     expect(server.activeCommitId).toBe('commit-2');
     expect(server.countOf('updateSite')).toBe(1);
+  });
+
+  it('waits for activation before writing a new preview manifest for the same site', async () => {
+    const server = createMockServer();
+    const updating = deferred();
+    const resume = deferred();
+    const options = { ...base, api: server.api, putObject: server.putObject };
+    const first = await deploySite({ ...options, source: build });
+    const api: GraphQLExecutor = async (query, variables) => {
+      if (query.includes('mutation PublishSiteRelease')) {
+        updating.resolve();
+        await resume.promise;
+      }
+      return server.api(query, variables);
+    };
+    const publish = publishCommit(api, deployNames(), base.siteId, first.commitId, { onlyIfLatest: true });
+    await updating.promise;
+    const preview = deploySite({
+      ...options,
+      source: [file('index.html', '<h1>new home</h1>')],
+      preview: 'staging',
+    });
+
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    resume.resolve();
+    await Promise.all([publish, preview]);
+
+    const writes = server.calls.map(({ operation }) => operation)
+      .filter((operation) => operation === 'updateSite' || operation === 'updateSiteRelease');
+    expect(writes).toEqual(['updateSite', 'updateSiteRelease']);
+    expect(server.activeCommitId).toBe(first.commitId);
   });
 
   it('points a preview ref at the new commit and returns its hostname', async () => {
