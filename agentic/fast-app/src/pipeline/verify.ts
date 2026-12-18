@@ -35,6 +35,8 @@ export type VerifyAppOptions = {
   routesCheck?: boolean;
   /** Run headless Chromium CDP render check if a Chromium binary is installed. Defaults to true. */
   cdpCheck?: boolean;
+  /** Reuse a caller-owned dev server. Only that caller may restart or stop it. */
+  devServer?: { url: string; restart?: () => Promise<string> };
   /** Run static production export (`pnpm build`) and verify `out/index.html`. Defaults to false. */
   staticBuild?: boolean;
   /** Environment override. */
@@ -61,10 +63,12 @@ const ERROR_BODY_PATTERNS = [
   /data-app-error=/i
 ];
 
-async function checkRouteHttp(baseUrl: string, route: string): Promise<RouteHttpCheck> {
+async function checkRouteHttp(baseUrl: string, route: string, signal?: AbortSignal): Promise<RouteHttpCheck> {
+  signal?.throwIfAborted();
+  const timeout = AbortSignal.timeout(15_000);
   try {
     const res = await fetch(new URL(route, baseUrl).toString(), {
-      signal: AbortSignal.timeout(15_000)
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
     });
     const body = await res.text();
     if (!res.ok) {
@@ -82,6 +86,7 @@ async function checkRouteHttp(baseUrl: string, route: string): Promise<RouteHttp
     }
     return { route, status: res.status, ok: true };
   } catch (err) {
+    signal?.throwIfAborted();
     return {
       route,
       status: 0,
@@ -136,13 +141,26 @@ export async function verifyApp(
 
   if (options.routesCheck !== false) {
     const routes = options.routes?.length ? options.routes : discoverAppRoutes(resolvedProject);
-    const server = await startDevServer({ appDir, framework, env, signal: options.signal });
+    const server = options.devServer
+      ? undefined
+      : await startDevServer({ appDir, framework, env, signal: options.signal });
+    let url = options.devServer?.url ?? server.url;
     try {
       for (const route of routes) {
-        const check = await checkRouteHttp(server.url, route);
-        routeChecks.push(check);
+        routeChecks.push(await checkRouteHttp(url, route, options.signal));
+      }
+      if (options.devServer?.restart && routeChecks.some(({ status }) => status === 404)) {
+        options.signal?.throwIfAborted();
+        url = await options.devServer.restart();
+        for (const [index, check] of routeChecks.entries()) {
+          if (check.status === 404) {
+            routeChecks[index] = await checkRouteHttp(url, check.route, options.signal);
+          }
+        }
+      }
+      for (const check of routeChecks) {
         if (!check.ok) {
-          failures.push(`Route ${route} failed: ${check.error ?? `HTTP ${check.status}`}`);
+          failures.push(`Route ${check.route} failed: ${check.error ?? `HTTP ${check.status}`}`);
         }
       }
 
@@ -161,8 +179,8 @@ export async function verifyApp(
           });
           try {
             renderResult = await checker.check(
-              server.url,
-              routes,
+              url,
+              routeChecks.filter(({ ok }) => ok).map(({ route }) => route),
               options.renderAccount,
               options.signal
             );
@@ -175,7 +193,7 @@ export async function verifyApp(
         }
       }
     } finally {
-      await server.stop();
+      await server?.stop();
     }
   }
 

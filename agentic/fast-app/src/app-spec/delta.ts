@@ -223,7 +223,18 @@ function droppedTables(run: Run): ModelTable[] {
 }
 
 function dropTables(run: Run) {
-  for (const was of droppedTables(run)) {
+  const dropping = droppedTables(run);
+  const dropKind = (table: ModelTable) => table.link ? 'drop_link' : 'drop_table';
+  const incoming = new Map<string, Set<string>>();
+  for (const table of dropping) {
+    for (const { key } of table.keys.values()) {
+      if (key.to === table.name) continue;
+      const dependencies = incoming.get(key.to) ?? new Set<string>();
+      dependencies.add(`${dropKind(table)}:${table.name}`);
+      incoming.set(key.to, dependencies);
+    }
+  }
+  for (const was of dropping) {
     const name = was.name;
     const rows = run.options.rows?.[name];
     // Left unticked, an entity goes back into the spec when every table it
@@ -235,13 +246,16 @@ function dropTables(run: Run) {
     const text = was.link
       ? dropText.link(name, was.link.between, rows)
       : dropText.table(name, rows, Boolean(kept), protectedColumns(run, name));
-    // A key that points at this table goes first, or the delete fails.
-    const requires = run.delta.destructive
-      .filter((change) => change.kind === 'drop_key' && change.target === name)
-      .map((change) => change.id);
+    // The incoming key or its source table must be removed before this table.
+    const requires = [
+      ...run.delta.destructive
+        .filter((change) => change.kind === 'drop_key' && change.target === name)
+        .map((change) => change.id),
+      ...(incoming.get(name) ?? [])
+    ];
     destroy(
       run,
-      was.link ? 'drop_link' : 'drop_table',
+      dropKind(was),
       name,
       was.path,
       text,
