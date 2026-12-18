@@ -96,6 +96,7 @@ export interface FakeApi {
   request: GraphqlRequest;
   run: FakeRunRow;
   events: FakeEventRow[];
+  advanceCursorOnInsert?: boolean;
   /** Runs before an insert, so a test can let another writer win a race. */
   beforeInsert?: (row: FakeEventRow) => void;
   calls: string[];
@@ -159,6 +160,7 @@ export function fakeApi(run: FakeRunRow = fakeRun()): FakeApi {
         );
       }
       api.events.push(row);
+      if (api.advanceCursorOnInsert) api.run.lastEventSeq = row.seq;
       return { createAgentEvent: { agentEvent: selected(row) } } as T;
     }
     if (query.includes('mutation AdvanceRun(')) {

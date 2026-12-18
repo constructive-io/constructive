@@ -336,7 +336,7 @@ export class GraphqlRunLogClient implements RunLogStore {
   }
 
   /**
-   * Append entries, allocating `seq` from the run's cursor and advancing it.
+   * Append entries, allocating `seq` from the run's cursor.
    *
    * Two writers racing is normal here (a user sends a message while the Job
    * appends a result), so the sequence is not reserved up front: each insert is
@@ -462,6 +462,9 @@ export class GraphqlRunLogClient implements RunLogStore {
   }
 
   private async advanceRun(runId: string, seq: number): Promise<void> {
+    // A server-owned cursor may already be at or past this batch. Only older
+    // servers need the patch, which isn't atomic with this read.
+    if ((await this.getRun(runId)).lastEventSeq >= seq) return;
     await this.request(advanceRunDocument(this.names), {
       input: { id: runId, [this.names.runPatch]: { lastEventSeq: seq } },
     });

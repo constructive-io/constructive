@@ -85,6 +85,28 @@ describe('GraphqlRunLogClient appends', () => {
     const more = await client.append(RUN_ID, [messageEntry('b', 'two', 'a')]);
     expect(more.map((r) => r.seq)).toEqual([2]);
     expect(api.run.lastEventSeq).toBe(2);
+    expect(api.calls.filter((call) => call === 'advance')).toHaveLength(2);
+  });
+
+  it('does not patch a cursor already advanced by the server or a concurrent append', async () => {
+    const api = fakeApi();
+    api.advanceCursorOnInsert = true;
+    const other = clientFor(api);
+    const client = new GraphqlRunLogClient({
+      request: async <T,>(query: string, variables?: Record<string, unknown>) => {
+        const data = await api.request<T>(query, variables);
+        if (query.includes('mutation AppendRunEvent(')) {
+          await other.append(RUN_ID, [messageEntry('b', 'two', 'a')]);
+        }
+        return data;
+      },
+    });
+
+    const written = await client.append(RUN_ID, [messageEntry('a', 'one')]);
+    expect(written.map((r) => r.seq)).toEqual([1]);
+    expect(api.events.map((r) => r.seq)).toEqual([1, 2]);
+    expect(api.run.lastEventSeq).toBe(2);
+    expect(api.calls).not.toContain('advance');
   });
 
   it('appending nothing touches nothing', async () => {
