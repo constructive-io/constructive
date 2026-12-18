@@ -1,6 +1,6 @@
 {
   "name": "@constructive-db/machine-client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Portable browser- and Node-safe client for Constructive v2 reverse-tunnel machine hosts.",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",

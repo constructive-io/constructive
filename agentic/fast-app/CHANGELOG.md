@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.4.0...@agentic-kit/fast-app@0.5.0) (2026-12-18)
+
+### Features
+
+- **agentic:** app builder plan/build/verify phases in fast-app and db-tools ([#2191](https://github.com/constructive-io/constructive/issues/2191)) ([d8eeeb5](https://github.com/constructive-io/constructive/commit/d8eeeb52ba1f4b797c57beb1be3ce116fcaf62e7))
+
 # [0.4.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.3.2...@agentic-kit/fast-app@0.4.0) (2026-12-16)
 
 ### Features

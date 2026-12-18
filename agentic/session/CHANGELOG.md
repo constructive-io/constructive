@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.9.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.8.0...@agentic-kit/session@0.9.0) (2026-12-18)
+
+### Bug Fixes
+
+- **cli:** classify DOMAIN_ALREADY_CLAIMED, suffix default app DB names, and clarify browser SSO errors ([#2179](https://github.com/constructive-io/constructive/issues/2179)) ([c6b92d8](https://github.com/constructive-io/constructive/commit/c6b92d85ff85002cbe2b9cee547eb407a807df82))
+
+### Features
+
+- **session:** add host-neutral data token broker and db-tools adapter ([#2188](https://github.com/constructive-io/constructive/issues/2188)) ([b5db0e9](https://github.com/constructive-io/constructive/commit/b5db0e972a35da1564173f3893919bf4e26ffb8a))
+
 # [0.8.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.7.4...@agentic-kit/session@0.8.0) (2026-12-16)
 
 ### Features

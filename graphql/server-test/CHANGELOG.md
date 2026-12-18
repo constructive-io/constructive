@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.48.2](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.1...graphql-server-test@3.48.2) (2026-12-18)
+
+### Bug Fixes
+
+- **server:** answer a retryable 503 when a service keeps changing during its handler builds ([#2184](https://github.com/constructive-io/constructive/issues/2184)) ([49df04b](https://github.com/constructive-io/constructive/commit/49df04bbf5516d6ac08c9e39d552db6ad2de6bec))
+- **server:** log structured GraphQL request summaries and quiet [auth] trace noise ([#2186](https://github.com/constructive-io/constructive/issues/2186)) ([21b2760](https://github.com/constructive-io/constructive/commit/21b2760513c5367105820eb396fe78009417166e))
+- **server:** return retryable 503 on route-resolution race and stop double-eviction in flushService ([#2185](https://github.com/constructive-io/constructive/issues/2185)) ([b452015](https://github.com/constructive-io/constructive/commit/b452015a67985c94eee0111c91a140e05f031a3c))
+
 ## [3.48.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.0...graphql-server-test@3.48.1) (2026-12-15)
 
 ### Bug Fixes

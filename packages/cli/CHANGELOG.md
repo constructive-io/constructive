@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.7.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.7.0...@constructive-io/cli@10.7.1) (2026-12-18)
+
+### Bug Fixes
+
+- **cli:** classify DOMAIN_ALREADY_CLAIMED, suffix default app DB names, and clarify browser SSO errors ([#2179](https://github.com/constructive-io/constructive/issues/2179)) ([c6b92d8](https://github.com/constructive-io/constructive/commit/c6b92d85ff85002cbe2b9cee547eb407a807df82))
+
 # [10.7.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.6.2...@constructive-io/cli@10.7.0) (2026-12-16)
 
 ### Features

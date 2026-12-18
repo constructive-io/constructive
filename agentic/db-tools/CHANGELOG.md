@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.22.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.21.0...@agentic-kit/db-tools@0.22.0) (2026-12-18)
+
+### Bug Fixes
+
+- **cli:** classify DOMAIN_ALREADY_CLAIMED, suffix default app DB names, and clarify browser SSO errors ([#2179](https://github.com/constructive-io/constructive/issues/2179)) ([c6b92d8](https://github.com/constructive-io/constructive/commit/c6b92d85ff85002cbe2b9cee547eb407a807df82))
+- **server:** answer a retryable 503 when a service keeps changing during its handler builds ([#2184](https://github.com/constructive-io/constructive/issues/2184)) ([49df04b](https://github.com/constructive-io/constructive/commit/49df04bbf5516d6ac08c9e39d552db6ad2de6bec))
+
+### Features
+
+- **agentic:** app builder plan/build/verify phases in fast-app and db-tools ([#2191](https://github.com/constructive-io/constructive/issues/2191)) ([d8eeeb5](https://github.com/constructive-io/constructive/commit/d8eeeb52ba1f4b797c57beb1be3ce116fcaf62e7))
+
 # [0.21.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.20.4...@agentic-kit/db-tools@0.21.0) (2026-12-16)
 
 ### Features

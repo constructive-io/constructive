@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.9.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.8.4...@agentic-kit/run-log@0.9.0) (2026-12-18)
+
+### Features
+
+- **run-log:** fold Desktop transcript projections and history reassembly into run-log packages ([#2189](https://github.com/constructive-io/constructive/issues/2189)) ([a747369](https://github.com/constructive-io/constructive/commit/a747369cb452122d97d74ea8dd52822373f635db))
+
 ## [0.8.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.8.3...@agentic-kit/run-log@0.8.4) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/run-log

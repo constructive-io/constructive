@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.4.5...@constructive-db/machine-runner@0.5.0) (2026-12-18)
+
+### Features
+
+- **coding-host:** add headless Pi coding host package ([#2194](https://github.com/constructive-io/constructive/issues/2194)) ([4afd4c5](https://github.com/constructive-io/constructive/commit/4afd4c57861b229fb3e431891fc5f723f7b68a56))
+
 ## [0.4.5](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.4.4...@constructive-db/machine-runner@0.4.5) (2026-12-16)
 
 **Note:** Version bump only for package @constructive-db/machine-runner
