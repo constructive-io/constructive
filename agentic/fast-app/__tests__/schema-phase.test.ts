@@ -101,3 +101,30 @@ it('distinguishes two SQL column names that differ only by an underscore', async
   })).resolves.toEqual(after);
   expect(readMeta).toHaveBeenCalledTimes(2);
 });
+
+const rewrittenFieldCalls: DeltaCall[] = [
+  { tool: 'create_field', params: { table_name: 'projects', field_name: 'is_a', type: 'boolean' } },
+  {
+    tool: 'provision_blueprint',
+    params: {
+      name: 'project_extension', description: 'Add a flag',
+      definition: {
+        tables: [{ table_name: 'projects', policies: [], fields: [{ name: 'is_a', type: 'boolean' }] }]
+      }
+    }
+  }
+];
+
+it.each(rewrittenFieldCalls)('waits for the stored column name from $tool', async (call) => {
+  const before = [{ name: 'Projects', fields: [{ name: 'id' }] }];
+  const after = [{ name: 'Projects', fields: [{ name: 'id' }, { name: 'isa', columnName: 'isa' }] }];
+  const readMeta = jest.fn().mockResolvedValueOnce(before).mockResolvedValue(after);
+  await expect(applyAppSchema({
+    calls: [call],
+    apply: async () => {},
+    readMeta,
+    pollMs: 0,
+    deadlineMs: 1000
+  })).resolves.toEqual(after);
+  expect(readMeta).toHaveBeenCalledTimes(2);
+});

@@ -1,4 +1,5 @@
 import { normalizeType } from '@agentic-kit/db-tools/schema-model/normalize';
+import { storedName } from '@agentic-kit/db-tools/schema-resolve';
 import { waitForSchema, type WaitForSchemaOptions } from '@agentic-kit/db-tools/schema-settle';
 
 import type { DeltaCall } from '../app-spec/delta-types';
@@ -69,20 +70,21 @@ export function schemaExpectations(
       ...definition
     });
   };
+  const setNewColumn = (table: string, name: string) => set(table, true, storedName(name) ?? name);
   for (const { table, present, column, ...definition } of existing) set(table, present, column, definition);
   for (const call of calls) {
     switch (call.tool) {
     case 'provision_blueprint':
       for (const table of call.params.definition.tables) {
         set(table.table_name, true);
-        for (const field of table.fields ?? []) set(table.table_name, true, field.name);
+        for (const field of table.fields ?? []) setNewColumn(table.table_name, field.name);
       }
       for (const relation of call.params.definition.relations ?? []) {
-        set(relation.source_table, true, relation.field_name);
+        setNewColumn(relation.source_table, relation.field_name);
       }
       break;
     case 'create_field':
-      set(call.params.table_name, true, call.params.field_name);
+      setNewColumn(call.params.table_name, call.params.field_name);
       break;
     case 'update_field': {
       const { table_name: table, field_name: column, new_name: renamed, is_required: required } = call.params;
@@ -110,7 +112,7 @@ export function schemaExpectations(
       set(call.params.table_name, false);
       break;
     case 'secure_table_provision':
-      for (const field of call.params.fields ?? []) set(call.params.table_name, true, field.name);
+      for (const field of call.params.fields ?? []) setNewColumn(call.params.table_name, field.name);
       for (const node of call.params.nodes ?? []) {
         if (typeof node !== 'string' && node.$type === 'DataStatusField') {
           const name = node.data?.field_name;
