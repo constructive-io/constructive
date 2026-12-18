@@ -109,12 +109,7 @@ function updateBuildRecord(
   const file = path.join(path.resolve(projectDir), PROJECT_BUILD_FILE);
   const lock = `${file}.lock`;
   mkdirSync(path.dirname(file), { recursive: true });
-  try {
-    mkdirSync(lock);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-    throw new Error(`Another fast-app operation is writing ${file}. If no writer is running, remove ${lock} and retry.`);
-  }
+  acquireBuildRecordLock(file, lock);
   try {
     const existing = readBuildRecord(projectDir) ?? {};
     const record = edit(existing);
@@ -130,6 +125,23 @@ function updateBuildRecord(
     return next;
   } finally {
     rmdirSync(lock);
+  }
+}
+
+function acquireBuildRecordLock(file: string, lock: string): void {
+  const deadline = performance.now() + 2_000;
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      return;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      if (performance.now() >= deadline) {
+        throw new Error(`Another fast-app operation is writing ${file}. If no writer is running, remove ${lock} and retry.`);
+      }
+      Atomics.wait(wait, 0, 0, 10);
+    }
   }
 }
 
