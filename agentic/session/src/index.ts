@@ -121,6 +121,22 @@ export {
   type SignInProvider,
   windowsCmdFallbackSpec
 } from './browser-auth';
+export {
+  type AdoptTokenInput,
+  type BrokerSnapshot,
+  createDataTokenBroker,
+  DATA_TOKEN_SKEW_MS,
+  type DataAuthAccount,
+  type DataAuthAccountSummary,
+  type DataAuthChange,
+  type DataAuthOrigin,
+  type DataAuthState,
+  DataTokenBroker,
+  type DataTokenBrokerOptions,
+  type DbToolsBrokerAdapterOptions,
+  toDbToolsDataAuthBroker,
+  validAuthEndpoint
+} from './data-token-broker';
 export { type ConstructiveEnv, getConstructiveEnv } from './env';
 export { OperationStoppedError } from './operation';
 export {
