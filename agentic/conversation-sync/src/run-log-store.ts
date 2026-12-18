@@ -15,6 +15,7 @@ import {
 import { isSeqConflict } from '@agentic-kit/run-log-client';
 
 import { isPermanentRejectionError } from './sync-status';
+import type { SyncWork } from './sync-work';
 import type { RemoteRun, RunLogSyncClient } from './types';
 
 export type RunLogStoreClient = Pick<
@@ -28,6 +29,7 @@ export interface RunLogEventStoreOptions {
   seen: Set<string>;
   /** The authorized client for this drain, or null while signed out / paused. */
   client: () => RunLogStoreClient | null;
+  canAppend?: () => boolean;
   /** Whether this drain may write. A refused batch is dropped and never retried. */
   admit: () => Promise<boolean>;
   onWritten: () => void;
@@ -64,7 +66,7 @@ export class RunLogEventStore implements RunLogAppendStore {
   private readonly seen: Set<string>;
   private tail: Promise<unknown> = Promise.resolve();
 
-  constructor(options: RunLogEventStoreOptions) {
+  constructor(options: RunLogEventStoreOptions, private readonly work?: SyncWork) {
     this.options = options;
     this.transcriptFormat = options.transcriptFormat ?? PI_TRANSCRIPT_FORMAT;
     this.transcriptVersion = options.transcriptVersion ?? SUPPORTED_PI_TRANSCRIPT_VERSION;
@@ -81,6 +83,16 @@ export class RunLogEventStore implements RunLogAppendStore {
     runId: string,
     entries: readonly TranscriptEntry[],
     options: AppendOptions = {}
+  ): Promise<RunEventRecord[]> {
+    if (this.options.canAppend?.() === false) return Promise.reject(new RunLogPaused());
+    if (this.work) return this.work.run(() => this.enqueue(runId, entries, options));
+    return this.enqueue(runId, entries, options);
+  }
+
+  private enqueue(
+    runId: string,
+    entries: readonly TranscriptEntry[],
+    options: AppendOptions
   ): Promise<RunEventRecord[]> {
     const run = this.tail.then(() => this.appendBatch(runId, entries, options));
     this.tail = run.catch((): void => {});

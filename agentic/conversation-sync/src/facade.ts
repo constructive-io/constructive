@@ -11,7 +11,7 @@ import {
   type SyncAuthContext,
   type SyncAuthResult,
 } from './conversation-sync';
-import { isHeld } from './conversation-link';
+import { isHeld, type SyncOrder } from './conversation-link';
 import {
   type RunAuthResult,
   type RunLogConversationStorePort,
@@ -20,6 +20,7 @@ import {
 import { SyncLane } from './sync-lane';
 import { SyncPoll } from './sync-poll';
 import { SyncRetry } from './sync-retry';
+import { SyncWork } from './sync-work';
 import {
   SYNC_IDLE,
   type SyncErrorClassifier,
@@ -29,6 +30,7 @@ import {
   MemoryThreadDeletionStore,
   type ScheduleDeletion,
   ThreadDeletions,
+  type ThreadDeletionsDeps,
   type ThreadDeletionStore,
 } from './thread-deletions';
 import {
@@ -69,6 +71,8 @@ export interface CreateConversationSyncOptions {
   deletionStore?: ThreadDeletionStore;
   /** Optional durable checkpoint store; defaults to in-memory `MemoryCheckpointStore`. */
   checkpoints?: CheckpointStore;
+  /** Shared with the host store that records in-memory hold order. */
+  order?: SyncOrder;
   /** True while a conversation has a live session that must not be overwritten. */
   isSessionLive?: (conversationId: string) => boolean;
   /** Optional host-level project visibility check for run-log authorization. */
@@ -123,6 +127,8 @@ export interface ConversationSyncHandle {
   syncAgain(conversationId: string, threadId: string | undefined): Promise<SyncAgainResult>;
   /** Stops background poll and retry timers and parks any open run-log sessions. */
   cancel(): Promise<void>;
+  /** Permanently stops this handle and waits for active work and parked runs. */
+  close(): Promise<void>;
 }
 
 /**
@@ -133,16 +139,20 @@ export function createConversationSync(
   options: CreateConversationSyncOptions
 ): ConversationSyncHandle {
   const clock = options.clock ?? systemClock;
+  const work = new SyncWork();
   const listeners = new Set<(event: SyncStatusEvent) => void>();
   let currentStatus: SyncStatusEvent = SYNC_IDLE;
+  let closeTask: Promise<void> | undefined;
 
   const emitStatus = (event: SyncStatusEvent): void => {
+    if (work.closed) return;
     currentStatus = event;
     options.onStatus?.(event);
     for (const listener of listeners) listener(event);
   };
 
   const onStatus = (listener: (event: SyncStatusEvent) => void): (() => void) => {
+    if (work.closed) return () => {};
     listeners.add(listener);
     return () => listeners.delete(listener);
   };
@@ -163,7 +173,7 @@ export function createConversationSync(
 
   let laneRef: SyncLane | null = null;
 
-  const deletions = new ThreadDeletions({
+  const deletionDeps: ThreadDeletionsDeps = {
     store: options.deletionStore ?? new MemoryThreadDeletionStore(),
     getDrainContext: () => {
       const target = options.getTarget();
@@ -180,12 +190,15 @@ export function createConversationSync(
     classifyError: options.classifyError,
     clock,
     logger: options.logger,
-  });
+  };
+  const deletions = new ThreadDeletions(deletionDeps, work);
 
   const sync = new ConversationSyncService({
+    order: options.order,
     conversations: options.conversations,
     projects: options.projects,
-    deletions,
+    // A push already in flight must still record an abandoned thread before settling.
+    deletions: new ThreadDeletions(deletionDeps),
     getAuth,
     withSyncDatabase: options.withSyncDatabase,
     getHostMachineId: options.getHostMachineId,
@@ -193,9 +206,10 @@ export function createConversationSync(
     classifyError: options.classifyError,
     clock,
     logger: options.logger,
-  });
+  }, work);
 
   const restore = new ConversationRestoreService({
+    order: options.order,
     conversations: options.conversations,
     projects: options.projects,
     deletions,
@@ -218,7 +232,7 @@ export function createConversationSync(
     classifyError: options.classifyError,
     clock,
     logger: options.logger,
-  });
+  }, work);
 
   const authorizeRun = (conversationId: string): RunAuthResult => {
     const chat = options.conversations.get(conversationId);
@@ -244,7 +258,7 @@ export function createConversationSync(
     classifyError: options.classifyError,
     clock,
     logger: options.logger,
-  });
+  }, work);
 
   const lane = new SyncLane({
     drainDeletions: () => deletions.drain(),
@@ -253,7 +267,7 @@ export function createConversationSync(
     pullThreads: () => restore.pull(),
     pullChanged: () => restore.pullChanged(),
     onStatus: emitStatus,
-  });
+  }, work);
   laneRef = lane;
 
   const retry = new SyncRetry(
@@ -261,7 +275,10 @@ export function createConversationSync(
     options.retryDelayMs,
     options.logger
   );
-  onStatus((event) => retry.note(event));
+  let cancellations = 0;
+  const unsubscribeRetry = onStatus((event) => {
+    if (cancellations === 0) retry.note(event);
+  });
 
   const poll = new SyncPoll({
     pull: () => lane.poll(),
@@ -294,9 +311,23 @@ export function createConversationSync(
     pullChanged: () => lane.poll(),
     syncAgain: (conversationId, threadId) => sync.syncAgain(conversationId, threadId),
     cancel: async () => {
+      if (closeTask) return closeTask;
+      cancellations += 1;
       poll.dispose();
       retry.cancel();
-      await runLogWriter.parkAll();
+      const parking = runLogWriter.parkAll();
+      work.afterActive(() => { cancellations -= 1; });
+      await parking;
+    },
+    close: () => {
+      if (closeTask) return closeTask;
+      work.closed = true;
+      closeTask = Promise.resolve().then(() => runLogWriter.close());
+      poll.close();
+      unsubscribeRetry();
+      retry.close();
+      listeners.clear();
+      return closeTask;
     },
   };
 }

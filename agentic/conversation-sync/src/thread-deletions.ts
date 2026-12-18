@@ -6,6 +6,7 @@ import {
   type SyncErrorClassifier,
   type SyncStatusEvent,
 } from './sync-status';
+import { SyncWork } from './sync-work';
 import { threadMeta } from './thread-tags';
 import {
   assertNever,
@@ -184,24 +185,30 @@ export class ThreadDeletions {
   private readonly deps: ThreadDeletionsDeps;
   private readonly clock: SyncClock;
 
-  constructor(deps: ThreadDeletionsDeps) {
+  constructor(deps: ThreadDeletionsDeps, private readonly work = new SyncWork()) {
     this.deps = deps;
     this.clock = deps.clock ?? systemClock;
   }
 
-  async record(targets: DeletionTarget[], scope: SyncScope): Promise<void> {
+  record(targets: DeletionTarget[], scope: SyncScope): Promise<void> {
+    return this.work.closed ? Promise.resolve() : this.work.run(() => this.recordTargets(targets, scope));
+  }
+
+  private async recordTargets(targets: DeletionTarget[], scope: SyncScope): Promise<void> {
     const owner: DeletionOwner = { userId: scope.userId, backend: scope.network };
     const requestedAt = this.clock.now();
     await this.deps.store.add(targets.map((target) => ({ ...target, owner, requestedAt })));
   }
 
   requestDrain(): void {
+    if (this.work.closed) return;
     this.deps.requestDrain?.();
   }
 
   /** Retires threads this client replaced, so a pull never restores them. */
-  async retire(threadIds: string[]): Promise<void> {
-    await this.deps.store.retire(threadIds);
+  retire(threadIds: string[]): Promise<void> {
+    if (this.work.closed) return Promise.resolve();
+    return this.work.run(async () => { await this.deps.store.retire(threadIds); });
   }
 
   /** True while a deletion in this workspace covers the thread or its project, or the thread is retired. */
@@ -234,7 +241,11 @@ export class ThreadDeletions {
    * Settles the records of the signed-in workspace. Returns the most actionable
    * failure, or `idle`, so the sync lane can surface it and schedule a retry.
    */
-  async drain(): Promise<SyncStatusEvent> {
+  drain(): Promise<SyncStatusEvent> {
+    return this.work.closed ? Promise.resolve(SYNC_IDLE) : this.work.run(() => this.drainPending());
+  }
+
+  private async drainPending(): Promise<SyncStatusEvent> {
     const outcome = new WorstOutcome(this.deps.classifyError, this.deps.logger);
     if (this.deps.store.saved) {
       await outcome.saving(Promise.resolve(this.deps.store.saved()));
