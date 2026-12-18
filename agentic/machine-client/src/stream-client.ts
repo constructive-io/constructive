@@ -195,7 +195,13 @@ export class TunnelStreamClient {
             });
           }
         })
-        .catch(() => {
+        .catch(err => {
+          if (this.opts.isAuthError(err)) {
+            const ws = this.socket;
+            this.socket = null;
+            ws?.close(1000, 'auth refused');
+            return;
+          }
           this.socket?.close(TUNNEL_CLOSE_OFFLINE, 'wake probe failed');
         });
       return;

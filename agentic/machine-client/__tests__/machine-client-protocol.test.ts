@@ -489,4 +489,44 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
       client.close();
     }
   });
+
+  test('wake probe HTTP 403 closes socket without reconnecting or firing duplicate auth callbacks', async () => {
+    let statusCalls = 0;
+    const authErrors: string[] = [];
+    const client = createMachineClient({
+      transport: {
+        relayUrl: 'https://relay.example.com',
+        databaseId: dbId,
+        machineId,
+        reconnectInitialMs: 10,
+        fetchFn: async () => {
+          statusCalls++;
+          if (statusCalls === 1) return jsonResponse({ online: true, machineId, facts: null });
+          return jsonResponse({ error: 'forbidden' }, 403);
+        },
+        createWebSocket: (url, protocols) => {
+          const ctrl = createFakeSocket(url, protocols);
+          queueMicrotask(() => ctrl.emitOpen());
+          return ctrl.socket;
+        }
+      },
+      authorization: {
+        getBearer: () => validToken,
+        onAuthRefused: msg => authErrors.push(msg)
+      }
+    });
+
+    try {
+      client.connect();
+      await new Promise(r => setTimeout(r, 20));
+      expect(client.connectionState.status).toBe('connected');
+
+      client.wake();
+      await new Promise(r => setTimeout(r, 40));
+      expect(client.connectionState.status).toBe('auth_error');
+      expect(authErrors).toHaveLength(1);
+    } finally {
+      client.close();
+    }
+  });
 });
