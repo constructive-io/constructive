@@ -217,6 +217,16 @@ importers:
         version: 4.11.0
     publishDirectory: dist
 
+  agentic/conversation-sync:
+    dependencies:
+      '@agentic-kit/run-log':
+        specifier: workspace:^
+        version: link:../run-log/dist
+      '@agentic-kit/run-log-client':
+        specifier: workspace:^
+        version: link:../run-log-client/dist
+    publishDirectory: dist
+
   agentic/db-tools:
     dependencies:
       12factor-env:
