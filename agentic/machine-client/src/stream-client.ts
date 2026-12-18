@@ -175,15 +175,17 @@ export class TunnelStreamClient {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    if (this.socket && this.socket.readyState === 1) {
+    const probedSocket = this.socket;
+    if (probedSocket && probedSocket.readyState === 1) {
       const now = Date.now();
       if (now - this.lastWakeProbeAt < 2000) return;
       this.lastWakeProbeAt = now;
       void this.opts
         .getStatus()
         .then(st => {
+          if (this.socket !== probedSocket) return;
           if (!st.online) {
-            this.socket?.close(TUNNEL_CLOSE_OFFLINE, 'host offline on wake probe');
+            probedSocket.close(TUNNEL_CLOSE_OFFLINE, 'host offline on wake probe');
           } else {
             if (st.facts) this.recordCapabilities(st);
             this.setState({
@@ -196,13 +198,13 @@ export class TunnelStreamClient {
           }
         })
         .catch(err => {
+          if (this.socket !== probedSocket) return;
           if (this.opts.isAuthError(err)) {
-            const ws = this.socket;
             this.socket = null;
-            ws?.close(1000, 'auth refused');
+            probedSocket.close(1000, 'auth refused');
             return;
           }
-          this.socket?.close(TUNNEL_CLOSE_OFFLINE, 'wake probe failed');
+          probedSocket.close(TUNNEL_CLOSE_OFFLINE, 'wake probe failed');
         });
       return;
     }
