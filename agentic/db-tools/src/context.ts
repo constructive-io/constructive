@@ -462,9 +462,7 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
     expiresAt,
     origin: 'harvest',
   });
-  if (isCurrent && (!isCurrent() || broker?.getActiveToken(context.databaseId)?.token !== preview.accessToken)) {
-    return appSignedOut(context, host);
-  }
+  if (isCurrent?.() === false) return appSignedOut(context, host);
   return { token: preview.accessToken, userId: preview.userId, email: preview.email };
 }
 

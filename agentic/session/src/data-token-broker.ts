@@ -1,5 +1,5 @@
 import type { ActiveDataToken, DataAuthBroker as DbToolsDataAuthBroker } from '@agentic-kit/db-tools';
-import { createDataTokenExpiryPolicy, type DataTokenExpiryPolicy } from '@agentic-kit/db-tools/data-token-expiry.js';
+import { createDataTokenExpiryPolicy, type DataTokenExpiryPolicy } from '@agentic-kit/db-tools/data-token-expiry';
 
 export const DATA_TOKEN_SKEW_MS = 5 * 60_000;
 

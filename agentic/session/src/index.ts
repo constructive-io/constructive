@@ -137,7 +137,7 @@ export {
   toDbToolsDataAuthBroker,
   validAuthEndpoint
 } from './data-token-broker';
-export { createDataTokenExpiryPolicy, type DataTokenExpiryPolicy } from '@agentic-kit/db-tools/data-token-expiry.js';
+export { createDataTokenExpiryPolicy, type DataTokenExpiryPolicy } from '@agentic-kit/db-tools/data-token-expiry';
 export { type ConstructiveEnv, getConstructiveEnv } from './env';
 export { OperationStoppedError } from './operation';
 export {

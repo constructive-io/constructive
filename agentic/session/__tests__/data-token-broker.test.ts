@@ -48,6 +48,40 @@ test('harvest uses the broker clock and expiry boundary, not the host fallback',
   expect(broker.getBuilderToken('db')?.token).toBe('owner-token');
 });
 
+test('harvest returns a usable token without a user id even when the broker cannot store it', async () => {
+  const broker = createDataTokenBroker();
+  configureHost({
+    account: () => null,
+    backendConfig: () => undefined,
+    dataAuthBroker: toDbToolsDataAuthBroker(broker),
+    previewToken: async () => ({ accessToken: 'preview-token' })
+  });
+
+  expect((await resolveDataToken(project)).token).toBe('preview-token');
+  expect(broker.getActiveAccount('db')).toBeNull();
+});
+
+test('harvest is neither stored nor returned when the request origin callback switches realms', async () => {
+  let realm = 'first';
+  const broker = createDataTokenBroker({ realm: () => realm });
+  const dataAuthBroker = toDbToolsDataAuthBroker(broker, {
+    requestOrigin: () => {
+      realm = 'second';
+      return 'https://preview.example.test';
+    }
+  });
+  configureHost({
+    account: () => null,
+    backendConfig: () => undefined,
+    dataAuthBroker,
+    previewToken: async () => ({ accessToken: 'old-token', userId: 'user' })
+  });
+
+  expect((await resolveDataToken(project)).failure?.code).toBe('app-signed-out');
+  expect(realm).toBe('second');
+  expect(broker.exportState()).toEqual([]);
+});
+
 test.each(['switch', 'clear'])('does not adopt a pending harvest after a realm %s', async (action) => {
   let realm = 'first';
   const broker = createDataTokenBroker({ realm: () => realm });
