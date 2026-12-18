@@ -1,4 +1,4 @@
-import { type AppSpec, type AppSpecDelta, liveSpec, mergeLiveModel, planAppUpdate, resolveAppPlan } from '../src';
+import { type AppSpec, type AppSpecDelta, liveSpec, mergeLiveModel, planAppUpdate, planDelta, resolveAppPlan } from '../src';
 
 const spec: AppSpec = {
   version: 1,
@@ -56,4 +56,32 @@ it('restores declined removals off the screens and requires dependent approvals'
   expect(resolveAppPlan(spec, delta, ['drop-table', 'drop-key']).calls).toEqual(
     delta.destructive.map(({ call }) => call)
   );
+});
+
+it('requires dropping every removed table that still references a selected table', () => {
+  const previous: AppSpec = {
+    version: 1,
+    name: 'Projects',
+    backend: {
+      kind: 'custom',
+      entities: [
+        { name: 'projects', fields: [] },
+        { name: 'notes', fields: [], belongsTo: [{ field: 'project_id', to: 'projects' }] },
+        { name: 'tags', fields: [] }
+      ],
+      links: [{ name: 'project_tags', between: ['projects', 'tags'] }]
+    }
+  };
+  const next: AppSpec = {
+    ...previous,
+    backend: { kind: 'custom', entities: [{ name: 'tags', fields: [] }] }
+  };
+  const planned = planDelta(previous, next);
+  if (planned.ok === false) throw new Error(JSON.stringify(planned.refused));
+  const onlyProject = ['drop_table:projects'];
+  expect(() => resolveAppPlan(next, planned.delta, onlyProject)).toThrow(/drop_table:notes.*drop_link:project_tags|drop_link:project_tags.*drop_table:notes/);
+  const approved = resolveAppPlan(next, planned.delta, [...onlyProject, 'drop_table:notes', 'drop_link:project_tags']);
+  expect(approved.calls).toEqual(['project_tags', 'notes', 'projects'].map((table_name) => ({
+    tool: 'delete_table', params: { table_name }
+  })));
 });
