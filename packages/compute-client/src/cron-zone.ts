@@ -67,6 +67,12 @@ function shiftRule(rule: string, delta: number): string | null {
   const [carry] = carries;
   if (carry === 0) return [minuteOut, hourOut, domField, monthField, dowField].join(' ');
   if (monthField !== '*') return null;
+  // Listing both shifted day fields would change cron's day match from AND to OR.
+  if (
+    domField !== '*' &&
+    dowField !== '*' &&
+    (domField.startsWith('*') || dowField.startsWith('*'))
+  ) return null;
 
   let domOut = domField;
   if (domField !== '*') {

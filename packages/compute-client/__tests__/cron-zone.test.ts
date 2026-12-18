@@ -51,6 +51,13 @@ describe('toUtcRule', () => {
     assert.equal(toUtcRule('0 * * * 1', SHANGHAI), null);
     assert.equal(toUtcRule('*/15 9 * * *', KOLKATA), null);
   });
+
+  it('does not change how restricted day fields match when shifting across midnight', () => {
+    assert.equal(toUtcRule('0 1 10 * */2', 120), null);
+    assert.equal(toLocalRule('0 23 */2 * 2', 120), null);
+    assert.equal(toUtcRule('0 3 10 * */2', 120), '0 1 10 * */2');
+    assert.equal(toUtcRule('0 1 * * */2', 120), '0 23 * * 1,3,5-6');
+  });
 });
 
 describe('toLocalRule', () => {
