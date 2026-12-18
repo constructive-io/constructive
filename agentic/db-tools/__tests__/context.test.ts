@@ -23,7 +23,8 @@ import {
   resolveProjectContext,
 } from '../src/context';
 import { probeDatabase, probeDatabaseDataPlane } from '../src/db-probe';
-import { configureHost, type PreviewToken, type ToolsHost } from '../src/host';
+import { configureHost, getHost, type PreviewToken, type ToolsHost } from '../src/host';
+import { createConstructiveDbTools, createDbTools, describeSchemaTool } from '../src';
 import { memoryProjectStore, storedApi, testEndpointHost, writeBinding } from './fake-backend';
 
 
@@ -548,6 +549,51 @@ describe('the app sign-in a record tool acts as', () => {
       message: 'There is no usable sign-in to the app myapp, and the record tools act as a user signed in to it.',
       hint: 'Sign in to the app with its own account.'
     });
+  });
+});
+
+describe('per-instance tools', () => {
+  it('uses the captured host for tools, gate checks, and context without changing the legacy host', async () => {
+    let finishAccount!: () => void;
+    const account = new Promise<null>((resolve) => { finishAccount = () => resolve(null); });
+    const first = createDbTools({ host: host({ account: () => account, signInHint: 'First sign-in' }) });
+    const second = createDbTools({ host: host({ account: () => null, signInHint: 'Second sign-in' }) });
+    const firstTool = first.tools.find((tool) => tool.name === 'describe_schema')!;
+    const firstCall = firstTool.execute({}, { cwd: dir });
+
+    const legacyHost = host({ account: () => null, signInHint: 'Legacy sign-in' });
+    expect(createConstructiveDbTools(legacyHost)).toContain(describeSchemaTool);
+    expect(getHost()).toBe(legacyHost);
+    const results = await Promise.all([
+      second.constructiveGateDeps().precondition('describe_schema', {}, dir),
+      second.resolveProjectContext(dir),
+      describeSchemaTool.execute({}, { cwd: dir }),
+    ]);
+    finishAccount();
+
+    expect(results[0]).toMatchObject({ kind: 'blocked', failure: { hint: 'Second sign-in' } });
+    expect(results[1].failure?.hint).toBe('Second sign-in');
+    expect(results[2].failure?.hint).toBe('Legacy sign-in');
+    expect((await firstCall).failure?.hint).toBe('First sign-in');
+  });
+
+  it('uses the bound prewarm setting and keeps concurrent clones in separate staging directories', async () => {
+    configureHost(host({ prewarmApp: false }));
+    const off = createDbTools({ host: host({ prewarmApp: false }) });
+    const first = createDbTools({ host: host() });
+    const second = createDbTools({ host: host() });
+    const exec = jest.fn(async (_command: string, _args: string[], _cwd: string) => ({ ok: false, out: 'test clone' }));
+    const paths = [path.join(dir, 'first'), path.join(dir, 'second')];
+    paths.forEach((workspace) => mkdirSync(workspace));
+
+    await expect(off.prewarmAppWorkspace(dir, exec)).resolves.toEqual({ ok: false, out: 'The host prepares packages/app itself.' });
+    expect(exec).not.toHaveBeenCalled();
+    await expect(Promise.all([
+      first.prewarmAppWorkspace(paths[0], exec),
+      second.prewarmAppWorkspace(paths[1], exec),
+    ])).resolves.toEqual(paths.map(() => ({ ok: false, out: 'Template clone failed:\ntest clone' })));
+    expect(exec).toHaveBeenCalledTimes(2);
+    expect(exec.mock.calls[0][1].at(-1)).not.toBe(exec.mock.calls[1][1].at(-1));
   });
 });
 

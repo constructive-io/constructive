@@ -1,9 +1,11 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+
+import type { ToolsHost } from './host';
 
 const execFileAsync = promisify(execFile);
 
@@ -147,8 +149,7 @@ export async function ensureAppScaffold(
     return { ok: true, out: 'packages/app already scaffolded' };
   }
 
-  const tmp = path.join(os.tmpdir(), `constructive-app-template-${process.pid}`);
-  await rm(tmp, { recursive: true, force: true });
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'constructive-app-template-'));
   const clone = await exec('git', ['clone', '--depth', '1', TEMPLATE_REPO, tmp], cwd);
   if (!clone.ok) {
     await rm(tmp, { recursive: true, force: true });
@@ -226,6 +227,11 @@ export async function ensureComposedInstall(
 // that same run, so a retried provision_database (or run_codegen, via
 // settlePrewarm) never starts a second install beside it.
 const prewarmsInFlight = new Map<string, Promise<{ ok: boolean; out: string }>>();
+
+export function prewarmAppWorkspaceForHost(host: ToolsHost, cwd: string, exec?: RunCommand): Promise<{ ok: boolean; out: string }> {
+  if (host.prewarmApp === false) return Promise.resolve({ ok: false, out: 'The host prepares packages/app itself.' });
+  return prewarmAppWorkspace(cwd, exec);
+}
 
 export function prewarmAppWorkspace(
   cwd: string,

@@ -14,7 +14,7 @@ import path from 'node:path';
 
 import type { PlanAgent, PlanDatabase, PlanTarget, ToolFailure } from '@agentic-kit/harness';
 
-import { prewarmAppWorkspace, run, type RunCommand } from '../app-workspace';
+import { prewarmAppWorkspaceForHost, run, type RunCommand } from '../app-workspace';
 import { type DatabaseProbe, probeDatabase } from '../db-probe';
 import { failureText, noBackendFailure, type Result, signedOutFailure, suggest } from '../failure';
 import { answersSignedOut, answerWords, type GraphQLError, lostChange, NoAnswerError, thrownText, transportFailure, unansweredError } from '../graphql-http';
@@ -618,8 +618,7 @@ type Prewarm = Promise<{ ok: boolean; out: string }>;
 // idempotent steps. A pending call leaves it running; a retry joins that same
 // run rather than starting a second install.
 function startPrewarm(r: Run, exec: RunCommand): Prewarm {
-  if (r.host.prewarmApp === false) return Promise.resolve({ ok: false, out: 'The host prepares packages/app itself.' });
-  return prewarmAppWorkspace(r.cwd, exec).catch((err: unknown) => ({ ok: false, out: thrownText(err) }));
+  return prewarmAppWorkspaceForHost(r.host, r.cwd, exec).catch((err: unknown) => ({ ok: false, out: thrownText(err) }));
 }
 
 // The prewarm runs whether or not a database comes of the call, so a call that

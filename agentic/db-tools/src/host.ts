@@ -3,16 +3,18 @@
  *
  * The typed db tools were extracted from Constructive Desktop, where they read
  * an Electron-side `runtime` singleton (account store, backend config, data-auth
- * broker, preview token). Hosts now inject the same surface here once at
- * startup (`configureHost`); the tool modules stay module-level `HarnessTool`
- * consts and read it lazily via `getHost()`.
+ * broker, preview token). Hosts inject that surface per instance with
+ * `createDbTools`, or once at startup with the legacy `configureHost`.
  *
  * Nothing here is harness-specific: the host is the *application* a tool acts
  * on behalf of, so the same contract serves whichever adapter runs the tools.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { PlanAgent, ToolCallSuggestion } from '@agentic-kit/harness';
 
+import type { DataTokenExpiryPolicy } from './data-token-expiry';
 import { failureText, noBackendFailure, type Result, suggest } from './failure';
 import { thrownText } from './graphql-http';
 import type { HostProjectStore } from './project-store';
@@ -60,6 +62,10 @@ export type ActiveDataToken = {
  * broker fall back to the preview-token harvest on every call.
  */
 export interface DataAuthBroker {
+  /** The broker's acceptance policy takes precedence over the host's preview fallback. */
+  expiryPolicy?: DataTokenExpiryPolicy;
+  /** Capture a guard that becomes false when the harvest's credential scope is no longer current. */
+  captureScope?(): () => boolean;
   getActiveToken(databaseId: string): ActiveDataToken | undefined | null;
   isInvalidToken(databaseId: string, token: string): boolean;
   adoptToken(databaseId: string, token: ActiveDataToken): void;
@@ -145,6 +151,8 @@ export interface ToolsHost {
   testRulesHint?: string;
   /** Treat tokens expiring within this window as already expired. Default 30s. */
   dataTokenSkewMs?: number;
+  /** Preview expiry policy when the broker does not supply one; overrides dataTokenSkewMs. */
+  dataTokenExpiryPolicy?: DataTokenExpiryPolicy;
   /**
    * How long provision_database waits for a provision ticket to complete.
    * Default 240s, which keeps an agent tool call under a 5-minute tool
@@ -227,9 +235,14 @@ export function replaceCall(host: ToolsHost): { calls?: ToolCallSuggestion[] } {
 }
 
 let currentHost: ToolsHost | null = null;
+const toolHost = new AsyncLocalStorage<ToolsHost>();
 
 export function configureHost(host: ToolsHost): void {
   currentHost = host;
+}
+
+export function withToolsHost<T>(host: ToolsHost, work: () => T): T {
+  return toolHost.run(host, work);
 }
 
 // A host callback may throw (a backend override that is not a URL, a locked
@@ -273,10 +286,11 @@ export async function readAccount(host: ToolsHost, backend?: HostBackendConfig |
 }
 
 export function getHost(): ToolsHost {
-  if (!currentHost) {
+  const host = toolHost.getStore() ?? currentHost;
+  if (!host) {
     throw new Error(
-      '@agentic-kit/db-tools host not configured. Call configureHost() (or createDbTools(host)) before using the db tools.'
+      '@agentic-kit/db-tools host not configured. Call configureHost() or use createDbTools({ host }).'
     );
   }
-  return currentHost;
+  return host;
 }
