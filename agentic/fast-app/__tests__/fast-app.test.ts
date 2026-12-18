@@ -405,6 +405,28 @@ describe('@agentic-kit/fast-app', () => {
       writeFileSync(buildFile, JSON.stringify({ version: 1, revision: 2, verifyRevision: 1, steps: { verify: 'done' } }));
       expect(readBuildRecord(tmp)?.steps).toEqual({});
     });
+
+    it('records a late upload without marking the newer output deployed', () => {
+      const uploaded = writeBuildRecord(tmp, { steps: { generate: 'done' } });
+      const current = writeBuildRecord(tmp, { steps: { generate: 'done' } });
+      writeBuildRecord(tmp, {
+        deployRevision: uploaded.revision,
+        siteUrl: 'https://app.example',
+        lastCommitId: 'upload-id',
+        steps: { deploy: 'done' }
+      });
+      expect(readBuildRecord(tmp)).toMatchObject({
+        revision: current.revision,
+        siteUrl: 'https://app.example',
+        lastCommitId: 'upload-id',
+        steps: { generate: 'done' }
+      });
+      expect(readBuildRecord(tmp)?.steps.deploy).toBeUndefined();
+
+      writeBuildRecord(tmp, { deployRevision: current.revision, steps: { deploy: 'done' } });
+      writeBuildRecord(tmp, { deployRevision: uploaded.revision, steps: { deploy: 'failed' } });
+      expect(readBuildRecord(tmp)).toMatchObject({ deployRevision: current.revision, steps: { deploy: 'done' } });
+    });
   });
 
   describe('probeLiveSite', () => {

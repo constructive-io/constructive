@@ -45,6 +45,8 @@ export type FastAppBuildRecord = {
   revision?: number;
   /** Output revision checked by the recorded verify step. */
   verifyRevision?: number;
+  /** Output revision published by the recorded deploy step. */
+  deployRevision?: number;
   framework?: AppFramework;
   outDir?: string;
   databaseId?: string;
@@ -75,6 +77,10 @@ export function readBuildRecord(projectDir: string): FastAppBuildRecord | null {
     if (isPlainObject(record.steps) && record.revision !== undefined && record.verifyRevision !== record.revision) {
       delete record.steps.verify;
       delete record.verifyRevision;
+    }
+    if (isPlainObject(record.steps) && record.deployRevision !== undefined && record.deployRevision !== (record.revision ?? 0)) {
+      delete record.steps.deploy;
+      delete record.deployRevision;
     }
     return record;
   } catch {
@@ -139,6 +145,8 @@ function mergeBuildRecord(
     : {};
   const generated = recordSteps.generate === 'done';
   const revision = (existing.revision ?? 0) + (generated ? 1 : 0);
+  const { deploy, ...otherSteps } = recordSteps;
+  const currentDeploy = deploy && (record.deployRevision ?? revision) === revision;
   const next: FastAppBuildRecord = {
     ...existing,
     ...record,
@@ -146,18 +154,22 @@ function mergeBuildRecord(
     updatedAt: record.updatedAt ?? new Date().toISOString(),
     revision: generated || recordSteps.verify ? revision : existing.revision,
     verifyRevision: recordSteps.verify ? revision : existing.verifyRevision,
+    deployRevision: currentDeploy ? revision : existing.deployRevision,
     steps: {
       ...existingSteps,
-      ...recordSteps
+      ...otherSteps,
+      ...(currentDeploy ? { deploy } : {})
     }
   };
   if (generated) {
     delete next.steps.verify;
     delete next.steps.deploy;
     delete next.verifyRevision;
+    delete next.deployRevision;
   }
   if (next.revision === undefined) delete next.revision;
   if (next.verifyRevision === undefined) delete next.verifyRevision;
+  if (next.deployRevision === undefined) delete next.deployRevision;
   return next;
 }
 
