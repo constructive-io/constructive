@@ -1,10 +1,12 @@
+import { normalizeType } from '@agentic-kit/db-tools/schema-model/normalize';
 import { waitForSchema, type WaitForSchemaOptions } from '@agentic-kit/db-tools/schema-settle';
 
 import type { DeltaCall } from '../app-spec/delta-types';
 import type { LiveMetaTable } from '../meta/live-meta';
 import { MetaIndex, normalizeKey } from '../meta/live-meta-index';
 
-export type SchemaExpectation = { table: string; column?: string; present: boolean };
+type ColumnDefinition = { type?: string; required?: boolean };
+export type SchemaExpectation = { table: string; column?: string; present: boolean } & ColumnDefinition;
 
 export type AppSchemaOptions = WaitForSchemaOptions & {
   /** Only calls from an already-approved build plan. Calls are run once, in order. */
@@ -31,14 +33,18 @@ export async function applyAppSchema({
   }
   const { snapshot, missing } = await waitForSchema(readMeta, (tables) => {
     const meta = new MetaIndex(tables);
-    return expected.flatMap(({ table, column, present }) => {
+    return expected.flatMap(({ table, column, present, type, required }) => {
       const found = meta.find(table);
-      const visible = column === undefined ? Boolean(found) : Boolean(found?.fields?.some(
+      const field = column === undefined ? undefined : found?.fields?.find(
         (field) => [field.name, field.columnName].some(
           (name) => name && normalizeKey(name) === normalizeKey(column)
         )
-      ));
-      if (visible === present) return [];
+      );
+      const visible = Boolean(column === undefined ? found : field);
+      if (visible === present && (!present || (
+        (type === undefined || normalizeType(field?.type?.pgType) === type) &&
+        (required === undefined || (field?.isNotNull ?? field?.type?.isNotNull) === required)
+      ))) return [];
       const name = column === undefined ? table : `${table}.${column}`;
       return [present ? name : `${name} removed`];
     });
@@ -54,11 +60,18 @@ export function schemaExpectations(
   existing: readonly SchemaExpectation[] = []
 ): SchemaExpectation[] {
   const changes = new Map<string, SchemaExpectation>();
-  const set = (table: string, present: boolean, column?: string) => {
-    const key = `${normalizeKey(table)}.${column === undefined ? '' : normalizeKey(column)}`;
-    changes.set(key, { table, present, ...(column === undefined ? {} : { column }) });
+  const keyOf = (table: string, column?: string) =>
+    `${normalizeKey(table)}.${column === undefined ? '' : normalizeKey(column)}`;
+  const set = (table: string, present: boolean, column?: string, definition: ColumnDefinition = {}) => {
+    const key = keyOf(table, column);
+    const prior = changes.get(key);
+    changes.set(key, {
+      ...(present && prior?.present ? prior : {}),
+      table, present, ...(column === undefined ? {} : { column }),
+      ...definition
+    });
   };
-  for (const { table, present, column } of existing) set(table, present, column);
+  for (const { table, present, column, ...definition } of existing) set(table, present, column, definition);
   for (const call of calls) {
     switch (call.tool) {
     case 'provision_blueprint':
@@ -73,11 +86,21 @@ export function schemaExpectations(
     case 'create_field':
       set(call.params.table_name, true, call.params.field_name);
       break;
-    case 'update_field':
-      if (call.params.new_name) {
-        set(call.params.table_name, false, call.params.field_name);
-        set(call.params.table_name, true, call.params.new_name);
+    case 'update_field': {
+      const { table_name: table, field_name: column, new_name: renamed, is_required: required } = call.params;
+      if (renamed) {
+        const prior = changes.get(keyOf(table, column));
+        set(table, false, column);
+        set(table, true, renamed, {
+          ...(prior?.type === undefined ? {} : { type: prior.type }),
+          ...(prior?.required === undefined ? {} : { required: prior.required })
+        });
       }
+      if (required !== undefined) set(table, true, renamed ?? column, { required });
+      break;
+    }
+    case 'retype_field':
+      set(call.params.table_name, true, call.params.field_name, { type: normalizeType(call.params.type) });
       break;
     case 'delete_field':
       set(call.params.table_name, false, call.params.field_name);

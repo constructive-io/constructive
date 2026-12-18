@@ -63,3 +63,25 @@ it('waits for blueprint fields added to an existing entity table', async () => {
   })).resolves.toEqual(after);
   expect(readMeta).toHaveBeenCalledTimes(2);
 });
+
+it('waits until a field reflects both its new type and nullability', async () => {
+  const meta = (pgType: string, isNotNull: boolean) => [{
+    name: 'Projects',
+    fields: [{ name: 'estimate', type: { pgType, isNotNull } }]
+  }];
+  const after = meta('int4', true);
+  const readMeta = jest.fn()
+    .mockResolvedValueOnce(meta('text', false))
+    .mockResolvedValueOnce(meta('int4', false))
+    .mockResolvedValueOnce(after);
+  await expect(applyAppSchema({
+    calls: [
+      { tool: 'retype_field', params: { table_name: 'projects', field_name: 'estimate', type: 'integer' } },
+      { tool: 'update_field', params: { table_name: 'projects', field_name: 'estimate', is_required: true } }
+    ],
+    apply: async () => {},
+    readMeta,
+    pollMs: 0
+  })).resolves.toEqual(after);
+  expect(readMeta).toHaveBeenCalledTimes(3);
+});
