@@ -166,7 +166,7 @@ export interface RunLogClientOptions {
 }
 
 const DEFAULT_MAX_APPEND_ATTEMPTS = 5;
-const DEFAULT_READ_LIMIT = 200;
+export const DEFAULT_READ_LIMIT = 200;
 const DEFAULT_RUN_LIMIT = 50;
 
 /**
@@ -478,13 +478,21 @@ export class GraphqlRunLogClient implements RunLogStore {
     run: RunSummary,
     pending: readonly TranscriptEntry[]
   ): Promise<TranscriptEntry[]> {
-    const ids = pending.map(entryId).filter((id): id is string => !!id);
-    if (ids.length === 0 || run.lastEventSeq === 0) return [...pending];
-    const window = Math.max(0, run.lastEventSeq - pending.length);
-    const page = await this.read(runId, { afterSeq: window }, pending.length);
-    const present = new Set(
-      page.records.map((record) => entryId(record.entry)).filter(Boolean)
-    );
+    if (!pending.some(entryId) || run.lastEventSeq === 0) return [...pending];
+    let cursor = { afterSeq: Math.max(0, run.lastEventSeq - pending.length) };
+    let remaining = pending.length;
+    const present = new Set<string>();
+    while (remaining > 0) {
+      const limit = Math.min(remaining, DEFAULT_READ_LIMIT);
+      const page = await this.read(runId, cursor, limit);
+      for (const record of page.records) {
+        const id = entryId(record.entry);
+        if (id) present.add(id);
+      }
+      if (page.records.length < limit) break;
+      remaining -= page.records.length;
+      cursor = page.cursor;
+    }
     return pending.filter((entry) => {
       const id = entryId(entry);
       return !id || !present.has(id);

@@ -16,6 +16,7 @@
  */
 
 import { assertOrdered, type RunEventRecord } from '../record';
+import { reassembleRunLog } from '../transcripts/chunks';
 import {
   assertTranscriptFormat,
   PI_TRANSCRIPT_FORMAT,
@@ -59,7 +60,7 @@ export function projectSession(
   const transcriptVersion = records[0]?.transcriptVersion ?? SUPPORTED_PI_TRANSCRIPT_VERSION;
 
   // Safe: every record was just asserted to carry the pi transcript format.
-  const entries = records.map((record) => record.entry as PiSessionEntry);
+  const entries = reassembleRunLog(records).map((record) => record.entry as PiSessionEntry);
   const headerIndex = entries.findIndex(isPiSessionHeader);
   if (headerIndex > 0) {
     throw new Error(

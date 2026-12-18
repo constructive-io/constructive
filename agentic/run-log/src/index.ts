@@ -39,6 +39,7 @@ export {
   type ToolStatus,
   type UnknownPart
 } from './projectors/parts';
+export { type PiTurnSpan, projectPiTurnSpans, turnInProgress } from './projectors/pi-turns';
 export {
   parseSessionJsonl,
   projectSession,
@@ -57,6 +58,11 @@ export {
   type SpanTiming,
   type ToolSpan
 } from './projectors/spans';
+export {
+  statsFromRecords,
+  type TranscriptStats,
+  transcriptStats
+} from './projectors/stats';
 export {
   APPROVAL_REQUEST_TYPE,
   APPROVAL_RESOLUTION_TYPE,
@@ -104,6 +110,16 @@ export {
   type RunLogStore,
   START
 } from './store';
+export {
+  CHUNK_TYPE,
+  fitRunLogEntry,
+  IncompleteRunLogEntry,
+  isTransportEntry,
+  reassembleRunLog,
+  REFERENCE_TYPE,
+  RUN_LOG_ENTRY_BYTES,
+  RunLogReassembler
+} from './transcripts/chunks';
 export {
   assertTranscriptEntry,
   type TranscriptEntry
@@ -164,6 +180,8 @@ export {
   toolCalls
 } from './transcripts/pi-entry';
 export { piEntryToEvents, piTranscriptReader } from './transcripts/pi-reader';
+export { toPiTranscriptRecords } from './transcripts/pi-records';
+export { type RawRow, rawRows, withoutImageData } from './transcripts/raw-rows';
 export {
   passthroughReader,
   type TranscriptReader,
