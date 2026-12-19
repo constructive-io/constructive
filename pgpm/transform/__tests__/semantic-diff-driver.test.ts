@@ -293,6 +293,19 @@ describe('diffSchemas dependency order', () => {
     expect(validator.dependencies).not.toContain(seed.name);
   });
 
+  it('does not make an updated validator depend on a NOT NULL deferred until after its seed', () => {
+    const schema = 'CREATE SCHEMA app; CREATE TABLE app.t (id int);';
+    const validator = (limit: number) => `CREATE FUNCTION app.valid(x int) RETURNS boolean LANGUAGE sql
+      AS $$ SELECT x < ${limit} AND NOT EXISTS (SELECT FROM app.t WHERE id = x) $$;`;
+    const check = 'ALTER TABLE app.t ADD CONSTRAINT valid_id CHECK (app.valid(id));';
+    const from = schema + validator(10) + check;
+    const to = schema + validator(20) + check
+      + 'UPDATE app.t SET id = 15 WHERE id IS NULL; ALTER TABLE app.t ALTER COLUMN id SET NOT NULL;';
+    const { changes } = diffSchemas(from, to, { allowIncomplete: true });
+    expect(changes.map(change => change.deploy).join('\n'))
+      .toMatch(/CREATE OR REPLACE FUNCTION app\.valid[\s\S]*UPDATE app\.t[\s\S]*SET NOT NULL/);
+  });
+
   it('orders a changed INSERT SELECT after a new seed supplying its input rows', () => {
     const from = `
       CREATE SCHEMA app;

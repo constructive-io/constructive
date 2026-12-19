@@ -2342,6 +2342,7 @@ export function diffSchemas(
   const writeFunctionsByTable = new Map<string, Set<string>>();
   const seedsByTable = new Map<string, Set<number>>();
   const seedPositions = new Map<number, number>();
+  const deferredValidation = new Set<number>();
   let previousSeed: Atom | undefined;
   for (const { key, path, sql, position } of pendingSeeds.sort((x, y) => x.position - y.position)) {
     const atom = addAtom({
@@ -2390,10 +2391,14 @@ export function diffSchemas(
         const notNullDeps = step.facts.flatMap(tableCommands).flatMap(cmd => {
           const columns = cmd.subtype === 'AT_AddIdentity' ? [cmd.name]
             : cmd.def?.Constraint?.contype === 'CONSTR_PRIMARY' ? step.keyColumns : [];
-          return columns.flatMap(column => column && deferredNotNull.get(column) || []);
+          return columns.flatMap(column => {
+            const notNull = column ? deferredNotNull.get(column) : undefined;
+            return notNull ? [notNull] : [];
+          });
         });
         if (notNullDeps.length > 0) {
           for (const notNull of notNullDeps) step.deps.add(notNull.id);
+          if (writes) deferredValidation.add(step.id);
           continue;
         }
         const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
@@ -2401,6 +2406,7 @@ export function diffSchemas(
           if (!writes) continue;
           if (keys.some(key => laterValidation.has(key))) {
             step.deps.add(atom.id);
+            deferredValidation.add(step.id);
             continue;
           }
         }
@@ -2424,6 +2430,25 @@ export function diffSchemas(
             && f.creates.some(created => objectKey(created) === dependency))) atom.deps.add(target.id);
         }
       }
+    }
+  }
+
+  const dependsOn = (start: number, target: number): boolean => {
+    const pending = [start];
+    const seen = new Set<number>();
+    while (pending.length > 0) {
+      const id = pending.pop()!;
+      if (id === target) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const dependency of atoms[id].deps) pending.push(dependency);
+    }
+    return false;
+  };
+  for (const atom of atoms) {
+    if (!atom.facts.some(f => f.nodeTag === 'CreateFunctionStmt')) continue;
+    for (const dependency of atom.deps) {
+      if (deferredValidation.has(dependency) && dependsOn(dependency, atom.id)) atom.deps.delete(dependency);
     }
   }
 
