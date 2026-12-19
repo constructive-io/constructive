@@ -30,6 +30,7 @@ const { execFileSync } = require('node:child_process');
 const INTEGRATION_REPO = 'constructive-io/constructive-db-integration-tests';
 const DB_REPO = 'constructive-io/constructive-db';
 const WORKFLOW_FILE = 'storage-integration.yml';
+const JOBS_PAGE_SIZE = 20;
 
 const API_SQL_SOURCES = [
   'graphql/server/src/',
@@ -306,14 +307,13 @@ async function inspectRunForPair(run, expectedConstructiveSha, acceptedDbShas, g
   if (run.status !== 'completed' || run.conclusion !== 'success') {
     return { ok: false, reason: `run ${run.id} is ${run.status}/${run.conclusion}` };
   }
-  // A full run has more jobs than one page holds, and the summary job is last.
   let summaryAll;
-  for (let page = 1, seen = 0; !summaryAll; page += 1) {
+  for (let page = 1, seen = 0; ; page += 1) {
     const jobsRes = await gh.apiJson(
-      `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/jobs?per_page=100&page=${page}`,
+      `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/jobs?per_page=${JOBS_PAGE_SIZE}&page=${page}`,
     );
     const jobs = jobsRes.jobs || [];
-    summaryAll = jobs.find(j => j.name === 'summary · all' && j.conclusion === 'success');
+    summaryAll ??= jobs.find(j => j.name === 'summary · all' && j.conclusion === 'success');
     seen += jobs.length;
     if (jobs.length === 0 || seen >= (jobsRes.total_count || 0)) break;
   }
