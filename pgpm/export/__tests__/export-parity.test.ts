@@ -102,7 +102,7 @@ const SCHEMA_SHIMS_SQL = `
   CREATE SCHEMA IF NOT EXISTS db_migrate;
 
   CREATE TABLE IF NOT EXISTS metaschema_public.database (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid, name text, hash uuid
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid, name text, hash uuid, export_requires text[]
   );
   CREATE TABLE IF NOT EXISTS metaschema_public.schema (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), database_id uuid REFERENCES metaschema_public.database(id),
@@ -171,10 +171,12 @@ const SCHEMA_SHIMS_SQL = `
 const SEED_SQL = `
   INSERT INTO metaschema_public.database (id, owner_id, name, hash) VALUES
     ('${DATABASE_ID}', '00000000-0000-0000-0000-000000000001', '${DATABASE_NAME}', 'f1e2d3c4-b5a6-5c2e-9a07-000000000001');
+  UPDATE metaschema_public.database SET export_requires = ARRAY['pgpm-supabase'] WHERE id = '${DATABASE_ID}';
 
   INSERT INTO metaschema_public.schema (id, database_id, name, schema_name, description) VALUES
     ('aaaa0001-0000-0000-0000-000000000001', '${DATABASE_ID}', 'public', 'pets_public', 'Public-facing tables'),
-    ('aaaa0002-0000-0000-0000-000000000001', '${DATABASE_ID}', 'private', 'pets_private', 'Internal tables');
+    ('aaaa0002-0000-0000-0000-000000000001', '${DATABASE_ID}', 'private', 'pets_private', 'Internal tables'),
+    ('aaaa0003-0000-0000-0000-000000000001', '${DATABASE_ID}', 'users_public', 'source_accounts', 'Users schema');
 
   INSERT INTO metaschema_public.table (id, database_id, schema_id, name, description) VALUES
     ('bbbb0001-0000-0000-0000-000000000001', '${DATABASE_ID}', 'aaaa0001-0000-0000-0000-000000000001', 'owners', 'Pet owners'),
@@ -205,6 +207,11 @@ const SEED_SQL = `
     ('Create pets_private schema', '${DATABASE_ID}', 'schemas/pets_private/schema',
      ARRAY[]::text[], 'CREATE SCHEMA pets_private;', 'DROP SCHEMA pets_private;',
      $$SELECT 1 FROM information_schema.schemata WHERE schema_name = 'pets_private';$$),
+    ('Create users schema', '${DATABASE_ID}', 'schemas/source_accounts/schema',
+     ARRAY[]::text[], 'CREATE SCHEMA source_accounts;', 'DROP SCHEMA source_accounts;', 'SELECT 1;'),
+    ('Create users table', '${DATABASE_ID}', 'schemas/source_accounts/tables/users/table',
+     ARRAY['schemas/source_accounts/schema']::text[],
+     'CREATE TABLE source_accounts.users (id uuid PRIMARY KEY);', 'DROP TABLE source_accounts.users;', 'SELECT 1;'),
     ('Create species table', '${DATABASE_ID}', 'schemas/pets_public/tables/species/table',
      ARRAY['schemas/pets_public/schema']::text[],
      E'CREATE TABLE pets_public.species (\\n  id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),\\n  name citext NOT NULL UNIQUE,\\n  description text\\n);',
@@ -360,6 +367,7 @@ describe('export parity — SQL vs GraphQL (integration)', () => {
       headers: { 'X-Meta-Schema': 'true' },
       databaseId: DATABASE_ID,
       databaseName: DATABASE_NAME,
+      exportRequires: ['pgpm-supabase'],
       schema_names: schemaNames,
       schemas,
       author: 'test <test@test.local>',
@@ -415,6 +423,18 @@ describe('export parity — SQL vs GraphQL (integration)', () => {
     expect(sqlPaths.some(p => p.includes('/deploy/'))).toBe(true);
     expect(sqlPaths.some(p => p.includes('/revert/'))).toBe(true);
     expect(sqlPaths.some(p => p.includes('/verify/'))).toBe(true);
+    for (const files of [sqlFiles, graphqlFiles]) {
+      const plan = files[`${EXTENSION_NAME}/pgpm.plan`];
+      const table = plan.match(/schemas\/[\w-]+\/tables\/users\/table/)?.[0];
+      expect(table).toBeDefined();
+      const sync = table!.replace(/\/table$/, '/triggers/supabase_sync_users');
+      expect(plan).toContain(`${sync} [${table} pgpm-supabase:schemas/supabase_integration/procedures/sync_users]`);
+      expect(plan.indexOf(table!)).toBeLessThan(plan.indexOf(sync));
+      expect(files[`${EXTENSION_NAME}/deploy/${sync}.sql`]).toContain('supabase_integration.sync_users(');
+      expect(files[`${EXTENSION_NAME}/revert/${sync}.sql`]).toContain('DROP TRIGGER supabase_sync_users');
+      expect(files[`${EXTENSION_NAME}/${EXTENSION_NAME}.control`]).toContain('pgpm-supabase');
+      expect(files[`${EXTENSION_NAME}/${EXTENSION_NAME}.control`]).not.toContain('pg_textsearch');
+    }
   });
 
   // =========================================================================

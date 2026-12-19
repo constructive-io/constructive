@@ -6,9 +6,10 @@ import { getPgPool } from 'pg-cache';
 
 import { exportMeta } from './export-meta';
 import {
+  addSupabaseSyncChange,
   buildMetaRevertScript,
-  DB_REQUIRED_EXTENSIONS,
   detectMissingModules,
+  getDatabaseExportExtensions,
   installMissingModules,
   makeReplacer,
   META_COMMON_FOOTER,
@@ -224,7 +225,8 @@ const exportMigrationsToDisk = async ({
 
   if (appRows.length > 0) {
     // Detect missing modules at workspace level and prompt user
-    const dbMissingResult = await detectMissingModules(project, [...DB_REQUIRED_EXTENSIONS], prompter, argv);
+    const extensions = await getDatabaseExportExtensions(appRows, db.rows[0].export_requires ?? []);
+    const dbMissingResult = await detectMissingModules(project, extensions, prompter, argv);
 
     let dbRows = appRows;
     if (granularity) {
@@ -239,6 +241,7 @@ const exportMigrationsToDisk = async ({
       // recursive deploys order them correctly.
       const { packages, warnings } = await partitionExportRows(dbRows, partition);
       warnings.forEach(warning => console.warn(`partition: ${warning}`));
+      await addSupabaseSyncChange(packages, extensions, schemas.rows);
 
       for (const pkg of packages) {
         const pkgDir = await preparePackage({
@@ -247,7 +250,8 @@ const exportMigrationsToDisk = async ({
           outdir: normalizedOutdir,
           name: pkg.name,
           description: `${pkg.name} (partitioned from ${name})`,
-          extensions: [...DB_REQUIRED_EXTENSIONS, ...pkg.requires],
+          extensions: [...extensions, ...pkg.requires],
+          syncDatabaseRequirements: true,
           prompter,
           repoName,
           username
@@ -260,6 +264,7 @@ const exportMigrationsToDisk = async ({
         writePgpmFiles(pkg.rows, pkgOpts);
       }
     } else {
+      await addSupabaseSyncChange([{ rows: dbRows }], extensions, schemas.rows);
       // Create/prepare the module directory
       const dbModuleDir = await preparePackage({
         project,
@@ -267,7 +272,8 @@ const exportMigrationsToDisk = async ({
         outdir: normalizedOutdir,
         name,
         description: dbExtensionDesc,
-        extensions: [...DB_REQUIRED_EXTENSIONS],
+        extensions,
+        syncDatabaseRequirements: true,
         prompter,
         repoName,
         username

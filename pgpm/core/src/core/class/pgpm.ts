@@ -1213,7 +1213,7 @@ ${dependencies.length > 0 ? dependencies.map(dep => `-- requires: ${dep}`).join(
   
       // ─── Update .control file with actual extension names ──────────────
       const currentDeps = this.getRequiredModules();
-      const updatedDeps = Array.from(new Set([...currentDeps, ...newlyAdded])).sort();
+      const updatedDeps = Array.from(new Set([...currentDeps, ...newlyAdded]));
       writeExtensions(this.modulePath!, updatedDeps);
     } else {
       this.recordWorkspaceDependencies(installedVersions);
