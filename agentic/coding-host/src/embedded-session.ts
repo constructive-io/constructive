@@ -13,7 +13,13 @@ export async function createEmbeddedCodingSession(
   async function close(): Promise<void> {
     try {
       await embedded.session.abort();
-      await embedded.session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+      // Pi reports extension errors without rethrowing them. Drain the usage
+      // reporter first so its shutdown hook cannot consume a delivery error.
+      try {
+        await embedded.run.lanes.usageReport?.flush();
+      } finally {
+        await embedded.session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+      }
     } finally {
       await embedded.close();
     }

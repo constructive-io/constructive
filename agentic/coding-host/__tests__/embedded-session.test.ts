@@ -64,6 +64,7 @@ it('embeds a restored session with the caller’s Pi, loader, and lanes', async 
   const closing = embedded.close();
   expect(embedded.close()).toBe(closing);
   await Promise.resolve();
+  await Promise.resolve();
   expect(abort).toHaveBeenCalledTimes(1);
   expect(emit).toHaveBeenCalledWith({ type: 'session_shutdown', reason: 'quit' });
   expect(emit).toHaveBeenCalledTimes(1);
@@ -72,6 +73,49 @@ it('embeds a restored session with the caller’s Pi, loader, and lanes', async 
   finishShutdown();
   await closing;
   expect(flush).toHaveBeenCalledTimes(1);
+  expect(dispose).toHaveBeenCalledTimes(1);
+});
+
+function testPi(abort = jest.fn(async () => {})) {
+  const dispose = jest.fn();
+  const emit = jest.fn<Promise<void>, []>(async () => {});
+  const session = {
+    abort, bindExtensions: jest.fn(), dispose, extensionRunner: { emit }
+  } as unknown as CreateAgentSessionResult['session'];
+  const defaults = {
+    pi: {
+      createAgentSession: async () => ({
+        session, extensionsResult: {} as CreateAgentSessionResult['extensionsResult']
+      }),
+      DefaultResourceLoader: jest.fn()
+    },
+    runId: 'run-1',
+    agentDir: '/agent',
+    createResourceLoader: () => ({} as ResourceLoader)
+  };
+  return { defaults, dispose, emit };
+}
+
+it('rejects close on a usage delivery failure even when Pi swallows shutdown handler errors', async () => {
+  const { defaults, dispose, emit } = testPi();
+  const failure = new Error('usage sink unavailable');
+  const embedded = await createEmbeddedCodingSession({
+    ...defaults,
+    metering: {
+      mode: 'self-report',
+      identity: { databaseId: 'db-1', runId: 'run-1' },
+      sink: async () => { throw failure; }
+    }
+  });
+  const usage = embedded.run.lanes.usageReport!;
+  usage.reporter.enqueue({
+    model: 'fixture', provider: 'fixture', service: 'chat', operation: 'pi/chat',
+    input_tokens: 1, output_tokens: 1, total_tokens: 2, latency_ms: 0, status: 'ok'
+  });
+  emit.mockImplementation(async () => { await usage.flush().catch(() => {}); });
+
+  await expect(embedded.close()).rejects.toBe(failure);
+  expect(emit).toHaveBeenCalledTimes(1);
   expect(dispose).toHaveBeenCalledTimes(1);
 });
 
