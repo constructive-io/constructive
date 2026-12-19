@@ -135,6 +135,9 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
             });
           }
 
+          if (rpcTarget?.routePath === '/chats/chat-1/snapshot') {
+            return jsonResponse({ lastSeq: 17 });
+          }
           return jsonResponse({ error: 'not found' }, 404);
         },
         createWebSocket: (url, protocols) => {
@@ -195,12 +198,13 @@ describe('createMachineClient <-> stock machine-protocol fixture', () => {
       expect(workspaces).toHaveLength(1);
       expect(seenAuthHeaders.every(h => h === `Bearer ${validToken}`)).toBe(true);
 
-      // Simulate transient drop -> client reattaches with ?after=14
+      await client.getChatSnapshot('chat-1');
+      // Simulate transient drop -> client reattaches from the snapshot cursor.
       sockets[0].emitClose(1006, 'network hiccup');
       await new Promise(r => setTimeout(r, 40));
 
       expect(sockets).toHaveLength(2);
-      expect(new URL(sockets[1].url).searchParams.get('after')).toBe('14');
+      expect(new URL(sockets[1].url).searchParams.get('after')).toBe('17');
       expect(client.connectionState.status).toBe('connected');
 
       // Relay signals gap then streams seq 20
