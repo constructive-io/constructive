@@ -56,3 +56,14 @@ it('uses schema defaults and a qualified correction when CREATE uses search_path
 
   expect(changes[0].deploy).toMatch(/REVOKE SELECT ON app\.v FROM reader/);
 });
+
+it.each(['0', '2026', '2.026', 'true'])('resolves the search_path entry %s as schema text', entry => {
+  const schema = `CREATE SCHEMA "${entry}";`;
+  const defaults = `ALTER DEFAULT PRIVILEGES IN SCHEMA "${entry}" GRANT SELECT ON TABLES TO reader;`;
+  const create = `SET search_path TO ${entry}, public; CREATE VIEW v AS SELECT 2 AS id;`;
+  const changes = [{ deploy: create, revert: `DROP VIEW "${entry}".v;` }];
+
+  reconcileCreationAcls(schema + defaults, schema + `CREATE VIEW "${entry}".v AS SELECT 2 AS id;` + defaults, changes);
+
+  expect(changes[0].deploy).toContain(`REVOKE SELECT ON "${entry}".v FROM reader`);
+});

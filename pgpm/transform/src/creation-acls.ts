@@ -27,6 +27,14 @@ const PUBLIC_KEY = stablePrint(PUBLIC);
 const scopeKey = (creator: string | null, kind: string, schema: string | null): string =>
   stablePrint([creator, kind, schema]);
 
+function searchPathEntry(arg: Node): string[] {
+  const value = arg.A_Const;
+  if (value?.sval) return [value.sval.sval ?? ''];
+  if (value?.ival) return [String(value.ival.ival ?? 0)];
+  if (value?.fval) return [value.fval.fval];
+  return [];
+}
+
 function routineArgs(types: unknown[]): Node[] {
   return types.map(type => ({ TypeName: { ...canonicalizeTypes({ TypeName: cleanTree(type) }).TypeName, typmods: undefined } }));
 }
@@ -117,7 +125,7 @@ class Defaults {
     const setting = node.VariableSetStmt;
     if (setting?.name === 'search_path') {
       this.searchPath = setting.kind === 'VAR_SET_VALUE'
-        ? (setting.args ?? []).map((arg: Node) => arg.A_Const.sval.sval)
+        ? (setting.args ?? []).flatMap(searchPathEntry)
         : ['$user', 'public'];
     }
     if (setting?.kind === 'VAR_RESET_ALL') this.searchPath = ['$user', 'public'];
