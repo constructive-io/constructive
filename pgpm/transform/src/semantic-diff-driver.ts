@@ -1493,6 +1493,20 @@ function tableWriteFunctions(unit: ObjectUnit | undefined, indexes: unknown[]): 
   return functions;
 }
 
+function tableValidationKeys(fact: StatementFacts, table: string): string[] {
+  const stmt = fact.stmt as { AlterTableStmt?: { cmds?: {
+    AlterTableCmd: { subtype: string; name?: string; def?: { Constraint?: ConstraintNode } };
+  }[] } };
+  return (stmt.AlterTableStmt?.cmds ?? []).flatMap(({ AlterTableCmd: cmd }) => {
+    if (cmd.subtype === 'AT_SetNotNull') return [JSON.stringify([cmd.subtype, cmd.name])];
+    const constraint = cmd.def?.Constraint;
+    if (cmd.subtype !== 'AT_AddConstraint' || !constraint
+      || !['CONSTR_CHECK', 'CONSTR_FOREIGN', 'CONSTR_PRIMARY', 'CONSTR_UNIQUE', 'CONSTR_NOTNULL'].includes(constraint.contype ?? '')) return [];
+    const name = constraint.conname ?? defaultConstraintName(table, constraint);
+    return name === null ? [] : [JSON.stringify([cmd.subtype, name])];
+  });
+}
+
 /**
  * The part of a `CREATE FUNCTION` that `CREATE OR REPLACE` cannot change:
  * name, parameters (names, types, defaults) and return type. Null for
@@ -2254,14 +2268,27 @@ export function diffSchemas(
     const fact = b.facts[position];
     for (const ref of [...fact.references, ...fact.creates]) {
       const tableKey = identityKey({ kind: 'table', schema: ref.schema, name: ref.name });
-      if (!b.units.has(tableKey)) continue;
+      const table = b.units.get(tableKey);
+      if (!table) continue;
       if (!seedsByTable.has(tableKey)) seedsByTable.set(tableKey, new Set());
       seedsByTable.get(tableKey)!.add(atom.id);
       for (const target of createAtomsByObject.get(objectKey(ref)) ?? []) {
         if (target.facts.some(f => f.nodeTag === 'CreateStmt' || f.nodeTag === 'CreateTableAsStmt'
             || f.nodeTag === 'CreateForeignTableStmt')) atom.deps.add(target.id);
       }
-      for (const step of unitPhase(tableKey, 'remove', 'add', 'alter')) atom.deps.add(step.id);
+      const writes = fact.creates.some(target => objectKey(target) === objectKey(ref));
+      for (const step of unitPhase(tableKey, 'remove', 'add', 'alter')) {
+        const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
+        if (keys.length > 0) {
+          if (!writes) continue;
+          if (table.statements.some(index => index > position
+            && tableValidationKeys(b.facts[index], ref.name).some(key => keys.includes(key)))) {
+            step.deps.add(atom.id);
+            continue;
+          }
+        }
+        atom.deps.add(step.id);
+      }
     }
     for (const targetTable of fact.creates) {
       const k = objectKey(targetTable);
