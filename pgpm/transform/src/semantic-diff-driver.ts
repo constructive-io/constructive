@@ -167,6 +167,7 @@ interface ObjectUnit {
   /** The texts as written on the from side, before a declared rename rewrote them (what a revert recreates). */
   inverseTexts?: string[];
 }
+  ruleMode?: string;
 
 interface SideProgram {
   facts: StatementFacts[];
@@ -313,6 +314,23 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
     if (!text) return;
 
     let identity = groupingIdentity(f);
+    if (f.nodeTag === 'AlterTableStmt' && /\brule\b/i.test(text)) {
+      const alter = parseSync(text).sql.stmts[0]?.stmt as { AlterTableStmt?: {
+        relation: { schemaname?: string; relname: string };
+        cmds?: { AlterTableCmd: { subtype: string; name?: string } }[];
+      } };
+      const at = alter?.AlterTableStmt;
+      for (const command of at?.cmds ?? []) {
+        const { subtype, name } = command.AlterTableCmd;
+        if (!name || !/^AT_(?:Disable|Enable|EnableReplica|EnableAlways)Rule$/.test(subtype)) continue;
+        const { schemaname, relname } = at.relation;
+        const rule = units.get(identityKey({ kind: 'other', schema: schemaname ?? null, name: `${relname}.rule.${name}` }));
+        if (rule) rule.ruleMode = subtype === 'AT_EnableRule' ? undefined : deparseStmt({
+          AlterTableStmt: { ...at, cmds: [command] }
+        });
+      }
+    }
+
     if (identity && f.nodeTag === 'CreateFunctionStmt') identity = overloadIdentity(identity, text, overloaded);
     if (identity && identity.kind === 'other') {
       const asTable = identityKey({ kind: 'table', schema: identity.schema, name: identity.name });
@@ -1720,11 +1738,11 @@ export function diffSchemas(
       incomplete.push(`${path}: no DROP derivable for kind "${unit.identity.kind}" (${objectLabel(unit.identity)}); drop it manually`);
       return null;
     }
-    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'drop', sql: drop, inverse: recreate, sub: null, keyColumns: [], rank });
+    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'drop', sql: drop, inverse: [recreate, unit.ruleMode].filter(Boolean).join('\n'), sub: null, keyColumns: [], rank });
   };
   const createOf = (unit: ObjectUnit, path: string, rank: number): Atom => {
     const deploy = unit.texts.join('\n');
-    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: deploy, inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
+    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: [deploy, unit.ruleMode].filter(Boolean).join('\n'), inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
   };
 
   const fromRank = (unit: ObjectUnit): number =>
@@ -1965,7 +1983,7 @@ export function diffSchemas(
     const path = pathFor(unit.identity, { style });
     const drop = dropOf(unit, path, fromRank(unit));
     if (!drop) continue;
-    const create = createOf(unit, path, b.order.indexOf(key) * 1000);
+    const create = createOf(other, path, b.order.indexOf(key) * 1000);
     create.deps.add(drop.id);
     for (const x of breaking) {
       x.deps.add(drop.id);
