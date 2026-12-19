@@ -178,6 +178,7 @@ interface SideProgram {
   /** identity key list in source order. */
   order: string[];
   graph: ReturnType<typeof buildStatementGraph>;
+  bulkTriggerModes: Map<string, BulkTriggerModes>;
 }
 
 /**
@@ -304,6 +305,8 @@ function overloadIdentity(identity: ObjectIdentity, text: string, overloaded: Se
 
 type TriggerTarget = { List: { items: { String: { sval: string } }[] } };
 type TriggerRelation = { schemaname?: string; relname: string };
+type BulkTriggerModes = { all?: string; user?: string };
+const DEFAULT_TRIGGER_MODE = 'AT_EnableTrig';
 type TriggerStatement = {
   CreateTrigStmt?: { trigname: string; relation: TriggerRelation };
   DropStmt?: { removeType: string; objects: TriggerTarget[] };
@@ -326,7 +329,12 @@ function triggerIdentity(stmt: TriggerStatement): ObjectIdentity | null {
 }
 
 /** A deploy history can contain several lifetimes of a single trigger. */
-function liveTriggerFacts(facts: StatementFacts[], rewritten: Map<StatementFacts, string>, modes: Map<string, ObjectUnit['triggerMode']>): StatementFacts[] {
+function liveTriggerFacts(
+  facts: StatementFacts[],
+  rewritten: Map<StatementFacts, string>,
+  modes: Map<string, ObjectUnit['triggerMode']>,
+  bulkModes: Map<string, BulkTriggerModes>
+): StatementFacts[] {
   const current = new Map<string, { trigger: ObjectIdentity; statements: number[] }>();
   const retired = new Set<number>();
   const filtered = facts.map((fact, index) => {
@@ -359,10 +367,12 @@ function liveTriggerFacts(facts: StatementFacts[], rewritten: Map<StatementFacts
         const sql = (value: string): string => deparseStmt({
           AlterTableStmt: { ...alter, cmds: [{ AlterTableCmd: { ...command.AlterTableCmd, subtype: value, name: triggerName } }] }
         });
-        if (mode[1] === 'AT_EnableTrig') modes.delete(key);
-        else modes.set(key, { subtype: mode[1], sql: sql(mode[1]), reset: sql('AT_EnableTrig') });
+        if (mode[1] === DEFAULT_TRIGGER_MODE) modes.delete(key);
+        else modes.set(key, { subtype: mode[1], sql: sql(mode[1]), reset: sql(DEFAULT_TRIGGER_MODE) });
       };
       if (mode[2]) {
+        const tableKey = identityKey({ kind: 'table', schema: schemaname ?? null, name: relname });
+        bulkModes.set(tableKey, mode[2] === 'All' ? { all: mode[1] } : { ...bulkModes.get(tableKey), user: mode[1] });
         for (const [key, { trigger }] of current) {
           if (trigger.table === relname && trigger.schema === (schemaname ?? null)) setMode(key, trigger.name);
         }
@@ -384,7 +394,8 @@ function liveTriggerFacts(facts: StatementFacts[], rewritten: Map<StatementFacts
 function readSide(sql: string, warnings: string[], label: string, overloaded: Set<string>): SideProgram {
   const rewritten = new Map<StatementFacts, string>();
   const triggerModes = new Map<string, ObjectUnit['triggerMode']>();
-  const facts = liveTriggerFacts(classifyStatements(sql), rewritten, triggerModes);
+  const bulkTriggerModes = new Map<string, BulkTriggerModes>();
+  const facts = liveTriggerFacts(classifyStatements(sql), rewritten, triggerModes, bulkTriggerModes);
   const graph = buildStatementGraph(facts);
   const units = new Map<string, ObjectUnit>();
   const order: string[] = [];
@@ -450,7 +461,28 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
     unit.texts.push(text.endsWith(';') ? text : `${text};`);
   });
 
-  return { facts, units, order, graph };
+  return { facts, units, order, graph, bulkTriggerModes };
+}
+
+function triggerModeSql(table: ObjectIdentity, subtype: string, name?: string): string {
+  return deparseStmt({
+    AlterTableStmt: {
+      relation: { schemaname: table.schema ?? undefined, relname: table.name, inh: true, relpersistence: 'p' },
+      cmds: [{ AlterTableCmd: { subtype, name } }]
+    }
+  });
+}
+
+function bulkModeTransition(from: BulkTriggerModes, to: BulkTriggerModes): { sql: string[]; userMode?: string } {
+  const priorAll = from.all ?? DEFAULT_TRIGGER_MODE;
+  const nextAll = to.all ?? DEFAULT_TRIGGER_MODE;
+  const priorUser = from.user ?? priorAll;
+  const nextUser = to.user ?? nextAll;
+  const sql: string[] = [];
+  if (priorAll !== nextAll || (to.all && !from.all)) sql.push(nextAll + 'All');
+  const currentUser = sql.length > 0 ? nextAll : priorUser;
+  if (currentUser !== nextUser || (to.user && to.user !== from.user)) sql.push(nextUser + 'User');
+  return { sql, userMode: sql.length > 0 ? nextUser : undefined };
 }
 
 /**
@@ -1747,6 +1779,11 @@ export function diffSchemas(
       );
     }
     a.units.delete(oldKey);
+    const bulkModes = a.bulkTriggerModes.get(oldKey);
+    if (bulkModes) {
+      a.bulkTriggerModes.delete(oldKey);
+      a.bulkTriggerModes.set(newKey, bulkModes);
+    }
     const renamed: ObjectUnit = {
       identity: { ...unit.identity, name: rename.to },
       statements: unit.statements,
@@ -2378,9 +2415,58 @@ export function diffSchemas(
       if (trigger) triggerCreates.set(identityKey(trigger), atom);
     }
   }
+  const bulkModeTables = new Set<string>();
+  for (const tableKey of new Set([...a.bulkTriggerModes.keys(), ...b.bulkTriggerModes.keys()])) {
+    const table = b.units.get(tableKey)?.identity;
+    if (!table) continue;
+    const from = a.bulkTriggerModes.get(tableKey) ?? {};
+    const to = b.bulkTriggerModes.get(tableKey) ?? {};
+    const deploy = bulkModeTransition(from, to);
+    if (!deploy.userMode) continue;
+    const revert = bulkModeTransition(to, from);
+    const sql = deploy.sql.map(mode => triggerModeSql(table, mode));
+    const inverse = revert.sql.map(mode => triggerModeSql(table, mode));
+    const matches = (unit: ObjectUnit): boolean =>
+      unit.identity.kind === 'trigger' && unit.identity.schema === table.schema && unit.identity.table === table.name;
+    for (const unit of b.units.values()) {
+      if (!matches(unit)) continue;
+      const mode = unit.triggerMode?.subtype ?? DEFAULT_TRIGGER_MODE;
+      if (mode !== deploy.userMode) sql.push(triggerModeSql(table, mode, unit.identity.name));
+    }
+    for (const [key, unit] of a.units) {
+      if (!matches(unit) || !b.units.has(key) || triggerCreates.has(key)) continue;
+      const mode = unit.triggerMode?.subtype ?? DEFAULT_TRIGGER_MODE;
+      const currentMode = b.units.get(key)!.triggerMode?.subtype ?? DEFAULT_TRIGGER_MODE;
+      if (mode !== (revert.userMode ?? currentMode)) inverse.push(triggerModeSql(table, mode, unit.identity.name));
+    }
+    const path = pathFor(table, { style });
+    const relation = objectKey(table);
+    const atom = addAtom({
+      unit: tableKey, name: `${path}/trigger-modes`, phase: 'alter', sql: sql.join('\n'), inverse: inverse.join('\n'),
+      sub: null, keyColumns: [], rank: b.order.indexOf(tableKey) * 1000
+    });
+    for (const seed of seedsByTable.get(tableKey) ?? []) atom.deps.add(seed);
+    for (const step of unitPhase(tableKey, 'add', 'alter')) atom.deps.add(step.id);
+    for (const step of createAtomsByObject.get(relation) ?? []) atom.deps.add(step.id);
+    for (const [key, create] of triggerCreates) {
+      const unit = b.units.get(key);
+      if (unit && matches(unit)) atom.deps.add(create.id);
+    }
+    if (deploy.sql.some(mode => mode.endsWith('All'))) {
+      for (const step of atoms) {
+        if (step !== atom && ['add', 'alter', 'create'].includes(step.phase)
+          && step.facts.some(f => f.fkTargets.some(ref => objectKey(ref) === relation))) atom.deps.add(step.id);
+      }
+    }
+    bulkModeTables.add(tableKey);
+    if (!unitAtoms.has(tableKey) && a.units.has(tableKey)) objects.push({ identity: table, path, delta: 'modified' });
+    track(tableKey, atom);
+  }
   for (const key of b.order) {
     const unit = b.units.get(key)!;
     if (unit.identity.kind !== 'trigger') continue;
+    const tableKey = identityKey({ kind: 'table', schema: unit.identity.schema, name: unit.identity.table! });
+    if (bulkModeTables.has(tableKey)) continue;
     const create = triggerCreates.get(key);
     const prior = a.units.get(key);
     const previousMode = create ? undefined : prior?.triggerMode;
@@ -2391,7 +2477,6 @@ export function diffSchemas(
       inverse: create ? '' : previousMode?.sql ?? unit.triggerMode!.reset, sub: null, keyColumns: [], rank: b.order.indexOf(key) * 1000
     });
     if (create) atom.deps.add(create.id);
-    const tableKey = identityKey({ kind: 'table', schema: unit.identity.schema, name: unit.identity.table! });
     for (const seed of seedsByTable.get(tableKey) ?? []) atom.deps.add(seed);
     for (const step of unitPhase(tableKey, 'alter')) if (step.rename) atom.deps.add(step.id);
     if (!create && !unitAtoms.has(key)) objects.push({ identity: unit.identity, path, delta: 'modified' });

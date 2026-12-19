@@ -60,20 +60,41 @@ it('updates the mode and comment of a trigger without rebuilding it', () => {
   expect(revert).toContain('ENABLE TRIGGER change');
 });
 
-it.each(['USER', 'ALL'])('projects final named modes after a DISABLE TRIGGER %s with a named exception', (scope) => {
+it.each(['USER', 'ALL'])('projects bulk DISABLE TRIGGER %s with a named exception', (scope) => {
   const other = 'CREATE TRIGGER other_change AFTER INSERT ON app.t FOR EACH ROW EXECUTE FUNCTION app.f();';
   const from = schema + other + trigger('t', 'UPDATE');
   const to = from + `ALTER TABLE app.t DISABLE TRIGGER ${scope}; ALTER TABLE app.t ENABLE TRIGGER change;`;
-  const deploy = diffSchemas(from, to).changes.map(change => change.deploy).join('\n');
-  expect(deploy).toContain('DISABLE TRIGGER other_change');
-  expect(deploy).not.toMatch(new RegExp(`TRIGGER (?:${scope}|change)\\b`));
+  const { changes } = diffSchemas(from, to);
+  const deploy = changes.map(change => change.deploy).join('\n');
+  const revert = [...changes].reverse().map(change => change.revert).join('\n');
+  expect(deploy).toMatch(new RegExp(`DISABLE TRIGGER ${scope}[\\s\\S]*ENABLE TRIGGER change`));
+  expect(deploy).not.toContain('DISABLE TRIGGER other_change');
+  expect(revert).toContain(`ENABLE TRIGGER ${scope}`);
+});
+
+it('emits bulk ALL even on a table with only internal FK triggers', () => {
+  const base = schema + 'ALTER TABLE app.t ADD PRIMARY KEY (id); ALTER TABLE app.u ADD FOREIGN KEY (id) REFERENCES app.t(id);';
+  const { changes } = diffSchemas(base, base + 'ALTER TABLE app.u DISABLE TRIGGER ALL;');
+  expect(changes.map(change => change.deploy).join('\n')).toContain('ALTER TABLE app.u DISABLE TRIGGER ALL');
+  expect(changes.map(change => change.revert).join('\n')).toContain('ALTER TABLE app.u ENABLE TRIGGER ALL');
+});
+
+it('preserves both the final ALL mode and a later USER mode, except for triggers created after both', () => {
+  const from = schema + trigger('t', 'UPDATE');
+  const to = from + 'ALTER TABLE app.t DISABLE TRIGGER ALL; ALTER TABLE app.t ENABLE TRIGGER USER;'
+    + 'CREATE TRIGGER later AFTER DELETE ON app.t FOR EACH ROW EXECUTE FUNCTION app.f();';
+  const { changes } = diffSchemas(from, to);
+  const deploy = changes.map(change => change.deploy).join('\n');
+  expect(deploy).toMatch(/CREATE TRIGGER later[\s\S]*DISABLE TRIGGER ALL[\s\S]*ENABLE TRIGGER USER/);
+  expect(deploy).not.toMatch(/(?:DISABLE|ENABLE) TRIGGER later/);
 });
 
 it('does not disable a new trigger whose final mode was set by ENABLE TRIGGER USER', () => {
   const to = schema + trigger('t', 'INSERT') + 'ALTER TABLE app.t DISABLE TRIGGER change; ALTER TABLE app.t ENABLE TRIGGER USER;';
   const deploy = diffSchemas(schema, to).changes.map(change => change.deploy).join('\n');
   expect(deploy).toContain('CREATE TRIGGER change');
-  expect(deploy).not.toMatch(/(?:DISABLE|ENABLE) TRIGGER/);
+  expect(deploy).toMatch(/CREATE TRIGGER change[\s\S]*ENABLE TRIGGER USER/);
+  expect(deploy).not.toMatch(/DISABLE TRIGGER/);
 });
 
 it('enables an existing trigger after its table backfill', () => {
