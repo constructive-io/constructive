@@ -39,10 +39,11 @@ stdio-based execution path.
 including a restored session manager and model runtime in `session`, a
 `createResourceLoader` callback that receives the composed extension factories,
 and optional `log` and `permissions` lanes. It returns the underlying
-`session`, `resourceLoader`, and `run.lanes`; `close()` stops an active turn,
-awaits the extensions' `session_shutdown` handlers, and flushes the lanes
-before disposing the session. The host still controls session ownership and UI
-binding.
+`session`, `resourceLoader`, and `run.lanes`; `close()` stops an active turn
+and denies pending lane approvals so the turn can settle. It awaits the
+extensions' `session_shutdown` handlers and flushes the lanes before
+disposing the session. The host still owns dismissal of any approval UI and
+controls session ownership and UI binding.
 
 `promptEmbeddedSession` forwards Pi prompt options and invokes the preflight
 callback as Pi dispatches the prompt. The result includes Pi's disposition, if

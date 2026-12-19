@@ -1,18 +1,54 @@
+import { addAbortListener } from 'node:events';
+
 import { startRun } from '@agentic-kit/pi';
 import type { AgentSession, PromptOptions } from '@earendil-works/pi-coding-agent';
 
 export type EmbeddedCodingSessionOptions = Parameters<typeof startRun>[0];
 export type EmbeddedCodingSession = Awaited<ReturnType<typeof startRun>>;
 
+type ApprovalChannel = NonNullable<NonNullable<EmbeddedCodingSessionOptions['permissions']>['approvals']>;
+type ApprovalOutcome = Awaited<ReturnType<ApprovalChannel['request']>>;
+
+function stopApprovalsOnClose(channel: ApprovalChannel, signal: AbortSignal): ApprovalChannel {
+  const stopped: ApprovalOutcome = { decision: 'deny', reason: 'The embedded session is closing.' };
+  return {
+    async request(request) {
+      if (signal.aborted) return stopped;
+      let listener!: ReturnType<typeof addAbortListener>;
+      const canceled = new Promise<ApprovalOutcome>((resolve) => {
+        listener = addAbortListener(signal, () => resolve(stopped));
+      });
+      try {
+        return await Promise.race([channel.request(request), canceled]);
+      } finally {
+        listener[Symbol.dispose]();
+      }
+    }
+  };
+}
+
 /** Starts Pi with the caller's session, resource loader and lanes, without stdio. */
 export async function createEmbeddedCodingSession(
   options: EmbeddedCodingSessionOptions
 ): Promise<EmbeddedCodingSession> {
-  const embedded = await startRun(options);
+  const { permissions, gate } = options;
+  const approvals = new AbortController();
+  const embedded = await startRun({
+    ...options,
+    ...(permissions?.approvals && {
+      permissions: { ...permissions, approvals: stopApprovalsOnClose(permissions.approvals, approvals.signal) }
+    }),
+    ...(gate?.approvals && {
+      gate: { ...gate, approvals: stopApprovalsOnClose(gate.approvals, approvals.signal) }
+    })
+  });
   let closing: Promise<void> | undefined;
   async function close(): Promise<void> {
     try {
-      await embedded.session.abort();
+      // Mark the turn as aborted before allowing its blocked tool calls to settle.
+      const aborting = embedded.session.abort();
+      approvals.abort();
+      await aborting;
       // Pi reports extension errors without rethrowing them. Drain the usage
       // reporter first so its shutdown hook cannot consume a delivery error.
       try {
@@ -24,7 +60,7 @@ export async function createEmbeddedCodingSession(
       await embedded.close();
     }
   }
-  return { ...embedded, close: () => closing ??= close() };
+  return { ...embedded, close: () => closing ??= Promise.resolve().then(close) };
 }
 
 type PromptDisposition = Parameters<NonNullable<PromptOptions['preflightResult']>>[0];

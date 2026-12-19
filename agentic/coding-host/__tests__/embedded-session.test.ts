@@ -1,9 +1,11 @@
 import type {
   CreateAgentSessionOptions,
   CreateAgentSessionResult,
+  ExtensionAPI,
   ModelRuntime,
   ResourceLoader,
-  SessionManager
+  SessionManager,
+  ToolCallEvent
 } from '@earendil-works/pi-coding-agent';
 
 import { createEmbeddedCodingSession, promptEmbeddedSession } from '../src';
@@ -17,7 +19,12 @@ it('embeds a restored session with the caller’s Pi, loader, and lanes', async 
   const abort = jest.fn(async () => {});
   let finishShutdown!: () => void;
   const shutdown = new Promise<void>((resolve) => { finishShutdown = resolve; });
-  const emit = jest.fn(() => shutdown);
+  let startShutdown!: () => void;
+  const emitted = new Promise<void>((resolve) => { startShutdown = resolve; });
+  const emit = jest.fn(() => {
+    startShutdown();
+    return shutdown;
+  });
   const session = {
     abort, bindExtensions, dispose, extensionRunner: { emit }
   } as unknown as CreateAgentSessionResult['session'];
@@ -63,8 +70,7 @@ it('embeds a restored session with the caller’s Pi, loader, and lanes', async 
   const flush = jest.spyOn(embedded.run, 'flush');
   const closing = embedded.close();
   expect(embedded.close()).toBe(closing);
-  await Promise.resolve();
-  await Promise.resolve();
+  await emitted;
   expect(abort).toHaveBeenCalledTimes(1);
   expect(emit).toHaveBeenCalledWith({ type: 'session_shutdown', reason: 'quit' });
   expect(emit).toHaveBeenCalledTimes(1);
@@ -116,6 +122,53 @@ it('rejects close on a usage delivery failure even when Pi swallows shutdown han
 
   await expect(embedded.close()).rejects.toBe(failure);
   expect(emit).toHaveBeenCalledTimes(1);
+  expect(dispose).toHaveBeenCalledTimes(1);
+});
+
+it('denies pending permissions and gate approvals so Pi can finish aborting', async () => {
+  let pending: Promise<unknown>[];
+  const { defaults, dispose } = testPi(jest.fn(async () => { await Promise.all(pending); }));
+  const approvals = { request: jest.fn(() => new Promise<never>(() => {})) };
+  const restoreInput = jest.fn();
+  const embedded = await createEmbeddedCodingSession({
+    ...defaults,
+    gate: { approvals, policy: { defaultDecision: 'ask' } },
+    permissions: {
+      approvals,
+      getMode: () => 'full',
+      engine: {
+        restoreInput,
+        redactResult: jest.fn(),
+        refreshSecrets: jest.fn(),
+        addSecret: jest.fn(),
+        evaluate: async () => ({
+          decision: 'ask', reason: 'approve read',
+          request: { toolCallId: 'read-1', toolName: 'read', kind: 'read', targets: [], signals: [], signalReasons: {} },
+          prompt: {
+            title: 'Read a file', summary: 'Approve read', toolName: 'read', kind: 'read',
+            targets: [], signals: [], reasons: [], grantOptions: []
+          },
+          grantOptions: []
+        })
+      }
+    }
+  });
+  let toolCall!: (event: ToolCallEvent) => Promise<unknown>;
+  await embedded.run.lanes.permissions!.extension({
+    on(event: string, handler: typeof toolCall) {
+      if (event === 'tool_call') toolCall = handler;
+    }
+  } as ExtensionAPI);
+  const permission = toolCall({ type: 'tool_call', toolName: 'read', toolCallId: 'read-1', input: { path: '/file' } });
+  const gate = embedded.run.lanes.gate!.gate.decide({ toolName: 'custom', toolCallId: 'gate-1' });
+  pending = [permission, gate];
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(approvals.request).toHaveBeenCalledTimes(2);
+
+  await embedded.close();
+  await expect(permission).resolves.toMatchObject({ block: true, reason: 'The embedded session is closing.' });
+  await expect(gate).resolves.toMatchObject({ allowed: false });
+  expect(restoreInput).not.toHaveBeenCalled();
   expect(dispose).toHaveBeenCalledTimes(1);
 });
 
