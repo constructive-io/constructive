@@ -166,8 +166,8 @@ interface ObjectUnit {
   texts: string[];
   /** The texts as written on the from side, before a declared rename rewrote them (what a revert recreates). */
   inverseTexts?: string[];
-}
   ruleMode?: string;
+}
 
 interface SideProgram {
   facts: StatementFacts[];
@@ -313,7 +313,6 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
     const text = sliceStatementBytes(sqlBytes, f.span.start, f.span.len).trim();
     if (!text) return;
 
-    let identity = groupingIdentity(f);
     if (f.nodeTag === 'AlterTableStmt' && /\brule\b/i.test(text)) {
       const alter = parseSync(text).sql.stmts[0]?.stmt as { AlterTableStmt?: {
         relation: { schemaname?: string; relname: string };
@@ -331,6 +330,7 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
       }
     }
 
+    let identity = groupingIdentity(f);
     if (identity && f.nodeTag === 'CreateFunctionStmt') identity = overloadIdentity(identity, text, overloaded);
     if (identity && identity.kind === 'other') {
       const asTable = identityKey({ kind: 'table', schema: identity.schema, name: identity.name });
