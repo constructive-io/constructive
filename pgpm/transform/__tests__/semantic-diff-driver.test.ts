@@ -364,6 +364,16 @@ describe('diffSchemas dependency order', () => {
     expect(result.changes.indexOf(arbiter)).toBeLessThan(result.changes.indexOf(seed));
   });
 
+  it('does not pull a unique index ahead of an untargeted ON CONFLICT DO NOTHING seed', () => {
+    const from = 'CREATE SCHEMA app; CREATE TABLE app.t (id int);';
+    const to = from + 'INSERT INTO app.t VALUES (1) ON CONFLICT DO NOTHING; CREATE UNIQUE INDEX arbiter ON app.t (id);';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    const arbiter = changeWith(result, 'CREATE UNIQUE INDEX arbiter');
+    expect(seed.dependencies).not.toContain(arbiter.name);
+    expect(result.changes.indexOf(seed)).toBeLessThan(result.changes.indexOf(arbiter));
+  });
+
   it.each([
     ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
     ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],

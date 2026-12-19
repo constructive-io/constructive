@@ -1528,7 +1528,7 @@ function tableWriteFunctions(unit: ObjectUnit | undefined, indexes: unknown[]): 
 
 type ConstraintCommand = { subtype: string; name?: string; def?: { Constraint?: ConstraintNode & { indexname?: string } } };
 type IndexElement = { IndexElem: { name?: string; expr?: unknown } };
-type SeedConflict = { infer?: { conname?: string; indexElems?: IndexElement[]; whereClause?: unknown } };
+type ConflictTarget = { conname?: string; indexElems?: IndexElement[]; whereClause?: unknown };
 type SeedIndex = { idxname: string; unique?: boolean; relation: { schemaname?: string; relname: string }; indexParams?: IndexElement[]; whereClause?: unknown };
 
 function tableCommands(fact: StatementFacts): ConstraintCommand[] {
@@ -1565,19 +1565,16 @@ function conflictKeys(elements: IndexElement[] = []): string {
     stablePrint(name ?? canonicalizeTypes(cleanTree(expr)))).sort().join('\n');
 }
 
-function conflictIndex(conflict: SeedConflict, index: SeedIndex): boolean {
-  if (!index.unique || conflict.infer?.conname) return false;
-  if (!conflict.infer) return true;
-  return (!index.whereClause || !!conflict.infer.whereClause)
-    && conflictKeys(conflict.infer.indexElems) === conflictKeys(index.indexParams);
+function conflictIndex(target: ConflictTarget, index: SeedIndex): boolean {
+  return !!index.unique && !target.conname && (!index.whereClause || !!target.whereClause)
+    && conflictKeys(target.indexElems) === conflictKeys(index.indexParams);
 }
 
-function conflictConstraint(conflict: SeedConflict, constraint: ConstraintNode, table: string): boolean {
-  if (conflict.infer?.conname) return conflict.infer.conname === (constraint.conname ?? defaultConstraintName(table, constraint));
+function conflictConstraint(target: ConflictTarget, constraint: ConstraintNode, table: string): boolean {
+  if (target.conname) return target.conname === (constraint.conname ?? defaultConstraintName(table, constraint));
   if (constraint.contype !== 'CONSTR_PRIMARY' && constraint.contype !== 'CONSTR_UNIQUE') return false;
-  if (!conflict.infer) return true;
   const keys = (constraint.keys ?? []).map(k => ({ IndexElem: { name: k.String?.sval } }));
-  return conflictKeys(conflict.infer.indexElems) === conflictKeys(keys);
+  return conflictKeys(target.indexElems) === conflictKeys(keys);
 }
 
 /**
@@ -2356,7 +2353,8 @@ export function diffSchemas(
     previousSeed = atom;
     const fact = b.facts[position];
     seedPositions.set(atom.id, fact.span.start);
-    const conflict = (fact.stmt as { InsertStmt?: { onConflictClause?: SeedConflict } }).InsertStmt?.onConflictClause;
+    const conflict = (fact.stmt as { InsertStmt?: { onConflictClause?: { infer?: ConflictTarget } } })
+      .InsertStmt?.onConflictClause?.infer;
     for (const ref of [...fact.references, ...fact.creates]) {
       const refKey = objectKey(ref);
       for (const target of createAtomsByObject.get(refKey) ?? []) atom.deps.add(target.id);
