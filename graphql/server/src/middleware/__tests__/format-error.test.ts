@@ -6,6 +6,7 @@ import {
   GraphQLInputObjectType,
   GraphQLNonNull,
   GraphQLObjectType,
+  GraphQLScalarType,
   GraphQLSchema,
   GraphQLString,
   parse,
@@ -360,4 +361,57 @@ describe('formatError', () => {
       }
     }
   );
+});
+
+describe('formatError with a scalar that refuses its input', () => {
+  // graphile-settings' NumericScalarInputPlugin refuses BigInt and BigFloat text
+  // that Postgres cannot read by throwing a GraphQLError of fixed text from the
+  // scalar's parsers, with the literal's node when there is one. This scalar
+  // refuses the same way, so these tests pin what the client then receives.
+  const refusal = 'Invalid BigFloat, expected a number such as 42, -0.5 or 1.5e10';
+  const BigFloat = new GraphQLScalarType({
+    name: 'BigFloat',
+    serialize: String,
+    parseValue: (value) => {
+      if (typeof value === 'string' && /^[0-9]+$/.test(value)) return value;
+      throw new GraphQLError(refusal);
+    },
+    parseLiteral: (ast) => {
+      if (ast.kind === 'StringValue' && /^[0-9]+$/.test(ast.value)) return ast.value;
+      throw new GraphQLError(refusal, { nodes: ast });
+    },
+  });
+  const numberSchema = new GraphQLSchema({
+    query: new GraphQLObjectType({
+      name: 'Query',
+      fields: {
+        echo: { type: GraphQLString, args: { amount: { type: BigFloat } }, resolve: () => 'ok' },
+      },
+    }),
+  });
+
+  const refused = async (query: string, variables?: Record<string, unknown>) => {
+    const document = parse(query);
+    const invalid = validate(numberSchema, document);
+    const raised: readonly GraphQLError[] = invalid.length
+      ? invalid
+      : ((await execute({ schema: numberSchema, document, variableValues: variables })).errors ?? []);
+
+    expect(raised).toHaveLength(1);
+    return formatError(raised[0]) as { message: string; extensions?: Record<string, unknown> };
+  };
+
+  it('keeps the refusal of a variable and drops the value sent', async () => {
+    const result = await refused('query($a: BigFloat){ echo(amount: $a) }', { a: 'sk_test_secret' });
+
+    expect(result.message).toBe(`Variable "$a" got invalid value; ${refusal}`);
+    expect(result.extensions).toEqual({ code: 'BAD_USER_INPUT' });
+  });
+
+  it('keeps the refusal of a literal at its place in the query', async () => {
+    const result = await refused('{ echo(amount: "sk_test_secret") }');
+
+    expect(result).toMatchObject({ message: refusal, locations: [{ line: 1, column: 16 }] });
+    expect(result.extensions).toEqual({ code: 'BAD_USER_INPUT' });
+  });
 });

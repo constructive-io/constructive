@@ -90,6 +90,12 @@ export {
   RequiredInputPreset,
 } from './required-input-plugin';
 
+// Numeric scalar input - refuses BigInt/BigFloat text PostgreSQL cannot read
+export {
+  NumericScalarInputPlugin,
+  NumericScalarInputPreset,
+} from './numeric-scalar-input';
+
 // Unified search — tsvector + BM25 + pg_trgm + pgvector behind a single adapter architecture
 export type {
   Bm25AdapterOptions,
