@@ -323,6 +323,19 @@ describe('diffSchemas dependency order', () => {
     expect(result.changes.indexOf(a)).toBeLessThan(result.changes.indexOf(b));
   });
 
+  it('creates new tables before their first read without moving their later seed writes before it', () => {
+    const from = 'CREATE SCHEMA app; CREATE TABLE app.a (id int); INSERT INTO app.a VALUES (1);';
+    const to = from.replace('INSERT INTO app.a VALUES (1);', `
+      CREATE TABLE app.b (id int);
+      INSERT INTO app.a SELECT id FROM app.b;
+      INSERT INTO app.b VALUES (2);
+      INSERT INTO app.a VALUES (3);
+    `);
+    const { changes } = diffSchemas(from, to, { allowIncomplete: true });
+    const deploy = changes.map(change => change.deploy).join('\n');
+    expect(deploy).toMatch(/CREATE TABLE app\.b[\s\S]*INSERT INTO app\.a SELECT[\s\S]*INSERT INTO app\.b[\s\S]*INSERT INTO app\.a VALUES/);
+  });
+
   it.each([
     ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
     ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],

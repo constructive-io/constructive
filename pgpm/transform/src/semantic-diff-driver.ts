@@ -1774,6 +1774,7 @@ export function diffSchemas(
   const objects: SemanticObjectDiff[] = [];
   const forwardSql: string[] = [];
   const atoms: Atom[] = [];
+  const pendingSeeds: { key: string; path: string; sql: string; position: number }[] = [];
 
   const inverseOf = (deploy: string, context: string): string => {
     const facts = classifyStatements(deploy);
@@ -1906,6 +1907,13 @@ export function diffSchemas(
     const unit = b.units.get(key)!;
     const prior = a.units.get(key);
     const path = pathFor(unit.identity, { style });
+    if (unit.identity.kind === 'seed_dml') {
+      const orderedFingerprint = (u: ObjectUnit): string => u.texts.map(fingerprint).join('\n');
+      if (prior && orderedFingerprint(prior) === orderedFingerprint(unit)) return;
+      objects.push({ identity: unit.identity, path, delta: prior ? 'modified' : 'added' });
+      unit.statements.forEach((position, i) => pendingSeeds.push({ key, path, sql: unit.texts[i], position }));
+      return;
+    }
     if (!prior) {
       objects.push({ identity: unit.identity, path, delta: 'added' });
       forwardSql.push(...unit.texts);
@@ -2208,68 +2216,22 @@ export function diffSchemas(
   // the create of a replaced/rebuilt/added object, and on a modified table
   // the RENAME, ADD COLUMN / ADD CONSTRAINT / type-change steps of the columns it uses.
   const createAtomsByObject = new Map<string, Atom[]>();
-  const seedAtomsByTable = new Map<string, Atom[]>();
   for (const atom of atoms) {
     if (atom.phase !== 'create') continue;
     for (const f of atom.facts) {
-      const producers = f.kind === 'seed_dml' ? seedAtomsByTable : createAtomsByObject;
       for (const c of f.creates) {
         const k = objectKey(c);
-        if (!producers.has(k)) producers.set(k, []);
-        producers.get(k)!.push(atom);
+        if (!createAtomsByObject.has(k)) createAtomsByObject.set(k, []);
+        createAtomsByObject.get(k)!.push(atom);
       }
     }
   }
-  const lastSeedStatement = new Map<string, number>();
-  const seedSourcePositions = new Map<string, { first: number; last: number }>();
-  const seedFingerprint = (fact: StatementFacts): string => stablePrint(cleanTree(fact.stmt));
-  b.facts.forEach((fact, index) => {
-    if (fact.kind !== 'seed_dml') return;
-    const key = seedFingerprint(fact);
-    seedSourcePositions.set(key, { first: seedSourcePositions.get(key)?.first ?? index, last: index });
-    for (const target of fact.creates) lastSeedStatement.set(objectKey(target), index);
-  });
-  const seedPositions = new Map<number, { first: number; last: number }>();
-  for (const atom of atoms) {
-    for (const fact of atom.facts) {
-      if (fact.kind !== 'seed_dml') continue;
-      const source = seedSourcePositions.get(seedFingerprint(fact));
-      if (!source) continue;
-      const prior = seedPositions.get(atom.id) ?? source;
-      seedPositions.set(atom.id, { first: Math.min(prior.first, source.first), last: Math.max(prior.last, source.last) });
-    }
-  }
-  const indexExpressionsByTable = new Map<string, unknown[]>();
-  for (const fact of b.facts) {
-    const { IndexStmt: index } = fact.stmt as { IndexStmt?: {
-      relation: { schemaname?: string; relname: string }; indexParams?: unknown; whereClause?: unknown;
-    } };
-    if (!index) continue;
-    const key = objectKey({ schema: index.relation.schemaname ?? null, name: index.relation.relname });
-    if (!lastSeedStatement.has(key)) continue;
-    if (!indexExpressionsByTable.has(key)) indexExpressionsByTable.set(key, []);
-    indexExpressionsByTable.get(key)!.push(index.indexParams, index.whereClause);
-  }
-  const writeFunctionsByTable = new Map<string, Set<string>>();
   for (const atom of atoms) {
     if (atom.phase !== 'create' && atom.phase !== 'add') continue;
     const used = columnMentions(atom.facts.map(f => sliceStatementBytes(sqlSourceBytes(atom.sql), f.span.start, f.span.len)));
     const seen = new Set<string>();
-    const seedTargets = new Set(atom.facts.filter(f => f.kind === 'seed_dml').flatMap(f => f.creates.map(objectKey)));
     for (const f of atom.facts) {
-      if (f.kind === 'seed_dml') {
-        for (const ref of f.references) {
-          for (const target of seedAtomsByTable.get(objectKey(ref)) ?? []) {
-            if (target.unit === atom.unit) continue;
-            const authored = seedPositions.get(atom.id);
-            const input = seedPositions.get(target.id);
-            if (!authored || !input) continue;
-            if (input.last < authored.first) atom.deps.add(target.id);
-            else if (authored.last < input.first) target.deps.add(atom.id);
-          }
-        }
-      }
-      for (const ref of f.kind === 'seed_dml' ? [...f.references, ...f.creates] : f.references) {
+      for (const ref of f.references) {
         const k = objectKey(ref);
         if (seen.has(k)) continue;
         seen.add(k);
@@ -2278,34 +2240,9 @@ export function diffSchemas(
             atom.deps.add(target.id);
           }
         }
-        if (seedTargets.has(k)) {
-          if (!writeFunctionsByTable.has(k)) {
-            const table = b.units.get(identityKey({ kind: 'table', schema: ref.schema, name: ref.name }));
-            writeFunctionsByTable.set(k, tableWriteFunctions(table, indexExpressionsByTable.get(k) ?? []));
-          }
-          for (const dependency of writeFunctionsByTable.get(k)!) {
-            for (const target of createAtomsByObject.get(dependency) ?? []) {
-              if (target !== atom && target.facts.some(fact => fact.nodeTag === 'CreateFunctionStmt'
-                && fact.creates.some(created => objectKey(created) === dependency))) {
-                atom.deps.add(target.id);
-              }
-            }
-          }
-        }
         const unitKey = unitByObject.get(k);
         if (!unitKey || unitKey === atom.owner) continue;
         for (const step of unitPhase(unitKey, 'add', 'alter')) {
-          if (seedTargets.has(k)) {
-            const seedIndex = lastSeedStatement.get(k);
-            const keys = step.facts.flatMap(fact => tableValidationKeys(fact, ref.name));
-            if (keys.length > 0 && seedIndex !== undefined && b.units.get(unitKey)?.statements.some(index =>
-              index > seedIndex && tableValidationKeys(b.facts[index], ref.name).some(key => keys.includes(key))
-            )) {
-              step.deps.add(atom.id);
-              continue;
-            }
-            if (step.sub?.kind === 'column') atom.deps.add(step.id);
-          }
           if (step.sub?.kind === 'table' || step.rename) atom.deps.add(step.id);
           if (step.sub === null && step.breaking && step.phase === 'alter') atom.deps.add(step.id);
           if (step.sub?.kind === 'column' && mentions(used, step.sub.name)) atom.deps.add(step.id);
@@ -2325,6 +2262,56 @@ export function diffSchemas(
       }
       for (const step of unitPhase(tableKey, 'remove')) {
         if (step.sub?.kind === atom.sub.kind && step.sub.name === atom.sub.name) atom.deps.add(step.id);
+      }
+    }
+  }
+
+  const indexExpressionsByTable = new Map<string, unknown[]>();
+  for (const fact of b.facts) {
+    const { IndexStmt: index } = fact.stmt as { IndexStmt?: {
+      relation: { schemaname?: string; relname: string }; indexParams?: unknown; whereClause?: unknown;
+    } };
+    if (!index) continue;
+    const key = objectKey({ schema: index.relation.schemaname ?? null, name: index.relation.relname });
+    const expressions = indexExpressionsByTable.get(key) ?? [];
+    expressions.push(index.indexParams, index.whereClause);
+    indexExpressionsByTable.set(key, expressions);
+  }
+  const writeFunctionsByTable = new Map<string, Set<string>>();
+  let previousSeed: Atom | undefined;
+  for (const { key, path, sql, position } of pendingSeeds.sort((x, y) => x.position - y.position)) {
+    const atom = addAtom({
+      unit: key, name: path, phase: 'create', sql, inverse: inverseOf(sql, path),
+      sub: null, keyColumns: [], rank: position
+    });
+    track(key, atom);
+    if (previousSeed) atom.deps.add(previousSeed.id);
+    previousSeed = atom;
+    const fact = b.facts[position];
+    for (const ref of [...fact.references, ...fact.creates]) {
+      const k = objectKey(ref);
+      for (const target of createAtomsByObject.get(k) ?? []) atom.deps.add(target.id);
+      const tableKey = identityKey({ kind: 'table', schema: ref.schema, name: ref.name });
+      const table = b.units.get(tableKey);
+      for (const step of unitPhase(tableKey, 'remove', 'add', 'alter')) {
+        const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
+        if (keys.length > 0 && table?.statements.some(index =>
+          index > position && tableValidationKeys(b.facts[index], ref.name).some(name => keys.includes(name))
+        )) step.deps.add(atom.id);
+        else atom.deps.add(step.id);
+      }
+    }
+    for (const targetTable of fact.creates) {
+      const k = objectKey(targetTable);
+      if (!writeFunctionsByTable.has(k)) {
+        const table = b.units.get(identityKey({ kind: 'table', schema: targetTable.schema, name: targetTable.name }));
+        writeFunctionsByTable.set(k, tableWriteFunctions(table, indexExpressionsByTable.get(k) ?? []));
+      }
+      for (const dependency of writeFunctionsByTable.get(k)!) {
+        for (const target of createAtomsByObject.get(dependency) ?? []) {
+          if (target.facts.some(f => f.nodeTag === 'CreateFunctionStmt'
+            && f.creates.some(created => objectKey(created) === dependency))) atom.deps.add(target.id);
+        }
       }
     }
   }
