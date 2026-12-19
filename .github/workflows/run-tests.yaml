@@ -114,11 +114,11 @@ jobs:
           - batch: packages-services
             packages: 'packages/postmaster packages/smtppostmaster packages/csv-to-pg packages/cli packages/perf-harness postgres/pgsql-client postgres/pg-ast'
           - batch: graphql
-            packages: 'graphql/query graphql/codegen graphql/explorer'
-          - batch: graphile-unit
-            packages: 'graphile/graphile-plugin-utils graphile/graphile-realtime-subscriptions graphile/graphile-sql-expression-validator graphile/graphile-storage-registry'
+            packages: 'graphql/query graphql/codegen graphql/explorer graphile/graphile-plugin-utils graphile/graphile-realtime-subscriptions graphile/graphile-sql-expression-validator graphile/graphile-storage-registry'
           - batch: agentic
-            packages: 'agentic/protocol agentic/agentic-kit agentic/agent agentic/harness agentic/permissions agentic/chat agentic/cli agentic/db-tools agentic/pi agentic/dsh agentic/react agentic/agentic-server agentic/anthropic agentic/openai agentic/ollama agentic/run-log agentic/metering agentic/agent-conversation agentic/conversation-sync agentic/pi-host agentic/run-log-client agentic/run-log-gate agentic/machine-protocol agentic/machine-client agentic/machine-runner agentic/agent-cli agentic/coding-host agentic/command agentic/mcp agentic/session agentic/fast-app'
+            packages: 'agentic/protocol agentic/agentic-kit agentic/agent agentic/harness agentic/permissions agentic/chat agentic/cli agentic/db-tools agentic/pi agentic/react agentic/agentic-server agentic/anthropic agentic/openai agentic/ollama'
+          - batch: agentic-runtime
+            packages: 'agentic/dsh agentic/run-log agentic/metering agentic/agent-conversation agentic/conversation-sync agentic/pi-host agentic/run-log-client agentic/run-log-gate agentic/machine-protocol agentic/machine-client agentic/machine-runner agentic/agent-cli agentic/coding-host agentic/command agentic/mcp agentic/session agentic/fast-app'
           - batch: pgpm-unit
             packages: 'pgpm/types pgpm/naming-spec pgpm/diff pgpm/import pgpm/slice pgpm/transform'
           - batch: pglite
@@ -232,9 +232,8 @@ jobs:
   # =========================================================================
   pg-tests:
     needs: build
-    # Keep pg-core on Luxor 4c (140s vs 244s on ubuntu-latest) so it stays
-    # under the ~200s unit-tests (agentic) critical path; lighter shards run
-    # free on public GitHub-hosted ubuntu-latest (86-162s).
+    # Keep pg-core on Luxor 4c (140s vs 244s on ubuntu-latest);
+    # lighter shards run free on public GitHub-hosted ubuntu-latest (86-162s).
     runs-on: ${{ matrix.batch == 'pg-core' && 'luxor-ubuntu-medium-4c-8g' || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -343,8 +342,7 @@ jobs:
   # =========================================================================
   integration-tests:
     needs: build
-    # Keep integration-graphql on Luxor 4c (142s vs 366s on ubuntu-latest) so
-    # it stays under the ~200s unit-tests (agentic) critical path;
+    # Keep integration-graphql on Luxor 4c (142s vs 366s on ubuntu-latest);
     # integration-uploads runs free on public GitHub-hosted ubuntu-latest (~105s).
     runs-on: ${{ matrix.batch == 'integration-graphql' && 'luxor-ubuntu-medium-4c-8g' || 'ubuntu-latest' }}
     timeout-minutes: 15
