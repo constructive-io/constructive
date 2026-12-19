@@ -236,6 +236,187 @@ const changeWith = (result: ReturnType<typeof diffSchemas>, needle: string) => {
 };
 
 describe('diffSchemas dependency order', () => {
+  it('makes a changed seed depend on its target table alteration', () => {
+    const from = 'CREATE SCHEMA app; CREATE TABLE app.t (id int); INSERT INTO app.t (id) VALUES (1);';
+    const to = 'CREATE SCHEMA app; CREATE TABLE app.t (id int, added int); INSERT INTO app.t (id, added) VALUES (1, 2);';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const alter = result.changes.find(change => change.deploy.includes('ADD COLUMN added'));
+    const seed = result.changes.find(change => change.deploy.includes('INSERT INTO app.t'));
+    expect(alter).toBeDefined();
+    expect(seed?.dependencies).toContain(alter?.name);
+  });
+
+  it('makes a changed seed depend on the changed CHECK function of its target table', () => {
+    const schema = (maximum: number, value: number) => `
+      CREATE SCHEMA app;
+      CREATE FUNCTION app.valid(x int) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT x < ${maximum} $$;
+      CREATE TABLE app.t (id int CHECK (app.valid(id)));
+      INSERT INTO app.t VALUES (${value});
+    `;
+    const result = diffSchemas(schema(10, 1), schema(20, 15), { allowIncomplete: true });
+    const validator = changeWith(result, 'CREATE OR REPLACE FUNCTION app.valid');
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    expect(seed.dependencies).toContain(validator.name);
+  });
+
+  it.each([
+    'ALTER TABLE app.t ADD CONSTRAINT no_duplicates EXCLUDE USING btree (app.normalize(id) WITH =);',
+    'CREATE INDEX derived_id ON app.t (app.normalize(id));',
+    'CREATE UNIQUE INDEX positive_id ON app.t (id) WHERE app.normalize(id) > 0;'
+  ])('makes a changed seed wait for functions used by %s', (index) => {
+    const schema = (offset: number, value: number) => `
+      CREATE SCHEMA app;
+      CREATE TABLE app.t (id int);
+      CREATE FUNCTION app.normalize(x int) RETURNS int LANGUAGE sql IMMUTABLE AS $$ SELECT x + ${offset} $$;
+      ${index}
+      INSERT INTO app.t VALUES (${value});
+    `;
+    const result = diffSchemas(schema(1, 1), schema(2, 2), { allowIncomplete: true });
+    const normalize = changeWith(result, 'CREATE OR REPLACE FUNCTION app.normalize');
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    expect(seed.dependencies).toContain(normalize.name);
+  });
+
+  it('orders a table-reading CHECK function before the seed it validates without a cycle', () => {
+    const schema = (maximum: number, value: number) => `
+      CREATE SCHEMA app;
+      CREATE TABLE app.t (id int);
+      CREATE FUNCTION app.valid(x int) RETURNS boolean LANGUAGE sql
+        AS $$ SELECT x < ${maximum} AND NOT EXISTS (SELECT FROM app.t WHERE id = x) $$;
+      ALTER TABLE app.t ADD CONSTRAINT valid_id CHECK (app.valid(id));
+      INSERT INTO app.t VALUES (${value});
+    `;
+    const result = diffSchemas(schema(10, 1), schema(20, 15), { allowIncomplete: true });
+    const validator = changeWith(result, 'CREATE OR REPLACE FUNCTION app.valid');
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    expect(seed.dependencies).toContain(validator.name);
+    expect(validator.dependencies).not.toContain(seed.name);
+  });
+
+  it('does not make an updated validator depend on a NOT NULL deferred until after its seed', () => {
+    const schema = 'CREATE SCHEMA app; CREATE TABLE app.t (id int);';
+    const validator = (limit: number) => `CREATE FUNCTION app.valid(x int) RETURNS boolean LANGUAGE sql
+      AS $$ SELECT x < ${limit} AND NOT EXISTS (SELECT FROM app.t WHERE id = x) $$;`;
+    const check = 'ALTER TABLE app.t ADD CONSTRAINT valid_id CHECK (app.valid(id));';
+    const from = schema + validator(10) + check;
+    const to = schema + validator(20) + check
+      + 'UPDATE app.t SET id = 15 WHERE id IS NULL; ALTER TABLE app.t ALTER COLUMN id SET NOT NULL;';
+    const { changes } = diffSchemas(from, to, { allowIncomplete: true });
+    expect(changes.map(change => change.deploy).join('\n'))
+      .toMatch(/CREATE OR REPLACE FUNCTION app\.valid[\s\S]*UPDATE app\.t[\s\S]*SET NOT NULL/);
+  });
+
+  it('orders a changed INSERT SELECT after a new seed supplying its input rows', () => {
+    const from = `
+      CREATE SCHEMA app;
+      CREATE TABLE app.output (id int);
+      CREATE TABLE app.input (id int);
+      INSERT INTO app.output VALUES (1);
+    `;
+    const to = from.replace('INSERT INTO app.output VALUES (1);', `
+      INSERT INTO app.input VALUES (2);
+      INSERT INTO app.output SELECT id FROM app.input;
+    `);
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const input = changeWith(result, 'INSERT INTO app.input');
+    const output = changeWith(result, 'INSERT INTO app.output');
+    expect(output.dependencies).toContain(input.name);
+    expect(result.changes.indexOf(input)).toBeLessThan(result.changes.indexOf(output));
+  });
+
+  it('preserves authored order when changed seeds read each other’s tables', () => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.a (id int); CREATE TABLE app.b (id int);';
+    const from = base + 'INSERT INTO app.a VALUES (1); INSERT INTO app.b VALUES (2);';
+    const to = base + 'INSERT INTO app.a SELECT id FROM app.b; INSERT INTO app.b SELECT id FROM app.a;';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const a = changeWith(result, 'INSERT INTO app.a');
+    const b = changeWith(result, 'INSERT INTO app.b');
+    expect(a.dependencies).not.toContain(b.name);
+    expect(b.dependencies).toContain(a.name);
+    expect(result.changes.indexOf(a)).toBeLessThan(result.changes.indexOf(b));
+  });
+
+  it('creates new tables before their first read without moving their later seed writes before it', () => {
+    const from = 'CREATE SCHEMA app; CREATE TABLE app.a (id int); INSERT INTO app.a VALUES (1);';
+    const to = from.replace('INSERT INTO app.a VALUES (1);', `
+      CREATE TABLE app.b (id int);
+      INSERT INTO app.a SELECT id FROM app.b;
+      INSERT INTO app.b VALUES (2);
+      INSERT INTO app.a VALUES (3);
+    `);
+    const { changes } = diffSchemas(from, to, { allowIncomplete: true });
+    const deploy = changes.map(change => change.deploy).join('\n');
+    expect(deploy).toMatch(/CREATE TABLE app\.b[\s\S]*INSERT INTO app\.a SELECT[\s\S]*INSERT INTO app\.b[\s\S]*INSERT INTO app\.a VALUES/);
+  });
+
+  it.each(['VIEW', 'MATERIALIZED VIEW'])('orders a seed after a new %s it reads and the changed function it calls', relation => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.output (id int);';
+    const fn = (offset: number) => `CREATE FUNCTION app.adjust(x int) RETURNS int LANGUAGE sql AS $$ SELECT x + ${offset} $$;`;
+    const from = base + fn(1);
+    const to = base + fn(2) + `CREATE ${relation} app.input AS SELECT 1 AS id;`
+      + 'INSERT INTO app.output SELECT app.adjust(id) FROM app.input;';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const input = changeWith(result, `CREATE ${relation} app.input`);
+    const adjust = changeWith(result, 'CREATE OR REPLACE FUNCTION app.adjust');
+    const seed = changeWith(result, 'INSERT INTO app.output');
+    expect(seed.dependencies).toEqual(expect.arrayContaining([input.name, adjust.name]));
+    expect(result.changes.indexOf(input)).toBeLessThan(result.changes.indexOf(seed));
+  });
+
+  it('orders an upsert after a newly named unique index replacing its old arbiter', () => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.t (id int, label text);';
+    const from = base + 'CREATE UNIQUE INDEX old_arbiter ON app.t (id) WHERE id > 2;';
+    const to = base + 'CREATE UNIQUE INDEX new_arbiter ON app.t (id) WHERE id > 0;'
+      + 'CREATE UNIQUE INDEX unrelated ON app.t (label);'
+      + 'INSERT INTO app.t VALUES (1, \'a\') ON CONFLICT (id) WHERE id > 0 DO NOTHING;';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    const arbiter = changeWith(result, 'CREATE UNIQUE INDEX new_arbiter');
+    expect(seed.dependencies).toContain(arbiter.name);
+    expect(seed.dependencies).not.toContain(changeWith(result, 'CREATE UNIQUE INDEX unrelated').name);
+    expect(result.changes.indexOf(arbiter)).toBeLessThan(result.changes.indexOf(seed));
+  });
+
+  it('does not pull a unique index ahead of an untargeted ON CONFLICT DO NOTHING seed', () => {
+    const from = 'CREATE SCHEMA app; CREATE TABLE app.t (id int);';
+    const to = from + 'INSERT INTO app.t VALUES (1) ON CONFLICT DO NOTHING; CREATE UNIQUE INDEX arbiter ON app.t (id);';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    const arbiter = changeWith(result, 'CREATE UNIQUE INDEX arbiter');
+    expect(seed.dependencies).not.toContain(arbiter.name);
+    expect(result.changes.indexOf(seed)).toBeLessThan(result.changes.indexOf(arbiter));
+  });
+
+  it.each([
+    ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
+    ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],
+    ['ADD CONSTRAINT have_parent FOREIGN KEY (id) REFERENCES app.parent(id)', 'ADD CONSTRAINT have_parent'],
+    ['ADD CONSTRAINT unique_id UNIQUE (id)', 'ADD CONSTRAINT unique_id']
+  ])('preserves an authored seed repair before %s', (constraint, marker) => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.parent (id int PRIMARY KEY); CREATE TABLE app.t (id int);';
+    const from = base + 'INSERT INTO app.t VALUES (NULL);';
+    const to = from + 'ALTER TABLE app.t ADD COLUMN repaired bool; UPDATE app.t SET id = 1, repaired = true;'
+      + `ALTER TABLE app.t ${constraint};`;
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const seed = changeWith(result, 'UPDATE app.t');
+    const enforce = changeWith(result, marker);
+    const addColumn = changeWith(result, 'ADD COLUMN repaired');
+    expect(result.changes.indexOf(seed)).toBeLessThan(result.changes.indexOf(enforce));
+    expect(result.changes.indexOf(addColumn)).toBeLessThan(result.changes.indexOf(seed));
+  });
+
+  it.each([
+    'ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY',
+    'ADD CONSTRAINT t_pkey PRIMARY KEY (id)'
+  ])('puts %s after the backfill and deferred NOT NULL it needs', dependent => {
+    const from = 'CREATE SCHEMA app; CREATE TABLE app.t (id int);';
+    const to = from + 'UPDATE app.t SET id = 1 WHERE id IS NULL;'
+      + `ALTER TABLE app.t ALTER COLUMN id SET NOT NULL; ALTER TABLE app.t ${dependent};`;
+    const { changes } = diffSchemas(from, to, { allowIncomplete: true });
+    expect(changes.map(change => change.deploy).join('\n'))
+      .toMatch(/UPDATE app\.t[\s\S]*SET NOT NULL[\s\S]*(?:ADD GENERATED|ADD CONSTRAINT t_pkey)/);
+  });
+
   const A1 = 'CREATE SCHEMA app;\nCREATE TABLE app.a (id int PRIMARY KEY);';
 
   it('orders objects added on a NEW column of an existing table after that ALTER, with requires', () => {
