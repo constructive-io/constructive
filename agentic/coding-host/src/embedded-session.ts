@@ -5,10 +5,20 @@ export type EmbeddedCodingSessionOptions = Parameters<typeof startRun>[0];
 export type EmbeddedCodingSession = Awaited<ReturnType<typeof startRun>>;
 
 /** Starts Pi with the caller's session, resource loader and lanes, without stdio. */
-export function createEmbeddedCodingSession(
+export async function createEmbeddedCodingSession(
   options: EmbeddedCodingSessionOptions
 ): Promise<EmbeddedCodingSession> {
-  return startRun(options);
+  const embedded = await startRun(options);
+  let closing: Promise<void> | undefined;
+  async function close(): Promise<void> {
+    try {
+      await embedded.session.abort();
+      await embedded.session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+    } finally {
+      await embedded.close();
+    }
+  }
+  return { ...embedded, close: () => closing ??= close() };
 }
 
 type PromptDisposition = Parameters<NonNullable<PromptOptions['preflightResult']>>[0];

@@ -39,7 +39,8 @@ stdio-based execution path.
 including a restored session manager and model runtime in `session`, a
 `createResourceLoader` callback that receives the composed extension factories,
 and optional `log` and `permissions` lanes. It returns the underlying
-`session`, `resourceLoader`, and `run.lanes`; `close()` flushes the lanes
+`session`, `resourceLoader`, and `run.lanes`; `close()` stops an active turn,
+awaits the extensions' `session_shutdown` handlers, and flushes the lanes
 before disposing the session. The host still controls session ownership and UI
 binding.
 

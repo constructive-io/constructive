@@ -14,7 +14,13 @@ it('embeds a restored session with the caller’s Pi, loader, and lanes', async 
   const loader = {} as ResourceLoader;
   const bindExtensions = jest.fn();
   const dispose = jest.fn();
-  const session = { bindExtensions, dispose } as unknown as CreateAgentSessionResult['session'];
+  const abort = jest.fn(async () => {});
+  let finishShutdown!: () => void;
+  const shutdown = new Promise<void>((resolve) => { finishShutdown = resolve; });
+  const emit = jest.fn(() => shutdown);
+  const session = {
+    abort, bindExtensions, dispose, extensionRunner: { emit }
+  } as unknown as CreateAgentSessionResult['session'];
   const createAgentSession = jest.fn(async (_options: CreateAgentSessionOptions) => ({
     session,
     extensionsResult: {} as CreateAgentSessionResult['extensionsResult']
@@ -54,7 +60,18 @@ it('embeds a restored session with the caller’s Pi, loader, and lanes', async 
   expect(embedded.session).toBe(session);
   expect(embedded.resourceLoader).toBe(loader);
   expect(bindExtensions).toHaveBeenCalledWith({});
-  await embedded.close();
+  const flush = jest.spyOn(embedded.run, 'flush');
+  const closing = embedded.close();
+  expect(embedded.close()).toBe(closing);
+  await Promise.resolve();
+  expect(abort).toHaveBeenCalledTimes(1);
+  expect(emit).toHaveBeenCalledWith({ type: 'session_shutdown', reason: 'quit' });
+  expect(emit).toHaveBeenCalledTimes(1);
+  expect(flush).not.toHaveBeenCalled();
+  expect(dispose).not.toHaveBeenCalled();
+  finishShutdown();
+  await closing;
+  expect(flush).toHaveBeenCalledTimes(1);
   expect(dispose).toHaveBeenCalledTimes(1);
 });
 
