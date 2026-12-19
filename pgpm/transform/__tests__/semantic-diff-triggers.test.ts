@@ -79,6 +79,14 @@ it('emits bulk ALL even on a table with only internal FK triggers', () => {
   expect(changes.map(change => change.revert).join('\n')).toContain('ALTER TABLE app.u ENABLE TRIGGER ALL');
 });
 
+it.each(['t', 'u'])('puts DISABLE TRIGGER ALL on app.%s before an authored later foreign key', table => {
+  const from = schema + 'ALTER TABLE app.t ADD PRIMARY KEY (id);';
+  const to = from + `ALTER TABLE app.${table} DISABLE TRIGGER ALL;`
+    + 'ALTER TABLE app.u ADD CONSTRAINT parent FOREIGN KEY (id) REFERENCES app.t(id);';
+  const deploy = diffSchemas(from, to).changes.map(change => change.deploy).join('\n');
+  expect(deploy).toMatch(/DISABLE TRIGGER ALL[\s\S]*ADD CONSTRAINT parent FOREIGN KEY/);
+});
+
 it('preserves both the final ALL mode and a later USER mode, except for triggers created after both', () => {
   const from = schema + trigger('t', 'UPDATE');
   const to = from + 'ALTER TABLE app.t DISABLE TRIGGER ALL; ALTER TABLE app.t ENABLE TRIGGER USER;'
