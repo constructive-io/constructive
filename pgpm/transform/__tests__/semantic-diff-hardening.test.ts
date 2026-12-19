@@ -457,3 +457,17 @@ describe('diffSchemas: overload identities', () => {
     expect(norm(sql(result, 'revert'))).toMatch(/CREATE OPERATOR app\.### \(LEFTARG = text/);
   });
 });
+
+describe('diffSchemas: view rules', () => {
+  it('reinstalls unchanged rules after rebuilding their view in either direction', () => {
+    const rule = 'CREATE RULE no_update AS ON UPDATE TO app.v DO INSTEAD NOTHING;';
+    const from = `${S}\nCREATE VIEW app.v AS SELECT 1 AS id;\n${rule}`;
+    const to = `${S}\nCREATE VIEW app.v AS SELECT 2 AS id;\n${rule}`;
+    const result = diffSchemas(from, to);
+    const deploy = sql(result, 'deploy');
+    const revert = [...result.changes].reverse().map(change => change.revert).join('\n');
+    for (const plan of [norm(deploy), norm(revert)]) {
+      expect(plan).toMatch(/DROP RULE no_update ON app\.v.*DROP VIEW app\.v.*CREATE VIEW app\.v.*CREATE RULE no_update/);
+    }
+  });
+});

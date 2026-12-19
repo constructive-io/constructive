@@ -1940,7 +1940,7 @@ export function diffSchemas(
   }
 
   // ---- from-side: unchanged dependents that a breaking step would invalidate
-  // (view/policy/trigger on a dropped or retyped column, or on a replaced
+  // (view/policy/trigger/rule on a dropped or retyped column, or on a replaced
   // object; a function whose signature uses a replaced type): drop them
   // before the breaking step and recreate them after. `from`'s topological
   // order processes dependencies before dependents, so rebuilds cascade in
@@ -1949,7 +1949,8 @@ export function diffSchemas(
   for (const key of fromUnitsTopo) {
     const unit = a.units.get(key)!;
     const other = b.units.get(key);
-    if (!other || !REBUILDABLE.has(unit.identity.kind)) continue;
+    const isRule = unit.statements.some(st => a.facts[st].nodeTag === 'RuleStmt');
+    if (!other || !(REBUILDABLE.has(unit.identity.kind) || isRule)) continue;
     if (unitFingerprint(unit) !== unitFingerprint(other)) continue;
     const used = mentionsOf(unit);
     const breaking: Atom[] = [];
