@@ -1488,6 +1488,19 @@ function tableWriteFunctions(unit: ObjectUnit): Set<string> {
   return functions;
 }
 
+function tableValidationKeys(fact: StatementFacts, table: string): string[] {
+  const stmt = fact.stmt as { AlterTableStmt?: { cmds?: {
+    AlterTableCmd: { subtype: string; name?: string; def?: { Constraint?: ConstraintNode } };
+  }[] } };
+  return (stmt.AlterTableStmt?.cmds ?? []).flatMap(({ AlterTableCmd: cmd }) => {
+    if (cmd.subtype === 'AT_SetNotNull') return [JSON.stringify([cmd.subtype, cmd.name])];
+    if (cmd.subtype !== 'AT_AddConstraint' || !cmd.def?.Constraint) return [];
+    const constraint = cmd.def.Constraint;
+    const name = constraint.conname ?? defaultConstraintName(table, constraint);
+    return name === null ? [] : [JSON.stringify([cmd.subtype, name])];
+  });
+}
+
 /**
  * The part of a `CREATE FUNCTION` that `CREATE OR REPLACE` cannot change:
  * name, parameters (names, types, defaults) and return type. Null for
@@ -2170,6 +2183,10 @@ export function diffSchemas(
       }
     }
   }
+  const lastSeedStatement = new Map<string, number>();
+  b.facts.forEach((fact, index) => {
+    if (fact.kind === 'seed_dml') for (const target of fact.creates) lastSeedStatement.set(objectKey(target), index);
+  });
   for (const atom of atoms) {
     if (atom.phase !== 'create' && atom.phase !== 'add') continue;
     const used = columnMentions(atom.facts.map(f => sliceStatementBytes(sqlSourceBytes(atom.sql), f.span.start, f.span.len)));
@@ -2199,7 +2216,17 @@ export function diffSchemas(
         const unitKey = unitByObject.get(k);
         if (!unitKey || unitKey === atom.owner) continue;
         for (const step of unitPhase(unitKey, 'add', 'alter')) {
-          if (seedTargets.has(k)) atom.deps.add(step.id);
+          if (seedTargets.has(k)) {
+            const seedIndex = lastSeedStatement.get(k);
+            const keys = step.facts.flatMap(fact => tableValidationKeys(fact, ref.name));
+            if (keys.length > 0 && seedIndex !== undefined && b.units.get(unitKey)?.statements.some(index =>
+              index > seedIndex && tableValidationKeys(b.facts[index], ref.name).some(key => keys.includes(key))
+            )) {
+              step.deps.add(atom.id);
+              continue;
+            }
+            if (step.sub?.kind === 'column') atom.deps.add(step.id);
+          }
           if (step.sub?.kind === 'table' || step.rename) atom.deps.add(step.id);
           if (step.sub === null && step.breaking && step.phase === 'alter') atom.deps.add(step.id);
           if (step.sub?.kind === 'column' && mentions(used, step.sub.name)) atom.deps.add(step.id);

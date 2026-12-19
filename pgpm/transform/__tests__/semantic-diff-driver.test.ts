@@ -275,6 +275,23 @@ describe('diffSchemas dependency order', () => {
     expect(validator.dependencies).not.toContain(seed.name);
   });
 
+  it.each([
+    ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
+    ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],
+    ['ADD CONSTRAINT have_parent FOREIGN KEY (id) REFERENCES app.parent(id)', 'ADD CONSTRAINT have_parent']
+  ])('preserves an authored seed repair before %s', (constraint, marker) => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.parent (id int PRIMARY KEY); CREATE TABLE app.t (id int);';
+    const from = base + 'INSERT INTO app.t VALUES (NULL);';
+    const to = from + 'ALTER TABLE app.t ADD COLUMN repaired bool; UPDATE app.t SET id = 1, repaired = true;'
+      + `ALTER TABLE app.t ${constraint};`;
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const seed = changeWith(result, 'UPDATE app.t');
+    const enforce = changeWith(result, marker);
+    const addColumn = changeWith(result, 'ADD COLUMN repaired');
+    expect(result.changes.indexOf(seed)).toBeLessThan(result.changes.indexOf(enforce));
+    expect(result.changes.indexOf(addColumn)).toBeLessThan(result.changes.indexOf(seed));
+  });
+
   const A1 = 'CREATE SCHEMA app;\nCREATE TABLE app.a (id int PRIMARY KEY);';
 
   it('orders objects added on a NEW column of an existing table after that ALTER, with requires', () => {
