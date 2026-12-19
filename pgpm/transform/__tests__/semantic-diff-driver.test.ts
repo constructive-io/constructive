@@ -311,6 +311,18 @@ describe('diffSchemas dependency order', () => {
     expect(result.changes.indexOf(input)).toBeLessThan(result.changes.indexOf(output));
   });
 
+  it('preserves authored order when changed seeds read each other’s tables', () => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.a (id int); CREATE TABLE app.b (id int);';
+    const from = base + 'INSERT INTO app.a VALUES (1); INSERT INTO app.b VALUES (2);';
+    const to = base + 'INSERT INTO app.a SELECT id FROM app.b; INSERT INTO app.b SELECT id FROM app.a;';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const a = changeWith(result, 'INSERT INTO app.a');
+    const b = changeWith(result, 'INSERT INTO app.b');
+    expect(a.dependencies).not.toContain(b.name);
+    expect(b.dependencies).toContain(a.name);
+    expect(result.changes.indexOf(a)).toBeLessThan(result.changes.indexOf(b));
+  });
+
   it.each([
     ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
     ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],

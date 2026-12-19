@@ -2212,9 +2212,24 @@ export function diffSchemas(
     }
   }
   const lastSeedStatement = new Map<string, number>();
+  const seedSourcePositions = new Map<string, { first: number; last: number }>();
+  const seedFingerprint = (fact: StatementFacts): string => stablePrint(cleanTree(fact.stmt));
   b.facts.forEach((fact, index) => {
-    if (fact.kind === 'seed_dml') for (const target of fact.creates) lastSeedStatement.set(objectKey(target), index);
+    if (fact.kind !== 'seed_dml') return;
+    const key = seedFingerprint(fact);
+    seedSourcePositions.set(key, { first: seedSourcePositions.get(key)?.first ?? index, last: index });
+    for (const target of fact.creates) lastSeedStatement.set(objectKey(target), index);
   });
+  const seedPositions = new Map<number, { first: number; last: number }>();
+  for (const atom of atoms) {
+    for (const fact of atom.facts) {
+      if (fact.kind !== 'seed_dml') continue;
+      const source = seedSourcePositions.get(seedFingerprint(fact));
+      if (!source) continue;
+      const prior = seedPositions.get(atom.id) ?? source;
+      seedPositions.set(atom.id, { first: Math.min(prior.first, source.first), last: Math.max(prior.last, source.last) });
+    }
+  }
   const indexExpressionsByTable = new Map<string, unknown[]>();
   for (const fact of b.facts) {
     const { IndexStmt: index } = fact.stmt as { IndexStmt?: {
@@ -2236,7 +2251,12 @@ export function diffSchemas(
       if (f.kind === 'seed_dml') {
         for (const ref of f.references) {
           for (const target of seedAtomsByTable.get(objectKey(ref)) ?? []) {
-            if (target.unit !== atom.unit && !(atom.added && target.added)) atom.deps.add(target.id);
+            if (target.unit === atom.unit) continue;
+            const authored = seedPositions.get(atom.id);
+            const input = seedPositions.get(target.id);
+            if (!authored || !input) continue;
+            if (input.last < authored.first) atom.deps.add(target.id);
+            else if (authored.last < input.first) target.deps.add(atom.id);
           }
         }
       }
