@@ -1909,7 +1909,6 @@ export function diffSchemas(
     if (!prior) {
       objects.push({ identity: unit.identity, path, delta: 'added' });
       forwardSql.push(...unit.texts);
-      if (unit.triggerMode) forwardSql.push(unit.triggerMode.sql);
       return;
     }
     if (unit.identity.kind === 'table') {
@@ -2186,6 +2185,13 @@ export function diffSchemas(
         unit: unitKeyOf({ kind: 'added', name: c.name }), name: c.name, phase: 'create', sql: c.deploy,
         inverse: inverseOf(c.deploy, c.name), sub: null, keyColumns: [], rank: 100000 + i, added: true
       });
+      const triggerModes = atom.facts.flatMap(fact => {
+        if (fact.nodeTag !== 'CreateTrigStmt') return [];
+        const trigger = triggerIdentity(fact.stmt as TriggerStatement);
+        const mode = trigger && b.units.get(identityKey(trigger))?.triggerMode;
+        return mode ? [mode.sql] : [];
+      });
+      if (triggerModes.length > 0) atom.postCreateSql = triggerModes.join('\n');
       createAtomByName.set(c.name, atom);
       track(atom.unit, atom);
       pending.push([atom, c.dependencies]);
