@@ -1438,6 +1438,7 @@ interface Atom {
   name: string;
   phase: Phase;
   sql: string;
+  postCreateSql?: string;
   inverse: string;
   facts: StatementFacts[];
   /** Column/constraint identity for table alterations. */
@@ -1742,7 +1743,7 @@ export function diffSchemas(
   };
   const createOf = (unit: ObjectUnit, path: string, rank: number): Atom => {
     const deploy = unit.texts.join('\n');
-    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: [deploy, unit.ruleMode].filter(Boolean).join('\n'), inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
+    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: deploy, postCreateSql: unit.ruleMode, inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
   };
 
   const fromRank = (unit: ObjectUnit): number =>
@@ -2251,10 +2252,11 @@ function buildChanges(
 ): SemanticDeltaChange[] {
   const position = new Map(order.map((id, i) => [id, i]));
   const ordered = order.map(id => atoms[id]);
+  const deploySql = (atom: Atom): string => atom.postCreateSql ? `${atom.sql}\n${atom.postCreateSql}` : atom.sql;
 
   if (single) {
     if (ordered.length === 0) return [];
-    const deploy = ordered.map(x => x.sql).join('\n\n');
+    const deploy = ordered.map(deploySql).join('\n\n');
     const forward = ordered.filter(x => x.phase === 'create' || x.phase === 'add').map(x => x.sql).join('\n\n');
     return [{
       name: 'module/init',
@@ -2340,7 +2342,7 @@ function buildChanges(
     return {
       name,
       dependencies: [...segDeps(s)].map(d => nameOf.get(d)!).sort(),
-      deploy: list.map(id => atoms[id].sql).join('\n'),
+      deploy: list.map(id => deploySql(atoms[id])).join('\n'),
       revert: [...list].reverse().map(id => atoms[id].inverse).filter(Boolean).join('\n'),
       verify: forward.length > 0 ? verifyOf(forward.map(x => x.sql).join('\n'), name) : ''
     };
