@@ -2126,6 +2126,19 @@ export function diffSchemas(
             atom.deps.add(target.id);
           }
         }
+        if (seedTargets.has(k)) {
+          const table = b.units.get(identityKey({ kind: 'table', schema: ref.schema, name: ref.name }));
+          for (const st of table?.statements ?? []) {
+            for (const dependency of b.facts[st].references) {
+              for (const target of createAtomsByObject.get(objectKey(dependency)) ?? []) {
+                if (target !== atom && target.facts.some(fact => fact.nodeTag === 'CreateFunctionStmt'
+                  && fact.creates.some(created => objectKey(created) === objectKey(dependency)))) {
+                  atom.deps.add(target.id);
+                }
+              }
+            }
+          }
+        }
         const unitKey = unitByObject.get(k);
         if (!unitKey || unitKey === atom.owner) continue;
         for (const step of unitPhase(unitKey, 'add', 'alter')) {

@@ -246,6 +246,19 @@ describe('diffSchemas dependency order', () => {
     expect(seed?.dependencies).toContain(alter?.name);
   });
 
+  it('makes a changed seed depend on the changed CHECK function of its target table', () => {
+    const schema = (maximum: number, value: number) => `
+      CREATE SCHEMA app;
+      CREATE FUNCTION app.valid(x int) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT x < ${maximum} $$;
+      CREATE TABLE app.t (id int CHECK (app.valid(id)));
+      INSERT INTO app.t VALUES (${value});
+    `;
+    const result = diffSchemas(schema(10, 1), schema(20, 15), { allowIncomplete: true });
+    const validator = changeWith(result, 'CREATE OR REPLACE FUNCTION app.valid');
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    expect(seed.dependencies).toContain(validator.name);
+  });
+
   const A1 = 'CREATE SCHEMA app;\nCREATE TABLE app.a (id int PRIMARY KEY);';
 
   it('orders objects added on a NEW column of an existing table after that ALTER, with requires', () => {
