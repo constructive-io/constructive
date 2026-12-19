@@ -35,12 +35,26 @@ it('treats a historical trigger dropped without a replacement as absent', () => 
   expect(diffSchemas(schema + trigger('t', 'UPDATE') + drop, schema).identical).toBe(true);
 });
 
+it('rebuilds a disabled trigger as enabled and restores its mode on revert', () => {
+  const from = schema + trigger('t', 'UPDATE') + 'ALTER TABLE app.t DISABLE TRIGGER change;';
+  const to = from + drop + trigger('t', 'DELETE');
+  const { changes } = diffSchemas(from, to);
+  const deploy = changes.map(change => change.deploy).join('\n');
+  const revert = [...changes].reverse().map(change => change.revert).join('\n');
+  expect(deploy).toContain('CREATE TRIGGER change AFTER DELETE');
+  expect(deploy).not.toMatch(/(?:DISABLE|ENABLE) TRIGGER change/);
+  expect(revert).toMatch(/CREATE TRIGGER change AFTER UPDATE[\s\S]*DISABLE TRIGGER change/);
+});
+
 it('retires a dropped trigger mode without retiring other commands in the same ALTER TABLE', () => {
   const another = 'CREATE TRIGGER other_change AFTER INSERT ON app.t FOR EACH ROW EXECUTE FUNCTION app.f();';
   const baseline = schema + another + trigger('t', 'UPDATE');
   const next = baseline + 'ALTER TABLE app.t DISABLE TRIGGER change, ENABLE ALWAYS TRIGGER other_change;'
     + drop + trigger('t', 'DELETE');
-  const deploy = diffSchemas(baseline, next).changes.map(change => change.deploy).join('\n');
+  const { changes } = diffSchemas(baseline, next);
+  const deploy = changes.map(change => change.deploy).join('\n');
   expect(deploy).not.toContain('DISABLE TRIGGER change');
   expect(deploy).toContain('ENABLE ALWAYS TRIGGER other_change');
+  const mode = changes.find(change => change.deploy.includes('ENABLE ALWAYS TRIGGER other_change'));
+  expect(mode?.revert).toContain('ENABLE TRIGGER other_change');
 });
