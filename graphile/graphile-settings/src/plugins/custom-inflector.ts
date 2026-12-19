@@ -87,6 +87,23 @@ function arraysMatch<T>(
 }
 
 /**
+ * A relation's short name ("notes") is given up for its long one ("notesByDealId")
+ * when the table already has a column of that name: two fields of one name stop
+ * the whole schema from building.
+ */
+function unlessAttribute(
+  inflection: { attribute(details: { codec: any; attributeName: string }): string },
+  codec: { attributes?: Record<string, unknown> },
+  name: string,
+  fallback: () => string
+): string {
+  const taken = Object.keys(codec.attributes ?? {}).some(
+    (attributeName) => inflection.attribute({ codec, attributeName }) === name
+  );
+  return taken ? fallback() : name;
+}
+
+/**
  * Handle @listSuffix smart tag for per-table control of Connection/List suffix.
  * When @listSuffix is "omit", connections get a "Connection" suffix and lists are bare.
  * When @listSuffix is "include" (or absent), default behavior applies.
@@ -402,7 +419,7 @@ export const InflektPlugin: GraphileConfig.Plugin = {
           const attributeName = relation.localAttributes[0];
           const baseName = getBaseName(attributeName);
           if (baseName) {
-            return toCamelCase(baseName);
+            return unlessAttribute(this, codec, toCamelCase(baseName), () => previous!(details));
           }
         }
 
@@ -414,9 +431,9 @@ export const InflektPlugin: GraphileConfig.Plugin = {
           foreignPk &&
           arraysMatch(foreignPk.attributes, relation.remoteAttributes)
         ) {
-          return toCamelCase(
+          return unlessAttribute(this, codec, toCamelCase(
             this._singularizedCodecName(relation.remoteResource.codec),
-          );
+          ), () => previous!(details));
         }
         return previous!(details);
       },
@@ -446,14 +463,14 @@ export const InflektPlugin: GraphileConfig.Plugin = {
           if (baseName) {
             const oppositeBaseName = getOppositeBaseName(baseName);
             if (oppositeBaseName) {
-              return toCamelCase(
+              return unlessAttribute(this, codec, toCamelCase(
                 `${oppositeBaseName}_${this._singularizedCodecName(relation.remoteResource.codec)}`,
-              );
+              ), () => previous!(details));
             }
             if (baseNameMatches(baseName, codec.name)) {
-              return toCamelCase(
+              return unlessAttribute(this, codec, toCamelCase(
                 this._singularizedCodecName(relation.remoteResource.codec),
-              );
+              ), () => previous!(details));
             }
           }
         }
@@ -482,16 +499,16 @@ export const InflektPlugin: GraphileConfig.Plugin = {
           if (baseName) {
             const oppositeBaseName = getOppositeBaseName(baseName);
             if (oppositeBaseName) {
-              return toCamelCase(
+              return unlessAttribute(this, codec, toCamelCase(
                 `${oppositeBaseName}_${distinctPluralize(this._singularizedCodecName(relation.remoteResource.codec))}`,
-              );
+              ), () => previous!(details));
             }
             if (baseNameMatches(baseName, codec.name)) {
-              return toCamelCase(
+              return unlessAttribute(this, codec, toCamelCase(
                 distinctPluralize(
                   this._singularizedCodecName(relation.remoteResource.codec)
                 ),
-              );
+              ), () => previous!(details));
             }
           }
         }
@@ -501,11 +518,11 @@ export const InflektPlugin: GraphileConfig.Plugin = {
           (u: { isPrimary: boolean }) => u.isPrimary
         );
         if (pk && arraysMatch(pk.attributes, relation.remoteAttributes)) {
-          return toCamelCase(
+          return unlessAttribute(this, codec, toCamelCase(
             distinctPluralize(
               this._singularizedCodecName(relation.remoteResource.codec)
             ),
-          );
+          ), () => previous!(details));
         }
         return previous!(details);
       },
@@ -566,7 +583,7 @@ export const InflektPlugin: GraphileConfig.Plugin = {
           return previous!(details);
         }
 
-        return simpleName;
+        return unlessAttribute(this, leftTable.codec, simpleName, () => previous!(details));
       },
 
       /**

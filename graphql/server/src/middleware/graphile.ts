@@ -119,6 +119,17 @@ export function getBuildSlotStats(): { active: number; queued: number } {
  * not get a slot or whose service kept changing under it, and a build that
  * could not reach the database.
  */
+/**
+ * The field name of a graphile-build naming conflict: two fields of one name on
+ * a type. No retry gets past it, so the client is told which name to change.
+ */
+const namingConflictOf = (error: unknown): string | null =>
+  (error instanceof Error &&
+    /^A naming conflict has occurred - two entities have tried to define the same key '([^']+)'/.exec(
+      error.message
+    )?.[1]) ||
+  null;
+
 const RETRYABLE_REFUSALS = new Set(['SCHEMA_BUILD_UNAVAILABLE', 'SERVICE_UNAVAILABLE']);
 const isRetryableRefusal = (error: unknown): error is ConstructiveError =>
   error instanceof ConstructiveError && RETRYABLE_REFUSALS.has(error.code);
@@ -695,6 +706,8 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
     } catch (error) {
       if (error instanceof ServiceInvalidatedError || isRetryableRefusal(error)) throw error;
       log.error(`${label} Failed to create PostGraphile[${key}]:`, error);
+      const conflict = namingConflictOf(error);
+      if (conflict) throw errors.SCHEMA_NAME_CONFLICT({ name: conflict });
       const cause = error instanceof Error ? error.message : String(error);
       throw handlerFailure(cause, { cacheKey: key, cause });
     } finally {
@@ -808,6 +821,10 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
           headers: { 'Retry-After': retryAfter },
           requestId: req.requestId
         });
+        return;
+      }
+      if (error instanceof ConstructiveError && error.code === 'SCHEMA_NAME_CONFLICT' && !res.headersSent) {
+        respondWithGraphQLError(res, error, { requestId: req.requestId });
         return;
       }
       const errorId = logInternalError(error, `${label} PostGraphile middleware error`);
