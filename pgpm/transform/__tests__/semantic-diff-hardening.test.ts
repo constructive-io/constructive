@@ -459,6 +459,14 @@ describe('diffSchemas: overload identities', () => {
 });
 
 describe('diffSchemas: view rules', () => {
+  it('keeps a view drop when an attached statement has no inverse', () => {
+    const side = (id: number): string => `${S} CREATE VIEW app.v AS SELECT ${id} AS id; SET statement_timeout = 0;`;
+    const result = diffSchemas(side(1), side(2), lax);
+    expect(norm(sql(result, 'deploy'))).toMatch(/DROP VIEW app\.v;.*CREATE VIEW app\.v AS SELECT 2/);
+    expect(result.warnings).not.toContainEqual(expect.stringContaining('no DROP derivable'));
+    expect(result.warnings).toContainEqual(expect.stringContaining('no inverse known for VariableSetStmt'));
+  });
+
   it('reinstalls unchanged rules after rebuilding their view in either direction', () => {
     const rule = 'CREATE RULE no_update AS ON UPDATE TO app.v DO INSTEAD NOTHING;';
     const from = `${S}\nCREATE VIEW app.v AS SELECT 1 AS id;\n${rule}`;
@@ -469,5 +477,27 @@ describe('diffSchemas: view rules', () => {
     for (const plan of [norm(deploy), norm(revert)]) {
       expect(plan).toMatch(/DROP RULE no_update ON app\.v.*DROP VIEW app\.v.*CREATE VIEW app\.v.*CREATE RULE no_update/);
     }
+  });
+});
+
+describe('diffSchemas: inherited privileges', () => {
+  it('reconciles inherited privileges on recreated overloads in both directions', () => {
+    const defaults = 'ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT EXECUTE ON FUNCTIONS TO reader;';
+    const routine = (arg: string): string => `CREATE FUNCTION app.f(${arg}) RETURNS integer LANGUAGE sql AS 'SELECT 1';`;
+    const same = routine('bool');
+    const from = `${S} ${routine('int')} ${same} ${defaults}`;
+    const to = `${S} ${routine('text')} ${same} ${defaults}`;
+    const result = diffSchemas(from, to);
+    expect(norm(sql(result, 'deploy'))).toMatch(/REVOKE (?:ALL|EXECUTE) ON FUNCTION app\.f\(text\) FROM reader/);
+    expect(norm(sql(result, 'revert'))).toMatch(/REVOKE (?:ALL|EXECUTE) ON FUNCTION app\.f\((?:integer|int4)\) FROM reader/);
+    expect(sql(result, 'deploy')).not.toMatch(/CREATE FUNCTION app\.f\(bool\)/);
+  });
+
+  it('preserves explicit grants after correcting the new view’s inherited table ACL', () => {
+    const defaults = 'ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT SELECT, UPDATE ON TABLES TO reader;';
+    const grant = 'GRANT SELECT ON app.v TO reader;';
+    const side = (value: number): string => `${S} CREATE VIEW app.v AS SELECT ${value} AS id; ${grant} ${defaults}`;
+    const result = diffSchemas(side(1), side(2));
+    expect(norm(sql(result, 'deploy'))).toMatch(/CREATE VIEW app\.v.*REVOKE SELECT, UPDATE ON app\.v FROM reader RESTRICT; GRANT SELECT ON app\.v TO reader/);
   });
 });

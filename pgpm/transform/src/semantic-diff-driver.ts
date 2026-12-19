@@ -42,6 +42,7 @@ import { Deparser, parseSync } from 'plpgsql-parser';
 import { absorbAnnotation, AnnotationState, diffAnnotations, emptyAnnotations, stablePrint } from './annotations';
 import { sliceStatementBytes, sqlSourceBytes } from './byte-slice';
 import { ConstraintNode, defaultConstraintName } from './constraint-names';
+import { reconcileCreationAcls } from './creation-acls';
 import { classifyStatements } from './facts';
 import { identityOf } from './facts';
 import { ChangeGranularity, defaultChangeName, GranularityChange, restructureChanges } from './granularity-driver';
@@ -1735,7 +1736,7 @@ export function diffSchemas(
   const dropOf = (unit: ObjectUnit, path: string, rank: number): Atom | null => {
     const recreate = (unit.inverseTexts ?? unit.texts).join('\n');
     const drop = inverseOf(recreate, path);
-    if (!drop.trim() || drop.trim().startsWith('--')) {
+    if (parseSync(drop).sql.stmts.length === 0) {
       incomplete.push(`${path}: no DROP derivable for kind "${unit.identity.kind}" (${objectLabel(unit.identity)}); drop it manually`);
       return null;
     }
@@ -2224,6 +2225,7 @@ export function diffSchemas(
   // ---- segments: a unit's atoms form one change unless an outside atom
   // depends on an earlier atom and a later atom depends on it.
   const changes = buildChanges(atoms, order, options.changeGranularity === 'single', inverseOf, verifyOf);
+  reconcileCreationAcls(from, to, changes);
 
   return {
     identical: objects.length === 0,
