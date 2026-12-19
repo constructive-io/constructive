@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.42.22](https://github.com/constructive-io/constructive/compare/pgpm@5.42.21...pgpm@5.42.22) (2026-12-19)
+
+### Bug Fixes
+
+- **pgpm diff:** keep rules, grants and view order intact when rebuilding objects ([#2209](https://github.com/constructive-io/constructive/issues/2209)) ([ee13f75](https://github.com/constructive-io/constructive/commit/ee13f75e6dc3cbb69e596cab331e01251caf6845))
+
 ## [5.42.21](https://github.com/constructive-io/constructive/compare/pgpm@5.42.20...pgpm@5.42.21) (2026-12-19)
 
 **Note:** Version bump only for package pgpm

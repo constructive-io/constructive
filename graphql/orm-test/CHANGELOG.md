@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.21.23](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.22...graphql-orm-test@1.21.23) (2026-12-19)
+
+**Note:** Version bump only for package graphql-orm-test
+
 ## [1.21.22](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.21...graphql-orm-test@1.21.22) (2026-12-19)
 
 **Note:** Version bump only for package graphql-orm-test

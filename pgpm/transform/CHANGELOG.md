@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.33.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/transform@0.33.11...@pgpmjs/transform@0.33.12) (2026-12-19)
+
+### Bug Fixes
+
+- **pgpm diff:** collapse re-created triggers and order seed changes after their schema ([#2211](https://github.com/constructive-io/constructive/issues/2211)) ([bf04432](https://github.com/constructive-io/constructive/commit/bf04432b7c424f2cb28e057123e53088e366f0c2))
+- **pgpm diff:** keep rules, grants and view order intact when rebuilding objects ([#2209](https://github.com/constructive-io/constructive/issues/2209)) ([ee13f75](https://github.com/constructive-io/constructive/commit/ee13f75e6dc3cbb69e596cab331e01251caf6845))
+
 ## [0.33.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/transform@0.33.10...@pgpmjs/transform@0.33.11) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/transform
