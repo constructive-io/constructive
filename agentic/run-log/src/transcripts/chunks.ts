@@ -2,8 +2,8 @@ import type { RunEventRecord } from '../record';
 import { assertTranscriptEntry, type TranscriptEntry } from './entry';
 
 export const RUN_LOG_ENTRY_BYTES = 64 * 1024;
-export const CHUNK_TYPE = 'airpage.transport.chunk';
-export const REFERENCE_TYPE = 'airpage.transport.reference';
+export const CHUNK_TYPE = 'desktop.transport.chunk';
+export const REFERENCE_TYPE = 'desktop.transport.reference';
 
 // Allow for JSON escaping in both the entry and its GraphQL request envelope.
 const CHUNK_CHARACTERS = 4_000;

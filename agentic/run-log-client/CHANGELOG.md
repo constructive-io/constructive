@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log-client@0.5.0...@agentic-kit/run-log-client@0.6.0) (2026-12-19)
+
+### Bug Fixes
+
+- preserve run follower pages and cancel pending waits ([#2196](https://github.com/constructive-io/constructive/issues/2196)) ([a6fe87b](https://github.com/constructive-io/constructive/commit/a6fe87b07c63d549f7bad98394fd7fb96f76fcaf))
+- rename Desktop run-log wire types ([#2207](https://github.com/constructive-io/constructive/issues/2207)) ([e9236d1](https://github.com/constructive-io/constructive/commit/e9236d1fdb5ad986b67369fdb9d6d7320185bcf7))
+- **run-log-client:** preserve an already advanced run cursor ([#2195](https://github.com/constructive-io/constructive/issues/2195)) ([fec2828](https://github.com/constructive-io/constructive/commit/fec282841d14eff0c45dfe8beb56fadfcf0fd169))
+
+### Features
+
+- **run-log-client:** opt-in server-owned append ([#2204](https://github.com/constructive-io/constructive/issues/2204)) ([fca116d](https://github.com/constructive-io/constructive/commit/fca116d523153a7405c31bc979fff362a4804286))
+
 # [0.5.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log-client@0.4.5...@agentic-kit/run-log-client@0.5.0) (2026-12-18)
 
 ### Features

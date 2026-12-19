@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.9.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.9.0...@agentic-kit/run-log@0.9.1) (2026-12-19)
+
+### Bug Fixes
+
+- preserve run follower pages and cancel pending waits ([#2196](https://github.com/constructive-io/constructive/issues/2196)) ([a6fe87b](https://github.com/constructive-io/constructive/commit/a6fe87b07c63d549f7bad98394fd7fb96f76fcaf))
+- rename Desktop run-log wire types ([#2207](https://github.com/constructive-io/constructive/issues/2207)) ([e9236d1](https://github.com/constructive-io/constructive/commit/e9236d1fdb5ad986b67369fdb9d6d7320185bcf7))
+
 # [0.9.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.8.4...@agentic-kit/run-log@0.9.0) (2026-12-18)
 
 ### Features

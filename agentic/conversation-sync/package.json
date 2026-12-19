@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/conversation-sync",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Portable conversation sync and restore: push, incremental pull, reconciliation, tombstones, cursors, sync lane/poll/retry, and local run-log writer lifecycle",
   "main": "index.js",

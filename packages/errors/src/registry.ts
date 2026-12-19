@@ -671,6 +671,14 @@ export const registry = {
     http: 503,
     message: "This API's schema cannot be prepared right now. Please retry in a moment."
   }),
+  SCHEMA_NAME_CONFLICT: defineError<{ name?: string }>({
+    code: 'SCHEMA_NAME_CONFLICT',
+    class: 'public',
+    http: 500,
+    message: ({ name }) =>
+      `This API's schema cannot be built: two of its fields are both named '${name}'. Rename one of them.`,
+    positional: ['name']
+  }),
   SERVICE_UNAVAILABLE: defineError({
     code: 'SERVICE_UNAVAILABLE',
     class: 'public',

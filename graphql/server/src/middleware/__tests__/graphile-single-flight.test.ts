@@ -364,6 +364,27 @@ describe('graphile single-flight handler creation', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it('names the field when two fields of one name stop the schema from building', async () => {
+    mockCreateGraphileInstance.mockRejectedValue(
+      new Error(
+        "A naming conflict has occurred - two entities have tried to define the same key 'notes'.\n\n  The first entity was:\n\n    Adding attribute-based filtering"
+      )
+    );
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, pgMultipassIntrospection: true, plugins: [] });
+
+    const middleware = graphile({ graphile: {} } as any);
+    const json = jest.fn();
+    const status = jest.fn(() => ({ json }));
+    const response = { headersSent: false, set: jest.fn(), status } as unknown as Response;
+    const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    await middleware(makeRequest(), response, jest.fn());
+    logError.mockRestore();
+
+    const [error] = json.mock.calls[0][0].errors;
+    expect(error.message).toContain("both named 'notes'");
+    expect(error.extensions).toEqual(expect.objectContaining({ code: 'SCHEMA_NAME_CONFLICT', http: 500 }));
+  });
+
   it('keeps a failed re-resolution out of what the client is sent', async () => {
     mockCreateGraphileInstance.mockImplementation(async () => {
       evictServiceKey('service-key');

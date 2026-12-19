@@ -116,18 +116,17 @@ test('server append sends a fitted image in ordered requests within the default 
   expect(reassembleRunLog(written).map((record) => record.entry)).toEqual([original]);
 });
 
-test('a live follower resumes across old Desktop chunks and a concurrent logical record', async () => {
+test('a live follower resumes across Desktop chunks and a concurrent logical record', async () => {
   const api = fakeApi();
   const original = messageEntry('old', 'kept from Desktop', 'prior');
   const json = JSON.stringify(original);
-  // Independently spell the old transport rows; a simultaneous codec change
-  // cannot make this test pass while breaking data written by Desktop.
+  // Spell the wire types independently of the codec constants.
   const parts = [json.slice(0, 21), json.slice(21)].map((text, index): TranscriptEntry => ({
     type: 'custom',
     id: `old:chunk:${index}`,
     parentId: null as null,
     timestamp: T,
-    customType: 'airpage.transport.chunk',
+    customType: 'desktop.transport.chunk',
     data: { entryId: 'old', index, text },
   }));
   const reference = {
@@ -135,7 +134,7 @@ test('a live follower resumes across old Desktop chunks and a concurrent logical
     id: 'old',
     parentId: 'prior',
     timestamp: T,
-    customType: 'airpage.transport.reference',
+    customType: 'desktop.transport.reference',
     data: { chunks: 2 },
   };
   api.events.push(...physical([...parts, messageEntry('prior', 'earlier')]));

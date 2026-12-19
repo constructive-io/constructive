@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.0...@agentic-kit/fast-app@0.5.1) (2026-12-19)
+
+### Bug Fixes
+
+- **fast-app,db-tools:** atomic, revisioned build receipt; locked project-file edits ([#2198](https://github.com/constructive-io/constructive/issues/2198)) ([f40436a](https://github.com/constructive-io/constructive/commit/f40436a3d38ac8cdc5a8dab462e745076c1ca8f6))
+- **site-deploy:** prevent publishCommit from activating older releases ([#2200](https://github.com/constructive-io/constructive/issues/2200)) ([881b9ad](https://github.com/constructive-io/constructive/commit/881b9ad83d122e098937c6b801fc440cf643a8fb))
+
 # [0.5.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.4.0...@agentic-kit/fast-app@0.5.0) (2026-12-18)
 
 ### Features

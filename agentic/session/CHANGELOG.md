@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.10.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.9.0...@agentic-kit/session@0.10.0) (2026-12-19)
+
+### Features
+
+- **session,db-tools:** shared data-token expiry policy, realm teardown, per-instance db-tools host ([#2199](https://github.com/constructive-io/constructive/issues/2199)) ([d623191](https://github.com/constructive-io/constructive/commit/d6231914eaee34980711d3dd3bdb2c2bbb855dda))
+
 # [0.9.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.8.0...@agentic-kit/session@0.9.0) (2026-12-18)
 
 ### Bug Fixes
