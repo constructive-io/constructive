@@ -42,4 +42,19 @@ describe('verified-only identifier claim codes', () => {
     });
     expect(errors.IDENTIFIER_CLAIM_LIMIT({ limit: 3 }).context).toEqual({ limit: 3 });
   });
+
+  it('maps missing MFA settings to a public refusal with actionable copy', () => {
+    const code = 'MFA_SECURITY_SETTINGS_MISSING';
+    expect(generatedRegistry[code]).toBeDefined();
+    expect(toError({
+      message: code,
+      code: 'P0001',
+      detail: JSON.stringify({ code, context: {}, class: 'public' })
+    })).toMatchObject({
+      code,
+      errorClass: 'public',
+      http: 403,
+      message: 'This account is missing its security settings. Contact the site owner for help.'
+    });
+  });
 });
