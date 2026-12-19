@@ -2,6 +2,7 @@ import { type AnyHarnessTool, type ConfirmPreview, type PlanTableAccess, type Pl
 
 import type { ProjectContext } from '../context';
 import type { Result } from '../failure';
+import { computedFieldNote } from '../generated-field';
 import { provisionDatabaseReady } from '../provision-database/provision';
 import { accountTarget, databaseTarget, ownedProjectReady, projectReady } from '../ready';
 import { deleteRecordsReady } from '../records/delete-selection';
@@ -150,7 +151,7 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   [provisionBlueprintTool.name, targeting(provisionBlueprintReady, (context) => databaseTarget(context), provisionBlueprintPlan)],
   [addRelationTool.name, targeting(addRelationReady, (context) => databaseTarget(context), provisionBlueprintPlan, newFieldNote)],
   [deleteTableTool.name, targeting(deleteTableReady, onTable)],
-  [createFieldTool.name, targeting(createFieldReady, onTable, undefined, newFieldNote)],
+  [createFieldTool.name, targeting(createFieldReady, onTable, undefined, (params) => [...newFieldNote(params), computedFieldNote(params)])],
   [updateFieldTool.name, targeting(updateFieldReady, onTable)],
   [retypeFieldTool.name, targeting(retypeFieldReady, onTable)],
   [deleteFieldTool.name, targeting(deleteFieldReady, onTable)],

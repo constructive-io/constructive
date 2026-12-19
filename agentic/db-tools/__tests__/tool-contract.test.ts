@@ -171,6 +171,11 @@ describe('tool parameters', () => {
     ['delete_table', { table_name: 'a'.repeat(63) }, true],
     ['delete_table', { table_name: 'a'.repeat(64) }, false],
     ['create_field', { table_name: 'posts', field_name: 'ti\ttle', type: 'text' }, false],
+    // A computed column: the expression is JSON the tool checks itself, and how it is kept one of two words.
+    ['create_field', { table_name: 'orders', field_name: 'requires_approval', type: 'boolean', generation_expression: { operator: '>', left: { column: 'amount' }, right: 50000 } }, true],
+    ['create_field', { table_name: 'orders', field_name: 'total', type: 'numeric', generation_expression: { column: 'amount' }, generation_type: 'virtual' }, true],
+    ['create_field', { table_name: 'orders', field_name: 'total', type: 'numeric', generation_expression: { column: 'amount' }, generation_type: 'materialized' }, false],
+    ['create_field', { table_name: 'orders', field_name: 'total', type: 'numeric', generation_expression: 'amount * 2' }, false],
     ['update_field', { table_name: 'posts', field_name: 'title', new_name: 'headline\r' }, false],
     ['add_relation', { source_table: 'posts', target_table: 'users\n', field_name: 'author_id' }, false],
     [
@@ -339,6 +344,7 @@ describe('null for an optional key reads as not given', () => {
   const team = { $type: 'AuthzEntityMembership', privileges: ['select'], data: { entity_field: 'entity_id', membership_type: 2 } };
   it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
     ['create_field', { table_name: 't', field_name: 'f', type: 'text', is_required: null }, { table_name: 't', field_name: 'f', type: 'text' }],
+    ['create_field', { table_name: 't', field_name: 'f', type: 'text', generation_expression: null, generation_type: null }, { table_name: 't', field_name: 'f', type: 'text' }],
     ['update_field', { table_name: 't', field_name: 'f', is_required: null, new_name: 'g' }, { table_name: 't', field_name: 'f', new_name: 'g' }],
     ['set_access', { table_name: 't', policies: [{ ...team, permissive: null, policy_role: null }] }, { table_name: 't', policies: [team] }],
     ['set_access', { table_name: 't', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'], data: null }] }, { table_name: 't', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }],
