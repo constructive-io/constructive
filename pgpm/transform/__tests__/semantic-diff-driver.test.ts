@@ -275,6 +275,24 @@ describe('diffSchemas dependency order', () => {
     expect(validator.dependencies).not.toContain(seed.name);
   });
 
+  it('orders a changed INSERT SELECT after a new seed supplying its input rows', () => {
+    const from = `
+      CREATE SCHEMA app;
+      CREATE TABLE app.output (id int);
+      CREATE TABLE app.input (id int);
+      INSERT INTO app.output VALUES (1);
+    `;
+    const to = from.replace('INSERT INTO app.output VALUES (1);', `
+      INSERT INTO app.input VALUES (2);
+      INSERT INTO app.output SELECT id FROM app.input;
+    `);
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const input = changeWith(result, 'INSERT INTO app.input');
+    const output = changeWith(result, 'INSERT INTO app.output');
+    expect(output.dependencies).toContain(input.name);
+    expect(result.changes.indexOf(input)).toBeLessThan(result.changes.indexOf(output));
+  });
+
   it.each([
     ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
     ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],

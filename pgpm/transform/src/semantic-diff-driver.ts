@@ -2191,14 +2191,15 @@ export function diffSchemas(
   // the create of a replaced/rebuilt/added object, and on a modified table
   // the RENAME, ADD COLUMN / ADD CONSTRAINT / type-change steps of the columns it uses.
   const createAtomsByObject = new Map<string, Atom[]>();
+  const seedAtomsByTable = new Map<string, Atom[]>();
   for (const atom of atoms) {
     if (atom.phase !== 'create') continue;
     for (const f of atom.facts) {
-      if (f.kind === 'seed_dml') continue;
+      const producers = f.kind === 'seed_dml' ? seedAtomsByTable : createAtomsByObject;
       for (const c of f.creates) {
         const k = objectKey(c);
-        if (!createAtomsByObject.has(k)) createAtomsByObject.set(k, []);
-        createAtomsByObject.get(k)!.push(atom);
+        if (!producers.has(k)) producers.set(k, []);
+        producers.get(k)!.push(atom);
       }
     }
   }
@@ -2212,6 +2213,13 @@ export function diffSchemas(
     const seen = new Set<string>();
     const seedTargets = new Set(atom.facts.filter(f => f.kind === 'seed_dml').flatMap(f => f.creates.map(objectKey)));
     for (const f of atom.facts) {
+      if (f.kind === 'seed_dml') {
+        for (const ref of f.references) {
+          for (const target of seedAtomsByTable.get(objectKey(ref)) ?? []) {
+            if (target.unit !== atom.unit && !(atom.added && target.added)) atom.deps.add(target.id);
+          }
+        }
+      }
       for (const ref of f.kind === 'seed_dml' ? [...f.references, ...f.creates] : f.references) {
         const k = objectKey(ref);
         if (seen.has(k)) continue;
