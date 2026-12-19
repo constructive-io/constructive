@@ -32,3 +32,18 @@ directory. Local embedders can set `agentDir` and `sessionsDir` when calling
 The host does not replace the Desktop v2 Control API. The v2 machine client,
 Desktop workspace/UI state, and the sync mirror are separate from this
 stdio-based execution path.
+
+## Embed in an existing Pi host
+
+`createEmbeddedCodingSession` takes the host's Pi module and run options,
+including a restored session manager and model runtime in `session`, a
+`createResourceLoader` callback that receives the composed extension factories,
+and optional `log` and `permissions` lanes. It returns the underlying
+`session`, `resourceLoader`, and `run.lanes`; `close()` flushes the lanes
+before disposing the session. The host still controls session ownership and UI
+binding.
+
+`promptEmbeddedSession` forwards Pi prompt options and invokes the preflight
+callback as Pi dispatches the prompt. The result includes Pi's disposition, if
+reported. A rejection before a turn starts is returned as a refusal; an error
+after a turn starts is thrown.

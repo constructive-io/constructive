@@ -36,7 +36,12 @@
   },
   "dependencies": {
     "@agentic-kit/pi": "workspace:^",
-    "@constructive-db/machine-protocol": "workspace:^",
+    "@constructive-db/machine-protocol": "workspace:^"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.7.0"
+  },
+  "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.7.0"
   }
 }
