@@ -259,6 +259,24 @@ describe('diffSchemas dependency order', () => {
     expect(seed.dependencies).toContain(validator.name);
   });
 
+  it.each([
+    'ALTER TABLE app.t ADD CONSTRAINT no_duplicates EXCLUDE USING btree (app.normalize(id) WITH =);',
+    'CREATE INDEX derived_id ON app.t (app.normalize(id));',
+    'CREATE UNIQUE INDEX positive_id ON app.t (id) WHERE app.normalize(id) > 0;'
+  ])('makes a changed seed wait for functions used by %s', (index) => {
+    const schema = (offset: number, value: number) => `
+      CREATE SCHEMA app;
+      CREATE TABLE app.t (id int);
+      CREATE FUNCTION app.normalize(x int) RETURNS int LANGUAGE sql IMMUTABLE AS $$ SELECT x + ${offset} $$;
+      ${index}
+      INSERT INTO app.t VALUES (${value});
+    `;
+    const result = diffSchemas(schema(1, 1), schema(2, 2), { allowIncomplete: true });
+    const normalize = changeWith(result, 'CREATE OR REPLACE FUNCTION app.normalize');
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    expect(seed.dependencies).toContain(normalize.name);
+  });
+
   it('orders a table-reading CHECK function before the seed it validates without a cycle', () => {
     const schema = (maximum: number, value: number) => `
       CREATE SCHEMA app;

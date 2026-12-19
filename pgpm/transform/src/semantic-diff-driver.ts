@@ -1458,7 +1458,7 @@ function columnMentions(texts: string[]): ColumnMentions {
 
 const mentions = (m: ColumnMentions, column: string): boolean => m.star || m.names.has(column);
 
-function tableWriteFunctions(unit: ObjectUnit): Set<string> {
+function tableWriteFunctions(unit: ObjectUnit | undefined, indexes: unknown[]): Set<string> {
   const functions = new Set<string>();
   const visit = (node: unknown, writeExpression = false): void => {
     if (!node || typeof node !== 'object') return;
@@ -1475,15 +1475,23 @@ function tableWriteFunctions(unit: ObjectUnit): Set<string> {
       visit(stmt.Constraint.raw_expr, true);
       return;
     }
+    if (stmt.Constraint?.contype === 'CONSTR_EXCLUSION') {
+      visit(stmt.Constraint.exclusions, true);
+      visit(stmt.Constraint.where_clause, true);
+      return;
+    }
     if (stmt.AlterTableCmd?.subtype === 'AT_ColumnDefault') {
       visit(stmt.AlterTableCmd.def, true);
       return;
     }
     for (const value of Object.values(stmt)) visit(value, writeExpression);
   };
-  const shape = tableShape(unit);
-  for (const column of shape.columns.values()) visit(column.def);
-  for (const extra of shape.extras.values()) visit(extra);
+  if (unit) {
+    const shape = tableShape(unit);
+    for (const column of shape.columns.values()) visit(column.def);
+    for (const extra of shape.extras.values()) visit(extra);
+  }
+  for (const index of indexes) visit(index, true);
   return functions;
 }
 
@@ -2207,6 +2215,18 @@ export function diffSchemas(
   b.facts.forEach((fact, index) => {
     if (fact.kind === 'seed_dml') for (const target of fact.creates) lastSeedStatement.set(objectKey(target), index);
   });
+  const indexExpressionsByTable = new Map<string, unknown[]>();
+  for (const fact of b.facts) {
+    const { IndexStmt: index } = fact.stmt as { IndexStmt?: {
+      relation: { schemaname?: string; relname: string }; indexParams?: unknown; whereClause?: unknown;
+    } };
+    if (!index) continue;
+    const key = objectKey({ schema: index.relation.schemaname ?? null, name: index.relation.relname });
+    if (!lastSeedStatement.has(key)) continue;
+    if (!indexExpressionsByTable.has(key)) indexExpressionsByTable.set(key, []);
+    indexExpressionsByTable.get(key)!.push(index.indexParams, index.whereClause);
+  }
+  const writeFunctionsByTable = new Map<string, Set<string>>();
   for (const atom of atoms) {
     if (atom.phase !== 'create' && atom.phase !== 'add') continue;
     const used = columnMentions(atom.facts.map(f => sliceStatementBytes(sqlSourceBytes(atom.sql), f.span.start, f.span.len)));
@@ -2230,8 +2250,11 @@ export function diffSchemas(
           }
         }
         if (seedTargets.has(k)) {
-          const table = b.units.get(identityKey({ kind: 'table', schema: ref.schema, name: ref.name }));
-          for (const dependency of table ? tableWriteFunctions(table) : []) {
+          if (!writeFunctionsByTable.has(k)) {
+            const table = b.units.get(identityKey({ kind: 'table', schema: ref.schema, name: ref.name }));
+            writeFunctionsByTable.set(k, tableWriteFunctions(table, indexExpressionsByTable.get(k) ?? []));
+          }
+          for (const dependency of writeFunctionsByTable.get(k)!) {
             for (const target of createAtomsByObject.get(dependency) ?? []) {
               if (target !== atom && target.facts.some(fact => fact.nodeTag === 'CreateFunctionStmt'
                 && fact.creates.some(created => objectKey(created) === dependency))) {
