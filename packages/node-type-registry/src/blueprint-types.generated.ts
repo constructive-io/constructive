@@ -199,10 +199,12 @@ export interface DataEntityMembershipParams {
   entity_field_name?: string;
   /* If true, also adds a UUID primary key column with auto-generation */
   include_id?: boolean;
-  /* If true, adds a foreign key constraint from entity_id to the users table */
+  /* If true, adds a foreign key constraint from entity_id to the entity type's table: the users table, or the table of the type named by entity_type. A column that already has a foreign key keeps it. */
   include_user_fk?: boolean;
   /* If true, creates a B-tree index on the entity column */
   create_index?: boolean;
+  /* Membership scope of a provisioned entity type (e.g. 'data_room') whose own table the entity column references. Omit for scopes whose entities are users (e.g. 'org'). */
+  entity_type?: string;
 }
 /** Registers an existing upload, image or attachment column as a managed reference to a files row: it records which storage module the file lives in and which bucket an upload resolves to, and the backend generates the sync trigger and the GC index from that. The column must be declared in fields[] first; the node creates no column. */
 export interface DataFileRefParams {

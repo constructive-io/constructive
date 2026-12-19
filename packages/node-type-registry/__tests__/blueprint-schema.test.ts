@@ -122,6 +122,12 @@ describe('the blueprint definition JSON Schema', () => {
     expect(errors(nodes({ field: 'photo', enforce_fk: true }))).toContain('/tables/0/nodes/0/data/enforce_fk must be equal to constant');
   });
 
+  test('a DataEntityMembership node names the entity type whose table its column references, by its scope', () => {
+    const entity = (data: Record<string, unknown>) => table({ nodes: [{ $type: 'DataEntityMembership', data: { entity_field_name: 'room_id', ...data } }] });
+    expect(errors(entity({ entity_type: 'data_room' }))).toEqual([]);
+    expect(errors(entity({ entity_type: 3 }))).toContain('/tables/0/nodes/0/data/entity_type must be string');
+  });
+
   test('a DataStatusField default is a FieldDefault, as the backend reads it', () => {
     const status = (data: Record<string, unknown>) => table({ nodes: [{ $type: 'DataStatusField', data }] });
     expect(errors(status({ field_name: 'status', allowed_values: ['open', 'full'], is_required: false, default_value: { value: 'open' } }))).toEqual([]);

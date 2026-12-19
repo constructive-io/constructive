@@ -146,6 +146,17 @@ describe('expandBlueprintDefaults follows the registry', () => {
     expect(nodeTypes(tableOf([{ $type: 'AuthzComposite', data: composite }]).nodes)).toContain('DataDirectOwner');
   });
 
+  it('names the entity type of a rule in its DataEntityMembership node, and none for an org rule, whose teams are users', () => {
+    expect(tableOf([{ $type: 'AuthzEntityMembership', data: { entity_field: 'room_id', entity_type: 'data_room' } }]).nodes).toContainEqual({
+      $type: 'DataEntityMembership',
+      data: { entity_field_name: 'room_id', entity_type: 'data_room' },
+    });
+    expect(tableOf([{ $type: 'AuthzEntityMembership', data: { entity_field: 'org_id', entity_type: 'org' } }]).nodes).toContainEqual({
+      $type: 'DataEntityMembership',
+      data: { entity_field_name: 'org_id' },
+    });
+  });
+
   it('adds the Data node of AuthzMemberOwner', () => {
     expect(nodeTypes(tableOf([{ $type: 'AuthzMemberOwner', data: { membership_type: 2 } }]).nodes)).toContain('DataOwnershipInEntity');
   });

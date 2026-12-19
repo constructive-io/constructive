@@ -9,6 +9,7 @@ import { z } from 'zod';
 import {
   type AccessFinding,
   accessFindings,
+  BUILT_IN_SCOPES,
   checkRule,
   columnGaps,
   dataNodesForPolicies,
@@ -483,9 +484,16 @@ export function readOnlyNotes(policies: readonly BlueprintPolicy[], grants: Tabl
 
 const PRIVILEGE_ORDER = ['select', 'insert', 'update', 'delete'];
 
-// The team kinds an entity_type names: the database's entity types, read only when a rule names one.
+// A rule that names a team kind by entity_type, or by a membership_type other than app's and org's, whose scope the
+// Data node of its column needs.
+const namesEntityType = (policy: BlueprintPolicy): boolean => {
+  const text = JSON.stringify([policy.data ?? {}, policy.with_check ?? {}]);
+  return text.includes('"entity_type"') || [...text.matchAll(/"membership_type":(\d+)/g)].some(([, number]) => !BUILT_IN_SCOPES.some((scope) => scope.membership_type === Number(number)));
+};
+
+// The team kinds a rule names: the database's entity types, read only when a rule names one.
 async function scopesFor(context: ProjectContext, policies: readonly BlueprintPolicy[]): Promise<Result<MembershipScope[]>> {
-  if (!policies.some((policy) => JSON.stringify([policy.data ?? {}, policy.with_check ?? {}]).includes('"entity_type"'))) return { kind: 'ok', value: [] };
+  if (!policies.some(namesEntityType)) return { kind: 'ok', value: [] };
   const read = await readEntityTypes(context);
   if (read.kind === 'failed') return read;
   return {
@@ -783,11 +791,15 @@ export function plannedPolicies(kept: TablePolicy[], sent: BlueprintPolicy[], gr
   return resolveEntityTypes([...kept, ...sent.map(tablePolicyFromBlueprint), ...addedByBackend(sent, grants)], scopes).policies;
 }
 
-/** The Data nodes the rules need for the columns `table` lacks, or the failure that says which rule names a column its node cannot add. */
-export function neededNodes(policies: readonly BlueprintPolicy[], table: TableRecord): Result<BlueprintNode[]> {
+/**
+ * The Data nodes the rules need for the columns `table` lacks, or the failure that says which rule names a column its
+ * node cannot add. `scopes` names the entity type of a rule's team kind, which its node takes.
+ */
+export function neededNodes(policies: readonly BlueprintPolicy[], table: TableRecord, scopes: readonly MembershipScope[] = []): Result<BlueprintNode[]> {
   const needed = dataNodesForPolicies(
     policies.map((policy) => ({ type: policy.$type, data: policy.data ?? {} })),
     new Set(table.fields.map((field) => field.name)),
+    scopes,
   );
   if (needed.problems.length > 0) return { kind: 'failed', failure: { code: 'invalid-input', message: needed.problems.join(' ') } };
   return { kind: 'ok', value: needed.nodes as BlueprintNode[] };
@@ -830,7 +842,7 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const prepared = await storedRules(context, params.policies, { live: table });
   if (prepared.kind === 'failed') return prepared;
   const { policies, scopes, related } = prepared.value;
-  const nodes = neededNodes(policies, table);
+  const nodes = neededNodes(policies, table, scopes);
   if (nodes.kind === 'failed') return nodes;
   const grants = ruleRoleGrants(params.policies, table.grants);
   const provision: Provision = { nodes: nodes.value, policies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
