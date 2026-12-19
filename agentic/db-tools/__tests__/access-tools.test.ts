@@ -873,6 +873,29 @@ describe('rules as the backend will store them', () => {
     ]);
   });
 
+  // The column a rule of an entity type reads references that type's own table, so the node that adds it names the type.
+  const sentNodes = (index = 0) => (provisions()[index].variables.input as { secureTableProvision: { nodes: unknown[] } }).secureTableProvision.nodes;
+
+  it('names the entity type of a rule in the Data node it sends, by name or by number, and none for an org rule', async () => {
+    const byName = await run('set_access', { table_name: 'posts', policies: [team({ entity_field: 'channel_id', entity_type: 'channel' })] });
+    const byNumber = await run('set_access', { table_name: 'posts', policies: [team({ entity_field: 'topic_id', membership_type: 3 })] });
+    const org = await run('set_access', { table_name: 'posts', policies: [team({ entity_field: 'org_id', entity_type: 'org' })] });
+
+    expect([byName.failure, byNumber.failure, org.failure]).toEqual([undefined, undefined, undefined]);
+    expect(sentNodes(0)).toEqual([{ $type: 'DataEntityMembership', data: { entity_field_name: 'channel_id', entity_type: 'channel' } }]);
+    expect(sentNodes(1)).toEqual([{ $type: 'DataEntityMembership', data: { entity_field_name: 'topic_id', entity_type: 'channel' } }]);
+    expect(sentNodes(2)).toEqual([{ $type: 'DataEntityMembership', data: { entity_field_name: 'org_id' } }]);
+  });
+
+  it('names the entity type for a column the table has too, which keeps a foreign key it has', async () => {
+    stored.fields = [TITLE, { id: 'f2', name: 'channel_id', tableId: 't1', type: { name: 'uuid' }, isRequired: true, defaultValue: null }];
+
+    const result = await run('set_access', { table_name: 'posts', policies: [team({ entity_field: 'channel_id', entity_type: 'channel' })] });
+
+    expect(result.failure).toBeUndefined();
+    expect(sentNodes()).toEqual([{ $type: 'DataEntityMembership', data: { entity_field_name: 'channel_id', entity_type: 'channel' } }]);
+  });
+
   it('refuses an entity type the database does not have, with the ones it has', async () => {
     const ready = await constructiveGateDeps().precondition('set_access', { table_name: 'posts', policies: [team({ entity_type: 'chanel' })] }, cwd);
 
