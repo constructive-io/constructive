@@ -300,8 +300,54 @@ function overloadIdentity(identity: ObjectIdentity, text: string, overloaded: Se
   return sig === null ? identity : { ...identity, name: `${identity.name}(${sig})` };
 }
 
+type TriggerTarget = { List: { items: { String: { sval: string } }[] } };
+type TriggerStatement = {
+  CreateTrigStmt?: { trigname: string; relation: { schemaname?: string; relname: string } };
+  DropStmt?: { removeType: string; objects: TriggerTarget[] };
+  CommentStmt?: { objtype: string; object: TriggerTarget };
+};
+
+function triggerTarget(target: TriggerTarget): ObjectIdentity {
+  const names = target.List.items.map(part => part.String.sval);
+  return { kind: 'trigger', schema: names.at(-3) ?? null, table: names.at(-2)!, name: names.at(-1)! };
+}
+
+function triggerIdentity(stmt: TriggerStatement): ObjectIdentity | null {
+  const create = stmt.CreateTrigStmt;
+  if (create) return {
+    kind: 'trigger', schema: create.relation.schemaname ?? null, table: create.relation.relname, name: create.trigname
+  };
+  if (stmt.CommentStmt?.objtype === 'OBJECT_TRIGGER') return triggerTarget(stmt.CommentStmt.object);
+  return null;
+}
+
+/** A deploy history can contain several lifetimes of a single trigger. */
+function liveTriggerFacts(facts: StatementFacts[]): StatementFacts[] {
+  const current = new Map<string, number[]>();
+  const retired = new Set<number>();
+  facts.forEach((fact, index) => {
+    const stmt = fact.stmt as TriggerStatement;
+    if (stmt.DropStmt?.removeType === 'OBJECT_TRIGGER') {
+      for (const target of stmt.DropStmt.objects) {
+        const key = identityKey(triggerTarget(target));
+        for (const st of current.get(key) ?? []) retired.add(st);
+        current.delete(key);
+      }
+      retired.add(index);
+      return;
+    }
+    const trigger = triggerIdentity(stmt);
+    if (!trigger) return;
+    const key = identityKey(trigger);
+    const lifetime = current.get(key) ?? [];
+    lifetime.push(index);
+    current.set(key, lifetime);
+  });
+  return facts.filter((_fact, index) => !retired.has(index));
+}
+
 function readSide(sql: string, warnings: string[], label: string, overloaded: Set<string>): SideProgram {
-  const facts = classifyStatements(sql);
+  const facts = liveTriggerFacts(classifyStatements(sql));
   const graph = buildStatementGraph(facts);
   const units = new Map<string, ObjectUnit>();
   const order: string[] = [];
@@ -331,7 +377,7 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
       }
     }
 
-    let identity = groupingIdentity(f);
+    let identity = triggerIdentity(f.stmt as TriggerStatement) ?? groupingIdentity(f);
     if (identity && f.nodeTag === 'CreateFunctionStmt') identity = overloadIdentity(identity, text, overloaded);
     if (identity && identity.kind === 'other') {
       const asTable = identityKey({ kind: 'table', schema: identity.schema, name: identity.name });
