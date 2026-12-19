@@ -2115,8 +2115,9 @@ export function diffSchemas(
     if (atom.phase !== 'create' && atom.phase !== 'add') continue;
     const used = columnMentions(atom.facts.map(f => sliceStatementBytes(sqlSourceBytes(atom.sql), f.span.start, f.span.len)));
     const seen = new Set<string>();
+    const seedTargets = new Set(atom.facts.filter(f => f.kind === 'seed_dml').flatMap(f => f.creates.map(objectKey)));
     for (const f of atom.facts) {
-      for (const ref of f.references) {
+      for (const ref of f.kind === 'seed_dml' ? [...f.references, ...f.creates] : f.references) {
         const k = objectKey(ref);
         if (seen.has(k)) continue;
         seen.add(k);
@@ -2128,6 +2129,7 @@ export function diffSchemas(
         const unitKey = unitByObject.get(k);
         if (!unitKey || unitKey === atom.owner) continue;
         for (const step of unitPhase(unitKey, 'add', 'alter')) {
+          if (seedTargets.has(k)) atom.deps.add(step.id);
           if (step.sub?.kind === 'table' || step.rename) atom.deps.add(step.id);
           if (step.sub === null && step.breaking && step.phase === 'alter') atom.deps.add(step.id);
           if (step.sub?.kind === 'column' && mentions(used, step.sub.name)) atom.deps.add(step.id);

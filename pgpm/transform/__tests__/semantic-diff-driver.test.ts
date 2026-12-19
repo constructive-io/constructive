@@ -236,6 +236,16 @@ const changeWith = (result: ReturnType<typeof diffSchemas>, needle: string) => {
 };
 
 describe('diffSchemas dependency order', () => {
+  it('makes a changed seed depend on its target table alteration', () => {
+    const from = 'CREATE SCHEMA app; CREATE TABLE app.t (id int); INSERT INTO app.t (id) VALUES (1);';
+    const to = 'CREATE SCHEMA app; CREATE TABLE app.t (id int, added int); INSERT INTO app.t (id, added) VALUES (1, 2);';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const alter = result.changes.find(change => change.deploy.includes('ADD COLUMN added'));
+    const seed = result.changes.find(change => change.deploy.includes('INSERT INTO app.t'));
+    expect(alter).toBeDefined();
+    expect(seed?.dependencies).toContain(alter?.name);
+  });
+
   const A1 = 'CREATE SCHEMA app;\nCREATE TABLE app.a (id int PRIMARY KEY);';
 
   it('orders objects added on a NEW column of an existing table after that ALTER, with requires', () => {
