@@ -163,7 +163,7 @@ function visit(sql: string, defaults: Defaults, objects: Map<string, Grants>, on
 function correction(object: ObjectTarget, current: Grants, wanted: Grants): string[] {
   const sql: string[] = [];
   for (const name of new Set([...current.keys(), ...wanted.keys()])) {
-    const before = current.get(name)?.held ?? new Map();
+    let before = current.get(name)?.held ?? new Map();
     const after = wanted.get(name)?.held ?? new Map();
     const grantee = (wanted.get(name) ?? current.get(name))!.role;
     const emit = (tokens: string[], grant: boolean, option: boolean): void => {
@@ -174,6 +174,16 @@ function correction(object: ObjectTarget, current: Grants, wanted: Grants): stri
         privileges: tokens.length === PRIVILEGES[object.class].length ? undefined : tokens.map(priv_name => ({ AccessPriv: { priv_name } }))
       } } as any, { pretty: false })};`);
     };
+    if (before.get('maintain') !== after.get('maintain')) {
+      const all = PRIVILEGES[object.class];
+      emit(all, false, false);
+      before = new Map();
+      if (after.has('maintain')) {
+        const option = after.get('maintain')!;
+        emit(all, true, option);
+        before = new Map(all.map(privilege => [privilege, option]));
+      }
+    }
     emit([...before.keys()].filter(p => !after.has(p)), false, false);
     emit([...before.keys()].filter(p => before.get(p) && after.get(p) === false), false, true);
     emit([...after.keys()].filter(p => !after.get(p) && !before.has(p)), true, false);
