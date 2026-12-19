@@ -42,6 +42,7 @@ import { Deparser, parseSync } from 'plpgsql-parser';
 import { absorbAnnotation, AnnotationState, diffAnnotations, emptyAnnotations, stablePrint } from './annotations';
 import { sliceStatementBytes, sqlSourceBytes } from './byte-slice';
 import { ConstraintNode, defaultConstraintName } from './constraint-names';
+import { reconcileCreationAcls } from './creation-acls';
 import { classifyStatements } from './facts';
 import { identityOf } from './facts';
 import { ChangeGranularity, defaultChangeName, GranularityChange, restructureChanges } from './granularity-driver';
@@ -166,6 +167,7 @@ interface ObjectUnit {
   texts: string[];
   /** The texts as written on the from side, before a declared rename rewrote them (what a revert recreates). */
   inverseTexts?: string[];
+  ruleMode?: string;
 }
 
 interface SideProgram {
@@ -311,6 +313,23 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
   facts.forEach((f, i) => {
     const text = sliceStatementBytes(sqlBytes, f.span.start, f.span.len).trim();
     if (!text) return;
+
+    if (f.nodeTag === 'AlterTableStmt' && /\brule\b/i.test(text)) {
+      const alter = parseSync(text).sql.stmts[0]?.stmt as { AlterTableStmt?: {
+        relation: { schemaname?: string; relname: string };
+        cmds?: { AlterTableCmd: { subtype: string; name?: string } }[];
+      } };
+      const at = alter?.AlterTableStmt;
+      for (const command of at?.cmds ?? []) {
+        const { subtype, name } = command.AlterTableCmd;
+        if (!name || !/^AT_(?:Disable|Enable|EnableReplica|EnableAlways)Rule$/.test(subtype)) continue;
+        const { schemaname, relname } = at.relation;
+        const rule = units.get(identityKey({ kind: 'other', schema: schemaname ?? null, name: `${relname}.rule.${name}` }));
+        if (rule) rule.ruleMode = subtype === 'AT_EnableRule' ? undefined : deparseStmt({
+          AlterTableStmt: { ...at, cmds: [command] }
+        });
+      }
+    }
 
     let identity = groupingIdentity(f);
     if (identity && f.nodeTag === 'CreateFunctionStmt') identity = overloadIdentity(identity, text, overloaded);
@@ -1420,6 +1439,7 @@ interface Atom {
   name: string;
   phase: Phase;
   sql: string;
+  postCreateSql?: string;
   inverse: string;
   facts: StatementFacts[];
   /** Column/constraint identity for table alterations. */
@@ -1716,15 +1736,15 @@ export function diffSchemas(
   const dropOf = (unit: ObjectUnit, path: string, rank: number): Atom | null => {
     const recreate = (unit.inverseTexts ?? unit.texts).join('\n');
     const drop = inverseOf(recreate, path);
-    if (!drop.trim() || drop.trim().startsWith('--')) {
+    if (parseSync(drop).sql.stmts.length === 0) {
       incomplete.push(`${path}: no DROP derivable for kind "${unit.identity.kind}" (${objectLabel(unit.identity)}); drop it manually`);
       return null;
     }
-    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'drop', sql: drop, inverse: recreate, sub: null, keyColumns: [], rank });
+    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'drop', sql: drop, inverse: [recreate, unit.ruleMode].filter(Boolean).join('\n'), sub: null, keyColumns: [], rank });
   };
   const createOf = (unit: ObjectUnit, path: string, rank: number): Atom => {
     const deploy = unit.texts.join('\n');
-    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: deploy, inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
+    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: deploy, postCreateSql: unit.ruleMode, inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
   };
 
   const fromRank = (unit: ObjectUnit): number =>
@@ -1940,7 +1960,7 @@ export function diffSchemas(
   }
 
   // ---- from-side: unchanged dependents that a breaking step would invalidate
-  // (view/policy/trigger on a dropped or retyped column, or on a replaced
+  // (view/policy/trigger/rule on a dropped or retyped column, or on a replaced
   // object; a function whose signature uses a replaced type): drop them
   // before the breaking step and recreate them after. `from`'s topological
   // order processes dependencies before dependents, so rebuilds cascade in
@@ -1949,7 +1969,8 @@ export function diffSchemas(
   for (const key of fromUnitsTopo) {
     const unit = a.units.get(key)!;
     const other = b.units.get(key);
-    if (!other || !REBUILDABLE.has(unit.identity.kind)) continue;
+    const isRule = unit.statements.some(st => a.facts[st].nodeTag === 'RuleStmt');
+    if (!other || !(REBUILDABLE.has(unit.identity.kind) || isRule)) continue;
     if (unitFingerprint(unit) !== unitFingerprint(other)) continue;
     const used = mentionsOf(unit);
     const breaking: Atom[] = [];
@@ -1964,7 +1985,7 @@ export function diffSchemas(
     const path = pathFor(unit.identity, { style });
     const drop = dropOf(unit, path, fromRank(unit));
     if (!drop) continue;
-    const create = createOf(unit, path, b.order.indexOf(key) * 1000);
+    const create = createOf(other, path, b.order.indexOf(key) * 1000);
     create.deps.add(drop.id);
     for (const x of breaking) {
       x.deps.add(drop.id);
@@ -2204,6 +2225,7 @@ export function diffSchemas(
   // ---- segments: a unit's atoms form one change unless an outside atom
   // depends on an earlier atom and a later atom depends on it.
   const changes = buildChanges(atoms, order, options.changeGranularity === 'single', inverseOf, verifyOf);
+  reconcileCreationAcls(from, to, changes);
 
   return {
     identical: objects.length === 0,
@@ -2232,10 +2254,11 @@ function buildChanges(
 ): SemanticDeltaChange[] {
   const position = new Map(order.map((id, i) => [id, i]));
   const ordered = order.map(id => atoms[id]);
+  const deploySql = (atom: Atom): string => atom.postCreateSql ? `${atom.sql}\n${atom.postCreateSql}` : atom.sql;
 
   if (single) {
     if (ordered.length === 0) return [];
-    const deploy = ordered.map(x => x.sql).join('\n\n');
+    const deploy = ordered.map(deploySql).join('\n\n');
     const forward = ordered.filter(x => x.phase === 'create' || x.phase === 'add').map(x => x.sql).join('\n\n');
     return [{
       name: 'module/init',
@@ -2321,7 +2344,7 @@ function buildChanges(
     return {
       name,
       dependencies: [...segDeps(s)].map(d => nameOf.get(d)!).sort(),
-      deploy: list.map(id => atoms[id].sql).join('\n'),
+      deploy: list.map(id => deploySql(atoms[id])).join('\n'),
       revert: [...list].reverse().map(id => atoms[id].inverse).filter(Boolean).join('\n'),
       verify: forward.length > 0 ? verifyOf(forward.map(x => x.sql).join('\n'), name) : ''
     };
