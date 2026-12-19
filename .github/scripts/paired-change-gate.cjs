@@ -304,18 +304,32 @@ async function resolveExpectedDb(pairedDb, gh) {
 }
 
 async function inspectRunForPair(run, expectedConstructiveSha, acceptedDbShas, gh) {
+  if (!Number.isSafeInteger(run?.id) || run.id <= 0) {
+    return { ok: false, reason: 'GitHub returned invalid run metadata' };
+  }
   if (run.status !== 'completed' || run.conclusion !== 'success') {
     return { ok: false, reason: `run ${run.id} is ${run.status}/${run.conclusion}` };
   }
+  let total;
   let summaryAll;
   for (let page = 1, seen = 0; ; page += 1) {
     const jobsRes = await gh.apiJson(
       `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/jobs?per_page=${JOBS_PAGE_SIZE}&page=${page}`,
     );
-    const jobs = jobsRes.jobs || [];
-    summaryAll ??= jobs.find(j => j.name === 'summary · all' && j.conclusion === 'success');
+    const { jobs, total_count: count } = jobsRes ?? {};
+    if (
+      !Array.isArray(jobs) ||
+      !Number.isSafeInteger(count) ||
+      count < 0 ||
+      (total !== undefined && total !== count) ||
+      jobs.length !== Math.min(JOBS_PAGE_SIZE, count - seen)
+    ) {
+      return { ok: false, reason: `run ${run.id} returned an invalid job listing on page ${page}` };
+    }
+    total = count;
+    summaryAll ??= jobs.find(j => j?.name === 'summary · all' && j.conclusion === 'success');
     seen += jobs.length;
-    if (jobs.length === 0 || seen >= (jobsRes.total_count || 0)) break;
+    if (seen === total) break;
   }
   if (!summaryAll) {
     return { ok: false, reason: `run ${run.id} did not complete 'summary · all' cleanly` };
@@ -323,8 +337,9 @@ async function inspectRunForPair(run, expectedConstructiveSha, acceptedDbShas, g
   const artifactsRes = await gh.apiJson(
     `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/artifacts?per_page=100`,
   );
-  const summaryArtifact = (artifactsRes.artifacts || []).find(
-    a => a.name === `storage-integration-summary-${run.id}` && !a.expired,
+  const summaryArtifact = (Array.isArray(artifactsRes?.artifacts) ? artifactsRes.artifacts : []).find(
+    a => a?.name === `storage-integration-summary-${run.id}` && a.expired === false &&
+      typeof a.archive_download_url === 'string' && a.archive_download_url.length > 0,
   );
   if (!summaryArtifact) {
     return { ok: false, reason: `run ${run.id} has no summary artifact` };
@@ -416,9 +431,13 @@ async function evaluateGate(options) {
     const run = await gh.apiJson(
       `/repos/${INTEGRATION_REPO}/actions/runs/${kitchenSinkRun.runId}`,
     );
-    const result = await inspectRunForPair(run, normalizedHead, expectedDb.shas, gh);
-    if (result.ok) matched = result;
-    else lastReason = result.reason;
+    if (run?.id !== Number(kitchenSinkRun.runId)) {
+      lastReason = `GitHub did not return requested run ${kitchenSinkRun.runId}`;
+    } else {
+      const result = await inspectRunForPair(run, normalizedHead, expectedDb.shas, gh);
+      if (result.ok) matched = result;
+      else lastReason = result.reason;
+    }
   } else {
     const list = await gh.apiJson(
       `/repos/${INTEGRATION_REPO}/actions/workflows/${WORKFLOW_FILE}/runs?status=success&per_page=30`,

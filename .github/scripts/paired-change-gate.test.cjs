@@ -188,6 +188,7 @@ test('evaluateGate blocks an API PR whose Paired-DB PR is not yet merged (DB-fir
       html_url: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/999',
     },
     'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/999/jobs?per_page=20&page=1': {
+      total_count: 1,
       jobs: [{ name: 'summary · all', conclusion: 'success' }],
     },
     'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/999/artifacts?per_page=100': {
@@ -342,6 +343,7 @@ test('evaluateGate rejects a grep-filtered kitchen-sink run', async () => {
       html_url: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/777',
     },
     'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/777/jobs?per_page=20&page=1': {
+      total_count: 1,
       jobs: [{ name: 'summary · all', conclusion: 'success' }],
     },
     'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/777/artifacts?per_page=100': {
@@ -365,4 +367,82 @@ test('evaluateGate rejects a grep-filtered kitchen-sink run', async () => {
   });
   assert.equal(res.ok, false);
   assert.match(res.errors.join('\n'), /filtered with grep/);
+});
+
+test('evaluateGate rejects incomplete or malformed job listings even after finding the summary', async t => {
+  const cSha = 'c'.repeat(40);
+  const dbSha = 'd'.repeat(40);
+  const runUrl = 'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/777';
+  const artifactUrl = 'https://artifacts.example/777.zip';
+  const job = { name: 'scenario', conclusion: 'success' };
+  const summary = { name: 'summary · all', conclusion: 'success' };
+  const firstPage = { total_count: 21, jobs: [summary, ...Array(19).fill(job)] };
+  const lastPage = { total_count: 21, jobs: [job] };
+  const zip = makeZip({
+    'pair.json': JSON.stringify({ constructiveDb: dbSha, constructive: cSha, scenario: 'all' }),
+  });
+  for (const [name, first, second] of [
+    ['empty second page', firstPage, { total_count: 21, jobs: [] }],
+    ['missing second-page metadata', firstPage, {}],
+    ['missing first-page count', { jobs: firstPage.jobs }, lastPage],
+    ['short first page', { total_count: 21, jobs: [summary] }, lastPage],
+    ['inconsistent count', firstPage, { ...lastPage, total_count: 22 }],
+    ['too many jobs', firstPage, { total_count: 21, jobs: [job, job] }],
+  ]) {
+    await t.test(name, async () => {
+      const res = await evaluateGate({
+        prBody: `Paired-DB: ${dbSha}\nKitchen-sink-run: 777`,
+        headSha: cSha,
+        token: 'tok',
+        fetchImpl: mockFetch({
+          [runUrl]: { id: 777, status: 'completed', conclusion: 'success' },
+          [`${runUrl}/jobs?per_page=20&page=1`]: first,
+          [`${runUrl}/jobs?per_page=20&page=2`]: second,
+          [`${runUrl}/artifacts?per_page=100`]: {
+            artifacts: [{ name: 'storage-integration-summary-777', expired: false, archive_download_url: artifactUrl }],
+          },
+          [artifactUrl]: zip,
+        }),
+      });
+      assert.equal(res.ok, false);
+      assert.match(res.errors.join('\n'), /invalid job listing/);
+    });
+  }
+});
+
+test('evaluateGate rejects a mismatched explicit run and incomplete summary artifact metadata', async t => {
+  const cSha = 'c'.repeat(40);
+  const dbSha = 'd'.repeat(40);
+  const runUrl = 'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/777';
+  const artifactUrl = 'https://artifacts.example/777.zip';
+  const artifact = { name: 'storage-integration-summary-777', archive_download_url: artifactUrl };
+  const zip = makeZip({
+    'pair.json': JSON.stringify({ constructiveDb: dbSha, constructive: cSha, scenario: 'all' }),
+  });
+  for (const [id, metadata, reason] of [
+    [778, { ...artifact, expired: false }, /did not return requested run 777/],
+    [777, artifact, /has no summary artifact/],
+  ]) {
+    await t.test(reason.source, async () => {
+      const actualRunUrl = runUrl.replace(/777$/, String(id));
+      const res = await evaluateGate({
+        prBody: `Paired-DB: ${dbSha}\nKitchen-sink-run: 777`,
+        headSha: cSha,
+        token: 'tok',
+        fetchImpl: mockFetch({
+          [runUrl]: { id, status: 'completed', conclusion: 'success' },
+          [`${actualRunUrl}/jobs?per_page=20&page=1`]: {
+            total_count: 1,
+            jobs: [{ name: 'summary · all', conclusion: 'success' }],
+          },
+          [`${actualRunUrl}/artifacts?per_page=100`]: {
+            artifacts: [{ ...metadata, name: `storage-integration-summary-${id}` }],
+          },
+          [artifactUrl]: zip,
+        }),
+      });
+      assert.equal(res.ok, false);
+      assert.match(res.errors.join('\n'), reason);
+    });
+  }
 });
