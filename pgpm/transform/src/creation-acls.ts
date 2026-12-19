@@ -31,34 +31,42 @@ function routineArgs(types: unknown[]): Node[] {
   return types.map(type => ({ TypeName: { ...canonicalizeTypes({ TypeName: cleanTree(type) }).TypeName, typmods: undefined } }));
 }
 
-function target(node: Node): ObjectTarget | undefined {
+function target(node: Node, creationSchema: string | undefined): ObjectTarget | undefined {
   const fn = node.CreateFunctionStmt;
   if (fn) {
+    const schema = fn.funcname.at(-2)?.String.sval ?? creationSchema;
+    if (schema === undefined) return;
     const params = (fn.parameters ?? []).map((p: Node) => p.FunctionParameter);
     const inputs = params.filter((p: Node) => p.mode !== 'FUNC_PARAM_OUT' && p.mode !== 'FUNC_PARAM_TABLE');
     const types = inputs.map((p: Node) => p.argType);
     return {
       class: 'OBJECT_FUNCTION', kind: fn.is_procedure ? 'OBJECT_PROCEDURE' : 'OBJECT_FUNCTION',
-      schema: fn.funcname.at(-2)?.String.sval ?? 'public', existingAllowed: fn.replace,
+      schema, existingAllowed: fn.replace,
       object: { ObjectWithArgs: {
-        objname: fn.funcname, objargs: routineArgs(types),
+        objname: qualifyNames(fn.funcname, schema), objargs: routineArgs(types),
         objfuncargs: routineArgs(types).map(({ TypeName }) => ({ FunctionParameter: { argType: TypeName, mode: 'FUNC_PARAM_DEFAULT' } }))
       } }
     };
   }
   const relation = node.CreateStmt?.relation ?? node.ViewStmt?.view ?? node.CreateTableAsStmt?.into?.rel ?? node.CreateSeqStmt?.sequence;
   if (relation && relation.relpersistence !== 't') {
+    const schema = relation.schemaname ?? creationSchema;
+    if (schema === undefined) return;
     const kind = node.CreateSeqStmt ? 'OBJECT_SEQUENCE' : 'OBJECT_TABLE';
     return {
-      class: kind, kind, schema: relation.schemaname ?? 'public',
-      object: { RangeVar: relation },
+      class: kind, kind, schema,
+      object: { RangeVar: { ...relation, schemaname: schema } },
       existingAllowed: node.ViewStmt?.replace ?? node.CreateStmt?.if_not_exists ?? node.CreateTableAsStmt?.if_not_exists ?? node.CreateSeqStmt?.if_not_exists
     };
   }
   const type = node.CreateEnumStmt?.typeName ?? node.CreateRangeStmt?.typeName ?? node.CreateDomainStmt?.domainname
     ?? (node.CompositeTypeStmt ? [node.CompositeTypeStmt.typevar.schemaname, node.CompositeTypeStmt.typevar.relname]
       .filter(Boolean).map(sval => ({ String: { sval } })) : undefined);
-  if (type) return { class: 'OBJECT_TYPE', kind: 'OBJECT_TYPE', schema: type.at(-2)?.String.sval ?? 'public', object: { List: { items: type } } };
+  if (type) {
+    const schema = type.at(-2)?.String.sval ?? creationSchema;
+    if (schema === undefined) return;
+    return { class: 'OBJECT_TYPE', kind: 'OBJECT_TYPE', schema, object: { List: { items: qualifyNames(type, schema) } } };
+  }
   if (node.CreateSchemaStmt?.schemaname) return {
     class: 'OBJECT_SCHEMA', kind: 'OBJECT_SCHEMA', schema: null,
     object: { String: { sval: node.CreateSchemaStmt.schemaname } }, existingAllowed: node.CreateSchemaStmt.if_not_exists
@@ -66,26 +74,39 @@ function target(node: Node): ObjectTarget | undefined {
   return undefined;
 }
 
-function objectKey(kind: string, object: Node): string {
+const qualifyNames = (names: Node[], schema: string): Node[] =>
+  names.length === 1 ? [{ String: { sval: schema } }, ...names] : names;
+
+function objectKey(kind: string, object: Node, schema?: string): string {
   const names = object.ObjectWithArgs?.objname ?? object.List?.items
     ?? (object.RangeVar ? [object.RangeVar.schemaname, object.RangeVar.relname].filter(Boolean).map(sval => ({ String: { sval } })) : [object]);
   const normalizedKind = /OBJECT_(VIEW|MATVIEW|FOREIGN_TABLE)$/.test(kind) ? 'OBJECT_TABLE'
     : kind === 'OBJECT_DOMAIN' ? 'OBJECT_TYPE' : kind;
   const qualified = names.map((n: Node) => n.String?.sval);
-  if (qualified.length === 1 && normalizedKind !== 'OBJECT_SCHEMA') qualified.unshift('public');
+  if (qualified.length === 1 && normalizedKind !== 'OBJECT_SCHEMA' && schema !== undefined) qualified.unshift(schema);
   return stablePrint([normalizedKind, qualified, routineArgs((object.ObjectWithArgs?.objargs ?? []).map((a: Node) => a.TypeName))]);
 }
 
 /** Default privileges are per creator, with per-schema ACLs added to the global ACL. */
 class Defaults {
   private readonly scopes = new Map<string, Grants>();
+  private readonly schemas = new Set(['public', 'pg_catalog', 'information_schema']);
+  private searchPath = ['$user', 'public'];
   private session: string | null = null;
   private role: string | null = null;
 
   get creator(): string | null { return this.role ?? this.session; }
 
+  get resolvedPath(): string[] {
+    return this.searchPath
+      .map(schema => schema === '$user' ? this.creator : schema)
+      .filter((schema): schema is string => schema !== null && this.schemas.has(schema));
+  }
+
   clone(): Defaults {
     const copy = new Defaults();
+    copy.schemas.clear();
+    for (const schema of this.schemas) copy.schemas.add(schema);
     for (const [key, grants] of this.scopes) {
       copy.scopes.set(key, new Map([...grants].map(([name, { role, held }]) => [name, { role, held: new Map(held) }])));
     }
@@ -94,6 +115,17 @@ class Defaults {
 
   apply(node: Node): void {
     const setting = node.VariableSetStmt;
+    if (setting?.name === 'search_path') {
+      this.searchPath = setting.kind === 'VAR_SET_VALUE'
+        ? (setting.args ?? []).map((arg: Node) => arg.A_Const.sval.sval)
+        : ['$user', 'public'];
+    }
+    if (setting?.kind === 'VAR_RESET_ALL') this.searchPath = ['$user', 'public'];
+    const schema = node.CreateSchemaStmt;
+    if (schema) this.schemas.add(schema.schemaname ?? schema.authrole?.rolename ?? this.creator);
+    if (node.DropStmt?.removeType === 'OBJECT_SCHEMA') {
+      for (const dropped of node.DropStmt.objects) this.schemas.delete(dropped.String.sval);
+    }
     if (setting?.name === 'role' || setting?.name === 'session_authorization') {
       const role = setting.args?.[0]?.A_Const?.sval?.sval;
       if (setting.name === 'session_authorization') this.session = role ?? null;
@@ -154,9 +186,15 @@ function visit(sql: string, defaults: Defaults, objects: Map<string, Grants>, on
     const node = raw.stmt as Node;
     defaults.apply(node);
     if (node.DropStmt) {
-      for (const item of node.DropStmt.objects) objects.delete(objectKey(node.DropStmt.removeType, item));
+      for (const item of node.DropStmt.objects) {
+        const kind = node.DropStmt.removeType;
+        if (objects.delete(objectKey(kind, item))) continue;
+        for (const schema of defaults.resolvedPath) {
+          if (objects.delete(objectKey(kind, item, schema))) break;
+        }
+      }
     }
-    const object = target(node);
+    const object = target(node, defaults.resolvedPath[0]);
     if (!object) continue;
     const key = objectKey(object.kind, object.object);
     if (object.existingAllowed && objects.has(key)) continue;

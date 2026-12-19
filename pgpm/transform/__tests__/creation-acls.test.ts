@@ -30,3 +30,29 @@ it('does not remove the creator’s built-in privileges for a later CURRENT_USER
 
   expect(changes[0].deploy).toBe(create);
 });
+
+it('matches qualified and unqualified objects in the effective creation schema', () => {
+  const schemas = 'CREATE SCHEMA app; CREATE SCHEMA other;';
+  const defaults = 'ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT SELECT ON TABLES TO reader;';
+  const path = "SET search_path TO missing, app, public;";
+  const create = 'CREATE VIEW v AS SELECT 2 AS id;';
+  const changes = [{ deploy: path + create, revert: 'DROP VIEW app.v;' }];
+  const publicDefaults = 'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO reader;';
+  const from = schemas + defaults + publicDefaults;
+  const to = schemas + 'CREATE VIEW public.v AS SELECT 1 AS id;' + defaults + publicDefaults + path + create;
+
+  reconcileCreationAcls(from, to, changes);
+
+  expect(changes[0].deploy).toBe(path + create);
+});
+
+it('uses schema defaults and a qualified correction when CREATE uses search_path', () => {
+  const schema = 'CREATE SCHEMA app;';
+  const defaults = 'ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT SELECT ON TABLES TO reader;';
+  const create = 'SET search_path TO app, public; CREATE VIEW v AS SELECT 2 AS id;';
+  const changes = [{ deploy: create, revert: 'DROP VIEW app.v;' }];
+
+  reconcileCreationAcls(schema + defaults, schema + 'CREATE VIEW app.v AS SELECT 2 AS id;' + defaults, changes);
+
+  expect(changes[0].deploy).toMatch(/REVOKE SELECT ON app\.v FROM reader/);
+});
