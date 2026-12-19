@@ -259,6 +259,22 @@ describe('diffSchemas dependency order', () => {
     expect(seed.dependencies).toContain(validator.name);
   });
 
+  it('orders a table-reading CHECK function before the seed it validates without a cycle', () => {
+    const schema = (maximum: number, value: number) => `
+      CREATE SCHEMA app;
+      CREATE TABLE app.t (id int);
+      CREATE FUNCTION app.valid(x int) RETURNS boolean LANGUAGE sql
+        AS $$ SELECT x < ${maximum} AND NOT EXISTS (SELECT FROM app.t WHERE id = x) $$;
+      ALTER TABLE app.t ADD CONSTRAINT valid_id CHECK (app.valid(id));
+      INSERT INTO app.t VALUES (${value});
+    `;
+    const result = diffSchemas(schema(10, 1), schema(20, 15), { allowIncomplete: true });
+    const validator = changeWith(result, 'CREATE OR REPLACE FUNCTION app.valid');
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    expect(seed.dependencies).toContain(validator.name);
+    expect(validator.dependencies).not.toContain(seed.name);
+  });
+
   const A1 = 'CREATE SCHEMA app;\nCREATE TABLE app.a (id int PRIMARY KEY);';
 
   it('orders objects added on a NEW column of an existing table after that ALTER, with requires', () => {

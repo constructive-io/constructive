@@ -1430,6 +1430,35 @@ function columnMentions(texts: string[]): ColumnMentions {
 
 const mentions = (m: ColumnMentions, column: string): boolean => m.star || m.names.has(column);
 
+function tableWriteFunctions(unit: ObjectUnit): Set<string> {
+  const functions = new Set<string>();
+  const visit = (node: unknown, writeExpression = false): void => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, writeExpression);
+      return;
+    }
+    const stmt = node as Record<string, any>;
+    if (writeExpression && stmt.FuncCall) {
+      const names: string[] = stmt.FuncCall.funcname.map((part: { String: { sval: string } }) => part.String.sval);
+      functions.add(objectKey({ schema: names.at(-2) ?? null, name: names.at(-1)! }));
+    }
+    if (stmt.Constraint && ['CONSTR_CHECK', 'CONSTR_DEFAULT', 'CONSTR_GENERATED'].includes(stmt.Constraint.contype)) {
+      visit(stmt.Constraint.raw_expr, true);
+      return;
+    }
+    if (stmt.AlterTableCmd?.subtype === 'AT_ColumnDefault') {
+      visit(stmt.AlterTableCmd.def, true);
+      return;
+    }
+    for (const value of Object.values(stmt)) visit(value, writeExpression);
+  };
+  const shape = tableShape(unit);
+  for (const column of shape.columns.values()) visit(column.def);
+  for (const extra of shape.extras.values()) visit(extra);
+  return functions;
+}
+
 /**
  * The part of a `CREATE FUNCTION` that `CREATE OR REPLACE` cannot change:
  * name, parameters (names, types, defaults) and return type. Null for
@@ -2104,6 +2133,7 @@ export function diffSchemas(
   for (const atom of atoms) {
     if (atom.phase !== 'create') continue;
     for (const f of atom.facts) {
+      if (f.kind === 'seed_dml') continue;
       for (const c of f.creates) {
         const k = objectKey(c);
         if (!createAtomsByObject.has(k)) createAtomsByObject.set(k, []);
@@ -2128,13 +2158,11 @@ export function diffSchemas(
         }
         if (seedTargets.has(k)) {
           const table = b.units.get(identityKey({ kind: 'table', schema: ref.schema, name: ref.name }));
-          for (const st of table?.statements ?? []) {
-            for (const dependency of b.facts[st].references) {
-              for (const target of createAtomsByObject.get(objectKey(dependency)) ?? []) {
-                if (target !== atom && target.facts.some(fact => fact.nodeTag === 'CreateFunctionStmt'
-                  && fact.creates.some(created => objectKey(created) === objectKey(dependency)))) {
-                  atom.deps.add(target.id);
-                }
+          for (const dependency of table ? tableWriteFunctions(table) : []) {
+            for (const target of createAtomsByObject.get(dependency) ?? []) {
+              if (target !== atom && target.facts.some(fact => fact.nodeTag === 'CreateFunctionStmt'
+                && fact.creates.some(created => objectKey(created) === dependency))) {
+                atom.deps.add(target.id);
               }
             }
           }
