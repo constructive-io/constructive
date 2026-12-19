@@ -336,6 +336,20 @@ describe('diffSchemas dependency order', () => {
     expect(deploy).toMatch(/CREATE TABLE app\.b[\s\S]*INSERT INTO app\.a SELECT[\s\S]*INSERT INTO app\.b[\s\S]*INSERT INTO app\.a VALUES/);
   });
 
+  it.each(['VIEW', 'MATERIALIZED VIEW'])('orders a seed after a new %s it reads and the changed function it calls', relation => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.output (id int);';
+    const fn = (offset: number) => `CREATE FUNCTION app.adjust(x int) RETURNS int LANGUAGE sql AS $$ SELECT x + ${offset} $$;`;
+    const from = base + fn(1);
+    const to = base + fn(2) + `CREATE ${relation} app.input AS SELECT 1 AS id;`
+      + 'INSERT INTO app.output SELECT app.adjust(id) FROM app.input;';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const input = changeWith(result, `CREATE ${relation} app.input`);
+    const adjust = changeWith(result, 'CREATE OR REPLACE FUNCTION app.adjust');
+    const seed = changeWith(result, 'INSERT INTO app.output');
+    expect(seed.dependencies).toEqual(expect.arrayContaining([input.name, adjust.name]));
+    expect(result.changes.indexOf(input)).toBeLessThan(result.changes.indexOf(seed));
+  });
+
   it.each([
     ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
     ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],

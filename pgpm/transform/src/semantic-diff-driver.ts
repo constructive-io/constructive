@@ -2267,16 +2267,14 @@ export function diffSchemas(
     previousSeed = atom;
     const fact = b.facts[position];
     for (const ref of [...fact.references, ...fact.creates]) {
+      const refKey = objectKey(ref);
+      for (const target of createAtomsByObject.get(refKey) ?? []) atom.deps.add(target.id);
       const tableKey = identityKey({ kind: 'table', schema: ref.schema, name: ref.name });
       const table = b.units.get(tableKey);
       if (!table) continue;
       if (!seedsByTable.has(tableKey)) seedsByTable.set(tableKey, new Set());
       seedsByTable.get(tableKey)!.add(atom.id);
-      for (const target of createAtomsByObject.get(objectKey(ref)) ?? []) {
-        if (target.facts.some(f => f.nodeTag === 'CreateStmt' || f.nodeTag === 'CreateTableAsStmt'
-            || f.nodeTag === 'CreateForeignTableStmt')) atom.deps.add(target.id);
-      }
-      const writes = fact.creates.some(target => objectKey(target) === objectKey(ref));
+      const writes = fact.creates.some(target => objectKey(target) === refKey);
       for (const step of unitPhase(tableKey, 'remove', 'add', 'alter')) {
         const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
         if (keys.length > 0) {
