@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.3](https://github.com/constructive-io/constructive/compare/@constructive-io/site-deploy@0.5.2...@constructive-io/site-deploy@0.5.3) (2026-12-19)
+
+### Bug Fixes
+
+- **site-deploy:** prevent publishCommit from activating older releases ([#2200](https://github.com/constructive-io/constructive/issues/2200)) ([881b9ad](https://github.com/constructive-io/constructive/commit/881b9ad83d122e098937c6b801fc440cf643a8fb))
+
 ## [0.5.2](https://github.com/constructive-io/constructive/compare/@constructive-io/site-deploy@0.5.1...@constructive-io/site-deploy@0.5.2) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/site-deploy

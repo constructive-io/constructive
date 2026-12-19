@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.47.10](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.47.9...@constructive-io/s3-streamer@2.47.10) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
 ## [2.47.9](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.47.8...@constructive-io/s3-streamer@2.47.9) (2026-12-14)
 
 **Note:** Version bump only for package @constructive-io/s3-streamer

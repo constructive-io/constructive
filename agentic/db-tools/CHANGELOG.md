@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.23.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.22.0...@agentic-kit/db-tools@0.23.0) (2026-12-19)
+
+### Bug Fixes
+
+- **fast-app,db-tools:** atomic, revisioned build receipt; locked project-file edits ([#2198](https://github.com/constructive-io/constructive/issues/2198)) ([f40436a](https://github.com/constructive-io/constructive/commit/f40436a3d38ac8cdc5a8dab462e745076c1ca8f6))
+
+### Features
+
+- **session,db-tools:** shared data-token expiry policy, realm teardown, per-instance db-tools host ([#2199](https://github.com/constructive-io/constructive/issues/2199)) ([d623191](https://github.com/constructive-io/constructive/commit/d6231914eaee34980711d3dd3bdb2c2bbb855dda))
+
 # [0.22.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.21.0...@agentic-kit/db-tools@0.22.0) (2026-12-18)
 
 ### Bug Fixes

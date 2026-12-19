@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.30.2](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.30.1...@constructive-io/errors@0.30.2) (2026-12-19)
+
+### Bug Fixes
+
+- a column named like a relation no longer stops the API from building ([#2208](https://github.com/constructive-io/constructive/issues/2208)) ([2eb7b70](https://github.com/constructive-io/constructive/commit/2eb7b702033fe61a23c36014fbc46bf62b2174b7))
+
 ## [0.30.1](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.30.0...@constructive-io/errors@0.30.1) (2026-12-14)
 
 **Note:** Version bump only for package @constructive-io/errors
