@@ -46,6 +46,20 @@ it('rebuilds a disabled trigger as enabled and restores its mode on revert', () 
   expect(revert).toMatch(/CREATE TRIGGER change AFTER UPDATE[\s\S]*DISABLE TRIGGER change/);
 });
 
+it('updates the mode and comment of a trigger without rebuilding it', () => {
+  const base = schema + trigger('t', 'UPDATE');
+  const from = base + "COMMENT ON TRIGGER change ON app.t IS 'previous';";
+  const to = base + "COMMENT ON TRIGGER change ON app.t IS 'new'; ALTER TABLE app.t ENABLE REPLICA TRIGGER change;";
+  const { changes } = diffSchemas(from, to);
+  const deploy = changes.map(change => change.deploy).join('\n');
+  const revert = [...changes].reverse().map(change => change.revert).join('\n');
+  expect(deploy).toContain("IS 'new'");
+  expect(deploy).toContain('ENABLE REPLICA TRIGGER change');
+  expect(deploy).not.toMatch(/(?:DROP|CREATE) TRIGGER/);
+  expect(revert).toContain("IS 'previous'");
+  expect(revert).toContain('ENABLE TRIGGER change');
+});
+
 it('retires a dropped trigger mode without retiring other commands in the same ALTER TABLE', () => {
   const another = 'CREATE TRIGGER other_change AFTER INSERT ON app.t FOR EACH ROW EXECUTE FUNCTION app.f();';
   const baseline = schema + another + trigger('t', 'UPDATE');

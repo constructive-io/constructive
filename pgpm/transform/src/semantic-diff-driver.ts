@@ -2112,20 +2112,7 @@ export function diffSchemas(
       if (unit.identity.kind === 'function') continue;
       breaking.push(...unitPhase(dep, 'remove', 'alter').filter(x => x.breaking && x.sub?.kind === 'column' && mentions(used, x.fromName ?? x.sub.name)));
     }
-    if (breaking.length === 0) {
-      if (unit.triggerMode?.sql !== other.triggerMode?.sql) {
-        const path = pathFor(unit.identity, { style });
-        const atom = addAtom({
-          unit: key, name: path, phase: 'alter', sql: other.triggerMode?.sql ?? unit.triggerMode!.reset,
-          inverse: unit.triggerMode?.sql ?? other.triggerMode!.reset, sub: null, keyColumns: [], rank: b.order.indexOf(key) * 1000
-        });
-        const tableKey = identityKey({ kind: 'table', schema: unit.identity.schema, name: unit.identity.table! });
-        for (const step of unitPhase(tableKey, 'alter')) if (step.rename) atom.deps.add(step.id);
-        objects.push({ identity: unit.identity, path, delta: 'modified' });
-        track(key, atom);
-      }
-      continue;
-    }
+    if (breaking.length === 0) continue;
     const path = pathFor(unit.identity, { style });
     const drop = dropOf(unit, path, fromRank(unit));
     if (!drop) continue;
@@ -2137,6 +2124,22 @@ export function diffSchemas(
     }
     track(key, drop);
     track(key, create);
+  }
+
+  for (const key of b.order) {
+    const unit = b.units.get(key)!;
+    if (unit.identity.kind !== 'trigger') continue;
+    const prior = a.units.get(key);
+    if (!prior || prior.triggerMode?.sql === unit.triggerMode?.sql || unitPhase(key, 'drop', 'create').length > 0) continue;
+    const path = pathFor(unit.identity, { style });
+    const atom = addAtom({
+      unit: key, name: path, phase: 'alter', sql: unit.triggerMode?.sql ?? prior.triggerMode!.reset,
+      inverse: prior.triggerMode?.sql ?? unit.triggerMode!.reset, sub: null, keyColumns: [], rank: b.order.indexOf(key) * 1000
+    });
+    const tableKey = identityKey({ kind: 'table', schema: unit.identity.schema, name: unit.identity.table! });
+    for (const step of unitPhase(tableKey, 'alter')) if (step.rename) atom.deps.add(step.id);
+    if (!unitAtoms.has(key)) objects.push({ identity: unit.identity, path, delta: 'modified' });
+    track(key, atom);
   }
 
   // ---- drops order by the `from` graph: a dependent's DROP precedes the DROP
