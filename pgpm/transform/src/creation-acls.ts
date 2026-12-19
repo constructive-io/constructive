@@ -113,8 +113,14 @@ class Defaults {
       const grants = this.scopes.get(key) ?? new Map<string, Grantee>();
       this.scopes.set(key, grants);
       for (const raw of action.grantees) {
-        const role = cleanTree(raw);
-        const name = stablePrint(role);
+        const spec = raw.RoleSpec;
+        const principal = spec.roletype === 'ROLESPEC_SESSION_USER' ? this.session
+          : spec.roletype === 'ROLESPEC_CURRENT_USER' || spec.roletype === 'ROLESPEC_CURRENT_ROLE' ? this.creator
+          : spec.rolename;
+        const role = spec.roletype === 'ROLESPEC_PUBLIC' ? PUBLIC : principal == null
+          ? { RoleSpec: { roletype: 'ROLESPEC_SESSION_USER' } }
+          : { RoleSpec: { roletype: 'ROLESPEC_CSTRING', rolename: principal } };
+        const name = spec.roletype === 'ROLESPEC_PUBLIC' ? PUBLIC_KEY : stablePrint([principal ?? null]);
         const initial = schema === null && name === PUBLIC_KEY ? PUBLIC_DEFAULTS[action.objtype] ?? [] : [];
         const entry = grants.get(name) ?? { role, held: new Map<string, boolean>(initial.map(p => [p, false])) };
         grants.set(name, entry);
@@ -133,7 +139,7 @@ class Defaults {
     if (defaults.length > 0) grants.set(PUBLIC_KEY, { role: PUBLIC, held: new Map(defaults.map(p => [p, false])) });
     for (const schema of object.schema === null ? [null] : [null, object.schema]) {
       for (const [name, entry] of this.scopes.get(scopeKey(this.creator, object.class, schema)) ?? []) {
-        if (name === stablePrint({ RoleSpec: { roletype: 'ROLESPEC_CSTRING', rolename: this.creator } })) continue;
+        if (name === stablePrint([this.creator])) continue;
         const held = schema === null ? new Map<string, boolean>() : new Map(grants.get(name)?.held);
         for (const [token, option] of entry.held) held.set(token, option || held.get(token) === true);
         grants.set(name, { role: entry.role, held });
