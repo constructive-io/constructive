@@ -2350,7 +2350,18 @@ export function diffSchemas(
       if (!seedsByTable.has(tableKey)) seedsByTable.set(tableKey, new Set());
       seedsByTable.get(tableKey)!.add(atom.id);
       const writes = fact.creates.some(target => objectKey(target) === refKey);
-      for (const step of unitPhase(tableKey, 'remove', 'add', 'alter')) {
+      const steps = unitPhase(tableKey, 'remove', 'add', 'alter');
+      const laterValidation = new Set(table.statements.filter(index => index > position)
+        .flatMap(index => tableValidationKeys(b.facts[index], ref.name)));
+      const deferredNotNull = new Map<string, Atom>();
+      for (const step of steps) {
+        for (const cmd of step.facts.flatMap(tableCommands)) {
+          if (cmd.subtype === 'AT_SetNotNull' && cmd.name && laterValidation.has(JSON.stringify([cmd.subtype, cmd.name]))) {
+            deferredNotNull.set(cmd.name, step);
+          }
+        }
+      }
+      for (const step of steps) {
         const arbiters = writes && conflict ? step.facts.flatMap(tableCommands).flatMap(cmd => {
           const constraint = cmd.def?.Constraint;
           return constraint && conflictConstraint(conflict, constraint, ref.name) ? [constraint] : [];
@@ -2362,11 +2373,19 @@ export function diffSchemas(
           }
           continue;
         }
+        const notNullDeps = step.facts.flatMap(tableCommands).flatMap(cmd => {
+          const columns = cmd.subtype === 'AT_AddIdentity' ? [cmd.name]
+            : cmd.def?.Constraint?.contype === 'CONSTR_PRIMARY' ? step.keyColumns : [];
+          return columns.flatMap(column => column && deferredNotNull.get(column) || []);
+        });
+        if (notNullDeps.length > 0) {
+          for (const notNull of notNullDeps) step.deps.add(notNull.id);
+          continue;
+        }
         const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
         if (keys.length > 0) {
           if (!writes) continue;
-          if (table.statements.some(index => index > position
-            && tableValidationKeys(b.facts[index], ref.name).some(key => keys.includes(key)))) {
+          if (keys.some(key => laterValidation.has(key))) {
             step.deps.add(atom.id);
             continue;
           }
