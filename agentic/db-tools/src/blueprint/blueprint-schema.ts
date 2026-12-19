@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { quoted, type RuleProblem } from '../access/policies';
 import { blueprintValidator, jsonCopy } from '../access/rule-check';
+import { DEFAULT_FORMS, fixedMomentWord, fixedMomentWords, sqlExpressionKind } from './field-type';
 
 const POLICY_TYPES = policyNodeTypes.map((node) => node.name);
 
@@ -120,7 +121,8 @@ const DefinitionZod = z
       .describe(
         'The tables to create. A table takes table_name, and optionally schema_name, fields, nodes, policies, grants, use_rls, indexes, ' +
           'unique_constraints, check_constraints and full_text_searches. A field is {name, type, is_required, default, min, max, regexp}: its type a name ' +
-          '("text", "text[]") or a type object, its default SQL text ("now()"), a number, true or false, or a default object. A rule is ' +
+          '("text", "text[]") or a type object, its default a plain value ("draft"), a function call ("now()"), a keyword ("CURRENT_TIMESTAMP"), ' +
+          'a value with its type in SQL ("\'{}\'::jsonb"), a number, true or false, or a default object. A rule is ' +
           '{$type, privileges, permissive, policy_role, data}. Every table gets id, created_at and updated_at, and the columns its rules need.',
       ),
   })
@@ -178,13 +180,32 @@ const unreadKeys = (definition: unknown): string[] =>
         : `definition has the key "${key}", which the blueprint build does not read, so it would make nothing for it: take it out.`;
     });
 
+// A sentence for each field default written as a SQL expression no default can hold, which the build would store as
+// the value itself, and for each time word a date or time field would keep as the moment it was created.
+function expressionDefaults(definition: unknown): string[] {
+  const tables = (definition as { tables?: unknown } | null)?.tables;
+  if (!Array.isArray(tables)) return [];
+  return tables.flatMap((table, t) => {
+    const fields = (table as { fields?: unknown } | null)?.fields;
+    if (!Array.isArray(fields)) return [];
+    return fields.flatMap((field, f) => {
+      const { default: given, type } = (field ?? {}) as { default?: unknown; type?: unknown };
+      const place = `definition.tables.${t}.fields.${f}.default`;
+      const kind = sqlExpressionKind(given);
+      if (kind) return [`${place} is ${kind}, which is not a default a field can hold: give ${DEFAULT_FORMS}, or a default object.`];
+      const word = fixedMomentWord(given, type);
+      return word ? [`${place}: ${fixedMomentWords(word)}.`] : [];
+    });
+  });
+}
+
 /**
  * What is wrong with a blueprint the backend would receive, by the registry's blueprint JSON Schema and the top-level
  * keys the blueprint build reads: one sentence per place, none when it fits. The backend checks it again with its own
  * rules.
  */
 export function blueprintProblems(definition: unknown): string[] {
-  const unread = unreadKeys(definition);
+  const unread = [...unreadKeys(definition), ...expressionDefaults(definition)];
   const validate = blueprintValidator('BlueprintDefinition');
   if (validate(jsonCopy(definition))) return unread;
   const sentences = validate.errors.filter(reported).map((error) => {
@@ -244,7 +265,7 @@ export function blueprintDefinitionShape(words: { node: string; rule: string }):
       properties: {
         ...field,
         type: { anyOf: [{ type: 'string' }, { $ref: '#/$defs/FieldType' }], description: 'A type name, such as "text", "integer", "timestamptz" or "text[]", or a type object.' },
-        default: { anyOf: [{ type: ['string', 'number', 'boolean'] }, { type: 'object', description: DEFS.FieldDefault.description }], description: 'SQL text, such as "now()", a number, true or false, or a default object.' },
+        default: { anyOf: [{ type: ['string', 'number', 'boolean'] }, { type: 'object', description: DEFS.FieldDefault.description }], description: 'A plain value as it is stored ("draft"), a function call ("now()"), a keyword ("CURRENT_TIMESTAMP"), a value with its type in SQL ("\'{}\'::jsonb"), a number, true or false, or a default object. Other SQL expressions are not taken; for the time of each insert give now() with its parentheses.' },
         min: { ...field.min, description: limitWords('lowest', 'shortest') },
         max: { ...field.max, description: limitWords('highest', 'longest') },
         regexp: { ...field.regexp, description: 'A regular expression each value of a text or citext field matches. Other types get no check.' },
