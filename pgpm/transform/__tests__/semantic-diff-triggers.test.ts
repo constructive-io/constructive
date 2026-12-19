@@ -34,3 +34,13 @@ it('projects only the surviving trigger lifetime when rebuilding and reverting',
 it('treats a historical trigger dropped without a replacement as absent', () => {
   expect(diffSchemas(schema + trigger('t', 'UPDATE') + drop, schema).identical).toBe(true);
 });
+
+it('retires a dropped trigger mode without retiring other commands in the same ALTER TABLE', () => {
+  const another = 'CREATE TRIGGER other_change AFTER INSERT ON app.t FOR EACH ROW EXECUTE FUNCTION app.f();';
+  const baseline = schema + another + trigger('t', 'UPDATE');
+  const next = baseline + 'ALTER TABLE app.t DISABLE TRIGGER change, ENABLE ALWAYS TRIGGER other_change;'
+    + drop + trigger('t', 'DELETE');
+  const deploy = diffSchemas(baseline, next).changes.map(change => change.deploy).join('\n');
+  expect(deploy).not.toContain('DISABLE TRIGGER change');
+  expect(deploy).toContain('ENABLE ALWAYS TRIGGER other_change');
+});

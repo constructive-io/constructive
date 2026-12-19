@@ -301,10 +301,12 @@ function overloadIdentity(identity: ObjectIdentity, text: string, overloaded: Se
 }
 
 type TriggerTarget = { List: { items: { String: { sval: string } }[] } };
+type TriggerRelation = { schemaname?: string; relname: string };
 type TriggerStatement = {
-  CreateTrigStmt?: { trigname: string; relation: { schemaname?: string; relname: string } };
+  CreateTrigStmt?: { trigname: string; relation: TriggerRelation };
   DropStmt?: { removeType: string; objects: TriggerTarget[] };
   CommentStmt?: { objtype: string; object: TriggerTarget };
+  AlterTableStmt?: { relation: TriggerRelation; cmds?: { AlterTableCmd: { subtype: string; name?: string } }[] };
 };
 
 function triggerTarget(target: TriggerTarget): ObjectIdentity {
@@ -322,32 +324,59 @@ function triggerIdentity(stmt: TriggerStatement): ObjectIdentity | null {
 }
 
 /** A deploy history can contain several lifetimes of a single trigger. */
-function liveTriggerFacts(facts: StatementFacts[]): StatementFacts[] {
-  const current = new Map<string, number[]>();
+function liveTriggerFacts(facts: StatementFacts[], rewritten: Map<StatementFacts, string>): StatementFacts[] {
+  const current = new Map<string, { index: number; command?: number }[]>();
   const retired = new Set<number>();
+  const retiredCommands = new Map<number, Set<number>>();
+  const track = (trigger: ObjectIdentity, index: number, command?: number): void => {
+    const key = identityKey(trigger);
+    const lifetime = current.get(key) ?? [];
+    lifetime.push({ index, command });
+    current.set(key, lifetime);
+  };
   facts.forEach((fact, index) => {
     const stmt = fact.stmt as TriggerStatement;
     if (stmt.DropStmt?.removeType === 'OBJECT_TRIGGER') {
       for (const target of stmt.DropStmt.objects) {
         const key = identityKey(triggerTarget(target));
-        for (const st of current.get(key) ?? []) retired.add(st);
+        for (const st of current.get(key) ?? []) {
+          if (st.command === undefined) retired.add(st.index);
+          else {
+            const commands = retiredCommands.get(st.index) ?? new Set<number>();
+            commands.add(st.command);
+            retiredCommands.set(st.index, commands);
+          }
+        }
         current.delete(key);
       }
       retired.add(index);
       return;
     }
     const trigger = triggerIdentity(stmt);
-    if (!trigger) return;
-    const key = identityKey(trigger);
-    const lifetime = current.get(key) ?? [];
-    lifetime.push(index);
-    current.set(key, lifetime);
+    if (trigger) track(trigger, index);
+    stmt.AlterTableStmt?.cmds?.forEach(({ AlterTableCmd: { subtype, name } }, command) => {
+      if (!name || !/^AT_(?:Disable|Enable|EnableReplica|EnableAlways)Trig$/.test(subtype)) return;
+      const { schemaname, relname } = stmt.AlterTableStmt!.relation;
+      track({ kind: 'trigger', schema: schemaname ?? null, table: relname, name }, index, command);
+    });
   });
-  return facts.filter((_fact, index) => !retired.has(index));
+  return facts.flatMap((fact, index) => {
+    if (retired.has(index)) return [];
+    const commands = retiredCommands.get(index);
+    if (!commands) return [fact];
+    const alter = (fact.stmt as TriggerStatement).AlterTableStmt!;
+    const cmds = alter.cmds!.filter((_command, i) => !commands.has(i));
+    if (cmds.length === 0) return [];
+    const stmt = { AlterTableStmt: { ...alter, cmds } };
+    const retained = { ...fact, stmt };
+    rewritten.set(retained, deparseStmt(stmt));
+    return [retained];
+  });
 }
 
 function readSide(sql: string, warnings: string[], label: string, overloaded: Set<string>): SideProgram {
-  const facts = liveTriggerFacts(classifyStatements(sql));
+  const rewritten = new Map<StatementFacts, string>();
+  const facts = liveTriggerFacts(classifyStatements(sql), rewritten);
   const graph = buildStatementGraph(facts);
   const units = new Map<string, ObjectUnit>();
   const order: string[] = [];
@@ -357,7 +386,7 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
   const sqlBytes = sqlSourceBytes(sql);
 
   facts.forEach((f, i) => {
-    const text = sliceStatementBytes(sqlBytes, f.span.start, f.span.len).trim();
+    const text = rewritten.get(f) ?? sliceStatementBytes(sqlBytes, f.span.start, f.span.len).trim();
     if (!text) return;
 
     if (f.nodeTag === 'AlterTableStmt' && /\brule\b/i.test(text)) {
