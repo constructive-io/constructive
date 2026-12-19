@@ -168,7 +168,7 @@ interface ObjectUnit {
   /** The texts as written on the from side, before a declared rename rewrote them (what a revert recreates). */
   inverseTexts?: string[];
   ruleMode?: string;
-  triggerMode?: { sql: string; reset: string };
+  triggerMode?: { subtype: string; sql: string; reset: string };
   inverseTriggerMode?: string;
 }
 
@@ -327,14 +327,14 @@ function triggerIdentity(stmt: TriggerStatement): ObjectIdentity | null {
 
 /** A deploy history can contain several lifetimes of a single trigger. */
 function liveTriggerFacts(facts: StatementFacts[], rewritten: Map<StatementFacts, string>, modes: Map<string, ObjectUnit['triggerMode']>): StatementFacts[] {
-  const current = new Map<string, number[]>();
+  const current = new Map<string, { trigger: ObjectIdentity; statements: number[] }>();
   const retired = new Set<number>();
   const filtered = facts.map((fact, index) => {
     const stmt = fact.stmt as TriggerStatement;
     if (stmt.DropStmt?.removeType === 'OBJECT_TRIGGER') {
       for (const target of stmt.DropStmt.objects) {
         const key = identityKey(triggerTarget(target));
-        for (const st of current.get(key) ?? []) retired.add(st);
+        for (const st of current.get(key)?.statements ?? []) retired.add(st);
         current.delete(key);
         modes.delete(key);
       }
@@ -344,8 +344,8 @@ function liveTriggerFacts(facts: StatementFacts[], rewritten: Map<StatementFacts
     const trigger = triggerIdentity(stmt);
     if (trigger) {
       const key = identityKey(trigger);
-      const lifetime = current.get(key) ?? [];
-      lifetime.push(index);
+      const lifetime = current.get(key) ?? { trigger, statements: [] };
+      lifetime.statements.push(index);
       current.set(key, lifetime);
     }
     const alter = stmt.AlterTableStmt;
@@ -353,14 +353,23 @@ function liveTriggerFacts(facts: StatementFacts[], rewritten: Map<StatementFacts
     const { schemaname, relname } = alter.relation;
     const cmds = alter.cmds.filter(command => {
       const { subtype, name } = command.AlterTableCmd;
-      if (!name || !/^AT_(?:Disable|Enable|EnableReplica|EnableAlways)Trig$/.test(subtype)) return true;
-      const key = identityKey({ kind: 'trigger', schema: schemaname ?? null, table: relname, name });
-      if (!current.has(key)) return true;
-      const sql = (mode: string): string => deparseStmt({
-        AlterTableStmt: { ...alter, cmds: [{ AlterTableCmd: { ...command.AlterTableCmd, subtype: mode } }] }
-      });
-      if (subtype === 'AT_EnableTrig') modes.delete(key);
-      else modes.set(key, { sql: sql(subtype), reset: sql('AT_EnableTrig') });
+      const mode = /^(AT_(?:Disable|Enable|EnableReplica|EnableAlways)Trig)(All|User)?$/.exec(subtype);
+      if (!mode) return true;
+      const setMode = (key: string, triggerName: string): void => {
+        const sql = (value: string): string => deparseStmt({
+          AlterTableStmt: { ...alter, cmds: [{ AlterTableCmd: { ...command.AlterTableCmd, subtype: value, name: triggerName } }] }
+        });
+        if (mode[1] === 'AT_EnableTrig') modes.delete(key);
+        else modes.set(key, { subtype: mode[1], sql: sql(mode[1]), reset: sql('AT_EnableTrig') });
+      };
+      if (mode[2]) {
+        for (const [key, { trigger }] of current) {
+          if (trigger.table === relname && trigger.schema === (schemaname ?? null)) setMode(key, trigger.name);
+        }
+      } else if (name) {
+        const key = identityKey({ kind: 'trigger', schema: schemaname ?? null, table: relname, name });
+        if (current.has(key)) setMode(key, name);
+      }
       return false;
     });
     if (cmds.length === alter.cmds.length) return fact;
@@ -1271,19 +1280,8 @@ function diffTable(
     AT_EnableRowSecurity: 'AT_DisableRowSecurity',
     AT_DisableRowSecurity: 'AT_EnableRowSecurity',
     AT_ForceRowSecurity: 'AT_NoForceRowSecurity',
-    AT_NoForceRowSecurity: 'AT_ForceRowSecurity',
-    AT_EnableTrig: 'AT_DisableTrig',
-    AT_DisableTrig: 'AT_EnableTrig',
-    AT_EnableAlwaysTrig: 'AT_EnableTrig',
-    AT_EnableReplicaTrig: 'AT_EnableTrig',
-    AT_EnableTrigAll: 'AT_DisableTrigAll',
-    AT_DisableTrigAll: 'AT_EnableTrigAll',
-    AT_EnableTrigUser: 'AT_DisableTrigUser',
-    AT_DisableTrigUser: 'AT_EnableTrigUser'
+    AT_NoForceRowSecurity: 'AT_ForceRowSecurity'
   };
-  /** The trigger an ENABLE/DISABLE TRIGGER command addresses (it must exist first). */
-  const triggerOf = (cmd: Record<string, unknown>): NamingIdentity | null =>
-    /Trig$/.test(cmd.subtype as string) && typeof cmd.name === 'string' ? { kind: 'trigger', schema, name: cmd.name, table } : null;
   const invert = (cmd: Record<string, unknown>): Record<string, unknown> =>
     cmd.name === undefined ? { subtype: INVERSE_SUBTYPE[cmd.subtype as string] } : { subtype: INVERSE_SUBTYPE[cmd.subtype as string], name: cmd.name };
 
@@ -1311,7 +1309,7 @@ function diffTable(
         sql: alter(invert(cmd)),
         inverse: alter(cmd),
         phase: 'remove',
-        sub: triggerOf(cmd),
+        sub: null,
         keyColumns: [],
         breaking: false
       });
@@ -1353,7 +1351,7 @@ function diffTable(
         sql: alter(at),
         inverse: inverse || `-- pgpm: no inverse for ${describeExtra(extra)}`,
         phase: 'add',
-        sub: conname ? { kind: 'constraint', schema, name: conname, table } : triggerOf(at),
+        sub: conname ? { kind: 'constraint', schema, name: conname, table } : null,
         keyColumns: constraintKeys(extra),
         breaking: false
       });
@@ -1748,6 +1746,7 @@ export function diffSchemas(
       }
       const mode = other.triggerMode;
       const triggerMode = mode && {
+        subtype: mode.subtype,
         sql: renameRelation([mode.sql], rename.schema, rename.from, rename.to)[0],
         reset: renameRelation([mode.reset], rename.schema, rename.from, rename.to)[0]
       };
@@ -1875,7 +1874,7 @@ export function diffSchemas(
   };
   const createOf = (unit: ObjectUnit, path: string, rank: number): Atom => {
     const deploy = unit.texts.join('\n');
-    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: deploy, postCreateSql: unit.ruleMode ?? unit.triggerMode?.sql, inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
+    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'create', sql: deploy, postCreateSql: unit.ruleMode, inverse: inverseOf(deploy, path), sub: null, keyColumns: [], rank });
   };
 
   const fromRank = (unit: ObjectUnit): number =>
@@ -2133,22 +2132,6 @@ export function diffSchemas(
     track(key, create);
   }
 
-  for (const key of b.order) {
-    const unit = b.units.get(key)!;
-    if (unit.identity.kind !== 'trigger') continue;
-    const prior = a.units.get(key);
-    if (!prior || prior.triggerMode?.sql === unit.triggerMode?.sql || unitPhase(key, 'drop', 'create').length > 0) continue;
-    const path = pathFor(unit.identity, { style });
-    const atom = addAtom({
-      unit: key, name: path, phase: 'alter', sql: unit.triggerMode?.sql ?? prior.triggerMode!.reset,
-      inverse: prior.triggerMode?.sql ?? unit.triggerMode!.reset, sub: null, keyColumns: [], rank: b.order.indexOf(key) * 1000
-    });
-    const tableKey = identityKey({ kind: 'table', schema: unit.identity.schema, name: unit.identity.table! });
-    for (const step of unitPhase(tableKey, 'alter')) if (step.rename) atom.deps.add(step.id);
-    if (!unitAtoms.has(key)) objects.push({ identity: unit.identity, path, delta: 'modified' });
-    track(key, atom);
-  }
-
   // ---- drops order by the `from` graph: a dependent's DROP precedes the DROP
   // (or the dropped/retyped column) of what it referenced.
   for (const [key, list] of unitAtoms) {
@@ -2193,13 +2176,6 @@ export function diffSchemas(
         unit: unitKeyOf({ kind: 'added', name: c.name }), name: c.name, phase: 'create', sql: c.deploy,
         inverse: inverseOf(c.deploy, c.name), sub: null, keyColumns: [], rank: 100000 + i, added: true
       });
-      const triggerModes = atom.facts.flatMap(fact => {
-        if (fact.nodeTag !== 'CreateTrigStmt') return [];
-        const trigger = triggerIdentity(fact.stmt as TriggerStatement);
-        const mode = trigger && b.units.get(identityKey(trigger))?.triggerMode;
-        return mode ? [mode.sql] : [];
-      });
-      if (triggerModes.length > 0) atom.postCreateSql = triggerModes.join('\n');
       createAtomByName.set(c.name, atom);
       track(atom.unit, atom);
       pending.push([atom, c.dependencies]);
@@ -2278,6 +2254,7 @@ export function diffSchemas(
     indexExpressionsByTable.set(key, expressions);
   }
   const writeFunctionsByTable = new Map<string, Set<string>>();
+  const seedsByTable = new Map<string, Set<number>>();
   let previousSeed: Atom | undefined;
   for (const { key, path, sql, position } of pendingSeeds.sort((x, y) => x.position - y.position)) {
     const atom = addAtom({
@@ -2293,6 +2270,10 @@ export function diffSchemas(
       for (const target of createAtomsByObject.get(k) ?? []) atom.deps.add(target.id);
       const tableKey = identityKey({ kind: 'table', schema: ref.schema, name: ref.name });
       const table = b.units.get(tableKey);
+      if (table) {
+        if (!seedsByTable.has(tableKey)) seedsByTable.set(tableKey, new Set());
+        seedsByTable.get(tableKey)!.add(atom.id);
+      }
       for (const step of unitPhase(tableKey, 'remove', 'add', 'alter')) {
         const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
         if (keys.length > 0 && table?.statements.some(index =>
@@ -2328,15 +2309,33 @@ export function diffSchemas(
     }
   }
 
-  // ENABLE/DISABLE TRIGGER addresses a trigger by name: it follows the
-  // trigger's creation and precedes its drop.
+  const triggerCreates = new Map<string, Atom>();
   for (const atom of atoms) {
-    if (atom.sub?.kind !== 'trigger') continue;
-    const triggerKey = identityKey(atom.sub as ObjectIdentity);
-    const created = createAtomByName.get(pathFor(atom.sub, { style }));
-    if (created) atom.deps.add(created.id);
-    for (const create of unitPhase(triggerKey, 'create')) if (create.unit !== atom.unit) atom.deps.add(create.id);
-    for (const drop of unitPhase(triggerKey, 'drop')) drop.deps.add(atom.id);
+    if (atom.phase !== 'create') continue;
+    for (const fact of atom.facts) {
+      if (fact.nodeTag !== 'CreateTrigStmt') continue;
+      const trigger = triggerIdentity(fact.stmt as TriggerStatement);
+      if (trigger) triggerCreates.set(identityKey(trigger), atom);
+    }
+  }
+  for (const key of b.order) {
+    const unit = b.units.get(key)!;
+    if (unit.identity.kind !== 'trigger') continue;
+    const create = triggerCreates.get(key);
+    const prior = a.units.get(key);
+    const previousMode = create ? undefined : prior?.triggerMode;
+    if (previousMode?.subtype === unit.triggerMode?.subtype) continue;
+    const path = pathFor(unit.identity, { style });
+    const atom = addAtom({
+      unit: create?.unit ?? key, name: path, phase: 'alter', sql: unit.triggerMode?.sql ?? previousMode!.reset,
+      inverse: create ? '' : previousMode?.sql ?? unit.triggerMode!.reset, sub: null, keyColumns: [], rank: b.order.indexOf(key) * 1000
+    });
+    if (create) atom.deps.add(create.id);
+    const tableKey = identityKey({ kind: 'table', schema: unit.identity.schema, name: unit.identity.table! });
+    for (const seed of seedsByTable.get(tableKey) ?? []) atom.deps.add(seed);
+    for (const step of unitPhase(tableKey, 'alter')) if (step.rename) atom.deps.add(step.id);
+    if (!create && !unitAtoms.has(key)) objects.push({ identity: unit.identity, path, delta: 'modified' });
+    track(key, atom);
   }
 
   // Extensions are cluster-level providers of types, functions and operators

@@ -60,6 +60,29 @@ it('updates the mode and comment of a trigger without rebuilding it', () => {
   expect(revert).toContain('ENABLE TRIGGER change');
 });
 
+it.each(['USER', 'ALL'])('projects final named modes after a DISABLE TRIGGER %s with a named exception', (scope) => {
+  const other = 'CREATE TRIGGER other_change AFTER INSERT ON app.t FOR EACH ROW EXECUTE FUNCTION app.f();';
+  const from = schema + other + trigger('t', 'UPDATE');
+  const to = from + `ALTER TABLE app.t DISABLE TRIGGER ${scope}; ALTER TABLE app.t ENABLE TRIGGER change;`;
+  const deploy = diffSchemas(from, to).changes.map(change => change.deploy).join('\n');
+  expect(deploy).toContain('DISABLE TRIGGER other_change');
+  expect(deploy).not.toMatch(new RegExp(`TRIGGER (?:${scope}|change)\\b`));
+});
+
+it('does not disable a new trigger whose final mode was set by ENABLE TRIGGER USER', () => {
+  const to = schema + trigger('t', 'INSERT') + 'ALTER TABLE app.t DISABLE TRIGGER change; ALTER TABLE app.t ENABLE TRIGGER USER;';
+  const deploy = diffSchemas(schema, to).changes.map(change => change.deploy).join('\n');
+  expect(deploy).toContain('CREATE TRIGGER change');
+  expect(deploy).not.toMatch(/(?:DISABLE|ENABLE) TRIGGER/);
+});
+
+it('enables an existing trigger after its table backfill', () => {
+  const from = schema + trigger('t', 'INSERT') + 'ALTER TABLE app.t DISABLE TRIGGER change;';
+  const to = from + 'INSERT INTO app.t VALUES (2); ALTER TABLE app.t ENABLE TRIGGER change;';
+  const deploy = diffSchemas(from, to, { allowIncomplete: true }).changes.map(change => change.deploy).join('\n');
+  expect(deploy).toMatch(/INSERT INTO app\.t[\s\S]*ENABLE TRIGGER change/);
+});
+
 it('retires a dropped trigger mode without retiring other commands in the same ALTER TABLE', () => {
   const another = 'CREATE TRIGGER other_change AFTER INSERT ON app.t FOR EACH ROW EXECUTE FUNCTION app.f();';
   const baseline = schema + another + trigger('t', 'UPDATE');
