@@ -350,6 +350,20 @@ describe('diffSchemas dependency order', () => {
     expect(result.changes.indexOf(input)).toBeLessThan(result.changes.indexOf(seed));
   });
 
+  it('orders an upsert after a newly named unique index replacing its old arbiter', () => {
+    const base = 'CREATE SCHEMA app; CREATE TABLE app.t (id int, label text);';
+    const from = base + 'CREATE UNIQUE INDEX old_arbiter ON app.t (id) WHERE id > 2;';
+    const to = base + 'CREATE UNIQUE INDEX new_arbiter ON app.t (id) WHERE id > 0;'
+      + 'CREATE UNIQUE INDEX unrelated ON app.t (label);'
+      + 'INSERT INTO app.t VALUES (1, \'a\') ON CONFLICT (id) WHERE id > 0 DO NOTHING;';
+    const result = diffSchemas(from, to, { allowIncomplete: true });
+    const seed = changeWith(result, 'INSERT INTO app.t');
+    const arbiter = changeWith(result, 'CREATE UNIQUE INDEX new_arbiter');
+    expect(seed.dependencies).toContain(arbiter.name);
+    expect(seed.dependencies).not.toContain(changeWith(result, 'CREATE UNIQUE INDEX unrelated').name);
+    expect(result.changes.indexOf(arbiter)).toBeLessThan(result.changes.indexOf(seed));
+  });
+
   it.each([
     ['ADD CONSTRAINT positive CHECK (id > 0)', 'ADD CONSTRAINT positive'],
     ['ALTER COLUMN id SET NOT NULL', 'SET NOT NULL'],

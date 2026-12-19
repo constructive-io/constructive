@@ -1493,11 +1493,18 @@ function tableWriteFunctions(unit: ObjectUnit | undefined, indexes: unknown[]): 
   return functions;
 }
 
+type ConstraintCommand = { subtype: string; name?: string; def?: { Constraint?: ConstraintNode & { indexname?: string } } };
+type IndexElement = { IndexElem: { name?: string; expr?: unknown } };
+type SeedConflict = { infer?: { conname?: string; indexElems?: IndexElement[]; whereClause?: unknown } };
+type SeedIndex = { idxname: string; unique?: boolean; relation: { schemaname?: string; relname: string }; indexParams?: IndexElement[]; whereClause?: unknown };
+
+function tableCommands(fact: StatementFacts): ConstraintCommand[] {
+  const stmt = fact.stmt as { AlterTableStmt?: { cmds?: { AlterTableCmd: ConstraintCommand }[] } };
+  return (stmt.AlterTableStmt?.cmds ?? []).map(({ AlterTableCmd }) => AlterTableCmd);
+}
+
 function tableValidationKeys(fact: StatementFacts, table: string): string[] {
-  const stmt = fact.stmt as { AlterTableStmt?: { cmds?: {
-    AlterTableCmd: { subtype: string; name?: string; def?: { Constraint?: ConstraintNode } };
-  }[] } };
-  return (stmt.AlterTableStmt?.cmds ?? []).flatMap(({ AlterTableCmd: cmd }) => {
+  return tableCommands(fact).flatMap(cmd => {
     if (cmd.subtype === 'AT_SetNotNull') return [JSON.stringify([cmd.subtype, cmd.name])];
     const constraint = cmd.def?.Constraint;
     if (cmd.subtype !== 'AT_AddConstraint' || !constraint
@@ -1505,6 +1512,26 @@ function tableValidationKeys(fact: StatementFacts, table: string): string[] {
     const name = constraint.conname ?? defaultConstraintName(table, constraint);
     return name === null ? [] : [JSON.stringify([cmd.subtype, name])];
   });
+}
+
+function conflictKeys(elements: IndexElement[] = []): string {
+  return elements.map(({ IndexElem: { name, expr } }) =>
+    stablePrint(name ?? canonicalizeTypes(cleanTree(expr)))).sort().join('\n');
+}
+
+function conflictIndex(conflict: SeedConflict, index: SeedIndex): boolean {
+  if (!index.unique || conflict.infer?.conname) return false;
+  if (!conflict.infer) return true;
+  return (!index.whereClause || !!conflict.infer.whereClause)
+    && conflictKeys(conflict.infer.indexElems) === conflictKeys(index.indexParams);
+}
+
+function conflictConstraint(conflict: SeedConflict, constraint: ConstraintNode, table: string): boolean {
+  if (conflict.infer?.conname) return conflict.infer.conname === (constraint.conname ?? defaultConstraintName(table, constraint));
+  if (constraint.contype !== 'CONSTR_PRIMARY' && constraint.contype !== 'CONSTR_UNIQUE') return false;
+  if (!conflict.infer) return true;
+  const keys = (constraint.keys ?? []).map(k => ({ IndexElem: { name: k.String?.sval } }));
+  return conflictKeys(conflict.infer.indexElems) === conflictKeys(keys);
 }
 
 /**
@@ -2245,14 +2272,24 @@ export function diffSchemas(
 
   const indexExpressionsByTable = new Map<string, unknown[]>();
   for (const fact of b.facts) {
-    const { IndexStmt: index } = fact.stmt as { IndexStmt?: {
-      relation: { schemaname?: string; relname: string }; indexParams?: unknown; whereClause?: unknown;
-    } };
+    const { IndexStmt: index } = fact.stmt as { IndexStmt?: SeedIndex };
     if (!index) continue;
     const key = objectKey({ schema: index.relation.schemaname ?? null, name: index.relation.relname });
     const expressions = indexExpressionsByTable.get(key) ?? [];
     expressions.push(index.indexParams, index.whereClause);
     indexExpressionsByTable.set(key, expressions);
+  }
+  const changedIndexes = new Map<string, { index: SeedIndex; atom: Atom }[]>();
+  for (const atom of atoms) {
+    if (atom.phase === 'drop') continue;
+    for (const fact of atom.facts) {
+      const { IndexStmt: index } = fact.stmt as { IndexStmt?: SeedIndex };
+      if (!index?.unique) continue;
+      const key = objectKey({ schema: index.relation.schemaname ?? null, name: index.relation.relname });
+      const indexes = changedIndexes.get(key) ?? [];
+      indexes.push({ index, atom });
+      changedIndexes.set(key, indexes);
+    }
   }
   const writeFunctionsByTable = new Map<string, Set<string>>();
   const seedsByTable = new Map<string, Set<number>>();
@@ -2266,6 +2303,7 @@ export function diffSchemas(
     if (previousSeed) atom.deps.add(previousSeed.id);
     previousSeed = atom;
     const fact = b.facts[position];
+    const conflict = (fact.stmt as { InsertStmt?: { onConflictClause?: SeedConflict } }).InsertStmt?.onConflictClause;
     for (const ref of [...fact.references, ...fact.creates]) {
       const refKey = objectKey(ref);
       for (const target of createAtomsByObject.get(refKey) ?? []) atom.deps.add(target.id);
@@ -2276,6 +2314,17 @@ export function diffSchemas(
       seedsByTable.get(tableKey)!.add(atom.id);
       const writes = fact.creates.some(target => objectKey(target) === refKey);
       for (const step of unitPhase(tableKey, 'remove', 'add', 'alter')) {
+        const arbiters = writes && conflict ? step.facts.flatMap(tableCommands).flatMap(cmd => {
+          const constraint = cmd.def?.Constraint;
+          return constraint && conflictConstraint(conflict, constraint, ref.name) ? [constraint] : [];
+        }) : [];
+        if (arbiters.length > 0) {
+          atom.deps.add(step.id);
+          for (const { index, atom: provider } of changedIndexes.get(refKey) ?? []) {
+            if (arbiters.some(constraint => constraint.indexname === index.idxname)) step.deps.add(provider.id);
+          }
+          continue;
+        }
         const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
         if (keys.length > 0) {
           if (!writes) continue;
@@ -2290,6 +2339,11 @@ export function diffSchemas(
     }
     for (const targetTable of fact.creates) {
       const k = objectKey(targetTable);
+      if (conflict) {
+        for (const { index, atom: provider } of changedIndexes.get(k) ?? []) {
+          if (conflictIndex(conflict, index)) atom.deps.add(provider.id);
+        }
+      }
       if (!writeFunctionsByTable.has(k)) {
         const table = b.units.get(identityKey({ kind: 'table', schema: targetTable.schema, name: targetTable.name }));
         writeFunctionsByTable.set(k, tableWriteFunctions(table, indexExpressionsByTable.get(k) ?? []));
