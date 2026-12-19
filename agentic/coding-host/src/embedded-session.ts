@@ -34,17 +34,28 @@ export async function promptEmbeddedSession(
   options?: PromptOptions
 ): Promise<EmbeddedPromptResult> {
   let disposition: PromptDisposition | undefined;
+  let startedCallbackFailure: { error: unknown } | undefined;
   try {
     await session.prompt(text, {
       ...options,
       preflightResult(result) {
         disposition = result;
-        options?.preflightResult?.(result);
+        if (result !== 'started') {
+          options?.preflightResult?.(result);
+          return;
+        }
+        try {
+          options?.preflightResult?.(result);
+        } catch (error) {
+          // Pi calls this before installing its run cleanup.
+          startedCallbackFailure = { error };
+        }
       }
     });
   } catch (error) {
     if (disposition !== 'started') return { status: 'refused', disposition, error };
     throw error;
   }
+  if (startedCallbackFailure) throw startedCallbackFailure.error;
   return { status: 'accepted', disposition };
 }

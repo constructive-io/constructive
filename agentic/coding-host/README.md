@@ -47,4 +47,6 @@ binding.
 `promptEmbeddedSession` forwards Pi prompt options and invokes the preflight
 callback as Pi dispatches the prompt. The result includes Pi's disposition, if
 reported. A rejection before a turn starts is returned as a refusal; an error
-after a turn starts is thrown.
+after a turn starts is thrown. If the `started` callback throws, the helper
+does not cancel the turn: it propagates the callback error after Pi settles
+the turn, unless the turn itself fails first.

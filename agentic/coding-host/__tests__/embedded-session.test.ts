@@ -102,3 +102,24 @@ it('distinguishes a refusal before preflight from an error after starting', asyn
     }
   }, 'continue')).rejects.toBe(error);
 });
+
+it('reports a throwing started callback without leaving Pi busy', async () => {
+  const error = new Error('callback failed');
+  let busy = false;
+  const prompt = jest.fn<Promise<void>, Parameters<CreateAgentSessionResult['session']['prompt']>>(
+    async (_text, options) => {
+      if (busy) throw new Error('Pi is busy');
+      busy = true;
+      options?.preflightResult?.('started');
+      await Promise.resolve();
+      busy = false;
+    }
+  );
+  await expect(promptEmbeddedSession({ prompt }, 'continue', {
+    preflightResult() { throw error; }
+  })).rejects.toBe(error);
+
+  await expect(promptEmbeddedSession({ prompt }, 'continue')).resolves.toEqual({
+    status: 'accepted', disposition: 'started'
+  });
+});
