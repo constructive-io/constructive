@@ -2779,6 +2779,9 @@ importers:
       node-type-registry:
         specifier: workspace:^
         version: link:../node-type-registry/dist
+      pg:
+        specifier: ^8.21.0
+        version: 8.21.0
       pg-cache:
         specifier: workspace:^
         version: link:../../postgres/pg-cache/dist
@@ -2788,6 +2791,9 @@ importers:
       pgpm:
         specifier: workspace:^
         version: link:../../pgpm/cli/dist
+      safegres:
+        specifier: workspace:^
+        version: link:../safegres/dist
       shelljs:
         specifier: ^0.10.0
         version: 0.10.0
@@ -2816,9 +2822,6 @@ importers:
       makage:
         specifier: ^0.8.0
         version: 0.8.0
-      pg:
-        specifier: ^8.21.0
-        version: 8.21.0
       remark-man:
         specifier: ^9.0.0
         version: 9.0.0
