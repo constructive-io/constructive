@@ -17,7 +17,9 @@ on:
 
 jobs:
   trigger-tests:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.release-sha == github.sha)
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -79,7 +81,7 @@ jobs:
               event_type: 'submodule-updated',
               client_payload: {
                 repo: '${{ github.repository }}',
-                ref: '${{ github.ref_name }}',
+                ref: 'main',
                 sha: process.env.RELEASE_SHA || context.sha,
                 commit_message: safeMessage
               }

@@ -89,7 +89,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ steps.release.outputs.sha }}
         run: |
+          release_ref="$(git tag --points-at "$RELEASE_SHA" --sort=refname | sed -n '1p')"
+          if [[ -z "$release_ref" ]]; then
+            echo '::error::No tag points at the npm release commit'
+            exit 1
+          fi
+
           failed=0
-          gh workflow run notify-e2e.yml --ref main -f "release-sha=$RELEASE_SHA" || failed=1
-          gh workflow run docker-constructive.yaml --ref main || failed=1
+          gh workflow run notify-e2e.yml --ref "$release_ref" -f "release-sha=$RELEASE_SHA" || failed=1
+          gh workflow run docker-constructive.yaml --ref "$release_ref" -f "release-sha=$RELEASE_SHA" || failed=1
           exit "$failed"

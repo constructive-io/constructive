@@ -8,11 +8,18 @@ on:
       - release/*
     paths-ignore:
       - '**.md'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      release-sha:
+        description: npm release commit pinned by the dispatch tag
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-docker-constructive
+  group: ${{ github.workflow }}-${{ inputs.release-sha == github.sha && github.ref_type == 'tag' && 'refs/heads/main' || github.ref }}-docker-constructive
   cancel-in-progress: true
+
+env:
+  NPM_RELEASE: ${{ inputs.release-sha == github.sha && github.ref_type == 'tag' }}
 
 jobs:
   build-push-constructive:
@@ -62,10 +69,12 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},enable=${{ env.NPM_RELEASE != 'true' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ env.NPM_RELEASE != 'true' }}
             type=sha,format=short,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=main,enable=${{ env.NPM_RELEASE == 'true' }}
+            type=raw,value=latest,enable=${{ env.NPM_RELEASE == 'true' }}
 
       # For pull_request events (if they are re-enabled),
       # do a quick amd64-only build without pushing.
@@ -163,10 +172,12 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},enable=${{ env.NPM_RELEASE != 'true' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ env.NPM_RELEASE != 'true' }}
             type=sha,format=short,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=main,enable=${{ env.NPM_RELEASE == 'true' }}
+            type=raw,value=latest,enable=${{ env.NPM_RELEASE == 'true' }}
 
       - name: Extract metadata (Docker Hub)
         id: meta-dockerhub
@@ -176,10 +187,12 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},enable=${{ env.NPM_RELEASE != 'true' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ env.NPM_RELEASE != 'true' }}
             type=sha,format=short,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=main,enable=${{ env.NPM_RELEASE == 'true' }}
+            type=raw,value=latest,enable=${{ env.NPM_RELEASE == 'true' }}
 
       - name: Create and push multi-arch manifests (GHCR)
         run: |
@@ -214,7 +227,7 @@ jobs:
           done
 
       - name: Copy multi-arch manifests to Docker Hub
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || env.NPM_RELEASE == 'true'
         run: |
           set -euo pipefail
 
