@@ -320,6 +320,70 @@ describe('Safegres blueprint proof certificate cross-checking', () => {
     const restrictedFindings = await checkBlueprintCertificate([restrictedTable], makeGraph(), cert);
     expect(restrictedFindings).toEqual([]);
 
+    // A session-only restrictive guard (no own-table column) must NOT suppress CERT5
+    const sessionOnlyGuardTable = makeTable({
+      policies: [
+        {
+          name: 'projects_allow_all_base',
+          cmd: 'SELECT',
+          permissive: true,
+          roles: ['authenticated'],
+          using: 'true',
+          withCheck: null
+        },
+        {
+          name: 'projects_session_guard',
+          cmd: 'SELECT',
+          permissive: false,
+          roles: ['authenticated'],
+          using: "current_setting('app.read_only', true) <> 'true'",
+          withCheck: null
+        }
+      ]
+    });
+    const sessionGuardFindings = await checkBlueprintCertificate([sessionOnlyGuardTable], makeGraph(), cert);
+    expect(sessionGuardFindings.map((f) => f.code)).toEqual(['CERT5']);
+
+    // UPDATE restrictive policy without WITH CHECK inherits USING for new rows
+    const updateCert = makeCertificate({
+      policies: [
+        {
+          table: 'projects',
+          role: 'authenticated',
+          privilege: 'update',
+          phase: 'with_check',
+          monotonic: true,
+          orgScoped: true,
+          allowUnconditional: false
+        }
+      ]
+    });
+    const inheritedWriteTable = makeTable({
+      grants: [
+        { role: 'authenticated', privilege: 'UPDATE', grantable: false, bypassRls: false }
+      ],
+      policies: [
+        {
+          name: 'projects_update_base',
+          cmd: 'UPDATE',
+          permissive: true,
+          roles: ['authenticated'],
+          using: ORG_MEMBERSHIP_USING,
+          withCheck: 'true'
+        },
+        {
+          name: 'projects_restrict_update',
+          cmd: 'UPDATE',
+          permissive: false,
+          roles: ['authenticated'],
+          using: ORG_MEMBERSHIP_USING,
+          withCheck: null
+        }
+      ]
+    });
+    const inheritedFindings = await checkBlueprintCertificate([inheritedWriteTable], makeGraph(), updateCert);
+    expect(inheritedFindings).toEqual([]);
+
     const unparseableTable = makeTable({
       policies: [
         {

@@ -233,6 +233,47 @@ function matchingPolicyClausesForRole(
   );
 }
 
+function matchingRestrictiveExpressionsForRole(
+  table: TableSnapshot,
+  role: string,
+  privilege: PgPrivilege,
+  phase: 'using' | 'with_check',
+  graph: RoleGraph
+): Array<{ policy: PolicyInfo; expr: string }> {
+  const out: Array<{ policy: PolicyInfo; expr: string }> = [];
+  for (const p of table.policies) {
+    if (p.permissive) continue;
+    if (!POLICY_CMDS[p.cmd].includes(privilege)) continue;
+    if (!policyAppliesToRole(p, role, graph)) continue;
+    if (phase === 'using') {
+      if (p.using != null) out.push({ policy: p, expr: p.using });
+    } else {
+      // In PostgreSQL, UPDATE/ALL policies without an explicit WITH CHECK
+      // inherit their USING expression as the WITH CHECK predicate.
+      const effectiveExpr =
+        p.withCheck ??
+        (privilege === 'UPDATE' && (p.cmd === 'UPDATE' || p.cmd === 'ALL') ? p.using : null);
+      if (effectiveExpr != null) out.push({ policy: p, expr: effectiveExpr });
+    }
+  }
+  return out;
+}
+
+function referencesOwnTableColumn(expr: PgAstNode, tableName: string): boolean {
+  let found = false;
+  walk(expr as object, (path: NodePath) => {
+    if (found || path.tag !== 'ColumnRef') return;
+    const parts = columnRefPath(path.node as Record<string, unknown>);
+    if (parts.length === 0 || parts[parts.length - 1] === '*') return;
+    if (parts.length === 2 && parts[0] === tableName) {
+      found = true;
+    } else if (parts.length === 1 && !isInsideFromSubquery(path)) {
+      found = true;
+    }
+  });
+  return found;
+}
+
 function isInsideFromSubquery(path: NodePath): boolean {
   for (let cursor = path.parent; cursor; cursor = cursor.parent) {
     if (cursor.tag !== 'SelectStmt') continue;
@@ -443,18 +484,15 @@ export async function checkBlueprintCertificate(
       }
 
       const phaseLabel = entry.phase === 'using' ? 'USING' : 'WITH CHECK';
-      const restrictivePolicies = matchingPolicyClausesForRole(
+      const restrictiveClauses = matchingRestrictiveExpressionsForRole(
         table,
         entry.role,
         priv,
         entry.phase,
-        graph,
-        false
+        graph
       );
-      let hasNonTrivialRestrictive = false;
-      for (const rPolicy of restrictivePolicies) {
-        const rExpr = entry.phase === 'using' ? rPolicy.using : rPolicy.withCheck;
-        if (!rExpr) continue;
+      let hasRowScopingRestrictive = false;
+      for (const { policy: rPolicy, expr: rExpr } of restrictiveClauses) {
         const rParsed = await parseCached(rExpr);
         if (!rParsed) {
           findings.push({
@@ -473,8 +511,10 @@ export async function checkBlueprintCertificate(
           });
           continue;
         }
-        if (boolConst(rParsed.ast) !== true) {
-          hasNonTrivialRestrictive = true;
+        // Only a restrictive policy that actually references a column of this
+        // table narrows row-level isolation; session-only guards do not filter rows.
+        if (boolConst(rParsed.ast) !== true && referencesOwnTableColumn(rParsed.ast, table.name)) {
+          hasRowScopingRestrictive = true;
         }
         for (const call of findPerRowColumnFunctionCalls(rParsed.ast, table.name)) {
           const key = `${rPolicy.name}:${entry.phase}:${call.fn}:${call.column}`;
@@ -523,11 +563,11 @@ export async function checkBlueprintCertificate(
 
         // CERT5: reject trivially permissive USING (true) / WITH CHECK (true)
         // when the certificate does not attest unconditional access and no
-        // non-trivial restrictive policy narrows the effective predicate.
+        // row-scoping restrictive policy narrows the effective predicate.
         if (
           boolConst(parsed.ast) === true &&
           entry.allowUnconditional !== true &&
-          !hasNonTrivialRestrictive
+          !hasRowScopingRestrictive
         ) {
           const key = `${policy.name}:${entry.phase}:${entry.role}:${priv}`;
           if (!reportedCert5.has(key)) {
