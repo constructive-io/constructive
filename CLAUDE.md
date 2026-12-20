@@ -35,12 +35,12 @@ pnpm test -- --testNamePattern="test name pattern"
 
 ### Publishing
 
-Lerna with independent versioning and conventional commits. Publishing only from `main` branch:
-
-```bash
-npx lerna version    # Bump versions
-npx lerna publish    # Publish to npm
-```
+The [npm publish workflow](.github/workflows/npm-publish.yaml) runs on pushes to
+`main` and waits for approval in the `npm-publish` environment. Configure a
+required reviewer on the environment before enabling the workflow. After
+approval, Lerna versions and tags packages using conventional commits, then pnpm
+publishes versions missing from npm using trusted publishing (OIDC). If a
+publish fails after versioning, dispatch the workflow on `main` to retry.
 
 ## Project Architecture
 
