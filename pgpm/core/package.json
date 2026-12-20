@@ -29,7 +29,8 @@
     "build:dev": "makage build --dev",
     "lint": "eslint . --fix",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "verify:dafny": "lsc check --backend=dafny src/resolution/deps-model.ts && dafny verify proofs/deps-laws.dfy"
   },
   "keywords": [
     "database",

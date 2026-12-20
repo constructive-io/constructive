@@ -30,7 +30,8 @@
     "schema": "npm run build:dev && node scripts/write-schema.js",
     "lint": "eslint . --fix",
     "test": "jest --passWithNoTests",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "verify:dafny": "lsc check --backend=dafny src/checks/lattice-model.ts && dafny verify proofs/lattice-laws.dfy"
   },
   "keywords": [
     "postgres",
