@@ -56,7 +56,7 @@ Each command has one effect: `read` changes nothing, `write` changes something, 
 | App and rows | `app members`, `records list <table>` | `app login`, `app signup`, `app logout`, `app members add <email>`, `records add <table>`, `records update <table>` | `app members approve <user-id>`, `app members defaults`, `records delete <table>` |
 | Fast-app | `app spec-schema`, `app blueprints`, `app frameworks`, `app plan`, `app verify` | `app init`, `app apply`, `app generate`, `app doctor`, `app deploy` | |
 | Schema | `schema show [table]`, `table nodes [type]` | `table add <name> --rule <rule>`, `field add <table> <name>`, `field update <table> <name>`, `relation add <source> <target>`, `blueprint apply` | `table delete <name>`, `field retype <table> <name> --type <type>`, `field delete <table> <name>` |
-| Access | `access types [type]`, `access explain [table]`, `verify-authz [blueprint]` | `access add <table> --rule <rule>`, `access set <table> --rule <rule>` | |
+| Access | `access types [type]`, `access explain [table]` | `access add <table> --rule <rule>`, `access set <table> --rule <rule>` | |
 | Entity types | `entity-type list` | `entity-type create <name>` | `entity-type delete <id>` |
 | Templates | `template list` | `template create <name>`, `template apply <name>`, `template update <name>` | `template delete <name>` |
 | GraphQL | `api query <document>`, `api search <term>`, `api describe <name>` | `api mutate <document>` | |

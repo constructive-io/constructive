@@ -13,10 +13,6 @@ export const CLI_ERROR_CODES = {
       'The agent cannot act now: its key ended or was refused, its context names another backend, or no token could be minted (retryable; the key is unchanged). ' +
       'meta.next holds the steps you take without --as: agent renew, or agent delete and agent add.'
   },
-  'authz-verification-failed': {
-    exit: '1',
-    meaning: 'verify-authz found one or more blocking authorization, certificate integrity, or live catalog findings (see error.details.findings): fix the policies or regenerate the certificate and re-run.'
-  },
   'confirmation-refused': {
     exit: '1',
     meaning: 'signup --confirm reached the backend, and the address is still not confirmed: the password is not the one of the sign-up, or the link is used, replaced or expired. Check the password, or run the step in meta.next for a new link.'

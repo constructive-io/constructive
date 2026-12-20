@@ -16,7 +16,6 @@ import { passthroughCommands } from './commands/passthrough';
 import { setupCommands } from './commands/setup';
 import { toolCommands } from './commands/tools';
 import { upkeepCommands } from './commands/upkeep';
-import { verifyAuthzCommands } from './commands/verify-authz';
 import { CLI_NAME, refuseRejectedCredential, retryRejectedAgent, type StoredCredentialUse } from './session';
 import { helpTopics } from './topics';
 
@@ -91,7 +90,6 @@ const COMMAND_SYNONYMS: Record<string, string[]> = {
   'records list': ['records get', 'records show', 'records read', 'rows'],
   'api mutate': ['mutate', 'mutation', 'api mutation'],
   'blueprint apply': ['blueprint create'],
-  'verify-authz': ['authz verify', 'blueprint verify', 'verify authz'],
   'setup agent': ['init'],
   'db list': ['databases'],
   env: ['env list', 'env show', 'env status', 'envs', 'environments'],
@@ -118,7 +116,6 @@ const FLAG_SYNONYMS: Record<string, Record<string, string[]>> = {
   'api search': { limit: ['n', 'max', 'first'] },
   'template update': { patch: ['set'] },
   'setup agent': { host: ['client', 'ide'], organization: ['org'] },
-  'verify-authz': { blueprint: ['file', 'path'], certificate: ['cert'], require_org_scoped: ['org-scoped', 'strict-org'], database: ['db'] },
   mcp: { write: ['rw'] }
 };
 
@@ -162,7 +159,6 @@ function commandsWith(tools: CommandDefinition[]): CommandDefinition[] {
     ...appMemberCommands,
     ...fastAppCommands,
     ...tools,
-    ...verifyAuthzCommands,
     ...apiCommands,
     mcpCommand,
     ...setupCommands(),
