@@ -275,5 +275,65 @@ describe('Safegres blueprint proof certificate cross-checking', () => {
     expect(findings[0].severity).toBe('high');
     expect(findings[0].message).toContain('entity_id');
     expect(findings[0].message).toContain('is_org_member()');
+
+    // Also catches per-row function calls on the LHS of IN (SELECT ... FROM ...)
+    const lhsSubqueryFnTable = makeTable({
+      policies: [
+        {
+          name: 'projects_select_lhs_fn',
+          cmd: 'SELECT',
+          permissive: true,
+          roles: ['authenticated'],
+          using: 'lower(tenant_id) IN (SELECT m.tenant_id FROM app_public.memberships AS m)',
+          withCheck: null
+        }
+      ]
+    });
+    const lhsFindings = await checkBlueprintCertificate([lhsSubqueryFnTable], makeGraph(), cert);
+    expect(lhsFindings.map((f) => f.code)).toEqual(['CERT6']);
+    expect(lhsFindings[0].message).toContain('tenant_id');
+    expect(lhsFindings[0].message).toContain('lower()');
+  });
+
+  it('allows permissive USING (true) when narrowed by a non-trivial restrictive policy, and emits CERT3 on parse errors', async () => {
+    const cert = makeCertificate();
+    const restrictedTable = makeTable({
+      policies: [
+        {
+          name: 'projects_allow_all_base',
+          cmd: 'SELECT',
+          permissive: true,
+          roles: ['authenticated'],
+          using: 'true',
+          withCheck: null
+        },
+        {
+          name: 'projects_restrict_tenant',
+          cmd: 'SELECT',
+          permissive: false,
+          roles: ['authenticated'],
+          using: ORG_MEMBERSHIP_USING,
+          withCheck: null
+        }
+      ]
+    });
+    const restrictedFindings = await checkBlueprintCertificate([restrictedTable], makeGraph(), cert);
+    expect(restrictedFindings).toEqual([]);
+
+    const unparseableTable = makeTable({
+      policies: [
+        {
+          name: 'projects_broken_sql',
+          cmd: 'SELECT',
+          permissive: true,
+          roles: ['authenticated'],
+          using: '(((broken sql',
+          withCheck: null
+        }
+      ]
+    });
+    const parseFindings = await checkBlueprintCertificate([unparseableTable], makeGraph(), cert);
+    expect(parseFindings.map((f) => f.code)).toEqual(['CERT3']);
+    expect(parseFindings[0].message).toContain('unparseable');
   });
 });

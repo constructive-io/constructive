@@ -221,11 +221,12 @@ function matchingPolicyClausesForRole(
   role: string,
   privilege: PgPrivilege,
   phase: 'using' | 'with_check',
-  graph: RoleGraph
+  graph: RoleGraph,
+  permissive = true
 ): PolicyInfo[] {
   return table.policies.filter(
     (p) =>
-      p.permissive &&
+      p.permissive === permissive &&
       POLICY_CMDS[p.cmd].includes(privilege) &&
       policyAppliesToRole(p, role, graph) &&
       (phase === 'using' ? p.using != null : p.withCheck != null)
@@ -234,11 +235,9 @@ function matchingPolicyClausesForRole(
 
 function isInsideFromSubquery(path: NodePath): boolean {
   for (let cursor = path.parent; cursor; cursor = cursor.parent) {
-    if (cursor.tag !== 'SubLink') continue;
-    const sublink = cursor.node as Record<string, unknown>;
-    const subselect = sublink.subselect as Record<string, unknown> | undefined;
-    const stmt = (subselect?.SelectStmt ?? subselect) as Record<string, unknown> | undefined;
-    const from = stmt?.fromClause;
+    if (cursor.tag !== 'SelectStmt') continue;
+    const stmt = cursor.node as Record<string, unknown>;
+    const from = stmt.fromClause;
     if (Array.isArray(from) && from.length > 0) return true;
   }
   return false;
@@ -347,7 +346,7 @@ export async function checkBlueprintCertificate(
   const parseCached = (expr: string): Promise<PolicyExpression | null> => {
     let pending = parseCache.get(expr);
     if (!pending) {
-      pending = parsePolicyExpression(expr);
+      pending = parsePolicyExpression(expr).catch((): null => null);
       parseCache.set(expr, pending);
     }
     return pending;
@@ -444,6 +443,61 @@ export async function checkBlueprintCertificate(
       }
 
       const phaseLabel = entry.phase === 'using' ? 'USING' : 'WITH CHECK';
+      const restrictivePolicies = matchingPolicyClausesForRole(
+        table,
+        entry.role,
+        priv,
+        entry.phase,
+        graph,
+        false
+      );
+      let hasNonTrivialRestrictive = false;
+      for (const rPolicy of restrictivePolicies) {
+        const rExpr = entry.phase === 'using' ? rPolicy.using : rPolicy.withCheck;
+        if (!rExpr) continue;
+        const rParsed = await parseCached(rExpr);
+        if (!rParsed) {
+          findings.push({
+            code: 'CERT3',
+            severity: 'high',
+            category: 'match',
+            direction: 'fail-closed',
+            dimension: 'security',
+            schema: table.schema,
+            table: table.name,
+            policy: rPolicy.name,
+            role: entry.role,
+            privilege: priv,
+            message: `Policy "${rPolicy.name}" on ${table.schema}.${table.name} has an unparseable ${phaseLabel} expression in PostgreSQL`,
+            hint: 'Inspect pg_policy and re-deploy the compiled policy expression.'
+          });
+          continue;
+        }
+        if (boolConst(rParsed.ast) !== true) {
+          hasNonTrivialRestrictive = true;
+        }
+        for (const call of findPerRowColumnFunctionCalls(rParsed.ast, table.name)) {
+          const key = `${rPolicy.name}:${entry.phase}:${call.fn}:${call.column}`;
+          if (reportedCert6.has(key)) continue;
+          reportedCert6.add(key);
+          findings.push({
+            code: 'CERT6',
+            severity: 'high',
+            category: 'match',
+            direction: 'neutral',
+            dimension: 'perf',
+            schema: table.schema,
+            table: table.name,
+            policy: rPolicy.name,
+            role: entry.role,
+            privilege: priv,
+            message: `Policy "${rPolicy.name}" on ${table.schema}.${table.name} passes table column "${call.column}" into ${call.fn}() in ${phaseLabel}, forcing per-row function evaluation`,
+            hint: `Rewrite the predicate as an indexable inline expression (comparing "${call.column}" directly against a subquery or hoisted "(SELECT ...)" expression) instead of passing a row column into a function.`,
+            context: { function: call.fn, column: call.column, clause: phaseLabel }
+          });
+        }
+      }
+
       for (const policy of matchingPolicies) {
         const expr = entry.phase === 'using' ? policy.using : policy.withCheck;
         if (!expr) continue;
@@ -468,8 +522,13 @@ export async function checkBlueprintCertificate(
         }
 
         // CERT5: reject trivially permissive USING (true) / WITH CHECK (true)
-        // when the certificate does not attest unconditional access.
-        if (boolConst(parsed.ast) === true && entry.allowUnconditional !== true) {
+        // when the certificate does not attest unconditional access and no
+        // non-trivial restrictive policy narrows the effective predicate.
+        if (
+          boolConst(parsed.ast) === true &&
+          entry.allowUnconditional !== true &&
+          !hasNonTrivialRestrictive
+        ) {
           const key = `${policy.name}:${entry.phase}:${entry.role}:${priv}`;
           if (!reportedCert5.has(key)) {
             reportedCert5.add(key);
