@@ -97,5 +97,5 @@ jobs:
 
           failed=0
           gh workflow run notify-e2e.yml --ref "$release_ref" -f "release-sha=$RELEASE_SHA" || failed=1
-          gh workflow run docker-constructive.yaml --ref "$release_ref" -f "release-sha=$RELEASE_SHA" || failed=1
+          gh workflow run docker-constructive.yaml --ref main || failed=1
           exit "$failed"
