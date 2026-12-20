@@ -26,24 +26,6 @@ export type {
   ChecklistItem
 } from './callgraph/graph';
 export { buildCallGraph } from './callgraph/graph';
-export type {
-  BlueprintCertificateFinding,
-  BlueprintCertificateOptions,
-  BlueprintCertificatePolicyEntry,
-  BlueprintCertificateProofBasis,
-  BlueprintCertificateSummary,
-  BlueprintVerificationCertificate,
-  BlueprintVerificationCertificatePayload,
-  CertificateCrossCheckOptions,
-  CertificateIntegrityResult
-} from './checks/certificate';
-export {
-  BLUEPRINT_CERTIFICATE_SCHEMA_VERSION,
-  canonicalJsonStringify,
-  checkBlueprintCertificate,
-  computeCertificateSha256,
-  verifyCertificateIntegrity
-} from './checks/certificate';
 export { checkUntrustedColumnGrants } from './checks/column-grants';
 export type { FunctionBodyAnalysis } from './checks/definer-function';
 export {

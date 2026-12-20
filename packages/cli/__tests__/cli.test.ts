@@ -27,7 +27,6 @@ const IN_SCOPE = [
   'schema show', 'table add', 'table nodes', 'table delete', 'blueprint apply',
   'field add', 'field update', 'field retype', 'field delete', 'relation add',
   'access types', 'access explain', 'access set', 'access add',
-  'verify-authz',
   'entity-type list', 'entity-type create', 'entity-type delete',
   'template list', 'template create', 'template apply', 'template update', 'template delete',
   'api query', 'api mutate', 'api search', 'api describe',
