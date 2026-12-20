@@ -103,6 +103,11 @@ packageExtensions:
 
 # The only dependencies permitted to run install scripts.
 allowBuilds:
+  "@constructive-io/protobufjs": false
   "@launchql/protobufjs": true
   core-js-pure: true
-  node-pty: true # node-gyp native pty bindings, compiled at install time
+  esbuild: false
+  node-pty: true
+  nx: false
+  protobufjs: false
+  unrs-resolver: false
