@@ -203,5 +203,15 @@ describe('Safegres blueprint proof certificate cross-checking', () => {
     expect(findings[0].role).toBe('anonymous');
     expect(findings[0].privilege).toBe('SELECT');
     expect(findings[0].message).toContain('via PUBLIC');
+
+    const tableWithColGrant = makeTable({
+      columnGrants: [
+        { role: 'anonymous', privilege: 'SELECT', column: 'email', grantable: false, bypassRls: false }
+      ]
+    });
+    const colFindings = checkBlueprintCertificate([tableWithColGrant], makeGraph(), cert);
+    expect(colFindings.map((f) => f.code)).toEqual(['CERT4']);
+    expect(colFindings[0].role).toBe('anonymous');
+    expect(colFindings[0].message).toContain('columns (email)');
   });
 });

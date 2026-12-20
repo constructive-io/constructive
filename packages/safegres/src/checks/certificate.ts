@@ -20,7 +20,7 @@ import * as crypto from 'crypto';
 import type { PgPrivilege, PolicyInfo, TableSnapshot } from '../pg/introspect';
 import type { Finding } from '../types';
 import { CLAUSE_REQUIRED, POLICY_CMDS } from './coverage';
-import { effectiveGrants, type RoleGraph } from './lattice';
+import { effectiveColumnGrants, effectiveGrants, type RoleGraph } from './lattice';
 
 export const BLUEPRINT_CERTIFICATE_SCHEMA_VERSION = '1.0' as const;
 
@@ -266,11 +266,14 @@ export function checkBlueprintCertificate(
     else policiesByTable.set(entry.table, [entry]);
   }
 
-  // Collect all candidate roles from the RoleGraph and table grants
+  // Collect all candidate roles from the RoleGraph, table grants, and column grants
   const knownRoles = new Set<string>(graph.keys());
   for (const t of tables) {
     for (const g of t.grants) {
       if (g.role !== 'PUBLIC') knownRoles.add(g.role);
+    }
+    for (const cg of t.columnGrants) {
+      if (cg.role !== 'PUBLIC') knownRoles.add(cg.role);
     }
   }
 
@@ -343,7 +346,12 @@ export function checkBlueprintCertificate(
       if (attrs?.isSuper || attrs?.bypassRls) continue;
 
       const eff = effectiveGrants(table, role, graph);
-      for (const g of eff) {
+      const effCols = effectiveColumnGrants(table, role, graph);
+      const allEff: Array<{ privilege: PgPrivilege; via: string; columns?: string[] }> = [
+        ...eff,
+        ...effCols
+      ];
+      for (const g of allEff) {
         if (!RLS_PRIVILEGES.has(g.privilege)) continue;
         if (attested.has(`${role}:${g.privilege}`) || attested.has(`PUBLIC:${g.privilege}`)) {
           continue;
@@ -353,6 +361,7 @@ export function checkBlueprintCertificate(
         if (ancestors.some((a) => attested.has(`${a}:${g.privilege}`))) {
           continue;
         }
+        const scope = g.columns ? ` on columns (${g.columns.join(', ')}) of` : ' on';
         findings.push({
           code: 'CERT4',
           severity: 'high',
@@ -363,7 +372,7 @@ export function checkBlueprintCertificate(
           table: table.name,
           role,
           privilege: g.privilege,
-          message: `Role "${role}" holds effective ${g.privilege} (via ${g.via}) on certified table ${table.schema}.${table.name}, which is not attested in blueprint "${certificate.blueprint}" certificate`,
+          message: `Role "${role}" holds effective ${g.privilege} (via ${g.via})${scope} certified table ${table.schema}.${table.name}, which is not attested in blueprint "${certificate.blueprint}" certificate`,
           hint: `Revoke the uncertified ${g.privilege} grant or add an explicit verified policy for "${role}" in the blueprint.`
         });
       }
