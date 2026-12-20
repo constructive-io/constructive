@@ -1,44 +1,75 @@
 name: Notify E2E Tests
 
 # Triggers the constructive-hub repo to update submodules and run E2E tests
-# when changes are pushed to main.
+# when changes are pushed to main or the npm publish workflow releases a version.
 
 on:
   push:
     branches: [main]
     paths-ignore:
       - '**.md'
+  workflow_dispatch:
+    inputs:
+      release-sha:
+        description: Release commit to send to constructive-hub
+        required: true
+        type: string
 
 jobs:
   trigger-tests:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
       - name: Checkout release metadata
-        if: "${{ startsWith(github.event.head_commit.message, 'chore(release): publish') }}"
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          startsWith(github.event.head_commit.message, 'chore(release): publish')
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          ref: ${{ inputs.release-sha || github.sha }}
 
       - name: Setup Node.js
-        if: "${{ startsWith(github.event.head_commit.message, 'chore(release): publish') }}"
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          startsWith(github.event.head_commit.message, 'chore(release): publish')
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Wait for release packages to reach npm
-        if: "${{ startsWith(github.event.head_commit.message, 'chore(release): publish') }}"
+        id: release
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          startsWith(github.event.head_commit.message, 'chore(release): publish')
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
+          after="$(git rev-parse HEAD)"
+          message="$(git log -1 --format=%s)"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ "$message" != 'chore(release): publish'* ]]; then
+              echo '::error::Expected a release commit'
+              exit 1
+            fi
+            BEFORE="$(git rev-parse HEAD^)"
+          fi
           node .github/scripts/wait-for-npm-packages.cjs \
-            --before "${{ github.event.before }}" \
-            --after "${{ github.sha }}"
+            --before "$BEFORE" \
+            --after "$after"
+          echo "sha=$after" >> "$GITHUB_OUTPUT"
+          echo "message=$message" >> "$GITHUB_OUTPUT"
 
       - name: Trigger submodule update in constructive-hub
         uses: actions/github-script@v7
+        env:
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+          RELEASE_MESSAGE: ${{ steps.release.outputs.message }}
         with:
           github-token: ${{ secrets.GH_SUBMODULE_PAT }}
           script: |
-            const message = context.payload.head_commit?.message || '';
+            const message = context.payload.head_commit?.message || process.env.RELEASE_MESSAGE || '';
             // Escape backticks and truncate long messages
             const safeMessage = message.replace(/`/g, "'").substring(0, 500);
 
@@ -49,7 +80,7 @@ jobs:
               client_payload: {
                 repo: '${{ github.repository }}',
                 ref: '${{ github.ref_name }}',
-                sha: '${{ github.sha }}',
+                sha: process.env.RELEASE_SHA || context.sha,
                 commit_message: safeMessage
               }
             });

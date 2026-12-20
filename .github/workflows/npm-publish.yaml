@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:
+      actions: write
       contents: write
       id-token: write
     steps:
@@ -58,19 +59,37 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
       - name: Version and publish
+        id: release
         run: |
+          previous_head="$(git rev-parse HEAD)"
           git fetch --no-tags origin main
-          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
+          if [[ "$previous_head" != "$(git rev-parse FETCH_HEAD)" ]]; then
             echo 'Skipping publish: this run has been superseded by a newer main commit.'
             exit 0
           fi
 
           pnpm lerna version --conventional-commits --yes --message 'chore(release): publish'
 
+          release_sha="$(git rev-parse HEAD)"
           git fetch --no-tags origin main
-          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
+          if [[ "$release_sha" != "$(git rev-parse FETCH_HEAD)" ]]; then
             echo 'Skipping publish: the checkout no longer matches main.'
             exit 0
           fi
 
           pnpm -r publish --access public --no-git-checks
+
+          if [[ "$release_sha" != "$previous_head" ]]; then
+            echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dispatch downstream release workflows
+        if: steps.release.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          failed=0
+          gh workflow run notify-e2e.yml --ref main -f "release-sha=$RELEASE_SHA" || failed=1
+          gh workflow run docker-constructive.yaml --ref main || failed=1
+          exit "$failed"
