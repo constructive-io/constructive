@@ -24,7 +24,8 @@ export type BlueprintFindingCode =
   | 'NON_MONOTONIC_POLICY'
   | 'NO_POLICIES_ON_USER_TABLE'
   | 'UNREGISTERED_AUTHZ_NODE'
-  | 'NOT_ORG_SCOPED';
+  | 'NOT_ORG_SCOPED'
+  | 'INVALID_BLUEPRINT_STRUCTURE';
 
 export interface AuthzVerificationFinding {
   readonly source: 'blueprint' | 'certificate' | 'live';
@@ -155,15 +156,17 @@ function deterministicCustomEntityTypeId(name: string): number {
 }
 
 function normalizeMembershipType(data: Record<string, unknown>): number {
-  const raw = data.membership_type;
-  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
   const entityType = data.entity_type;
-  if (entityType === 'app') return 1;
-  if (entityType === 'org' || entityType === undefined || entityType === null) return 2;
   if (typeof entityType === 'string' && entityType.length > 0) {
+    if (entityType === 'app') return 1;
+    if (entityType === 'org') return 2;
     return deterministicCustomEntityTypeId(entityType);
   }
-  return 2;
+  const raw = data.membership_type;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (raw === 'app') return 1;
+  if (raw === 'org') return 2;
+  return 0;
 }
 
 function compileCompositeData(
@@ -448,8 +451,8 @@ function evaluateTablePolicies(
   findings: AuthzVerificationFinding[],
   summaries: PolicyEvaluationSummary[]
 ): void {
-  const defaultRole = extractDefaultRole(grants);
-  const fallbackPrivs = extractPrivilegesFromGrants(grants);
+  const defaultRole = 'authenticated';
+  const fallbackPrivs: BlueprintPrivilege[] = ['select', 'insert', 'update', 'delete'];
   const buckets = new Map<string, PolicyBucket>();
 
   for (const raw of rawPolicies) {
@@ -459,6 +462,12 @@ function evaluateTablePolicies(
     const ast = compilePolicyNode(policyObj, (unknown) => {
       unknownNodes.push(unknown);
     });
+    const explicitWithCheck =
+      policyObj.with_check && typeof policyObj.with_check === 'object' && !Array.isArray(policyObj.with_check)
+        ? compilePolicyNode(policyObj.with_check as Record<string, unknown>, (unknown) => {
+            unknownNodes.push(unknown);
+          })
+        : undefined;
     for (const unknown of unknownNodes) {
       findings.push({
         source: 'blueprint',
@@ -487,8 +496,9 @@ function evaluateTablePolicies(
           bucket = { table: tableName, role, privilege, phase, permissive: [], restrictive: [] };
           buckets.set(key, bucket);
         }
-        if (isPermissive) bucket.permissive.push(ast);
-        else bucket.restrictive.push(ast);
+        const phaseAst = phase === 'with_check' && explicitWithCheck ? explicitWithCheck : ast;
+        if (isPermissive) bucket.permissive.push(phaseAst);
+        else bucket.restrictive.push(phaseAst);
       }
     }
   }
@@ -593,7 +603,29 @@ export function analyzeBlueprintAuthz(
   let tableCount = 0;
   let moduleTableCount = 0;
 
-  const tables = Array.isArray(definition.tables) ? definition.tables : [];
+  const hasValidTables = Array.isArray(definition.tables);
+  const hasInvalidTablesType = definition.tables !== undefined && !hasValidTables;
+  const hasAnySection =
+    hasValidTables || Array.isArray(definition.relations) || Array.isArray(definition.modules);
+
+  if (hasInvalidTablesType || !hasAnySection) {
+    findings.push({
+      source: 'blueprint',
+      code: 'INVALID_BLUEPRINT_STRUCTURE',
+      severity: 'error',
+      message: hasInvalidTablesType
+        ? 'Blueprint "tables" must be an array of table definitions.'
+        : 'Blueprint definition is missing a "tables", "relations", or "modules" array.',
+      hint: 'Pass a valid Constructive blueprint JSON file containing a "tables" array (either at root or under "definition").'
+    });
+  }
+
+  const defaultSchema =
+    typeof definition.schema_name === 'string' && definition.schema_name.trim().length > 0
+      ? definition.schema_name.trim()
+      : undefined;
+
+  const tables: unknown[] = Array.isArray(definition.tables) ? definition.tables : [];
   for (const entry of tables) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const tableObj = entry as Record<string, unknown>;
@@ -639,10 +671,16 @@ export function analyzeBlueprintAuthz(
     }
 
     tableCount += 1;
-    const tableName =
+    const rawTableName =
       typeof tableObj.table_name === 'string' && tableObj.table_name.length > 0
         ? tableObj.table_name
         : `table_${tableCount}`;
+    const tableSchema =
+      typeof tableObj.schema_name === 'string' && tableObj.schema_name.trim().length > 0
+        ? tableObj.schema_name.trim()
+        : defaultSchema;
+    const tableName =
+      tableSchema && !rawTableName.includes('.') ? `${tableSchema}.${rawTableName}` : rawTableName;
     const rawPolicies = Array.isArray(tableObj.policies) ? tableObj.policies : [];
     if (rawPolicies.length === 0) {
       findings.push({

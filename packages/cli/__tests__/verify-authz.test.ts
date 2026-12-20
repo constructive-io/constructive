@@ -330,6 +330,119 @@ describe('verify-authz static analysis', () => {
     expect(strict.ok).toBe(false);
     expect(strict.findings.some((f) => f.code === 'NOT_ORG_SCOPED')).toBe(true);
   });
+
+  it('evaluates explicit with_check separately from using on UPDATE policies', () => {
+    const bp = {
+      name: 'update-with-check',
+      definition: {
+        tables: [
+          {
+            table_name: 'tasks',
+            policies: [
+              {
+                $type: 'AuthzEntityMembership',
+                privileges: ['update'],
+                data: { membership_type: 2, entity_field: 'organization_id' },
+                with_check: {
+                  $type: 'AuthzDirectOwner',
+                  data: { owned_by_field: 'owner_id' }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    };
+
+    const result = analyzeBlueprintAuthz(bp, { requireOrgScoped: true });
+    expect(result.ok).toBe(false);
+    expect(result.findings.some((f) => f.code === 'NOT_ORG_SCOPED' && f.phase === 'with_check')).toBe(true);
+  });
+
+  it('gives custom entity_type precedence over membership_type and does not default unspecified membership to org', () => {
+    const bp = {
+      name: 'custom-team',
+      definition: {
+        tables: [
+          {
+            table_name: 'team_docs',
+            policies: [
+              {
+                $type: 'AuthzEntityMembership',
+                privileges: ['select'],
+                data: { entity_type: 'team', membership_type: 2 }
+              },
+              {
+                $type: 'AuthzEntityMembership',
+                privileges: ['insert'],
+                data: {}
+              }
+            ]
+          }
+        ]
+      }
+    };
+
+    const result = analyzeBlueprintAuthz(bp, { requireOrgScoped: true });
+    expect(result.ok).toBe(false);
+    const notOrg = result.findings.filter((f) => f.code === 'NOT_ORG_SCOPED');
+    expect(notOrg.map((f) => f.privilege).sort()).toEqual(['insert', 'select']);
+  });
+
+  it('preserves schema_name on tables so live verification targets the exact schema', () => {
+    const bp = {
+      name: 'multi-schema',
+      definition: {
+        tables: [
+          {
+            schema_name: 'billing_public',
+            table_name: 'invoices',
+            policies: [
+              {
+                $type: 'AuthzEntityMembership',
+                privileges: ['select'],
+                data: { membership_type: 2 }
+              }
+            ]
+          }
+        ]
+      }
+    };
+
+    const result = analyzeBlueprintAuthz(bp, { requireOrgScoped: true });
+    expect(result.ok).toBe(true);
+    expect(result.policies[0].table).toBe('billing_public.invoices');
+  });
+
+  it('rejects malformed blueprints missing tables or with non-array tables', () => {
+    const empty = analyzeBlueprintAuthz({ name: 'empty', definition: {} });
+    expect(empty.ok).toBe(false);
+    expect(empty.findings.some((f) => f.code === 'INVALID_BLUEPRINT_STRUCTURE')).toBe(true);
+
+    const badType = analyzeBlueprintAuthz({ name: 'bad', definition: { tables: 'not-an-array' } });
+    expect(badType.ok).toBe(false);
+    expect(badType.findings.some((f) => f.code === 'INVALID_BLUEPRINT_STRUCTURE')).toBe(true);
+  });
+
+  it('defaults omitted policy role and privileges to authenticated and all four CRUD operations', () => {
+    const bp = {
+      name: 'defaults-check',
+      definition: {
+        tables: [
+          {
+            table_name: 'items',
+            grants: [{ roles: ['anonymous'], privileges: [['select', '*']] }],
+            policies: [{ $type: 'AuthzAllowAll' }]
+          }
+        ]
+      }
+    };
+
+    const result = analyzeBlueprintAuthz(bp);
+    expect(result.ok).toBe(false);
+    expect(result.policies.every((p) => p.role === 'authenticated')).toBe(true);
+    expect(result.findings.filter((f) => f.code === 'ALLOW_ALL_WRITE').length).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe('verify-authz certificate and live Safegres cross-check', () => {

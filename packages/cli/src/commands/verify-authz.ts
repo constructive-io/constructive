@@ -259,7 +259,7 @@ export async function runVerifyAuthz(
         layer: 'Live Catalog Cross-Check',
         status: liveSummary.ok ? 'passed' : 'failed',
         details: liveSummary.ok
-          ? `Database "${liveSummary.database}" (${liveSummary.tableCount} table(s)): RLS, pg_policy, and effective grants match certificate`
+          ? `Database "${liveSummary.database}" (${liveSummary.tableCount} table(s)): RLS enabled, pg_policy clauses present, and effective grants match certificate`
           : `Database "${liveSummary.database}": ${liveSummary.findings.length} catalog discrepancy finding(s)`
       });
     }
