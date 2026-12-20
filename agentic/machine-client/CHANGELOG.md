@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.2](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-client@0.2.1...@constructive-db/machine-client@0.2.2) (2026-12-20)
+
+### Bug Fixes
+
+- **machine-client:** resume from snapshots and recover offline history ([#2216](https://github.com/constructive-io/constructive/issues/2216)) ([ab5f3b3](https://github.com/constructive-io/constructive/commit/ab5f3b39fe7714a98cff2ecd5e55a9745b5fc815))
+
 ## [0.2.1](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-client@0.2.0...@constructive-db/machine-client@0.2.1) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-db/machine-client

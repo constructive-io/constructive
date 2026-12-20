@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.3.0](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.2.2...@constructive-db/coding-host@0.3.0) (2026-12-20)
+
+### Features
+
+- **coding-host:** embeddable session factory for caller-supplied Pi ([#2217](https://github.com/constructive-io/constructive/issues/2217)) ([f1b489f](https://github.com/constructive-io/constructive/commit/f1b489f5209bc88cfc62ae6670ec1396e2d5eb69))
+
 ## [0.2.2](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.2.1...@constructive-db/coding-host@0.2.2) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-db/coding-host

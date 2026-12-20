@@ -1,6 +1,6 @@
 {
   "name": "@constructive-db/coding-host",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Headless Pi coding sessions over the Constructive machine runner's agent stdio contract.",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",
