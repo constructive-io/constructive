@@ -14,6 +14,7 @@ export * from './packaging/sync-versions';
 export * from './packaging/transform';
 export * from './rebundle';
 export * from './resolution/deps';
+export * from './resolution/deps-model';
 export * from './resolution/resolve';
 export * from './utils/spawn';
 export * from './workspace/minimal';
