@@ -35,13 +35,15 @@ export type {
   BlueprintVerificationCertificate,
   BlueprintVerificationCertificatePayload,
   CertificateCrossCheckOptions,
-  CertificateIntegrityResult
+  CertificateIntegrityResult,
+  PerRowColumnFunctionCall
 } from './checks/certificate';
 export {
   BLUEPRINT_CERTIFICATE_SCHEMA_VERSION,
   canonicalJsonStringify,
   checkBlueprintCertificate,
   computeCertificateSha256,
+  findPerRowColumnFunctionCalls,
   verifyCertificateIntegrity
 } from './checks/certificate';
 export { checkUntrustedColumnGrants } from './checks/column-grants';

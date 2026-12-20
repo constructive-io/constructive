@@ -231,9 +231,9 @@ export async function runVerifyAuthz(
       loadedCertificate ??
       (blueprintResult && blueprintResult.ok
         ? buildInMemoryCertificate(blueprintResult, {
-            requireOrgScoped: input.require_org_scoped,
-            orgMembershipType: input.org_membership_type
-          })
+          requireOrgScoped: input.require_org_scoped,
+          orgMembershipType: input.org_membership_type
+        })
         : undefined);
 
     if (!certForLive) {
@@ -247,7 +247,7 @@ export async function runVerifyAuthz(
         database: input.database,
         schema: input.pg_schema
       });
-      liveSummary = crossCheckCertificateAgainstCatalog(tables, roleGraph, certForLive, {
+      liveSummary = await crossCheckCertificateAgainstCatalog(tables, roleGraph, certForLive, {
         database,
         schema: input.pg_schema,
         ignoreRoles: input.ignore_role
@@ -257,7 +257,7 @@ export async function runVerifyAuthz(
         layer: 'Live Catalog Cross-Check',
         status: liveSummary.ok ? 'passed' : 'failed',
         details: liveSummary.ok
-          ? `Database "${liveSummary.database}" (${liveSummary.tableCount} table(s)): RLS enabled, pg_policy clauses present, and effective grants match certificate`
+          ? `Database "${liveSummary.database}" (${liveSummary.tableCount} table(s)): RLS enabled, pg_policy ASTs verified, and effective grants match certificate`
           : `Database "${liveSummary.database}": ${liveSummary.findings.length} catalog discrepancy finding(s)`
       });
     }

@@ -267,108 +267,108 @@ function compilePolicyNode(
 
 export function simplifyPolicyAst(ast: PolicyAst): PolicyAst {
   switch (ast.tag) {
-    case 'And': {
-      const left = simplifyPolicyAst(ast.left);
-      const right = simplifyPolicyAst(ast.right);
-      if (left.tag === 'AuthzDenyAll' || right.tag === 'AuthzDenyAll') return { tag: 'AuthzDenyAll' };
-      if (left.tag === 'AuthzAllowAll') return right;
-      if (right.tag === 'AuthzAllowAll') return left;
-      return { tag: 'And', left, right };
-    }
-    case 'Or': {
-      const left = simplifyPolicyAst(ast.left);
-      const right = simplifyPolicyAst(ast.right);
-      if (left.tag === 'AuthzAllowAll' || right.tag === 'AuthzAllowAll') return { tag: 'AuthzAllowAll' };
-      if (left.tag === 'AuthzDenyAll') return right;
-      if (right.tag === 'AuthzDenyAll') return left;
-      return { tag: 'Or', left, right };
-    }
-    case 'Not': {
-      const inner = simplifyPolicyAst(ast.inner);
-      if (inner.tag === 'AuthzAllowAll') return { tag: 'AuthzDenyAll' };
-      if (inner.tag === 'AuthzDenyAll') return { tag: 'AuthzAllowAll' };
-      return { tag: 'Not', inner };
-    }
-    default:
-      return ast;
+  case 'And': {
+    const left = simplifyPolicyAst(ast.left);
+    const right = simplifyPolicyAst(ast.right);
+    if (left.tag === 'AuthzDenyAll' || right.tag === 'AuthzDenyAll') return { tag: 'AuthzDenyAll' };
+    if (left.tag === 'AuthzAllowAll') return right;
+    if (right.tag === 'AuthzAllowAll') return left;
+    return { tag: 'And', left, right };
+  }
+  case 'Or': {
+    const left = simplifyPolicyAst(ast.left);
+    const right = simplifyPolicyAst(ast.right);
+    if (left.tag === 'AuthzAllowAll' || right.tag === 'AuthzAllowAll') return { tag: 'AuthzAllowAll' };
+    if (left.tag === 'AuthzDenyAll') return right;
+    if (right.tag === 'AuthzDenyAll') return left;
+    return { tag: 'Or', left, right };
+  }
+  case 'Not': {
+    const inner = simplifyPolicyAst(ast.inner);
+    if (inner.tag === 'AuthzAllowAll') return { tag: 'AuthzDenyAll' };
+    if (inner.tag === 'AuthzDenyAll') return { tag: 'AuthzAllowAll' };
+    return { tag: 'Not', inner };
+  }
+  default:
+    return ast;
   }
 }
 
 export function isPolicyMonotonic(ast: PolicyAst): boolean {
   switch (ast.tag) {
-    case 'Not':
-      return ast.inner.tag === 'AuthzAllowAll' || ast.inner.tag === 'AuthzDenyAll';
-    case 'And':
-    case 'Or':
-      return isPolicyMonotonic(ast.left) && isPolicyMonotonic(ast.right);
-    default:
-      return true;
+  case 'Not':
+    return ast.inner.tag === 'AuthzAllowAll' || ast.inner.tag === 'AuthzDenyAll';
+  case 'And':
+  case 'Or':
+    return isPolicyMonotonic(ast.left) && isPolicyMonotonic(ast.right);
+  default:
+    return true;
   }
 }
 
 export function isPolicyOrgScoped(ast: PolicyAst, orgMembershipType: number): boolean {
   switch (ast.tag) {
-    case 'AuthzDenyAll':
-      return true;
-    case 'AuthzEntityMembership':
-    case 'AuthzMemberOwner':
-    case 'AuthzRelatedEntityMembership':
-    case 'AuthzRelatedMemberOwner':
-      return ast.membershipType === orgMembershipType;
-    case 'And':
-      return isPolicyOrgScoped(ast.left, orgMembershipType) || isPolicyOrgScoped(ast.right, orgMembershipType);
-    case 'Or':
-      return isPolicyOrgScoped(ast.left, orgMembershipType) && isPolicyOrgScoped(ast.right, orgMembershipType);
-    default:
-      return false;
+  case 'AuthzDenyAll':
+    return true;
+  case 'AuthzEntityMembership':
+  case 'AuthzMemberOwner':
+  case 'AuthzRelatedEntityMembership':
+  case 'AuthzRelatedMemberOwner':
+    return ast.membershipType === orgMembershipType;
+  case 'And':
+    return isPolicyOrgScoped(ast.left, orgMembershipType) || isPolicyOrgScoped(ast.right, orgMembershipType);
+  case 'Or':
+    return isPolicyOrgScoped(ast.left, orgMembershipType) && isPolicyOrgScoped(ast.right, orgMembershipType);
+  default:
+    return false;
   }
 }
 
 function containsOrgMembershipNode(ast: PolicyAst, orgMembershipType: number): boolean {
   switch (ast.tag) {
-    case 'AuthzEntityMembership':
-    case 'AuthzMemberOwner':
-    case 'AuthzRelatedEntityMembership':
-    case 'AuthzRelatedMemberOwner':
-      return ast.membershipType === orgMembershipType;
-    case 'And':
-    case 'Or':
-      return (
-        containsOrgMembershipNode(ast.left, orgMembershipType) ||
+  case 'AuthzEntityMembership':
+  case 'AuthzMemberOwner':
+  case 'AuthzRelatedEntityMembership':
+  case 'AuthzRelatedMemberOwner':
+    return ast.membershipType === orgMembershipType;
+  case 'And':
+  case 'Or':
+    return (
+      containsOrgMembershipNode(ast.left, orgMembershipType) ||
         containsOrgMembershipNode(ast.right, orgMembershipType)
-      );
-    case 'Not':
-      return containsOrgMembershipNode(ast.inner, orgMembershipType);
-    default:
-      return false;
+    );
+  case 'Not':
+    return containsOrgMembershipNode(ast.inner, orgMembershipType);
+  default:
+    return false;
   }
 }
 
 export function hasCrossTenantOrLeak(ast: PolicyAst, orgMembershipType: number): boolean {
   if (isPolicyOrgScoped(ast, orgMembershipType)) return false;
   switch (ast.tag) {
-    case 'Or': {
-      const leftOrg = containsOrgMembershipNode(ast.left, orgMembershipType);
-      const rightOrg = containsOrgMembershipNode(ast.right, orgMembershipType);
-      const leftScoped = isPolicyOrgScoped(ast.left, orgMembershipType);
-      const rightScoped = isPolicyOrgScoped(ast.right, orgMembershipType);
-      if ((leftOrg && !rightScoped) || (rightOrg && !leftScoped)) {
-        return true;
-      }
-      return (
-        hasCrossTenantOrLeak(ast.left, orgMembershipType) ||
-        hasCrossTenantOrLeak(ast.right, orgMembershipType)
-      );
+  case 'Or': {
+    const leftOrg = containsOrgMembershipNode(ast.left, orgMembershipType);
+    const rightOrg = containsOrgMembershipNode(ast.right, orgMembershipType);
+    const leftScoped = isPolicyOrgScoped(ast.left, orgMembershipType);
+    const rightScoped = isPolicyOrgScoped(ast.right, orgMembershipType);
+    if ((leftOrg && !rightScoped) || (rightOrg && !leftScoped)) {
+      return true;
     }
-    case 'And':
-      return (
-        hasCrossTenantOrLeak(ast.left, orgMembershipType) ||
+    return (
+      hasCrossTenantOrLeak(ast.left, orgMembershipType) ||
         hasCrossTenantOrLeak(ast.right, orgMembershipType)
-      );
-    case 'Not':
-      return hasCrossTenantOrLeak(ast.inner, orgMembershipType);
-    default:
-      return false;
+    );
+  }
+  case 'And':
+    return (
+      hasCrossTenantOrLeak(ast.left, orgMembershipType) ||
+        hasCrossTenantOrLeak(ast.right, orgMembershipType)
+    );
+  case 'Not':
+    return hasCrossTenantOrLeak(ast.inner, orgMembershipType);
+  default:
+    return false;
   }
 }
 
@@ -465,8 +465,8 @@ function evaluateTablePolicies(
     const explicitWithCheck =
       policyObj.with_check && typeof policyObj.with_check === 'object' && !Array.isArray(policyObj.with_check)
         ? compilePolicyNode(policyObj.with_check as Record<string, unknown>, (unknown) => {
-            unknownNodes.push(unknown);
-          })
+          unknownNodes.push(unknown);
+        })
         : undefined;
     for (const unknown of unknownNodes) {
       findings.push({
@@ -508,9 +508,9 @@ function evaluateTablePolicies(
       bucket.permissive.length === 0
         ? { tag: 'AuthzDenyAll' }
         : bucket.permissive.slice(1).reduce<PolicyAst>(
-            (acc, next) => ({ tag: 'Or', left: acc, right: next }),
-            bucket.permissive[0]
-          );
+          (acc, next) => ({ tag: 'Or', left: acc, right: next }),
+          bucket.permissive[0]
+        );
 
     const effectiveRaw = bucket.restrictive.reduce<PolicyAst>(
       (acc, next) => ({ tag: 'And', left: acc, right: next }),
@@ -753,7 +753,7 @@ export function buildInMemoryCertificate(
     phase: p.phase,
     monotonic: p.monotonic,
     orgScoped: p.orgScoped,
-    simplifiedAst: p.simplifiedAst
+    allowUnconditional: p.simplifiedAst.tag === 'AuthzAllowAll'
   }));
 
   const payload: BlueprintVerificationCertificatePayload = {
@@ -764,13 +764,7 @@ export function buildInMemoryCertificate(
     proofBasis: {
       prover: 'constructive-cli-static',
       semanticsPackage: '@constructive-io/cli',
-      coveredAuthzNodeCount: REGISTERED_AUTHZ_NODES.size,
-      theorems: [
-        'ConjunctiveNarrowing',
-        'GrantRevocationMonotonic',
-        'OrgScopedIsolation',
-        'SimplifyPreservesSemantics'
-      ]
+      theorems: []
     },
     options: {
       requireOrgScoped: options.requireOrgScoped ?? false,
@@ -852,13 +846,13 @@ export function validateCertificateAgainstBlueprint(
   };
 }
 
-export function crossCheckCertificateAgainstCatalog(
+export async function crossCheckCertificateAgainstCatalog(
   tables: readonly TableSnapshot[],
   graph: RoleGraph,
   certificate: BlueprintVerificationCertificate,
   options: { database: string; schema?: string; ignoreRoles?: string[] }
-): LiveCrossCheckSummary {
-  const rawFindings: SafegresFinding[] = checkBlueprintCertificate(tables, graph, certificate, {
+): Promise<LiveCrossCheckSummary> {
+  const rawFindings: SafegresFinding[] = await checkBlueprintCertificate(tables, graph, certificate, {
     schema: options.schema,
     ignoreRoles: options.ignoreRoles
   });

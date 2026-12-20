@@ -1,12 +1,12 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { PassThrough, Writable } from 'stream';
 import {
   type BlueprintVerificationCertificate,
   type RoleGraph,
   type TableSnapshot
 } from 'safegres';
+import { PassThrough, Writable } from 'stream';
 
 import {
   analyzeBlueprintAuthz,
@@ -71,11 +71,17 @@ function makeValidCertificate(blueprint: Record<string, unknown>): BlueprintVeri
   return buildInMemoryCertificate(analysis, { requireOrgScoped: true });
 }
 
+const ORG_MEMBERSHIP_PREDICATE =
+  'organization_id = ANY (ARRAY(SELECT m.entity_id FROM app_memberships.org_memberships AS m WHERE m.actor_id = ((SELECT current_principal_id()))))';
+
+const ORG_MEMBER_OWNER_PREDICATE =
+  `owner_id = ((SELECT current_principal_id())) AND ${ORG_MEMBERSHIP_PREDICATE}`;
+
 function makeMatchingCatalog(): {
   database: string;
   tables: TableSnapshot[];
   roleGraph: RoleGraph;
-} {
+  } {
   const roleGraph: RoleGraph = new Map([
     [
       'authenticated',
@@ -123,7 +129,7 @@ function makeMatchingCatalog(): {
             permissive: true,
             roles: ['authenticated'],
             cmd: 'SELECT',
-            using: 'is_org_member(organization_id)',
+            using: ORG_MEMBERSHIP_PREDICATE,
             withCheck: null
           },
           {
@@ -132,22 +138,22 @@ function makeMatchingCatalog(): {
             roles: ['authenticated'],
             cmd: 'INSERT',
             using: null,
-            withCheck: 'is_org_member(organization_id)'
+            withCheck: ORG_MEMBERSHIP_PREDICATE
           },
           {
             name: 'contacts_update_owner',
             permissive: true,
             roles: ['authenticated'],
             cmd: 'UPDATE',
-            using: 'is_org_member(organization_id) AND owner_id = current_user_id()',
-            withCheck: 'is_org_member(organization_id) AND owner_id = current_user_id()'
+            using: ORG_MEMBER_OWNER_PREDICATE,
+            withCheck: ORG_MEMBER_OWNER_PREDICATE
           },
           {
             name: 'contacts_delete_owner',
             permissive: true,
             roles: ['authenticated'],
             cmd: 'DELETE',
-            using: 'is_org_member(organization_id) AND owner_id = current_user_id()',
+            using: ORG_MEMBER_OWNER_PREDICATE,
             withCheck: null
           }
         ]
@@ -536,6 +542,34 @@ describe('verify-authz certificate and live Safegres cross-check', () => {
     expect(grantReport.ok).toBe(false);
     expect(grantReport.live?.ok).toBe(false);
     expect(grantReport.findings.some((f) => f.code === 'CERT4')).toBe(true);
+  });
+
+  it('rejects trivially permissive USING (true) (CERT5) and per-row column-argument functions (CERT6) via Safegres AST checks', async () => {
+    const blueprint = makeSafeOrgBlueprint();
+    const bpPath = path.join(tmpDir, 'blueprint.json');
+    fs.writeFileSync(bpPath, JSON.stringify(blueprint, null, 2));
+
+    const trivialCatalog = makeMatchingCatalog();
+    trivialCatalog.tables[0].policies[0].using = 'true';
+    const trivialReport = await runVerifyAuthz(
+      { blueprint: bpPath, live: true },
+      tmpDir,
+      async () => trivialCatalog
+    );
+    expect(trivialReport.ok).toBe(false);
+    expect(trivialReport.live?.ok).toBe(false);
+    expect(trivialReport.findings.some((f) => f.code === 'CERT5')).toBe(true);
+
+    const perRowFnCatalog = makeMatchingCatalog();
+    perRowFnCatalog.tables[0].policies[0].using = 'is_org_member(organization_id)';
+    const perRowFnReport = await runVerifyAuthz(
+      { blueprint: bpPath, live: true },
+      tmpDir,
+      async () => perRowFnCatalog
+    );
+    expect(perRowFnReport.ok).toBe(false);
+    expect(perRowFnReport.live?.ok).toBe(false);
+    expect(perRowFnReport.findings.some((f) => f.code === 'CERT6')).toBe(true);
   });
 });
 

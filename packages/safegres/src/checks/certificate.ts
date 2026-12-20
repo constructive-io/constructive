@@ -5,18 +5,30 @@
  *
  * Keeps `safegres` completely standalone (zero dependency on closed-source
  * packages) by validating the canonical JSON SHA-256 envelope directly and
- * checking catalog reality against the certificate's attested policy surface:
+ * verifying live PostgreSQL `pg_policy` ASTs (via `pgsql-parser`) against the
+ * certificate's attested policy surface:
  *
  *   - CERT1 (critical): certificate schema/integrity/verified status invalid
  *   - CERT2 (critical): certified table has RLS disabled (or is missing)
- *   - CERT3 (high):     certified (table, role, privilege, phase) lacks an
- *                       applicable permissive policy clause in PostgreSQL
+ *   - CERT3 (high):     certified (table, role, privilege, phase) lacks a valid,
+ *                       parseable permissive policy clause in PostgreSQL
  *   - CERT4 (high):     certified table grants an effective RLS privilege to a
  *                       role that is not attested in the certificate
+ *   - CERT5 (critical): matching `pg_policy` clause is trivially permissive
+ *                       (`USING (true)` / `WITH CHECK (true)`) when the
+ *                       certificate does not attest `allowUnconditional: true`
+ *   - CERT6 (high):     matching `pg_policy` clause passes a table column into a
+ *                       function call (e.g. `is_org_member(organization_id)`),
+ *                       forcing per-row evaluation instead of an inline
+ *                       indexable InitPlan predicate
  */
 
+import { NodePath, walk } from '@pgsql/traverse';
 import * as crypto from 'crypto';
 
+import { boolConst } from '../ast/helpers';
+import { parsePolicyExpression,type PgAstNode, type PolicyExpression } from '../ast/parse';
+import { columnRefPath, funcNameQualified } from '../ast/walk';
 import type { PgPrivilege, PolicyInfo, TableSnapshot } from '../pg/introspect';
 import type { Finding } from '../types';
 import { CLAUSE_REQUIRED, POLICY_CMDS } from './coverage';
@@ -27,7 +39,7 @@ export const BLUEPRINT_CERTIFICATE_SCHEMA_VERSION = '1.0' as const;
 export interface BlueprintCertificateProofBasis {
   readonly prover: string;
   readonly semanticsPackage: string;
-  readonly coveredAuthzNodeCount: number;
+  readonly coveredAuthzNodeCount?: number;
   readonly theorems: readonly string[];
 }
 
@@ -53,7 +65,13 @@ export interface BlueprintCertificatePolicyEntry {
   readonly phase: 'using' | 'with_check';
   readonly monotonic: boolean;
   readonly orgScoped: boolean;
-  readonly simplifiedAst: unknown;
+  /**
+   * Whether the certified policy intentionally allows unconditional access
+   * (`USING (true)` / `WITH CHECK (true)`). When absent or false, CERT5 rejects
+   * trivially permissive clauses in PostgreSQL.
+   */
+  readonly allowUnconditional?: boolean;
+  readonly simplifiedAst?: unknown;
 }
 
 export interface BlueprintCertificateFinding {
@@ -95,6 +113,11 @@ export interface CertificateCrossCheckOptions {
   ignoreRoles?: string[];
   /** Emit CERT2 when a certified table is absent from `tables` (default: true). */
   requireAllTables?: boolean;
+}
+
+export interface PerRowColumnFunctionCall {
+  readonly fn: string;
+  readonly column: string;
 }
 
 const RLS_PRIVILEGES = new Set<string>(['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
@@ -193,20 +216,83 @@ function policyAppliesToRole(
   return ancestors.some((a) => p.roles.includes(a));
 }
 
-function hasPolicyClauseForRole(
+function matchingPolicyClausesForRole(
   table: TableSnapshot,
   role: string,
   privilege: PgPrivilege,
   phase: 'using' | 'with_check',
   graph: RoleGraph
-): boolean {
-  return table.policies.some(
+): PolicyInfo[] {
+  return table.policies.filter(
     (p) =>
       p.permissive &&
       POLICY_CMDS[p.cmd].includes(privilege) &&
       policyAppliesToRole(p, role, graph) &&
       (phase === 'using' ? p.using != null : p.withCheck != null)
   );
+}
+
+function isInsideFromSubquery(path: NodePath): boolean {
+  for (let cursor = path.parent; cursor; cursor = cursor.parent) {
+    if (cursor.tag !== 'SubLink') continue;
+    const sublink = cursor.node as Record<string, unknown>;
+    const subselect = sublink.subselect as Record<string, unknown> | undefined;
+    const stmt = (subselect?.SelectStmt ?? subselect) as Record<string, unknown> | undefined;
+    const from = stmt?.fromClause;
+    if (Array.isArray(from) && from.length > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Walks a parsed PostgreSQL policy AST and reports every `FuncCall` that
+ * receives a column of the policy's own table as an argument (e.g.
+ * `is_org_member(organization_id)` or `check_access(contacts.organization_id)`).
+ *
+ * Passing a row column into a function forces PostgreSQL to execute the
+ * function per candidate row and prevents index scans and uncorrelated
+ * InitPlan hoisting (`col = ANY (ARRAY(SELECT ... WHERE actor_id = (SELECT ...)))`).
+ */
+export function findPerRowColumnFunctionCalls(
+  expr: PgAstNode,
+  tableName: string
+): PerRowColumnFunctionCall[] {
+  const out: PerRowColumnFunctionCall[] = [];
+  const seen = new Set<string>();
+
+  walk(expr as object, (path: NodePath) => {
+    if (path.tag !== 'FuncCall') return;
+    const funcNode = path.node as Record<string, unknown>;
+    const args = funcNode.args;
+    if (!Array.isArray(args) || args.length === 0) return;
+
+    const fn = funcNameQualified(funcNode);
+    if (!fn) return;
+    const funcInsideFrom = isInsideFromSubquery(path);
+
+    for (const arg of args) {
+      walk(arg as object, (argPath: NodePath) => {
+        if (argPath.tag !== 'ColumnRef') return;
+        const parts = columnRefPath(argPath.node as Record<string, unknown>);
+        if (parts.length === 0 || parts[parts.length - 1] === '*') return;
+
+        let column: string | null = null;
+        if (parts.length === 2 && parts[0] === tableName) {
+          column = parts[1];
+        } else if (parts.length === 1 && !funcInsideFrom && !isInsideFromSubquery(argPath)) {
+          column = parts[0];
+        }
+        if (!column) return;
+
+        const key = `${fn}:${column}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ fn, column });
+      });
+    }
+  });
+
+  return out;
 }
 
 function findMatchingTable(
@@ -230,14 +316,15 @@ function findMatchingTable(
 
 /**
  * Cross-checks a Blueprint Verification Certificate against introspected
- * PostgreSQL tables and the Safegres effective-grant lattice.
+ * PostgreSQL tables, parsed `pg_policy` ASTs, and the Safegres effective-grant
+ * lattice.
  */
-export function checkBlueprintCertificate(
+export async function checkBlueprintCertificate(
   tables: readonly TableSnapshot[],
   graph: RoleGraph,
   certificate: BlueprintVerificationCertificate,
   options: CertificateCrossCheckOptions = {}
-): Finding[] {
+): Promise<Finding[]> {
   const findings: Finding[] = [];
   const integrity = verifyCertificateIntegrity(certificate);
   if (!integrity.valid) {
@@ -257,6 +344,15 @@ export function checkBlueprintCertificate(
 
   const requireAllTables = options.requireAllTables ?? true;
   const ignoreRoles = new Set(options.ignoreRoles ?? []);
+  const parseCache = new Map<string, Promise<PolicyExpression | null>>();
+  const parseCached = (expr: string): Promise<PolicyExpression | null> => {
+    let pending = parseCache.get(expr);
+    if (!pending) {
+      pending = parsePolicyExpression(expr);
+      parseCache.set(expr, pending);
+    }
+    return pending;
+  };
 
   // Group certified policies by table name
   const policiesByTable = new Map<string, BlueprintCertificatePolicyEntry[]>();
@@ -313,6 +409,8 @@ export function checkBlueprintCertificate(
 
     // Track attested (role, privilege) pairs for CERT4
     const attested = new Set<string>();
+    const reportedCert5 = new Set<string>();
+    const reportedCert6 = new Set<string>();
 
     for (const entry of entries) {
       const priv = normalizePrivilege(entry.privilege);
@@ -322,7 +420,14 @@ export function checkBlueprintCertificate(
       // CERT3: check that the required policy clause actually exists in pg_policy
       const requiredClause = CLAUSE_REQUIRED[priv];
       if (!requiredClause) continue;
-      if (!hasPolicyClauseForRole(table, entry.role, priv, entry.phase, graph)) {
+      const matchingPolicies = matchingPolicyClausesForRole(
+        table,
+        entry.role,
+        priv,
+        entry.phase,
+        graph
+      );
+      if (matchingPolicies.length === 0) {
         findings.push({
           code: 'CERT3',
           severity: 'high',
@@ -336,6 +441,79 @@ export function checkBlueprintCertificate(
           message: `Certified ${entry.phase.toUpperCase()} policy for ${entry.role} ${priv} on ${table.schema}.${table.name} is missing in PostgreSQL`,
           hint: 'Re-run blueprint policy deployment so PostgreSQL pg_policy matches the verification certificate.'
         });
+        continue;
+      }
+
+      const phaseLabel = entry.phase === 'using' ? 'USING' : 'WITH CHECK';
+      for (const policy of matchingPolicies) {
+        const expr = entry.phase === 'using' ? policy.using : policy.withCheck;
+        if (!expr) continue;
+
+        const parsed = await parseCached(expr);
+        if (!parsed) {
+          findings.push({
+            code: 'CERT3',
+            severity: 'high',
+            category: 'match',
+            direction: 'fail-closed',
+            dimension: 'security',
+            schema: table.schema,
+            table: table.name,
+            policy: policy.name,
+            role: entry.role,
+            privilege: priv,
+            message: `Policy "${policy.name}" on ${table.schema}.${table.name} has an unparseable ${phaseLabel} expression in PostgreSQL`,
+            hint: 'Inspect pg_policy and re-deploy the compiled policy expression.'
+          });
+          continue;
+        }
+
+        // CERT5: reject trivially permissive USING (true) / WITH CHECK (true)
+        // when the certificate does not attest unconditional access.
+        if (boolConst(parsed.ast) === true && entry.allowUnconditional !== true) {
+          const key = `${policy.name}:${entry.phase}:${entry.role}:${priv}`;
+          if (!reportedCert5.has(key)) {
+            reportedCert5.add(key);
+            findings.push({
+              code: 'CERT5',
+              severity: 'critical',
+              category: 'match',
+              direction: 'fail-open',
+              dimension: 'security',
+              schema: table.schema,
+              table: table.name,
+              policy: policy.name,
+              role: entry.role,
+              privilege: priv,
+              message: `Policy "${policy.name}" on ${table.schema}.${table.name} has a trivially permissive ${phaseLabel} (true) clause, but certificate "${certificate.blueprint}" does not attest unconditional ${entry.role} ${priv} access`,
+              hint: 'Replace the unconditional clause with the compiled scoped predicate from the blueprint.'
+            });
+          }
+        }
+
+        // CERT6: reject per-row function calls that pass a column of the table
+        // into a function (e.g. is_org_member(organization_id)).
+        const perRowCalls = findPerRowColumnFunctionCalls(parsed.ast, table.name);
+        for (const call of perRowCalls) {
+          const key = `${policy.name}:${entry.phase}:${call.fn}:${call.column}`;
+          if (reportedCert6.has(key)) continue;
+          reportedCert6.add(key);
+          findings.push({
+            code: 'CERT6',
+            severity: 'high',
+            category: 'match',
+            direction: 'neutral',
+            dimension: 'perf',
+            schema: table.schema,
+            table: table.name,
+            policy: policy.name,
+            role: entry.role,
+            privilege: priv,
+            message: `Policy "${policy.name}" on ${table.schema}.${table.name} passes table column "${call.column}" into ${call.fn}() in ${phaseLabel}, forcing per-row function evaluation`,
+            hint: `Inline the check as a planner-hoistable predicate (e.g. "${call.column} = ANY (ARRAY(SELECT ... WHERE actor_id = (SELECT ...)))") so PostgreSQL evaluates it as an uncorrelated InitPlan and can use an index on "${call.column}".`,
+            context: { function: call.fn, column: call.column, clause: phaseLabel }
+          });
+        }
       }
     }
 
