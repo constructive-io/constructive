@@ -79,7 +79,7 @@ jobs:
 
           pnpm -r publish --access public --no-git-checks
 
-          if [[ "$release_sha" != "$previous_head" ]]; then
+          if [[ "$(git log -1 --format=%s)" == 'chore(release): publish' ]]; then
             echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
           fi
 
