@@ -156,9 +156,7 @@ async function defaultIntrospectLiveCatalog(options: {
   });
   await client.connect();
   try {
-    const tables = await introspectTables(client, {
-      schemas: options.schema ? [options.schema] : undefined
-    });
+    const tables = await introspectTables(client);
     const roleGraph = await introspectRoleGraph(client);
     return { database, tables, roleGraph };
   } finally {
