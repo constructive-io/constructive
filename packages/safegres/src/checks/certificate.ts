@@ -217,10 +217,9 @@ function findMatchingTable(
     return tables.find((t) => t.schema === schema && t.name === name);
   }
   if (defaultSchema) {
-    const exact = tables.find(
+    return tables.find(
       (t) => t.schema === defaultSchema && t.name === certTableName
     );
-    if (exact) return exact;
   }
   return tables.find((t) => t.name === certTableName);
 }

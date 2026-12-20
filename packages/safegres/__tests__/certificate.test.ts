@@ -152,6 +152,14 @@ describe('Safegres blueprint proof certificate cross-checking', () => {
 
     const missing = checkBlueprintCertificate([], makeGraph(), cert);
     expect(missing.map((f) => f.code)).toEqual(['CERT2']);
+
+    const wrongSchema = checkBlueprintCertificate(
+      [makeTable({ schema: 'other_schema' })],
+      makeGraph(),
+      cert,
+      { schema: 'app_public' }
+    );
+    expect(wrongSchema.map((f) => f.code)).toEqual(['CERT2']);
   });
 
   it('flags CERT3 when a certified policy clause is missing from pg_policy', () => {
