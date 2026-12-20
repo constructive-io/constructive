@@ -297,4 +297,12 @@ describe('pool timeouts configuration', () => {
       expect(getPgQueryTimeout({ queryTimeoutMillis: 0 }, 130000)).toBe(0);
     });
   });
+
+  it('starts connections with the session settings asked for, as startup options', () => {
+    expect(getPgPoolConfig().options).toBeUndefined();
+    expect(getPgPoolConfig({ sessionSettings: {} }).options).toBeUndefined();
+    expect(getPgPoolConfig({
+      sessionSettings: { jit_optimize_above_cost: '-1', application_name: 'a b\\c' }
+    }).options).toBe('-c jit_optimize_above_cost=-1 -c application_name=a\\ b\\\\c');
+  });
 });

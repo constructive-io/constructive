@@ -54,6 +54,7 @@ import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
 import { withQueryDeadline } from './query-deadline';
 import { createPlatformRefusalRecorder, installRefusalRecorder } from './refusals/recorder';
+import { withSessionReset } from './session-reset';
 import type { ShutdownTimings } from './shutdown';
 import { resolveShutdownTimings, stopOnSignals } from './shutdown';
 
@@ -113,8 +114,9 @@ class Server {
 
   constructor(opts: ConstructiveOptions) {
     // Every database pool the server and its middleware open comes from
-    // these options, so each one gets the query deadline.
-    this.opts = withQueryDeadline(getEnvOptions(opts));
+    // these options, so each one gets the query deadline and resets the
+    // session of every connection it takes back.
+    this.opts = withSessionReset(withQueryDeadline(getEnvOptions(opts)));
     const effectiveOpts = this.opts;
     const observabilityRequested = isGraphqlObservabilityRequested();
     const observabilityEnabled = isGraphqlObservabilityEnabled(effectiveOpts.server?.host);
