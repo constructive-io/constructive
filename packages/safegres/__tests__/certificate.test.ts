@@ -10,11 +10,11 @@ import type { RoleGraph } from '../src/checks/lattice';
 import type { TableSnapshot } from '../src/pg/introspect';
 
 /**
- * Representative AST-compiled inline RLS predicate using an uncorrelated
- * `ANY (ARRAY(SELECT ...))` InitPlan and hoisted `(SELECT ...)` identity call.
+ * Representative inline PostgreSQL RLS predicate using a hoisted scalar
+ * sub-select and direct column comparison (no per-row column-argument function).
  */
 const ORG_MEMBERSHIP_USING =
-  'entity_id = ANY (ARRAY(SELECT m.entity_id FROM app_memberships.org_memberships AS m WHERE m.actor_id = ((SELECT current_principal_id()))))';
+  'tenant_id IN (SELECT m.tenant_id FROM app_public.memberships AS m WHERE m.user_id = (SELECT current_user_id()))';
 
 function makeCertificate(
   overrides: Partial<BlueprintVerificationCertificatePayload> = {}

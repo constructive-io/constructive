@@ -250,8 +250,7 @@ function isInsideFromSubquery(path: NodePath): boolean {
  * `is_org_member(organization_id)` or `check_access(contacts.organization_id)`).
  *
  * Passing a row column into a function forces PostgreSQL to execute the
- * function per candidate row and prevents index scans and uncorrelated
- * InitPlan hoisting (`col = ANY (ARRAY(SELECT ... WHERE actor_id = (SELECT ...)))`).
+ * function per candidate row and prevents index scans and planner hoisting.
  */
 export function findPerRowColumnFunctionCalls(
   expr: PgAstNode,
@@ -510,7 +509,7 @@ export async function checkBlueprintCertificate(
             role: entry.role,
             privilege: priv,
             message: `Policy "${policy.name}" on ${table.schema}.${table.name} passes table column "${call.column}" into ${call.fn}() in ${phaseLabel}, forcing per-row function evaluation`,
-            hint: `Inline the check as a planner-hoistable predicate (e.g. "${call.column} = ANY (ARRAY(SELECT ... WHERE actor_id = (SELECT ...)))") so PostgreSQL evaluates it as an uncorrelated InitPlan and can use an index on "${call.column}".`,
+            hint: `Rewrite the predicate as an indexable inline expression (comparing "${call.column}" directly against a subquery or hoisted "(SELECT ...)" expression) instead of passing a row column into a function.`,
             context: { function: call.fn, column: call.column, clause: phaseLabel }
           });
         }

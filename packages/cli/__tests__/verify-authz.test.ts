@@ -72,10 +72,10 @@ function makeValidCertificate(blueprint: Record<string, unknown>): BlueprintVeri
 }
 
 const ORG_MEMBERSHIP_PREDICATE =
-  'organization_id = ANY (ARRAY(SELECT m.entity_id FROM app_memberships.org_memberships AS m WHERE m.actor_id = ((SELECT current_principal_id()))))';
+  'organization_id IN (SELECT m.organization_id FROM app_public.memberships AS m WHERE m.user_id = (SELECT current_user_id()))';
 
 const ORG_MEMBER_OWNER_PREDICATE =
-  `owner_id = ((SELECT current_principal_id())) AND ${ORG_MEMBERSHIP_PREDICATE}`;
+  `owner_id = (SELECT current_user_id()) AND ${ORG_MEMBERSHIP_PREDICATE}`;
 
 function makeMatchingCatalog(): {
   database: string;
