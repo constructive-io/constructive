@@ -159,6 +159,10 @@ export function verifyCertificateIntegrity(
     );
   }
 
+  if (!Array.isArray(certificate.policies)) {
+    errors.push('Certificate is malformed: "policies" must be an array.');
+  }
+
   if (!certificate.verified || (certificate.summary?.errorCount ?? 0) > 0) {
     errors.push(
       `Certificate for "${certificate.blueprint}" is not verified (errorCount=${certificate.summary?.errorCount ?? 'unknown'}).`

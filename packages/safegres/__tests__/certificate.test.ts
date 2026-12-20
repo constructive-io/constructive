@@ -139,6 +139,18 @@ describe('Safegres blueprint proof certificate cross-checking', () => {
     });
     const unverifiedFindings = checkBlueprintCertificate([makeTable()], makeGraph(), unverified);
     expect(unverifiedFindings.some((f) => f.code === 'CERT1')).toBe(true);
+
+    const malformedPayload = {
+      ...makeCertificate(),
+      policies: undefined as unknown as BlueprintVerificationCertificate['policies']
+    };
+    const { certificateSha256: _ignored, ...rawPayload } = malformedPayload;
+    const malformed: BlueprintVerificationCertificate = {
+      ...rawPayload,
+      certificateSha256: computeCertificateSha256(rawPayload)
+    };
+    const malformedFindings = checkBlueprintCertificate([makeTable()], makeGraph(), malformed);
+    expect(malformedFindings.some((f) => f.code === 'CERT1')).toBe(true);
   });
 
   it('flags CERT2 when a certified table has RLS disabled or is missing', () => {
