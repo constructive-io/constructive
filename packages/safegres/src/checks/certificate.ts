@@ -511,9 +511,11 @@ export async function checkBlueprintCertificate(
           });
           continue;
         }
-        // Only a restrictive policy that actually references a column of this
-        // table narrows row-level isolation; session-only guards do not filter rows.
-        if (boolConst(rParsed.ast) !== true && referencesOwnTableColumn(rParsed.ast, table.name)) {
+        // A restrictive policy narrows row-level isolation if it is an
+        // explicit deny-all (false) or references a column of this table;
+        // session-only guards do not filter rows.
+        const rBool = boolConst(rParsed.ast);
+        if (rBool === false || (rBool !== true && referencesOwnTableColumn(rParsed.ast, table.name))) {
           hasRowScopingRestrictive = true;
         }
         for (const call of findPerRowColumnFunctionCalls(rParsed.ast, table.name)) {
