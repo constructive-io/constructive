@@ -8,3 +8,4 @@ export { createAuthenticateMiddleware } from './middleware/auth';
 export { cors } from './middleware/cors';
 export { createFlushMiddleware, flushService } from './middleware/flush';
 export { graphile } from './middleware/graphile';
+export { OwnerHandoffPlugin } from './plugins/owner-handoff-plugin';
