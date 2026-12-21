@@ -1,0 +1,51 @@
+{
+  "name": "@constructive-db/host-daemon",
+  "version": "0.1.0",
+  "description": "Headless coding workspaces and sessions over the Constructive v2 machine tunnel.",
+  "author": "Constructive <developers@constructive.io>",
+  "license": "MIT",
+  "homepage": "https://github.com/constructive-io/constructive",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/constructive",
+    "directory": "agentic/host-daemon"
+  },
+  "bugs": {
+    "url": "https://github.com/constructive-io/constructive/issues"
+  },
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "bin": {
+    "constructive-host": "run.js"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "scripts": {
+    "prepack": "npm run build",
+    "build": "makage build && cp LICENSE dist/LICENSE && node prepare-dist.cjs",
+    "build:dev": "makage build --dev && cp LICENSE dist/LICENSE && node prepare-dist.cjs",
+    "clean": "makage clean",
+    "lint": "eslint . --fix",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@agentic-kit/conversation-sync": "workspace:^",
+    "@agentic-kit/permissions": "workspace:^",
+    "@agentic-kit/run-log": "workspace:^",
+    "@agentic-kit/run-log-client": "workspace:^",
+    "@constructive-db/machine-client": "workspace:^",
+    "@constructive-db/machine-protocol": "workspace:^",
+    "@constructive-io/sdk": "workspace:^",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.13"
+  }
+}
