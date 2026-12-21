@@ -3360,6 +3360,46 @@ type MintAccessTokenRecord {
   sessionId: UUID
 }
 
+input MintTenantOwnerHandoffInput {
+  clientMutationId: String
+
+  """S256 PKCE challenge the desktop will present at the exchange."""
+  codeChallenge: String!
+
+  """The tenant database the caller owns."""
+  databaseId: UUID!
+
+  """
+  Device token from a pending-approval result, so the retry finds the approved device.
+  """
+  deviceToken: String
+}
+
+type MintTenantOwnerHandoffPayload {
+  """
+  One-time code to exchange for the tenant session; null when a challenge is pending.
+  """
+  code: String
+
+  """A new device must be approved by email before a session exists."""
+  deviceApprovalRequired: Boolean!
+
+  """Device token for the tenant's device-approval path."""
+  deviceToken: String
+
+  """Token for the tenant's completeMfaChallenge path."""
+  mfaChallengeToken: String
+
+  """An enrolled factor must be completed before a session exists."""
+  mfaRequired: Boolean!
+
+  """The tenant requires MFA but the owner has no factor enrolled yet."""
+  mfaSetupRequired: Boolean!
+
+  """The tenant user the session belongs to (the platform user's UUID)."""
+  userId: UUID
+}
+
 """
 The root mutation type which contains root level fields which mutate data.
 """
@@ -3686,6 +3726,17 @@ type Mutation {
     """
     input: MintAccessTokenInput!
   ): MintAccessTokenPayload
+
+  """
+  Sign the owner of `databaseId` into that database's tenant without a
+  password, using the platform sign-in this session already proved.
+  """
+  mintTenantOwnerHandoff(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: MintTenantOwnerHandoffInput!
+  ): MintTenantOwnerHandoffPayload
 
   """
   Reconcile an S3 bucket for a logical bucket in the database.
