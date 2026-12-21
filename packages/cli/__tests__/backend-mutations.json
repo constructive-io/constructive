@@ -90,6 +90,7 @@
       "exchangeNativeHandoff",
       "extendTokenExpires",
       "linkIdentity",
+      "mintTenantOwnerHandoff",
       "provisionBucket",
       "refreshAccessToken",
       "requestCrossOriginToken",
