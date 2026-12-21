@@ -1,11 +1,16 @@
 import { GraphQLError } from 'graphql';
 
+import { OwnerHandoffPlugin } from '../../index';
 import { formatError } from '../../middleware/format-error';
 import {
   mintTenantOwnerHandoff,
   type OwnerHandoffInput,
   resolvePlatformAuthSchema
 } from '../owner-handoff-plugin';
+
+it('exports the owner hand-off plugin from the server package', () => {
+  expect(OwnerHandoffPlugin.name).toBe('OwnerHandoffPlugin');
+});
 
 const userId = '0192f0c4-1d2e-7c3a-9b4d-5e6f7a8b9c0d';
 const otherUserId = '0192f0c4-1d2e-7c3a-9b4d-5e6f7a8b9c0e';
