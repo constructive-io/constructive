@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.9.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.8.0...@constructive-io/cli@10.9.0) (2026-12-21)
+
+### Features
+
+- **sdk:** regenerate admin, auth and remote from constructive-db ([#2227](https://github.com/constructive-io/constructive/issues/2227)) ([0a13aba](https://github.com/constructive-io/constructive/commit/0a13abafc44213f966e478be6a8a11111345b0f6)), closes [#4632](https://github.com/constructive-io/constructive/issues/4632)
+
 # [10.8.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.7.3...@constructive-io/cli@10.8.0) (2026-12-21)
 
 ### Features

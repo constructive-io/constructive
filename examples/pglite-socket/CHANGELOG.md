@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.18.14](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pglite-socket@1.18.13...@constructive-io/examples-pglite-socket@1.18.14) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/examples-pglite-socket
+
 ## [1.18.13](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pglite-socket@1.18.12...@constructive-io/examples-pglite-socket@1.18.13) (2026-12-21)
 
 **Note:** Version bump only for package @constructive-io/examples-pglite-socket

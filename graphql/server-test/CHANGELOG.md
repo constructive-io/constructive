@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.48.6](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.5...graphql-server-test@3.48.6) (2026-12-21)
+
+**Note:** Version bump only for package graphql-server-test
+
 ## [3.48.5](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.4...graphql-server-test@3.48.5) (2026-12-21)
 
 **Note:** Version bump only for package graphql-server-test

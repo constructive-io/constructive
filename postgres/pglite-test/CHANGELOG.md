@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.20.24](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.23...pglite-test@1.20.24) (2026-12-21)
+
+**Note:** Version bump only for package pglite-test
+
 ## [1.20.23](https://github.com/constructive-io/constructive/compare/pglite-test@1.20.22...pglite-test@1.20.23) (2026-12-21)
 
 **Note:** Version bump only for package pglite-test

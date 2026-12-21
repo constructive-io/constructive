@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.37.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.37.0...@pgpmjs/core@7.37.1) (2026-12-21)
+
+### Bug Fixes
+
+- **pgpm:** harden Windows glob discovery and add regression tests ([#2228](https://github.com/constructive-io/constructive/issues/2228)) ([59ecf40](https://github.com/constructive-io/constructive/commit/59ecf40cf42000fff742e81d09c6ea5920cbdd46))
+
 # [7.37.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.36.12...@pgpmjs/core@7.37.0) (2026-12-21)
 
 ### Features

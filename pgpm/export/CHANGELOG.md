@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.26.23](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.22...@pgpmjs/export@1.26.23) (2026-12-21)
+
+### Bug Fixes
+
+- **pgpm:** harden Windows glob discovery and add regression tests ([#2228](https://github.com/constructive-io/constructive/issues/2228)) ([59ecf40](https://github.com/constructive-io/constructive/commit/59ecf40cf42000fff742e81d09c6ea5920cbdd46))
+
 ## [1.26.22](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.21...@pgpmjs/export@1.26.22) (2026-12-21)
 
 **Note:** Version bump only for package @pgpmjs/export

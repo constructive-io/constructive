@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.28.25](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.24...pg-codegen@5.28.25) (2026-12-21)
+
+**Note:** Version bump only for package pg-codegen
+
 ## [5.28.24](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.23...pg-codegen@5.28.24) (2026-12-21)
 
 **Note:** Version bump only for package pg-codegen
