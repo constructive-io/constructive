@@ -173,9 +173,103 @@ input AppAdminGrantPatch {
 }
 
 """
+Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control
+"""
+type AppCapability {
+  """
+  Reads a single `AppCapabilityDefaultCapability` that is related to this `AppCapability`.
+  """
+  appCapabilityDefaultCapabilityByCapabilityId: AppCapabilityDefaultCapability
+
+  """
+  Reads and enables pagination through a set of `AppCapabilityDefaultGrant`.
+  """
+  appCapabilityDefaultGrantsByCapabilityId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AppCapabilityDefaultGrant`."""
+    orderBy: [AppCapabilityDefaultGrantOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AppCapabilityDefaultGrantFilter
+  ): AppCapabilityDefaultGrantConnection!
+
+  """
+  Position of this capability in the bitmask (1-indexed), must be unique per capability set
+  """
+  bitnum: Int
+
+  """
+  Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations
+  """
+  bitstr: BitString!
+
+  """Human-readable description of what this capability allows"""
+  description: String
+  id: UUID!
+
+  """
+  Kind of catalog entry: capability (capability) or level (achievement level)
+  """
+  kind: String!
+
+  """Human-readable capability name (e.g. read, write, manage)"""
+  name: String
+}
+
+"""A connection to a list of `AppCapability` values."""
+type AppCapabilityConnection {
+  """
+  A list of edges which contains the `AppCapability` and cursor to aid in pagination.
+  """
+  edges: [AppCapabilityEdge]!
+
+  """A list of `AppCapability` objects."""
+  nodes: [AppCapability]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `AppCapability` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""
+Stores the default capability bitmask assigned to new members upon joining
+"""
+type AppCapabilityDefault {
+  """Default capability bitmask applied to new members"""
+  capabilities: BitString!
+  id: UUID!
+}
+
+"""
 Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask
 """
 type AppCapabilityDefaultCapability {
+  """
+  Reads a single `AppCapability` that is related to this `AppCapabilityDefaultCapability`.
+  """
+  capability: AppCapability
+
   """References the capability included in the defaults bundle"""
   capabilityId: UUID!
   createdAt: Datetime
@@ -217,6 +311,9 @@ A filter to be used against `AppCapabilityDefaultCapability` object types. All f
 input AppCapabilityDefaultCapabilityFilter {
   """Checks for all expressions in this list."""
   and: [AppCapabilityDefaultCapabilityFilter!]
+
+  """Filter by the object’s `capability` relation."""
+  capability: AppCapabilityFilter
 
   """Filter by the object’s `capabilityId` field."""
   capabilityId: UUIDFilter
@@ -272,10 +369,63 @@ input AppCapabilityDefaultCapabilityPatch {
   updatedAt: Datetime
 }
 
+"""A connection to a list of `AppCapabilityDefault` values."""
+type AppCapabilityDefaultConnection {
+  """
+  A list of edges which contains the `AppCapabilityDefault` and cursor to aid in pagination.
+  """
+  edges: [AppCapabilityDefaultEdge]!
+
+  """A list of `AppCapabilityDefault` objects."""
+  nodes: [AppCapabilityDefault]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `AppCapabilityDefault` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `AppCapabilityDefault` edge in the connection."""
+type AppCapabilityDefaultEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `AppCapabilityDefault` at the end of the edge."""
+  node: AppCapabilityDefault
+}
+
+"""
+A filter to be used against `AppCapabilityDefault` object types. All fields are combined with a logical ‘and.’
+"""
+input AppCapabilityDefaultFilter {
+  """Checks for all expressions in this list."""
+  and: [AppCapabilityDefaultFilter!]
+
+  """Filter by the object’s `capabilities` field."""
+  capabilities: BitStringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: AppCapabilityDefaultFilter
+
+  """Checks for any expressions in this list."""
+  or: [AppCapabilityDefaultFilter!]
+}
+
 """
 Audit log of capability additions and removals from the defaults bitmask
 """
 type AppCapabilityDefaultGrant {
+  """
+  Reads a single `AppCapability` that is related to this `AppCapabilityDefaultGrant`.
+  """
+  capability: AppCapability
+
   """References the capability being added to or removed from defaults"""
   capabilityId: UUID!
   createdAt: Datetime
@@ -321,6 +471,9 @@ A filter to be used against `AppCapabilityDefaultGrant` object types. All fields
 input AppCapabilityDefaultGrantFilter {
   """Checks for all expressions in this list."""
   and: [AppCapabilityDefaultGrantFilter!]
+
+  """Filter by the object’s `capability` relation."""
+  capability: AppCapabilityFilter
 
   """Filter by the object’s `capabilityId` field."""
   capabilityId: UUIDFilter
@@ -392,6 +545,175 @@ input AppCapabilityDefaultGrantPatch {
   """True to add the capability to defaults, false to remove it"""
   isGrant: Boolean
   updatedAt: Datetime
+}
+
+"""An input for mutations affecting `AppCapabilityDefault`"""
+input AppCapabilityDefaultInput {
+  """Default capability bitmask applied to new members"""
+  capabilities: BitString
+  id: UUID
+}
+
+"""Methods to use when ordering `AppCapabilityDefault`."""
+enum AppCapabilityDefaultOrderBy {
+  CAPABILITIES_ASC
+  CAPABILITIES_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `AppCapabilityDefault`. Fields that are set will be updated.
+"""
+input AppCapabilityDefaultPatch {
+  """Default capability bitmask applied to new members"""
+  capabilities: BitString
+  id: UUID
+}
+
+"""A `AppCapability` edge in the connection."""
+type AppCapabilityEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `AppCapability` at the end of the edge."""
+  node: AppCapability
+}
+
+"""
+A filter to be used against `AppCapability` object types. All fields are combined with a logical ‘and.’
+"""
+input AppCapabilityFilter {
+  """Checks for all expressions in this list."""
+  and: [AppCapabilityFilter!]
+
+  """
+  Filter by the object’s `appCapabilityDefaultCapabilityByCapabilityId` relation.
+  """
+  appCapabilityDefaultCapabilityByCapabilityId: AppCapabilityDefaultCapabilityFilter
+
+  """A related `appCapabilityDefaultCapabilityByCapabilityId` exists."""
+  appCapabilityDefaultCapabilityByCapabilityIdExists: Boolean
+
+  """
+  Filter by the object’s `appCapabilityDefaultGrantsByCapabilityId` relation.
+  """
+  appCapabilityDefaultGrantsByCapabilityId: AppCapabilityToManyAppCapabilityDefaultGrantFilter
+
+  """`appCapabilityDefaultGrantsByCapabilityId` exist."""
+  appCapabilityDefaultGrantsByCapabilityIdExist: Boolean
+
+  """Filter by the object’s `bitnum` field."""
+  bitnum: IntFilter
+
+  """Filter by the object’s `bitstr` field."""
+  bitstr: BitStringFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `kind` field."""
+  kind: StringFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: AppCapabilityFilter
+
+  """Checks for any expressions in this list."""
+  or: [AppCapabilityFilter!]
+}
+
+"""An input for mutations affecting `AppCapability`"""
+input AppCapabilityInput {
+  """
+  Position of this capability in the bitmask (1-indexed), must be unique per capability set
+  """
+  bitnum: Int
+
+  """
+  Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations
+  """
+  bitstr: BitString
+
+  """Human-readable description of what this capability allows"""
+  description: String
+  id: UUID
+
+  """
+  Kind of catalog entry: capability (capability) or level (achievement level)
+  """
+  kind: String
+
+  """Human-readable capability name (e.g. read, write, manage)"""
+  name: String
+}
+
+"""Methods to use when ordering `AppCapability`."""
+enum AppCapabilityOrderBy {
+  BITNUM_ASC
+  BITNUM_DESC
+  BITSTR_ASC
+  BITSTR_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ID_ASC
+  ID_DESC
+  KIND_ASC
+  KIND_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `AppCapability`. Fields that are set will be updated.
+"""
+input AppCapabilityPatch {
+  """
+  Position of this capability in the bitmask (1-indexed), must be unique per capability set
+  """
+  bitnum: Int
+
+  """
+  Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations
+  """
+  bitstr: BitString
+
+  """Human-readable description of what this capability allows"""
+  description: String
+  id: UUID
+
+  """
+  Kind of catalog entry: capability (capability) or level (achievement level)
+  """
+  kind: String
+
+  """Human-readable capability name (e.g. read, write, manage)"""
+  name: String
+}
+
+"""
+A filter to be used against many `AppCapabilityDefaultGrant` object types. All fields are combined with a logical ‘and.’
+"""
+input AppCapabilityToManyAppCapabilityDefaultGrantFilter {
+  """Filters to entities where every related entity matches."""
+  every: AppCapabilityDefaultGrantFilter
+
+  """Filters to entities where no related entity matches."""
+  none: AppCapabilityDefaultGrantFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: AppCapabilityDefaultGrantFilter
 }
 
 """
@@ -1867,6 +2189,76 @@ type CreateAppCapabilityDefaultGrantPayload {
   query: Query
 }
 
+"""All input for the create `AppCapabilityDefault` mutation."""
+input CreateAppCapabilityDefaultInput {
+  """The `AppCapabilityDefault` to be created by this mutation."""
+  appCapabilityDefault: AppCapabilityDefaultInput!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+}
+
+"""The output of our create `AppCapabilityDefault` mutation."""
+type CreateAppCapabilityDefaultPayload {
+  """The `AppCapabilityDefault` that was created by this mutation."""
+  appCapabilityDefault: AppCapabilityDefault
+
+  """An edge for our `AppCapabilityDefault`. May be used by Relay 1."""
+  appCapabilityDefaultEdge(
+    """The method to use when ordering `AppCapabilityDefault`."""
+    orderBy: [AppCapabilityDefaultOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AppCapabilityDefaultEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `AppCapability` mutation."""
+input CreateAppCapabilityInput {
+  """The `AppCapability` to be created by this mutation."""
+  appCapability: AppCapabilityInput!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+}
+
+"""The output of our create `AppCapability` mutation."""
+type CreateAppCapabilityPayload {
+  """The `AppCapability` that was created by this mutation."""
+  appCapability: AppCapability
+
+  """An edge for our `AppCapability`. May be used by Relay 1."""
+  appCapabilityEdge(
+    """The method to use when ordering `AppCapability`."""
+    orderBy: [AppCapabilityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AppCapabilityEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the create `AppClaimedInvite` mutation."""
 input CreateAppClaimedInviteInput {
   """The `AppClaimedInvite` to be created by this mutation."""
@@ -2214,6 +2606,76 @@ type CreateOrgCapabilityDefaultGrantPayload {
     """The method to use when ordering `OrgCapabilityDefaultGrant`."""
     orderBy: [OrgCapabilityDefaultGrantOrderBy!]! = [PRIMARY_KEY_ASC]
   ): OrgCapabilityDefaultGrantEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgCapabilityDefault` mutation."""
+input CreateOrgCapabilityDefaultInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgCapabilityDefault` to be created by this mutation."""
+  orgCapabilityDefault: OrgCapabilityDefaultInput!
+}
+
+"""The output of our create `OrgCapabilityDefault` mutation."""
+type CreateOrgCapabilityDefaultPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgCapabilityDefault` that was created by this mutation."""
+  orgCapabilityDefault: OrgCapabilityDefault
+
+  """An edge for our `OrgCapabilityDefault`. May be used by Relay 1."""
+  orgCapabilityDefaultEdge(
+    """The method to use when ordering `OrgCapabilityDefault`."""
+    orderBy: [OrgCapabilityDefaultOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgCapabilityDefaultEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgCapability` mutation."""
+input CreateOrgCapabilityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgCapability` to be created by this mutation."""
+  orgCapability: OrgCapabilityInput!
+}
+
+"""The output of our create `OrgCapability` mutation."""
+type CreateOrgCapabilityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgCapability` that was created by this mutation."""
+  orgCapability: OrgCapability
+
+  """An edge for our `OrgCapability`. May be used by Relay 1."""
+  orgCapabilityEdge(
+    """The method to use when ordering `OrgCapability`."""
+    orderBy: [OrgCapabilityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgCapabilityEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -2763,6 +3225,72 @@ type DeleteAppCapabilityDefaultGrantPayload {
   query: Query
 }
 
+"""All input for the `deleteAppCapabilityDefault` mutation."""
+input DeleteAppCapabilityDefaultInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `AppCapabilityDefault` mutation."""
+type DeleteAppCapabilityDefaultPayload {
+  """The `AppCapabilityDefault` that was deleted by this mutation."""
+  appCapabilityDefault: AppCapabilityDefault
+
+  """An edge for our `AppCapabilityDefault`. May be used by Relay 1."""
+  appCapabilityDefaultEdge(
+    """The method to use when ordering `AppCapabilityDefault`."""
+    orderBy: [AppCapabilityDefaultOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AppCapabilityDefaultEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteAppCapability` mutation."""
+input DeleteAppCapabilityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `AppCapability` mutation."""
+type DeleteAppCapabilityPayload {
+  """The `AppCapability` that was deleted by this mutation."""
+  appCapability: AppCapability
+
+  """An edge for our `AppCapability`. May be used by Relay 1."""
+  appCapabilityEdge(
+    """The method to use when ordering `AppCapability`."""
+    orderBy: [AppCapabilityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AppCapabilityEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `deleteAppClaimedInvite` mutation."""
 input DeleteAppClaimedInviteInput {
   """
@@ -3094,6 +3622,72 @@ type DeleteOrgCapabilityDefaultGrantPayload {
     """The method to use when ordering `OrgCapabilityDefaultGrant`."""
     orderBy: [OrgCapabilityDefaultGrantOrderBy!]! = [PRIMARY_KEY_ASC]
   ): OrgCapabilityDefaultGrantEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgCapabilityDefault` mutation."""
+input DeleteOrgCapabilityDefaultInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgCapabilityDefault` mutation."""
+type DeleteOrgCapabilityDefaultPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgCapabilityDefault` that was deleted by this mutation."""
+  orgCapabilityDefault: OrgCapabilityDefault
+
+  """An edge for our `OrgCapabilityDefault`. May be used by Relay 1."""
+  orgCapabilityDefaultEdge(
+    """The method to use when ordering `OrgCapabilityDefault`."""
+    orderBy: [OrgCapabilityDefaultOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgCapabilityDefaultEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgCapability` mutation."""
+input DeleteOrgCapabilityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgCapability` mutation."""
+type DeleteOrgCapabilityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgCapability` that was deleted by this mutation."""
+  orgCapability: OrgCapability
+
+  """An edge for our `OrgCapability`. May be used by Relay 1."""
+  orgCapabilityEdge(
+    """The method to use when ordering `OrgCapability`."""
+    orderBy: [OrgCapabilityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgCapabilityEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -4280,6 +4874,22 @@ type Mutation {
     input: CreateAppAdminGrantInput!
   ): CreateAppAdminGrantPayload
 
+  """Creates a single `AppCapability`."""
+  createAppCapability(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateAppCapabilityInput!
+  ): CreateAppCapabilityPayload
+
+  """Creates a single `AppCapabilityDefault`."""
+  createAppCapabilityDefault(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateAppCapabilityDefaultInput!
+  ): CreateAppCapabilityDefaultPayload
+
   """Creates a single `AppCapabilityDefaultCapability`."""
   createAppCapabilityDefaultCapability(
     """
@@ -4359,6 +4969,22 @@ type Mutation {
     """
     input: CreateOrgAdminGrantInput!
   ): CreateOrgAdminGrantPayload
+
+  """Creates a single `OrgCapability`."""
+  createOrgCapability(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgCapabilityInput!
+  ): CreateOrgCapabilityPayload
+
+  """Creates a single `OrgCapabilityDefault`."""
+  createOrgCapabilityDefault(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgCapabilityDefaultInput!
+  ): CreateOrgCapabilityDefaultPayload
 
   """Creates a single `OrgCapabilityDefaultCapability`."""
   createOrgCapabilityDefaultCapability(
@@ -4472,6 +5098,22 @@ type Mutation {
     input: DeleteAppAdminGrantInput!
   ): DeleteAppAdminGrantPayload
 
+  """Deletes a single `AppCapability` using a unique key."""
+  deleteAppCapability(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteAppCapabilityInput!
+  ): DeleteAppCapabilityPayload
+
+  """Deletes a single `AppCapabilityDefault` using a unique key."""
+  deleteAppCapabilityDefault(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteAppCapabilityDefaultInput!
+  ): DeleteAppCapabilityDefaultPayload
+
   """Deletes a single `AppCapabilityDefaultCapability` using a unique key."""
   deleteAppCapabilityDefaultCapability(
     """
@@ -4551,6 +5193,22 @@ type Mutation {
     """
     input: DeleteOrgAdminGrantInput!
   ): DeleteOrgAdminGrantPayload
+
+  """Deletes a single `OrgCapability` using a unique key."""
+  deleteOrgCapability(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgCapabilityInput!
+  ): DeleteOrgCapabilityPayload
+
+  """Deletes a single `OrgCapabilityDefault` using a unique key."""
+  deleteOrgCapabilityDefault(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgCapabilityDefaultInput!
+  ): DeleteOrgCapabilityDefaultPayload
 
   """Deletes a single `OrgCapabilityDefaultCapability` using a unique key."""
   deleteOrgCapabilityDefaultCapability(
@@ -4715,6 +5373,24 @@ type Mutation {
     input: UpdateAppAdminGrantInput!
   ): UpdateAppAdminGrantPayload
 
+  """Updates a single `AppCapability` using a unique key and a patch."""
+  updateAppCapability(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateAppCapabilityInput!
+  ): UpdateAppCapabilityPayload
+
+  """
+  Updates a single `AppCapabilityDefault` using a unique key and a patch.
+  """
+  updateAppCapabilityDefault(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateAppCapabilityDefaultInput!
+  ): UpdateAppCapabilityDefaultPayload
+
   """
   Updates a single `AppCapabilityDefaultCapability` using a unique key and a patch.
   """
@@ -4800,6 +5476,24 @@ type Mutation {
     """
     input: UpdateOrgAdminGrantInput!
   ): UpdateOrgAdminGrantPayload
+
+  """Updates a single `OrgCapability` using a unique key and a patch."""
+  updateOrgCapability(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgCapabilityInput!
+  ): UpdateOrgCapabilityPayload
+
+  """
+  Updates a single `OrgCapabilityDefault` using a unique key and a patch.
+  """
+  updateOrgCapabilityDefault(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgCapabilityDefaultInput!
+  ): UpdateOrgCapabilityDefaultPayload
 
   """
   Updates a single `OrgCapabilityDefaultCapability` using a unique key and a patch.
@@ -5126,9 +5820,132 @@ input OrgAdminGrantPatch {
 }
 
 """
+Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control
+"""
+type OrgCapability {
+  """
+  Position of this capability in the bitmask (1-indexed), must be unique per capability set
+  """
+  bitnum: Int
+
+  """
+  Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations
+  """
+  bitstr: BitString!
+
+  """Human-readable description of what this capability allows"""
+  description: String
+  id: UUID!
+
+  """
+  Kind of catalog entry: capability (capability) or level (achievement level)
+  """
+  kind: String!
+
+  """Human-readable capability name (e.g. read, write, manage)"""
+  name: String
+
+  """
+  Reads and enables pagination through a set of `OrgCapabilityDefaultCapability`.
+  """
+  orgCapabilityDefaultCapabilitiesByCapabilityId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgCapabilityDefaultCapability`."""
+    orderBy: [OrgCapabilityDefaultCapabilityOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgCapabilityDefaultCapabilityFilter
+  ): OrgCapabilityDefaultCapabilityConnection!
+
+  """
+  Reads and enables pagination through a set of `OrgCapabilityDefaultGrant`.
+  """
+  orgCapabilityDefaultGrantsByCapabilityId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgCapabilityDefaultGrant`."""
+    orderBy: [OrgCapabilityDefaultGrantOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgCapabilityDefaultGrantFilter
+  ): OrgCapabilityDefaultGrantConnection!
+}
+
+"""A connection to a list of `OrgCapability` values."""
+type OrgCapabilityConnection {
+  """
+  A list of edges which contains the `OrgCapability` and cursor to aid in pagination.
+  """
+  edges: [OrgCapabilityEdge]!
+
+  """A list of `OrgCapability` objects."""
+  nodes: [OrgCapability]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgCapability` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""
+Stores the default capability bitmask assigned to new members upon joining
+"""
+type OrgCapabilityDefault {
+  """Default capability bitmask applied to new members"""
+  capabilities: BitString!
+
+  """References the entity these default capabilities apply to"""
+  entityId: UUID!
+  id: UUID!
+}
+
+"""
 Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask
 """
 type OrgCapabilityDefaultCapability {
+  """
+  Reads a single `OrgCapability` that is related to this `OrgCapabilityDefaultCapability`.
+  """
+  capability: OrgCapability
+
   """References the capability included in the defaults bundle"""
   capabilityId: UUID!
   createdAt: Datetime
@@ -5173,6 +5990,9 @@ A filter to be used against `OrgCapabilityDefaultCapability` object types. All f
 input OrgCapabilityDefaultCapabilityFilter {
   """Checks for all expressions in this list."""
   and: [OrgCapabilityDefaultCapabilityFilter!]
+
+  """Filter by the object’s `capability` relation."""
+  capability: OrgCapabilityFilter
 
   """Filter by the object’s `capabilityId` field."""
   capabilityId: UUIDFilter
@@ -5239,10 +6059,66 @@ input OrgCapabilityDefaultCapabilityPatch {
   updatedAt: Datetime
 }
 
+"""A connection to a list of `OrgCapabilityDefault` values."""
+type OrgCapabilityDefaultConnection {
+  """
+  A list of edges which contains the `OrgCapabilityDefault` and cursor to aid in pagination.
+  """
+  edges: [OrgCapabilityDefaultEdge]!
+
+  """A list of `OrgCapabilityDefault` objects."""
+  nodes: [OrgCapabilityDefault]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `OrgCapabilityDefault` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `OrgCapabilityDefault` edge in the connection."""
+type OrgCapabilityDefaultEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgCapabilityDefault` at the end of the edge."""
+  node: OrgCapabilityDefault
+}
+
+"""
+A filter to be used against `OrgCapabilityDefault` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgCapabilityDefaultFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgCapabilityDefaultFilter!]
+
+  """Filter by the object’s `capabilities` field."""
+  capabilities: BitStringFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: OrgCapabilityDefaultFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgCapabilityDefaultFilter!]
+}
+
 """
 Audit log of capability additions and removals from the defaults bitmask
 """
 type OrgCapabilityDefaultGrant {
+  """
+  Reads a single `OrgCapability` that is related to this `OrgCapabilityDefaultGrant`.
+  """
+  capability: OrgCapability
+
   """References the capability being added to or removed from defaults"""
   capabilityId: UUID!
   createdAt: Datetime
@@ -5291,6 +6167,9 @@ A filter to be used against `OrgCapabilityDefaultGrant` object types. All fields
 input OrgCapabilityDefaultGrantFilter {
   """Checks for all expressions in this list."""
   and: [OrgCapabilityDefaultGrantFilter!]
+
+  """Filter by the object’s `capability` relation."""
+  capability: OrgCapabilityFilter
 
   """Filter by the object’s `capabilityId` field."""
   capabilityId: UUIDFilter
@@ -5373,6 +6252,197 @@ input OrgCapabilityDefaultGrantPatch {
   """True to add the capability to defaults, false to remove it"""
   isGrant: Boolean
   updatedAt: Datetime
+}
+
+"""An input for mutations affecting `OrgCapabilityDefault`"""
+input OrgCapabilityDefaultInput {
+  """Default capability bitmask applied to new members"""
+  capabilities: BitString
+
+  """References the entity these default capabilities apply to"""
+  entityId: UUID!
+  id: UUID
+}
+
+"""Methods to use when ordering `OrgCapabilityDefault`."""
+enum OrgCapabilityDefaultOrderBy {
+  CAPABILITIES_ASC
+  CAPABILITIES_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `OrgCapabilityDefault`. Fields that are set will be updated.
+"""
+input OrgCapabilityDefaultPatch {
+  """Default capability bitmask applied to new members"""
+  capabilities: BitString
+
+  """References the entity these default capabilities apply to"""
+  entityId: UUID
+  id: UUID
+}
+
+"""A `OrgCapability` edge in the connection."""
+type OrgCapabilityEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgCapability` at the end of the edge."""
+  node: OrgCapability
+}
+
+"""
+A filter to be used against `OrgCapability` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgCapabilityFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgCapabilityFilter!]
+
+  """Filter by the object’s `bitnum` field."""
+  bitnum: IntFilter
+
+  """Filter by the object’s `bitstr` field."""
+  bitstr: BitStringFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `kind` field."""
+  kind: StringFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: OrgCapabilityFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgCapabilityFilter!]
+
+  """
+  Filter by the object’s `orgCapabilityDefaultCapabilitiesByCapabilityId` relation.
+  """
+  orgCapabilityDefaultCapabilitiesByCapabilityId: OrgCapabilityToManyOrgCapabilityDefaultCapabilityFilter
+
+  """`orgCapabilityDefaultCapabilitiesByCapabilityId` exist."""
+  orgCapabilityDefaultCapabilitiesByCapabilityIdExist: Boolean
+
+  """
+  Filter by the object’s `orgCapabilityDefaultGrantsByCapabilityId` relation.
+  """
+  orgCapabilityDefaultGrantsByCapabilityId: OrgCapabilityToManyOrgCapabilityDefaultGrantFilter
+
+  """`orgCapabilityDefaultGrantsByCapabilityId` exist."""
+  orgCapabilityDefaultGrantsByCapabilityIdExist: Boolean
+}
+
+"""An input for mutations affecting `OrgCapability`"""
+input OrgCapabilityInput {
+  """
+  Position of this capability in the bitmask (1-indexed), must be unique per capability set
+  """
+  bitnum: Int
+
+  """
+  Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations
+  """
+  bitstr: BitString
+
+  """Human-readable description of what this capability allows"""
+  description: String
+  id: UUID
+
+  """
+  Kind of catalog entry: capability (capability) or level (achievement level)
+  """
+  kind: String
+
+  """Human-readable capability name (e.g. read, write, manage)"""
+  name: String
+}
+
+"""Methods to use when ordering `OrgCapability`."""
+enum OrgCapabilityOrderBy {
+  BITNUM_ASC
+  BITNUM_DESC
+  BITSTR_ASC
+  BITSTR_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ID_ASC
+  ID_DESC
+  KIND_ASC
+  KIND_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+}
+
+"""
+Represents an update to a `OrgCapability`. Fields that are set will be updated.
+"""
+input OrgCapabilityPatch {
+  """
+  Position of this capability in the bitmask (1-indexed), must be unique per capability set
+  """
+  bitnum: Int
+
+  """
+  Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations
+  """
+  bitstr: BitString
+
+  """Human-readable description of what this capability allows"""
+  description: String
+  id: UUID
+
+  """
+  Kind of catalog entry: capability (capability) or level (achievement level)
+  """
+  kind: String
+
+  """Human-readable capability name (e.g. read, write, manage)"""
+  name: String
+}
+
+"""
+A filter to be used against many `OrgCapabilityDefaultCapability` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgCapabilityToManyOrgCapabilityDefaultCapabilityFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgCapabilityDefaultCapabilityFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgCapabilityDefaultCapabilityFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgCapabilityDefaultCapabilityFilter
+}
+
+"""
+A filter to be used against many `OrgCapabilityDefaultGrant` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgCapabilityToManyOrgCapabilityDefaultGrantFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgCapabilityDefaultGrantFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgCapabilityDefaultGrantFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgCapabilityDefaultGrantFilter
 }
 
 """
@@ -7878,6 +8948,54 @@ type Query {
     where: AppAdminGrantFilter
   ): AppAdminGrantConnection
 
+  """Reads and enables pagination through a set of `AppCapability`."""
+  appCapabilities(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AppCapability`."""
+    orderBy: [AppCapabilityOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AppCapabilityFilter
+  ): AppCapabilityConnection
+
+  """Reads and enables pagination through a set of `AppCapability`."""
+  appCapabilitiesGetByMask(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+    mask: BitString
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): AppCapabilityConnection
+  appCapabilitiesGetMask(ids: [UUID]): BitString
+  appCapabilitiesGetMaskByNames(names: [String]): BitString
+  appCapabilitiesGetPaddedMask(mask: BitString): BitString
+
   """
   Reads and enables pagination through a set of `AppCapabilityDefaultCapability`.
   """
@@ -7939,6 +9057,35 @@ type Query {
     """
     where: AppCapabilityDefaultGrantFilter
   ): AppCapabilityDefaultGrantConnection
+
+  """Reads and enables pagination through a set of `AppCapabilityDefault`."""
+  appCapabilityDefaults(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AppCapabilityDefault`."""
+    orderBy: [AppCapabilityDefaultOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AppCapabilityDefaultFilter
+  ): AppCapabilityDefaultConnection
 
   """Reads and enables pagination through a set of `AppClaimedInvite`."""
   appClaimedInvites(
@@ -8207,6 +9354,54 @@ type Query {
     where: OrgAdminGrantFilter
   ): OrgAdminGrantConnection
 
+  """Reads and enables pagination through a set of `OrgCapability`."""
+  orgCapabilities(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgCapability`."""
+    orderBy: [OrgCapabilityOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgCapabilityFilter
+  ): OrgCapabilityConnection
+
+  """Reads and enables pagination through a set of `OrgCapability`."""
+  orgCapabilitiesGetByMask(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+    mask: BitString
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): OrgCapabilityConnection
+  orgCapabilitiesGetMask(ids: [UUID]): BitString
+  orgCapabilitiesGetMaskByNames(names: [String]): BitString
+  orgCapabilitiesGetPaddedMask(mask: BitString): BitString
+
   """
   Reads and enables pagination through a set of `OrgCapabilityDefaultCapability`.
   """
@@ -8268,6 +9463,35 @@ type Query {
     """
     where: OrgCapabilityDefaultGrantFilter
   ): OrgCapabilityDefaultGrantConnection
+
+  """Reads and enables pagination through a set of `OrgCapabilityDefault`."""
+  orgCapabilityDefaults(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgCapabilityDefault`."""
+    orderBy: [OrgCapabilityDefaultOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgCapabilityDefaultFilter
+  ): OrgCapabilityDefaultConnection
 
   """Reads and enables pagination through a set of `OrgChartEdgeGrant`."""
   orgChartEdgeGrants(
@@ -8975,6 +10199,82 @@ type UpdateAppCapabilityDefaultGrantPayload {
   query: Query
 }
 
+"""All input for the `updateAppCapabilityDefault` mutation."""
+input UpdateAppCapabilityDefaultInput {
+  """
+  An object where the defined keys will be set on the `AppCapabilityDefault` being updated.
+  """
+  appCapabilityDefaultPatch: AppCapabilityDefaultPatch!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our update `AppCapabilityDefault` mutation."""
+type UpdateAppCapabilityDefaultPayload {
+  """The `AppCapabilityDefault` that was updated by this mutation."""
+  appCapabilityDefault: AppCapabilityDefault
+
+  """An edge for our `AppCapabilityDefault`. May be used by Relay 1."""
+  appCapabilityDefaultEdge(
+    """The method to use when ordering `AppCapabilityDefault`."""
+    orderBy: [AppCapabilityDefaultOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AppCapabilityDefaultEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateAppCapability` mutation."""
+input UpdateAppCapabilityInput {
+  """
+  An object where the defined keys will be set on the `AppCapability` being updated.
+  """
+  appCapabilityPatch: AppCapabilityPatch!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our update `AppCapability` mutation."""
+type UpdateAppCapabilityPayload {
+  """The `AppCapability` that was updated by this mutation."""
+  appCapability: AppCapability
+
+  """An edge for our `AppCapability`. May be used by Relay 1."""
+  appCapabilityEdge(
+    """The method to use when ordering `AppCapability`."""
+    orderBy: [AppCapabilityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AppCapabilityEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `updateAppClaimedInvite` mutation."""
 input UpdateAppClaimedInviteInput {
   """
@@ -9356,6 +10656,82 @@ type UpdateOrgCapabilityDefaultGrantPayload {
     """The method to use when ordering `OrgCapabilityDefaultGrant`."""
     orderBy: [OrgCapabilityDefaultGrantOrderBy!]! = [PRIMARY_KEY_ASC]
   ): OrgCapabilityDefaultGrantEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgCapabilityDefault` mutation."""
+input UpdateOrgCapabilityDefaultInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgCapabilityDefault` being updated.
+  """
+  orgCapabilityDefaultPatch: OrgCapabilityDefaultPatch!
+}
+
+"""The output of our update `OrgCapabilityDefault` mutation."""
+type UpdateOrgCapabilityDefaultPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgCapabilityDefault` that was updated by this mutation."""
+  orgCapabilityDefault: OrgCapabilityDefault
+
+  """An edge for our `OrgCapabilityDefault`. May be used by Relay 1."""
+  orgCapabilityDefaultEdge(
+    """The method to use when ordering `OrgCapabilityDefault`."""
+    orderBy: [OrgCapabilityDefaultOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgCapabilityDefaultEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgCapability` mutation."""
+input UpdateOrgCapabilityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgCapability` being updated.
+  """
+  orgCapabilityPatch: OrgCapabilityPatch!
+}
+
+"""The output of our update `OrgCapability` mutation."""
+type UpdateOrgCapabilityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgCapability` that was updated by this mutation."""
+  orgCapability: OrgCapability
+
+  """An edge for our `OrgCapability`. May be used by Relay 1."""
+  orgCapabilityEdge(
+    """The method to use when ordering `OrgCapability`."""
+    orderBy: [OrgCapabilityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgCapabilityEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.

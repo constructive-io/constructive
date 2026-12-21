@@ -36,6 +36,7 @@ import type {
   GenerateBackupCodesInput,
   LinkIdentityInput,
   MintAccessTokenInput,
+  MintTenantOwnerHandoffInput,
   ProvisionBucketInput,
   RefreshAccessTokenInput,
   RequestCrossOriginTokenInput,
@@ -98,6 +99,7 @@ import type {
   GenerateBackupCodesPayload,
   LinkIdentityPayload,
   MintAccessTokenPayload,
+  MintTenantOwnerHandoffPayload,
   ProvisionBucketPayload,
   RefreshAccessTokenPayload,
   RequestCrossOriginTokenPayload,
@@ -160,6 +162,7 @@ import type {
   GenerateBackupCodesPayloadSelect,
   LinkIdentityPayloadSelect,
   MintAccessTokenPayloadSelect,
+  MintTenantOwnerHandoffPayloadSelect,
   ProvisionBucketPayloadSelect,
   RefreshAccessTokenPayloadSelect,
   RequestCrossOriginTokenPayloadSelect,
@@ -285,6 +288,14 @@ export interface LinkIdentityVariables {
 }
 export interface MintAccessTokenVariables {
   input: MintAccessTokenInput;
+}
+/**
+ * Variables for mintTenantOwnerHandoff
+ * Sign the owner of `databaseId` into that database's tenant without a
+password, using the platform sign-in this session already proved.
+ */
+export interface MintTenantOwnerHandoffVariables {
+  input: MintTenantOwnerHandoffInput;
 }
 /**
  * Variables for provisionBucket
@@ -1235,6 +1246,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'MintAccessTokenPayload'
+        ),
+      }),
+    mintTenantOwnerHandoff: <S extends MintTenantOwnerHandoffPayloadSelect>(
+      args: MintTenantOwnerHandoffVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, MintTenantOwnerHandoffPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        mintTenantOwnerHandoff: InferSelectResult<MintTenantOwnerHandoffPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'MintTenantOwnerHandoff',
+        fieldName: 'mintTenantOwnerHandoff',
+        ...buildCustomDocument(
+          'mutation',
+          'MintTenantOwnerHandoff',
+          'mintTenantOwnerHandoff',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'MintTenantOwnerHandoffInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'MintTenantOwnerHandoffPayload'
         ),
       }),
     provisionBucket: <S extends ProvisionBucketPayloadSelect>(

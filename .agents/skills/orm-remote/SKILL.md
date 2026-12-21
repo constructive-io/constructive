@@ -1,13 +1,13 @@
 ---
 name: orm-remote
-description: ORM client for the remote API — provides typed CRUD operations for 3 tables and 3 custom operations
+description: ORM client for the remote API — provides typed CRUD operations for 4 tables and 3 custom operations
 ---
 
 # orm-remote
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the remote API — provides typed CRUD operations for 3 tables and 3 custom operations
+ORM client for the remote API — provides typed CRUD operations for 4 tables and 3 custom operations
 
 ## Usage
 
@@ -15,7 +15,7 @@ ORM client for the remote API — provides typed CRUD operations for 3 tables an
 // Import the ORM client
 import { db } from './orm';
 
-// Available models: machine, machineMessage, machineSession
+// Available models: machine, machineMessage, machineProjectLocation, machineSession
 db.<model>.findMany({ select: { id: true } }).execute()
 db.<model>.findOne({ id: '<UUID>', select: { id: true } }).execute()
 db.<model>.create({ data: { ... }, select: { id: true } }).execute()
@@ -39,6 +39,7 @@ See the `references/` directory for detailed per-entity API documentation:
 
 - [machine](references/machine.md)
 - [machine-message](references/machine-message.md)
+- [machine-project-location](references/machine-project-location.md)
 - [machine-session](references/machine-session.md)
 - [current-database-id](references/current-database-id.md)
 - [machines-enroll](references/machines-enroll.md)

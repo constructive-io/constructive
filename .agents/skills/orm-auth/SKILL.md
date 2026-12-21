@@ -1,13 +1,13 @@
 ---
 name: orm-auth
-description: ORM client for the auth API — provides typed CRUD operations for 15 tables and 70 custom operations
+description: ORM client for the auth API — provides typed CRUD operations for 15 tables and 71 custom operations
 ---
 
 # orm-auth
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the auth API — provides typed CRUD operations for 15 tables and 70 custom operations
+ORM client for the auth API — provides typed CRUD operations for 15 tables and 71 custom operations
 
 ## Usage
 
@@ -89,6 +89,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [generate-backup-codes](references/generate-backup-codes.md)
 - [link-identity](references/link-identity.md)
 - [mint-access-token](references/mint-access-token.md)
+- [mint-tenant-owner-handoff](references/mint-tenant-owner-handoff.md)
 - [provision-bucket](references/provision-bucket.md)
 - [refresh-access-token](references/refresh-access-token.md)
 - [request-cross-origin-token](references/request-cross-origin-token.md)
