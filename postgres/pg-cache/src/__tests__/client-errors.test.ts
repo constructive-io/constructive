@@ -51,14 +51,26 @@ describe('defaultPgPoolFactory session reset', () => {
     const client = {
       _ending: ending,
       _queryable: true,
+      _errorAllQueries: jest.fn(),
       getTransactionStatus: () => txStatus,
-      query: resetFails
-        ? jest.fn().mockRejectedValue(new Error('reset refused'))
-        : jest.fn().mockResolvedValue({ rows: [] }),
+      query: jest.fn((_sql: string, cb?: (e: Error | null, res?: unknown) => void) => {
+        if (cb) {
+          cb(resetFails ? new Error('reset refused') : null, resetFails ? undefined : { rows: [] });
+          return undefined;
+        }
+        return resetFails
+          ? Promise.reject(new Error('reset refused'))
+          : Promise.resolve({ rows: [] });
+      }),
       connection: { stream: { destroy: jest.fn() } }
     };
     pool.emit('release', err, client as unknown as pg.PoolClient);
-    return { query: client.query, destroy: client.connection.stream.destroy };
+    return {
+      client,
+      query: client.query,
+      destroy: client.connection.stream.destroy,
+      errorAllQueries: client._errorAllQueries
+    };
   };
 
   const resettingPool = () =>
@@ -67,7 +79,7 @@ describe('defaultPgPoolFactory session reset', () => {
   it('resets each released client when the pool is configured to', async () => {
     const pool = resettingPool();
     const { query, destroy } = released(pool);
-    expect(query).toHaveBeenCalledWith(RESET);
+    expect(query).toHaveBeenCalledWith(RESET, expect.any(Function));
     expect(destroy).not.toHaveBeenCalled();
     await pool.end();
   });
@@ -81,17 +93,114 @@ describe('defaultPgPoolFactory session reset', () => {
 
   it('closes a client released inside a transaction instead of resetting it', async () => {
     const pool = resettingPool();
-    const { query, destroy } = released(pool, { txStatus: 'T' });
+    const { client, query, destroy } = released(pool, { txStatus: 'T' });
     expect(query).not.toHaveBeenCalled();
+    expect(client._queryable).toBe(false);
     expect(destroy).toHaveBeenCalledTimes(1);
+    await pool.end();
+  });
+
+  it('removes an in-transaction client from pg-pool instead of handing it to a waiter', async () => {
+    const pool = defaultPgPoolFactory({
+      ...freshConfig(),
+      pool: { max: 1, resetSessionOnRelease: true }
+    }) as pg.Pool & { Client: unknown };
+
+    let nextId = 0;
+    class FakeClient extends EventEmitter {
+      id = ++nextId;
+      _queryable = true;
+      _ending = false;
+      _txStatus = 'I';
+      connection = {
+        stream: {
+          destroy: (err?: Error) => {
+            process.nextTick(() => {
+              this._queryable = false;
+              this.emit('error', err || new Error('destroyed'));
+            });
+          }
+        }
+      };
+      connect(cb: (err: Error | null) => void) {
+        process.nextTick(() => cb(null));
+      }
+      getTransactionStatus() {
+        return this._txStatus;
+      }
+      query(_sql: string, cb?: (err: Error | null, res?: unknown) => void) {
+        if (cb) cb(null, { rows: [] });
+        return Promise.resolve({ rows: [] });
+      }
+      end(cb?: () => void) {
+        this._ending = true;
+        if (cb) process.nextTick(cb);
+      }
+    }
+    pool.Client = FakeClient;
+
+    const first = await pool.connect() as unknown as FakeClient & pg.PoolClient;
+    first._txStatus = 'T';
+    const waiter = pool.connect() as unknown as Promise<FakeClient & pg.PoolClient>;
+    first.release();
+
+    const second = await waiter;
+    expect(second).not.toBe(first);
+    expect(second._queryable).toBe(true);
+    second.release();
     await pool.end();
   });
 
   it('closes a client whose reset fails', async () => {
     const pool = resettingPool();
-    const { destroy } = released(pool, { resetFails: true });
-    await new Promise((resolve) => setImmediate(resolve));
+    const { client, destroy, errorAllQueries } = released(pool, { resetFails: true });
+    expect(client._queryable).toBe(false);
+    expect(errorAllQueries).toHaveBeenCalledTimes(1);
     expect(destroy).toHaveBeenCalledTimes(1);
+    await pool.end();
+  });
+
+  it('aborts a queued next-caller query before ReadyForQuery can send it after a failed reset', async () => {
+    const pool = resettingPool();
+    const sent: string[] = [];
+    const con = Object.assign(new EventEmitter(), {
+      _connecting: true,
+      parsedStatements: {},
+      stream: {
+        destroyed: false,
+        destroy() {
+          this.destroyed = true;
+        }
+      },
+      query(text: string) {
+        sent.push(text);
+      },
+      end() {}
+    });
+
+    const client = new pg.Client({ connection: con } as unknown as pg.ClientConfig) as pg.Client & {
+      _connected: boolean;
+      _txStatus: string;
+      _attachListeners: (c: EventEmitter) => void;
+      readyForQuery: boolean;
+    };
+    client._connected = true;
+    client._txStatus = 'I';
+    client._attachListeners(con);
+    client.readyForQuery = true;
+
+    // Simulate release triggering RESET_SESSION, followed immediately by a waiting caller queueing a query.
+    pool.emit('release', undefined, client as unknown as pg.PoolClient);
+    const nextQuery = client.query('SELECT sensitive_write()');
+
+    // PostgreSQL sends ErrorResponse + ReadyForQuery in the same TCP chunk.
+    const resetError = new Error('reset refused');
+    con.emit('errorMessage', resetError);
+    con.emit('readyForQuery', { status: 'I' });
+
+    await expect(nextQuery).rejects.toThrow('reset refused');
+    expect(sent).toEqual([RESET]);
+    expect(con.stream.destroyed).toBe(true);
     await pool.end();
   });
 
@@ -108,7 +217,7 @@ describe('defaultPgPoolFactory session reset', () => {
       expect(released(pool).query).not.toHaveBeenCalled();
       expect(getPgPool({ ...config, pool: { resetSessionOnRelease: true } })).toBe(pool);
       expect(getPgPool({ ...config, pool: { resetSessionOnRelease: false } })).toBe(pool);
-      expect(released(pool).query).toHaveBeenCalledWith(RESET);
+      expect(released(pool).query).toHaveBeenCalledWith(RESET, expect.any(Function));
     } finally {
       pgCache.delete(config.database);
       await pgCache.waitForDisposals();

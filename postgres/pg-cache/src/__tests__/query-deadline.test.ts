@@ -298,11 +298,26 @@ describe('pool timeouts configuration', () => {
     });
   });
 
-  it('starts connections with the session settings asked for, as startup options', () => {
-    expect(getPgPoolConfig().options).toBeUndefined();
-    expect(getPgPoolConfig({ sessionSettings: {} }).options).toBeUndefined();
-    expect(getPgPoolConfig({
-      sessionSettings: { jit_optimize_above_cost: '-1', application_name: 'a b\\c' }
-    }).options).toBe('-c jit_optimize_above_cost=-1 -c application_name=a\\ b\\\\c');
+  it('starts connections with the session settings asked for, as startup options', async () => {
+    await withEnv({ PGOPTIONS: undefined }, () => {
+      expect(getPgPoolConfig().options).toBeUndefined();
+      expect(getPgPoolConfig({ sessionSettings: {} }).options).toBeUndefined();
+      expect(getPgPoolConfig({
+        sessionSettings: { jit_optimize_above_cost: '-1', application_name: 'a b\\c\td\ne' }
+      }).options).toBe('-c jit_optimize_above_cost=-1 -c application_name=a\\ b\\\\c\\\td\\\ne');
+    });
+
+    await withEnv({ PGOPTIONS: '-c timezone=UTC' }, () => {
+      expect(getPgPoolConfig().options).toBeUndefined();
+      expect(getPgPoolConfig({
+        sessionSettings: { jit_optimize_above_cost: '-1' }
+      }).options).toBe('-c timezone=UTC -c jit_optimize_above_cost=-1');
+    });
+
+    await withEnv({ PGOPTIONS: '   ' }, () => {
+      expect(getPgPoolConfig({
+        sessionSettings: { jit_optimize_above_cost: '-1' }
+      }).options).toBe('-c jit_optimize_above_cost=-1');
+    });
   });
 });

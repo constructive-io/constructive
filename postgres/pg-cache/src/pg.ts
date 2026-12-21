@@ -43,7 +43,7 @@ export const buildConnectionString = (
  * startup options.
  */
 export function getPgPoolConfig(overrides?: PgPoolConfig): pg.PoolConfig {
-  const options = startupOptions(overrides?.sessionSettings);
+  const options = mergeStartupOptions(process.env.PGOPTIONS, startupOptions(overrides?.sessionSettings));
   return {
     max: overrides?.max ?? parseEnvNumber(process.env.PG_POOL_MAX) ?? 5,
     idleTimeoutMillis: overrides?.idleTimeoutMillis ?? parseEnvNumber(process.env.PG_POOL_IDLE_TIMEOUT_MS) ?? 30000,
@@ -58,15 +58,30 @@ export function getPgPoolConfig(overrides?: PgPoolConfig): pg.PoolConfig {
 
 /**
  * Startup options (`-c name=value`, space-separated) for `sessionSettings`.
- * PostgreSQL splits them on spaces, so a space or backslash in a value is
- * escaped with a backslash.
+ * PostgreSQL's `pg_split_opts()` splits on any whitespace (`isspace`), so
+ * backslashes and all whitespace characters in a value are escaped with a
+ * backslash.
  */
 const startupOptions = (settings?: Record<string, string>): string | undefined => {
   const entries = Object.entries(settings ?? {});
   if (entries.length === 0) return undefined;
   return entries
-    .map(([name, value]) => `-c ${name}=${value.replace(/[\\ ]/g, (c) => `\\${c}`)}`)
+    .map(([name, value]) => `-c ${name}=${value.replace(/[\\\s]/g, (c) => `\\${c}`)}`)
     .join(' ');
+};
+
+/**
+ * Combine `PGOPTIONS` with `sessionSettings` startup options. Passing `options`
+ * on `pg.PoolConfig` causes node-postgres to ignore `process.env.PGOPTIONS`, so
+ * prepend any env options when `sessionSettings` are set.
+ */
+const mergeStartupOptions = (
+  envOptions: string | undefined,
+  sessionOptions: string | undefined
+): string | undefined => {
+  if (sessionOptions === undefined) return undefined;
+  const trimmedEnv = envOptions?.trim();
+  return trimmedEnv ? `${trimmedEnv} ${sessionOptions}` : sessionOptions;
 };
 
 /**
@@ -75,10 +90,26 @@ const startupOptions = (settings?: Record<string, string>): string | undefined =
  */
 const RESET_SESSION = 'SET SESSION AUTHORIZATION DEFAULT; RESET ALL';
 
-/** Close a client's connection, as the query deadline does. */
+type PgClientInternal = pg.PoolClient & {
+  _ending?: boolean;
+  _queryable?: boolean;
+  _errorAllQueries?: (error: Error) => void;
+  getTransactionStatus?: () => string | null;
+  connection: { stream: { destroy(error?: Error): void } };
+};
+
+/**
+ * Synchronously mark a client unqueryable, abort any queued queries, and
+ * destroy its socket. Setting `_queryable = false` synchronously ensures
+ * `pg-pool._release()` immediately removes the client instead of returning it
+ * to `_idle` or a waiting caller; `_errorAllQueries` ensures no queued query is
+ * dispatched on `ReadyForQuery` after a failed session reset.
+ */
 const destroyConnection = (client: pg.PoolClient, error: Error): void => {
-  (client as unknown as { connection: { stream: { destroy(error?: Error): void } } })
-    .connection.stream.destroy(error);
+  const internal = client as unknown as PgClientInternal;
+  internal._queryable = false;
+  internal._errorAllQueries?.(error);
+  internal.connection.stream.destroy(error);
 };
 
 /**
@@ -108,7 +139,7 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
     keepAliveInitialDelayMillis: poolConfig.keepAliveInitialDelayMillis ?? 10000,
     warnedAboutKeepAlive: false,
     resetSessionOnRelease: pgConfig.pool?.resetSessionOnRelease === true,
-    sessionOptions: poolConfig.options,
+    sessionOptions: startupOptions(pgConfig.pool?.sessionSettings),
     warnedAboutSessionSettings: false
   };
   poolPolicies.set(pgPool, policy);
@@ -230,7 +261,8 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
       destroyConnection(client, new Error('pg-cache: connection released inside a transaction'));
       return;
     }
-    client.query(RESET_SESSION).catch((resetErr: Error & { code?: string }) => {
+    client.query(RESET_SESSION, (resetErr: (Error & { code?: string }) | null) => {
+      if (!resetErr) return;
       const message = `Pool ${database}: could not reset a released connection; closing it [${resetErr.code || 'unknown'}]: ${resetErr.message}`;
       if (/Connection terminated/i.test(resetErr.message)) log.debug(message);
       else log.warn(message);
