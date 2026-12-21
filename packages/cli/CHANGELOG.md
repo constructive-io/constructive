@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.8.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.7.3...@constructive-io/cli@10.8.0) (2026-12-21)
+
+### Features
+
+- **cli:** add cnc verify-authz command for blueprint and certificate verification ([#2220](https://github.com/constructive-io/constructive/issues/2220)) ([4503b57](https://github.com/constructive-io/constructive/commit/4503b57e85b7b6247c3fac400d6eb19f046ad59f))
+
 ## [10.7.3](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.7.2...@constructive-io/cli@10.7.3) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/cli

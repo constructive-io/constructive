@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.28.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-query@4.28.3...@constructive-io/graphql-query@4.28.4) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-query
+
 ## [4.28.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-query@4.28.2...@constructive-io/graphql-query@4.28.3) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/graphql-query

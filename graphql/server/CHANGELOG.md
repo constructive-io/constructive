@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.42.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.41.4...@constructive-io/graphql-server@5.42.0) (2026-12-21)
+
+### Features
+
+- **graphql-server:** export the owner hand-off plugin ([#2225](https://github.com/constructive-io/constructive/issues/2225)) ([d97fd3a](https://github.com/constructive-io/constructive/commit/d97fd3a2040a2820a97c09a4cd7d2de5d05626ad))
+
 ## [5.41.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.41.3...@constructive-io/graphql-server@5.41.4) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/graphql-server

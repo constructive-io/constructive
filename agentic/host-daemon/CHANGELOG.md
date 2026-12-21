@@ -1,0 +1,10 @@
+# Change Log
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+# 0.2.0 (2026-12-21)
+
+### Features
+
+- **host-daemon:** upstream the v2 headless host ([#2224](https://github.com/constructive-io/constructive/issues/2224)) ([2ae798c](https://github.com/constructive-io/constructive/commit/2ae798c944f55c401d239e7591d5b56d330e7f8d))

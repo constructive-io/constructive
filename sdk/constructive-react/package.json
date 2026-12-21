@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/react",
-  "version": "1.23.18",
+  "version": "1.23.19",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive React - Auto-generated React Query hooks and ORM client",
   "main": "index.js",
