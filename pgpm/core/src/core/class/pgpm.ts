@@ -17,7 +17,6 @@ import { getExtensionsDir, loadConfigSyncFromDir, resolvePgpmPath,walkUp } from 
 import { Logger } from '@pgpmjs/logger';
 import { DEFAULT_EXTENSIONS_DIR,errors, PgpmOptions, PgpmWorkspaceConfig } from '@pgpmjs/types';
 import fs from 'fs';
-import * as glob from 'glob';
 import os from 'os';
 import { parse } from 'parse-package-name';
 import path, { dirname, resolve } from 'path';
@@ -44,7 +43,7 @@ import {
 import { syncModuleVersions, SyncVersionsOptions, SyncVersionsResult } from '../../packaging/sync-versions';
 import { resolveDependencies,resolveExtensionDependencies } from '../../resolution/deps';
 import { movePath } from '../../utils/fs';
-import { globPaths, globPattern, toPosixPath } from '../../utils/glob';
+import { globPaths, toPosixPath } from '../../utils/glob';
 import { spawnSyncChecked, spawnSyncOutput } from '../../utils/spawn';
 import { parseTarget } from '../../utils/target-utils';
 import { DEFAULT_TEMPLATE_REPO, DEFAULT_TEMPLATE_TOOL_NAME, DEFAULT_TEMPLATE_TTL_MS, scaffoldTemplate } from '../template-scaffold';
@@ -226,7 +225,7 @@ export class PgpmPackage {
     const globs: string[] = this.config?.packages ?? [];
     const parentDirs = globs.map(pattern => {
       // Remove glob characters (*, **, ?, etc.) to get the base path
-      const basePath = pattern.replace(/[*?[\]{}]/g, '').replace(/\/$/, '');
+      const basePath = pattern.replace(/[*?[\]{}]/g, '').replace(/[\\/]+$/, '');
       return path.resolve(this.workspacePath!, basePath);
     });
     // Remove duplicates by converting to Set and back to array
@@ -348,7 +347,7 @@ export class PgpmPackage {
     ];
 
     const moduleFiles = [...new Set(
-      packageDirs.flatMap(dir => glob.sync(globPattern(dir, '**/*.control')))
+      packageDirs.flatMap(dir => globPaths(dir, '**/*.control'))
     )].filter(
       (file: string) => !/node_modules/.test(file)
     ).sort((a, b) => a.localeCompare(b));
@@ -397,7 +396,7 @@ export class PgpmPackage {
    */
   private addApplyModules(moduleMap: ModuleMap, packageDirs: string[]): ModuleMap {
     const specFiles = [...new Set(
-      packageDirs.flatMap(dir => glob.sync(globPattern(dir, `**/${APPLY_SPEC_FILE}`)))
+      packageDirs.flatMap(dir => globPaths(dir, `**/${APPLY_SPEC_FILE}`))
     )].filter(
       (file: string) => !/node_modules/.test(file)
     ).sort((a, b) => a.localeCompare(b));
@@ -1146,7 +1145,7 @@ ${dependencies.length > 0 ? dependencies.map(dep => `-- requires: ${dep}`).join(
           }
         );
   
-        const matches = glob.sync(globPattern('.', this.extensionsDir, '**/pgpm.plan'));
+        const matches = globPaths('.', this.extensionsDir, '**/pgpm.plan');
         const installs = matches.map((conf) => {
           const fullConf = resolve(conf);
           const extDir = dirname(fullConf);

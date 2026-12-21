@@ -480,7 +480,9 @@ export const preparePackage = async ({
   process.chdir(pgpmDir);
 
   try {
-    const plan = glob(path.join(pgpmDir, 'pgpm.plan')).sort((a, b) => a.localeCompare(b));
+    const plan = glob(path.join(pgpmDir, 'pgpm.plan').replace(/\\/g, '/'), {
+      windowsPathsNoEscape: true
+    }).sort((a, b) => a.localeCompare(b));
     if (!plan.length) {
       const { fullName, email } = parseAuthor(author);
 

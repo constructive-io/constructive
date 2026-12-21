@@ -21,4 +21,4 @@ export const globPattern = (...segments: string[]): string =>
  * Cross-platform `glob.sync` over path segments joined into a pattern.
  */
 export const globPaths = (...segments: string[]): string[] =>
-  globSync(globPattern(...segments));
+  globSync(globPattern(...segments), { windowsPathsNoEscape: true });
