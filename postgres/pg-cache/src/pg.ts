@@ -12,6 +12,9 @@ const poolPolicies = new WeakMap<pg.Pool, {
   queryTimeoutMillis: number;
   keepAliveInitialDelayMillis: number;
   warnedAboutKeepAlive: boolean;
+  resetSessionOnRelease: boolean;
+  sessionOptions: string | undefined;
+  warnedAboutSessionSettings: boolean;
 }>();
 
 export const buildConnectionString = (
@@ -36,9 +39,11 @@ export const buildConnectionString = (
  *   went quiet instead of never.
  *
  * The query deadline (PG_POOL_QUERY_TIMEOUT_MS) is not a node-postgres pool
- * option; see `getPgQueryTimeout`.
+ * option; see `getPgQueryTimeout`. `sessionSettings` become the connections'
+ * startup options.
  */
 export function getPgPoolConfig(overrides?: PgPoolConfig): pg.PoolConfig {
+  const options = mergeStartupOptions(process.env.PGOPTIONS, startupOptions(overrides?.sessionSettings));
   return {
     max: overrides?.max ?? parseEnvNumber(process.env.PG_POOL_MAX) ?? 5,
     idleTimeoutMillis: overrides?.idleTimeoutMillis ?? parseEnvNumber(process.env.PG_POOL_IDLE_TIMEOUT_MS) ?? 30000,
@@ -47,8 +52,65 @@ export function getPgPoolConfig(overrides?: PgPoolConfig): pg.PoolConfig {
     keepAliveInitialDelayMillis:
       overrides?.keepAliveInitialDelayMillis ?? parseEnvNumber(process.env.PG_POOL_KEEPALIVE_INITIAL_DELAY_MS) ?? 10000,
     ...(overrides?.allowExitOnIdle !== undefined && { allowExitOnIdle: overrides.allowExitOnIdle }),
+    ...(options !== undefined && { options }),
   };
 }
+
+/**
+ * Startup options (`-c name=value`, space-separated) for `sessionSettings`.
+ * PostgreSQL's `pg_split_opts()` splits on any whitespace (`isspace`), so
+ * backslashes and all whitespace characters in a value are escaped with a
+ * backslash.
+ */
+const startupOptions = (settings?: Record<string, string>): string | undefined => {
+  const entries = Object.entries(settings ?? {});
+  if (entries.length === 0) return undefined;
+  return entries
+    .map(([name, value]) => `-c ${name}=${value.replace(/[\\\s]/g, (c) => `\\${c}`)}`)
+    .join(' ');
+};
+
+/**
+ * Combine `PGOPTIONS` with `sessionSettings` startup options. Passing `options`
+ * on `pg.PoolConfig` causes node-postgres to ignore `process.env.PGOPTIONS`, so
+ * prepend any env options when `sessionSettings` are set.
+ */
+const mergeStartupOptions = (
+  envOptions: string | undefined,
+  sessionOptions: string | undefined
+): string | undefined => {
+  if (sessionOptions === undefined) return undefined;
+  const trimmedEnv = envOptions?.trim();
+  return trimmedEnv ? `${trimmedEnv} ${sessionOptions}` : sessionOptions;
+};
+
+/**
+ * What a session reset runs: back to the login role (`RESET ALL` keeps a
+ * session-level role), then every setting back to its session default.
+ */
+const RESET_SESSION = 'SET SESSION AUTHORIZATION DEFAULT; RESET ALL';
+
+type PgClientInternal = pg.PoolClient & {
+  _ending?: boolean;
+  _queryable?: boolean;
+  _errorAllQueries?: (error: Error) => void;
+  getTransactionStatus?: () => string | null;
+  connection: { stream: { destroy(error?: Error): void } };
+};
+
+/**
+ * Synchronously mark a client unqueryable, abort any queued queries, and
+ * destroy its socket. Setting `_queryable = false` synchronously ensures
+ * `pg-pool._release()` immediately removes the client instead of returning it
+ * to `_idle` or a waiting caller; `_errorAllQueries` ensures no queued query is
+ * dispatched on `ReadyForQuery` after a failed session reset.
+ */
+const destroyConnection = (client: pg.PoolClient, error: Error): void => {
+  const internal = client as unknown as PgClientInternal;
+  internal._queryable = false;
+  internal._errorAllQueries?.(error);
+  internal.connection.stream.destroy(error);
+};
 
 /**
  * How long a query on a pool's connection may wait for PostgreSQL before the
@@ -75,7 +137,10 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
   const policy = {
     queryTimeoutMillis: getPgQueryTimeout(pgConfig.pool),
     keepAliveInitialDelayMillis: poolConfig.keepAliveInitialDelayMillis ?? 10000,
-    warnedAboutKeepAlive: false
+    warnedAboutKeepAlive: false,
+    resetSessionOnRelease: pgConfig.pool?.resetSessionOnRelease === true,
+    sessionOptions: startupOptions(pgConfig.pool?.sessionSettings),
+    warnedAboutSessionSettings: false
   };
   poolPolicies.set(pgPool, policy);
 
@@ -163,6 +228,48 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
     );
   });
 
+  /**
+   * Session reset (`resetSessionOnRelease`). Transaction-local settings end
+   * with their transaction, but a role or setting made at session level
+   * (`SET`, `SET ROLE`, `set_config(..., false)`) stays on the connection, and
+   * the pool would hand it to the next caller.
+   *
+   * pg-pool emits 'release' before it returns the client to the idle list or
+   * to a waiting caller, and node-postgres runs a client's queries in the order
+   * they were issued, so the reset runs before the next caller's first query.
+   * The reset returns each setting to its session default, which includes the
+   * startup options from `sessionSettings`, so set there anything a session
+   * must keep. It keeps prepared statements and LISTEN registrations, which
+   * `DISCARD ALL` would drop.
+   *
+   * A connection that cannot be reset does not serve another caller: one left
+   * inside a transaction (its next ROLLBACK would undo the reset) and one whose
+   * reset fails are closed. Clients released with an error, and clients
+   * pg-pool removes right after this event (pool ending, client ending or no
+   * longer queryable; the checks pg-pool's own release makes), are not reset.
+   */
+  pgPool.on('release', (err: Error | undefined, client: pg.PoolClient) => {
+    if (err || !policy.resetSessionOnRelease) return;
+    const state = client as pg.PoolClient & {
+      _ending?: boolean;
+      _queryable?: boolean;
+      getTransactionStatus?: () => string | null;
+    };
+    if (pgPool.ending || state._ending || state._queryable === false) return;
+    if (state.getTransactionStatus && state.getTransactionStatus() !== 'I') {
+      log.warn(`Pool ${database}: a connection was released inside a transaction; closing it`);
+      destroyConnection(client, new Error('pg-cache: connection released inside a transaction'));
+      return;
+    }
+    client.query(RESET_SESSION, (resetErr: (Error & { code?: string }) | null) => {
+      if (!resetErr) return;
+      const message = `Pool ${database}: could not reset a released connection; closing it [${resetErr.code || 'unknown'}]: ${resetErr.message}`;
+      if (/Connection terminated/i.test(resetErr.message)) log.debug(message);
+      else log.warn(message);
+      destroyConnection(client, resetErr);
+    });
+  });
+
   return pgPool;
 };
 
@@ -185,6 +292,18 @@ export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig })
           !policy.warnedAboutKeepAlive) {
           policy.warnedAboutKeepAlive = true;
           log.warn(`Pool ${database} already has TCP keepalive configured with a ${policy.keepAliveInitialDelayMillis} ms delay; ignoring later delay ${keepAliveDelay} ms`);
+        }
+        // One caller that shares the pool across users is enough to need it.
+        if (pgConfig.pool?.resetSessionOnRelease === true) {
+          policy.resetSessionOnRelease = true;
+        }
+        // Connections already started with their options; say so rather than
+        // let a reset return them to defaults the caller did not ask for.
+        const sessionOptions = startupOptions(pgConfig.pool?.sessionSettings);
+        if (sessionOptions !== undefined && sessionOptions !== policy.sessionOptions &&
+          !policy.warnedAboutSessionSettings) {
+          policy.warnedAboutSessionSettings = true;
+          log.warn(`Pool ${database} already starts its connections with ${policy.sessionOptions ? `'${policy.sessionOptions}'` : 'no session settings'}; ignoring later session settings '${sessionOptions}'`);
         }
       }
       return cached;

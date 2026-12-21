@@ -129,6 +129,8 @@ passed to it, then from the environment:
 | `connectionTimeoutMillis` | `PG_POOL_CONNECTION_TIMEOUT_MS` | `5000` |
 | `keepAliveInitialDelayMillis` | `PG_POOL_KEEPALIVE_INITIAL_DELAY_MS` | `10000` |
 | `queryTimeoutMillis` | `PG_POOL_QUERY_TIMEOUT_MS` | `0` (no limit) |
+| `resetSessionOnRelease` | none | `false` |
+| `sessionSettings` | none | none |
 
 TCP keepalive is always on for the default TCP driver. With the default delay,
 an idle connection whose server vanished without closing it typically fails
@@ -149,6 +151,25 @@ cached pool applies to queries started from then on, including on existing
 clients. A later lookup cannot extend or disable it; `0` means no deadline
 when no caller of that pool requests one. A custom pool driver controls its
 own connection settings.
+
+`resetSessionOnRelease` runs `SET SESSION AUTHORIZATION DEFAULT; RESET ALL`
+on every connection the pool takes back, so a role or setting made at session
+level (`SET`, `SET ROLE`, `set_config(..., false)`) is not carried to the next
+caller. Transaction-local settings need no reset. Prepared statements and
+LISTEN registrations are kept. A connection released inside a transaction, or
+one whose reset fails, is closed rather than reused. The reset adds one round
+trip to each checkout that takes a connection just released. The GraphQL
+server turns it on, since one pool serves every user's requests. Once any
+caller of a cached pool asks for it, the pool keeps resetting; a later lookup
+cannot turn it off.
+
+`sessionSettings` are sent as startup options (`-c name=value`), so every
+connection starts its session with them and a reset returns to them; a `SET`
+issued after connecting does not survive a reset. A cached pool keeps the
+settings it was created with and warns if a later caller asks for different
+ones. The GraphQL server starts its connections with
+`jit_optimize_above_cost=-1`, which PostGraphile otherwise sets once per
+connection (`DATAPLAN_PG_DONT_DISABLE_JIT=1` leaves JIT on).
 
 ## API Reference
 
