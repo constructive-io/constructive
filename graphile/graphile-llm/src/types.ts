@@ -214,14 +214,18 @@ export interface GraphileLlmOptions {
   enableTextSearch?: boolean;
 
   /**
-   * Controls behavior when the embedder returns null (provider unavailable or embedding failed).
+   * Controls what a search does when its text cannot be embedded.
    *
-   * - `'degrade'` (default): Skip the vector search silently and fall back to
-   *   text-only adapters (tsvector, BM25, trgm). If no text adapters are
-   *   available, throws an error regardless of this setting.
+   * - `'degrade'` (default): `unifiedSearch` logs the reason and runs on its
+   *   text adapters only (tsvector, BM25, trgm). A `VectorNearbyInput.text`
+   *   whose provider answers with no vector drops that vector filter.
    * - `'throw'`: Always throw an error when the embedder fails, even if
    *   text adapters could handle the query. Use this when semantic search
    *   is critical and keyword-only results are unacceptable.
+   *
+   * A provider call that fails (unreachable, an error status) fails a
+   * `VectorNearbyInput.text` search under either setting, because nothing
+   * stands in for that filter.
    *
    * @default 'degrade'
    */
