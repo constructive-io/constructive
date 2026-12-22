@@ -459,27 +459,105 @@ const writesOf = (grants: TableAccessInput['grants'] | undefined): Array<'insert
     (privilege): privilege is 'insert' | 'update' | 'delete' => privilege === 'insert' || privilege === 'update' || privilege === 'delete',
   );
 
+// Whether `policy` is a restrictive AuthzNotReadOnly targeting the same entity field, membership type, and role as `team`.
+const matchesTeamReadOnly = (policy: BlueprintPolicy, team: BlueprintPolicy, role: string): boolean => {
+  if (policy.$type !== 'AuthzNotReadOnly' || policy.permissive !== false) return false;
+  const teamData = (team.data ?? {}) as { entity_field?: unknown; membership_type?: unknown };
+  const data = (policy.data ?? {}) as { entity_field?: unknown; membership_type?: unknown };
+  return (
+    data.entity_field === teamData.entity_field &&
+    Number(data.membership_type) === Number(teamData.membership_type) &&
+    (policy.policy_role ?? 'authenticated') === role
+  );
+};
+
+// Mutation privileges granted by `grants` that no matching restrictive AuthzNotReadOnly in `policies` already covers.
+const uncoveredWrites = (
+  policies: readonly BlueprintPolicy[],
+  grants: TableAccessInput['grants'] | undefined,
+  team: BlueprintPolicy,
+  role = team.policy_role ?? 'authenticated',
+): Array<'insert' | 'update' | 'delete'> => {
+  const covered = new Set(
+    policies
+      .filter((policy) => matchesTeamReadOnly(policy, team, role))
+      .flatMap((policy) => (policy.privileges ?? []).map((privilege) => privilege.toLowerCase())),
+  );
+  return writesOf(grants).filter((privilege) => !covered.has(privilege));
+};
+
+// Mutation privileges granted by `grants` that no restrictive AuthzNotReadOnly in `policies` already covers,
+// matching what `provision_table` Step 7b checks on the backend when deciding which auto-restrictions to skip.
+const backendUncoveredWrites = (
+  policies: readonly BlueprintPolicy[],
+  grants: TableAccessInput['grants'] | undefined,
+): Array<'insert' | 'update' | 'delete'> => {
+  const covered = new Set(
+    policies
+      .filter((policy) => policy.$type === 'AuthzNotReadOnly' && policy.permissive === false)
+      .flatMap((policy) => (policy.privileges ?? []).map((privilege) => privilege.toLowerCase())),
+  );
+  return writesOf(grants).filter((privilege) => !covered.has(privilege));
+};
+
 /**
- * The rule the backend adds by itself beside the first team-membership rule of a change that grants writes: a
+ * The rule the backend adds by itself beside the first team-membership rule for uncovered write grants: a
  * restrictive `AuthzNotReadOnly` for those writes. A plan's after state holds it, so the plan and the read-back after
  * the change both count it.
  */
 export function addedByBackend(policies: readonly BlueprintPolicy[], grants: TableAccessInput['grants'] | undefined): TablePolicy[] {
   const team = teamRule(policies);
-  const writes = writesOf(grants);
-  if (!team || writes.length === 0) return [];
+  if (!team) return [];
+  const role = team.policy_role ?? 'authenticated';
+  const writes = backendUncoveredWrites(policies, grants);
+  if (writes.length === 0) return [];
   const { entity_field, membership_type } = team.data as { entity_field: unknown; membership_type: unknown };
-  return [{ type: 'AuthzNotReadOnly', privileges: writes, permissive: false, role: team.policy_role ?? 'authenticated', data: { entity_field, membership_type } }];
+  return [{ type: 'AuthzNotReadOnly', privileges: writes, permissive: false, role, data: { entity_field, membership_type } }];
 }
 
-/** What a plan says about the read-only limit beside a team rule: the backend adds it only for a change that grants writes. */
+/** Ensures an explicit restrictive `AuthzNotReadOnly` covers every write grant beside the first team rule. */
+function withReadOnlyLimit(
+  policies: readonly BlueprintPolicy[],
+  grants: TableAccessInput['grants'] | undefined,
+): { policies: BlueprintPolicy[]; added: boolean } {
+  const team = teamRule(policies);
+  if (!team) return { policies: [...policies], added: false };
+  const role = team.policy_role ?? grants?.[0]?.roles?.[0] ?? 'authenticated';
+  const writes = uncoveredWrites(policies, grants, team, role);
+  if (writes.length === 0) return { policies: [...policies], added: false };
+  const existingIndex = policies.findIndex((policy) => matchesTeamReadOnly(policy, team, role));
+  if (existingIndex >= 0) {
+    const existing = policies[existingIndex];
+    const merged = [...new Set([...(existing.privileges ?? []).map((p) => p.toLowerCase()), ...writes])];
+    return {
+      policies: policies.map((policy, index) => (index === existingIndex ? { ...existing, privileges: merged } : policy)),
+      added: true,
+    };
+  }
+  const { entity_field, membership_type } = team.data as { entity_field: unknown; membership_type: unknown };
+  const writeSet = new Set<string>(writes);
+  const nameTaken = policies.some(
+    (policy) =>
+      policy.policy_name === 'read_only_restriction' &&
+      (policy.policy_role ?? 'authenticated') === role &&
+      (policy.privileges ?? []).some((privilege) => writeSet.has(privilege.toLowerCase())),
+  );
+  const limit: BlueprintPolicy = {
+    $type: 'AuthzNotReadOnly',
+    privileges: writes,
+    permissive: false,
+    policy_role: role,
+    ...(nameTaken ? {} : { policy_name: 'read_only_restriction' }),
+    data: { entity_field, membership_type },
+  };
+  return { policies: [...policies, limit], added: true };
+}
+
+/** What a plan says about the read-only limit beside a team rule. */
 export function readOnlyNotes(policies: readonly BlueprintPolicy[], grants: TableAccessInput['grants'] | undefined): string[] {
   if (!teamRule(policies)) return [];
-  if (writesOf(grants).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
-  if (policies.some((policy) => policy.$type === 'AuthzNotReadOnly')) return [];
-  return [
-    "No read-only limit is added: the backend adds one only for a change that grants writes, and this one keeps the table's grants. Read-only members of the team pass these rules unless a rule here limits them.",
-  ];
+  if (backendUncoveredWrites(policies, grants).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
+  return [];
 }
 
 const PRIVILEGE_ORDER = ['select', 'insert', 'update', 'delete'];
@@ -845,17 +923,22 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const nodes = neededNodes(policies, table, scopes);
   if (nodes.kind === 'failed') return nodes;
   const grants = ruleRoleGrants(params.policies, table.grants);
-  const provision: Provision = { nodes: nodes.value, policies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
+  const allGrants = [...table.grants, ...grants];
+  const { policies: sentPolicies, added: addedReadOnly } = withReadOnlyLimit(policies, allGrants);
+  const provision: Provision = { nodes: nodes.value, policies: sentPolicies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
   const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data as Record<string, unknown> }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
   if (columns.kind === 'failed') return columns;
   const after: PlannedAccess = {
-    policies: plannedPolicies([], policies, provision.grants as TableAccessInput['grants'], scopes),
-    grants: [...table.grants, ...grants],
+    policies: plannedPolicies([], sentPolicies, allGrants, scopes),
+    grants: allGrants,
     rls_enabled: true,
     fields: [...table.fields.map(tableField), ...columns.value.fields],
     ...(related ? { related } : {}),
   };
+  const readOnlyNote = addedReadOnly
+    ? ['A read-only limit is included beside the team rule, for the writes the table grants.']
+    : [];
   return {
     kind: 'ok',
     value: {
@@ -863,7 +946,7 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
       table,
       provision,
       after,
-      notes: [...readOnlyNotes(policies, provision.grants as TableAccessInput['grants']), ...columns.value.notes],
+      notes: [...readOnlyNote, ...columns.value.notes],
       columns: columns.value,
       meaning: changeMeaning(table.name, columns.value, rules),
     },

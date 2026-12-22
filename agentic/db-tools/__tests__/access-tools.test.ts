@@ -120,7 +120,15 @@ const policyRow = (policy: SentPolicy, privilege: string) => ({
 function provisioned(sent: Sent): string | undefined {
   const rows = (sent.policies ?? []).flatMap((policy) => (policy.privileges ?? []).map((privilege) => policyRow(policy, privilege)));
   const team = teamRuleOf(sent.policies ?? []);
-  const writes = [...new Set((sent.grants ?? []).flatMap((grant) => grant.privileges.map(([privilege]) => String(privilege))))].filter((privilege) => ['insert', 'update', 'delete'].includes(privilege));
+  const covered = new Set(
+    (sent.policies ?? [])
+      .filter((policy) => policy.$type === 'AuthzNotReadOnly' && policy.permissive === false)
+      .flatMap((policy) => (policy.privileges ?? []).map((privilege) => privilege.toLowerCase())),
+  );
+  const effectiveGrants = sent.owns?.includes('policies')
+    ? [...grantRows.map((row) => row.privilege.toLowerCase()), ...(sent.grants ?? []).flatMap((grant) => grant.privileges.map(([privilege]) => String(privilege).toLowerCase()))]
+    : (sent.grants ?? []).flatMap((grant) => grant.privileges.map(([privilege]) => String(privilege).toLowerCase()));
+  const writes = [...new Set(effectiveGrants)].filter((privilege) => ['insert', 'update', 'delete'].includes(privilege) && !covered.has(privilege));
   if (team && writes.length) {
     const data = { entity_field: team.data.entity_field, membership_type: team.data.membership_type };
     rows.push(...writes.map((privilege) => policyRow({ $type: 'AuthzNotReadOnly', permissive: false, policy_name: 'read_only_restriction', data }, privilege)));
@@ -613,14 +621,57 @@ describe('set_access', () => {
     expect(provisions()).toHaveLength(1);
   });
 
-  it('notes that no read-only limit is added beside a team rule, since the change grants nothing', async () => {
+  it('includes an explicit read-only limit beside a team rule for the table\'s write grants', async () => {
     stored.rules = PRIVATE;
+    const input = { table_name: 'posts', policies: [{ $type: 'AuthzEntityMembership', privileges: ['select', 'update'], data: TEAM_DATA }] };
 
-    const planned = await planOf('set_access', { table_name: 'posts', policies: [{ $type: 'AuthzEntityMembership', privileges: ['select', 'update'], data: TEAM_DATA }] });
+    const planned = await planOf('set_access', input);
+    const result = await run('set_access', input);
 
-    expect(planned.notes).toContain(
-      "No read-only limit is added: the backend adds one only for a change that grants writes, and this one keeps the table's grants. Read-only members of the team pass these rules unless a rule here limits them.",
-    );
+    expect(result.failure).toBeUndefined();
+    expect(planned.notes).toContain('A read-only limit is included beside the team rule, for the writes the table grants.');
+    expect(planned.after.rules).toContainEqual(expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false }));
+    const sent = (provisions()[0].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
+    expect(sent).toContainEqual(expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'], data: TEAM_DATA }));
+  });
+
+  it('merges uncovered writes into an existing matching AuthzNotReadOnly, ignores a different team\'s limit, and avoids read_only_restriction name collisions', async () => {
+    stored.rules = PRIVATE;
+    const partial = await run('set_access', {
+      table_name: 'posts',
+      policies: [
+        { $type: 'AuthzEntityMembership', privileges: ['select', 'insert', 'update', 'delete'], data: TEAM_DATA },
+        { $type: 'AuthzNotReadOnly', privileges: ['insert'], permissive: false, data: TEAM_DATA },
+      ],
+    });
+    expect(partial.failure).toBeUndefined();
+    const partialSent = (provisions()[0].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
+    expect(partialSent.filter((p) => p.$type === 'AuthzNotReadOnly')).toEqual([
+      expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'], data: TEAM_DATA }),
+    ]);
+
+    const otherTeam = await run('set_access', {
+      table_name: 'posts',
+      policies: [
+        { $type: 'AuthzEntityMembership', privileges: ['select', 'insert', 'update', 'delete'], data: TEAM_DATA },
+        { $type: 'AuthzNotReadOnly', privileges: ['insert', 'update', 'delete'], permissive: false, data: { entity_field: 'owner_id', membership_type: 3 } },
+      ],
+    });
+    expect(otherTeam.failure).toBeUndefined();
+    const otherTeamSent = (provisions()[1].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
+    expect(otherTeamSent).toContainEqual(expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'], data: TEAM_DATA }));
+
+    const colliding = await run('set_access', {
+      table_name: 'posts',
+      policies: [
+        { $type: 'AuthzEntityMembership', privileges: ['select', 'insert', 'update', 'delete'], policy_name: 'read_only_restriction', data: TEAM_DATA },
+      ],
+    });
+    expect(colliding.failure).toBeUndefined();
+    const collidingSent = (provisions()[2].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
+    const generated = collidingSent.find((p) => p.$type === 'AuthzNotReadOnly');
+    expect(generated).toBeDefined();
+    expect(generated?.policy_name).toBeUndefined();
   });
 });
 
@@ -870,6 +921,7 @@ describe('rules as the backend will store them', () => {
     expect(sentRules().map((rule) => rule.data)).toEqual([
       { entity_field: 'entity_id', membership_type: 2 },
       { entity_field: 'owner_id', membership_type: 3 },
+      { entity_field: 'entity_id', membership_type: 2 },
     ]);
   });
 
@@ -1036,7 +1088,10 @@ describe('rules as the backend will store them', () => {
   ])('sends %s as one rule with all its privileges', async (_case, policies, privileges) => {
     await run('set_access', { table_name: 'posts', policies });
 
-    expect(sentRules()).toEqual([expect.objectContaining({ $type: 'AuthzEntityMembership', privileges })]);
+    expect(sentRules()).toEqual([
+      expect.objectContaining({ $type: 'AuthzEntityMembership', privileges }),
+      expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'] }),
+    ]);
   });
 
   it('add_policies: refuses a rule the table has', async () => {
@@ -1209,7 +1264,10 @@ describe('rules as the backend will store them', () => {
   it('sends one rule for two that differ only in their privileges, as the backend keeps one rule of a type with the same data', async () => {
     await run('set_access', { table_name: 'posts', policies: [team({ membership_type: 2 }, ['select']), team({ membership_type: 2 }, ['update'])] });
 
-    expect(sentRules()).toEqual([expect.objectContaining({ $type: 'AuthzEntityMembership', privileges: ['select', 'update'] })]);
+    expect(sentRules()).toEqual([
+      expect.objectContaining({ $type: 'AuthzEntityMembership', privileges: ['select', 'update'] }),
+      expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'] }),
+    ]);
   });
 });
 
@@ -1353,7 +1411,7 @@ describe('plans that show access', () => {
     const result = await run('add_policies', input);
 
     expect(planned.before.rules.map((rule) => rule.words)).toEqual(wordsOf(PRIVATE));
-    expect(planned.after.rules.map((rule) => rule.$type)).toEqual(['AuthzAppMemberOwner', 'AuthzEntityMembership', 'AuthzNotReadOnly', 'AuthzNotReadOnly']);
+    expect(planned.after.rules.map((rule) => rule.$type)).toEqual(['AuthzAppMemberOwner', 'AuthzEntityMembership', 'AuthzNotReadOnly']);
     expect(result.failure).toBeUndefined();
     const sent = (provisions()[0].variables.input as { secureTableProvision: Record<string, unknown> }).secureTableProvision;
     expect(sent).toMatchObject({ tableId: 't1', nodes: [{ $type: 'DataEntityMembership', data: { entity_field_name: 'entity_id' } }], policies: TEAM, grants: GRANTS });
@@ -1369,7 +1427,7 @@ describe('plans that show access', () => {
     expect(access).toHaveLength(1);
     expect(access[0]).toMatchObject({ table: 'notes', findingsRemoved: [] });
     expect(access[0].before).toBeUndefined();
-    expect(access[0].after.rules.map((rule) => rule.words)).toEqual([...wordsOf(TEAM), explainPolicy('AuthzNotReadOnly', TEAM_DATA)]);
+    expect(access[0].after.rules.map((rule) => rule.words)).toEqual(wordsOf(TEAM));
   });
 });
 

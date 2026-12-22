@@ -85,3 +85,139 @@ it('requires dropping every removed table that still references a selected table
     tool: 'delete_table', params: { table_name }
   })));
 });
+
+it('recognizes org-scoped tables that also carry restrictive AuthzNotReadOnly policies', () => {
+  const sprtTables = { org_memberships_sprt: 'org' };
+  const basePolicies = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({
+    type: 'AuthzEntityMembership',
+    privilege,
+    permissive: true,
+    disabled: false,
+    data: { entity_field: 'entity_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+  }));
+  const readOnlyPolicies = ['INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({
+    type: 'AuthzNotReadOnly',
+    privilege,
+    permissive: false,
+    disabled: false,
+    data: { entity_field: 'entity_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+  }));
+
+  const model = mergeLiveModel({
+    databaseId: 'db',
+    hash: 'hash',
+    meta: null,
+    scopes: { entityTypes: [], sprtTables },
+    schema: {
+      databaseId: 'db',
+      hash: 'hash',
+      tables: [
+        {
+          id: 't1',
+          name: 'tasks',
+          access: 'custom',
+          columns: [{ id: 'c1', name: 'entity_id', type: 'uuid', isRequired: true, default: null }],
+          foreignKeys: [],
+          policies: [...basePolicies, ...readOnlyPolicies]
+        },
+        {
+          id: 't2',
+          name: 'mismatched',
+          access: 'custom',
+          columns: [{ id: 'c2', name: 'entity_id', type: 'uuid', isRequired: true, default: null }],
+          foreignKeys: [],
+          policies: [
+            ...basePolicies,
+            {
+              type: 'AuthzNotReadOnly',
+              privilege: 'INSERT',
+              permissive: false,
+              disabled: false,
+              data: { entity_field: 'other_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+            }
+          ]
+        },
+        {
+          id: 't3',
+          name: 'read_restricted',
+          access: 'custom',
+          columns: [{ id: 'c3', name: 'entity_id', type: 'uuid', isRequired: true, default: null }],
+          foreignKeys: [],
+          policies: [
+            ...basePolicies,
+            {
+              type: 'AuthzNotReadOnly',
+              privilege: 'SELECT',
+              permissive: false,
+              disabled: false,
+              data: { entity_field: 'entity_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+            }
+          ]
+        }
+      ]
+    }
+  });
+
+  expect(model.tables.find((t) => t.name === 'tasks')?.scoped).toEqual({ scope: 'org', field: 'entity_id' });
+  expect(model.tables.find((t) => t.name === 'mismatched')?.scoped).toBeUndefined();
+  expect(model.tables.find((t) => t.name === 'read_restricted')?.scoped).toBeUndefined();
+});
+
+it('change_access to an org-scoped table explicitly includes restrictive AuthzNotReadOnly', () => {
+  const scopes = [
+    {
+      scope: 'team',
+      parent: 'org',
+      entityTable: 'teams',
+      ownerField: 'entity_id',
+      usersTable: false,
+      visible: true,
+      files: false,
+      membershipType: 3
+    }
+  ];
+  const previous: AppSpec = {
+    version: 1,
+    name: 'Workspace',
+    backend: {
+      kind: 'custom',
+      entities: [
+        { name: 'tasks', access: 'shared', fields: [], belongsTo: [{ field: 'team_id', to: 'teams' }] }
+      ]
+    }
+  };
+  const next: AppSpec = {
+    ...previous,
+    backend: {
+      kind: 'custom',
+      entities: [
+        { name: 'tasks', access: { scope: 'team' }, fields: [], belongsTo: [{ field: 'team_id', to: 'teams' }] }
+      ]
+    }
+  };
+  const planned = planDelta(previous, next, { scopes });
+  if (planned.ok === false) throw new Error(JSON.stringify(planned.refused));
+  const changeAccess = planned.delta.destructive.find((change) => change.kind === 'change_access');
+  expect(changeAccess).toBeDefined();
+  expect(changeAccess?.call).toEqual({
+    tool: 'secure_table_provision',
+    params: {
+      table_name: 'tasks',
+      owns: ['policies'],
+      policies: [
+        expect.objectContaining({
+          $type: 'AuthzEntityMembership',
+          permissive: true,
+          privileges: ['select', 'insert', 'update', 'delete'],
+          data: expect.objectContaining({ entity_field: 'team_id', entity_type: 'team', membership_type: 3 })
+        }),
+        expect.objectContaining({
+          $type: 'AuthzNotReadOnly',
+          permissive: false,
+          privileges: ['insert', 'update', 'delete'],
+          data: expect.objectContaining({ entity_field: 'team_id', entity_type: 'team', membership_type: 3 })
+        })
+      ]
+    }
+  });
+});
