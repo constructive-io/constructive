@@ -1,13 +1,13 @@
 ---
 name: orm-agent
-description: ORM client for the agent API — provides typed CRUD operations for 24 tables and 1 custom operations
+description: ORM client for the agent API — provides typed CRUD operations for 37 tables and 4 custom operations
 ---
 
 # orm-agent
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the agent API — provides typed CRUD operations for 24 tables and 1 custom operations
+ORM client for the agent API — provides typed CRUD operations for 37 tables and 4 custom operations
 
 ## Usage
 
@@ -49,6 +49,19 @@ See the `references/` directory for detailed per-entity API documentation:
 - [agent-run-workspace](references/agent-run-workspace.md)
 - [agent-task](references/agent-task.md)
 - [agent-thread](references/agent-thread.md)
+- [agent-thread-participant](references/agent-thread-participant.md)
+- [org-agent](references/org-agent.md)
+- [org-agent-event](references/org-agent-event.md)
+- [org-agent-message](references/org-agent-message.md)
+- [org-agent-persona](references/org-agent-persona.md)
+- [org-agent-plan](references/org-agent-plan.md)
+- [org-agent-prompt](references/org-agent-prompt.md)
+- [org-agent-resource-chunk](references/org-agent-resource-chunk.md)
+- [org-agent-resource](references/org-agent-resource.md)
+- [org-agent-run](references/org-agent-run.md)
+- [org-agent-run-workspace](references/org-agent-run-workspace.md)
+- [org-agent-task](references/org-agent-task.md)
+- [org-agent-thread](references/org-agent-thread.md)
 - [platform-agent](references/platform-agent.md)
 - [platform-agent-event](references/platform-agent-event.md)
 - [platform-agent-message](references/platform-agent-message.md)
@@ -61,4 +74,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-agent-run-workspace](references/platform-agent-run-workspace.md)
 - [platform-agent-task](references/platform-agent-task.md)
 - [platform-agent-thread](references/platform-agent-thread.md)
+- [agent-event-append](references/agent-event-append.md)
+- [org-agent-event-append](references/org-agent-event-append.md)
+- [platform-agent-event-append](references/platform-agent-event-append.md)
 - [provision-bucket](references/provision-bucket.md)

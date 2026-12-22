@@ -9,7 +9,7 @@ Append-only transcript of an agent run: one agent session entry per row, stored 
 ```typescript
 db.platformAgentEvent.findMany({ select: { id: true } }).execute()
 db.platformAgentEvent.findOne({ id: '<UUID>', select: { id: true } }).execute()
-db.platformAgentEvent.create({ data: { actorId: '<UUID>', entry: '<JSON>', recordedAt: '<Datetime>', runId: '<UUID>', seq: '<Int>', transcriptFormat: '<String>', transcriptVersion: '<Int>', visibility: '<String>' }, select: { id: true } }).execute()
+db.platformAgentEvent.create({ data: { actorId: '<UUID>', appendKey: '<String>', entry: '<JSON>', recordedAt: '<Datetime>', runId: '<UUID>', seq: '<Int>', transcriptFormat: '<String>', transcriptVersion: '<Int>', visibility: '<String>' }, select: { id: true } }).execute()
 db.platformAgentEvent.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute()
 db.platformAgentEvent.delete({ where: { id: '<UUID>' } }).execute()
 ```
@@ -28,7 +28,7 @@ const items = await db.platformAgentEvent.findMany({
 
 ```typescript
 const item = await db.platformAgentEvent.create({
-  data: { actorId: '<UUID>', entry: '<JSON>', recordedAt: '<Datetime>', runId: '<UUID>', seq: '<Int>', transcriptFormat: '<String>', transcriptVersion: '<Int>', visibility: '<String>' },
+  data: { actorId: '<UUID>', appendKey: '<String>', entry: '<JSON>', recordedAt: '<Datetime>', runId: '<UUID>', seq: '<Int>', transcriptFormat: '<String>', transcriptVersion: '<Int>', visibility: '<String>' },
   select: { id: true }
 }).execute();
 ```

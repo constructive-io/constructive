@@ -143,6 +143,8 @@
   "agent": {
     "typed": {},
     "generic": [
+      "agentEventAppend",
+      "orgAgentEventAppend",
       "provisionBucket"
     ],
     "not-for-agents": {}

@@ -29,6 +29,37 @@ type Agent {
     where: AgentMessageFilter
   ): AgentMessageConnection!
 
+  """
+  Reads and enables pagination through a set of `AgentThreadParticipant`.
+  """
+  agentThreadParticipants(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AgentThreadParticipant`."""
+    orderBy: [AgentThreadParticipantOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AgentThreadParticipantFilter
+  ): AgentThreadParticipantConnection!
+
   """Reads and enables pagination through a set of `AgentThread`."""
   agentThreads(
     """Read all values in the set after (below) this cursor."""
@@ -156,6 +187,9 @@ Append-only transcript of an agent run: one agent session entry per row, stored 
 type AgentEvent {
   """User whose run this entry belongs to, inherited from the run"""
   actorId: UUID!
+
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
   createdAt: Datetime
 
   """Database that owns this resource (database-scoped isolation)"""
@@ -188,6 +222,32 @@ type AgentEvent {
 
   """Who may read this entry, inherited from the run"""
   visibility: String!
+}
+
+"""All input for the `agentEventAppend` mutation."""
+input AgentEventAppendInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  events: JSON
+  targetRunId: UUID
+}
+
+"""The output of our `agentEventAppend` mutation."""
+type AgentEventAppendPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: JSON
 }
 
 """A connection to a list of `AgentEvent` values."""
@@ -225,6 +285,9 @@ input AgentEventFilter {
 
   """Checks for all expressions in this list."""
   and: [AgentEventFilter!]
+
+  """Filter by the object’s `appendKey` field."""
+  appendKey: StringFilter
 
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
@@ -271,6 +334,8 @@ input AgentEventFilter {
 
 """An input for mutations affecting `AgentEvent`"""
 input AgentEventInput {
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
   createdAt: Datetime
 
   """
@@ -300,6 +365,8 @@ input AgentEventInput {
 enum AgentEventOrderBy {
   ACTOR_ID_ASC
   ACTOR_ID_DESC
+  APPEND_KEY_ASC
+  APPEND_KEY_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   DATABASE_ID_ASC
@@ -333,6 +400,9 @@ Represents an update to a `AgentEvent`. Fields that are set will be updated.
 input AgentEventPatch {
   """User whose run this entry belongs to, inherited from the run"""
   actorId: UUID
+
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
   createdAt: Datetime
 
   """Database that owns this resource (database-scoped isolation)"""
@@ -373,6 +443,12 @@ input AgentFilter {
 
   """`agentMessages` exist."""
   agentMessagesExist: Boolean
+
+  """Filter by the object’s `agentThreadParticipants` relation."""
+  agentThreadParticipants: AgentToManyAgentThreadParticipantFilter
+
+  """`agentThreadParticipants` exist."""
+  agentThreadParticipantsExist: Boolean
 
   """Filter by the object’s `agentThreads` relation."""
   agentThreads: AgentToManyAgentThreadFilter
@@ -3495,6 +3571,37 @@ type AgentThread {
     where: AgentRunFilter
   ): AgentRunConnection!
 
+  """
+  Reads and enables pagination through a set of `AgentThreadParticipant`.
+  """
+  agentThreadParticipantsByThreadId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AgentThreadParticipant`."""
+    orderBy: [AgentThreadParticipantOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AgentThreadParticipantFilter
+  ): AgentThreadParticipantConnection!
+
   """Reads and enables pagination through a set of `AgentThread`."""
   agentThreadsByParentThreadId(
     """Read all values in the set after (below) this cursor."""
@@ -3537,6 +3644,11 @@ type AgentThread {
 
   """Machine this thread runs on; null runs where the client is"""
   machineId: UUID
+
+  """
+  How many times the agents in this thread may hand a turn to each other before one must answer the user; 0 turns handoffs off
+  """
+  maxHandoffs: Int!
 
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String!
@@ -3638,6 +3750,12 @@ input AgentThreadFilter {
   """`agentRunsByThreadId` exist."""
   agentRunsByThreadIdExist: Boolean
 
+  """Filter by the object’s `agentThreadParticipantsByThreadId` relation."""
+  agentThreadParticipantsByThreadId: AgentThreadToManyAgentThreadParticipantFilter
+
+  """`agentThreadParticipantsByThreadId` exist."""
+  agentThreadParticipantsByThreadIdExist: Boolean
+
   """Filter by the object’s `agentThreadsByParentThreadId` relation."""
   agentThreadsByParentThreadId: AgentThreadToManyAgentThreadFilter
 
@@ -3664,6 +3782,9 @@ input AgentThreadFilter {
 
   """Filter by the object’s `machineId` field."""
   machineId: UUIDFilter
+
+  """Filter by the object’s `maxHandoffs` field."""
+  maxHandoffs: IntFilter
 
   """Filter by the object’s `mode` field."""
   mode: StringFilter
@@ -3741,6 +3862,11 @@ input AgentThreadInput {
   """Machine this thread runs on; null runs where the client is"""
   machineId: UUID
 
+  """
+  How many times the agents in this thread may hand a turn to each other before one must answer the user; 0 turns handoffs off
+  """
+  maxHandoffs: Int
+
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String
 
@@ -3793,6 +3919,8 @@ enum AgentThreadOrderBy {
   IS_ARCHIVED_DESC
   MACHINE_ID_ASC
   MACHINE_ID_DESC
+  MAX_HANDOFFS_ASC
+  MAX_HANDOFFS_DESC
   MODEL_ASC
   MODEL_DESC
   MODE_ASC
@@ -3820,6 +3948,167 @@ enum AgentThreadOrderBy {
   VISIBILITY_DESC
 }
 
+"""Agent that takes part in a thread besides the thread's own assistant"""
+type AgentThreadParticipant {
+  """
+  Reads a single `Agent` that is related to this `AgentThreadParticipant`.
+  """
+  agent: Agent
+
+  """Agent that takes part in the thread"""
+  agentId: UUID!
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID!
+  id: UUID!
+
+  """User who owns the thread, inherited from the thread"""
+  ownerId: UUID!
+
+  """
+  Reads a single `AgentThread` that is related to this `AgentThreadParticipant`.
+  """
+  thread: AgentThread
+
+  """Thread the agent takes part in"""
+  threadId: UUID!
+  updatedAt: Datetime
+
+  """Who may read this participant, inherited from the thread"""
+  visibility: String!
+}
+
+"""A connection to a list of `AgentThreadParticipant` values."""
+type AgentThreadParticipantConnection {
+  """
+  A list of edges which contains the `AgentThreadParticipant` and cursor to aid in pagination.
+  """
+  edges: [AgentThreadParticipantEdge]!
+
+  """A list of `AgentThreadParticipant` objects."""
+  nodes: [AgentThreadParticipant]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `AgentThreadParticipant` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `AgentThreadParticipant` edge in the connection."""
+type AgentThreadParticipantEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `AgentThreadParticipant` at the end of the edge."""
+  node: AgentThreadParticipant
+}
+
+"""
+A filter to be used against `AgentThreadParticipant` object types. All fields are combined with a logical ‘and.’
+"""
+input AgentThreadParticipantFilter {
+  """Filter by the object’s `agent` relation."""
+  agent: AgentFilter
+
+  """Filter by the object’s `agentId` field."""
+  agentId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [AgentThreadParticipantFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `databaseId` field."""
+  databaseId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: AgentThreadParticipantFilter
+
+  """Checks for any expressions in this list."""
+  or: [AgentThreadParticipantFilter!]
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `thread` relation."""
+  thread: AgentThreadFilter
+
+  """Filter by the object’s `threadId` field."""
+  threadId: UUIDFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `AgentThreadParticipant`"""
+input AgentThreadParticipantInput {
+  """Agent that takes part in the thread"""
+  agentId: UUID!
+  createdAt: Datetime
+  id: UUID
+
+  """Thread the agent takes part in"""
+  threadId: UUID!
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `AgentThreadParticipant`."""
+enum AgentThreadParticipantOrderBy {
+  AGENT_ID_ASC
+  AGENT_ID_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATABASE_ID_ASC
+  DATABASE_ID_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  THREAD_ID_ASC
+  THREAD_ID_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `AgentThreadParticipant`. Fields that are set will be updated.
+"""
+input AgentThreadParticipantPatch {
+  """Agent that takes part in the thread"""
+  agentId: UUID
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID
+  id: UUID
+
+  """User who owns the thread, inherited from the thread"""
+  ownerId: UUID
+
+  """Thread the agent takes part in"""
+  threadId: UUID
+  updatedAt: Datetime
+
+  """Who may read this participant, inherited from the thread"""
+  visibility: String
+}
+
 """
 Represents an update to a `AgentThread`. Fields that are set will be updated.
 """
@@ -3845,6 +4134,11 @@ input AgentThreadPatch {
 
   """Machine this thread runs on; null runs where the client is"""
   machineId: UUID
+
+  """
+  How many times the agents in this thread may hand a turn to each other before one must answer the user; 0 turns handoffs off
+  """
+  maxHandoffs: Int
 
   """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
   mode: String
@@ -3937,6 +4231,20 @@ input AgentThreadToManyAgentThreadFilter {
 }
 
 """
+A filter to be used against many `AgentThreadParticipant` object types. All fields are combined with a logical ‘and.’
+"""
+input AgentThreadToManyAgentThreadParticipantFilter {
+  """Filters to entities where every related entity matches."""
+  every: AgentThreadParticipantFilter
+
+  """Filters to entities where no related entity matches."""
+  none: AgentThreadParticipantFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: AgentThreadParticipantFilter
+}
+
+"""
 A filter to be used against many `Agent` object types. All fields are combined with a logical ‘and.’
 """
 input AgentToManyAgentFilter {
@@ -3976,6 +4284,20 @@ input AgentToManyAgentThreadFilter {
 
   """Filters to entities where at least one related entity matches."""
   some: AgentThreadFilter
+}
+
+"""
+A filter to be used against many `AgentThreadParticipant` object types. All fields are combined with a logical ‘and.’
+"""
+input AgentToManyAgentThreadParticipantFilter {
+  """Filters to entities where every related entity matches."""
+  every: AgentThreadParticipantFilter
+
+  """Filters to entities where no related entity matches."""
+  none: AgentThreadParticipantFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: AgentThreadParticipantFilter
 }
 
 """
@@ -4464,6 +4786,41 @@ input CreateAgentThreadInput {
   clientMutationId: String
 }
 
+"""All input for the create `AgentThreadParticipant` mutation."""
+input CreateAgentThreadParticipantInput {
+  """The `AgentThreadParticipant` to be created by this mutation."""
+  agentThreadParticipant: AgentThreadParticipantInput!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+}
+
+"""The output of our create `AgentThreadParticipant` mutation."""
+type CreateAgentThreadParticipantPayload {
+  """The `AgentThreadParticipant` that was created by this mutation."""
+  agentThreadParticipant: AgentThreadParticipant
+
+  """An edge for our `AgentThreadParticipant`. May be used by Relay 1."""
+  agentThreadParticipantEdge(
+    """The method to use when ordering `AgentThreadParticipant`."""
+    orderBy: [AgentThreadParticipantOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AgentThreadParticipantEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """The output of our create `AgentThread` mutation."""
 type CreateAgentThreadPayload {
   """The `AgentThread` that was created by this mutation."""
@@ -4480,6 +4837,426 @@ type CreateAgentThreadPayload {
   unchanged and unused. May be used by a client to track mutations.
   """
   clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentEvent` mutation."""
+input CreateOrgAgentEventInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentEvent` to be created by this mutation."""
+  orgAgentEvent: OrgAgentEventInput!
+}
+
+"""The output of our create `OrgAgentEvent` mutation."""
+type CreateOrgAgentEventPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentEvent` that was created by this mutation."""
+  orgAgentEvent: OrgAgentEvent
+
+  """An edge for our `OrgAgentEvent`. May be used by Relay 1."""
+  orgAgentEventEdge(
+    """The method to use when ordering `OrgAgentEvent`."""
+    orderBy: [OrgAgentEventOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentEventEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgent` mutation."""
+input CreateOrgAgentInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgent` to be created by this mutation."""
+  orgAgent: OrgAgentInput!
+}
+
+"""All input for the create `OrgAgentMessage` mutation."""
+input CreateOrgAgentMessageInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentMessage` to be created by this mutation."""
+  orgAgentMessage: OrgAgentMessageInput!
+}
+
+"""The output of our create `OrgAgentMessage` mutation."""
+type CreateOrgAgentMessagePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentMessage` that was created by this mutation."""
+  orgAgentMessage: OrgAgentMessage
+
+  """An edge for our `OrgAgentMessage`. May be used by Relay 1."""
+  orgAgentMessageEdge(
+    """The method to use when ordering `OrgAgentMessage`."""
+    orderBy: [OrgAgentMessageOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentMessageEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""The output of our create `OrgAgent` mutation."""
+type CreateOrgAgentPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgent` that was created by this mutation."""
+  orgAgent: OrgAgent
+
+  """An edge for our `OrgAgent`. May be used by Relay 1."""
+  orgAgentEdge(
+    """The method to use when ordering `OrgAgent`."""
+    orderBy: [OrgAgentOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentPersona` mutation."""
+input CreateOrgAgentPersonaInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPersona` to be created by this mutation."""
+  orgAgentPersona: OrgAgentPersonaInput!
+}
+
+"""The output of our create `OrgAgentPersona` mutation."""
+type CreateOrgAgentPersonaPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPersona` that was created by this mutation."""
+  orgAgentPersona: OrgAgentPersona
+
+  """An edge for our `OrgAgentPersona`. May be used by Relay 1."""
+  orgAgentPersonaEdge(
+    """The method to use when ordering `OrgAgentPersona`."""
+    orderBy: [OrgAgentPersonaOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPersonaEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentPlan` mutation."""
+input CreateOrgAgentPlanInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPlan` to be created by this mutation."""
+  orgAgentPlan: OrgAgentPlanInput!
+}
+
+"""The output of our create `OrgAgentPlan` mutation."""
+type CreateOrgAgentPlanPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPlan` that was created by this mutation."""
+  orgAgentPlan: OrgAgentPlan
+
+  """An edge for our `OrgAgentPlan`. May be used by Relay 1."""
+  orgAgentPlanEdge(
+    """The method to use when ordering `OrgAgentPlan`."""
+    orderBy: [OrgAgentPlanOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentPrompt` mutation."""
+input CreateOrgAgentPromptInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPrompt` to be created by this mutation."""
+  orgAgentPrompt: OrgAgentPromptInput!
+}
+
+"""The output of our create `OrgAgentPrompt` mutation."""
+type CreateOrgAgentPromptPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPrompt` that was created by this mutation."""
+  orgAgentPrompt: OrgAgentPrompt
+
+  """An edge for our `OrgAgentPrompt`. May be used by Relay 1."""
+  orgAgentPromptEdge(
+    """The method to use when ordering `OrgAgentPrompt`."""
+    orderBy: [OrgAgentPromptOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPromptEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentResourceChunk` mutation."""
+input CreateOrgAgentResourceChunkInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResourceChunk` to be created by this mutation."""
+  orgAgentResourceChunk: OrgAgentResourceChunkInput!
+}
+
+"""The output of our create `OrgAgentResourceChunk` mutation."""
+type CreateOrgAgentResourceChunkPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResourceChunk` that was created by this mutation."""
+  orgAgentResourceChunk: OrgAgentResourceChunk
+
+  """An edge for our `OrgAgentResourceChunk`. May be used by Relay 1."""
+  orgAgentResourceChunkEdge(
+    """The method to use when ordering `OrgAgentResourceChunk`."""
+    orderBy: [OrgAgentResourceChunkOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentResourceChunkEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentResource` mutation."""
+input CreateOrgAgentResourceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResource` to be created by this mutation."""
+  orgAgentResource: OrgAgentResourceInput!
+}
+
+"""The output of our create `OrgAgentResource` mutation."""
+type CreateOrgAgentResourcePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResource` that was created by this mutation."""
+  orgAgentResource: OrgAgentResource
+
+  """An edge for our `OrgAgentResource`. May be used by Relay 1."""
+  orgAgentResourceEdge(
+    """The method to use when ordering `OrgAgentResource`."""
+    orderBy: [OrgAgentResourceOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentResourceEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentRun` mutation."""
+input CreateOrgAgentRunInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRun` to be created by this mutation."""
+  orgAgentRun: OrgAgentRunInput!
+}
+
+"""The output of our create `OrgAgentRun` mutation."""
+type CreateOrgAgentRunPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRun` that was created by this mutation."""
+  orgAgentRun: OrgAgentRun
+
+  """An edge for our `OrgAgentRun`. May be used by Relay 1."""
+  orgAgentRunEdge(
+    """The method to use when ordering `OrgAgentRun`."""
+    orderBy: [OrgAgentRunOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentRunEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentRunWorkspace` mutation."""
+input CreateOrgAgentRunWorkspaceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRunWorkspace` to be created by this mutation."""
+  orgAgentRunWorkspace: OrgAgentRunWorkspaceInput!
+}
+
+"""The output of our create `OrgAgentRunWorkspace` mutation."""
+type CreateOrgAgentRunWorkspacePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRunWorkspace` that was created by this mutation."""
+  orgAgentRunWorkspace: OrgAgentRunWorkspace
+
+  """An edge for our `OrgAgentRunWorkspace`. May be used by Relay 1."""
+  orgAgentRunWorkspaceEdge(
+    """The method to use when ordering `OrgAgentRunWorkspace`."""
+    orderBy: [OrgAgentRunWorkspaceOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentRunWorkspaceEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentTask` mutation."""
+input CreateOrgAgentTaskInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentTask` to be created by this mutation."""
+  orgAgentTask: OrgAgentTaskInput!
+}
+
+"""The output of our create `OrgAgentTask` mutation."""
+type CreateOrgAgentTaskPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentTask` that was created by this mutation."""
+  orgAgentTask: OrgAgentTask
+
+  """An edge for our `OrgAgentTask`. May be used by Relay 1."""
+  orgAgentTaskEdge(
+    """The method to use when ordering `OrgAgentTask`."""
+    orderBy: [OrgAgentTaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentTaskEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `OrgAgentThread` mutation."""
+input CreateOrgAgentThreadInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentThread` to be created by this mutation."""
+  orgAgentThread: OrgAgentThreadInput!
+}
+
+"""The output of our create `OrgAgentThread` mutation."""
+type CreateOrgAgentThreadPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentThread` that was created by this mutation."""
+  orgAgentThread: OrgAgentThread
+
+  """An edge for our `OrgAgentThread`. May be used by Relay 1."""
+  orgAgentThreadEdge(
+    """The method to use when ordering `OrgAgentThread`."""
+    orderBy: [OrgAgentThreadOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentThreadEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -5334,6 +6111,39 @@ input DeleteAgentThreadInput {
   id: UUID!
 }
 
+"""All input for the `deleteAgentThreadParticipant` mutation."""
+input DeleteAgentThreadParticipantInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `AgentThreadParticipant` mutation."""
+type DeleteAgentThreadParticipantPayload {
+  """The `AgentThreadParticipant` that was deleted by this mutation."""
+  agentThreadParticipant: AgentThreadParticipant
+
+  """An edge for our `AgentThreadParticipant`. May be used by Relay 1."""
+  agentThreadParticipantEdge(
+    """The method to use when ordering `AgentThreadParticipant`."""
+    orderBy: [AgentThreadParticipantOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AgentThreadParticipantEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """The output of our delete `AgentThread` mutation."""
 type DeleteAgentThreadPayload {
   """The `AgentThread` that was deleted by this mutation."""
@@ -5350,6 +6160,402 @@ type DeleteAgentThreadPayload {
   unchanged and unused. May be used by a client to track mutations.
   """
   clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentEvent` mutation."""
+input DeleteOrgAgentEventInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentEvent` mutation."""
+type DeleteOrgAgentEventPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentEvent` that was deleted by this mutation."""
+  orgAgentEvent: OrgAgentEvent
+
+  """An edge for our `OrgAgentEvent`. May be used by Relay 1."""
+  orgAgentEventEdge(
+    """The method to use when ordering `OrgAgentEvent`."""
+    orderBy: [OrgAgentEventOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentEventEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgent` mutation."""
+input DeleteOrgAgentInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""All input for the `deleteOrgAgentMessage` mutation."""
+input DeleteOrgAgentMessageInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentMessage` mutation."""
+type DeleteOrgAgentMessagePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentMessage` that was deleted by this mutation."""
+  orgAgentMessage: OrgAgentMessage
+
+  """An edge for our `OrgAgentMessage`. May be used by Relay 1."""
+  orgAgentMessageEdge(
+    """The method to use when ordering `OrgAgentMessage`."""
+    orderBy: [OrgAgentMessageOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentMessageEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""The output of our delete `OrgAgent` mutation."""
+type DeleteOrgAgentPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgent` that was deleted by this mutation."""
+  orgAgent: OrgAgent
+
+  """An edge for our `OrgAgent`. May be used by Relay 1."""
+  orgAgentEdge(
+    """The method to use when ordering `OrgAgent`."""
+    orderBy: [OrgAgentOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentPersona` mutation."""
+input DeleteOrgAgentPersonaInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentPersona` mutation."""
+type DeleteOrgAgentPersonaPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPersona` that was deleted by this mutation."""
+  orgAgentPersona: OrgAgentPersona
+
+  """An edge for our `OrgAgentPersona`. May be used by Relay 1."""
+  orgAgentPersonaEdge(
+    """The method to use when ordering `OrgAgentPersona`."""
+    orderBy: [OrgAgentPersonaOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPersonaEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentPlan` mutation."""
+input DeleteOrgAgentPlanInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentPlan` mutation."""
+type DeleteOrgAgentPlanPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPlan` that was deleted by this mutation."""
+  orgAgentPlan: OrgAgentPlan
+
+  """An edge for our `OrgAgentPlan`. May be used by Relay 1."""
+  orgAgentPlanEdge(
+    """The method to use when ordering `OrgAgentPlan`."""
+    orderBy: [OrgAgentPlanOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentPrompt` mutation."""
+input DeleteOrgAgentPromptInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentPrompt` mutation."""
+type DeleteOrgAgentPromptPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPrompt` that was deleted by this mutation."""
+  orgAgentPrompt: OrgAgentPrompt
+
+  """An edge for our `OrgAgentPrompt`. May be used by Relay 1."""
+  orgAgentPromptEdge(
+    """The method to use when ordering `OrgAgentPrompt`."""
+    orderBy: [OrgAgentPromptOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPromptEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentResourceChunk` mutation."""
+input DeleteOrgAgentResourceChunkInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentResourceChunk` mutation."""
+type DeleteOrgAgentResourceChunkPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResourceChunk` that was deleted by this mutation."""
+  orgAgentResourceChunk: OrgAgentResourceChunk
+
+  """An edge for our `OrgAgentResourceChunk`. May be used by Relay 1."""
+  orgAgentResourceChunkEdge(
+    """The method to use when ordering `OrgAgentResourceChunk`."""
+    orderBy: [OrgAgentResourceChunkOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentResourceChunkEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentResource` mutation."""
+input DeleteOrgAgentResourceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentResource` mutation."""
+type DeleteOrgAgentResourcePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResource` that was deleted by this mutation."""
+  orgAgentResource: OrgAgentResource
+
+  """An edge for our `OrgAgentResource`. May be used by Relay 1."""
+  orgAgentResourceEdge(
+    """The method to use when ordering `OrgAgentResource`."""
+    orderBy: [OrgAgentResourceOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentResourceEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentRun` mutation."""
+input DeleteOrgAgentRunInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentRun` mutation."""
+type DeleteOrgAgentRunPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRun` that was deleted by this mutation."""
+  orgAgentRun: OrgAgentRun
+
+  """An edge for our `OrgAgentRun`. May be used by Relay 1."""
+  orgAgentRunEdge(
+    """The method to use when ordering `OrgAgentRun`."""
+    orderBy: [OrgAgentRunOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentRunEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentRunWorkspace` mutation."""
+input DeleteOrgAgentRunWorkspaceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentRunWorkspace` mutation."""
+type DeleteOrgAgentRunWorkspacePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRunWorkspace` that was deleted by this mutation."""
+  orgAgentRunWorkspace: OrgAgentRunWorkspace
+
+  """An edge for our `OrgAgentRunWorkspace`. May be used by Relay 1."""
+  orgAgentRunWorkspaceEdge(
+    """The method to use when ordering `OrgAgentRunWorkspace`."""
+    orderBy: [OrgAgentRunWorkspaceOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentRunWorkspaceEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentTask` mutation."""
+input DeleteOrgAgentTaskInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentTask` mutation."""
+type DeleteOrgAgentTaskPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentTask` that was deleted by this mutation."""
+  orgAgentTask: OrgAgentTask
+
+  """An edge for our `OrgAgentTask`. May be used by Relay 1."""
+  orgAgentTaskEdge(
+    """The method to use when ordering `OrgAgentTask`."""
+    orderBy: [OrgAgentTaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentTaskEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgAgentThread` mutation."""
+input DeleteOrgAgentThreadInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgAgentThread` mutation."""
+type DeleteOrgAgentThreadPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentThread` that was deleted by this mutation."""
+  orgAgentThread: OrgAgentThread
+
+  """An edge for our `OrgAgentThread`. May be used by Relay 1."""
+  orgAgentThreadEdge(
+    """The method to use when ordering `OrgAgentThread`."""
+    orderBy: [OrgAgentThreadOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentThreadEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -6366,6 +7572,13 @@ type MetaUniqueConstraint {
 The root mutation type which contains root level fields which mutate data.
 """
 type Mutation {
+  agentEventAppend(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: AgentEventAppendInput!
+  ): AgentEventAppendPayload
+
   """Creates a single `Agent`."""
   createAgent(
     """
@@ -6461,6 +7674,110 @@ type Mutation {
     """
     input: CreateAgentThreadInput!
   ): CreateAgentThreadPayload
+
+  """Creates a single `AgentThreadParticipant`."""
+  createAgentThreadParticipant(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateAgentThreadParticipantInput!
+  ): CreateAgentThreadParticipantPayload
+
+  """Creates a single `OrgAgent`."""
+  createOrgAgent(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentInput!
+  ): CreateOrgAgentPayload
+
+  """Creates a single `OrgAgentEvent`."""
+  createOrgAgentEvent(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentEventInput!
+  ): CreateOrgAgentEventPayload
+
+  """Creates a single `OrgAgentMessage`."""
+  createOrgAgentMessage(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentMessageInput!
+  ): CreateOrgAgentMessagePayload
+
+  """Creates a single `OrgAgentPersona`."""
+  createOrgAgentPersona(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentPersonaInput!
+  ): CreateOrgAgentPersonaPayload
+
+  """Creates a single `OrgAgentPlan`."""
+  createOrgAgentPlan(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentPlanInput!
+  ): CreateOrgAgentPlanPayload
+
+  """Creates a single `OrgAgentPrompt`."""
+  createOrgAgentPrompt(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentPromptInput!
+  ): CreateOrgAgentPromptPayload
+
+  """Creates a single `OrgAgentResource`."""
+  createOrgAgentResource(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentResourceInput!
+  ): CreateOrgAgentResourcePayload
+
+  """Creates a single `OrgAgentResourceChunk`."""
+  createOrgAgentResourceChunk(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentResourceChunkInput!
+  ): CreateOrgAgentResourceChunkPayload
+
+  """Creates a single `OrgAgentRun`."""
+  createOrgAgentRun(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentRunInput!
+  ): CreateOrgAgentRunPayload
+
+  """Creates a single `OrgAgentRunWorkspace`."""
+  createOrgAgentRunWorkspace(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentRunWorkspaceInput!
+  ): CreateOrgAgentRunWorkspacePayload
+
+  """Creates a single `OrgAgentTask`."""
+  createOrgAgentTask(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentTaskInput!
+  ): CreateOrgAgentTaskPayload
+
+  """Creates a single `OrgAgentThread`."""
+  createOrgAgentThread(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgAgentThreadInput!
+  ): CreateOrgAgentThreadPayload
 
   """Creates a single `PlatformAgent`."""
   createPlatformAgent(
@@ -6654,6 +7971,110 @@ type Mutation {
     input: DeleteAgentThreadInput!
   ): DeleteAgentThreadPayload
 
+  """Deletes a single `AgentThreadParticipant` using a unique key."""
+  deleteAgentThreadParticipant(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteAgentThreadParticipantInput!
+  ): DeleteAgentThreadParticipantPayload
+
+  """Deletes a single `OrgAgent` using a unique key."""
+  deleteOrgAgent(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentInput!
+  ): DeleteOrgAgentPayload
+
+  """Deletes a single `OrgAgentEvent` using a unique key."""
+  deleteOrgAgentEvent(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentEventInput!
+  ): DeleteOrgAgentEventPayload
+
+  """Deletes a single `OrgAgentMessage` using a unique key."""
+  deleteOrgAgentMessage(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentMessageInput!
+  ): DeleteOrgAgentMessagePayload
+
+  """Deletes a single `OrgAgentPersona` using a unique key."""
+  deleteOrgAgentPersona(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentPersonaInput!
+  ): DeleteOrgAgentPersonaPayload
+
+  """Deletes a single `OrgAgentPlan` using a unique key."""
+  deleteOrgAgentPlan(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentPlanInput!
+  ): DeleteOrgAgentPlanPayload
+
+  """Deletes a single `OrgAgentPrompt` using a unique key."""
+  deleteOrgAgentPrompt(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentPromptInput!
+  ): DeleteOrgAgentPromptPayload
+
+  """Deletes a single `OrgAgentResource` using a unique key."""
+  deleteOrgAgentResource(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentResourceInput!
+  ): DeleteOrgAgentResourcePayload
+
+  """Deletes a single `OrgAgentResourceChunk` using a unique key."""
+  deleteOrgAgentResourceChunk(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentResourceChunkInput!
+  ): DeleteOrgAgentResourceChunkPayload
+
+  """Deletes a single `OrgAgentRun` using a unique key."""
+  deleteOrgAgentRun(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentRunInput!
+  ): DeleteOrgAgentRunPayload
+
+  """Deletes a single `OrgAgentRunWorkspace` using a unique key."""
+  deleteOrgAgentRunWorkspace(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentRunWorkspaceInput!
+  ): DeleteOrgAgentRunWorkspacePayload
+
+  """Deletes a single `OrgAgentTask` using a unique key."""
+  deleteOrgAgentTask(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentTaskInput!
+  ): DeleteOrgAgentTaskPayload
+
+  """Deletes a single `OrgAgentThread` using a unique key."""
+  deleteOrgAgentThread(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgAgentThreadInput!
+  ): DeleteOrgAgentThreadPayload
+
   """Deletes a single `PlatformAgent` using a unique key."""
   deletePlatformAgent(
     """
@@ -6749,6 +8170,18 @@ type Mutation {
     """
     input: DeletePlatformAgentThreadInput!
   ): DeletePlatformAgentThreadPayload
+  orgAgentEventAppend(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: OrgAgentEventAppendInput!
+  ): OrgAgentEventAppendPayload
+  platformAgentEventAppend(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: PlatformAgentEventAppendInput!
+  ): PlatformAgentEventAppendPayload
 
   """
   Reconcile an S3 bucket for a logical bucket in the database.
@@ -6861,6 +8294,116 @@ type Mutation {
     input: UpdateAgentThreadInput!
   ): UpdateAgentThreadPayload
 
+  """
+  Updates a single `AgentThreadParticipant` using a unique key and a patch.
+  """
+  updateAgentThreadParticipant(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateAgentThreadParticipantInput!
+  ): UpdateAgentThreadParticipantPayload
+
+  """Updates a single `OrgAgent` using a unique key and a patch."""
+  updateOrgAgent(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentInput!
+  ): UpdateOrgAgentPayload
+
+  """Updates a single `OrgAgentEvent` using a unique key and a patch."""
+  updateOrgAgentEvent(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentEventInput!
+  ): UpdateOrgAgentEventPayload
+
+  """Updates a single `OrgAgentMessage` using a unique key and a patch."""
+  updateOrgAgentMessage(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentMessageInput!
+  ): UpdateOrgAgentMessagePayload
+
+  """Updates a single `OrgAgentPersona` using a unique key and a patch."""
+  updateOrgAgentPersona(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentPersonaInput!
+  ): UpdateOrgAgentPersonaPayload
+
+  """Updates a single `OrgAgentPlan` using a unique key and a patch."""
+  updateOrgAgentPlan(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentPlanInput!
+  ): UpdateOrgAgentPlanPayload
+
+  """Updates a single `OrgAgentPrompt` using a unique key and a patch."""
+  updateOrgAgentPrompt(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentPromptInput!
+  ): UpdateOrgAgentPromptPayload
+
+  """Updates a single `OrgAgentResource` using a unique key and a patch."""
+  updateOrgAgentResource(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentResourceInput!
+  ): UpdateOrgAgentResourcePayload
+
+  """
+  Updates a single `OrgAgentResourceChunk` using a unique key and a patch.
+  """
+  updateOrgAgentResourceChunk(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentResourceChunkInput!
+  ): UpdateOrgAgentResourceChunkPayload
+
+  """Updates a single `OrgAgentRun` using a unique key and a patch."""
+  updateOrgAgentRun(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentRunInput!
+  ): UpdateOrgAgentRunPayload
+
+  """
+  Updates a single `OrgAgentRunWorkspace` using a unique key and a patch.
+  """
+  updateOrgAgentRunWorkspace(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentRunWorkspaceInput!
+  ): UpdateOrgAgentRunWorkspacePayload
+
+  """Updates a single `OrgAgentTask` using a unique key and a patch."""
+  updateOrgAgentTask(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentTaskInput!
+  ): UpdateOrgAgentTaskPayload
+
+  """Updates a single `OrgAgentThread` using a unique key and a patch."""
+  updateOrgAgentThread(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgAgentThreadInput!
+  ): UpdateOrgAgentThreadPayload
+
   """Updates a single `PlatformAgent` using a unique key and a patch."""
   updatePlatformAgent(
     """
@@ -6966,6 +8509,3971 @@ type Mutation {
     """
     input: UpdatePlatformAgentThreadInput!
   ): UpdatePlatformAgentThreadPayload
+}
+
+"""Agent instance registry (human-managed or ephemeral sub-agents)"""
+type OrgAgent {
+  """Reads and enables pagination through a set of `OrgAgent`."""
+  childOrgAgents(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgent`."""
+    orderBy: [OrgAgentOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentFilter
+  ): OrgAgentConnection!
+
+  """Per-instance config overrides (model, temperature, tools)"""
+  config: JSON
+  createdAt: Datetime
+
+  """Entity (org/group) this agent belongs to"""
+  entityId: UUID!
+  id: UUID!
+
+  """If true, agent is deleted when its spawning thread is deleted"""
+  isEphemeral: Boolean!
+
+  """Display name for this agent instance"""
+  name: String!
+
+  """Reads and enables pagination through a set of `OrgAgentMessage`."""
+  orgAgentMessagesByAgentId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentMessage`."""
+    orderBy: [OrgAgentMessageOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentMessageFilter
+  ): OrgAgentMessageConnection!
+
+  """Reads and enables pagination through a set of `OrgAgentThread`."""
+  orgAgentThreadsByAgentId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentThread`."""
+    orderBy: [OrgAgentThreadOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentThreadFilter
+  ): OrgAgentThreadConnection!
+
+  """Human who owns/manages this agent"""
+  ownerId: UUID!
+
+  """Reads a single `OrgAgent` that is related to this `OrgAgent`."""
+  parent: OrgAgent
+
+  """Parent agent (for sub-agent delegation hierarchy)"""
+  parentId: UUID
+
+  """Reads a single `OrgAgentPersona` that is related to this `OrgAgent`."""
+  persona: OrgAgentPersona
+
+  """Persona template this agent was created from"""
+  personaId: UUID
+
+  """Agent lifecycle status: active, paused, terminated"""
+  status: String!
+
+  """System prompt override (NULL = inherit from persona)"""
+  systemPrompt: String
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `OrgAgent` values."""
+type OrgAgentConnection {
+  """
+  A list of edges which contains the `OrgAgent` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentEdge]!
+
+  """A list of `OrgAgent` objects."""
+  nodes: [OrgAgent]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgAgent` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgAgent` edge in the connection."""
+type OrgAgentEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgent` at the end of the edge."""
+  node: OrgAgent
+}
+
+"""
+Append-only transcript of an agent run: one agent session entry per row, stored verbatim
+"""
+type OrgAgentEvent {
+  """User whose run this entry belongs to, inherited from the run"""
+  actorId: UUID!
+
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
+  createdAt: Datetime
+
+  """Entity (org/group) this event belongs to, inherited from run"""
+  entityId: UUID!
+
+  """
+  The agent session entry, verbatim — every rendered surface is a projection of it
+  """
+  entry: JSON!
+  id: UUID!
+
+  """When the writer produced this entry, by its own clock"""
+  recordedAt: Datetime!
+
+  """Reads a single `OrgAgentRun` that is related to this `OrgAgentEvent`."""
+  run: OrgAgentRun
+
+  """Foreign key to agent_run"""
+  runId: UUID!
+
+  """Position of this entry in the run, 1-based and gapless"""
+  seq: Int!
+
+  """Transcript format this entry is encoded in"""
+  transcriptFormat: String!
+
+  """Version of that transcript format this entry was written in"""
+  transcriptVersion: Int!
+  updatedAt: Datetime
+
+  """Who may read this entry, inherited from the run"""
+  visibility: String!
+}
+
+"""All input for the `orgAgentEventAppend` mutation."""
+input OrgAgentEventAppendInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  events: JSON
+  targetRunId: UUID
+}
+
+"""The output of our `orgAgentEventAppend` mutation."""
+type OrgAgentEventAppendPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: JSON
+}
+
+"""A connection to a list of `OrgAgentEvent` values."""
+type OrgAgentEventConnection {
+  """
+  A list of edges which contains the `OrgAgentEvent` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentEventEdge]!
+
+  """A list of `OrgAgentEvent` objects."""
+  nodes: [OrgAgentEvent]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgAgentEvent` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgAgentEvent` edge in the connection."""
+type OrgAgentEventEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentEvent` at the end of the edge."""
+  node: OrgAgentEvent
+}
+
+"""
+A filter to be used against `OrgAgentEvent` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentEventFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgAgentEventFilter!]
+
+  """Filter by the object’s `appendKey` field."""
+  appendKey: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `entry` field."""
+  entry: JSONFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: OrgAgentEventFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentEventFilter!]
+
+  """Filter by the object’s `recordedAt` field."""
+  recordedAt: DatetimeFilter
+
+  """Filter by the object’s `run` relation."""
+  run: OrgAgentRunFilter
+
+  """Filter by the object’s `runId` field."""
+  runId: UUIDFilter
+
+  """Filter by the object’s `seq` field."""
+  seq: IntFilter
+
+  """Filter by the object’s `transcriptFormat` field."""
+  transcriptFormat: StringFilter
+
+  """Filter by the object’s `transcriptVersion` field."""
+  transcriptVersion: IntFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `OrgAgentEvent`"""
+input OrgAgentEventInput {
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
+  createdAt: Datetime
+
+  """
+  The agent session entry, verbatim — every rendered surface is a projection of it
+  """
+  entry: JSON!
+  id: UUID
+
+  """When the writer produced this entry, by its own clock"""
+  recordedAt: Datetime!
+
+  """Foreign key to agent_run"""
+  runId: UUID!
+
+  """Position of this entry in the run, 1-based and gapless"""
+  seq: Int!
+
+  """Transcript format this entry is encoded in"""
+  transcriptFormat: String
+
+  """Version of that transcript format this entry was written in"""
+  transcriptVersion: Int!
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgAgentEvent`."""
+enum OrgAgentEventOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  APPEND_KEY_ASC
+  APPEND_KEY_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ENTRY_ASC
+  ENTRY_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  RECORDED_AT_ASC
+  RECORDED_AT_DESC
+  RUN_ID_ASC
+  RUN_ID_DESC
+  SEQ_ASC
+  SEQ_DESC
+  TRANSCRIPT_FORMAT_ASC
+  TRANSCRIPT_FORMAT_DESC
+  TRANSCRIPT_VERSION_ASC
+  TRANSCRIPT_VERSION_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `OrgAgentEvent`. Fields that are set will be updated.
+"""
+input OrgAgentEventPatch {
+  """User whose run this entry belongs to, inherited from the run"""
+  actorId: UUID
+
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
+  createdAt: Datetime
+
+  """Entity (org/group) this event belongs to, inherited from run"""
+  entityId: UUID
+
+  """
+  The agent session entry, verbatim — every rendered surface is a projection of it
+  """
+  entry: JSON
+  id: UUID
+
+  """When the writer produced this entry, by its own clock"""
+  recordedAt: Datetime
+
+  """Foreign key to agent_run"""
+  runId: UUID
+
+  """Position of this entry in the run, 1-based and gapless"""
+  seq: Int
+
+  """Transcript format this entry is encoded in"""
+  transcriptFormat: String
+
+  """Version of that transcript format this entry was written in"""
+  transcriptVersion: Int
+  updatedAt: Datetime
+
+  """Who may read this entry, inherited from the run"""
+  visibility: String
+}
+
+"""
+A filter to be used against `OrgAgent` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgAgentFilter!]
+
+  """Filter by the object’s `childOrgAgents` relation."""
+  childOrgAgents: OrgAgentToManyOrgAgentFilter
+
+  """`childOrgAgents` exist."""
+  childOrgAgentsExist: Boolean
+
+  """Filter by the object’s `config` field."""
+  config: JSONFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isEphemeral` field."""
+  isEphemeral: BooleanFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: OrgAgentFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentFilter!]
+
+  """Filter by the object’s `orgAgentMessagesByAgentId` relation."""
+  orgAgentMessagesByAgentId: OrgAgentToManyOrgAgentMessageFilter
+
+  """`orgAgentMessagesByAgentId` exist."""
+  orgAgentMessagesByAgentIdExist: Boolean
+
+  """Filter by the object’s `orgAgentThreadsByAgentId` relation."""
+  orgAgentThreadsByAgentId: OrgAgentToManyOrgAgentThreadFilter
+
+  """`orgAgentThreadsByAgentId` exist."""
+  orgAgentThreadsByAgentIdExist: Boolean
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `parent` relation."""
+  parent: OrgAgentFilter
+
+  """A related `parent` exists."""
+  parentExists: Boolean
+
+  """Filter by the object’s `parentId` field."""
+  parentId: UUIDFilter
+
+  """Filter by the object’s `persona` relation."""
+  persona: OrgAgentPersonaFilter
+
+  """A related `persona` exists."""
+  personaExists: Boolean
+
+  """Filter by the object’s `personaId` field."""
+  personaId: UUIDFilter
+
+  """Filter by the object’s `status` field."""
+  status: StringFilter
+
+  """Filter by the object’s `systemPrompt` field."""
+  systemPrompt: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+}
+
+"""An input for mutations affecting `OrgAgent`"""
+input OrgAgentInput {
+  """Per-instance config overrides (model, temperature, tools)"""
+  config: JSON
+  createdAt: Datetime
+
+  """Entity (org/group) this agent belongs to"""
+  entityId: UUID!
+  id: UUID
+
+  """If true, agent is deleted when its spawning thread is deleted"""
+  isEphemeral: Boolean
+
+  """Display name for this agent instance"""
+  name: String!
+
+  """Human who owns/manages this agent"""
+  ownerId: UUID
+
+  """Parent agent (for sub-agent delegation hierarchy)"""
+  parentId: UUID
+
+  """Persona template this agent was created from"""
+  personaId: UUID
+
+  """Agent lifecycle status: active, paused, terminated"""
+  status: String
+
+  """System prompt override (NULL = inherit from persona)"""
+  systemPrompt: String
+  updatedAt: Datetime
+}
+
+"""Message within an agent thread with TextPart/ToolPart jsonb parts"""
+type OrgAgentMessage {
+  """User who authored this message"""
+  actorId: UUID!
+
+  """Reads a single `OrgAgent` that is related to this `OrgAgentMessage`."""
+  agent: OrgAgent
+
+  """Agent that authored this message (NULL for human messages)"""
+  agentId: UUID
+
+  """Who authored this message: user or assistant"""
+  authorRole: String!
+  createdAt: Datetime
+
+  """
+  Reads a single `OrgAgentRun` that is related to this `OrgAgentMessage`.
+  """
+  deliveredRun: OrgAgentRun
+
+  """Run that consumed this message; null while it is still queued"""
+  deliveredRunId: UUID
+
+  """Entity (org/group) this message belongs to, inherited from thread"""
+  entityId: UUID!
+  id: UUID!
+
+  """
+  Turn kind: user, assistant, system, or interrupt (arrived mid-run and redirects it)
+  """
+  kind: String!
+
+  """LLM model that generated this response"""
+  model: String
+
+  """Message content: TextPart and ToolPart array"""
+  parts: JSON
+
+  """
+  Reads a single `OrgAgentThread` that is related to this `OrgAgentMessage`.
+  """
+  thread: OrgAgentThread
+
+  """Foreign key to agent_thread"""
+  threadId: UUID!
+  updatedAt: Datetime
+
+  """Who may read this message, inherited from the thread"""
+  visibility: String!
+}
+
+"""A connection to a list of `OrgAgentMessage` values."""
+type OrgAgentMessageConnection {
+  """
+  A list of edges which contains the `OrgAgentMessage` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentMessageEdge]!
+
+  """A list of `OrgAgentMessage` objects."""
+  nodes: [OrgAgentMessage]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `OrgAgentMessage` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `OrgAgentMessage` edge in the connection."""
+type OrgAgentMessageEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentMessage` at the end of the edge."""
+  node: OrgAgentMessage
+}
+
+"""
+A filter to be used against `OrgAgentMessage` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentMessageFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Filter by the object’s `agent` relation."""
+  agent: OrgAgentFilter
+
+  """A related `agent` exists."""
+  agentExists: Boolean
+
+  """Filter by the object’s `agentId` field."""
+  agentId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgAgentMessageFilter!]
+
+  """Filter by the object’s `authorRole` field."""
+  authorRole: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `deliveredRun` relation."""
+  deliveredRun: OrgAgentRunFilter
+
+  """A related `deliveredRun` exists."""
+  deliveredRunExists: Boolean
+
+  """Filter by the object’s `deliveredRunId` field."""
+  deliveredRunId: UUIDFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `kind` field."""
+  kind: StringFilter
+
+  """Filter by the object’s `model` field."""
+  model: StringFilter
+
+  """Negates the expression."""
+  not: OrgAgentMessageFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentMessageFilter!]
+
+  """Filter by the object’s `parts` field."""
+  parts: JSONFilter
+
+  """Filter by the object’s `thread` relation."""
+  thread: OrgAgentThreadFilter
+
+  """Filter by the object’s `threadId` field."""
+  threadId: UUIDFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `OrgAgentMessage`"""
+input OrgAgentMessageInput {
+  """User who authored this message"""
+  actorId: UUID
+
+  """Agent that authored this message (NULL for human messages)"""
+  agentId: UUID
+
+  """Who authored this message: user or assistant"""
+  authorRole: String!
+  createdAt: Datetime
+
+  """Run that consumed this message; null while it is still queued"""
+  deliveredRunId: UUID
+  id: UUID
+
+  """
+  Turn kind: user, assistant, system, or interrupt (arrived mid-run and redirects it)
+  """
+  kind: String
+
+  """LLM model that generated this response"""
+  model: String
+
+  """Message content: TextPart and ToolPart array"""
+  parts: JSON
+
+  """Foreign key to agent_thread"""
+  threadId: UUID!
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgAgentMessage`."""
+enum OrgAgentMessageOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  AGENT_ID_ASC
+  AGENT_ID_DESC
+  AUTHOR_ROLE_ASC
+  AUTHOR_ROLE_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DELIVERED_RUN_ID_ASC
+  DELIVERED_RUN_ID_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  KIND_ASC
+  KIND_DESC
+  MODEL_ASC
+  MODEL_DESC
+  NATURAL
+  PARTS_ASC
+  PARTS_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  THREAD_ID_ASC
+  THREAD_ID_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `OrgAgentMessage`. Fields that are set will be updated.
+"""
+input OrgAgentMessagePatch {
+  """User who authored this message"""
+  actorId: UUID
+
+  """Agent that authored this message (NULL for human messages)"""
+  agentId: UUID
+
+  """Who authored this message: user or assistant"""
+  authorRole: String
+  createdAt: Datetime
+
+  """Run that consumed this message; null while it is still queued"""
+  deliveredRunId: UUID
+
+  """Entity (org/group) this message belongs to, inherited from thread"""
+  entityId: UUID
+  id: UUID
+
+  """
+  Turn kind: user, assistant, system, or interrupt (arrived mid-run and redirects it)
+  """
+  kind: String
+
+  """LLM model that generated this response"""
+  model: String
+
+  """Message content: TextPart and ToolPart array"""
+  parts: JSON
+
+  """Foreign key to agent_thread"""
+  threadId: UUID
+  updatedAt: Datetime
+
+  """Who may read this message, inherited from the thread"""
+  visibility: String
+}
+
+"""Methods to use when ordering `OrgAgent`."""
+enum OrgAgentOrderBy {
+  CONFIG_ASC
+  CONFIG_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_EPHEMERAL_ASC
+  IS_EPHEMERAL_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PARENT_ID_ASC
+  PARENT_ID_DESC
+  PERSONA_ID_ASC
+  PERSONA_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  STATUS_ASC
+  STATUS_DESC
+  SYSTEM_PROMPT_ASC
+  SYSTEM_PROMPT_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+Represents an update to a `OrgAgent`. Fields that are set will be updated.
+"""
+input OrgAgentPatch {
+  """Per-instance config overrides (model, temperature, tools)"""
+  config: JSON
+  createdAt: Datetime
+
+  """Entity (org/group) this agent belongs to"""
+  entityId: UUID
+  id: UUID
+
+  """If true, agent is deleted when its spawning thread is deleted"""
+  isEphemeral: Boolean
+
+  """Display name for this agent instance"""
+  name: String
+
+  """Human who owns/manages this agent"""
+  ownerId: UUID
+
+  """Parent agent (for sub-agent delegation hierarchy)"""
+  parentId: UUID
+
+  """Persona template this agent was created from"""
+  personaId: UUID
+
+  """Agent lifecycle status: active, paused, terminated"""
+  status: String
+
+  """System prompt override (NULL = inherit from persona)"""
+  systemPrompt: String
+  updatedAt: Datetime
+}
+
+"""
+Agent persona templates (role, system prompt, default skills/knowledge)
+"""
+type OrgAgentPersona {
+  """Model preferences, temperature, tool access, constraints"""
+  config: JSON
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Brief description of this persona role"""
+  description: String
+
+  """Entity (org/group) this persona belongs to"""
+  entityId: UUID!
+  id: UUID!
+
+  """Whether this persona is available for use"""
+  isActive: Boolean!
+
+  """Display name for this persona"""
+  name: String!
+
+  """Reads and enables pagination through a set of `OrgAgent`."""
+  orgAgentsByPersonaId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgent`."""
+    orderBy: [OrgAgentOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentFilter
+  ): OrgAgentConnection!
+
+  """Slugs of agent_resource entries to link when spawning"""
+  resources: [String]
+
+  """Unique human-readable identifier for this persona"""
+  slug: String!
+
+  """Default system prompt for agents using this persona"""
+  systemPrompt: String
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""A connection to a list of `OrgAgentPersona` values."""
+type OrgAgentPersonaConnection {
+  """
+  A list of edges which contains the `OrgAgentPersona` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentPersonaEdge]!
+
+  """A list of `OrgAgentPersona` objects."""
+  nodes: [OrgAgentPersona]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `OrgAgentPersona` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `OrgAgentPersona` edge in the connection."""
+type OrgAgentPersonaEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentPersona` at the end of the edge."""
+  node: OrgAgentPersona
+}
+
+"""
+A filter to be used against `OrgAgentPersona` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentPersonaFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgAgentPersonaFilter!]
+
+  """Filter by the object’s `config` field."""
+  config: JSONFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `createdBy` field."""
+  createdBy: UUIDFilter
+
+  """Filter by the object’s `createdByPrincipal` field."""
+  createdByPrincipal: UUIDFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isActive` field."""
+  isActive: BooleanFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: OrgAgentPersonaFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentPersonaFilter!]
+
+  """Filter by the object’s `orgAgentsByPersonaId` relation."""
+  orgAgentsByPersonaId: OrgAgentPersonaToManyOrgAgentFilter
+
+  """`orgAgentsByPersonaId` exist."""
+  orgAgentsByPersonaIdExist: Boolean
+
+  """Filter by the object’s `resources` field."""
+  resources: StringListFilter
+
+  """Filter by the object’s `slug` field."""
+  slug: StringFilter
+
+  """Filter by the object’s `systemPrompt` field."""
+  systemPrompt: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `updatedBy` field."""
+  updatedBy: UUIDFilter
+
+  """Filter by the object’s `updatedByPrincipal` field."""
+  updatedByPrincipal: UUIDFilter
+}
+
+"""An input for mutations affecting `OrgAgentPersona`"""
+input OrgAgentPersonaInput {
+  """Model preferences, temperature, tool access, constraints"""
+  config: JSON
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Brief description of this persona role"""
+  description: String
+
+  """Entity (org/group) this persona belongs to"""
+  entityId: UUID!
+  id: UUID
+
+  """Whether this persona is available for use"""
+  isActive: Boolean
+
+  """Display name for this persona"""
+  name: String!
+
+  """Slugs of agent_resource entries to link when spawning"""
+  resources: [String]
+
+  """Unique human-readable identifier for this persona"""
+  slug: String!
+
+  """Default system prompt for agents using this persona"""
+  systemPrompt: String
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""Methods to use when ordering `OrgAgentPersona`."""
+enum OrgAgentPersonaOrderBy {
+  CONFIG_ASC
+  CONFIG_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  CREATED_BY_PRINCIPAL_ASC
+  CREATED_BY_PRINCIPAL_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_ACTIVE_ASC
+  IS_ACTIVE_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  RESOURCES_ASC
+  RESOURCES_DESC
+  SLUG_ASC
+  SLUG_DESC
+  SYSTEM_PROMPT_ASC
+  SYSTEM_PROMPT_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  UPDATED_BY_ASC
+  UPDATED_BY_DESC
+  UPDATED_BY_PRINCIPAL_ASC
+  UPDATED_BY_PRINCIPAL_DESC
+}
+
+"""
+Represents an update to a `OrgAgentPersona`. Fields that are set will be updated.
+"""
+input OrgAgentPersonaPatch {
+  """Model preferences, temperature, tool access, constraints"""
+  config: JSON
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Brief description of this persona role"""
+  description: String
+
+  """Entity (org/group) this persona belongs to"""
+  entityId: UUID
+  id: UUID
+
+  """Whether this persona is available for use"""
+  isActive: Boolean
+
+  """Display name for this persona"""
+  name: String
+
+  """Slugs of agent_resource entries to link when spawning"""
+  resources: [String]
+
+  """Unique human-readable identifier for this persona"""
+  slug: String
+
+  """Default system prompt for agents using this persona"""
+  systemPrompt: String
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""
+A filter to be used against many `OrgAgent` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentPersonaToManyOrgAgentFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentFilter
+}
+
+"""
+Workflow plan attached to an agent thread with ordered tasks and optional approval gates
+"""
+type OrgAgentPlan {
+  createdAt: Datetime
+
+  """Overall goal or context for this plan"""
+  description: String
+
+  """Entity (org/group) this plan belongs to, inherited from thread"""
+  entityId: UUID!
+  id: UUID!
+
+  """Reads and enables pagination through a set of `OrgAgentTask`."""
+  orgAgentTasksByPlanId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentTask`."""
+    orderBy: [OrgAgentTaskOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentTaskFilter
+  ): OrgAgentTaskConnection!
+
+  """User who owns this plan"""
+  ownerId: UUID!
+
+  """Plan lifecycle: draft, active, completed, failed, cancelled"""
+  status: String!
+
+  """
+  Reads a single `OrgAgentThread` that is related to this `OrgAgentPlan`.
+  """
+  thread: OrgAgentThread
+
+  """Foreign key to agent_thread"""
+  threadId: UUID!
+
+  """Human-readable plan name"""
+  title: String!
+  updatedAt: Datetime
+
+  """Who may read this plan, inherited from the thread"""
+  visibility: String!
+}
+
+"""A connection to a list of `OrgAgentPlan` values."""
+type OrgAgentPlanConnection {
+  """
+  A list of edges which contains the `OrgAgentPlan` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentPlanEdge]!
+
+  """A list of `OrgAgentPlan` objects."""
+  nodes: [OrgAgentPlan]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgAgentPlan` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgAgentPlan` edge in the connection."""
+type OrgAgentPlanEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentPlan` at the end of the edge."""
+  node: OrgAgentPlan
+}
+
+"""
+A filter to be used against `OrgAgentPlan` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentPlanFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgAgentPlanFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: OrgAgentPlanFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentPlanFilter!]
+
+  """Filter by the object’s `orgAgentTasksByPlanId` relation."""
+  orgAgentTasksByPlanId: OrgAgentPlanToManyOrgAgentTaskFilter
+
+  """`orgAgentTasksByPlanId` exist."""
+  orgAgentTasksByPlanIdExist: Boolean
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `status` field."""
+  status: StringFilter
+
+  """Filter by the object’s `thread` relation."""
+  thread: OrgAgentThreadFilter
+
+  """Filter by the object’s `threadId` field."""
+  threadId: UUIDFilter
+
+  """Filter by the object’s `title` field."""
+  title: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `OrgAgentPlan`"""
+input OrgAgentPlanInput {
+  createdAt: Datetime
+
+  """Overall goal or context for this plan"""
+  description: String
+  id: UUID
+
+  """User who owns this plan"""
+  ownerId: UUID
+
+  """Plan lifecycle: draft, active, completed, failed, cancelled"""
+  status: String
+
+  """Foreign key to agent_thread"""
+  threadId: UUID!
+
+  """Human-readable plan name"""
+  title: String!
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgAgentPlan`."""
+enum OrgAgentPlanOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  STATUS_ASC
+  STATUS_DESC
+  THREAD_ID_ASC
+  THREAD_ID_DESC
+  TITLE_ASC
+  TITLE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `OrgAgentPlan`. Fields that are set will be updated.
+"""
+input OrgAgentPlanPatch {
+  createdAt: Datetime
+
+  """Overall goal or context for this plan"""
+  description: String
+
+  """Entity (org/group) this plan belongs to, inherited from thread"""
+  entityId: UUID
+  id: UUID
+
+  """User who owns this plan"""
+  ownerId: UUID
+
+  """Plan lifecycle: draft, active, completed, failed, cancelled"""
+  status: String
+
+  """Foreign key to agent_thread"""
+  threadId: UUID
+
+  """Human-readable plan name"""
+  title: String
+  updatedAt: Datetime
+
+  """Who may read this plan, inherited from the thread"""
+  visibility: String
+}
+
+"""
+A filter to be used against many `OrgAgentTask` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentPlanToManyOrgAgentTaskFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentTaskFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentTaskFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentTaskFilter
+}
+
+"""Shared system prompt templates for agent conversations"""
+type OrgAgentPrompt {
+  """The system prompt template content"""
+  content: String!
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """What this prompt template is for"""
+  description: String
+
+  """Entity (org/group) this prompt belongs to"""
+  entityId: UUID!
+  id: UUID!
+
+  """Whether this is the default prompt for the entity/app"""
+  isDefault: Boolean!
+
+  """Variables, tags, category metadata"""
+  metadata: JSON
+
+  """Unique name for lookup (e.g. default, code-review, sales-assistant)"""
+  name: String!
+
+  """Reads and enables pagination through a set of `OrgAgentThread`."""
+  orgAgentThreadsByPromptTemplateId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentThread`."""
+    orderBy: [OrgAgentThreadOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentThreadFilter
+  ): OrgAgentThreadConnection!
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""A connection to a list of `OrgAgentPrompt` values."""
+type OrgAgentPromptConnection {
+  """
+  A list of edges which contains the `OrgAgentPrompt` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentPromptEdge]!
+
+  """A list of `OrgAgentPrompt` objects."""
+  nodes: [OrgAgentPrompt]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgAgentPrompt` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgAgentPrompt` edge in the connection."""
+type OrgAgentPromptEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentPrompt` at the end of the edge."""
+  node: OrgAgentPrompt
+}
+
+"""
+A filter to be used against `OrgAgentPrompt` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentPromptFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgAgentPromptFilter!]
+
+  """Filter by the object’s `content` field."""
+  content: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `createdBy` field."""
+  createdBy: UUIDFilter
+
+  """Filter by the object’s `createdByPrincipal` field."""
+  createdByPrincipal: UUIDFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isDefault` field."""
+  isDefault: BooleanFilter
+
+  """Filter by the object’s `metadata` field."""
+  metadata: JSONFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: OrgAgentPromptFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentPromptFilter!]
+
+  """Filter by the object’s `orgAgentThreadsByPromptTemplateId` relation."""
+  orgAgentThreadsByPromptTemplateId: OrgAgentPromptToManyOrgAgentThreadFilter
+
+  """`orgAgentThreadsByPromptTemplateId` exist."""
+  orgAgentThreadsByPromptTemplateIdExist: Boolean
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `updatedBy` field."""
+  updatedBy: UUIDFilter
+
+  """Filter by the object’s `updatedByPrincipal` field."""
+  updatedByPrincipal: UUIDFilter
+}
+
+"""An input for mutations affecting `OrgAgentPrompt`"""
+input OrgAgentPromptInput {
+  """The system prompt template content"""
+  content: String!
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """What this prompt template is for"""
+  description: String
+
+  """Entity (org/group) this prompt belongs to"""
+  entityId: UUID!
+  id: UUID
+
+  """Whether this is the default prompt for the entity/app"""
+  isDefault: Boolean
+
+  """Variables, tags, category metadata"""
+  metadata: JSON
+
+  """Unique name for lookup (e.g. default, code-review, sales-assistant)"""
+  name: String!
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""Methods to use when ordering `OrgAgentPrompt`."""
+enum OrgAgentPromptOrderBy {
+  CONTENT_ASC
+  CONTENT_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  CREATED_BY_PRINCIPAL_ASC
+  CREATED_BY_PRINCIPAL_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_DEFAULT_ASC
+  IS_DEFAULT_DESC
+  METADATA_ASC
+  METADATA_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  UPDATED_BY_ASC
+  UPDATED_BY_DESC
+  UPDATED_BY_PRINCIPAL_ASC
+  UPDATED_BY_PRINCIPAL_DESC
+}
+
+"""
+Represents an update to a `OrgAgentPrompt`. Fields that are set will be updated.
+"""
+input OrgAgentPromptPatch {
+  """The system prompt template content"""
+  content: String
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """What this prompt template is for"""
+  description: String
+
+  """Entity (org/group) this prompt belongs to"""
+  entityId: UUID
+  id: UUID
+
+  """Whether this is the default prompt for the entity/app"""
+  isDefault: Boolean
+
+  """Variables, tags, category metadata"""
+  metadata: JSON
+
+  """Unique name for lookup (e.g. default, code-review, sales-assistant)"""
+  name: String
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""
+A filter to be used against many `OrgAgentThread` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentPromptToManyOrgAgentThreadFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentThreadFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentThreadFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentThreadFilter
+}
+
+"""Unified skills and knowledge resources for agent retrieval"""
+type OrgAgentResource {
+  """Timestamp when this record was archived, NULL if active"""
+  archivedAt: Datetime
+
+  """Full content (instructions for skills, reference text for knowledge)"""
+  body: String!
+
+  """
+  TRGM similarity when searching `body`. Returns null when no trgm search filter is active.
+  """
+  bodyTrgmSimilarity: Float
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Brief description of this resource"""
+  description: String
+
+  """
+  TRGM similarity when searching `description`. Returns null when no trgm search filter is active.
+  """
+  descriptionTrgmSimilarity: Float
+  embedding: Vector
+  embeddingModel: String
+
+  """
+  TRGM similarity when searching `embeddingModel`. Returns null when no trgm search filter is active.
+  """
+  embeddingModelTrgmSimilarity: Float
+  embeddingUpdatedAt: Datetime
+
+  """
+  VECTOR distance when searching `embedding`. Returns null when no vector search filter is active.
+  """
+  embeddingVectorDistance: Float
+
+  """Entity (org/group) this resource belongs to"""
+  entityId: UUID!
+  id: UUID!
+
+  """Whether this resource is active and retrievable"""
+  isActive: Boolean!
+
+  """Whether this record has been archived by the user"""
+  isArchived: Boolean!
+
+  """Keywords for deterministic retrieval routing"""
+  keywords: [String]
+
+  """Resource type: skill, knowledge, or convention"""
+  kind: String!
+
+  """
+  TRGM similarity when searching `kind`. Returns null when no trgm search filter is active.
+  """
+  kindTrgmSimilarity: Float
+
+  """Structured metadata: category, version, author, custom attributes"""
+  metadata: JSON
+
+  """Reads and enables pagination through a set of `OrgAgentResourceChunk`."""
+  orgAgentResourceChunks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentResourceChunk`."""
+    orderBy: [OrgAgentResourceChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentResourceChunkFilter
+  ): OrgAgentResourceChunkConnection!
+  search: FullText
+
+  """
+  Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active.
+  """
+  searchScore: Float
+
+  """
+  TSV rank when searching `search`. Returns null when no tsv search filter is active.
+  """
+  searchTsvRank: Float
+
+  """Unique human-readable identifier for portable references"""
+  slug: String!
+
+  """Resource name or title"""
+  title: String!
+
+  """
+  TRGM similarity when searching `title`. Returns null when no trgm search filter is active.
+  """
+  titleTrgmSimilarity: Float
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+type OrgAgentResourceChunk {
+  body: String!
+  chunkIndex: Int!
+  createdAt: Datetime
+  embedding: Vector
+
+  """
+  VECTOR distance when searching `embedding`. Returns null when no vector search filter is active.
+  """
+  embeddingVectorDistance: Float
+
+  """
+  Policy-required field derived from source table (used by AuthzEntityMembership)
+  """
+  entityId: UUID
+  id: UUID!
+  metadata: JSON
+
+  """
+  Reads a single `OrgAgentResource` that is related to this `OrgAgentResourceChunk`.
+  """
+  orgAgentResource: OrgAgentResource
+  orgAgentResourceId: UUID!
+
+  """
+  Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active.
+  """
+  searchScore: Float
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `OrgAgentResourceChunk` values."""
+type OrgAgentResourceChunkConnection {
+  """
+  A list of edges which contains the `OrgAgentResourceChunk` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentResourceChunkEdge]!
+
+  """A list of `OrgAgentResourceChunk` objects."""
+  nodes: [OrgAgentResourceChunk]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `OrgAgentResourceChunk` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `OrgAgentResourceChunk` edge in the connection."""
+type OrgAgentResourceChunkEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentResourceChunk` at the end of the edge."""
+  node: OrgAgentResourceChunk
+}
+
+"""
+A filter to be used against `OrgAgentResourceChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentResourceChunkFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgAgentResourceChunkFilter!]
+
+  """Filter by the object’s `body` field."""
+  body: StringFilter
+
+  """Filter by the object’s `chunkIndex` field."""
+  chunkIndex: IntFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `embedding` field."""
+  embedding: VectorFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `metadata` field."""
+  metadata: JSONFilter
+
+  """Negates the expression."""
+  not: OrgAgentResourceChunkFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentResourceChunkFilter!]
+
+  """Filter by the object’s `orgAgentResource` relation."""
+  orgAgentResource: OrgAgentResourceFilter
+
+  """Filter by the object’s `orgAgentResourceId` field."""
+  orgAgentResourceId: UUIDFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """VECTOR search on the `embedding` column."""
+  vectorEmbedding: VectorNearbyInput
+}
+
+"""An input for mutations affecting `OrgAgentResourceChunk`"""
+input OrgAgentResourceChunkInput {
+  body: String!
+  chunkIndex: Int
+  createdAt: Datetime
+  embedding: Vector
+
+  """
+  Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider.
+  """
+  embeddingText: String
+
+  """
+  Policy-required field derived from source table (used by AuthzEntityMembership)
+  """
+  entityId: UUID
+  id: UUID
+  metadata: JSON
+  orgAgentResourceId: UUID!
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgAgentResourceChunk`."""
+enum OrgAgentResourceChunkOrderBy {
+  BODY_ASC
+  BODY_DESC
+  CHUNK_INDEX_ASC
+  CHUNK_INDEX_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  EMBEDDING_ASC
+  EMBEDDING_DESC
+  EMBEDDING_VECTOR_DISTANCE_ASC
+  EMBEDDING_VECTOR_DISTANCE_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  METADATA_ASC
+  METADATA_DESC
+  NATURAL
+  ORG_AGENT_RESOURCE_ID_ASC
+  ORG_AGENT_RESOURCE_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  SEARCH_SCORE_ASC
+  SEARCH_SCORE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+Represents an update to a `OrgAgentResourceChunk`. Fields that are set will be updated.
+"""
+input OrgAgentResourceChunkPatch {
+  body: String
+  chunkIndex: Int
+  createdAt: Datetime
+  embedding: Vector
+
+  """
+  Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider.
+  """
+  embeddingText: String
+
+  """
+  Policy-required field derived from source table (used by AuthzEntityMembership)
+  """
+  entityId: UUID
+  id: UUID
+  metadata: JSON
+  orgAgentResourceId: UUID
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `OrgAgentResource` values."""
+type OrgAgentResourceConnection {
+  """
+  A list of edges which contains the `OrgAgentResource` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentResourceEdge]!
+
+  """A list of `OrgAgentResource` objects."""
+  nodes: [OrgAgentResource]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `OrgAgentResource` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `OrgAgentResource` edge in the connection."""
+type OrgAgentResourceEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentResource` at the end of the edge."""
+  node: OrgAgentResource
+}
+
+"""
+A filter to be used against `OrgAgentResource` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentResourceFilter {
+  """Checks for all expressions in this list."""
+  and: [OrgAgentResourceFilter!]
+
+  """Filter by the object’s `archivedAt` field."""
+  archivedAt: DatetimeFilter
+
+  """Filter by the object’s `body` field."""
+  body: StringTrgmFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `createdBy` field."""
+  createdBy: UUIDFilter
+
+  """Filter by the object’s `createdByPrincipal` field."""
+  createdByPrincipal: UUIDFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringTrgmFilter
+
+  """Filter by the object’s `embedding` field."""
+  embedding: VectorFilter
+
+  """Filter by the object’s `embeddingModel` field."""
+  embeddingModel: StringTrgmFilter
+
+  """Filter by the object’s `embeddingUpdatedAt` field."""
+  embeddingUpdatedAt: DatetimeFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isActive` field."""
+  isActive: BooleanFilter
+
+  """Filter by the object’s `isArchived` field."""
+  isArchived: BooleanFilter
+
+  """Filter by the object’s `keywords` field."""
+  keywords: StringListFilter
+
+  """Filter by the object’s `kind` field."""
+  kind: StringTrgmFilter
+
+  """Filter by the object’s `metadata` field."""
+  metadata: JSONFilter
+
+  """Negates the expression."""
+  not: OrgAgentResourceFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentResourceFilter!]
+
+  """Filter by the object’s `orgAgentResourceChunks` relation."""
+  orgAgentResourceChunks: OrgAgentResourceToManyOrgAgentResourceChunkFilter
+
+  """`orgAgentResourceChunks` exist."""
+  orgAgentResourceChunksExist: Boolean
+
+  """Filter by the object’s `search` field."""
+  search: FullTextFilter
+
+  """Filter by the object’s `slug` field."""
+  slug: StringTrgmFilter
+
+  """Filter by the object’s `title` field."""
+  title: StringTrgmFilter
+
+  """TRGM search on the `body` column."""
+  trgmBody: TrgmSearchInput
+
+  """TRGM search on the `description` column."""
+  trgmDescription: TrgmSearchInput
+
+  """TRGM search on the `embedding_model` column."""
+  trgmEmbeddingModel: TrgmSearchInput
+
+  """TRGM search on the `kind` column."""
+  trgmKind: TrgmSearchInput
+
+  """TRGM search on the `title` column."""
+  trgmTitle: TrgmSearchInput
+
+  """TSV search on the `search` column."""
+  tsvSearch: String
+
+  """
+  Composite unified search. Provide a search string and it will be dispatched to
+  all text-compatible search algorithms (tsvector, BM25, pg_trgm)
+  simultaneously. When the LLM plugin is active, pgvector also participates via
+  auto-embedding. Rows matching ANY algorithm are returned. All matching score
+  fields are populated.
+  """
+  unifiedSearch: String
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `updatedBy` field."""
+  updatedBy: UUIDFilter
+
+  """Filter by the object’s `updatedByPrincipal` field."""
+  updatedByPrincipal: UUIDFilter
+
+  """VECTOR search on the `embedding` column."""
+  vectorEmbedding: VectorNearbyInput
+}
+
+"""An input for mutations affecting `OrgAgentResource`"""
+input OrgAgentResourceInput {
+  """Timestamp when this record was archived, NULL if active"""
+  archivedAt: Datetime
+
+  """Full content (instructions for skills, reference text for knowledge)"""
+  body: String!
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Brief description of this resource"""
+  description: String
+  embedding: Vector
+
+  """
+  Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider.
+  """
+  embeddingText: String
+
+  """Entity (org/group) this resource belongs to"""
+  entityId: UUID!
+  id: UUID
+
+  """Whether this resource is active and retrievable"""
+  isActive: Boolean
+
+  """Whether this record has been archived by the user"""
+  isArchived: Boolean
+
+  """Keywords for deterministic retrieval routing"""
+  keywords: [String]
+
+  """Resource type: skill, knowledge, or convention"""
+  kind: String
+
+  """Structured metadata: category, version, author, custom attributes"""
+  metadata: JSON
+
+  """Unique human-readable identifier for portable references"""
+  slug: String!
+
+  """Resource name or title"""
+  title: String!
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""Methods to use when ordering `OrgAgentResource`."""
+enum OrgAgentResourceOrderBy {
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
+  BODY_ASC
+  BODY_DESC
+  BODY_TRGM_SIMILARITY_ASC
+  BODY_TRGM_SIMILARITY_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  CREATED_BY_PRINCIPAL_ASC
+  CREATED_BY_PRINCIPAL_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  DESCRIPTION_TRGM_SIMILARITY_ASC
+  DESCRIPTION_TRGM_SIMILARITY_DESC
+  EMBEDDING_ASC
+  EMBEDDING_DESC
+  EMBEDDING_MODEL_ASC
+  EMBEDDING_MODEL_DESC
+  EMBEDDING_MODEL_TRGM_SIMILARITY_ASC
+  EMBEDDING_MODEL_TRGM_SIMILARITY_DESC
+  EMBEDDING_UPDATED_AT_ASC
+  EMBEDDING_UPDATED_AT_DESC
+  EMBEDDING_VECTOR_DISTANCE_ASC
+  EMBEDDING_VECTOR_DISTANCE_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_ACTIVE_ASC
+  IS_ACTIVE_DESC
+  IS_ARCHIVED_ASC
+  IS_ARCHIVED_DESC
+  KEYWORDS_ASC
+  KEYWORDS_DESC
+  KIND_ASC
+  KIND_DESC
+  KIND_TRGM_SIMILARITY_ASC
+  KIND_TRGM_SIMILARITY_DESC
+  METADATA_ASC
+  METADATA_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  SEARCH_ASC
+  SEARCH_DESC
+  SEARCH_SCORE_ASC
+  SEARCH_SCORE_DESC
+  SEARCH_TSV_RANK_ASC
+  SEARCH_TSV_RANK_DESC
+  SLUG_ASC
+  SLUG_DESC
+  TITLE_ASC
+  TITLE_DESC
+  TITLE_TRGM_SIMILARITY_ASC
+  TITLE_TRGM_SIMILARITY_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  UPDATED_BY_ASC
+  UPDATED_BY_DESC
+  UPDATED_BY_PRINCIPAL_ASC
+  UPDATED_BY_PRINCIPAL_DESC
+}
+
+"""
+Represents an update to a `OrgAgentResource`. Fields that are set will be updated.
+"""
+input OrgAgentResourcePatch {
+  """Timestamp when this record was archived, NULL if active"""
+  archivedAt: Datetime
+
+  """Full content (instructions for skills, reference text for knowledge)"""
+  body: String
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Brief description of this resource"""
+  description: String
+  embedding: Vector
+
+  """
+  Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider.
+  """
+  embeddingText: String
+
+  """Entity (org/group) this resource belongs to"""
+  entityId: UUID
+  id: UUID
+
+  """Whether this resource is active and retrievable"""
+  isActive: Boolean
+
+  """Whether this record has been archived by the user"""
+  isArchived: Boolean
+
+  """Keywords for deterministic retrieval routing"""
+  keywords: [String]
+
+  """Resource type: skill, knowledge, or convention"""
+  kind: String
+
+  """Structured metadata: category, version, author, custom attributes"""
+  metadata: JSON
+
+  """Unique human-readable identifier for portable references"""
+  slug: String
+
+  """Resource name or title"""
+  title: String
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""
+A filter to be used against many `OrgAgentResourceChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentResourceToManyOrgAgentResourceChunkFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentResourceChunkFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentResourceChunkFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentResourceChunkFilter
+}
+
+"""
+One supervised agent run of a thread: its placement, workspace, cursor and artifacts
+"""
+type OrgAgentRun {
+  """User who invoked this run (audit/provenance; billing is entity_id)"""
+  actorId: UUID!
+
+  """What the run produced: commits, diffs, pull requests, usage totals"""
+  artifacts: JSON
+
+  """Attempt number within this run lineage"""
+  attempt: Int!
+
+  """Commit the run started from"""
+  baseCommit: String
+
+  """Branch the run commits to"""
+  branch: String
+  createdAt: Datetime
+
+  """When a supervisor should consider this run abandoned"""
+  deadlineAt: Datetime
+
+  """Entity (org/group) this run belongs to, inherited from thread"""
+  entityId: UUID!
+
+  """Failure reason when status is failed"""
+  error: String
+
+  """
+  Execution currently attached to this run, by id and without a foreign key; null when the run holds no compute
+  """
+  executionId: UUID
+
+  """When the run reached a terminal status"""
+  finishedAt: Datetime
+
+  """Commit the run has reached"""
+  headCommit: String
+  id: UUID!
+
+  """Highest event seq appended for this run; 0 before the first event"""
+  lastEventSeq: Int!
+
+  """Reads and enables pagination through a set of `OrgAgentEvent`."""
+  orgAgentEventsByRunId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentEvent`."""
+    orderBy: [OrgAgentEventOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentEventFilter
+  ): OrgAgentEventConnection!
+
+  """Reads and enables pagination through a set of `OrgAgentMessage`."""
+  orgAgentMessagesByDeliveredRunId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentMessage`."""
+    orderBy: [OrgAgentMessageOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentMessageFilter
+  ): OrgAgentMessageConnection!
+
+  """Reads and enables pagination through a set of `OrgAgentRunWorkspace`."""
+  orgAgentRunWorkspacesByRunId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentRunWorkspace`."""
+    orderBy: [OrgAgentRunWorkspaceOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentRunWorkspaceFilter
+  ): OrgAgentRunWorkspaceConnection!
+
+  """
+  Run this one retries, by id and without a foreign key so lineage survives pruning
+  """
+  parentRunId: UUID
+
+  """Where this run executes: cloud (a job) or local (an embedded host)"""
+  placement: String!
+
+  """
+  Principal that invoked this run; equals actor_id when the actor acted directly
+  """
+  principalId: UUID
+
+  """Git remote the run works against — the workspace sync protocol"""
+  repoUrl: String
+
+  """When the run began executing"""
+  startedAt: Datetime
+
+  """
+  Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled
+  """
+  status: String!
+
+  """Reads a single `OrgAgentThread` that is related to this `OrgAgentRun`."""
+  thread: OrgAgentThread
+
+  """Foreign key to agent_thread"""
+  threadId: UUID!
+
+  """
+  Token counts this run accumulated, per model, as the runtime reports them; null until settled
+  """
+  tokenUsage: JSON
+
+  """
+  Settled cost of this run in the billing currency, summarising its metered rows; null until settled
+  """
+  totalCost: BigFloat
+  updatedAt: Datetime
+
+  """Who may read this run, inherited from the thread"""
+  visibility: String!
+}
+
+"""A connection to a list of `OrgAgentRun` values."""
+type OrgAgentRunConnection {
+  """
+  A list of edges which contains the `OrgAgentRun` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentRunEdge]!
+
+  """A list of `OrgAgentRun` objects."""
+  nodes: [OrgAgentRun]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgAgentRun` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgAgentRun` edge in the connection."""
+type OrgAgentRunEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentRun` at the end of the edge."""
+  node: OrgAgentRun
+}
+
+"""
+A filter to be used against `OrgAgentRun` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentRunFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgAgentRunFilter!]
+
+  """Filter by the object’s `artifacts` field."""
+  artifacts: JSONFilter
+
+  """Filter by the object’s `attempt` field."""
+  attempt: IntFilter
+
+  """Filter by the object’s `baseCommit` field."""
+  baseCommit: StringFilter
+
+  """Filter by the object’s `branch` field."""
+  branch: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `deadlineAt` field."""
+  deadlineAt: DatetimeFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `error` field."""
+  error: StringFilter
+
+  """Filter by the object’s `executionId` field."""
+  executionId: UUIDFilter
+
+  """Filter by the object’s `finishedAt` field."""
+  finishedAt: DatetimeFilter
+
+  """Filter by the object’s `headCommit` field."""
+  headCommit: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `lastEventSeq` field."""
+  lastEventSeq: IntFilter
+
+  """Negates the expression."""
+  not: OrgAgentRunFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentRunFilter!]
+
+  """Filter by the object’s `orgAgentEventsByRunId` relation."""
+  orgAgentEventsByRunId: OrgAgentRunToManyOrgAgentEventFilter
+
+  """`orgAgentEventsByRunId` exist."""
+  orgAgentEventsByRunIdExist: Boolean
+
+  """Filter by the object’s `orgAgentMessagesByDeliveredRunId` relation."""
+  orgAgentMessagesByDeliveredRunId: OrgAgentRunToManyOrgAgentMessageFilter
+
+  """`orgAgentMessagesByDeliveredRunId` exist."""
+  orgAgentMessagesByDeliveredRunIdExist: Boolean
+
+  """Filter by the object’s `orgAgentRunWorkspacesByRunId` relation."""
+  orgAgentRunWorkspacesByRunId: OrgAgentRunToManyOrgAgentRunWorkspaceFilter
+
+  """`orgAgentRunWorkspacesByRunId` exist."""
+  orgAgentRunWorkspacesByRunIdExist: Boolean
+
+  """Filter by the object’s `parentRunId` field."""
+  parentRunId: UUIDFilter
+
+  """Filter by the object’s `placement` field."""
+  placement: StringFilter
+
+  """Filter by the object’s `principalId` field."""
+  principalId: UUIDFilter
+
+  """Filter by the object’s `repoUrl` field."""
+  repoUrl: StringFilter
+
+  """Filter by the object’s `startedAt` field."""
+  startedAt: DatetimeFilter
+
+  """Filter by the object’s `status` field."""
+  status: StringFilter
+
+  """Filter by the object’s `thread` relation."""
+  thread: OrgAgentThreadFilter
+
+  """Filter by the object’s `threadId` field."""
+  threadId: UUIDFilter
+
+  """Filter by the object’s `tokenUsage` field."""
+  tokenUsage: JSONFilter
+
+  """Filter by the object’s `totalCost` field."""
+  totalCost: BigFloatFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `OrgAgentRun`"""
+input OrgAgentRunInput {
+  """User who invoked this run (audit/provenance; billing is entity_id)"""
+  actorId: UUID
+
+  """What the run produced: commits, diffs, pull requests, usage totals"""
+  artifacts: JSON
+
+  """Attempt number within this run lineage"""
+  attempt: Int
+
+  """Commit the run started from"""
+  baseCommit: String
+
+  """Branch the run commits to"""
+  branch: String
+  createdAt: Datetime
+
+  """When a supervisor should consider this run abandoned"""
+  deadlineAt: Datetime
+
+  """Failure reason when status is failed"""
+  error: String
+
+  """
+  Execution currently attached to this run, by id and without a foreign key; null when the run holds no compute
+  """
+  executionId: UUID
+
+  """When the run reached a terminal status"""
+  finishedAt: Datetime
+
+  """Commit the run has reached"""
+  headCommit: String
+  id: UUID
+
+  """Highest event seq appended for this run; 0 before the first event"""
+  lastEventSeq: Int
+
+  """
+  Run this one retries, by id and without a foreign key so lineage survives pruning
+  """
+  parentRunId: UUID
+
+  """Where this run executes: cloud (a job) or local (an embedded host)"""
+  placement: String
+
+  """
+  Principal that invoked this run; equals actor_id when the actor acted directly
+  """
+  principalId: UUID
+
+  """Git remote the run works against — the workspace sync protocol"""
+  repoUrl: String
+
+  """When the run began executing"""
+  startedAt: Datetime
+
+  """
+  Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled
+  """
+  status: String
+
+  """Foreign key to agent_thread"""
+  threadId: UUID!
+
+  """
+  Token counts this run accumulated, per model, as the runtime reports them; null until settled
+  """
+  tokenUsage: JSON
+
+  """
+  Settled cost of this run in the billing currency, summarising its metered rows; null until settled
+  """
+  totalCost: BigFloat
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgAgentRun`."""
+enum OrgAgentRunOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ARTIFACTS_ASC
+  ARTIFACTS_DESC
+  ATTEMPT_ASC
+  ATTEMPT_DESC
+  BASE_COMMIT_ASC
+  BASE_COMMIT_DESC
+  BRANCH_ASC
+  BRANCH_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DEADLINE_AT_ASC
+  DEADLINE_AT_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ERROR_ASC
+  ERROR_DESC
+  EXECUTION_ID_ASC
+  EXECUTION_ID_DESC
+  FINISHED_AT_ASC
+  FINISHED_AT_DESC
+  HEAD_COMMIT_ASC
+  HEAD_COMMIT_DESC
+  ID_ASC
+  ID_DESC
+  LAST_EVENT_SEQ_ASC
+  LAST_EVENT_SEQ_DESC
+  NATURAL
+  PARENT_RUN_ID_ASC
+  PARENT_RUN_ID_DESC
+  PLACEMENT_ASC
+  PLACEMENT_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PRINCIPAL_ID_ASC
+  PRINCIPAL_ID_DESC
+  REPO_URL_ASC
+  REPO_URL_DESC
+  STARTED_AT_ASC
+  STARTED_AT_DESC
+  STATUS_ASC
+  STATUS_DESC
+  THREAD_ID_ASC
+  THREAD_ID_DESC
+  TOKEN_USAGE_ASC
+  TOKEN_USAGE_DESC
+  TOTAL_COST_ASC
+  TOTAL_COST_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `OrgAgentRun`. Fields that are set will be updated.
+"""
+input OrgAgentRunPatch {
+  """User who invoked this run (audit/provenance; billing is entity_id)"""
+  actorId: UUID
+
+  """What the run produced: commits, diffs, pull requests, usage totals"""
+  artifacts: JSON
+
+  """Attempt number within this run lineage"""
+  attempt: Int
+
+  """Commit the run started from"""
+  baseCommit: String
+
+  """Branch the run commits to"""
+  branch: String
+  createdAt: Datetime
+
+  """When a supervisor should consider this run abandoned"""
+  deadlineAt: Datetime
+
+  """Entity (org/group) this run belongs to, inherited from thread"""
+  entityId: UUID
+
+  """Failure reason when status is failed"""
+  error: String
+
+  """
+  Execution currently attached to this run, by id and without a foreign key; null when the run holds no compute
+  """
+  executionId: UUID
+
+  """When the run reached a terminal status"""
+  finishedAt: Datetime
+
+  """Commit the run has reached"""
+  headCommit: String
+  id: UUID
+
+  """Highest event seq appended for this run; 0 before the first event"""
+  lastEventSeq: Int
+
+  """
+  Run this one retries, by id and without a foreign key so lineage survives pruning
+  """
+  parentRunId: UUID
+
+  """Where this run executes: cloud (a job) or local (an embedded host)"""
+  placement: String
+
+  """
+  Principal that invoked this run; equals actor_id when the actor acted directly
+  """
+  principalId: UUID
+
+  """Git remote the run works against — the workspace sync protocol"""
+  repoUrl: String
+
+  """When the run began executing"""
+  startedAt: Datetime
+
+  """
+  Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled
+  """
+  status: String
+
+  """Foreign key to agent_thread"""
+  threadId: UUID
+
+  """
+  Token counts this run accumulated, per model, as the runtime reports them; null until settled
+  """
+  tokenUsage: JSON
+
+  """
+  Settled cost of this run in the billing currency, summarising its metered rows; null until settled
+  """
+  totalCost: BigFloat
+  updatedAt: Datetime
+
+  """Who may read this run, inherited from the thread"""
+  visibility: String
+}
+
+"""
+A filter to be used against many `OrgAgentEvent` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentRunToManyOrgAgentEventFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentEventFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentEventFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentEventFilter
+}
+
+"""
+A filter to be used against many `OrgAgentMessage` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentRunToManyOrgAgentMessageFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentMessageFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentMessageFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentMessageFilter
+}
+
+"""
+A filter to be used against many `OrgAgentRunWorkspace` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentRunToManyOrgAgentRunWorkspaceFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentRunWorkspaceFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentRunWorkspaceFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentRunWorkspaceFilter
+}
+
+"""
+One repository an agent run works in: its remote, branch, commits and how the work is published
+"""
+type OrgAgentRunWorkspace {
+  """User whose run this workspace belongs to, inherited from the run"""
+  actorId: UUID!
+
+  """
+  What publishing this workspace produced: diff stats, a pull request, a stored patch
+  """
+  artifacts: JSON
+
+  """Branch the workspace was cut from, and what a pull request merges into"""
+  baseBranch: String!
+
+  """Commit the workspace was cut from; fixed once recorded"""
+  baseCommit: String
+
+  """Branch this run commits to in this repository"""
+  branch: String!
+
+  """When an execution first cloned this workspace"""
+  clonedAt: Datetime
+  createdAt: Datetime
+
+  """Entity (org/group) this workspace belongs to, inherited from run"""
+  entityId: UUID!
+
+  """Commit the work in this repository has reached"""
+  headCommit: String
+  id: UUID!
+
+  """
+  When an execution last worked in this workspace; what a reclaim policy reads
+  """
+  lastUsedAt: Datetime
+
+  """Position of this workspace among the run's, 1-based and in clone order"""
+  ordinal: Int!
+
+  """
+  Git host this workspace was cloned from, as the runtime names it: github, local
+  """
+  provider: String!
+
+  """How the work is published: pull_request, push, patch_artifact or none"""
+  publication: String!
+
+  """Repository as its provider names it (owner/name)"""
+  repo: String!
+
+  """
+  Reads a single `OrgAgentRun` that is related to this `OrgAgentRunWorkspace`.
+  """
+  run: OrgAgentRun
+
+  """Foreign key to agent_run"""
+  runId: UUID!
+
+  """
+  Whether the tree still exists: active (on disk), cold (reclaimed, restorable from head_commit) or purged
+  """
+  state: String!
+  updatedAt: Datetime
+
+  """Who may read this workspace, inherited from the run"""
+  visibility: String!
+}
+
+"""A connection to a list of `OrgAgentRunWorkspace` values."""
+type OrgAgentRunWorkspaceConnection {
+  """
+  A list of edges which contains the `OrgAgentRunWorkspace` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentRunWorkspaceEdge]!
+
+  """A list of `OrgAgentRunWorkspace` objects."""
+  nodes: [OrgAgentRunWorkspace]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `OrgAgentRunWorkspace` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `OrgAgentRunWorkspace` edge in the connection."""
+type OrgAgentRunWorkspaceEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentRunWorkspace` at the end of the edge."""
+  node: OrgAgentRunWorkspace
+}
+
+"""
+A filter to be used against `OrgAgentRunWorkspace` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentRunWorkspaceFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgAgentRunWorkspaceFilter!]
+
+  """Filter by the object’s `artifacts` field."""
+  artifacts: JSONFilter
+
+  """Filter by the object’s `baseBranch` field."""
+  baseBranch: StringFilter
+
+  """Filter by the object’s `baseCommit` field."""
+  baseCommit: StringFilter
+
+  """Filter by the object’s `branch` field."""
+  branch: StringFilter
+
+  """Filter by the object’s `clonedAt` field."""
+  clonedAt: DatetimeFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `headCommit` field."""
+  headCommit: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `lastUsedAt` field."""
+  lastUsedAt: DatetimeFilter
+
+  """Negates the expression."""
+  not: OrgAgentRunWorkspaceFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentRunWorkspaceFilter!]
+
+  """Filter by the object’s `ordinal` field."""
+  ordinal: IntFilter
+
+  """Filter by the object’s `provider` field."""
+  provider: StringFilter
+
+  """Filter by the object’s `publication` field."""
+  publication: StringFilter
+
+  """Filter by the object’s `repo` field."""
+  repo: StringFilter
+
+  """Filter by the object’s `run` relation."""
+  run: OrgAgentRunFilter
+
+  """Filter by the object’s `runId` field."""
+  runId: UUIDFilter
+
+  """Filter by the object’s `state` field."""
+  state: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `OrgAgentRunWorkspace`"""
+input OrgAgentRunWorkspaceInput {
+  """
+  What publishing this workspace produced: diff stats, a pull request, a stored patch
+  """
+  artifacts: JSON
+
+  """Branch the workspace was cut from, and what a pull request merges into"""
+  baseBranch: String!
+
+  """Commit the workspace was cut from; fixed once recorded"""
+  baseCommit: String
+
+  """Branch this run commits to in this repository"""
+  branch: String!
+
+  """When an execution first cloned this workspace"""
+  clonedAt: Datetime
+  createdAt: Datetime
+
+  """Commit the work in this repository has reached"""
+  headCommit: String
+  id: UUID
+
+  """
+  When an execution last worked in this workspace; what a reclaim policy reads
+  """
+  lastUsedAt: Datetime
+
+  """Position of this workspace among the run's, 1-based and in clone order"""
+  ordinal: Int
+
+  """
+  Git host this workspace was cloned from, as the runtime names it: github, local
+  """
+  provider: String!
+
+  """How the work is published: pull_request, push, patch_artifact or none"""
+  publication: String
+
+  """Repository as its provider names it (owner/name)"""
+  repo: String!
+
+  """Foreign key to agent_run"""
+  runId: UUID!
+
+  """
+  Whether the tree still exists: active (on disk), cold (reclaimed, restorable from head_commit) or purged
+  """
+  state: String
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgAgentRunWorkspace`."""
+enum OrgAgentRunWorkspaceOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ARTIFACTS_ASC
+  ARTIFACTS_DESC
+  BASE_BRANCH_ASC
+  BASE_BRANCH_DESC
+  BASE_COMMIT_ASC
+  BASE_COMMIT_DESC
+  BRANCH_ASC
+  BRANCH_DESC
+  CLONED_AT_ASC
+  CLONED_AT_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  HEAD_COMMIT_ASC
+  HEAD_COMMIT_DESC
+  ID_ASC
+  ID_DESC
+  LAST_USED_AT_ASC
+  LAST_USED_AT_DESC
+  NATURAL
+  ORDINAL_ASC
+  ORDINAL_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROVIDER_ASC
+  PROVIDER_DESC
+  PUBLICATION_ASC
+  PUBLICATION_DESC
+  REPO_ASC
+  REPO_DESC
+  RUN_ID_ASC
+  RUN_ID_DESC
+  STATE_ASC
+  STATE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `OrgAgentRunWorkspace`. Fields that are set will be updated.
+"""
+input OrgAgentRunWorkspacePatch {
+  """User whose run this workspace belongs to, inherited from the run"""
+  actorId: UUID
+
+  """
+  What publishing this workspace produced: diff stats, a pull request, a stored patch
+  """
+  artifacts: JSON
+
+  """Branch the workspace was cut from, and what a pull request merges into"""
+  baseBranch: String
+
+  """Commit the workspace was cut from; fixed once recorded"""
+  baseCommit: String
+
+  """Branch this run commits to in this repository"""
+  branch: String
+
+  """When an execution first cloned this workspace"""
+  clonedAt: Datetime
+  createdAt: Datetime
+
+  """Entity (org/group) this workspace belongs to, inherited from run"""
+  entityId: UUID
+
+  """Commit the work in this repository has reached"""
+  headCommit: String
+  id: UUID
+
+  """
+  When an execution last worked in this workspace; what a reclaim policy reads
+  """
+  lastUsedAt: Datetime
+
+  """Position of this workspace among the run's, 1-based and in clone order"""
+  ordinal: Int
+
+  """
+  Git host this workspace was cloned from, as the runtime names it: github, local
+  """
+  provider: String
+
+  """How the work is published: pull_request, push, patch_artifact or none"""
+  publication: String
+
+  """Repository as its provider names it (owner/name)"""
+  repo: String
+
+  """Foreign key to agent_run"""
+  runId: UUID
+
+  """
+  Whether the tree still exists: active (on disk), cold (reclaimed, restorable from head_commit) or purged
+  """
+  state: String
+  updatedAt: Datetime
+
+  """Who may read this workspace, inherited from the run"""
+  visibility: String
+}
+
+"""Task within a plan, with ordering and optional approval gates"""
+type OrgAgentTask {
+  """User who authored this task"""
+  actorId: UUID!
+
+  """Reviewer feedback or reason for the decision"""
+  approvalFeedback: String
+
+  """
+  Approval decision: pending, approved, rejected (NULL if not an approval task)
+  """
+  approvalStatus: String
+
+  """Timestamp of the approval or rejection decision"""
+  approvedAt: Datetime
+
+  """User who approved or rejected this task"""
+  approvedBy: UUID
+  createdAt: Datetime
+
+  """Natural-language description of the work to do"""
+  description: String!
+
+  """Entity (org/group) this task belongs to, inherited from plan"""
+  entityId: UUID!
+
+  """Error message captured when the task failed"""
+  error: String
+  id: UUID!
+
+  """Position within the plan (for ordered task lists)"""
+  orderIndex: Int
+
+  """Reads a single `OrgAgentPlan` that is related to this `OrgAgentTask`."""
+  plan: OrgAgentPlan
+
+  """Foreign key to agent_plan"""
+  planId: UUID!
+
+  """Whether this task is an approval gate requiring human decision"""
+  requiresApproval: Boolean!
+
+  """Who created the task: agent or user"""
+  source: String!
+
+  """Current status of this task"""
+  status: String!
+  updatedAt: Datetime
+
+  """Who may read this task, inherited from its parent"""
+  visibility: String!
+}
+
+"""A connection to a list of `OrgAgentTask` values."""
+type OrgAgentTaskConnection {
+  """
+  A list of edges which contains the `OrgAgentTask` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentTaskEdge]!
+
+  """A list of `OrgAgentTask` objects."""
+  nodes: [OrgAgentTask]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgAgentTask` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgAgentTask` edge in the connection."""
+type OrgAgentTaskEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentTask` at the end of the edge."""
+  node: OrgAgentTask
+}
+
+"""
+A filter to be used against `OrgAgentTask` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentTaskFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgAgentTaskFilter!]
+
+  """Filter by the object’s `approvalFeedback` field."""
+  approvalFeedback: StringFilter
+
+  """Filter by the object’s `approvalStatus` field."""
+  approvalStatus: StringFilter
+
+  """Filter by the object’s `approvedAt` field."""
+  approvedAt: DatetimeFilter
+
+  """Filter by the object’s `approvedBy` field."""
+  approvedBy: UUIDFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `error` field."""
+  error: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: OrgAgentTaskFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentTaskFilter!]
+
+  """Filter by the object’s `orderIndex` field."""
+  orderIndex: IntFilter
+
+  """Filter by the object’s `plan` relation."""
+  plan: OrgAgentPlanFilter
+
+  """Filter by the object’s `planId` field."""
+  planId: UUIDFilter
+
+  """Filter by the object’s `requiresApproval` field."""
+  requiresApproval: BooleanFilter
+
+  """Filter by the object’s `source` field."""
+  source: StringFilter
+
+  """Filter by the object’s `status` field."""
+  status: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `OrgAgentTask`"""
+input OrgAgentTaskInput {
+  """User who authored this task"""
+  actorId: UUID
+
+  """Reviewer feedback or reason for the decision"""
+  approvalFeedback: String
+
+  """
+  Approval decision: pending, approved, rejected (NULL if not an approval task)
+  """
+  approvalStatus: String
+
+  """Timestamp of the approval or rejection decision"""
+  approvedAt: Datetime
+
+  """User who approved or rejected this task"""
+  approvedBy: UUID
+  createdAt: Datetime
+
+  """Natural-language description of the work to do"""
+  description: String!
+
+  """Error message captured when the task failed"""
+  error: String
+  id: UUID
+
+  """Position within the plan (for ordered task lists)"""
+  orderIndex: Int
+
+  """Foreign key to agent_plan"""
+  planId: UUID!
+
+  """Whether this task is an approval gate requiring human decision"""
+  requiresApproval: Boolean
+
+  """Who created the task: agent or user"""
+  source: String
+
+  """Current status of this task"""
+  status: String
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgAgentTask`."""
+enum OrgAgentTaskOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  APPROVAL_FEEDBACK_ASC
+  APPROVAL_FEEDBACK_DESC
+  APPROVAL_STATUS_ASC
+  APPROVAL_STATUS_DESC
+  APPROVED_AT_ASC
+  APPROVED_AT_DESC
+  APPROVED_BY_ASC
+  APPROVED_BY_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ERROR_ASC
+  ERROR_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  ORDER_INDEX_ASC
+  ORDER_INDEX_DESC
+  PLAN_ID_ASC
+  PLAN_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  REQUIRES_APPROVAL_ASC
+  REQUIRES_APPROVAL_DESC
+  SOURCE_ASC
+  SOURCE_DESC
+  STATUS_ASC
+  STATUS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `OrgAgentTask`. Fields that are set will be updated.
+"""
+input OrgAgentTaskPatch {
+  """User who authored this task"""
+  actorId: UUID
+
+  """Reviewer feedback or reason for the decision"""
+  approvalFeedback: String
+
+  """
+  Approval decision: pending, approved, rejected (NULL if not an approval task)
+  """
+  approvalStatus: String
+
+  """Timestamp of the approval or rejection decision"""
+  approvedAt: Datetime
+
+  """User who approved or rejected this task"""
+  approvedBy: UUID
+  createdAt: Datetime
+
+  """Natural-language description of the work to do"""
+  description: String
+
+  """Entity (org/group) this task belongs to, inherited from plan"""
+  entityId: UUID
+
+  """Error message captured when the task failed"""
+  error: String
+  id: UUID
+
+  """Position within the plan (for ordered task lists)"""
+  orderIndex: Int
+
+  """Foreign key to agent_plan"""
+  planId: UUID
+
+  """Whether this task is an approval gate requiring human decision"""
+  requiresApproval: Boolean
+
+  """Who created the task: agent or user"""
+  source: String
+
+  """Current status of this task"""
+  status: String
+  updatedAt: Datetime
+
+  """Who may read this task, inherited from its parent"""
+  visibility: String
+}
+
+"""Top-level AI/LLM conversation thread"""
+type OrgAgentThread {
+  """Reads a single `OrgAgent` that is related to this `OrgAgentThread`."""
+  agent: OrgAgent
+
+  """Agent instance assigned to this thread"""
+  agentId: UUID
+
+  """Timestamp when this record was archived, NULL if active"""
+  archivedAt: Datetime
+  createdAt: Datetime
+
+  """Entity (org/group) this thread belongs to"""
+  entityId: UUID!
+  id: UUID!
+
+  """Whether this record has been archived by the user"""
+  isArchived: Boolean!
+
+  """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
+  mode: String!
+
+  """LLM model id this thread is bound to"""
+  model: String
+
+  """Reads and enables pagination through a set of `OrgAgentMessage`."""
+  orgAgentMessagesByThreadId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentMessage`."""
+    orderBy: [OrgAgentMessageOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentMessageFilter
+  ): OrgAgentMessageConnection!
+
+  """Reads and enables pagination through a set of `OrgAgentPlan`."""
+  orgAgentPlansByThreadId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentPlan`."""
+    orderBy: [OrgAgentPlanOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentPlanFilter
+  ): OrgAgentPlanConnection!
+
+  """Reads and enables pagination through a set of `OrgAgentRun`."""
+  orgAgentRunsByThreadId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentRun`."""
+    orderBy: [OrgAgentRunOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentRunFilter
+  ): OrgAgentRunConnection!
+
+  """Reads and enables pagination through a set of `OrgAgentThread`."""
+  orgAgentThreadsByParentThreadId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentThread`."""
+    orderBy: [OrgAgentThreadOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentThreadFilter
+  ): OrgAgentThreadConnection!
+
+  """User who owns this thread"""
+  ownerId: UUID!
+
+  """
+  Reads a single `OrgAgentThread` that is related to this `OrgAgentThread`.
+  """
+  parentThread: OrgAgentThread
+
+  """Parent thread that spawned this sub-conversation"""
+  parentThreadId: UUID
+
+  """
+  Reads a single `OrgAgentPrompt` that is related to this `OrgAgentThread`.
+  """
+  promptTemplate: OrgAgentPrompt
+
+  """Optional FK to a shared prompt template"""
+  promptTemplateId: UUID
+
+  """Current status of this thread"""
+  status: String!
+
+  """System prompt active for this thread"""
+  systemPrompt: String
+
+  """User-defined labels for organizing and filtering threads"""
+  tags: [String]
+
+  """Human-readable conversation title"""
+  title: String
+  updatedAt: Datetime
+
+  """
+  Who may read this thread: private (owner only) or entity (the scope's members)
+  """
+  visibility: String!
+}
+
+"""A connection to a list of `OrgAgentThread` values."""
+type OrgAgentThreadConnection {
+  """
+  A list of edges which contains the `OrgAgentThread` and cursor to aid in pagination.
+  """
+  edges: [OrgAgentThreadEdge]!
+
+  """A list of `OrgAgentThread` objects."""
+  nodes: [OrgAgentThread]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgAgentThread` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgAgentThread` edge in the connection."""
+type OrgAgentThreadEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgAgentThread` at the end of the edge."""
+  node: OrgAgentThread
+}
+
+"""
+A filter to be used against `OrgAgentThread` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentThreadFilter {
+  """Filter by the object’s `agent` relation."""
+  agent: OrgAgentFilter
+
+  """A related `agent` exists."""
+  agentExists: Boolean
+
+  """Filter by the object’s `agentId` field."""
+  agentId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgAgentThreadFilter!]
+
+  """Filter by the object’s `archivedAt` field."""
+  archivedAt: DatetimeFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isArchived` field."""
+  isArchived: BooleanFilter
+
+  """Filter by the object’s `mode` field."""
+  mode: StringFilter
+
+  """Filter by the object’s `model` field."""
+  model: StringFilter
+
+  """Negates the expression."""
+  not: OrgAgentThreadFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgAgentThreadFilter!]
+
+  """Filter by the object’s `orgAgentMessagesByThreadId` relation."""
+  orgAgentMessagesByThreadId: OrgAgentThreadToManyOrgAgentMessageFilter
+
+  """`orgAgentMessagesByThreadId` exist."""
+  orgAgentMessagesByThreadIdExist: Boolean
+
+  """Filter by the object’s `orgAgentPlansByThreadId` relation."""
+  orgAgentPlansByThreadId: OrgAgentThreadToManyOrgAgentPlanFilter
+
+  """`orgAgentPlansByThreadId` exist."""
+  orgAgentPlansByThreadIdExist: Boolean
+
+  """Filter by the object’s `orgAgentRunsByThreadId` relation."""
+  orgAgentRunsByThreadId: OrgAgentThreadToManyOrgAgentRunFilter
+
+  """`orgAgentRunsByThreadId` exist."""
+  orgAgentRunsByThreadIdExist: Boolean
+
+  """Filter by the object’s `orgAgentThreadsByParentThreadId` relation."""
+  orgAgentThreadsByParentThreadId: OrgAgentThreadToManyOrgAgentThreadFilter
+
+  """`orgAgentThreadsByParentThreadId` exist."""
+  orgAgentThreadsByParentThreadIdExist: Boolean
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `parentThread` relation."""
+  parentThread: OrgAgentThreadFilter
+
+  """A related `parentThread` exists."""
+  parentThreadExists: Boolean
+
+  """Filter by the object’s `parentThreadId` field."""
+  parentThreadId: UUIDFilter
+
+  """Filter by the object’s `promptTemplate` relation."""
+  promptTemplate: OrgAgentPromptFilter
+
+  """A related `promptTemplate` exists."""
+  promptTemplateExists: Boolean
+
+  """Filter by the object’s `promptTemplateId` field."""
+  promptTemplateId: UUIDFilter
+
+  """Filter by the object’s `status` field."""
+  status: StringFilter
+
+  """Filter by the object’s `systemPrompt` field."""
+  systemPrompt: StringFilter
+
+  """Filter by the object’s `tags` field."""
+  tags: StringListFilter
+
+  """Filter by the object’s `title` field."""
+  title: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `visibility` field."""
+  visibility: StringFilter
+}
+
+"""An input for mutations affecting `OrgAgentThread`"""
+input OrgAgentThreadInput {
+  """Agent instance assigned to this thread"""
+  agentId: UUID
+
+  """Timestamp when this record was archived, NULL if active"""
+  archivedAt: Datetime
+  createdAt: Datetime
+
+  """Entity (org/group) this thread belongs to"""
+  entityId: UUID!
+  id: UUID
+
+  """Whether this record has been archived by the user"""
+  isArchived: Boolean
+
+  """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
+  mode: String
+
+  """LLM model id this thread is bound to"""
+  model: String
+
+  """User who owns this thread"""
+  ownerId: UUID
+
+  """Parent thread that spawned this sub-conversation"""
+  parentThreadId: UUID
+
+  """Optional FK to a shared prompt template"""
+  promptTemplateId: UUID
+
+  """Current status of this thread"""
+  status: String
+
+  """System prompt active for this thread"""
+  systemPrompt: String
+
+  """User-defined labels for organizing and filtering threads"""
+  tags: [String]
+
+  """Human-readable conversation title"""
+  title: String
+  updatedAt: Datetime
+
+  """
+  Who may read this thread: private (owner only) or entity (the scope's members)
+  """
+  visibility: String
+}
+
+"""Methods to use when ordering `OrgAgentThread`."""
+enum OrgAgentThreadOrderBy {
+  AGENT_ID_ASC
+  AGENT_ID_DESC
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_ARCHIVED_ASC
+  IS_ARCHIVED_DESC
+  MODEL_ASC
+  MODEL_DESC
+  MODE_ASC
+  MODE_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PARENT_THREAD_ID_ASC
+  PARENT_THREAD_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROMPT_TEMPLATE_ID_ASC
+  PROMPT_TEMPLATE_ID_DESC
+  STATUS_ASC
+  STATUS_DESC
+  SYSTEM_PROMPT_ASC
+  SYSTEM_PROMPT_DESC
+  TAGS_ASC
+  TAGS_DESC
+  TITLE_ASC
+  TITLE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VISIBILITY_ASC
+  VISIBILITY_DESC
+}
+
+"""
+Represents an update to a `OrgAgentThread`. Fields that are set will be updated.
+"""
+input OrgAgentThreadPatch {
+  """Agent instance assigned to this thread"""
+  agentId: UUID
+
+  """Timestamp when this record was archived, NULL if active"""
+  archivedAt: Datetime
+  createdAt: Datetime
+
+  """Entity (org/group) this thread belongs to"""
+  entityId: UUID
+  id: UUID
+
+  """Whether this record has been archived by the user"""
+  isArchived: Boolean
+
+  """Conversation mode: ask (plain Q&A) or agent (tool-enabled)"""
+  mode: String
+
+  """LLM model id this thread is bound to"""
+  model: String
+
+  """User who owns this thread"""
+  ownerId: UUID
+
+  """Parent thread that spawned this sub-conversation"""
+  parentThreadId: UUID
+
+  """Optional FK to a shared prompt template"""
+  promptTemplateId: UUID
+
+  """Current status of this thread"""
+  status: String
+
+  """System prompt active for this thread"""
+  systemPrompt: String
+
+  """User-defined labels for organizing and filtering threads"""
+  tags: [String]
+
+  """Human-readable conversation title"""
+  title: String
+  updatedAt: Datetime
+
+  """
+  Who may read this thread: private (owner only) or entity (the scope's members)
+  """
+  visibility: String
+}
+
+"""
+A filter to be used against many `OrgAgentMessage` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentThreadToManyOrgAgentMessageFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentMessageFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentMessageFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentMessageFilter
+}
+
+"""
+A filter to be used against many `OrgAgentPlan` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentThreadToManyOrgAgentPlanFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentPlanFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentPlanFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentPlanFilter
+}
+
+"""
+A filter to be used against many `OrgAgentRun` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentThreadToManyOrgAgentRunFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentRunFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentRunFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentRunFilter
+}
+
+"""
+A filter to be used against many `OrgAgentThread` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentThreadToManyOrgAgentThreadFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentThreadFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentThreadFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentThreadFilter
+}
+
+"""
+A filter to be used against many `OrgAgent` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentToManyOrgAgentFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentFilter
+}
+
+"""
+A filter to be used against many `OrgAgentMessage` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentToManyOrgAgentMessageFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentMessageFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentMessageFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentMessageFilter
+}
+
+"""
+A filter to be used against many `OrgAgentThread` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgAgentToManyOrgAgentThreadFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgAgentThreadFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgAgentThreadFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgAgentThreadFilter
 }
 
 """Information about pagination in a connection."""
@@ -7142,6 +12650,9 @@ Append-only transcript of an agent run: one agent session entry per row, stored 
 type PlatformAgentEvent {
   """User whose run this entry belongs to, inherited from the run"""
   actorId: UUID!
+
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
   createdAt: Datetime
 
   """
@@ -7173,6 +12684,32 @@ type PlatformAgentEvent {
 
   """Who may read this entry, inherited from the run"""
   visibility: String!
+}
+
+"""All input for the `platformAgentEventAppend` mutation."""
+input PlatformAgentEventAppendInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  events: JSON
+  targetRunId: UUID
+}
+
+"""The output of our `platformAgentEventAppend` mutation."""
+type PlatformAgentEventAppendPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: JSON
 }
 
 """A connection to a list of `PlatformAgentEvent` values."""
@@ -7212,6 +12749,9 @@ input PlatformAgentEventFilter {
 
   """Checks for all expressions in this list."""
   and: [PlatformAgentEventFilter!]
+
+  """Filter by the object’s `appendKey` field."""
+  appendKey: StringFilter
 
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
@@ -7255,6 +12795,8 @@ input PlatformAgentEventFilter {
 
 """An input for mutations affecting `PlatformAgentEvent`"""
 input PlatformAgentEventInput {
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
   createdAt: Datetime
 
   """
@@ -7284,6 +12826,8 @@ input PlatformAgentEventInput {
 enum PlatformAgentEventOrderBy {
   ACTOR_ID_ASC
   ACTOR_ID_DESC
+  APPEND_KEY_ASC
+  APPEND_KEY_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   ENTRY_ASC
@@ -7315,6 +12859,9 @@ Represents an update to a `PlatformAgentEvent`. Fields that are set will be upda
 input PlatformAgentEventPatch {
   """User whose run this entry belongs to, inherited from the run"""
   actorId: UUID
+
+  """Idempotency key for an event written through the batch append mutation"""
+  appendKey: String
   createdAt: Datetime
 
   """
@@ -11199,6 +16746,37 @@ type Query {
     where: AgentTaskFilter
   ): AgentTaskConnection
 
+  """
+  Reads and enables pagination through a set of `AgentThreadParticipant`.
+  """
+  agentThreadParticipants(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `AgentThreadParticipant`."""
+    orderBy: [AgentThreadParticipantOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: AgentThreadParticipantFilter
+  ): AgentThreadParticipantConnection
+
   """Reads and enables pagination through a set of `AgentThread`."""
   agentThreads(
     """Read all values in the set after (below) this cursor."""
@@ -11256,6 +16834,354 @@ type Query {
     """
     where: AgentFilter
   ): AgentConnection
+
+  """Reads and enables pagination through a set of `OrgAgentEvent`."""
+  orgAgentEvents(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentEvent`."""
+    orderBy: [OrgAgentEventOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentEventFilter
+  ): OrgAgentEventConnection
+
+  """Reads and enables pagination through a set of `OrgAgentMessage`."""
+  orgAgentMessages(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentMessage`."""
+    orderBy: [OrgAgentMessageOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentMessageFilter
+  ): OrgAgentMessageConnection
+
+  """Reads and enables pagination through a set of `OrgAgentPersona`."""
+  orgAgentPersonas(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentPersona`."""
+    orderBy: [OrgAgentPersonaOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentPersonaFilter
+  ): OrgAgentPersonaConnection
+
+  """Reads and enables pagination through a set of `OrgAgentPlan`."""
+  orgAgentPlans(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentPlan`."""
+    orderBy: [OrgAgentPlanOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentPlanFilter
+  ): OrgAgentPlanConnection
+
+  """Reads and enables pagination through a set of `OrgAgentPrompt`."""
+  orgAgentPrompts(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentPrompt`."""
+    orderBy: [OrgAgentPromptOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentPromptFilter
+  ): OrgAgentPromptConnection
+
+  """Reads and enables pagination through a set of `OrgAgentResourceChunk`."""
+  orgAgentResourceChunks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentResourceChunk`."""
+    orderBy: [OrgAgentResourceChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentResourceChunkFilter
+  ): OrgAgentResourceChunkConnection
+
+  """Reads and enables pagination through a set of `OrgAgentResource`."""
+  orgAgentResources(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentResource`."""
+    orderBy: [OrgAgentResourceOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentResourceFilter
+  ): OrgAgentResourceConnection
+
+  """Reads and enables pagination through a set of `OrgAgentRunWorkspace`."""
+  orgAgentRunWorkspaces(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentRunWorkspace`."""
+    orderBy: [OrgAgentRunWorkspaceOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentRunWorkspaceFilter
+  ): OrgAgentRunWorkspaceConnection
+
+  """Reads and enables pagination through a set of `OrgAgentRun`."""
+  orgAgentRuns(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentRun`."""
+    orderBy: [OrgAgentRunOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentRunFilter
+  ): OrgAgentRunConnection
+
+  """Reads and enables pagination through a set of `OrgAgentTask`."""
+  orgAgentTasks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentTask`."""
+    orderBy: [OrgAgentTaskOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentTaskFilter
+  ): OrgAgentTaskConnection
+
+  """Reads and enables pagination through a set of `OrgAgentThread`."""
+  orgAgentThreads(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgentThread`."""
+    orderBy: [OrgAgentThreadOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentThreadFilter
+  ): OrgAgentThreadConnection
+
+  """Reads and enables pagination through a set of `OrgAgent`."""
+  orgAgents(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgAgent`."""
+    orderBy: [OrgAgentOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgAgentFilter
+  ): OrgAgentConnection
 
   """Reads and enables pagination through a set of `PlatformAgentEvent`."""
   platformAgentEvents(
@@ -12440,6 +18366,44 @@ input UpdateAgentThreadInput {
   id: UUID!
 }
 
+"""All input for the `updateAgentThreadParticipant` mutation."""
+input UpdateAgentThreadParticipantInput {
+  """
+  An object where the defined keys will be set on the `AgentThreadParticipant` being updated.
+  """
+  agentThreadParticipantPatch: AgentThreadParticipantPatch!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our update `AgentThreadParticipant` mutation."""
+type UpdateAgentThreadParticipantPayload {
+  """The `AgentThreadParticipant` that was updated by this mutation."""
+  agentThreadParticipant: AgentThreadParticipant
+
+  """An edge for our `AgentThreadParticipant`. May be used by Relay 1."""
+  agentThreadParticipantEdge(
+    """The method to use when ordering `AgentThreadParticipant`."""
+    orderBy: [AgentThreadParticipantOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): AgentThreadParticipantEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """The output of our update `AgentThread` mutation."""
 type UpdateAgentThreadPayload {
   """The `AgentThread` that was updated by this mutation."""
@@ -12456,6 +18420,462 @@ type UpdateAgentThreadPayload {
   unchanged and unused. May be used by a client to track mutations.
   """
   clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentEvent` mutation."""
+input UpdateOrgAgentEventInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentEvent` being updated.
+  """
+  orgAgentEventPatch: OrgAgentEventPatch!
+}
+
+"""The output of our update `OrgAgentEvent` mutation."""
+type UpdateOrgAgentEventPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentEvent` that was updated by this mutation."""
+  orgAgentEvent: OrgAgentEvent
+
+  """An edge for our `OrgAgentEvent`. May be used by Relay 1."""
+  orgAgentEventEdge(
+    """The method to use when ordering `OrgAgentEvent`."""
+    orderBy: [OrgAgentEventOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentEventEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgent` mutation."""
+input UpdateOrgAgentInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgent` being updated.
+  """
+  orgAgentPatch: OrgAgentPatch!
+}
+
+"""All input for the `updateOrgAgentMessage` mutation."""
+input UpdateOrgAgentMessageInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentMessage` being updated.
+  """
+  orgAgentMessagePatch: OrgAgentMessagePatch!
+}
+
+"""The output of our update `OrgAgentMessage` mutation."""
+type UpdateOrgAgentMessagePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentMessage` that was updated by this mutation."""
+  orgAgentMessage: OrgAgentMessage
+
+  """An edge for our `OrgAgentMessage`. May be used by Relay 1."""
+  orgAgentMessageEdge(
+    """The method to use when ordering `OrgAgentMessage`."""
+    orderBy: [OrgAgentMessageOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentMessageEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""The output of our update `OrgAgent` mutation."""
+type UpdateOrgAgentPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgent` that was updated by this mutation."""
+  orgAgent: OrgAgent
+
+  """An edge for our `OrgAgent`. May be used by Relay 1."""
+  orgAgentEdge(
+    """The method to use when ordering `OrgAgent`."""
+    orderBy: [OrgAgentOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentPersona` mutation."""
+input UpdateOrgAgentPersonaInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentPersona` being updated.
+  """
+  orgAgentPersonaPatch: OrgAgentPersonaPatch!
+}
+
+"""The output of our update `OrgAgentPersona` mutation."""
+type UpdateOrgAgentPersonaPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPersona` that was updated by this mutation."""
+  orgAgentPersona: OrgAgentPersona
+
+  """An edge for our `OrgAgentPersona`. May be used by Relay 1."""
+  orgAgentPersonaEdge(
+    """The method to use when ordering `OrgAgentPersona`."""
+    orderBy: [OrgAgentPersonaOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPersonaEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentPlan` mutation."""
+input UpdateOrgAgentPlanInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentPlan` being updated.
+  """
+  orgAgentPlanPatch: OrgAgentPlanPatch!
+}
+
+"""The output of our update `OrgAgentPlan` mutation."""
+type UpdateOrgAgentPlanPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPlan` that was updated by this mutation."""
+  orgAgentPlan: OrgAgentPlan
+
+  """An edge for our `OrgAgentPlan`. May be used by Relay 1."""
+  orgAgentPlanEdge(
+    """The method to use when ordering `OrgAgentPlan`."""
+    orderBy: [OrgAgentPlanOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPlanEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentPrompt` mutation."""
+input UpdateOrgAgentPromptInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentPrompt` being updated.
+  """
+  orgAgentPromptPatch: OrgAgentPromptPatch!
+}
+
+"""The output of our update `OrgAgentPrompt` mutation."""
+type UpdateOrgAgentPromptPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentPrompt` that was updated by this mutation."""
+  orgAgentPrompt: OrgAgentPrompt
+
+  """An edge for our `OrgAgentPrompt`. May be used by Relay 1."""
+  orgAgentPromptEdge(
+    """The method to use when ordering `OrgAgentPrompt`."""
+    orderBy: [OrgAgentPromptOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentPromptEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentResourceChunk` mutation."""
+input UpdateOrgAgentResourceChunkInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentResourceChunk` being updated.
+  """
+  orgAgentResourceChunkPatch: OrgAgentResourceChunkPatch!
+}
+
+"""The output of our update `OrgAgentResourceChunk` mutation."""
+type UpdateOrgAgentResourceChunkPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResourceChunk` that was updated by this mutation."""
+  orgAgentResourceChunk: OrgAgentResourceChunk
+
+  """An edge for our `OrgAgentResourceChunk`. May be used by Relay 1."""
+  orgAgentResourceChunkEdge(
+    """The method to use when ordering `OrgAgentResourceChunk`."""
+    orderBy: [OrgAgentResourceChunkOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentResourceChunkEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentResource` mutation."""
+input UpdateOrgAgentResourceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentResource` being updated.
+  """
+  orgAgentResourcePatch: OrgAgentResourcePatch!
+}
+
+"""The output of our update `OrgAgentResource` mutation."""
+type UpdateOrgAgentResourcePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentResource` that was updated by this mutation."""
+  orgAgentResource: OrgAgentResource
+
+  """An edge for our `OrgAgentResource`. May be used by Relay 1."""
+  orgAgentResourceEdge(
+    """The method to use when ordering `OrgAgentResource`."""
+    orderBy: [OrgAgentResourceOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentResourceEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentRun` mutation."""
+input UpdateOrgAgentRunInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentRun` being updated.
+  """
+  orgAgentRunPatch: OrgAgentRunPatch!
+}
+
+"""The output of our update `OrgAgentRun` mutation."""
+type UpdateOrgAgentRunPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRun` that was updated by this mutation."""
+  orgAgentRun: OrgAgentRun
+
+  """An edge for our `OrgAgentRun`. May be used by Relay 1."""
+  orgAgentRunEdge(
+    """The method to use when ordering `OrgAgentRun`."""
+    orderBy: [OrgAgentRunOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentRunEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentRunWorkspace` mutation."""
+input UpdateOrgAgentRunWorkspaceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentRunWorkspace` being updated.
+  """
+  orgAgentRunWorkspacePatch: OrgAgentRunWorkspacePatch!
+}
+
+"""The output of our update `OrgAgentRunWorkspace` mutation."""
+type UpdateOrgAgentRunWorkspacePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentRunWorkspace` that was updated by this mutation."""
+  orgAgentRunWorkspace: OrgAgentRunWorkspace
+
+  """An edge for our `OrgAgentRunWorkspace`. May be used by Relay 1."""
+  orgAgentRunWorkspaceEdge(
+    """The method to use when ordering `OrgAgentRunWorkspace`."""
+    orderBy: [OrgAgentRunWorkspaceOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentRunWorkspaceEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentTask` mutation."""
+input UpdateOrgAgentTaskInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentTask` being updated.
+  """
+  orgAgentTaskPatch: OrgAgentTaskPatch!
+}
+
+"""The output of our update `OrgAgentTask` mutation."""
+type UpdateOrgAgentTaskPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentTask` that was updated by this mutation."""
+  orgAgentTask: OrgAgentTask
+
+  """An edge for our `OrgAgentTask`. May be used by Relay 1."""
+  orgAgentTaskEdge(
+    """The method to use when ordering `OrgAgentTask`."""
+    orderBy: [OrgAgentTaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentTaskEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgAgentThread` mutation."""
+input UpdateOrgAgentThreadInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgAgentThread` being updated.
+  """
+  orgAgentThreadPatch: OrgAgentThreadPatch!
+}
+
+"""The output of our update `OrgAgentThread` mutation."""
+type UpdateOrgAgentThreadPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgAgentThread` that was updated by this mutation."""
+  orgAgentThread: OrgAgentThread
+
+  """An edge for our `OrgAgentThread`. May be used by Relay 1."""
+  orgAgentThreadEdge(
+    """The method to use when ordering `OrgAgentThread`."""
+    orderBy: [OrgAgentThreadOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgAgentThreadEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
