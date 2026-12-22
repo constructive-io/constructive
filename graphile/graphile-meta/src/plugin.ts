@@ -10,7 +10,7 @@ import { isComputedColumn, isGeneratedColumn } from './column-defaults';
 import { extendQueryWithMetaField } from './graphql-meta-field';
 import { collectTablesMeta } from './table-meta-builder';
 import { readTypeModifier } from './type-modifiers';
-import type { MetaBuild, TableMeta } from './types';
+import type { ForeignKeyDeleteRule, MetaBuild, TableMeta } from './types';
 
 declare global {
   namespace DataplanPg {
@@ -39,7 +39,29 @@ declare global {
       /** Declared dimensions of a vector column. */
       vectorDimensions?: number;
     }
+    interface PgCodecRelationExtensions {
+      /** The foreign key's delete rule, on both of its relations. */
+      deleteRule?: ForeignKeyDeleteRule;
+    }
   }
+}
+
+const DELETE_RULES: Record<string, ForeignKeyDeleteRule> = {
+  a: 'NO ACTION',
+  r: 'RESTRICT',
+  c: 'CASCADE',
+  n: 'SET NULL',
+  d: 'SET DEFAULT'
+};
+
+// PostGraphile fakes the constraint of a `@foreignKey` smart tag with NO ACTION,
+// but the database enforces nothing for it. Only a catalog constraint has an oid.
+function foreignKeyDeleteRule(pgConstraint: {
+  _id: string;
+  confdeltype: string | null;
+}): ForeignKeyDeleteRule | null {
+  if (!/^\d+$/.test(pgConstraint._id)) return null;
+  return DELETE_RULES[pgConstraint.confdeltype ?? ''] ?? null;
 }
 
 // pg_attrdef.adbin of each table's defaulted columns, by attnum, read once per
@@ -144,6 +166,13 @@ export const MetaSchemaPlugin: GraphileConfig.Plugin = {
         };
         if (Object.keys(facts).length === 0) return;
         attribute.extensions = { ...attribute.extensions, ...facts };
+      },
+      // PostGraphile passes both relations of a foreign key through here with
+      // its constraint, so each end records the delete rule.
+      pgRelations_relation(_info, event) {
+        const deleteRule = foreignKeyDeleteRule(event.pgConstraint);
+        if (!deleteRule) return;
+        event.relation.extensions = { ...event.relation.extensions, deleteRule };
       },
     },
   },

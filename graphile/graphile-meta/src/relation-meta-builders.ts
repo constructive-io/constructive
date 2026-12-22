@@ -199,6 +199,7 @@ export function buildReverseRelations(
       type: executable?.typeName ?? remoteCodec?.name ?? null,
       keys: buildFieldList(relation.localAttributes || [], codec, attributes, context),
       remoteKeys: remoteKeyFields(relation, remoteCodec, context),
+      deleteRule: relation.extensions?.deleteRule ?? null,
       referencedBy: {
         name: context.schema
           ? remoteTypeName || 'unknown'
@@ -295,6 +296,7 @@ function buildManyToManyRelation(
     leftCodec,
     leftCodec.attributes,
     leftTableAttributes,
+    leftRelation.extensions?.deleteRule ?? null,
     context,
   );
 
@@ -306,6 +308,7 @@ function buildManyToManyRelation(
     rightCodec,
     rightCodec.attributes,
     rightTableAttributes,
+    junctionRightRelation.extensions?.deleteRule ?? null,
     context,
   );
 

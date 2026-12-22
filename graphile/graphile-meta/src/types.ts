@@ -308,6 +308,12 @@ export interface UniqueConstraintMeta {
   fields: FieldMeta[];
 }
 
+/**
+ * What PostgreSQL does to the referencing rows when the row they reference is
+ * deleted (the foreign key's `ON DELETE` action).
+ */
+export type ForeignKeyDeleteRule = 'NO ACTION' | 'RESTRICT' | 'CASCADE' | 'SET NULL' | 'SET DEFAULT';
+
 export interface ForeignKeyConstraintMeta {
   name: string;
   fields: FieldMeta[];
@@ -315,6 +321,11 @@ export interface ForeignKeyConstraintMeta {
   referencedFields: string[];
   refFields: FieldMeta[];
   refTable: { name: string };
+  /**
+   * What happens to this table's rows when the row they reference is deleted;
+   * null when the database enforces no rule (a smart-tag foreign key).
+   */
+  deleteRule: ForeignKeyDeleteRule | null;
 }
 
 export interface RelationsMeta {
@@ -344,6 +355,11 @@ export interface HasRelation {
   keys: FieldMeta[];
   /** The foreign key columns on the other table, in `keys` order. */
   remoteKeys: FieldMeta[];
+  /**
+   * What happens to the related rows when this row is deleted; null when the
+   * database enforces no rule (a smart-tag foreign key).
+   */
+  deleteRule: ForeignKeyDeleteRule | null;
   referencedBy: { name: string };
 }
 
@@ -435,12 +451,18 @@ export interface PgUnique {
   };
 }
 
+export interface PgRelationExtensions extends Record<string, unknown> {
+  /** Set at gather time from the foreign key constraint, on both directions. */
+  deleteRule?: ForeignKeyDeleteRule;
+}
+
 export interface PgRelation {
   isReferencee?: boolean;
   isUnique?: boolean;
   localAttributes?: string[];
   remoteAttributes?: string[];
   remoteResource?: PgTableResource | null;
+  extensions?: PgRelationExtensions | null;
 }
 
 export interface PgUniqueInflectionDetails {
