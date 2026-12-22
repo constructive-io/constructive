@@ -56,7 +56,7 @@ pi.use(dbTools);
 
 ## Several agents in one chat
 
-A chat with a roster passes `createSpeakersExtension` in `extensions`. A chat with one assistant leaves it out and runs as before. Put it after any extension that sets the system prompt, so the speaker's instructions are added to that prompt.
+A chat with a roster passes `createSpeakersExtension` in `extensions`. A chat with one assistant leaves it out and runs as before.
 
 ```ts
 import { createSpeakersExtension, startRun } from '@agentic-kit/pi';
@@ -65,7 +65,7 @@ const speakers = createSpeakersExtension({
   assistant: { agentId: null, name: 'Assistant' },
   participants: [
     { agentId: builder.id, name: 'Builder', instructions: builder.systemPrompt },
-    { agentId: reviewer.id, name: 'Reviewer', instructions: reviewer.systemPrompt, model, tools: ['read', 'grep'] }
+    { agentId: reviewer.id, name: 'Reviewer', instructions: reviewer.systemPrompt, model: { provider, id }, tools: ['read', 'grep'] }
   ],
   maxHandoffs: 4
 });
@@ -80,7 +80,7 @@ await session.prompt('Is this migration safe?');
 - **Limit.** After `maxHandoffs` the tool refuses, and the current agent answers the user. The user's next message resets the count. `0` leaves the tool out.
 - **Transcript.** Every change of speaker is a `constructive.speaker` entry. `speakerOf` from `@agentic-kit/run-log` reads it.
 
-An agent's instructions go in as a system prompt section. A host extension that replaces the whole prompt by returning `systemPrompt` from `before_agent_start` drops them; add to `event.systemPromptOptions.sections` instead.
+An agent's instructions go in as a system prompt section, also when another extension replaces the whole prompt by returning `systemPrompt` from `before_agent_start`. Put this extension after that one, so it sees the replacement. `model` is a provider and an id that the session's model registry knows.
 
 ## Project context
 

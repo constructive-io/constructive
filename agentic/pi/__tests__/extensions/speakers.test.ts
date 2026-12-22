@@ -4,8 +4,9 @@ import type { ExtensionAPI, ToolDefinition } from '@earendil-works/pi-coding-age
 import { type ChatAgent, createSpeakersExtension, HAND_OFF_TOOL } from '../../src';
 
 const CHAT_MODEL = { provider: 'p', id: 'chat' };
-const REVIEW_MODEL = { provider: 'p', id: 'review' } as unknown as ChatAgent['model'];
-const NO_KEY_MODEL = { provider: 'nokey', id: 'x' } as unknown as ChatAgent['model'];
+const REVIEW_MODEL = { provider: 'p', id: 'review' };
+const NO_KEY_MODEL = { provider: 'nokey', id: 'x' };
+const MODELS = [CHAT_MODEL, REVIEW_MODEL, NO_KEY_MODEL];
 
 const assistant: ChatAgent = { agentId: null, name: 'Assistant' };
 const builder: ChatAgent = { agentId: 'builder', name: 'Builder', instructions: 'You build.' };
@@ -50,7 +51,10 @@ function chat(
     model,
     signal,
     isIdle: () => idle,
-    modelRegistry: { hasConfiguredAuth: ({ provider }: { provider: string }) => provider !== 'nokey' },
+    modelRegistry: {
+      find: (provider: string, id: string) => MODELS.find((known) => known.provider === provider && known.id === id),
+      hasConfiguredAuth: ({ provider }: { provider: string }) => provider !== 'nokey'
+    },
     sessionManager: { getBranch: () => branch }
   });
   const request = () =>
@@ -148,6 +152,17 @@ describe('createSpeakersExtension', () => {
     expect(c.call('bash')).toMatchObject({ block: true });
   });
 
+  it('finds an agent’s model by its provider and id, and refuses one the session does not have', async () => {
+    const gone = { provider: 'p', id: 'gone' };
+    const c = chat({ participants: [{ ...builder, model: { ...REVIEW_MODEL } }, { ...reviewer, model: gone }] });
+    await c.start();
+    expect(() => c.speakers.address('reviewer')).toThrow('p/gone');
+    await c.prompt();
+    await expect(c.handOff('Reviewer')).rejects.toThrow('p/gone is not available here');
+    await c.handOff('Builder');
+    expect(c.model).toBe(REVIEW_MODEL);
+  });
+
   it('gives the chat its own model back when the turn settles', async () => {
     const c = chat();
     await c.prompt();
@@ -167,6 +182,7 @@ describe('createSpeakersExtension', () => {
 
     expect(await c.prompt()).toBeUndefined();
     expect(c.speakers.speaker.name).toBe('Reviewer');
+    await c.settle();
 
     c.speakers.address('builder');
     expect(await c.prompt()).toMatchObject({ details: { agentId: 'builder', name: 'Builder' } });
