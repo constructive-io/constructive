@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.36.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.35.13...@agentic-kit/pi@0.36.0) (2026-12-22)
+
+### Features
+
+- **agentic:** let several agents share a chat and hand it to each other ([#2233](https://github.com/constructive-io/constructive/issues/2233)) ([a250f47](https://github.com/constructive-io/constructive/commit/a250f4774319d62344acdd7f03baa1730fac3b68))
+- **agentic:** name a speaker's model by provider and id ([#2236](https://github.com/constructive-io/constructive/issues/2236)) ([30511c5](https://github.com/constructive-io/constructive/commit/30511c5c61bab9f55c5b77c35e0ca9a827e3e287))
+
 ## [0.35.13](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.35.12...@agentic-kit/pi@0.35.13) (2026-12-22)
 
 **Note:** Version bump only for package @agentic-kit/pi

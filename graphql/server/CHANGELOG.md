@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.43.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.2...@constructive-io/graphql-server@5.43.0) (2026-12-22)
+
+### Features
+
+- **graphql-server:** add org-scoped /v1/orgs/:entity_id/embed and harness-editing skill ([#2234](https://github.com/constructive-io/constructive/issues/2234)) ([05fefca](https://github.com/constructive-io/constructive/commit/05fefca47bbddafd150aea9213552145ba39c0f2))
+
 ## [5.42.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.1...@constructive-io/graphql-server@5.42.2) (2026-12-22)
 
 ### Bug Fixes

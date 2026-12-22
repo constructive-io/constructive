@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.5...@agentic-kit/fast-app@0.5.6) (2026-12-22)
+
+### Bug Fixes
+
+- **agentic:** include AuthzNotReadOnly in set_access, change_access, and scopedAccess ([#2232](https://github.com/constructive-io/constructive/issues/2232)) ([e67808b](https://github.com/constructive-io/constructive/commit/e67808b4f09ef1cd1b625e0cc00f31f03f1299e5))
+
 ## [0.5.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.4...@agentic-kit/fast-app@0.5.5) (2026-12-22)
 
 **Note:** Version bump only for package @agentic-kit/fast-app

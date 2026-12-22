@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.4...@agentic-kit/session@0.10.5) (2026-12-22)
+
+**Note:** Version bump only for package @agentic-kit/session
+
 ## [0.10.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.3...@agentic-kit/session@0.10.4) (2026-12-22)
 
 **Note:** Version bump only for package @agentic-kit/session

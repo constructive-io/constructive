@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.3.0](https://github.com/constructive-io/constructive/compare/@constructive-io/compute-client@0.2.5...@constructive-io/compute-client@0.3.0) (2026-12-22)
+
+### Features
+
+- **compute-client:** start a cloud run for one agent of the chat ([#2237](https://github.com/constructive-io/constructive/issues/2237)) ([0b3c32b](https://github.com/constructive-io/constructive/commit/0b3c32b28fb69f643910a79e3a350901c13d3af6))
+
 ## [0.2.5](https://github.com/constructive-io/constructive/compare/@constructive-io/compute-client@0.2.4...@constructive-io/compute-client@0.2.5) (2026-12-22)
 
 ### Bug Fixes
