@@ -69,6 +69,7 @@ export const FIELD_TYPES: Record<SpecFieldType, string> = {
 
 const DELETE_ACTIONS = { cascade: 'c', set_null: 'n', restrict: 'r' } as const;
 const ALL_PRIVILEGES = ['select', 'insert', 'update', 'delete'];
+const WRITE_PRIVILEGES = ['insert', 'update', 'delete'];
 
 // Every app table: a uuid key, an owner stamped from the session that the
 // client can't override, and timestamps, which the kit sends last.
@@ -97,6 +98,20 @@ export const scopePolicy = (column: ScopeColumn): BlueprintPolicy => ({
       column.membershipType !== undefined && { membership_type: column.membershipType }),
   },
   ...GRANT,
+});
+
+/** Restrictive counterpart blocking read-only members of the row's entity from writing rows. */
+export const scopeReadOnlyPolicy = (column: ScopeColumn): BlueprintPolicy => ({
+  $type: 'AuthzNotReadOnly',
+  data: {
+    entity_field: column.field,
+    entity_type: column.scope,
+    ...(column.kind !== 'workspace' &&
+      column.membershipType !== undefined && { membership_type: column.membershipType }),
+  },
+  privileges: [...WRITE_PRIVILEGES],
+  policy_role: 'authenticated',
+  permissive: false,
 });
 
 /** What a table's access adds to it: nodes, the columns they need, and its one policy. */
@@ -171,42 +186,42 @@ export function accessPlan(
   const policy = scopePolicy(column);
   const storage = { scope: column.scope };
   switch (column.kind) {
-    case 'workspace':
-      return {
-        nodes: [{ $type: 'DataOwnershipInEntity', data: { entity_field: column.field } }],
-        fields: [],
-        policy,
-        storage,
-      };
-    case 'key':
-      // Declared, as the agent blueprint declares a key a node reads; the relation adds its key.
-      return {
-        nodes: [entityMembershipOn(column.field)],
-        fields: [{ name: column.field, type: 'uuid', ...(keyRequired && { is_required: true }) }],
-        policy,
-        storage,
-      };
-    case 'inherited':
-      // The trigger checks that both columns exist, so both are declared here.
-      return {
-        nodes: [
-          {
-            $type: 'DataInheritFromParent',
-            data: {
-              parent_fk_field: column.via.field,
-              parent_table: column.parent,
-              fields: [column.field],
-            },
+  case 'workspace':
+    return {
+      nodes: [{ $type: 'DataOwnershipInEntity', data: { entity_field: column.field } }],
+      fields: [],
+      policy,
+      storage,
+    };
+  case 'key':
+    // Declared, as the agent blueprint declares a key a node reads; the relation adds its key.
+    return {
+      nodes: [entityMembershipOn(column.field)],
+      fields: [{ name: column.field, type: 'uuid', ...(keyRequired && { is_required: true }) }],
+      policy,
+      storage,
+    };
+  case 'inherited':
+    // The trigger checks that both columns exist, so both are declared here.
+    return {
+      nodes: [
+        {
+          $type: 'DataInheritFromParent',
+          data: {
+            parent_fk_field: column.via.field,
+            parent_table: column.parent,
+            fields: [column.field],
           },
-          entityMembershipOn(column.field),
-        ],
-        fields: [
-          { name: column.via.field, type: 'uuid', ...(keyRequired && { is_required: true }) },
-          { name: column.field, type: 'uuid', is_required: true },
-        ],
-        policy,
-        storage,
-      };
+        },
+        entityMembershipOn(column.field),
+      ],
+      fields: [
+        { name: column.via.field, type: 'uuid', ...(keyRequired && { is_required: true }) },
+        { name: column.field, type: 'uuid', is_required: true },
+      ],
+      policy,
+      storage,
+    };
   }
 }
 
