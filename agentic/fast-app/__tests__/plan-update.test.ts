@@ -136,6 +136,23 @@ it('recognizes org-scoped tables that also carry restrictive AuthzNotReadOnly po
               data: { entity_field: 'other_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
             }
           ]
+        },
+        {
+          id: 't3',
+          name: 'read_restricted',
+          access: 'custom',
+          columns: [{ id: 'c3', name: 'entity_id', type: 'uuid', isRequired: true, default: null }],
+          foreignKeys: [],
+          policies: [
+            ...basePolicies,
+            {
+              type: 'AuthzNotReadOnly',
+              privilege: 'SELECT',
+              permissive: false,
+              disabled: false,
+              data: { entity_field: 'entity_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+            }
+          ]
         }
       ]
     }
@@ -143,6 +160,7 @@ it('recognizes org-scoped tables that also carry restrictive AuthzNotReadOnly po
 
   expect(model.tables.find((t) => t.name === 'tasks')?.scoped).toEqual({ scope: 'org', field: 'entity_id' });
   expect(model.tables.find((t) => t.name === 'mismatched')?.scoped).toBeUndefined();
+  expect(model.tables.find((t) => t.name === 'read_restricted')?.scoped).toBeUndefined();
 });
 
 it('change_access to an org-scoped table explicitly includes restrictive AuthzNotReadOnly', () => {

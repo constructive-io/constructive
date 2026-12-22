@@ -256,9 +256,12 @@ const isPlainEntityMembership = (policy: SchemaPolicyInput): boolean =>
   policy.permissive &&
   Object.keys(policy.data ?? {}).every((key) => PLAIN_ENTITY_DATA.has(key));
 
+const WRITE_PRIVILEGES = new Set(['insert', 'update', 'delete']);
+
 const isPlainReadOnlyLimit = (policy: SchemaPolicyInput): boolean =>
   policy.type === 'AuthzNotReadOnly' &&
   !policy.permissive &&
+  WRITE_PRIVILEGES.has(policy.privilege.toLowerCase()) &&
   Object.keys(policy.data ?? {}).every((key) => PLAIN_ENTITY_DATA.has(key));
 
 // A table only one scope's members use: permissive plain entity membership
