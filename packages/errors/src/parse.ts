@@ -112,7 +112,8 @@ function parseMessageCode(message: string): { code: string; args: string[] } | n
  * 2. GraphQL `extensions.code`
  * 3. a leading ALL_CAPS token in the message (legacy DB `RAISE`), with any
  *    `(arg, arg)` positional args mapped onto named context via the registry
- * 4. native SQLSTATE constraint mapping (23505 → `UNIQUE_VIOLATION`, …)
+ * 4. native SQLSTATE constraint and data error mapping (23505 →
+ *    `UNIQUE_VIOLATION`, 22001 → `STRING_DATA_RIGHT_TRUNCATION`, …)
  *
  * Classification trusts an explicit `class` provided by the producer — the
  * database transport's `DETAIL.class` or the server's `extensions.class` — when
