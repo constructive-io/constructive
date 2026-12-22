@@ -283,6 +283,14 @@ describe('createSpeakersExtension', () => {
     expect(await without.prompt()).toMatchObject({ details: { agentId: null, name: 'Assistant' } });
   });
 
+  it('lets the assistant answer when the last speaker’s model is gone', async () => {
+    const gone = { ...reviewer, model: { provider: 'p', id: 'gone' } };
+    const c = chat({ participants: [builder, gone] }, [said({ agentId: 'reviewer', name: 'Reviewer', at: 1 })]);
+    await c.start();
+    expect(await c.prompt()).toMatchObject({ details: { agentId: null, name: 'Assistant' } });
+    expect(c.model).toBe(CHAT_MODEL);
+  });
+
   it('numbers a repeated name so each agent can be named', async () => {
     const c = chat({ participants: [builder, { ...builder, agentId: 'builder-2' }] });
     await c.prompt();

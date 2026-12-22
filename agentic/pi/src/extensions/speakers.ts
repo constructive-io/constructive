@@ -184,8 +184,14 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       model = chatModel = ctx.model;
       const next = addressed ?? speaker;
       addressed = undefined;
-      await switchModel(next.model);
-      speaker = next;
+      try {
+        await switchModel(next.model);
+        speaker = next;
+      } catch {
+        // pi runs the turn whatever this handler throws, so an agent whose model is
+        // gone would answer on another one. The assistant answers instead, by name.
+        speaker = agents[0];
+      }
       if (speaker.agentId === announced) return undefined;
       announced = speaker.agentId;
       return { message: speakerMessage(details()) };
