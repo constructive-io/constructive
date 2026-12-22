@@ -335,6 +335,17 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
       message: `the request body is larger than this backend allows${measured(context, ['bytes', 'limit'])}.`,
       hint: 'Send less in one request, for example fewer rows in each call.',
     };
+  // The backend's own check of a computed column, with the part it refused in its detail.
+  case 'BAD_FIELD_INPUT_INVALID_GENERATION_EXPRESSION':
+    return {
+      code: 'invalid-input',
+      message: `the backend refused the expression of the computed column.${backendDetail(context)}`,
+      hint: 'Change the part of generation_expression the detail names, then retry; nothing was added.',
+    };
+  case 'BAD_FIELD_INPUT_INVALID_GENERATION_TYPE':
+    return { code: 'invalid-input', message: 'the backend keeps a computed column as "stored" or "virtual", and as nothing else.' };
+  case 'BAD_FIELD_INPUT_GENERATED_FIELD_CANNOT_HAVE_DEFAULT':
+    return { code: 'invalid-input', message: 'a computed column takes no default.', hint: 'Leave default_value out.' };
   default:
     return BLUEPRINT_CODES.has(code) ? blueprintRefusal(context) : policyRefusal(code, meaning, context);
   }

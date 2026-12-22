@@ -3,11 +3,16 @@ import { listed, nearestName, type ToolFailure } from '@agentic-kit/harness';
 import { type TableNamedAlone, withTableKeys } from './access';
 import type { ProjectContext } from './context';
 import { DESCRIBE_SCHEMA, failureFromError, failureFromErrors, type Result, ToolFailureError } from './failure';
+import { normalizeType } from './schema-model/normalize';
 
 export type ResolvedField = {
   id: string;
   name: string;
   tableId: string;
+  /** Its type, normalised (`integer`, `email`, …), when the backend gave it. */
+  type?: string;
+  /** Set when it is a computed column. */
+  generated?: true;
 };
 
 export type ResolvedUniqueConstraint = {
@@ -47,7 +52,7 @@ export async function resolveSchema(context: ProjectContext): Promise<ResolvedSc
   if (tableIds.length > 0) {
     const fieldsResult = await api.field
       .findMany({
-        select: { id: true, name: true, tableId: true },
+        select: { id: true, name: true, tableId: true, type: true, generationType: true },
         where: { tableId: { in: tableIds } },
       })
       .execute();
@@ -56,7 +61,13 @@ export async function resolveSchema(context: ProjectContext): Promise<ResolvedSc
 
     for (const field of fieldsResult.data.fields?.nodes ?? []) {
       const list = fieldsByTable.get(field.tableId) ?? [];
-      list.push({ id: field.id, name: field.name, tableId: field.tableId });
+      list.push({
+        id: field.id,
+        name: field.name,
+        tableId: field.tableId,
+        ...(field.type == null ? {} : { type: normalizeType(field.type) }),
+        ...(field.generationType ? { generated: true as const } : {}),
+      });
       fieldsByTable.set(field.tableId, list);
     }
 
