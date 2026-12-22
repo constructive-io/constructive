@@ -459,14 +459,28 @@ const writesOf = (grants: TableAccessInput['grants'] | undefined): Array<'insert
     (privilege): privilege is 'insert' | 'update' | 'delete' => privilege === 'insert' || privilege === 'update' || privilege === 'delete',
   );
 
-// Mutation privileges granted by `grants` that no restrictive AuthzNotReadOnly in `policies` already covers.
+// Whether `policy` is a restrictive AuthzNotReadOnly targeting the same entity field, membership type, and role as `team`.
+const matchesTeamReadOnly = (policy: BlueprintPolicy, team: BlueprintPolicy, role: string): boolean => {
+  if (policy.$type !== 'AuthzNotReadOnly' || policy.permissive !== false) return false;
+  const teamData = (team.data ?? {}) as { entity_field?: unknown; membership_type?: unknown };
+  const data = (policy.data ?? {}) as { entity_field?: unknown; membership_type?: unknown };
+  return (
+    data.entity_field === teamData.entity_field &&
+    Number(data.membership_type) === Number(teamData.membership_type) &&
+    (policy.policy_role ?? 'authenticated') === role
+  );
+};
+
+// Mutation privileges granted by `grants` that no matching restrictive AuthzNotReadOnly in `policies` already covers.
 const uncoveredWrites = (
   policies: readonly BlueprintPolicy[],
   grants: TableAccessInput['grants'] | undefined,
+  team: BlueprintPolicy,
+  role = team.policy_role ?? 'authenticated',
 ): Array<'insert' | 'update' | 'delete'> => {
   const covered = new Set(
     policies
-      .filter((policy) => policy.$type === 'AuthzNotReadOnly' && policy.permissive === false)
+      .filter((policy) => matchesTeamReadOnly(policy, team, role))
       .flatMap((policy) => (policy.privileges ?? []).map((privilege) => privilege.toLowerCase())),
   );
   return writesOf(grants).filter((privilege) => !covered.has(privilege));
@@ -479,27 +493,47 @@ const uncoveredWrites = (
  */
 export function addedByBackend(policies: readonly BlueprintPolicy[], grants: TableAccessInput['grants'] | undefined): TablePolicy[] {
   const team = teamRule(policies);
-  const writes = uncoveredWrites(policies, grants);
-  if (!team || writes.length === 0) return [];
+  if (!team) return [];
+  const role = team.policy_role ?? 'authenticated';
+  const writes = uncoveredWrites(policies, grants, team, role);
+  if (writes.length === 0) return [];
   const { entity_field, membership_type } = team.data as { entity_field: unknown; membership_type: unknown };
-  return [{ type: 'AuthzNotReadOnly', privileges: writes, permissive: false, role: team.policy_role ?? 'authenticated', data: { entity_field, membership_type } }];
+  return [{ type: 'AuthzNotReadOnly', privileges: writes, permissive: false, role, data: { entity_field, membership_type } }];
 }
 
-/** Appends an explicit restrictive `AuthzNotReadOnly` beside the first team rule for any uncovered write grants. */
+/** Ensures an explicit restrictive `AuthzNotReadOnly` covers every write grant beside the first team rule. */
 function withReadOnlyLimit(
   policies: readonly BlueprintPolicy[],
   grants: TableAccessInput['grants'] | undefined,
 ): { policies: BlueprintPolicy[]; added: boolean } {
   const team = teamRule(policies);
-  const writes = uncoveredWrites(policies, grants);
-  if (!team || writes.length === 0) return { policies: [...policies], added: false };
+  if (!team) return { policies: [...policies], added: false };
+  const role = team.policy_role ?? grants?.[0]?.roles?.[0] ?? 'authenticated';
+  const writes = uncoveredWrites(policies, grants, team, role);
+  if (writes.length === 0) return { policies: [...policies], added: false };
+  const existingIndex = policies.findIndex((policy) => matchesTeamReadOnly(policy, team, role));
+  if (existingIndex >= 0) {
+    const existing = policies[existingIndex];
+    const merged = [...new Set([...(existing.privileges ?? []).map((p) => p.toLowerCase()), ...writes])];
+    return {
+      policies: policies.map((policy, index) => (index === existingIndex ? { ...existing, privileges: merged } : policy)),
+      added: true,
+    };
+  }
   const { entity_field, membership_type } = team.data as { entity_field: unknown; membership_type: unknown };
+  const writeSet = new Set<string>(writes);
+  const nameTaken = policies.some(
+    (policy) =>
+      policy.policy_name === 'read_only_restriction' &&
+      (policy.policy_role ?? 'authenticated') === role &&
+      (policy.privileges ?? []).some((privilege) => writeSet.has(privilege.toLowerCase())),
+  );
   const limit: BlueprintPolicy = {
     $type: 'AuthzNotReadOnly',
     privileges: writes,
     permissive: false,
-    policy_role: team.policy_role ?? grants?.[0]?.roles?.[0] ?? 'authenticated',
-    policy_name: 'read_only_restriction',
+    policy_role: role,
+    ...(nameTaken ? {} : { policy_name: 'read_only_restriction' }),
     data: { entity_field, membership_type },
   };
   return { policies: [...policies, limit], added: true };
@@ -507,8 +541,9 @@ function withReadOnlyLimit(
 
 /** What a plan says about the read-only limit beside a team rule. */
 export function readOnlyNotes(policies: readonly BlueprintPolicy[], grants: TableAccessInput['grants'] | undefined): string[] {
-  if (!teamRule(policies)) return [];
-  if (uncoveredWrites(policies, grants).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
+  const team = teamRule(policies);
+  if (!team) return [];
+  if (uncoveredWrites(policies, grants, team).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
   return [];
 }
 

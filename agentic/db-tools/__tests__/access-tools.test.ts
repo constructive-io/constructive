@@ -634,6 +634,45 @@ describe('set_access', () => {
     const sent = (provisions()[0].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
     expect(sent).toContainEqual(expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'], data: TEAM_DATA }));
   });
+
+  it('merges uncovered writes into an existing matching AuthzNotReadOnly, ignores a different team\'s limit, and avoids read_only_restriction name collisions', async () => {
+    stored.rules = PRIVATE;
+    const partial = await run('set_access', {
+      table_name: 'posts',
+      policies: [
+        { $type: 'AuthzEntityMembership', privileges: ['select', 'insert', 'update', 'delete'], data: TEAM_DATA },
+        { $type: 'AuthzNotReadOnly', privileges: ['insert'], permissive: false, data: TEAM_DATA },
+      ],
+    });
+    expect(partial.failure).toBeUndefined();
+    const partialSent = (provisions()[0].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
+    expect(partialSent.filter((p) => p.$type === 'AuthzNotReadOnly')).toEqual([
+      expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'], data: TEAM_DATA }),
+    ]);
+
+    const otherTeam = await run('set_access', {
+      table_name: 'posts',
+      policies: [
+        { $type: 'AuthzEntityMembership', privileges: ['select', 'insert', 'update', 'delete'], data: TEAM_DATA },
+        { $type: 'AuthzNotReadOnly', privileges: ['insert', 'update', 'delete'], permissive: false, data: { entity_field: 'owner_id', membership_type: 3 } },
+      ],
+    });
+    expect(otherTeam.failure).toBeUndefined();
+    const otherTeamSent = (provisions()[1].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
+    expect(otherTeamSent).toContainEqual(expect.objectContaining({ $type: 'AuthzNotReadOnly', permissive: false, privileges: ['insert', 'update', 'delete'], data: TEAM_DATA }));
+
+    const colliding = await run('set_access', {
+      table_name: 'posts',
+      policies: [
+        { $type: 'AuthzEntityMembership', privileges: ['select', 'insert', 'update', 'delete'], policy_name: 'read_only_restriction', data: TEAM_DATA },
+      ],
+    });
+    expect(colliding.failure).toBeUndefined();
+    const collidingSent = (provisions()[2].variables.input as { secureTableProvision: { policies: SentPolicy[] } }).secureTableProvision.policies;
+    const generated = collidingSent.find((p) => p.$type === 'AuthzNotReadOnly');
+    expect(generated).toBeDefined();
+    expect(generated?.policy_name).toBeUndefined();
+  });
 });
 
 describe('what an access change does to the table', () => {
