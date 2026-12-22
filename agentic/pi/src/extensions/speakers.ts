@@ -26,8 +26,8 @@ export interface ChatAgent {
   name: string;
   /** What this agent is for, added to the system prompt while it speaks. */
   instructions?: string;
-  /** Defaults to the model the chat is on. */
-  model?: PiModel;
+  /** A model the session knows, by provider and id. Defaults to the one the chat is on. */
+  model?: Pick<PiModel, 'provider' | 'id'>;
   /** The only tools of the chat it may use. Defaults to all of them. */
   tools?: readonly string[];
   /** Tools taken away from whatever `tools` leaves. */
@@ -98,7 +98,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
   let pending: { to: ChatAgent; message: string } | undefined;
   /** What the chat runs on when the speaker brings no model of its own. */
   let chatModel: PiModel | undefined;
-  let model: PiModel | undefined;
+  let model: ChatAgent['model'];
   let session: ExtensionContext | undefined;
   /** The whole prompt another extension set for this run, in place of pi's sections. */
   let forcedPrompt: string | undefined;
@@ -122,9 +122,11 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
   };
 
   const extension: ExtensionFactory = (pi) => {
-    const switchModel = async (next = chatModel): Promise<void> => {
+    const switchModel = async (next: ChatAgent['model'] = chatModel): Promise<void> => {
       if (!next || (next.provider === model?.provider && next.id === model.id)) return;
-      if (!(await pi.setModel(next))) throw new Error(`${next.provider}/${next.id} has no API key here`);
+      const known = next === chatModel ? chatModel : session?.modelRegistry.find(next.provider, next.id);
+      if (!known) throw new Error(`${next.provider}/${next.id} is not available here`);
+      if (!(await pi.setModel(known))) throw new Error(`${next.provider}/${next.id} has no API key here`);
       model = next;
     };
 
@@ -173,6 +175,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
     pi.on('session_tree', restore);
 
     pi.on('before_agent_start', async (event, ctx) => {
+      session = ctx;
       // pi would put a forced prompt over the speaker's section, so it goes in below.
       forcedPrompt = event.systemPromptOptions.forceSystemPrompt;
       event.systemPromptOptions.forceSystemPrompt = undefined;
@@ -181,8 +184,14 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       model = chatModel = ctx.model;
       const next = addressed ?? speaker;
       addressed = undefined;
-      await switchModel(next.model);
-      speaker = next;
+      try {
+        await switchModel(next.model);
+        speaker = next;
+      } catch {
+        // pi runs the turn whatever this handler throws, so an agent whose model is
+        // gone would answer on another one. The assistant answers instead, by name.
+        speaker = agents[0];
+      }
       if (speaker.agentId === announced) return undefined;
       announced = speaker.agentId;
       return { message: speakerMessage(details()) };
@@ -239,7 +248,8 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       const agent = find(agentId);
       if (!agent) throw new Error(`agent ${String(agentId)} is not in this chat`);
       if (session?.isIdle() === false) throw new Error(`${speaker.name} is still answering; address ${agent.name} once it is done`);
-      if (agent.model && session?.modelRegistry.hasConfiguredAuth(agent.model) === false) {
+      const model = agent.model && session?.modelRegistry.find(agent.model.provider, agent.model.id);
+      if (session && agent.model && (!model || !session.modelRegistry.hasConfiguredAuth(model))) {
         throw new Error(`${agent.name} runs on ${agent.model.provider}/${agent.model.id}, which has no API key here`);
       }
       addressed = agent;
