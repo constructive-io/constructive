@@ -360,16 +360,22 @@ export interface ConstructiveContext {
   };
 
   /**
-   * Resolve a shared BillingClient bound to this request's entity.
+   * Resolve a shared BillingClient bound to an entity.
+   *
+   * Defaults to the request token's `entity_id`. Callers that have already
+   * verified caller access to a route entity under RLS (e.g.
+   * `/v1/orgs/:entity_id/threads/:thread_id/messages`) may pass `entityId`
+   * so quota checks and usage recording bind to that entity instead of the
+   * token's default entity.
    *
    * Returns a BillingClient with `checkQuota`, `recordUsage`, and
    * `logInference` methods. Returns null if billing_module is not
    * provisioned for this database or if no entity ID is available.
    *
    * Lazy: only resolves billing/inferenceLog loaders on first call.
-   * Cached: subsequent calls return the same client instance.
+   * Cached per entityId for the lifetime of the request.
    */
-  useBilling(): Promise<BillingClient | null>;
+  useBilling(entityId?: string): Promise<BillingClient | null>;
 
   /**
    * Resolve per-database LLM provider config.
