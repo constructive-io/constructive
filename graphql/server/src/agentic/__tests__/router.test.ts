@@ -901,4 +901,69 @@ describe('agentic-server router', () => {
       expect(personalCtx.useBilling).toHaveBeenCalledWith(USER_ID);
     });
   });
+
+  describe('POST /v1/orgs/:entity_id/embed', () => {
+    it('binds useBilling and logInference to the route entity_id on org-scoped embeds and userId on personal embeds', async () => {
+      const orgBilling = {
+        checkQuota: jest.fn(async () => true),
+        recordUsage: jest.fn(async () => {}),
+        logInference: jest.fn(async () => {})
+      };
+      const orgCtx = createMockConstructiveContext({ billingClient: orgBilling });
+      const orgApp = createTestApp(orgCtx);
+      const orgRes = await makeRequest(orgApp)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'semantic search query' });
+
+      expect(orgRes.status).toBe(200);
+      expect(orgCtx.useBilling).toHaveBeenCalledWith(ENTITY_ID);
+      expect(orgBilling.logInference).toHaveBeenCalledWith(
+        expect.objectContaining({ entityId: ENTITY_ID, actorId: USER_ID, service: 'embedding' })
+      );
+
+      const personalBilling = {
+        checkQuota: jest.fn(async () => true),
+        recordUsage: jest.fn(async () => {}),
+        logInference: jest.fn(async () => {})
+      };
+      const personalCtx = createMockConstructiveContext({ billingClient: personalBilling });
+      const personalApp = createTestApp(personalCtx);
+      const personalRes = await makeRequest(personalApp)
+        .post('/v1/embed')
+        .send({ input: 'personal search query' });
+
+      expect(personalRes.status).toBe(200);
+      expect(personalCtx.useBilling).toHaveBeenCalledWith(USER_ID);
+      expect(personalBilling.logInference).toHaveBeenCalledWith(
+        expect.objectContaining({ entityId: USER_ID, actorId: USER_ID, service: 'embedding' })
+      );
+    });
+
+    it('rejects invalid entity UUIDs with 404 before invoking embeddings', async () => {
+      const ctx = createMockConstructiveContext();
+      const app = createTestApp(ctx);
+      const res = await makeRequest(app)
+        .post('/v1/orgs/not-a-uuid/embed')
+        .send({ input: 'hello' });
+
+      expect(res.status).toBe(404);
+      expect(ctx.useBilling).not.toHaveBeenCalled();
+    });
+
+    it('returns 429 with entity_id when org embedding quota is exceeded', async () => {
+      const billingClient = {
+        checkQuota: jest.fn(async () => false),
+        recordUsage: jest.fn(async () => {}),
+        logInference: jest.fn(async () => {})
+      };
+      const ctx = createMockConstructiveContext({ billingClient });
+      const app = createTestApp(ctx);
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'hello' });
+
+      expect(res.status).toBe(429);
+      expect(res.body).toEqual(expect.objectContaining({ entity_id: ENTITY_ID }));
+    });
+  });
 });

@@ -7,7 +7,8 @@
  *   POST /v1/threads/:thread_id/messages         → send message + stream response
  *   POST /v1/orgs/:entity_id/threads             → create thread (entity-scoped)
  *   POST /v1/orgs/:entity_id/threads/:thread_id/messages → send message (entity-scoped)
- *   POST /v1/embed                               → generate embedding
+ *   POST /v1/embed                               → generate embedding (personal billing)
+ *   POST /v1/orgs/:entity_id/embed               → generate embedding (entity-scoped billing)
  *
  * All routes require `req.constructive` (from @constructive-io/express-context).
  * Billing (check_quota + record_usage) and inference logging are automatic
@@ -600,11 +601,34 @@ async function handleBatchResponse(
 
 // ─── Embedding Handler ──────────────────────────────────────────────────────
 
-async function handleEmbed(req: Request, res: Response): Promise<void> {
+async function handleEmbed(
+  req: Request,
+  res: Response,
+  entityId: string,
+  verifyOrgMembership = false
+): Promise<void> {
   const ctx = req.constructive;
   if (!ctx?.userId) {
     res.status(401).json({ error: 'Authentication required' });
     return;
+  }
+
+  if (verifyOrgMembership) {
+    if (!UUID_RE.test(entityId)) {
+      res.status(404).json({ error: 'Entity not found' });
+      return;
+    }
+    const agentChat = await ctx.useModule('agentChat');
+    if (agentChat) {
+      const tables = await resolveChatTables(ctx, agentChat, entityId);
+      if (!tables) {
+        res.status(404).json({ error: 'Entity not found' });
+        return;
+      }
+    } else if (ctx.token?.entity_id !== entityId) {
+      res.status(404).json({ error: 'Entity not found' });
+      return;
+    }
   }
 
   const body: EmbedBody = req.body || {};
@@ -623,14 +647,18 @@ async function handleEmbed(req: Request, res: Response): Promise<void> {
   const model = body.model ?? embedAdapter.model;
   const inputs = Array.isArray(body.input) ? body.input : [body.input];
 
-  // Resolve shared billing client
-  const billing = await ctx.useBilling();
+  // Resolve shared billing client bound to the verified entity
+  const billing = await ctx.useBilling(entityId);
 
   // Quota check
   if (billing) {
     const allowed = await billing.checkQuota(model);
     if (!allowed) {
-      res.status(429).json({ error: 'Embedding quota exceeded', meter: model });
+      res.status(429).json({
+        error: 'Embedding quota exceeded',
+        meter: model,
+        entity_id: entityId
+      });
       return;
     }
   }
@@ -655,7 +683,7 @@ async function handleEmbed(req: Request, res: Response): Promise<void> {
       }).catch(() => {});
 
       billing.logInference({
-        entityId: ctx.userId!,
+        entityId,
         actorId: ctx.userId!,
         model,
         provider: embedAdapter.provider,
@@ -743,10 +771,24 @@ export function createAgenticRouter(): Router {
     }
   });
 
-  // Embedding endpoint
+  // Embedding endpoints (entity-scoped and personal)
+  router.post('/v1/orgs/:entity_id/embed', async (req: Request, res: Response) => {
+    try {
+      await handleEmbed(req, res, req.params.entity_id, true);
+    } catch (err: any) {
+      log.error('Error in org embed endpoint:', err);
+      if (!res.headersSent) sendRouteError(res, err);
+    }
+  });
+
   router.post('/v1/embed', async (req: Request, res: Response) => {
     try {
-      await handleEmbed(req, res);
+      const userId = req.constructive?.userId;
+      if (!userId) {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+      }
+      await handleEmbed(req, res, userId, false);
     } catch (err: any) {
       log.error('Error in embed endpoint:', err);
       if (!res.headersSent) res.status(500).json({ error: 'Internal server error' });
