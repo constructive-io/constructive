@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.21.16](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.15...pgsql-test@5.21.16) (2026-12-22)
+
+**Note:** Version bump only for package pgsql-test
+
 ## [5.21.15](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.14...pgsql-test@5.21.15) (2026-12-21)
 
 **Note:** Version bump only for package pgsql-test

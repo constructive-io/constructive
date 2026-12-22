@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.35.13](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.35.12...@agentic-kit/pi@0.35.13) (2026-12-22)
+
+**Note:** Version bump only for package @agentic-kit/pi
+
 ## [0.35.12](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.35.11...@agentic-kit/pi@0.35.12) (2026-12-21)
 
 **Note:** Version bump only for package @agentic-kit/pi

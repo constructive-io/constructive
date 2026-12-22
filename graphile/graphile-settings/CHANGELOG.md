@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.34.6](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.5...graphile-settings@6.34.6) (2026-12-22)
+
+### Bug Fixes
+
+- **graphile-settings:** refuse malformed BigInt and BigFloat input as a request error ([#2215](https://github.com/constructive-io/constructive/issues/2215)) ([0687e95](https://github.com/constructive-io/constructive/commit/0687e95546ab9770759bb7db30cb3cc4cc17d20f))
+
 ## [6.34.5](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.4...graphile-settings@6.34.5) (2026-12-21)
 
 **Note:** Version bump only for package graphile-settings

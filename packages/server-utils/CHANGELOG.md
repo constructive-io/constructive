@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.31.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/server-utils@3.31.10...@pgpmjs/server-utils@3.31.11) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/server-utils
+
 ## [3.31.10](https://github.com/constructive-io/constructive/compare/@pgpmjs/server-utils@3.31.9...@pgpmjs/server-utils@3.31.10) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/server-utils

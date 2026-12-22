@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.33.13](https://github.com/constructive-io/constructive/compare/@pgpmjs/transform@0.33.12...@pgpmjs/transform@0.33.13) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/transform
+
 ## [0.33.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/transform@0.33.11...@pgpmjs/transform@0.33.12) (2026-12-19)
 
 ### Bug Fixes

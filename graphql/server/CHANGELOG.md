@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.42.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.1...@constructive-io/graphql-server@5.42.2) (2026-12-22)
+
+### Bug Fixes
+
+- **agentic:** bind useBilling to RLS-verified route entityId on chat routes ([#2231](https://github.com/constructive-io/constructive/issues/2231)) ([dd23d79](https://github.com/constructive-io/constructive/commit/dd23d796d3082d68198cdf44c95b43f58494e321))
+- **graphile-settings:** refuse malformed BigInt and BigFloat input as a request error ([#2215](https://github.com/constructive-io/constructive/issues/2215)) ([0687e95](https://github.com/constructive-io/constructive/commit/0687e95546ab9770759bb7db30cb3cc4cc17d20f))
+- **graphql-server,pg-cache:** reset each pooled connection before another request uses it ([#2226](https://github.com/constructive-io/constructive/issues/2226)) ([a78c009](https://github.com/constructive-io/constructive/commit/a78c009c065fcc9b403a8c56cdf4ebf066926835))
+- **graphql-server:** answer a delete that matches no row as NOT_FOUND ([#2213](https://github.com/constructive-io/constructive/issues/2213)) ([23ead0d](https://github.com/constructive-io/constructive/commit/23ead0d68637d5201f6ddc2611aa192dc885b20a))
+
 ## [5.42.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.0...@constructive-io/graphql-server@5.42.1) (2026-12-21)
 
 **Note:** Version bump only for package @constructive-io/graphql-server

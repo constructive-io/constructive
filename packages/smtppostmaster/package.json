@@ -1,6 +1,6 @@
 {
   "name": "simple-smtp-server",
-  "version": "0.35.10",
+  "version": "0.35.11",
   "author": "Constructive <developers@constructive.io>",
   "description": "SMTP email sender for Constructive",
   "main": "index.js",

@@ -1,6 +1,6 @@
 {
   "name": "@pgpmjs/env",
-  "version": "2.49.10",
+  "version": "2.49.11",
   "author": "Dan Lynch <Dan Lynch>",
   "description": "PGPM environment management",
   "main": "index.js",

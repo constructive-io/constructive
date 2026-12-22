@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.17.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.17.10...@pgpmjs/traverse@0.17.11) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
 ## [0.17.10](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.17.9...@pgpmjs/traverse@0.17.10) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/traverse

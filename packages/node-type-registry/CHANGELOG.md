@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.2](https://github.com/constructive-io/constructive/compare/node-type-registry@2.1.1...node-type-registry@2.1.2) (2026-12-22)
+
+### Bug Fixes
+
+- **db-tools:** the entity column a rule adds references its entity type's table ([#2214](https://github.com/constructive-io/constructive/issues/2214)) ([1dab0c5](https://github.com/constructive-io/constructive/commit/1dab0c52adaf56d8222920a4e2756762a4a03e42)), closes [#4630](https://github.com/constructive-io/constructive/issues/4630)
+
 ## [2.1.1](https://github.com/constructive-io/constructive/compare/node-type-registry@2.1.0...node-type-registry@2.1.1) (2026-12-14)
 
 **Note:** Version bump only for package node-type-registry

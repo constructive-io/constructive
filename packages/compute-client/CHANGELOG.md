@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.5](https://github.com/constructive-io/constructive/compare/@constructive-io/compute-client@0.2.4...@constructive-io/compute-client@0.2.5) (2026-12-22)
+
+### Bug Fixes
+
+- **graphql-server:** answer a delete that matches no row as NOT_FOUND ([#2213](https://github.com/constructive-io/constructive/issues/2213)) ([23ead0d](https://github.com/constructive-io/constructive/commit/23ead0d68637d5201f6ddc2611aa192dc885b20a))
+
 ## [0.2.4](https://github.com/constructive-io/constructive/compare/@constructive-io/compute-client@0.2.3...@constructive-io/compute-client@0.2.4) (2026-12-21)
 
 **Note:** Version bump only for package @constructive-io/compute-client

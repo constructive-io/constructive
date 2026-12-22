@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.23.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.23.3...@agentic-kit/db-tools@0.23.4) (2026-12-22)
+
+### Bug Fixes
+
+- **db-tools:** the entity column a rule adds references its entity type's table ([#2214](https://github.com/constructive-io/constructive/issues/2214)) ([1dab0c5](https://github.com/constructive-io/constructive/commit/1dab0c52adaf56d8222920a4e2756762a4a03e42)), closes [#4630](https://github.com/constructive-io/constructive/issues/4630)
+- **graphql-server:** answer a delete that matches no row as NOT_FOUND ([#2213](https://github.com/constructive-io/constructive/issues/2213)) ([23ead0d](https://github.com/constructive-io/constructive/commit/23ead0d68637d5201f6ddc2611aa192dc885b20a))
+
 ## [0.23.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.23.2...@agentic-kit/db-tools@0.23.3) (2026-12-21)
 
 **Note:** Version bump only for package @agentic-kit/db-tools

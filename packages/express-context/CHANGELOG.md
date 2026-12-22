@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.38.11](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.10...@constructive-io/express-context@0.38.11) (2026-12-22)
+
+### Bug Fixes
+
+- **agentic:** bind useBilling to RLS-verified route entityId on chat routes ([#2231](https://github.com/constructive-io/constructive/issues/2231)) ([dd23d79](https://github.com/constructive-io/constructive/commit/dd23d796d3082d68198cdf44c95b43f58494e321))
+
 ## [0.38.10](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.9...@constructive-io/express-context@0.38.10) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/express-context

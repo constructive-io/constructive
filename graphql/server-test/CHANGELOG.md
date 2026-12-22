@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.48.7](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.6...graphql-server-test@3.48.7) (2026-12-22)
+
+### Bug Fixes
+
+- **graphql-server,pg-cache:** reset each pooled connection before another request uses it ([#2226](https://github.com/constructive-io/constructive/issues/2226)) ([a78c009](https://github.com/constructive-io/constructive/commit/a78c009c065fcc9b403a8c56cdf4ebf066926835))
+- **graphql-server:** answer a delete that matches no row as NOT_FOUND ([#2213](https://github.com/constructive-io/constructive/issues/2213)) ([23ead0d](https://github.com/constructive-io/constructive/commit/23ead0d68637d5201f6ddc2611aa192dc885b20a))
+
 ## [3.48.6](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.5...graphql-server-test@3.48.6) (2026-12-21)
 
 **Note:** Version bump only for package graphql-server-test
