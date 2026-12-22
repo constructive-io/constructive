@@ -18,6 +18,19 @@ import agentRunCmd from './commands/agent-run';
 import agentRunWorkspaceCmd from './commands/agent-run-workspace';
 import agentTaskCmd from './commands/agent-task';
 import agentThreadCmd from './commands/agent-thread';
+import agentThreadParticipantCmd from './commands/agent-thread-participant';
+import orgAgentCmd from './commands/org-agent';
+import orgAgentEventCmd from './commands/org-agent-event';
+import orgAgentMessageCmd from './commands/org-agent-message';
+import orgAgentPersonaCmd from './commands/org-agent-persona';
+import orgAgentPlanCmd from './commands/org-agent-plan';
+import orgAgentPromptCmd from './commands/org-agent-prompt';
+import orgAgentResourceChunkCmd from './commands/org-agent-resource-chunk';
+import orgAgentResourceCmd from './commands/org-agent-resource';
+import orgAgentRunCmd from './commands/org-agent-run';
+import orgAgentRunWorkspaceCmd from './commands/org-agent-run-workspace';
+import orgAgentTaskCmd from './commands/org-agent-task';
+import orgAgentThreadCmd from './commands/org-agent-thread';
 import platformAgentCmd from './commands/platform-agent';
 import platformAgentEventCmd from './commands/platform-agent-event';
 import platformAgentMessageCmd from './commands/platform-agent-message';
@@ -30,6 +43,9 @@ import platformAgentRunCmd from './commands/platform-agent-run';
 import platformAgentRunWorkspaceCmd from './commands/platform-agent-run-workspace';
 import platformAgentTaskCmd from './commands/platform-agent-task';
 import platformAgentThreadCmd from './commands/platform-agent-thread';
+import agentEventAppendCmd from './commands/agent-event-append';
+import orgAgentEventAppendCmd from './commands/org-agent-event-append';
+import platformAgentEventAppendCmd from './commands/platform-agent-event-append';
 import provisionBucketCmd from './commands/provision-bucket';
 const createCommandMap: () => Record<
   string,
@@ -53,6 +69,19 @@ const createCommandMap: () => Record<
   'agent-run-workspace': agentRunWorkspaceCmd,
   'agent-task': agentTaskCmd,
   'agent-thread': agentThreadCmd,
+  'agent-thread-participant': agentThreadParticipantCmd,
+  'org-agent': orgAgentCmd,
+  'org-agent-event': orgAgentEventCmd,
+  'org-agent-message': orgAgentMessageCmd,
+  'org-agent-persona': orgAgentPersonaCmd,
+  'org-agent-plan': orgAgentPlanCmd,
+  'org-agent-prompt': orgAgentPromptCmd,
+  'org-agent-resource-chunk': orgAgentResourceChunkCmd,
+  'org-agent-resource': orgAgentResourceCmd,
+  'org-agent-run': orgAgentRunCmd,
+  'org-agent-run-workspace': orgAgentRunWorkspaceCmd,
+  'org-agent-task': orgAgentTaskCmd,
+  'org-agent-thread': orgAgentThreadCmd,
   'platform-agent': platformAgentCmd,
   'platform-agent-event': platformAgentEventCmd,
   'platform-agent-message': platformAgentMessageCmd,
@@ -65,10 +94,13 @@ const createCommandMap: () => Record<
   'platform-agent-run-workspace': platformAgentRunWorkspaceCmd,
   'platform-agent-task': platformAgentTaskCmd,
   'platform-agent-thread': platformAgentThreadCmd,
+  'agent-event-append': agentEventAppendCmd,
+  'org-agent-event-append': orgAgentEventAppendCmd,
+  'platform-agent-event-append': platformAgentEventAppendCmd,
   'provision-bucket': provisionBucketCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  agent                agent CRUD operations\n  agent-event          agentEvent CRUD operations\n  agent-message        agentMessage CRUD operations\n  agent-persona        agentPersona CRUD operations\n  agent-plan           agentPlan CRUD operations\n  agent-prompt         agentPrompt CRUD operations\n  agent-resource-chunk agentResourceChunk CRUD operations\n  agent-resource       agentResource CRUD operations\n  agent-run            agentRun CRUD operations\n  agent-run-workspace  agentRunWorkspace CRUD operations\n  agent-task           agentTask CRUD operations\n  agent-thread         agentThread CRUD operations\n  platform-agent       platformAgent CRUD operations\n  platform-agent-event platformAgentEvent CRUD operations\n  platform-agent-message platformAgentMessage CRUD operations\n  platform-agent-persona platformAgentPersona CRUD operations\n  platform-agent-plan  platformAgentPlan CRUD operations\n  platform-agent-prompt platformAgentPrompt CRUD operations\n  platform-agent-resource-chunk platformAgentResourceChunk CRUD operations\n  platform-agent-resource platformAgentResource CRUD operations\n  platform-agent-run   platformAgentRun CRUD operations\n  platform-agent-run-workspace platformAgentRunWorkspace CRUD operations\n  platform-agent-task  platformAgentTask CRUD operations\n  platform-agent-thread platformAgentThread CRUD operations\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  agent                agent CRUD operations\n  agent-event          agentEvent CRUD operations\n  agent-message        agentMessage CRUD operations\n  agent-persona        agentPersona CRUD operations\n  agent-plan           agentPlan CRUD operations\n  agent-prompt         agentPrompt CRUD operations\n  agent-resource-chunk agentResourceChunk CRUD operations\n  agent-resource       agentResource CRUD operations\n  agent-run            agentRun CRUD operations\n  agent-run-workspace  agentRunWorkspace CRUD operations\n  agent-task           agentTask CRUD operations\n  agent-thread         agentThread CRUD operations\n  agent-thread-participant agentThreadParticipant CRUD operations\n  org-agent            orgAgent CRUD operations\n  org-agent-event      orgAgentEvent CRUD operations\n  org-agent-message    orgAgentMessage CRUD operations\n  org-agent-persona    orgAgentPersona CRUD operations\n  org-agent-plan       orgAgentPlan CRUD operations\n  org-agent-prompt     orgAgentPrompt CRUD operations\n  org-agent-resource-chunk orgAgentResourceChunk CRUD operations\n  org-agent-resource   orgAgentResource CRUD operations\n  org-agent-run        orgAgentRun CRUD operations\n  org-agent-run-workspace orgAgentRunWorkspace CRUD operations\n  org-agent-task       orgAgentTask CRUD operations\n  org-agent-thread     orgAgentThread CRUD operations\n  platform-agent       platformAgent CRUD operations\n  platform-agent-event platformAgentEvent CRUD operations\n  platform-agent-message platformAgentMessage CRUD operations\n  platform-agent-persona platformAgentPersona CRUD operations\n  platform-agent-plan  platformAgentPlan CRUD operations\n  platform-agent-prompt platformAgentPrompt CRUD operations\n  platform-agent-resource-chunk platformAgentResourceChunk CRUD operations\n  platform-agent-resource platformAgentResource CRUD operations\n  platform-agent-run   platformAgentRun CRUD operations\n  platform-agent-run-workspace platformAgentRunWorkspace CRUD operations\n  platform-agent-task  platformAgentTask CRUD operations\n  platform-agent-thread platformAgentThread CRUD operations\n  agent-event-append   agentEventAppend\n  org-agent-event-append orgAgentEventAppend\n  platform-agent-event-append platformAgentEventAppend\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

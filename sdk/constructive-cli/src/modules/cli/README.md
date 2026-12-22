@@ -195,13 +195,17 @@ CRUD operations for AgentModule records.
 | `hasAgents` | Boolean |
 | `hasAttachments` | Boolean |
 | `hasMachinePlacement` | Boolean |
+| `hasParticipants` | Boolean |
 | `hasPlans` | Boolean |
 | `hasRepositoryResources` | Boolean |
 | `hasResources` | Boolean |
 | `hasRuns` | Boolean |
 | `id` | UUID |
+| `maxHandoffs` | Int |
 | `messageTableId` | UUID |
 | `messageTableName` | String |
+| `participantTableId` | UUID |
+| `participantTableName` | String |
 | `personaTableId` | UUID |
 | `personaTableName` | String |
 | `planTableId` | UUID |
@@ -233,7 +237,7 @@ CRUD operations for AgentModule records.
 | `workspaceTableName` | String |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasMachinePlacement`, `hasPlans`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `messageTableId`, `messageTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
+**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasMachinePlacement`, `hasParticipants`, `hasPlans`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `maxHandoffs`, `messageTableId`, `messageTableName`, `participantTableId`, `participantTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
 
 ### `api-surface-module`
 
@@ -2285,6 +2289,8 @@ CRUD operations for MachineModule records.
 | `id` | UUID |
 | `machineMessagesTableId` | UUID |
 | `machineMessagesTableName` | String |
+| `machineProjectLocationsTableId` | UUID |
+| `machineProjectLocationsTableName` | String |
 | `machineSessionsTableId` | UUID |
 | `machineSessionsTableName` | String |
 | `machinesTableId` | UUID |
@@ -2303,7 +2309,7 @@ CRUD operations for MachineModule records.
 | `scope` | String |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `apiName`, `defaultCapabilities`, `entityField`, `entityTableId`, `machineMessagesTableId`, `machineMessagesTableName`, `machineSessionsTableId`, `machineSessionsTableName`, `machinesTableId`, `machinesTableName`, `partitionInterval`, `policies`, `prefix`, `premake`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `provisions`, `publicSchemaName`, `retention`, `schemaId`
+**Optional create fields (backend defaults):** `apiName`, `defaultCapabilities`, `entityField`, `entityTableId`, `machineMessagesTableId`, `machineMessagesTableName`, `machineProjectLocationsTableId`, `machineProjectLocationsTableName`, `machineSessionsTableId`, `machineSessionsTableName`, `machinesTableId`, `machinesTableName`, `partitionInterval`, `policies`, `prefix`, `premake`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `provisions`, `publicSchemaName`, `retention`, `schemaId`
 
 ### `membership-types-module`
 

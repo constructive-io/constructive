@@ -145,7 +145,10 @@
     "generic": [
       "provisionBucket"
     ],
-    "not-for-agents": {}
+    "not-for-agents": {
+      "agentEventAppend": "the run log writes it",
+      "orgAgentEventAppend": "the run log writes it"
+    }
   },
   "compute": {
     "typed": {},
