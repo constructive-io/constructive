@@ -17,6 +17,7 @@
  * writer.
  */
 
+import { assertSpeakerDetails, SPEAKER_TYPE } from './projectors/speaker';
 import {
   APPROVAL_REQUEST_TYPE,
   APPROVAL_RESOLUTION_TYPE,
@@ -126,4 +127,10 @@ export const constructiveEntryTypes = (): EntryTypeRegistry =>
       visibility: 'log-only',
       label: 'Gate decision',
       assertDetails: (value: unknown) => assertGateDecisionDetails(value)
+    })
+    .register({
+      customType: SPEAKER_TYPE,
+      visibility: 'surface',
+      label: 'Speaker changed',
+      assertDetails: assertSpeakerDetails
     });

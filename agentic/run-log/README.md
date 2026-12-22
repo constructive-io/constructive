@@ -101,7 +101,7 @@ A span duration derived from a *pair of writes* is a bound, not a measurement �
 
 ## Entry types
 
-New event kinds are namespaced pi `custom` messages, not new tables: the log stores entries verbatim, so a type is only a `customType` string plus a validator. `constructiveEntryTypes()` is the registry of the ones this platform writes — approval requests and answers, and `constructive.gate.decision` — each pairing a details type with a runtime assertion, a label, and a visibility:
+New event kinds are namespaced pi `custom` messages, not new tables: the log stores entries verbatim, so a type is only a `customType` string plus a validator. `constructiveEntryTypes()` is the registry of the ones this platform writes — approval requests and answers, `constructive.gate.decision`, and `constructive.speaker` (which agent speaks from here on, in a chat that several share) — each pairing a details type with a runtime assertion, a label, and a visibility:
 
 | Visibility | Meaning |
 | --- | --- |

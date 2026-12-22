@@ -87,6 +87,13 @@ export {
   type RunLogExtensionOptions,
 } from './extensions/run-log';
 export {
+  type ChatAgent,
+  createSpeakersExtension,
+  HAND_OFF_TOOL,
+  type SpeakersExtension,
+  type SpeakersExtensionOptions,
+} from './extensions/speakers';
+export {
   createUsageReportExtension,
   type UsageReportExtension,
   type UsageReportExtensionOptions,
