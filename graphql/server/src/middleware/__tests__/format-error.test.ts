@@ -1,3 +1,4 @@
+import { Logger } from '@pgpmjs/logger';
 import { parseFunctionSource } from 'graphile-function-source';
 import {
   execute,
@@ -12,7 +13,7 @@ import {
   validate,
 } from 'graphql';
 
-import { formatError } from '../format-error';
+import { formatError, getFormattedErrorMeta } from '../format-error';
 
 const ResetPasswordInput = new GraphQLInputObjectType({
   name: 'ResetPasswordInput',
@@ -228,6 +229,61 @@ describe('formatError', () => {
       path: ['updateRecord'],
       extensions: { code, class: 'public' },
     });
+  });
+
+  const NOTHING_DELETED =
+    "No values were deleted in collection 'agentThreads' because no values you can delete were found matching these criteria.";
+
+  /**
+   * What @dataplan/pg's pgDeleteSingle raises when a delete matches no row the
+   * caller may delete (`flagError(new Error(...))`), as grafast hands it over:
+   * a plain Error under a GraphQLError with the same message and a path.
+   */
+  const nothingDeleted = (message = NOTHING_DELETED) => {
+    const originalError = new Error(message);
+    return new GraphQLError(originalError.message, { path: ['deleteAgentThread'], originalError });
+  };
+
+  it('answers a delete that matched no row as NOT_FOUND without the collection name', () => {
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const error = nothingDeleted();
+      const result = formatError(error);
+
+      expect(result).toEqual({
+        message: 'Not found.',
+        path: ['deleteAgentThread'],
+        extensions: { code: 'NOT_FOUND', class: 'public' },
+      });
+      expect(JSON.stringify(result)).not.toContain('agentThreads');
+      expect(getFormattedErrorMeta(error)).toEqual({ code: 'NOT_FOUND', errorClass: 'public', errorId: undefined });
+      expect(logged).not.toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it.each([
+    ['a message that only contains the phrase', () => nothingDeleted(`Delete failed: ${NOTHING_DELETED}`)],
+    ['the phrase without the rest of the sentence', () => nothingDeleted("No values were deleted in collection 'agentThreads'.")],
+    ['the same text from another kind of error', () =>
+      new GraphQLError(NOTHING_DELETED, { path: ['deleteAgentThread'], originalError: new TypeError(NOTHING_DELETED) })],
+    ['the same text with no original error', () => new GraphQLError(NOTHING_DELETED, { path: ['deleteAgentThread'] })],
+    ['the same text from postgres', () =>
+      new GraphQLError(NOTHING_DELETED, {
+        path: ['deleteAgentThread'],
+        originalError: Object.assign(new Error(NOTHING_DELETED), { code: 'XX000' }),
+      })],
+    ['the same text raised by the database', () =>
+      new GraphQLError(NOTHING_DELETED, {
+        path: ['deleteAgentThread'],
+        originalError: Object.assign(new Error(NOTHING_DELETED), { code: 'P0001' }),
+      })],
+  ])('keeps the internal answer for %s', (_, build) => {
+    const result = formatError(build());
+
+    expect(result.extensions?.code).not.toBe('NOT_FOUND');
+    expect(result.extensions).toMatchObject({ class: 'internal', errorId: expect.stringMatching(/^[0-9a-f]{16}$/) });
   });
 
   it('masks an unmapped PostgreSQL error even if the wrapper has a public code', () => {

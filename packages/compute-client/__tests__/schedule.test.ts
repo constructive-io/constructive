@@ -334,17 +334,38 @@ test('remove issues the delete mutation', async () => {
 });
 
 // The backend answers a schedule that is gone, or that this account may only
-// list, with "No values were deleted". A retry cannot change that, so it is an
-// outcome for the caller to handle, not a failure.
-test('remove reports a schedule the backend deletes nothing for as not-deleted', async () => {
+// list, with NOT_FOUND (an older server: "No values were deleted"). A retry
+// cannot change that, so it is an outcome for the caller to handle, not a
+// failure.
+test.each([
+  ['NOT_FOUND', { message: 'Not found.', extensions: { code: 'NOT_FOUND', class: 'public' } }],
+  [
+    'the older message',
+    {
+      message:
+        "No values were deleted in collection 'functionSchedules' because no values you can delete were found matching these criteria.",
+    },
+  ],
+])('remove reports a schedule the backend deletes nothing for as not-deleted (%s)', async (_, error) => {
   const nothing: GqlExecutor = {
     async execute() {
-      const message =
-        "No values were deleted in collection 'functionSchedules' because no values you can delete were found matching these criteria.";
-      return { ok: false as const, data: null, errors: [{ message }] };
+      return { ok: false as const, data: null, errors: [error] };
     },
   };
   assert.equal(await client(nothing).remove('sched_1'), 'not-deleted');
+});
+
+test('remove still throws a masked server failure', async () => {
+  const failing: GqlExecutor = {
+    async execute() {
+      const error = {
+        message: 'An unexpected error occurred.',
+        extensions: { code: 'INTERNAL_SERVER_ERROR', class: 'internal', errorId: '0123456789abcdef' },
+      };
+      return { ok: false as const, data: null, errors: [error] };
+    },
+  };
+  await assert.rejects(client(failing).remove('sched_1'), { name: 'ComputeGqlError', kind: 'server' });
 });
 
 test('runOnce starts an execution and threads the scheduleId into the payload', async () => {

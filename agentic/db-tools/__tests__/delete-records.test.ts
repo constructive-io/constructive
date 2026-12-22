@@ -80,7 +80,8 @@ function appBackend(query: string, variables: Record<string, unknown>): GraphQLA
     const table = TABLES.find((candidate) => candidate.query.delete === root)!;
     const list = rows[table.tableName];
     const at = list.findIndex((row) => row.id === (variables.input as { id: unknown }).id);
-    if (at < 0) return { data: null, errors: [{ message: 'No values were deleted.' }] };
+    // The server's answer to a delete that matched no row this account may delete: gone, or kept from it by a policy.
+    if (at < 0) return { data: null, errors: [{ message: 'Not found.', path: [root], extensions: { code: 'NOT_FOUND', class: 'public' } }] };
     list.splice(at, 1);
     return { data: { [root]: { clientMutationId: null } } };
   }
@@ -298,6 +299,35 @@ describe('delete_records', () => {
 
     expect(result.failure?.message).toMatch(/^The delete from contacts may have been applied: /);
     expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'contacts', rows: [UNANSWERED] })]);
+  });
+
+  it('says a row the backend found nothing to delete for may be gone, or may not be one this account can delete', async () => {
+    const tables = [{ table_name: 'contacts', all: true as const }];
+    const { target } = ready(await precondition(tables));
+    // After the card was approved, c2 went, or a policy now keeps it from this account.
+    rows.contacts = rows.contacts.filter((row) => row.id !== 'c2');
+
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved: target });
+
+    expect(result.failure).toMatchObject({ code: 'partial' });
+    expect(result.details.tables).toEqual([{
+      tableName: 'contacts',
+      deleted: 1,
+      failed: [{ key: 'c2', message: 'The backend answered without the deleted row, so it does not exist, or this account may not delete it.' }],
+    }]);
+  });
+
+  it('says no row was changed when the backend found nothing to delete for any row', async () => {
+    const tables = [{ table_name: 'contacts', rows: ['c2'] }];
+    const { target } = ready(await precondition(tables));
+    rows.contacts = [];
+
+    const result = await deleteRecordsTool.execute({ tables }, { cwd, toolCallId: 'tc-1', approved: target });
+
+    expect(result.failure).toMatchObject({
+      code: 'no-rows-changed',
+      message: 'Failed to delete rows from contacts: no row was changed, because it does not exist or this account may not change it.',
+    });
   });
 
   it('deletes from the table the card named, when another table goes by that name on the app API', async () => {
