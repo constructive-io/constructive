@@ -260,4 +260,30 @@ describe('Data nodes from policies', () => {
     const derived = dataNodesForPolicies([policy('AuthzComposite', { OR: [{ AuthzDirectOwner: { entity_field: 'owner_id' } }, { AuthzPublishable: {} }] })]);
     expect(derived.nodes.map((node) => node.$type).sort()).toEqual(['DataDirectOwner', 'DataPublishable']);
   });
+
+  // The team kinds of the database beside app and org: an entity type's scope and its membership type.
+  const ROOMS = [{ scope: 'data_room', membership_type: 3 }];
+  const ROOM_NODE = { $type: 'DataEntityMembership', data: { entity_field_name: 'room_id', entity_type: 'data_room' } };
+  const PLAIN_NODE = { $type: 'DataEntityMembership', data: { entity_field_name: 'room_id' } };
+  const team = (type: string, kind: Record<string, unknown>) => policy(type, { entity_field: 'room_id', ...kind });
+
+  test('a rule of an entity type names the type in its Data node: by entity_type, or by membership_type and the scopes', () => {
+    const byNumber = { membership_type: 3 };
+    expect(dataNodesForPolicies([team('AuthzEntityMembership', byNumber), team('AuthzNotReadOnly', byNumber)], new Set(), ROOMS).nodes).toEqual([ROOM_NODE]);
+    expect(dataNodesForPolicies([team('AuthzEntityMembership', { entity_type: 'data_room' })]).nodes).toEqual([ROOM_NODE]);
+    expect(dataNodesForPolicies([policy('AuthzComposite', { OR: [{ AuthzEntityMembership: { entity_field: 'room_id', ...byNumber } }] })], new Set(), ROOMS).nodes).toEqual([ROOM_NODE]);
+  });
+
+  test('an app or org rule names no entity type: its teams are users, whose table the column references', () => {
+    for (const kind of [{ membership_type: 1 }, { membership_type: 2 }, { entity_type: 'app' }, { entity_type: 'org' }]) {
+      expect(dataNodesForPolicies([team('AuthzEntityMembership', kind)], new Set(), ROOMS).nodes).toEqual([PLAIN_NODE]);
+    }
+  });
+
+  test('a membership type no scope names, or rules of different team kinds on one column, leave the entity type out', () => {
+    expect(dataNodesForPolicies([team('AuthzEntityMembership', { membership_type: 3 })]).nodes).toEqual([PLAIN_NODE]);
+    expect(dataNodesForPolicies([team('AuthzEntityMembership', { membership_type: 4 })], new Set(), ROOMS).nodes).toEqual([PLAIN_NODE]);
+    expect(dataNodesForPolicies([team('AuthzEntityMembership', { membership_type: 3 }), team('AuthzNotReadOnly', { membership_type: 2 })], new Set(), ROOMS).nodes).toEqual([PLAIN_NODE]);
+    expect(dataNodesForPolicies([team('AuthzEntityMembership', { entity_type: 'data_room' }), team('AuthzEntityMembership', { entity_type: 'channel' })]).nodes).toEqual([PLAIN_NODE]);
+  });
 });
