@@ -150,10 +150,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
             // Set before the awaits, so a second call in the same turn is refused.
             const handoff = (pending = { to: agent, message });
             try {
-              if (resolveHandoff) {
-                handoff.to = { ...(await resolveHandoff(agent)), name: agent.name };
-                agents[agents.indexOf(agent)] = handoff.to;
-              }
+              if (resolveHandoff) handoff.to = { ...(await resolveHandoff(agent)), name: agent.name };
               await switchModel(handoff.to.model);
             } catch (error) {
               pending = undefined;
@@ -219,6 +216,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       if (!handoff || event.outcome !== 'completed' || ctx.signal?.aborted) return undefined;
       const from = speaker.name;
       speaker = handoff.to;
+      agents[agents.findIndex((agent) => agent.agentId === speaker.agentId)] = speaker;
       announced = speaker.agentId;
       handoffs += 1;
       const entry = speakerMessage(details({ from, message: handoff.message, count: handoffs }));

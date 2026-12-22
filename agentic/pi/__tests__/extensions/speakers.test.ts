@@ -224,6 +224,13 @@ describe('createSpeakersExtension', () => {
     await noKey.prompt();
     await expect(noKey.handOff('Builder')).rejects.toThrow('nokey/x has no API key here');
     expect(await noKey.endTurn()).toBeUndefined();
+
+    const newModel = chat({ resolveHandoff: async (to) => ({ ...to, model: NO_KEY_MODEL }) });
+    await newModel.prompt();
+    await expect(newModel.handOff('Builder')).rejects.toThrow('nokey/x has no API key here');
+    await newModel.endTurn();
+    await newModel.settle();
+    expect(() => newModel.speakers.address('builder')).not.toThrow();
   });
 
   it('speaks as the agent the host resolved', async () => {
