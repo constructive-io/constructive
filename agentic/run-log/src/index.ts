@@ -59,6 +59,13 @@ export {
   type ToolSpan
 } from './projectors/spans';
 export {
+  assertSpeakerDetails,
+  SPEAKER_TYPE,
+  type SpeakerDetails,
+  speakerMessage,
+  speakerOf
+} from './projectors/speaker';
+export {
   statsFromRecords,
   type TranscriptStats,
   transcriptStats
@@ -151,6 +158,7 @@ export {
   isAssistantMessage,
   isPiBranchSummaryEntry,
   isPiCompactionEntry,
+  isPiCustomMessageEntry,
   isPiMessageEntry,
   isPiSessionHeader,
   isToolResultMessage,
@@ -160,6 +168,7 @@ export {
   type PiCompactionEntry,
   type PiContent,
   type PiCustomMessage,
+  type PiCustomMessageEntry,
   type PiEntryBase,
   type PiImageContent,
   type PiMessage,

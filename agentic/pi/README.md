@@ -36,6 +36,7 @@ npm install @agentic-kit/pi
 - **The db tools, bound to pi** — the 18 typed Constructive tools live in [`@agentic-kit/db-tools`](https://www.npmjs.com/package/@agentic-kit/db-tools) as neutral `HarnessTool`s (zod parameters, `execute(params, { cwd, signal })`, no pi import); `toPiTool()` binds each one to pi's `ToolDefinition` — JSON Schema parameters, pi's execute arity, `ctx.cwd` forwarded — and `dbTools` registers the whole list plus the confirm gate. That conversion is the whole of what pi asks of a tool, so a sibling adapter writes its own `toXTool()` and registers the same tools unchanged. The tools' own surface (host contract, project context, provisioning) is re-exported here so a pi host keeps one import.
 - **Confirm gate** — the harness's host-neutral gate wired to pi's `tool_call` events. Hosts with a rich confirm surface (Desktop) expose `confirmTool`/`notifyToolSkipped` on `ctx.ui`; everyone else gets pi's built-in `ui.confirm` dialog.
 - **Run lanes** — `composeRun` / `startRun` build a pi session with the run's lanes attached: `createRunLogExtension` mirrors pi's session entries into the run log under `transcriptFormat: 'pi'`, `createMeteredModelExtension` points pi at the Constructive gateway so usage cannot be under-reported, `createUsageReportExtension` self-reports usage when the host owns the provider keys, and `createGateExtension` suspends a gated tool call until a human answers.
+- **Several agents in one chat** — `createSpeakersExtension` lets named agents share one pi session and take turns in it: see [below](#several-agents-in-one-chat).
 - **`piHarness`** — the `HarnessAdapter` face of the above: an `id`, the `transcriptFormat` its entries are written under, and `startRun`.
 - **Host injection** — credentials, backend endpoints, and data-plane tokens come from your host, not from the package:
 
@@ -52,6 +53,34 @@ const dbTools = createDbTools({
 // register like any pi extension
 pi.use(dbTools);
 ```
+
+## Several agents in one chat
+
+A chat with a roster passes `createSpeakersExtension` in `extensions`. A chat with one assistant leaves it out and runs as before.
+
+```ts
+import { createSpeakersExtension, startRun } from '@agentic-kit/pi';
+
+const speakers = createSpeakersExtension({
+  assistant: { agentId: null, name: 'Assistant' },
+  participants: [
+    { agentId: builder.id, name: 'Builder', instructions: builder.systemPrompt },
+    { agentId: reviewer.id, name: 'Reviewer', instructions: reviewer.systemPrompt, model, tools: ['read', 'grep'] }
+  ],
+  maxHandoffs: 4
+});
+const { session } = await startRun({ runId, pi, extensions: [speakers.extension] });
+
+speakers.address(reviewer.id); // the user wrote to @Reviewer
+await session.prompt('Is this migration safe?');
+```
+
+- **Agent to agent.** Each agent gets a `hand_off` tool that takes the other agent's name and a message. The next agent takes over inside the same turn with its own instructions, model and tools, so `session.abort()` stops the whole exchange.
+- **User to agent.** `address()` picks who answers the next message. Without it the last speaker does.
+- **Limit.** After `maxHandoffs` the tool refuses, and the current agent answers the user. The user's next message resets the count. `0` leaves the tool out.
+- **Transcript.** Every change of speaker is a `constructive.speaker` entry. `speakerOf` from `@agentic-kit/run-log` reads it.
+
+An agent's instructions go in as a system prompt section. A host extension that replaces the whole prompt by returning `systemPrompt` from `before_agent_start` drops them; add to `event.systemPromptOptions.sections` instead.
 
 ## Project context
 
