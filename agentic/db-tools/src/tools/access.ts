@@ -486,6 +486,20 @@ const uncoveredWrites = (
   return writesOf(grants).filter((privilege) => !covered.has(privilege));
 };
 
+// Mutation privileges granted by `grants` that no restrictive AuthzNotReadOnly in `policies` already covers,
+// matching what `provision_table` Step 7b checks on the backend when deciding which auto-restrictions to skip.
+const backendUncoveredWrites = (
+  policies: readonly BlueprintPolicy[],
+  grants: TableAccessInput['grants'] | undefined,
+): Array<'insert' | 'update' | 'delete'> => {
+  const covered = new Set(
+    policies
+      .filter((policy) => policy.$type === 'AuthzNotReadOnly' && policy.permissive === false)
+      .flatMap((policy) => (policy.privileges ?? []).map((privilege) => privilege.toLowerCase())),
+  );
+  return writesOf(grants).filter((privilege) => !covered.has(privilege));
+};
+
 /**
  * The rule the backend adds by itself beside the first team-membership rule for uncovered write grants: a
  * restrictive `AuthzNotReadOnly` for those writes. A plan's after state holds it, so the plan and the read-back after
@@ -495,7 +509,7 @@ export function addedByBackend(policies: readonly BlueprintPolicy[], grants: Tab
   const team = teamRule(policies);
   if (!team) return [];
   const role = team.policy_role ?? 'authenticated';
-  const writes = uncoveredWrites(policies, grants, team, role);
+  const writes = backendUncoveredWrites(policies, grants);
   if (writes.length === 0) return [];
   const { entity_field, membership_type } = team.data as { entity_field: unknown; membership_type: unknown };
   return [{ type: 'AuthzNotReadOnly', privileges: writes, permissive: false, role, data: { entity_field, membership_type } }];
@@ -541,9 +555,8 @@ function withReadOnlyLimit(
 
 /** What a plan says about the read-only limit beside a team rule. */
 export function readOnlyNotes(policies: readonly BlueprintPolicy[], grants: TableAccessInput['grants'] | undefined): string[] {
-  const team = teamRule(policies);
-  if (!team) return [];
-  if (uncoveredWrites(policies, grants, team).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
+  if (!teamRule(policies)) return [];
+  if (backendUncoveredWrites(policies, grants).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
   return [];
 }
 
