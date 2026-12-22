@@ -12,13 +12,17 @@ type AgentModule {
   hasAgents: Boolean!
   hasAttachments: Boolean!
   hasMachinePlacement: Boolean!
+  hasParticipants: Boolean!
   hasPlans: Boolean!
   hasRepositoryResources: Boolean!
   hasResources: Boolean!
   hasRuns: Boolean!
   id: UUID!
+  maxHandoffs: Int!
   messageTableId: UUID!
   messageTableName: String!
+  participantTableId: UUID
+  participantTableName: String!
   personaTableId: UUID
   personaTableName: String!
   planTableId: UUID
@@ -122,6 +126,9 @@ input AgentModuleFilter {
   """Filter by the object’s `hasMachinePlacement` field."""
   hasMachinePlacement: BooleanFilter
 
+  """Filter by the object’s `hasParticipants` field."""
+  hasParticipants: BooleanFilter
+
   """Filter by the object’s `hasPlans` field."""
   hasPlans: BooleanFilter
 
@@ -137,6 +144,9 @@ input AgentModuleFilter {
   """Filter by the object’s `id` field."""
   id: UUIDFilter
 
+  """Filter by the object’s `maxHandoffs` field."""
+  maxHandoffs: IntFilter
+
   """Filter by the object’s `messageTableId` field."""
   messageTableId: UUIDFilter
 
@@ -148,6 +158,12 @@ input AgentModuleFilter {
 
   """Checks for any expressions in this list."""
   or: [AgentModuleFilter!]
+
+  """Filter by the object’s `participantTableId` field."""
+  participantTableId: UUIDFilter
+
+  """Filter by the object’s `participantTableName` field."""
+  participantTableName: StringFilter
 
   """Filter by the object’s `personaTableId` field."""
   personaTableId: UUIDFilter
@@ -252,13 +268,17 @@ input AgentModuleInput {
   hasAgents: Boolean
   hasAttachments: Boolean
   hasMachinePlacement: Boolean
+  hasParticipants: Boolean
   hasPlans: Boolean
   hasRepositoryResources: Boolean
   hasResources: Boolean
   hasRuns: Boolean
   id: UUID
+  maxHandoffs: Int
   messageTableId: UUID
   messageTableName: String
+  participantTableId: UUID
+  participantTableName: String
   personaTableId: UUID
   personaTableName: String
   planTableId: UUID
@@ -318,6 +338,8 @@ enum AgentModuleOrderBy {
   HAS_ATTACHMENTS_DESC
   HAS_MACHINE_PLACEMENT_ASC
   HAS_MACHINE_PLACEMENT_DESC
+  HAS_PARTICIPANTS_ASC
+  HAS_PARTICIPANTS_DESC
   HAS_PLANS_ASC
   HAS_PLANS_DESC
   HAS_REPOSITORY_RESOURCES_ASC
@@ -328,11 +350,17 @@ enum AgentModuleOrderBy {
   HAS_RUNS_DESC
   ID_ASC
   ID_DESC
+  MAX_HANDOFFS_ASC
+  MAX_HANDOFFS_DESC
   MESSAGE_TABLE_ID_ASC
   MESSAGE_TABLE_ID_DESC
   MESSAGE_TABLE_NAME_ASC
   MESSAGE_TABLE_NAME_DESC
   NATURAL
+  PARTICIPANT_TABLE_ID_ASC
+  PARTICIPANT_TABLE_ID_DESC
+  PARTICIPANT_TABLE_NAME_ASC
+  PARTICIPANT_TABLE_NAME_DESC
   PERSONA_TABLE_ID_ASC
   PERSONA_TABLE_ID_DESC
   PERSONA_TABLE_NAME_ASC
@@ -412,13 +440,17 @@ input AgentModulePatch {
   hasAgents: Boolean
   hasAttachments: Boolean
   hasMachinePlacement: Boolean
+  hasParticipants: Boolean
   hasPlans: Boolean
   hasRepositoryResources: Boolean
   hasResources: Boolean
   hasRuns: Boolean
   id: UUID
+  maxHandoffs: Int
   messageTableId: UUID
   messageTableName: String
+  participantTableId: UUID
+  participantTableName: String
   personaTableId: UUID
   personaTableName: String
   planTableId: UUID
@@ -20277,6 +20309,8 @@ type MachineModule {
   id: UUID!
   machineMessagesTableId: UUID!
   machineMessagesTableName: String!
+  machineProjectLocationsTableId: UUID
+  machineProjectLocationsTableName: String!
   machineSessionsTableId: UUID!
   machineSessionsTableName: String!
   machinesTableId: UUID!
@@ -20352,6 +20386,12 @@ input MachineModuleFilter {
   """Filter by the object’s `machineMessagesTableName` field."""
   machineMessagesTableName: StringFilter
 
+  """Filter by the object’s `machineProjectLocationsTableId` field."""
+  machineProjectLocationsTableId: UUIDFilter
+
+  """Filter by the object’s `machineProjectLocationsTableName` field."""
+  machineProjectLocationsTableName: StringFilter
+
   """Filter by the object’s `machineSessionsTableId` field."""
   machineSessionsTableId: UUIDFilter
 
@@ -20417,6 +20457,8 @@ input MachineModuleInput {
   id: UUID
   machineMessagesTableId: UUID
   machineMessagesTableName: String
+  machineProjectLocationsTableId: UUID
+  machineProjectLocationsTableName: String
   machineSessionsTableId: UUID
   machineSessionsTableName: String
   machinesTableId: UUID
@@ -20457,6 +20499,10 @@ enum MachineModuleOrderBy {
   MACHINE_MESSAGES_TABLE_ID_DESC
   MACHINE_MESSAGES_TABLE_NAME_ASC
   MACHINE_MESSAGES_TABLE_NAME_DESC
+  MACHINE_PROJECT_LOCATIONS_TABLE_ID_ASC
+  MACHINE_PROJECT_LOCATIONS_TABLE_ID_DESC
+  MACHINE_PROJECT_LOCATIONS_TABLE_NAME_ASC
+  MACHINE_PROJECT_LOCATIONS_TABLE_NAME_DESC
   MACHINE_SESSIONS_TABLE_ID_ASC
   MACHINE_SESSIONS_TABLE_ID_DESC
   MACHINE_SESSIONS_TABLE_NAME_ASC
@@ -20502,6 +20548,8 @@ input MachineModulePatch {
   id: UUID
   machineMessagesTableId: UUID
   machineMessagesTableName: String
+  machineProjectLocationsTableId: UUID
+  machineProjectLocationsTableName: String
   machineSessionsTableId: UUID
   machineSessionsTableName: String
   machinesTableId: UUID
