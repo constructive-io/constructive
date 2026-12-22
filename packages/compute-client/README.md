@@ -22,6 +22,10 @@ const { definitionId } = await schedules.ensureTarget(databaseId);
 const existing = await schedules.list(databaseId, definitionId);
 ```
 
+In a chat with several agents, use the `start-agent` and `resume-agent` graphs
+and pass `agentId`: the agent the prompt is for, or `CHAT_ASSISTANT` for the
+chat's own assistant.
+
 Use the `resume` graph and pass `runId` to continue a parked run. A cloud run
 start is not idempotent; don't retry blindly if the connection drops.
 
