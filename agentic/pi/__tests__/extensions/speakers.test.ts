@@ -98,6 +98,7 @@ describe('createSpeakersExtension', () => {
           ...speakerMessage({
             agentId: 'reviewer',
             name: 'Reviewer',
+            at: expect.any(Number) as unknown as number,
             handoff: { from: 'Assistant', message: 'check the migration', count: 1 }
           })
         }
@@ -186,7 +187,7 @@ describe('createSpeakersExtension', () => {
   });
 
   it('restores the last speaker, and says so when that agent has left', async () => {
-    const saved = [said({ agentId: 'builder', name: 'Builder' }), said({ agentId: 'reviewer', name: 'Reviewer' })];
+    const saved = [said({ agentId: 'builder', name: 'Builder', at: 1 }), said({ agentId: 'reviewer', name: 'Reviewer', at: 2 })];
 
     const c = chat({}, saved);
     await c.start();

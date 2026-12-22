@@ -3,6 +3,7 @@ import { assertSpeakerDetails, piEntryToEvents, SPEAKER_TYPE, speakerMessage, sp
 const speaker = {
   agentId: 'agent-1',
   name: 'Reviewer',
+  at: 1000,
   handoff: { from: 'Builder', message: 'check the migration', count: 1 }
 };
 
@@ -29,6 +30,7 @@ describe('speaker entries', () => {
   it('refuses an entry that names nobody or half a handoff', () => {
     expect(() => assertSpeakerDetails({ agentId: 'a' })).toThrow(/no name/);
     expect(() => assertSpeakerDetails({ name: 'A' })).toThrow(/agentId/);
-    expect(() => assertSpeakerDetails({ agentId: null, name: 'A', handoff: { from: 'B' } })).toThrow(/handoff/);
+    expect(() => assertSpeakerDetails({ agentId: null, name: 'A' })).toThrow(/no time/);
+    expect(() => assertSpeakerDetails({ agentId: null, name: 'A', at: 1, handoff: { from: 'B' } })).toThrow(/handoff/);
   });
 });

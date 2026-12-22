@@ -17,6 +17,8 @@ export interface SpeakerDetails {
   /** The agent's registry id; null for the chat's own assistant. */
   agentId: string | null;
   name: string;
+  /** When it took over, in ms. A live window and a reloaded one key the same row on it. */
+  at: number;
   /** Set on a handoff: who passed the turn on. Absent when the user chose the speaker. */
   handoff?: {
     from: string;
@@ -37,7 +39,8 @@ export function assertSpeakerDetails(value: unknown): SpeakerDetails {
   if (info.agentId !== null && typeof info.agentId !== 'string') {
     throw new TypeError('speaker entry must carry an agentId, or null for the chat\'s own assistant');
   }
-  const speaker = { agentId: info.agentId as string | null, name: info.name };
+  if (typeof info.at !== 'number') throw new TypeError('speaker entry carries no time');
+  const speaker = { agentId: info.agentId as string | null, name: info.name, at: info.at };
   if (info.handoff === undefined) return speaker;
   const handoff = isRecord(info.handoff) ? info.handoff : {};
   if (typeof handoff.from !== 'string' || typeof handoff.message !== 'string' || typeof handoff.count !== 'number') {

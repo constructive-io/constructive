@@ -97,6 +97,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
   const details = (handoff?: SpeakerDetails['handoff']): SpeakerDetails => ({
     agentId: speaker.agentId,
     name: speaker.name,
+    at: Date.now(),
     ...(handoff ? { handoff } : {})
   });
 
