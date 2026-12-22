@@ -128,6 +128,15 @@ describe('createSpeakersExtension', () => {
     expect(c.call('bash')).toMatchObject({ block: true });
   });
 
+  it('takes an agent’s excluded tools away', async () => {
+    const c = chat({ participants: [{ ...builder, excludeTools: ['bash'] }] });
+    await c.start();
+    c.speakers.address('builder');
+    await c.prompt();
+    expect(c.tools).toEqual(['read', HAND_OFF_TOOL]);
+    expect(c.call('bash')).toMatchObject({ block: true });
+  });
+
   it('gives the chat its own model back when the turn settles', async () => {
     const c = chat();
     await c.prompt();

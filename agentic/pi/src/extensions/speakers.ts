@@ -30,6 +30,8 @@ export interface ChatAgent {
   model?: PiModel;
   /** The only tools of the chat it may use. Defaults to all of them. */
   tools?: readonly string[];
+  /** Tools taken away from whatever `tools` leaves. */
+  excludeTools?: readonly string[];
 }
 
 export interface SpeakersExtensionOptions {
@@ -71,8 +73,8 @@ function withUniqueNames(agents: readonly ChatAgent[]): ChatAgent[] {
   });
 }
 
-const allows = ({ tools }: ChatAgent, name: string): boolean =>
-  !tools || name === HAND_OFF_TOOL || tools.includes(name);
+const allows = ({ tools, excludeTools }: ChatAgent, name: string): boolean =>
+  name === HAND_OFF_TOOL || ((tools?.includes(name) ?? true) && !excludeTools?.includes(name));
 
 /** The last speaker the session names; the chat's own assistant when it names none. */
 function savedSpeaker(ctx: ExtensionContext): string | null {
