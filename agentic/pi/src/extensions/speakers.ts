@@ -28,7 +28,7 @@ export interface ChatAgent {
   instructions?: string;
   /** Defaults to the model the chat is on. */
   model?: PiModel;
-  /** The only tools it may use. Defaults to every tool active in the chat. */
+  /** The only tools of the chat it may use. Defaults to all of them. */
   tools?: readonly string[];
 }
 
@@ -51,7 +51,9 @@ export interface SpeakersExtension {
   extension: ExtensionFactory;
   /**
    * Who answers the user's next message. Without it the last speaker does, so a
-   * reply to an agent's question reaches that agent.
+   * reply to an agent's question reaches that agent. Throws while a turn runs,
+   * because a message sent into one is answered by whoever speaks in it, and
+   * when the agent's model has no API key, so the host can refuse the send.
    */
   address(agentId: string | null): void;
   /** Who speaks now, or spoke last. */
@@ -68,6 +70,9 @@ function withUniqueNames(agents: readonly ChatAgent[]): ChatAgent[] {
     return { ...agent, name };
   });
 }
+
+const allows = ({ tools }: ChatAgent, name: string): boolean =>
+  !tools || name === HAND_OFF_TOOL || tools.includes(name);
 
 /** The last speaker the session names; the chat's own assistant when it names none. */
 function savedSpeaker(ctx: ExtensionContext): string | null {
@@ -90,9 +95,10 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
   let addressed: ChatAgent | undefined;
   let handoffs = 0;
   let pending: { to: ChatAgent; message: string } | undefined;
-  /** What the chat runs on when no agent brings its own. */
-  let chat: { model?: PiModel; tools: string[] } = { tools: [] };
+  /** What the chat runs on when the speaker brings no model of its own. */
+  let chatModel: PiModel | undefined;
   let model: PiModel | undefined;
+  let session: ExtensionContext | undefined;
 
   const details = (handoff?: SpeakerDetails['handoff']): SpeakerDetails => ({
     agentId: speaker.agentId,
@@ -113,16 +119,10 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
   };
 
   const extension: ExtensionFactory = (pi) => {
-    const equip = async (agent?: ChatAgent): Promise<void> => {
-      const next = agent?.model ?? chat.model;
-      if (next && (next.provider !== model?.provider || next.id !== model.id)) {
-        if (!(await pi.setModel(next))) throw new Error(`${next.provider}/${next.id} has no API key here`);
-        model = next;
-      }
-      const tools = agent?.tools;
-      pi.setActiveTools(
-        tools ? chat.tools.filter((name) => name === HAND_OFF_TOOL || tools.includes(name)) : chat.tools
-      );
+    const switchModel = async (next = chatModel): Promise<void> => {
+      if (!next || (next.provider === model?.provider && next.id === model.id)) return;
+      if (!(await pi.setModel(next))) throw new Error(`${next.provider}/${next.id} has no API key here`);
+      model = next;
     };
 
     if (maxHandoffs > 0) {
@@ -150,7 +150,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
             const handoff = (pending = { to: agent, message });
             try {
               if (resolveHandoff) handoff.to = { ...(await resolveHandoff(agent)), name: agent.name };
-              await equip(handoff.to);
+              await switchModel(handoff.to.model);
             } catch (error) {
               pending = undefined;
               throw error;
@@ -161,19 +161,22 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       );
     }
 
-    pi.on('session_start', (_event, ctx) => {
+    const restore = (_event: unknown, ctx: ExtensionContext): void => {
+      session = ctx;
       announced = savedSpeaker(ctx);
       speaker = find(announced) ?? assistant;
-    });
+    };
+    pi.on('session_start', restore);
+    pi.on('session_tree', restore);
 
     pi.on('before_agent_start', async (event, ctx) => {
       if (event.messageType === 'custom') return undefined;
-      model = ctx.model;
-      chat = { model, tools: pi.getActiveTools() };
       pending = undefined;
-      speaker = addressed ?? speaker;
+      model = chatModel = ctx.model;
+      const next = addressed ?? speaker;
       addressed = undefined;
-      await equip(speaker);
+      await switchModel(next.model);
+      speaker = next;
       if (speaker.agentId === announced) return undefined;
       announced = speaker.agentId;
       return { message: speakerMessage(details()) };
@@ -183,13 +186,28 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       if (event.message.role === 'user') handoffs = 0;
     });
 
+    // The saved prompt and tool list stay the chat's own, so a chat that reopens
+    // on another speaker does not inherit this one's.
     pi.on('context_with_system', (event) => {
-      const [head, ...rest] = event.messages;
-      if (head?.role !== 'system') return undefined;
-      return {
-        messages: [{ ...head, sections: { ...head.sections, agent: `<agent>\n${section()}\n</agent>` } }, ...rest]
-      };
+      if (event.messages[0]?.role !== 'system') return undefined;
+      const messages = event.messages.map((message, index) => {
+        if (message.role !== 'system') return message;
+        const { toolsAdded, toolsRemoved, ...rest } = message;
+        return {
+          ...rest,
+          ...(toolsAdded ? { toolsAdded: toolsAdded.filter((tool) => allows(speaker, tool.name)) } : {}),
+          ...(toolsRemoved ? { toolsRemoved: toolsRemoved.filter((tool) => allows(speaker, tool.name)) } : {}),
+          ...(index === 0 ? { sections: { ...rest.sections, agent: `<agent>\n${section()}\n</agent>` } } : {})
+        };
+      });
+      return { messages };
     });
+
+    pi.on('tool_call', (event) =>
+      allows(speaker, event.toolName)
+        ? undefined
+        : { block: true, reason: `${speaker.name} may not use ${event.toolName} in this chat` }
+    );
 
     pi.on('turn_end', (event, ctx) => {
       const handoff = pending;
@@ -203,8 +221,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       return { entries: [...event.entries, { type: 'custom_message' as const, ...entry }], continue: true };
     });
 
-    // The next message can be for an agent without a model or tools of its own.
-    pi.on('agent_settled', () => equip());
+    pi.on('agent_settled', () => switchModel());
   };
 
   return {
@@ -212,6 +229,10 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
     address(agentId) {
       const agent = find(agentId);
       if (!agent) throw new Error(`agent ${String(agentId)} is not in this chat`);
+      if (session?.isIdle() === false) throw new Error(`${speaker.name} is still answering; address ${agent.name} once it is done`);
+      if (agent.model && session?.modelRegistry.hasConfiguredAuth(agent.model) === false) {
+        throw new Error(`${agent.name} runs on ${agent.model.provider}/${agent.model.id}, which has no API key here`);
+      }
       addressed = agent;
     },
     get speaker() {

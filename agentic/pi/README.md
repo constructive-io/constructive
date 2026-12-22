@@ -76,7 +76,7 @@ await session.prompt('Is this migration safe?');
 ```
 
 - **Agent to agent.** Each agent gets a `hand_off` tool that takes the other agent's name and a message. The next agent takes over inside the same turn with its own instructions, model and tools, so `session.abort()` stops the whole exchange.
-- **User to agent.** `address()` picks who answers the next message. Without it the last speaker does.
+- **User to agent.** `address()` picks who answers the next message. Without it the last speaker does. It throws while a turn runs, because a message sent into a turn is answered by whoever speaks in it, so queue such a message and address it once the turn is done.
 - **Limit.** After `maxHandoffs` the tool refuses, and the current agent answers the user. The user's next message resets the count. `0` leaves the tool out.
 - **Transcript.** Every change of speaker is a `constructive.speaker` entry. `speakerOf` from `@agentic-kit/run-log` reads it.
 

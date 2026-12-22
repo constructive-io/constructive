@@ -25,16 +25,13 @@ function chat(
   const handlers = new Map<string, (event: any, ctx: any) => any>();
   let handOff: ToolDefinition<any, any> | undefined;
   let model: unknown = CHAT_MODEL;
-  let tools = ['read', 'bash'];
+  let idle = true;
+  const declared = ['read', 'bash'];
   const pi = {
     on: (event: string, handler: (event: any, ctx: any) => any) => handlers.set(event, handler),
     registerTool: (tool: ToolDefinition<any, any>) => {
       handOff = tool;
-      tools.push(tool.name);
-    },
-    getActiveTools: () => [...tools],
-    setActiveTools: (names: string[]) => {
-      tools = [...names];
+      declared.push(tool.name);
     },
     setModel: async (next: { provider: string }) => {
       if (next.provider === 'nokey') return false;
@@ -49,13 +46,31 @@ function chat(
     ...options
   });
   void speakers.extension(pi);
-  const ctx = (signal?: AbortSignal) => ({ model, signal, sessionManager: { getBranch: () => branch } });
+  const ctx = (signal?: AbortSignal) => ({
+    model,
+    signal,
+    isIdle: () => idle,
+    modelRegistry: { hasConfiguredAuth: ({ provider }: { provider: string }) => provider !== 'nokey' },
+    sessionManager: { getBranch: () => branch }
+  });
+  const request = () =>
+    emit('context_with_system', {
+      messages: [
+        { role: 'system', content: '', sections: { cwd: '/' }, toolsAdded: declared.map((name) => ({ name })) },
+        { role: 'user', content: 'hi' }
+      ]
+    }).messages;
   const emit = (type: string, event: object = {}, signal?: AbortSignal) =>
     handlers.get(type)?.({ type, ...event }, ctx(signal));
   return {
     speakers,
     start: () => emit('session_start'),
+    switchBranch: (entries: unknown[]) => {
+      branch.splice(0, branch.length, ...entries);
+      return emit('session_tree');
+    },
     prompt: async () => {
+      idle = false;
       const result = await emit('before_agent_start', { messageType: 'user' });
       await emit('message_start', { message: { role: 'user' } });
       return result?.message;
@@ -65,15 +80,17 @@ function chat(
       handOff!.execute('call', { to, message }, undefined, undefined, { cwd: '/' } as never),
     endTurn: (outcome = 'completed', signal?: AbortSignal) =>
       emit('turn_end', { outcome, entries: ['earlier'] }, signal),
-    settle: () => emit('agent_settled'),
-    prompted: () =>
-      emit('context_with_system', { messages: [{ role: 'system', content: '', sections: { cwd: '/' } }] }).messages[0]
-        .sections,
+    settle: () => {
+      idle = true;
+      return emit('agent_settled');
+    },
+    call: (toolName: string) => emit('tool_call', { toolName }),
+    prompted: () => request()[0].sections,
     get model() {
       return model;
     },
     get tools() {
-      return tools;
+      return request()[0].toolsAdded.map((tool: { name: string }) => tool.name);
     }
   };
 }
@@ -107,9 +124,11 @@ describe('createSpeakersExtension', () => {
     expect(c.prompted()).toMatchObject({ cwd: '/', agent: expect.stringContaining('You review.') });
     expect(c.model).toBe(REVIEW_MODEL);
     expect(c.tools).toEqual(['read', HAND_OFF_TOOL]);
+    expect(c.call('read')).toBeUndefined();
+    expect(c.call('bash')).toMatchObject({ block: true });
   });
 
-  it('gives the chat its own model and tools back when the turn settles', async () => {
+  it('gives the chat its own model back when the turn settles', async () => {
     const c = chat();
     await c.prompt();
     await c.handOff('Reviewer');
@@ -117,7 +136,6 @@ describe('createSpeakersExtension', () => {
     await c.settle();
 
     expect(c.model).toBe(CHAT_MODEL);
-    expect(c.tools).toEqual(['read', 'bash', HAND_OFF_TOOL]);
   });
 
   it('sends the next message to the last speaker unless the user names another', async () => {
@@ -132,8 +150,29 @@ describe('createSpeakersExtension', () => {
 
     c.speakers.address('builder');
     expect(await c.prompt()).toMatchObject({ details: { agentId: 'builder', name: 'Builder' } });
+    expect(c.tools).toEqual(['read', 'bash', HAND_OFF_TOOL]);
+    await c.settle();
     c.speakers.address(null);
     expect(await c.prompt()).toMatchObject({ details: { agentId: null, name: 'Assistant' } });
+  });
+
+  it('refuses to address an agent while one answers, or one whose model has no key', async () => {
+    const c = chat({ participants: [builder, { ...reviewer, model: NO_KEY_MODEL }] });
+    await c.start();
+    expect(() => c.speakers.address('reviewer')).toThrow('Reviewer runs on nokey/x');
+    await c.prompt();
+    expect(() => c.speakers.address('builder')).toThrow(/still answering/);
+    await c.settle();
+    c.speakers.address('builder');
+    expect(await c.prompt()).toMatchObject({ details: { name: 'Builder' } });
+  });
+
+  it('follows the speaker of the branch the user switches to', async () => {
+    const c = chat({}, [said({ agentId: 'reviewer', name: 'Reviewer', at: 2 })]);
+    await c.start();
+    await c.switchBranch([said({ agentId: 'builder', name: 'Builder', at: 1 })]);
+    expect(await c.prompt()).toBeUndefined();
+    expect(c.speakers.speaker.name).toBe('Builder');
   });
 
   it('refuses a handoff past the limit until the user writes again', async () => {
