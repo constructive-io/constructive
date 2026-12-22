@@ -100,6 +100,8 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
   let chatModel: PiModel | undefined;
   let model: PiModel | undefined;
   let session: ExtensionContext | undefined;
+  /** The whole prompt another extension set for this run, in place of pi's sections. */
+  let forcedPrompt: string | undefined;
 
   const details = (handoff?: SpeakerDetails['handoff']): SpeakerDetails => ({
     agentId: speaker.agentId,
@@ -171,6 +173,9 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
     pi.on('session_tree', restore);
 
     pi.on('before_agent_start', async (event, ctx) => {
+      // pi would put a forced prompt over the speaker's section, so it goes in below.
+      forcedPrompt = event.systemPromptOptions.forceSystemPrompt;
+      event.systemPromptOptions.forceSystemPrompt = undefined;
       if (event.messageType === 'custom') return undefined;
       pending = undefined;
       model = chatModel = ctx.model;
@@ -193,7 +198,9 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
       if (event.messages[0]?.role !== 'system') return undefined;
       const messages = event.messages.map((message, index) => {
         if (message.role !== 'system') return message;
-        const { toolsAdded, toolsRemoved, ...rest } = message;
+        const { toolsAdded, toolsRemoved, ...own } = message;
+        const rest =
+          forcedPrompt === undefined ? own : { ...own, content: index === 0 ? forcedPrompt : '', sections: {} };
         return {
           ...rest,
           ...(toolsAdded ? { toolsAdded: toolsAdded.filter((tool) => allows(speaker, tool.name)) } : {}),

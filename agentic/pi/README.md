@@ -56,7 +56,7 @@ pi.use(dbTools);
 
 ## Several agents in one chat
 
-A chat with a roster passes `createSpeakersExtension` in `extensions`. A chat with one assistant leaves it out and runs as before.
+A chat with a roster passes `createSpeakersExtension` in `extensions`. A chat with one assistant leaves it out and runs as before. Put it after any extension that sets the system prompt, so the speaker's instructions are added to that prompt.
 
 ```ts
 import { createSpeakersExtension, startRun } from '@agentic-kit/pi';

@@ -69,9 +69,9 @@ function chat(
       branch.splice(0, branch.length, ...entries);
       return emit('session_tree');
     },
-    prompt: async () => {
+    prompt: async (systemPromptOptions: { forceSystemPrompt?: string } = {}) => {
       idle = false;
-      const result = await emit('before_agent_start', { messageType: 'user' });
+      const result = await emit('before_agent_start', { messageType: 'user', systemPromptOptions });
       await emit('message_start', { message: { role: 'user' } });
       return result?.message;
     },
@@ -85,6 +85,7 @@ function chat(
       return emit('agent_settled');
     },
     call: (toolName: string) => emit('tool_call', { toolName }),
+    system: () => request()[0],
     prompted: () => request()[0].sections,
     get model() {
       return model;
@@ -126,6 +127,16 @@ describe('createSpeakersExtension', () => {
     expect(c.tools).toEqual(['read', HAND_OFF_TOOL]);
     expect(c.call('read')).toBeUndefined();
     expect(c.call('bash')).toMatchObject({ block: true });
+  });
+
+  it('keeps the speaker’s section when another extension replaced the prompt', async () => {
+    const c = chat();
+    const options: { forceSystemPrompt?: string } = { forceSystemPrompt: 'The host’s prompt.' };
+    c.speakers.address('reviewer');
+    await c.prompt(options);
+    expect(options.forceSystemPrompt).toBeUndefined();
+    expect(c.system().content).toBe('The host’s prompt.');
+    expect(c.prompted()).toEqual({ agent: expect.stringContaining('You review.') });
   });
 
   it('takes an agent’s excluded tools away', async () => {
