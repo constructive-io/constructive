@@ -125,6 +125,11 @@ function constructionFailureWords(error: StoredBuildError | null, constructionId
   const context = isRecord(error.context) ? error.context : {};
   const reason = reasonText(context);
   if (reason) return `The blueprint build failed with the code ${code}: ${reason.replace(/\.?$/, '.')} ${id}`;
+  // A check that words the problem as a detail (the field check does) may name the field it is about beside it.
+  if (typeof context.detail === 'string' && context.detail) {
+    const field = typeof context.field === 'string' ? ` on field "${context.field}"` : '';
+    return `The blueprint build failed with the code ${code}${field}: ${context.detail.replace(/\.?$/, '.')} ${id}`;
+  }
   return `The blueprint build failed with the code ${code}${Object.keys(context).length ? ` ${JSON.stringify(context)}` : ''}. ${id}`;
 }
 
