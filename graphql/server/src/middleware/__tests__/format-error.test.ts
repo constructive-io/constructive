@@ -378,7 +378,7 @@ describe('formatError with a scalar that refuses its input', () => {
     },
     parseLiteral: (ast) => {
       if (ast.kind === 'StringValue' && /^[0-9]+$/.test(ast.value)) return ast.value;
-      throw new GraphQLError(refusal, { nodes: ast });
+      throw new GraphQLError(refusal, { nodes: ast, extensions: { code: 'BAD_USER_INPUT' } });
     },
   });
   const numberSchema = new GraphQLSchema({

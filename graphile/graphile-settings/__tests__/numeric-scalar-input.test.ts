@@ -110,6 +110,7 @@ describe('NumericScalarInputPlugin', () => {
     expect(error).toBeInstanceOf(GraphQLError);
     expect(error.message).toBe(BIGFLOAT_REFUSAL);
     expect(error.locations).toEqual([{ line: 1, column: 1 }]);
+    expect(error.extensions).toEqual({ code: 'BAD_USER_INPUT' });
   });
 
   it('keeps the refusal of a literal that is not a string', () => {

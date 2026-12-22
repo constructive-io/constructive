@@ -317,6 +317,7 @@ describe('BigInt and BigFloat input', () => {
     const error = expectRequestRefusal(response, refusal);
     expect(error.message).toBe(refusal);
     expect(error.locations).toEqual([{ line: 1, column: expect.any(Number) }]);
+    expect(error.extensions).toEqual({ code: 'BAD_USER_INPUT' });
   });
 
   it('refuses a malformed number in a filter', async () => {

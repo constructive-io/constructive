@@ -140,8 +140,13 @@ export const NumericScalarInputPlugin: GraphileConfig.Plugin = {
         const checkedParseLiteral: GraphQLScalarLiteralParser<unknown> = (ast, variables) => {
           const text = parseLiteral(ast, variables);
           if (typeof text !== 'string' || !isValid(text)) {
-            // The node gives the refusal its place in the query.
-            throw new GraphQLError(message, { nodes: ast });
+            // The node gives the refusal its place in the query; BAD_USER_INPUT
+            // stays on the error because grafserv sends validation errors
+            // directly without calling formatError.
+            throw new GraphQLError(message, {
+              nodes: ast,
+              extensions: { code: 'BAD_USER_INPUT' }
+            });
           }
           return text;
         };
