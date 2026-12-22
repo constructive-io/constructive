@@ -232,6 +232,8 @@ describe('createSpeakersExtension', () => {
     await c.handOff('Reviewer');
     await c.endTurn();
     expect(c.prompted().agent).toContain('You review SQL.');
+    await c.switchBranch([said({ agentId: 'reviewer', name: 'Reviewer', at: 1 })]);
+    expect(c.prompted().agent).toContain('You review SQL.');
   });
 
   it('restores the last speaker, and says so when that agent has left', async () => {

@@ -88,10 +88,9 @@ function savedSpeaker(ctx: ExtensionContext): string | null {
 export function createSpeakersExtension(options: SpeakersExtensionOptions): SpeakersExtension {
   const { maxHandoffs, resolveHandoff } = options;
   const agents = withUniqueNames([options.assistant, ...options.participants]);
-  const assistant = agents[0];
   const find = (agentId: string | null) => agents.find((agent) => agent.agentId === agentId);
 
-  let speaker = assistant;
+  let speaker = agents[0];
   /** The speaker the log names, which can be an agent that has since left the chat. */
   let announced: string | null = null;
   let addressed: ChatAgent | undefined;
@@ -151,7 +150,10 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
             // Set before the awaits, so a second call in the same turn is refused.
             const handoff = (pending = { to: agent, message });
             try {
-              if (resolveHandoff) handoff.to = { ...(await resolveHandoff(agent)), name: agent.name };
+              if (resolveHandoff) {
+                handoff.to = { ...(await resolveHandoff(agent)), name: agent.name };
+                agents[agents.indexOf(agent)] = handoff.to;
+              }
               await switchModel(handoff.to.model);
             } catch (error) {
               pending = undefined;
@@ -166,7 +168,7 @@ export function createSpeakersExtension(options: SpeakersExtensionOptions): Spea
     const restore = (_event: unknown, ctx: ExtensionContext): void => {
       session = ctx;
       announced = savedSpeaker(ctx);
-      speaker = find(announced) ?? assistant;
+      speaker = find(announced) ?? agents[0];
     };
     pi.on('session_start', restore);
     pi.on('session_tree', restore);
