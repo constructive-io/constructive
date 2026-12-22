@@ -300,8 +300,8 @@ async function handleSendMessage(
     return;
   }
 
-  // Resolve shared billing client and LLM config (lazy, cached per request)
-  const [billing, llm] = await Promise.all([ctx.useBilling(), ctx.useLlm()]);
+  // Resolve shared billing client bound to the RLS-verified route entity and LLM config
+  const [billing, llm] = await Promise.all([ctx.useBilling(entityId), ctx.useLlm()]);
 
   const chatAdapter = resolveChatAdapter(llm);
   if (!chatAdapter) {

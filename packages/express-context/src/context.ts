@@ -100,8 +100,8 @@ export function buildContext(
     withPgClientFn(tenantPool, withoutReadOnly(pgSettings), fn);
   const useModule = createUseModule(opts.loaders, loaderCtx);
 
-  // Lazy-initialized billing client (cached per request)
-  let billingClient: BillingClient | null | undefined;
+  // Lazy-initialized billing clients (cached per entityId for this request)
+  const billingClients = new Map<string, BillingClient | null>();
   // Lazy-initialized LLM config (cached per request)
   let llmConfig: LlmConfig | null | undefined;
 
@@ -115,13 +115,14 @@ export function buildContext(
     pool: tenantPool,
     withPgClient,
     useModule,
-    async useBilling() {
-      if (billingClient !== undefined) return billingClient;
-
-      const entityId = token?.entity_id as string | undefined;
+    async useBilling(entityIdOverride?: string) {
+      const entityId = entityIdOverride ?? (token?.entity_id as string | undefined);
       if (!entityId) {
-        billingClient = null;
         return null;
+      }
+
+      if (billingClients.has(entityId)) {
+        return billingClients.get(entityId) ?? null;
       }
 
       const [billing, inferenceLog] = await Promise.all([
@@ -130,17 +131,18 @@ export function buildContext(
       ]);
 
       if (!billing) {
-        billingClient = null;
+        billingClients.set(entityId, null);
         return null;
       }
 
-      billingClient = createBillingClient(
+      const client = createBillingClient(
         withBookkeepingClient,
         entityId,
         billing,
         inferenceLog ?? null
       );
-      return billingClient;
+      billingClients.set(entityId, client);
+      return client;
     },
     async useLlm() {
       if (llmConfig !== undefined) return llmConfig;

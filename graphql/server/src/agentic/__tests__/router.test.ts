@@ -884,5 +884,21 @@ describe('agentic-server router', () => {
       // Verify entity_id was passed through (check withPgClient mock call)
       expect(ctx.withPgClient).toHaveBeenCalled();
     });
+
+    it('binds useBilling to the route entity_id on org-scoped message sends and userId on personal sends', async () => {
+      const orgCtx = createMockConstructiveContext();
+      const orgApp = createTestApp(orgCtx);
+      await makeRequest(orgApp)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-001/messages`)
+        .send({ messages: [{ role: 'user', content: 'Hello org' }], stream: false });
+      expect(orgCtx.useBilling).toHaveBeenCalledWith(ENTITY_ID);
+
+      const personalCtx = createMockConstructiveContext();
+      const personalApp = createTestApp(personalCtx);
+      await makeRequest(personalApp)
+        .post('/v1/threads/thread-001/messages')
+        .send({ messages: [{ role: 'user', content: 'Hello personal' }], stream: false });
+      expect(personalCtx.useBilling).toHaveBeenCalledWith(USER_ID);
+    });
   });
 });
