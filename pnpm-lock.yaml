@@ -2269,6 +2269,9 @@ importers:
 
   graphql/server:
     dependencies:
+      '@agentic-kit/metering':
+        specifier: workspace:^
+        version: link:../../agentic/metering/dist
       '@agentic-kit/ollama':
         specifier: workspace:*
         version: link:../../agentic/ollama/dist

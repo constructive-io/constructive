@@ -215,7 +215,7 @@ export function createConstructivePreset(
   }
 
   if (opts.enableLlm) {
-    presets.push(GraphileLlmPreset());
+    presets.push(GraphileLlmPreset({ enableRag: true }));
   }
 
   // ----- connectionFilterOperatorFactories -----
