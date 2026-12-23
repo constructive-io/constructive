@@ -7,7 +7,7 @@ import type { NodeTypeDefinition } from '../types';
  * One node instance per kind of artifact (description, ocr, transcript, text,
  * table_schema, summary, or a tenant's own). The first instance on a storage
  * module's files table creates the derived companion `<files>_artifacts`
- * (a `metaschema_public.derives` row of kind `artifacts`, like `_chunks` and
+ * (a derived table of kind `artifacts`, like `_chunks` and
  * `_translations`): one row per (file, kind, name, lang_code) carrying
  * status, error, content, data and provenance. Every instance adds its own
  * enqueue trigger on the transition to status = 'uploaded', through the
