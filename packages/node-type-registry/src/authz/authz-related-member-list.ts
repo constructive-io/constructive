@@ -40,6 +40,11 @@ export const AuthzRelatedMemberList: NodeTypeDefinition = {
         format: 'column-ref',
         'x-column-scope': 'local',
         description: 'PK column in protected table'
+      },
+      protected_table_name: {
+        type: 'string',
+        readOnly: true,
+        description: 'The protected table, which the backend records.'
       }
     },
     required: [

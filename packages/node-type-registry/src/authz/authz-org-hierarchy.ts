@@ -43,6 +43,11 @@ export const AuthzOrgHierarchy: NodeTypeDefinition = {
         type: 'string',
         readOnly: true,
         description: 'The reporting chart the policy reads, which the backend resolves.'
+      },
+      protected_table_name: {
+        type: 'string',
+        readOnly: true,
+        description: 'The protected table, which the backend records.'
       }
     },
     required: [
