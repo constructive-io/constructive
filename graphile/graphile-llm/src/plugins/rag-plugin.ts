@@ -23,6 +23,7 @@
 import { context as grafastContext, lambda, object } from 'grafast';
 import type { GraphileConfig } from 'graphile-config';
 import { extendSchema, gql } from 'graphile-utils';
+import { GraphQLError } from 'graphql';
 
 import { llmConfigStore, type LlmRequestScope, resolveRequestScope } from '../embedder';
 import { getLlmEnvOptions } from '../env';
@@ -190,7 +191,9 @@ async function assertInferenceAuthorized(
 
   const actorId = ctx.userId ?? graphqlContext?.pgSettings?.['jwt.claims.user_id'];
   if (!actorId) {
-    throw new Error('AUTHENTICATION_REQUIRED: Authentication required for LLM inference');
+    throw new GraphQLError('Authentication required for LLM inference', {
+      extensions: { code: 'UNAUTHENTICATED', class: 'public' }
+    });
   }
 
   if (typeof ctx.useBilling === 'function') {
@@ -205,7 +208,9 @@ async function assertInferenceAuthorized(
         : (scope.embeddingModel ?? getLlmEnvOptions().embedding.model);
       const allowed = await billing.checkQuota(meter);
       if (!allowed) {
-        throw new Error(`QUOTA_EXCEEDED: Token quota exceeded for ${meter}`);
+        throw new GraphQLError(`Token quota exceeded for ${meter}`, {
+          extensions: { code: 'QUOTA_EXCEEDED', class: 'public' }
+        });
       }
     }
   }
