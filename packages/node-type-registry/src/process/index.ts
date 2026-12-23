@@ -1,3 +1,4 @@
+export { ProcessArtifact } from './artifact';
 export { ProcessChunks } from './chunks';
 export { ProcessCustom } from './custom';
 export { ProcessExtraction } from './extraction';
