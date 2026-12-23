@@ -432,7 +432,7 @@ const buildPreset = (
               pgSettings['request.id'] = req.requestId;
             }
 
-            return { pgSettings, langCodes };
+            return { pgSettings, langCodes, constructive: req.constructive };
           }
 
           // Private (in-cluster) surface: there is no token — identity
@@ -469,7 +469,7 @@ const buildPreset = (
             if (req.requestId) {
               pgSettings['request.id'] = req.requestId;
             }
-            return { pgSettings, langCodes };
+            return { pgSettings, langCodes, constructive: req.constructive };
           }
         }
 
@@ -493,7 +493,8 @@ const buildPreset = (
 
         return {
           pgSettings: anonSettings,
-          langCodes
+          langCodes,
+          constructive: req?.constructive
         };
       }
     }
