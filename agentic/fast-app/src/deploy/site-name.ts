@@ -17,9 +17,3 @@ export function makeSiteName(projectName: string, suffix?: string): string {
   const tail = suffix ?? randomBytes(2).toString('hex');
   return `${slugifySiteName(projectName)}-${tail}`;
 }
-
-export function siteUrlFor(apiEndpoint: string, hostname: string): string {
-  const url = new URL(apiEndpoint);
-  url.hostname = hostname;
-  return url.origin;
-}
