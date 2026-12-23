@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.35.4](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-utils@2.35.3...@constructive-io/s3-utils@2.35.4) (2026-12-23)
+
+### Bug Fixes
+
+- **s3-utils,presigned-url:** RFC 5987 encode non-ASCII filenames in Content-Disposition ([#2240](https://github.com/constructive-io/constructive/issues/2240)) ([7a67f12](https://github.com/constructive-io/constructive/commit/7a67f124f9ef66d53c3c0ea77bcc76db54b86b78))
+
 ## [2.35.3](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-utils@2.35.2...@constructive-io/s3-utils@2.35.3) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/s3-utils

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.7](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.6...@agentic-kit/fast-app@0.5.7) (2026-12-23)
+
+### Bug Fixes
+
+- **fast-app:** resolve site origins from backend sitesSiteOrigin without client URL guessing ([#2241](https://github.com/constructive-io/constructive/issues/2241)) ([e88a3c6](https://github.com/constructive-io/constructive/commit/e88a3c605aa183b6e03d88455f2bd50af50fbf33))
+
 ## [0.5.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.5...@agentic-kit/fast-app@0.5.6) (2026-12-22)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@constructive-db/host-daemon",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Headless coding workspaces and sessions over the Constructive v2 machine tunnel.",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",

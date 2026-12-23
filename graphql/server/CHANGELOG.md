@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.44.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.43.0...@constructive-io/graphql-server@5.44.0) (2026-12-23)
+
+### Features
+
+- **llm:** enable RAG in ConstructivePreset and route agentic router via AGENTIC_SERVER_URL ([#2242](https://github.com/constructive-io/constructive/issues/2242)) ([5303def](https://github.com/constructive-io/constructive/commit/5303deff06b8d3824b4b1d9131718fbff54ae7db))
+
 # [5.43.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.2...@constructive-io/graphql-server@5.43.0) (2026-12-22)
 
 ### Features

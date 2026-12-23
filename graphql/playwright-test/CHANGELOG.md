@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.25.30](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.29...@constructive-io/playwright-test@3.25.30) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/playwright-test
+
 ## [3.25.29](https://github.com/constructive-io/constructive/compare/@constructive-io/playwright-test@3.25.28...@constructive-io/playwright-test@3.25.29) (2026-12-22)
 
 **Note:** Version bump only for package @constructive-io/playwright-test

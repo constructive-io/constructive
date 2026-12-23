@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.31.2](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.31.1...graphile-presigned-url-plugin@1.31.2) (2026-12-23)
+
+### Bug Fixes
+
+- **s3-utils,presigned-url:** RFC 5987 encode non-ASCII filenames in Content-Disposition ([#2240](https://github.com/constructive-io/constructive/issues/2240)) ([7a67f12](https://github.com/constructive-io/constructive/commit/7a67f124f9ef66d53c3c0ea77bcc76db54b86b78))
+
 ## [1.31.1](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.31.0...graphile-presigned-url-plugin@1.31.1) (2026-12-19)
 
 **Note:** Version bump only for package graphile-presigned-url-plugin
