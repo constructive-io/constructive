@@ -242,48 +242,61 @@ describe('@agentic-kit/fast-app', () => {
   });
 
   describe('ensureAuthSite', () => {
-    it('provisions an app site, sets canonical URL, and deletes only the placeholder site', async () => {
+    it('provisions a site and returns the backend-resolved origin without client URL guessing', async () => {
       const calls: string[] = [];
-      const placeholder: SiteRow = {
-        id: 'site-placeholder',
-        name: 'mydb',
-        isPublished: false,
-        hasBucket: false,
-        metadata: null,
-        hostnames: []
-      };
       const api: AuthSiteApi = {
-        listSites: async () => [placeholder],
+        listSites: async () => [],
         provisionSite: async (name) => {
           calls.push(`provision:${name}`);
-          return { siteId: 'site-app', hostname: `${name}.localhost` };
-        },
-        createCanonicalUrl: async (siteId, url) => {
-          calls.push(`canonical:${siteId}:${url}`);
-        },
-        updateCanonicalUrl: async () => {
-          calls.push('update-canonical');
-        },
-        deleteSite: async (siteId) => {
-          calls.push(`delete:${siteId}`);
+          return { siteId: 'site-app', origin: `https://${name}.sites.example.com` };
         }
       };
 
       const res = await ensureAuthSite(api, {
         bound: null,
-        databaseName: 'mydb',
-        newSiteName: () => 'tracker-abcd',
-        siteUrl: (hostname) => `http://${hostname}`
+        newSiteName: () => 'tracker-abcd'
       });
 
       expect(res.siteId).toBe('site-app');
       expect(res.siteName).toBe('tracker-abcd');
-      expect(res.siteUrl).toBe('http://tracker-abcd.localhost');
-      expect(calls).toEqual([
-        'provision:tracker-abcd',
-        'canonical:site-app:http://tracker-abcd.localhost',
-        'delete:site-placeholder'
-      ]);
+      expect(res.siteUrl).toBe('https://tracker-abcd.sites.example.com');
+      expect(calls).toEqual(['provision:tracker-abcd']);
+    });
+
+    it('reuses an existing site and returns its backend-resolved origin', async () => {
+      const existing: SiteRow = {
+        id: 'site-existing',
+        name: 'tracker-1234',
+        origin: 'https://tracker-1234.sites.example.com'
+      };
+      const api: AuthSiteApi = {
+        listSites: async () => [existing],
+        provisionSite: async () => {
+          throw new Error('should not provision');
+        }
+      };
+
+      const res = await ensureAuthSite(api, {
+        bound: { siteName: 'tracker-1234' },
+        newSiteName: () => 'tracker-new'
+      });
+
+      expect(res.siteId).toBe('site-existing');
+      expect(res.siteUrl).toBe('https://tracker-1234.sites.example.com');
+      expect(res.changes).toEqual([]);
+    });
+
+    it('throws when an existing site has no backend-resolved origin', async () => {
+      const api: AuthSiteApi = {
+        listSites: async () => [{ id: 'site-1', name: 'unrouted', origin: null }],
+        provisionSite: async () => {
+          throw new Error('should not provision');
+        }
+      };
+
+      await expect(
+        ensureAuthSite(api, { bound: null, newSiteName: () => 'tracker-new' })
+      ).rejects.toThrow(/no backend-resolved origin/);
     });
   });
 

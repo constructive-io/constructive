@@ -14,7 +14,7 @@ import { type AppOrigins, originOf } from '../origins/origins';
 import { type AuthSite, ensureAuthSite } from './auth-site';
 import { authSiteApi } from './auth-site-gql';
 import { deploySiteByRoute, isBucketNotReconciledError, type PutRouteFile } from './route-upload';
-import { makeSiteName, siteUrlFor } from './site-name';
+import { makeSiteName } from './site-name';
 
 export type DeployStaticAppOptions = {
   /** Static output directory (typically `<cwd>/packages/app/out`). */
@@ -177,12 +177,10 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     throw new Error(`Static build output is missing index.html at ${resolvedOut}. Run "pnpm build" and check your framework's static build output directory.`);
   }
 
-  const siteApi = authSiteApi(options.dataEndpoint, options.ownerBearer, options.databaseId);
+  const siteApi = authSiteApi(options.dataEndpoint, options.ownerBearer);
   const site = await ensureAuthSite(siteApi, {
     bound: options.boundSite ?? null,
-    databaseName: options.databaseName,
-    newSiteName: () => makeSiteName(options.projectName || options.databaseName),
-    siteUrl: (hostname) => siteUrlFor(options.dataEndpoint, hostname)
+    newSiteName: () => makeSiteName(options.projectName || options.databaseName)
   });
 
   const apiExecutor = createGraphQLExecutor(options.dataEndpoint, options.ownerBearer);
