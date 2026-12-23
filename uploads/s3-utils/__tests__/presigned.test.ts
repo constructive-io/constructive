@@ -5,9 +5,15 @@
  * Actual S3 integration is tested in the server-test suite.
  */
 
+import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-import { headObject,presignGetUrl, presignPutUrl } from '../src/presigned';
+import {
+  formatContentDisposition,
+  headObject,
+  presignGetUrl,
+  presignPutUrl,
+} from '../src/presigned';
 
 // Mock the AWS SDK modules
 jest.mock('@aws-sdk/s3-request-presigner', () => ({
@@ -90,6 +96,62 @@ describe('presignGetUrl', () => {
       expect.anything(),
       { expiresIn: 3600 },
     );
+  });
+
+  it('sets RFC 6266 / RFC 5987 ResponseContentDisposition for non-ASCII filenames', async () => {
+    const mockGetObjectCommand = GetObjectCommand as unknown as jest.Mock;
+    mockGetObjectCommand.mockClear();
+
+    await presignGetUrl(mockClient, {
+      bucket: 'test-bucket',
+      key: 'originals/abc',
+      filename: 'Screenshot 2026-12-20 at 10.53.11\u202fPM.png',
+    });
+
+    expect(mockGetObjectCommand).toHaveBeenCalledWith({
+      Bucket: 'test-bucket',
+      Key: 'originals/abc',
+      ResponseContentDisposition:
+        'attachment; filename="Screenshot 2026-12-20 at 10.53.11 PM.png"; filename*=UTF-8\'\'Screenshot%202026-12-20%20at%2010.53.11%E2%80%AFPM.png',
+    });
+  });
+});
+
+describe('formatContentDisposition', () => {
+  it('keeps plain ASCII filenames simple', () => {
+    expect(formatContentDisposition('report-2026.pdf')).toBe(
+      'attachment; filename="report-2026.pdf"',
+    );
+  });
+
+  it('sanitizes quotes, backslashes, and control characters in ASCII filenames', () => {
+    expect(formatContentDisposition('bad "name"\\file\r\n.txt')).toBe(
+      'attachment; filename="bad _name__file__.txt"',
+    );
+  });
+
+  it('formats macOS screenshot U+202F narrow no-break space as ASCII fallback + UTF-8 filename*', () => {
+    const header = formatContentDisposition('Screenshot 2026-12-20 at 10.53.11\u202fPM.png');
+    expect(header).toBe(
+      'attachment; filename="Screenshot 2026-12-20 at 10.53.11 PM.png"; filename*=UTF-8\'\'Screenshot%202026-12-20%20at%2010.53.11%E2%80%AFPM.png',
+    );
+    // Every character must be printable US-ASCII (guaranteed ISO-8859-1 safe for S3).
+    expect(/^[\x20-\x7e]+$/.test(header)).toBe(true);
+  });
+
+  it('formats accented, CJK, emoji, and RFC 5987 reserved characters safely', () => {
+    const header = formatContentDisposition("café 报告 🎉 (1)'*.pdf");
+    expect(header).toBe(
+      'attachment; filename="caf_ __ __ (1)\'*.pdf"; filename*=UTF-8\'\'caf%C3%A9%20%E6%8A%A5%E5%91%8A%20%F0%9F%8E%89%20%281%29%27%2A.pdf',
+    );
+    expect(/^[\x20-\x7e]+$/.test(header)).toBe(true);
+  });
+
+  it('handles lone UTF-16 surrogates without throwing', () => {
+    const header = formatContentDisposition('broken-\ud800-name.bin');
+    expect(/^[\x20-\x7e]+$/.test(header)).toBe(true);
+    expect(header).toContain('filename="broken-_-name.bin"');
+    expect(header).toContain("filename*=UTF-8''broken-%EF%BF%BD-name.bin");
   });
 });
 

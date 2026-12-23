@@ -6,6 +6,7 @@ import {
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { formatContentDisposition } from '@constructive-io/s3-utils';
 import { Logger } from '@pgpmjs/logger';
 
 import { s3FailureError } from './s3-failure';
@@ -148,8 +149,7 @@ export async function generatePresignedGetUrl(
   };
 
   if (filename) {
-    const sanitized = filename.replace(/["\\\r\n]/g, '_');
-    params.ResponseContentDisposition = `attachment; filename="${sanitized}"`;
+    params.ResponseContentDisposition = formatContentDisposition(filename);
   }
 
   const command = new GetObjectCommand(params as any);
