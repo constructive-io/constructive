@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.25.20](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.25.19...@agentic-kit/cli@0.25.20) (2026-12-23)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
 ## [0.25.19](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.25.18...@agentic-kit/cli@0.25.19) (2026-12-23)
 
 **Note:** Version bump only for package @agentic-kit/cli

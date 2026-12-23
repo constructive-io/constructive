@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.8](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.7...@agentic-kit/fast-app@0.5.8) (2026-12-23)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
 ## [0.5.7](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.6...@agentic-kit/fast-app@0.5.7) (2026-12-23)
 
 ### Bug Fixes
