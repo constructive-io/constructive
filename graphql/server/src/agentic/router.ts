@@ -19,6 +19,7 @@
  * module is not provisioned.
  */
 
+import { buildIdentityHeaders, type MeteredIdentity, normalizeGatewayUrl } from '@agentic-kit/metering';
 import { OllamaAdapter } from '@agentic-kit/ollama';
 import type { AgentChatConfig, AgentChatScope, BillingClient, LlmConfig } from '@constructive-io/express-context';
 import { isReadOnlyCredential } from '@constructive-io/express-context';
@@ -78,23 +79,224 @@ interface UsageResult {
 
 // ─── Resolved LLM Config ────────────────────────────────────────────────────
 
+interface ChatStreamResult {
+  role?: 'assistant';
+  content: Array<{ type: string; text?: string }>;
+  usage?: Partial<UsageResult>;
+  stopReason?: string;
+  errorMessage?: string;
+}
+
+interface ChatAdapterLike {
+  createModel(modelId: string, overrides?: any): any;
+  stream(
+    model: any,
+    context: { systemPrompt?: string; messages: any[] },
+    options?: { temperature?: number }
+  ): AsyncIterable<{ type: string; delta?: string }> & { result(): Promise<ChatStreamResult> };
+}
+
+interface EmbeddingAdapterLike {
+  embed(text: string, model?: string): Promise<{ embedding: number[]; promptTokens: number }>;
+}
+
 interface ResolvedChatAdapter {
-  adapter: OllamaAdapter;
+  adapter: ChatAdapterLike;
   model: string;
   baseUrl: string;
   provider: string;
 }
 
 interface ResolvedEmbeddingAdapter {
-  adapter: OllamaAdapter;
+  adapter: EmbeddingAdapterLike;
   model: string;
   provider: string;
 }
 
-function resolveChatAdapter(llm: LlmConfig | null): ResolvedChatAdapter | null {
-  const provider = llm?.chatProvider ?? getLlmEnvOptions().chat.provider;
-  const model = llm?.chatModel ?? getLlmEnvOptions().chat.model;
-  const baseUrl = llm?.chatBaseUrl ?? getLlmEnvOptions().chat.baseUrl;
+interface GatewayChatResponse {
+  choices?: Array<{ message?: { content?: string } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+}
+
+interface GatewayEmbedResponse {
+  data?: Array<{ embedding?: number[] }>;
+  usage?: { prompt_tokens?: number; total_tokens?: number };
+}
+
+const ZERO_USAGE: UsageResult = {
+  input: 0,
+  output: 0,
+  reasoning: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0
+};
+
+function toOpenAiMessages(context: { systemPrompt?: string; messages: any[] }): Array<{ role: string; content: string }> {
+  const out: Array<{ role: string; content: string }> = [];
+  if (context.systemPrompt) {
+    out.push({ role: 'system', content: context.systemPrompt });
+  }
+  for (const m of context.messages) {
+    const text = typeof m.content === 'string'
+      ? m.content
+      : Array.isArray(m.content)
+        ? m.content.filter((b: any) => b?.type === 'text' && typeof b.text === 'string').map((b: any) => b.text).join('')
+        : '';
+    if (text) {
+      out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: text });
+    }
+  }
+  return out;
+}
+
+/**
+ * Adapter that routes chat completions and embeddings through the metered
+ * Constructive agentic-server gateway (`AGENTIC_SERVER_URL`).
+ */
+class GatewayAdapter implements ChatAdapterLike, EmbeddingAdapterLike {
+  private readonly root: string;
+  private readonly provider: string;
+  private readonly identity: MeteredIdentity | null;
+
+  constructor(gatewayUrl: string, provider: string, identity: MeteredIdentity | null) {
+    this.root = normalizeGatewayUrl(gatewayUrl);
+    this.provider = provider;
+    this.identity = identity;
+  }
+
+  private headers(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      'X-LLM-Provider': this.provider,
+      ...(this.identity ? buildIdentityHeaders(this.identity) : {})
+    };
+  }
+
+  createModel(modelId: string, overrides?: any) {
+    return { id: modelId, provider: this.provider, baseUrl: this.root, ...overrides };
+  }
+
+  stream(
+    modelDesc: any,
+    context: { systemPrompt?: string; messages: any[] },
+    options?: { temperature?: number }
+  ) {
+    const messages = toOpenAiMessages(context);
+    const completionPromise: Promise<ChatStreamResult> = (async (): Promise<ChatStreamResult> => {
+      try {
+        const response = await fetch(`${this.root}/v1/chat/completions`, {
+          method: 'POST',
+          headers: this.headers(),
+          body: JSON.stringify({
+            model: modelDesc.id,
+            messages,
+            stream: false,
+            ...(options?.temperature !== undefined && { temperature: options.temperature })
+          })
+        });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '');
+          return {
+            role: 'assistant' as const,
+            content: [],
+            usage: ZERO_USAGE,
+            stopReason: 'error',
+            errorMessage: `gateway chat failed: ${response.status}${detail ? ` ${detail}` : ''}`
+          };
+        }
+        const payload = (await response.json()) as GatewayChatResponse;
+        const text = payload.choices?.[0]?.message?.content ?? '';
+        const input = payload.usage?.prompt_tokens ?? 0;
+        const output = payload.usage?.completion_tokens ?? 0;
+        return {
+          role: 'assistant' as const,
+          content: text ? [{ type: 'text', text }] : [],
+          usage: {
+            input,
+            output,
+            reasoning: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: payload.usage?.total_tokens ?? input + output
+          },
+          stopReason: 'stop'
+        };
+      } catch (err: any) {
+        return {
+          role: 'assistant' as const,
+          content: [],
+          usage: ZERO_USAGE,
+          stopReason: 'error',
+          errorMessage: err?.message ?? 'gateway chat failed'
+        };
+      }
+    })();
+
+    return {
+      async *[Symbol.asyncIterator]() {
+        const res = await completionPromise;
+        if (res.stopReason === 'error') return;
+        const text = res.content.map((b) => b.text ?? '').join('');
+        if (text) {
+          yield { type: 'text_delta', delta: text };
+        }
+      },
+      result: () => completionPromise
+    };
+  }
+
+  async embed(text: string, model?: string): Promise<{ embedding: number[]; promptTokens: number }> {
+    const response = await fetch(`${this.root}/v1/embeddings`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ model, input: text })
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(`gateway embed failed: ${response.status}${detail ? ` ${detail}` : ''}`);
+    }
+    const payload = (await response.json()) as GatewayEmbedResponse;
+    const embedding = payload.data?.[0]?.embedding;
+    if (!Array.isArray(embedding) || embedding.length === 0) {
+      throw new Error('gateway embed returned no embedding');
+    }
+    return {
+      embedding,
+      promptTokens: payload.usage?.prompt_tokens ?? payload.usage?.total_tokens ?? 0
+    };
+  }
+}
+
+function resolveMeteredIdentity(
+  ctx: NonNullable<Request['constructive']>,
+  entityId: string
+): MeteredIdentity | null {
+  if (!ctx.databaseId) return null;
+  return {
+    databaseId: ctx.databaseId,
+    entityId,
+    actorId: ctx.userId ?? undefined
+  };
+}
+
+function resolveChatAdapter(
+  llm: LlmConfig | null,
+  identity: MeteredIdentity | null
+): ResolvedChatAdapter | null {
+  const env = getLlmEnvOptions();
+  const provider = llm?.chatProvider ?? env.chat.provider;
+  const model = llm?.chatModel ?? env.chat.model;
+  const baseUrl = llm?.chatBaseUrl ?? env.chat.baseUrl;
+
+  if (env.gateway.url) {
+    return {
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity),
+      model,
+      baseUrl: env.gateway.url,
+      provider
+    };
+  }
 
   if (provider === 'ollama') {
     return { adapter: new OllamaAdapter(baseUrl), model, baseUrl, provider };
@@ -102,10 +304,22 @@ function resolveChatAdapter(llm: LlmConfig | null): ResolvedChatAdapter | null {
   return null;
 }
 
-function resolveEmbeddingAdapter(llm: LlmConfig | null): ResolvedEmbeddingAdapter | null {
-  const provider = llm?.embeddingProvider ?? getLlmEnvOptions().embedding.provider;
-  const model = llm?.embeddingModel ?? getLlmEnvOptions().embedding.model;
-  const baseUrl = llm?.embeddingBaseUrl ?? getLlmEnvOptions().embedding.baseUrl;
+function resolveEmbeddingAdapter(
+  llm: LlmConfig | null,
+  identity: MeteredIdentity | null
+): ResolvedEmbeddingAdapter | null {
+  const env = getLlmEnvOptions();
+  const provider = llm?.embeddingProvider ?? env.embedding.provider;
+  const model = llm?.embeddingModel ?? env.embedding.model;
+  const baseUrl = llm?.embeddingBaseUrl ?? env.embedding.baseUrl;
+
+  if (env.gateway.url) {
+    return {
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity),
+      model,
+      provider
+    };
+  }
 
   if (provider === 'ollama') {
     return { adapter: new OllamaAdapter(baseUrl), model, provider };
@@ -304,7 +518,7 @@ async function handleSendMessage(
   // Resolve shared billing client bound to the RLS-verified route entity and LLM config
   const [billing, llm] = await Promise.all([ctx.useBilling(entityId), ctx.useLlm()]);
 
-  const chatAdapter = resolveChatAdapter(llm);
+  const chatAdapter = resolveChatAdapter(llm, resolveMeteredIdentity(ctx, entityId));
   if (!chatAdapter) {
     res.status(503).json({ error: 'No LLM provider configured' });
     return;
@@ -638,7 +852,7 @@ async function handleEmbed(
   }
 
   const llm = await ctx.useLlm();
-  const embedAdapter = resolveEmbeddingAdapter(llm);
+  const embedAdapter = resolveEmbeddingAdapter(llm, resolveMeteredIdentity(ctx, entityId));
   if (!embedAdapter) {
     res.status(503).json({ error: 'No embedding provider configured' });
     return;

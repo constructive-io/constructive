@@ -23,8 +23,10 @@
 import { context as grafastContext, lambda, object } from 'grafast';
 import type { GraphileConfig } from 'graphile-config';
 import { extendSchema, gql } from 'graphile-utils';
+import { GraphQLError } from 'graphql';
 
-import { llmConfigStore, resolveRequestScope } from '../embedder';
+import { llmConfigStore, type LlmRequestScope, resolveRequestScope } from '../embedder';
+import { getLlmEnvOptions } from '../env';
 import type { ChatFunction, ChunkTableInfo, EmbedderFunction, RagDefaults } from '../types';
 
 // ─── TypeScript Augmentation ────────────────────────────────────────────────
@@ -175,6 +177,45 @@ function assembleContext(
     .join('\n\n---\n\n');
 }
 
+/**
+ * Enforce authentication and billing quota checks on routed GraphQL requests
+ * (`req.constructive` present) before invoking model inference.
+ */
+async function assertInferenceAuthorized(
+  graphqlContext: any,
+  scope: LlmRequestScope,
+  kind: 'chat' | 'embedding'
+): Promise<void> {
+  const ctx = graphqlContext?.constructive;
+  if (!ctx) return;
+
+  const actorId = ctx.userId ?? graphqlContext?.pgSettings?.['jwt.claims.user_id'];
+  if (!actorId) {
+    throw new GraphQLError('Authentication required for LLM inference', {
+      extensions: { code: 'UNAUTHENTICATED', class: 'public' }
+    });
+  }
+
+  if (typeof ctx.useBilling === 'function') {
+    const entityId =
+      graphqlContext?.pgSettings?.['jwt.claims.entity_id'] ??
+      graphqlContext?.pgSettings?.['jwt.claims.organization_id'] ??
+      actorId;
+    const billing = await ctx.useBilling(entityId);
+    if (billing && typeof billing.checkQuota === 'function') {
+      const meter = kind === 'chat'
+        ? (scope.chatModel ?? getLlmEnvOptions().chat.model)
+        : (scope.embeddingModel ?? getLlmEnvOptions().embedding.model);
+      const allowed = await billing.checkQuota(meter);
+      if (!allowed) {
+        throw new GraphQLError(`Token quota exceeded for ${meter}`, {
+          extensions: { code: 'QUOTA_EXCEEDED', class: 'public' }
+        });
+      }
+    }
+  }
+}
+
 // ─── Plugin Factory ─────────────────────────────────────────────────────────
 
 /**
@@ -275,9 +316,9 @@ export function createLlmRagPlugin(
             // Both model calls run under the request's scope: its identity, read
             // from the same claims the chunk search runs with, and its model
             // overrides.
-            return lambda($combined, async (input: any) => llmConfigStore.run(
-              await resolveRequestScope(input.context),
-              async () => {
+            return lambda($combined, async (input: any) => {
+              const scope = await resolveRequestScope(input.context);
+              return llmConfigStore.run(scope, async () => {
                 const {
                   prompt,
                   contextLimit: queryContextLimit,
@@ -290,6 +331,8 @@ export function createLlmRagPlugin(
                 if (!prompt || typeof prompt !== 'string') {
                   throw new Error('RAG_INVALID_PROMPT: prompt is required');
                 }
+
+                await assertInferenceAuthorized(input.context, scope, 'chat');
 
                 if (!embedder) {
                   throw new Error(
@@ -393,20 +436,22 @@ export function createLlmRagPlugin(
                   })),
                   tokensUsed: chatResult.usage.totalTokens
                 };
-              }
-            ));
+              });
+            });
           },
 
           embedText(_$root: any, fieldArgs: any) {
             const $text = fieldArgs.getRaw('text');
             const $context = grafastContext() as any;
 
-            return lambda(object({ text: $text, context: $context }), async ({ text, context }: any) => llmConfigStore.run(
-              await resolveRequestScope(context),
-              async () => {
+            return lambda(object({ text: $text, context: $context }), async ({ text, context }: any) => {
+              const scope = await resolveRequestScope(context);
+              return llmConfigStore.run(scope, async () => {
                 if (!text || typeof text !== 'string') {
                   throw new Error('EMBED_INVALID_TEXT: text is required');
                 }
+
+                await assertInferenceAuthorized(context, scope, 'embedding');
 
                 if (!embedder) {
                   throw new Error(
@@ -427,8 +472,8 @@ export function createLlmRagPlugin(
                   vector,
                   dimensions: vector.length
                 };
-              }
-            ));
+              });
+            });
           }
         }
       }

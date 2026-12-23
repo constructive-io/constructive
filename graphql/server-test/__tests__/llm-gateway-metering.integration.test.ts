@@ -16,7 +16,6 @@
  */
 
 import type { InferenceEntry } from 'agentic-server';
-import { createLlmRagPlugin } from 'graphile-llm';
 import http from 'http';
 import path from 'path';
 import type supertest from 'supertest';
@@ -168,7 +167,6 @@ describe('server-side embeddings are recorded by the gateway', () => {
       {
         schemas: ['simple-pets-public', 'simple-pets-pets-public', schema],
         authRole: 'anonymous',
-        graphile: { preset: { plugins: [createLlmRagPlugin()] } },
         server: { useRouting: true, api: { isPublic: false, metaSchemas } }
       },
       [

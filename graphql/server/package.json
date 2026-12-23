@@ -43,6 +43,7 @@
     "backend"
   ],
   "dependencies": {
+    "@agentic-kit/metering": "workspace:^",
     "@agentic-kit/ollama": "workspace:*",
     "@constructive-io/captcha": "workspace:^",
     "@constructive-io/csrf": "workspace:^",

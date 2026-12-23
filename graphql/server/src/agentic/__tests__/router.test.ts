@@ -966,4 +966,135 @@ describe('agentic-server router', () => {
       expect(res.body).toEqual(expect.objectContaining({ entity_id: ENTITY_ID }));
     });
   });
+
+  describe('AGENTIC_SERVER_URL metered gateway routing', () => {
+    const DATABASE_ID = '00000000-0000-4000-8000-00000000db01';
+    let server: http.Server;
+    let gatewayUrl: string;
+    let capturedRequests: Array<{ path: string; headers: http.IncomingHttpHeaders; body: any }>;
+    let nextStatus = 200;
+    const prevGatewayUrl = process.env.AGENTIC_SERVER_URL;
+
+    beforeAll(async () => {
+      capturedRequests = [];
+      server = http.createServer((req, res) => {
+        const chunks: Buffer[] = [];
+        req.on('data', (c) => chunks.push(c));
+        req.on('end', () => {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          capturedRequests.push({ path: req.url ?? '', headers: req.headers, body });
+
+          if (nextStatus !== 200) {
+            res.writeHead(nextStatus, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: { message: 'upstream failed' } }));
+            return;
+          }
+
+          if (req.url === '/v1/chat/completions') {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              choices: [{ message: { role: 'assistant', content: 'Answer from metered gateway' } }],
+              usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 }
+            }));
+            return;
+          }
+
+          if (req.url === '/v1/embeddings') {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              data: [{ embedding: [0.25, 0.5, 0.75], index: 0 }],
+              usage: { prompt_tokens: 4, total_tokens: 4 }
+            }));
+            return;
+          }
+
+          res.writeHead(404);
+          res.end();
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+      const addr = server.address();
+      if (!addr || typeof addr === 'string') throw new Error('failed to bind mock gateway');
+      gatewayUrl = `http://127.0.0.1:${addr.port}`;
+      process.env.AGENTIC_SERVER_URL = gatewayUrl;
+    });
+
+    beforeEach(() => {
+      capturedRequests = [];
+      nextStatus = 200;
+    });
+
+    afterAll(async () => {
+      if (prevGatewayUrl === undefined) {
+        delete process.env.AGENTIC_SERVER_URL;
+      } else {
+        process.env.AGENTIC_SERVER_URL = prevGatewayUrl;
+      }
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+
+    it('routes chat messages through AGENTIC_SERVER_URL with identity headers for any provider', async () => {
+      const ctx = createMockConstructiveContext({
+        llmConfig: {
+          chatProvider: 'openai',
+          chatModel: 'gpt-4o-mini',
+          chatBaseUrl: null,
+          embeddingProvider: 'openai',
+          embeddingModel: 'text-embedding-3-small',
+          embeddingBaseUrl: null
+        } as any
+      });
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-1/messages`)
+        .send({ messages: [{ role: 'user', content: 'Summarize my CRM contacts' }], stream: true });
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('Answer from metered gateway');
+      expect(res.text).toContain('data: [DONE]');
+
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].path).toBe('/v1/chat/completions');
+      expect(capturedRequests[0].headers['x-database-id']).toBe(DATABASE_ID);
+      expect(capturedRequests[0].headers['x-entity-id']).toBe(ENTITY_ID);
+      expect(capturedRequests[0].headers['x-actor-id']).toBe(USER_ID);
+      expect(capturedRequests[0].headers['x-llm-provider']).toBe('openai');
+      expect(capturedRequests[0].body.model).toBe('gpt-4o-mini');
+    });
+
+    it('routes embeddings through AGENTIC_SERVER_URL with identity headers', async () => {
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'enterprise customers' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data[0].embedding).toEqual([0.25, 0.5, 0.75]);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].path).toBe('/v1/embeddings');
+      expect(capturedRequests[0].headers['x-database-id']).toBe(DATABASE_ID);
+      expect(capturedRequests[0].headers['x-entity-id']).toBe(ENTITY_ID);
+      expect(capturedRequests[0].headers['x-actor-id']).toBe(USER_ID);
+    });
+
+    it('returns 502 on batch when the gateway fails', async () => {
+      nextStatus = 502;
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-1/messages`)
+        .send({ messages: [{ role: 'user', content: 'Hello' }], stream: false });
+
+      expect(res.status).toBe(502);
+      expect(res.body).toEqual({ error: 'Model provider failed' });
+    });
+  });
 });
