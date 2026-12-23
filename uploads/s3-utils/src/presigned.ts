@@ -66,6 +66,41 @@ export interface HeadObjectResult {
 
 // --- Functions ---
 
+function encodeRFC5987ValueChars(str: string): string {
+  return encodeURIComponent(str).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+/**
+ * Format an RFC 6266 / RFC 5987 `Content-Disposition: attachment` header value.
+ *
+ * AWS S3 rejects `response-content-disposition` values containing characters
+ * outside ISO-8859-1 (such as U+202F narrow no-break space in macOS screenshot
+ * filenames). The returned header is always printable US-ASCII: plain ASCII
+ * filenames use `filename="..."`; filenames with non-ASCII characters add an
+ * ASCII fallback plus a UTF-8 `filename*=` parameter.
+ */
+export function formatContentDisposition(filename: string): string {
+  // eslint-disable-next-line no-control-regex
+  const clean = filename.replace(/[\x00-\x1f\x7f]/g, '_');
+  const asciiFallback = clean
+    .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+    .replace(/["\\]/g, '_')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[^\x20-\x7e]/g, '_');
+
+  // eslint-disable-next-line no-control-regex
+  if (!/[^\x20-\x7e]/.test(clean)) {
+    return `attachment; filename="${asciiFallback}"`;
+  }
+
+  const utf8Safe = Buffer.from(clean, 'utf8').toString('utf8');
+  const encoded = encodeRFC5987ValueChars(utf8Safe);
+  return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+}
+
 /**
  * Generate a presigned PUT URL for uploading a file to S3.
  *
@@ -106,8 +141,7 @@ export async function presignGetUrl(
   };
 
   if (filename) {
-    const sanitized = filename.replace(/["\\\r\n]/g, '_');
-    params.ResponseContentDisposition = `attachment; filename="${sanitized}"`;
+    params.ResponseContentDisposition = formatContentDisposition(filename);
   }
 
   const command = new GetObjectCommand(params as any);

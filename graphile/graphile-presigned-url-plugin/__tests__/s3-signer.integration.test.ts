@@ -343,6 +343,25 @@ describe('s3-signer integration (RustFS)', () => {
       expect(disposition).toContain('my-download.txt');
     });
 
+    it('should encode non-ASCII filenames (e.g. macOS screenshot U+202F) using RFC 5987', async () => {
+      const filename = 'Screenshot 2026-12-20 at 10.53.11\u202fPM.png';
+      const getUrl = await generatePresignedGetUrl(s3Config, GET_KEY, 3600, filename);
+
+      const parsed = new URL(getUrl);
+      const param = parsed.searchParams.get('response-content-disposition');
+      expect(param).toBe(
+        'attachment; filename="Screenshot 2026-12-20 at 10.53.11 PM.png"; filename*=UTF-8\'\'Screenshot%202026-12-20%20at%2010.53.11%E2%80%AFPM.png',
+      );
+      expect(/^[\x20-\x7e]+$/.test(param!)).toBe(true);
+
+      const response = await fetch(getUrl);
+      expect(response.status).toBe(200);
+
+      const disposition = response.headers.get('content-disposition');
+      expect(disposition).toContain('filename="Screenshot 2026-12-20 at 10.53.11 PM.png"');
+      expect(disposition).toContain("filename*=UTF-8''Screenshot%202026-12-20%20at%2010.53.11%E2%80%AFPM.png");
+    });
+
     it('should respect custom expiry', async () => {
       const url = await generatePresignedGetUrl(s3Config, GET_KEY, 120);
       expect(url).toContain('X-Amz-Expires=120');
