@@ -185,6 +185,8 @@ export interface ChunkTableInfo {
   contentField: string;
   /** Model the chunks embedding column records (`@embeddingModel`); unset, the request's model */
   embeddingModel?: string;
+  /** FK column naming the file artifact a chunk's text came from; unset when the table has none */
+  artifactFkField?: string;
 }
 
 // ─── Plugin Options ─────────────────────────────────────────────────────────
