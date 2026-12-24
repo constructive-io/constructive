@@ -2,7 +2,7 @@ import type { PlanAgent, ToolFailure, ToolFailureCode } from '@agentic-kit/harne
 import { api, auth, modules } from '@constructive-io/sdk';
 
 import { createDataTokenExpiryPolicy, type DataTokenExpiryPolicy } from './data-token-expiry';
-import { phantomFailure, probeDatabase, probeDatabaseDataPlane, type UnreachableCause } from './db-probe';
+import { awaitDataPlane, DATA_PLANE_GRACE_MS, phantomFailure, probeDatabase, type UnreachableCause } from './db-probe';
 import { failureFromError, failureFromErrors, failureText, invalidBinding, NEW_DATABASE, noBackendFailure, signedOutFailure } from './failure';
 import { statusAdapter } from './graphql-http';
 import {
@@ -608,10 +608,11 @@ async function resolveSchemaId(
   const appPublic = (result.data.schemas?.nodes ?? []).find((s) => s?.name === 'app_public');
   if (!appPublic?.id) return { failure: phantomFailure(databaseId) };
   // The platform's schema rows are metadata: a physical drop leaves them behind. Ask the app endpoint when the
-  // binding carries one, so a database whose schemas are gone is named a phantom instead of resolved as live.
+  // binding carries one, allowing a short grace period for freshly provisioned routing to propagate before
+  // naming the database a phantom.
   if (dataEndpoint) {
-    const physical = await probeDatabaseDataPlane(dataEndpoint);
-    if (physical.status === 'phantom') return { failure: phantomFailure(databaseId) };
+    const physical = await awaitDataPlane(dataEndpoint, { deadlineMs: DATA_PLANE_GRACE_MS });
+    if (physical.status === 'unrouted') return { failure: phantomFailure(databaseId) };
   }
   return { id: appPublic.id };
 }

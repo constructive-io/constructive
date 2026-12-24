@@ -24,13 +24,17 @@ jest.mock('@constructive-io/sdk', () => ({
     }),
   },
 }));
-jest.mock('../src/db-probe', () => ({ probeDatabase: jest.fn() }));
+jest.mock('../src/db-probe', () => ({
+  ...jest.requireActual('../src/db-probe'),
+  probeDatabase: jest.fn(),
+  awaitDataPlane: jest.fn(),
+}));
 
 import { createConstructiveGatePolicy } from '@agentic-kit/harness';
 
 import { constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
-import { type DatabaseProbe, probeDatabase } from '../src/db-probe';
+import { awaitDataPlane, type DatabaseProbe, probeDatabase } from '../src/db-probe';
 import { type GraphQLError, NoAnswerError, unansweredError } from '../src/graphql-http';
 import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
@@ -40,6 +44,7 @@ import { memoryProjectStore, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
+const mockAwaitDataPlane = awaitDataPlane as jest.MockedFunction<typeof awaitDataPlane>;
 const API = 'http://api.localhost:3000/graphql';
 
 type Ticket = { id: string; status: string; bootstrapStatus: string; databaseId: string | null; createdAt?: string };
@@ -103,6 +108,8 @@ beforeEach(() => {
   mockListOwn.mockResolvedValue(listed());
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => found(databaseId));
+  mockAwaitDataPlane.mockReset();
+  mockAwaitDataPlane.mockResolvedValue({ status: 'present' });
   useHost();
 });
 

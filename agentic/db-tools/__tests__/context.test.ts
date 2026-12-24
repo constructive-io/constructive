@@ -5,7 +5,7 @@ import path from 'node:path';
 jest.mock('../src/db-probe', () => ({
   ...jest.requireActual('../src/db-probe'),
   probeDatabase: jest.fn(),
-  probeDatabaseDataPlane: jest.fn(),
+  awaitDataPlane: jest.fn(),
 }));
 jest.mock('@constructive-io/sdk', () => ({
   api: { createClient: jest.fn() },
@@ -22,7 +22,7 @@ import {
   resolveDataToken,
   resolveProjectContext,
 } from '../src/context';
-import { probeDatabase, probeDatabaseDataPlane } from '../src/db-probe';
+import { awaitDataPlane, probeDatabase } from '../src/db-probe';
 import { configureHost, getHost, type PreviewToken, type ToolsHost } from '../src/host';
 import { createConstructiveDbTools, createDbTools, describeSchemaTool } from '../src';
 import { memoryProjectStore, storedApi, testEndpointHost, writeBinding } from './fake-backend';
@@ -63,7 +63,7 @@ function useApp(
 }
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
-const mockDataPlane = probeDatabaseDataPlane as jest.MockedFunction<typeof probeDatabaseDataPlane>;
+const mockDataPlane = awaitDataPlane as jest.MockedFunction<typeof awaitDataPlane>;
 const mockCreateClient = api.createClient as jest.Mock;
 
 const schemaClient = {
@@ -608,10 +608,10 @@ describe('the project entry as the data-plane source', () => {
     expect(resolved.failure).toBeUndefined();
   });
 
-  it('names a phantom when the app endpoint no longer serves a schema, though the platform rows still say app_public exists', async () => {
+  it('names a phantom when the app endpoint stays unrouted past the grace period, though the platform rows still say app_public exists', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } } as never);
     useApp();
-    mockDataPlane.mockResolvedValue({ status: 'phantom' });
+    mockDataPlane.mockResolvedValue({ status: 'unrouted' });
 
     const resolved = await resolveProjectContext(dir);
 

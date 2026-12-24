@@ -32,18 +32,19 @@ export function withRequestSignal<T>(signal: AbortSignal, work: () => T): T {
   return runSignal.run(signal, work);
 }
 
-/** Waits `ms`, or less when the run's signal (`withRequestSignal`) aborts; true when the run has stopped. */
-export function pauseInRun(ms: number): Promise<boolean> {
-  const signal = runSignal.getStore();
-  if (signal?.aborted) return Promise.resolve(true);
+/** Waits `ms`, or less when the run's signal (`withRequestSignal`) or `signal` aborts; true when stopped. */
+export function pauseInRun(ms: number, signal?: AbortSignal): Promise<boolean> {
+  const run = runSignal.getStore();
+  const active = run && signal ? AbortSignal.any([run, signal]) : run ?? signal;
+  if (active?.aborted) return Promise.resolve(true);
   return new Promise((resolve) => {
     const done = (): void => {
       clearTimeout(timer);
-      signal?.removeEventListener('abort', done);
-      resolve(signal?.aborted === true);
+      active?.removeEventListener('abort', done);
+      resolve(active?.aborted === true);
     };
     const timer = setTimeout(done, ms);
-    signal?.addEventListener('abort', done, { once: true });
+    active?.addEventListener('abort', done, { once: true });
   });
 }
 

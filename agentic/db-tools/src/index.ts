@@ -126,8 +126,13 @@ export {
   type ResolveResult,
 } from './context';
 export {
+  awaitDataPlane,
+  type AwaitDataPlaneOptions,
+  DATA_PLANE_GRACE_MS,
+  DATA_PLANE_PROVISION_DEADLINE_MS,
   type DatabaseProbe,
   type DatabaseSchemaProbe,
+  type DataPlaneWait,
   probeBoundDatabase,
   probeDatabase,
   probeDatabaseDataPlane,

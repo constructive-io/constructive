@@ -24,10 +24,14 @@ jest.mock('@constructive-io/sdk', () => ({
     }),
   },
 }));
-jest.mock('../src/db-probe', () => ({ probeDatabase: jest.fn() }));
+jest.mock('../src/db-probe', () => ({
+  ...jest.requireActual('../src/db-probe'),
+  probeDatabase: jest.fn(),
+  awaitDataPlane: jest.fn(),
+}));
 
 import type { RunCommand } from '../src/app-workspace';
-import { probeDatabase } from '../src/db-probe';
+import { awaitDataPlane, probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { createProvisionDatabaseTool, createReplaceDatabaseTool } from '../src/tools/provision-database';
@@ -35,6 +39,7 @@ import { memoryProjectStore, testEndpointHost } from './fake-backend';
 import { writeBinding } from './fake-backend';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
+const mockAwaitDataPlane = awaitDataPlane as jest.MockedFunction<typeof awaitDataPlane>;
 const API = 'http://api.localhost:3000/graphql';
 
 const pending = (id: string) => ({ id, status: 'pending', bootstrapStatus: 'pending', databaseId: null as string | null });
@@ -78,6 +83,8 @@ beforeEach(() => {
   mockListOwn.mockResolvedValue({ databaseProvisionModules: { nodes: [] } });
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => ({ status: 'found', databaseId, ownerId: 'b0000000-0000-4000-8000-000000000001' }));
+  mockAwaitDataPlane.mockReset();
+  mockAwaitDataPlane.mockResolvedValue({ status: 'present' });
   configureHost({
     account: () => ({ userId: 'b0000000-0000-4000-8000-000000000001', accessToken: 'account-token', apiKey: 'account-api-key' }),
     backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: 'http://modules.localhost:3000/graphql' }),
