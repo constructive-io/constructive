@@ -36,9 +36,14 @@ export async function changedSince<Row, Where extends object = object>(
   ) => Promise<readonly Row[] | null | undefined>,
 ): Promise<Row[]> {
   const first = options.pageSize ?? DEFAULT_PAGE_SIZE;
+  const existingUpdatedAt = (
+    options.where as { updatedAt?: Record<string, unknown> } | undefined
+  )?.updatedAt;
   const where = {
     ...options.where,
-    ...(options.since ? { updatedAt: { greaterThan: options.since } } : {}),
+    ...(options.since
+      ? { updatedAt: { ...existingUpdatedAt, greaterThan: options.since } }
+      : {}),
   } as ChangedPage<Where>['where'];
   const all: Row[] = [];
   for (;;) {
@@ -91,11 +96,14 @@ export async function missingIds<
   if (unique.length === 0) return [];
   const chunkSize = options.chunkSize ?? DEFAULT_PAGE_SIZE;
   const existing = new Set<Id>();
+  const existingId = (
+    options.where as { id?: Record<string, unknown> } | undefined
+  )?.id;
   for (let offset = 0; offset < unique.length; offset += chunkSize) {
     const chunk = unique.slice(offset, offset + chunkSize);
     const where = {
       ...options.where,
-      id: { in: chunk },
+      id: { ...existingId, in: chunk },
     } as MissingIdsPage<Where, Id>['where'];
     const rows = (await fetchPage({ where, first: chunk.length })) ?? [];
     for (const row of rows) existing.add(row.id);
@@ -185,11 +193,12 @@ export function syncedColumns<Local, Patch extends object, Row>() {
         return { patch, sent };
       },
       owed(local, pending, sent) {
-        return names.filter(
-          (name) =>
-            pending.includes(name) &&
-            !(name in sent && same(name, columns[name].local(local), sent[name])),
-        );
+        return names.filter((name) => {
+          if (!pending.includes(name)) return false;
+          if (!(name in sent)) return true;
+          const current = columns[name].local(local);
+          return current === undefined || !same(name, current, sent[name]);
+        });
       },
       adopt(local, row, name, pending) {
         if (pending.includes(name)) return undefined;
@@ -218,6 +227,8 @@ export type PendingWritesOptions<Change> = {
  */
 export class PendingWrites<Change> {
   private items = new Map<string, Change[]>();
+  private draining = new Map<string, Promise<void>>();
+  private inFlight = new Set<string>();
   private coalesce?: (pending: readonly Change[], next: Change) => Change[];
 
   constructor(options: PendingWritesOptions<Change> = {}) {
@@ -226,9 +237,17 @@ export class PendingWrites<Change> {
 
   enqueue(key: string, change: Change): void {
     const current = this.items.get(key) ?? [];
-    const next = this.coalesce
-      ? this.coalesce(current, change)
-      : [...current, change];
+    let next: Change[];
+    if (this.coalesce) {
+      if (this.inFlight.has(key) && current.length > 0) {
+        // Never coalesce into the head item that is currently in flight.
+        next = [current[0], ...this.coalesce(current.slice(1), change)];
+      } else {
+        next = this.coalesce(current, change);
+      }
+    } else {
+      next = [...current, change];
+    }
     if (next.length > 0) this.items.set(key, next);
     else this.items.delete(key);
   }
@@ -259,6 +278,24 @@ export class PendingWrites<Change> {
     key: string,
     apply: (change: Change) => Promise<void>,
   ): Promise<void> {
+    const previous = this.draining.get(key) ?? Promise.resolve();
+    const run = previous
+      .catch(() => {})
+      .then(() => this.drainSerialized(key, apply));
+    this.draining.set(key, run);
+    try {
+      await run;
+    } finally {
+      if (this.draining.get(key) === run) {
+        this.draining.delete(key);
+      }
+    }
+  }
+
+  private async drainSerialized(
+    key: string,
+    apply: (change: Change) => Promise<void>,
+  ): Promise<void> {
     for (;;) {
       const list = this.items.get(key);
       if (!list || list.length === 0) {
@@ -266,7 +303,12 @@ export class PendingWrites<Change> {
         return;
       }
       const head = list[0];
-      await apply(head);
+      this.inFlight.add(key);
+      try {
+        await apply(head);
+      } finally {
+        this.inFlight.delete(key);
+      }
       const latest = this.items.get(key);
       if (!latest || latest.length === 0) {
         this.items.delete(key);

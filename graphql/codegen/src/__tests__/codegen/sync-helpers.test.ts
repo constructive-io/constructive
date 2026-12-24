@@ -221,5 +221,97 @@ describe('ORM sync helpers', () => {
       ]);
       expect(queue.has('k1')).toBe(false);
     });
+
+    it('serializes overlapping drains and preserves in-flight head during coalesce', async () => {
+      type Op = { step: number; status: string };
+      const queue = new PendingWrites<Op>({
+        coalesce: (pending, next) => {
+          const last = pending[pending.length - 1];
+          if (last && last.step === next.step) {
+            return [...pending.slice(0, -1), next];
+          }
+          return [...pending, next];
+        },
+      });
+      queue.enqueue('k1', { step: 1, status: 'running' });
+      const applied: Op[] = [];
+      let started!: () => void;
+      const firstStarted = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      const d1 = queue.drain('k1', async (op) => {
+        applied.push(op);
+        if (op.status === 'running') {
+          started();
+          await gate;
+        }
+      });
+      await firstStarted;
+      queue.enqueue('k1', { step: 1, status: 'done' });
+      const d2 = queue.drain('k1', async (op) => {
+        applied.push(op);
+      });
+      release();
+      await Promise.all([d1, d2]);
+
+      expect(applied).toEqual([
+        { step: 1, status: 'running' },
+        { step: 1, status: 'done' },
+      ]);
+      expect(queue.has('k1')).toBe(false);
+    });
+
+    it('merges same-field filters in changedSince and missingIds, and guards undefined in owed', async () => {
+      const seenChanged: Array<Record<string, unknown>> = [];
+      await changedSince(
+        {
+          since: '2026-01-01T00:00:00Z',
+          where: { updatedAt: { lessThan: '2026-01-02T00:00:00Z' } },
+        },
+        async (page) => {
+          seenChanged.push(page.where as Record<string, unknown>);
+          return [];
+        },
+      );
+      expect(seenChanged[0].updatedAt).toEqual({
+        lessThan: '2026-01-02T00:00:00Z',
+        greaterThan: '2026-01-01T00:00:00Z',
+      });
+
+      const seenMissing: Array<Record<string, unknown>> = [];
+      await missingIds(
+        { ids: ['a', 'b'], where: { id: { notEqualTo: 'z' } } },
+        async (page) => {
+          seenMissing.push(page.where as Record<string, unknown>);
+          return [];
+        },
+      );
+      expect(seenMissing[0].id).toEqual({
+        notEqualTo: 'z',
+        in: ['a', 'b'],
+      });
+
+      const cols = syncedColumns<
+        { tag?: { name: string } },
+        { tag?: string },
+        { tag?: string }
+      >()({
+        tag: {
+          local: (l) => l.tag,
+          patch: (v) => ({ tag: v.name }),
+          listed: (r) => (r.tag ? { name: r.tag } : undefined),
+          adopt: (l, v) => ({ ...l, tag: v }),
+          same: (a, b) => a.name === b.name,
+        },
+      });
+      const { sent } = cols.outgoing({ tag: { name: 'a' } }, ['tag']);
+      // Local value was cleared to undefined while push was in flight: must not throw in `same`.
+      expect(cols.owed({}, ['tag'], sent)).toEqual(['tag']);
+    });
   });
 });
