@@ -114,6 +114,21 @@ export function generateSelectTypesFile(): GeneratedClientFile {
   };
 }
 
+/**
+ * Generate the sync.ts file (changedSince, missingIds, syncedColumns, PendingWrites)
+ *
+ * Reads from the templates directory for proper type checking.
+ */
+export function generateSyncFile(): GeneratedClientFile {
+  return {
+    fileName: 'sync.ts',
+    content: readTemplateFile(
+      'sync.ts',
+      'Sync Helpers - Incremental pull, delete detection, column sync, and write retries',
+    ),
+  };
+}
+
 function createImportDeclaration(
   moduleSpecifier: string,
   namedImports: string[],
@@ -230,6 +245,9 @@ export function generateCreateClientFile(
 
   // export * from './select-types';
   statements.push(t.exportAllDeclaration(t.stringLiteral('./select-types')));
+
+  // export * from './sync';
+  statements.push(t.exportAllDeclaration(t.stringLiteral('./sync')));
 
   // Re-export all models
   statements.push(t.exportAllDeclaration(t.stringLiteral('./models')));
