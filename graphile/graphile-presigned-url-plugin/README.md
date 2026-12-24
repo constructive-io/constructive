@@ -18,6 +18,7 @@ Presigned URL upload plugin for PostGraphile v5.
 
 - Per-files-table `upload<FilesType>` mutations — generate presigned PUT URLs for direct client-to-S3 upload; use `createStorageClient` from `@constructive-io/graphql-query` with `storageTransport` from `@constructive-io/upload-client` for client orchestration
 - `downloadUrl` computed field — presigned GET URLs for private files, public URLs for public files
+- `artifact(kind, name, langCode)` on files tables tagged `@hasArtifacts` — one row of the `<files>_artifacts` companion, under its RLS
 - `maxBulkFiles` field on bucket types — the most files one bulk-upload call accepts (`storage_module.max_bulk_files`, default 100)
 - Independent server-allocated object keys (`originals/<UUID>`), with SHA-256 integrity and deduplication of confirmed content in the same logical slot
 - Per-bucket MIME type and file size validation

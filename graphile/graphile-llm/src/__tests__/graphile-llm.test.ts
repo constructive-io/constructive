@@ -765,6 +765,7 @@ describe('RAG plugin schema enrichment', () => {
           similarity: number;
           tableName: string;
           parentId: string;
+          artifactId: string | null;
         }>;
         tokensUsed: number | null;
       };
@@ -777,6 +778,7 @@ describe('RAG plugin schema enrichment', () => {
             similarity
             tableName
             parentId
+            artifactId
           }
           tokensUsed
         }
@@ -804,6 +806,10 @@ describe('RAG plugin schema enrichment', () => {
       expect(source.tableName).toBe('articles');
       expect(source.parentId).toBeTruthy();
     }
+
+    // Only the second chunk was made from an artifact
+    const artifactIds = rag!.sources.slice(0, 2).map((source) => source.artifactId);
+    expect(artifactIds).toEqual([null, '0a000000-0000-0000-0000-000000000001']);
   });
 
   it('ragQuery embeds the prompt with the model the chunks vector column records', async () => {

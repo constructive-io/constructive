@@ -3,13 +3,14 @@
  *
  * Provides a convenient preset for including presigned URL upload support
  * in PostGraphile. Combines the main mutation plugin (requestUploadUrl)
- * with the downloadUrl computed field plugin.
+ * with the downloadUrl and artifact(kind) field plugins.
  */
 
 import type { GraphileConfig } from 'graphile-config';
 
 import { createBulkLimitPlugin } from './bulk-limit-field';
 import { createDownloadUrlPlugin } from './download-url-field';
+import { createFileArtifactPlugin } from './file-artifact-field';
 import { createFileRefUrlsPlugin } from './file-ref-urls';
 import { createPresignedUrlPlugin } from './plugin';
 import type { PresignedUrlPluginOptions } from './types';
@@ -40,6 +41,7 @@ export function PresignedUrlPreset(
       createPresignedUrlPlugin(options),
       createDownloadUrlPlugin(options),
       createFileRefUrlsPlugin(options),
+      createFileArtifactPlugin(),
       createBulkLimitPlugin(),
     ],
   };

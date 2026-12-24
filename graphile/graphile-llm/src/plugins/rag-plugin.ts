@@ -44,6 +44,7 @@ declare global {
 const DEFAULT_CONTEXT_LIMIT = 5;
 const DEFAULT_MAX_TOKENS = 4000;
 const DEFAULT_MIN_SIMILARITY = 0;
+const ARTIFACT_FK_FIELD = 'artifact_id';
 const DEFAULT_SYSTEM_PROMPT =
   'You are a helpful assistant. Answer the user\'s question based ONLY on the ' +
   'following context. If the context does not contain enough information to ' +
@@ -105,24 +106,32 @@ function discoverChunkTables(build: any): ChunkTableInfo[] {
 
     const info = parseHasChunksTag(tags.hasChunks, c);
     if (info) {
-      const embeddingModel = chunksEmbeddingModel(pgRegistry, info);
-      chunkTables.push(embeddingModel ? { ...info, embeddingModel } : info);
+      const chunksCodec = findChunksCodec(pgRegistry, info);
+      const embeddingModel = chunksEmbeddingModel(chunksCodec, info);
+      chunkTables.push({
+        ...info,
+        ...(embeddingModel && { embeddingModel }),
+        ...(chunksCodec?.attributes?.[ARTIFACT_FK_FIELD] && { artifactFkField: ARTIFACT_FK_FIELD })
+      });
     }
   }
 
   return chunkTables;
 }
 
+function findChunksCodec(pgRegistry: any, info: ChunkTableInfo): any {
+  return Object.values(pgRegistry.pgCodecs || {}).find((codec: any) => {
+    const pg = codec?.extensions?.pg;
+    return pg?.name === info.chunksTableName
+      && (!info.chunksSchema || pg?.schemaName === info.chunksSchema);
+  });
+}
+
 /**
  * The model the chunks table's vector column records with `@embeddingModel`.
  * Two models' vectors are not comparable, so the prompt is embedded with it.
  */
-function chunksEmbeddingModel(pgRegistry: any, info: ChunkTableInfo): string | undefined {
-  const chunksCodec = Object.values(pgRegistry.pgCodecs || {}).find((codec: any) => {
-    const pg = codec?.extensions?.pg;
-    return pg?.name === info.chunksTableName
-      && (!info.chunksSchema || pg?.schemaName === info.chunksSchema);
-  }) as any;
+function chunksEmbeddingModel(chunksCodec: any, info: ChunkTableInfo): string | undefined {
   const named = chunksCodec?.attributes?.[info.embeddingField]?.extensions?.tags?.embeddingModel;
   return typeof named === 'string' && named ? named : undefined;
 }
@@ -144,11 +153,13 @@ function buildChunkSearchSql(
   const embeddingCol = `"${table.embeddingField}"`;
   const contentCol = `"${table.contentField}"`;
   const parentFkCol = `"${table.parentFkField}"`;
+  const artifactFkCol = table.artifactFkField ? `"${table.artifactFkField}"::text` : 'NULL::text';
 
   let text = `
     SELECT
       ${contentCol} AS content,
       ${parentFkCol}::text AS parent_id,
+      ${artifactFkCol} AS artifact_id,
       (${embeddingCol} <=> $1::vector) AS distance
     FROM ${qualifiedTable}
   `;
@@ -244,6 +255,8 @@ export function createLlmRagPlugin(
           tableName: String
           """The parent row ID this chunk belongs to."""
           parentId: String
+          """The file artifact this chunk's text came from; null when it is the parent row's own text."""
+          artifactId: String
         }
 
         """Response from a RAG (Retrieval-Augmented Generation) query."""
@@ -374,6 +387,7 @@ export function createLlmRagPlugin(
                 const allChunks: Array<{
                   content: string;
                   parent_id: string;
+                  artifact_id: string | null;
                   distance: number;
                   table_name: string;
                 }> = [];
@@ -387,6 +401,7 @@ export function createLlmRagPlugin(
                         allChunks.push({
                           content: row.content,
                           parent_id: row.parent_id,
+                          artifact_id: row.artifact_id,
                           distance: parseFloat(row.distance),
                           table_name: table.parentCodecName
                         });
@@ -432,7 +447,8 @@ export function createLlmRagPlugin(
                     content: chunk.content,
                     similarity: 1 - chunk.distance,
                     tableName: chunk.table_name,
-                    parentId: chunk.parent_id
+                    parentId: chunk.parent_id,
+                    artifactId: chunk.artifact_id
                   })),
                   tokensUsed: chatResult.usage.totalTokens
                 };
