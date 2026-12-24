@@ -63,14 +63,19 @@ export const turnstileVerifier = (settings?: CaptchaOptions): StepUpProofVerifie
     expectedHostnames: settings.expectedHostnames,
     remoteip: req.clientIp
   });
-  if (verdict.testingKey) {
-    log.warn(
-      '[step-up-proof] testing-key: CAPTCHA_SECRET_KEY is a Turnstile testing key. It does not check for a human, and the hostname rule is skipped for its tokens.'
-    );
-  }
   if (verdict.outcome === 'refused') {
     logRefusal(verdict.reason, 'refusing the step-up proof', verdict.detail);
     return false;
+  }
+  // A testing secret accepts any token, so its answer says nothing about a human.
+  if (verdict.testingKey && settings.testingKeyProof !== true) {
+    log.warn(
+      '[step-up-proof] testing-key: CAPTCHA_SECRET_KEY is a Turnstile testing key, which accepts any token. Refusing the step-up proof; set CAPTCHA_TESTING_KEY_PROOF=true to accept it in a test environment.'
+    );
+    return false;
+  }
+  if (verdict.testingKey) {
+    log.warn('[step-up-proof] testing-key: recording a proof under a Turnstile testing key (CAPTCHA_TESTING_KEY_PROOF).');
   }
   return true;
 };

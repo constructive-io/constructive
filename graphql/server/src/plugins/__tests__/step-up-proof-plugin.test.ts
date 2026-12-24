@@ -245,9 +245,20 @@ describe('the turnstile verifier', () => {
     }
   );
 
-  it('accepts under a testing key, as the captcha gate does', async () => {
+  it('refuses a token accepted under a testing key, which checks for no human', async () => {
     verifyTurnstileToken.mockResolvedValue({ outcome: 'accepted', testingKey: true });
-    await expect(turnstileVerifier(settings)('a-token', request())).resolves.toBe(true);
+    await expect(turnstileVerifier(settings)('a-token', request())).resolves.toBe(false);
+    await expect(turnstileVerifier({ ...settings, testingKeyProof: false })('a-token', request())).resolves.toBe(false);
+  });
+
+  it('accepts under a testing key only when the server opts in', async () => {
+    verifyTurnstileToken.mockResolvedValue({ outcome: 'accepted', testingKey: true });
+    await expect(turnstileVerifier({ ...settings, testingKeyProof: true })('a-token', request())).resolves.toBe(true);
+  });
+
+  it('still refuses a rejected token when the server opts in to testing keys', async () => {
+    verifyTurnstileToken.mockResolvedValue({ outcome: 'refused', reason: 'rejected', testingKey: true });
+    await expect(turnstileVerifier({ ...settings, testingKeyProof: true })('a-token', request())).resolves.toBe(false);
   });
 
   it('refuses without asking Turnstile when the server holds no secret', async () => {
