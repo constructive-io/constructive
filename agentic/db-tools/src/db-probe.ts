@@ -2,7 +2,7 @@ import type { ToolFailure } from '@agentic-kit/harness';
 import { api } from '@constructive-io/sdk';
 
 import { failureText, signedOutFailure } from './failure';
-import { answerText, classifyBackendErrors, type GraphQLError, pauseInRun, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
+import { answerText, classifyBackendErrors, type GraphQLError, isRunStopped, NoAnswerError, pauseInRun, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
 import { getHost, noBackendReason, readAccount, readBackendConfig, replaceCall, reprovisionAdvice } from './host';
 
 
@@ -169,10 +169,14 @@ export type AwaitDataPlaneOptions = {
  */
 export async function probeDatabaseDataPlane(
   dataEndpoint: string,
-  options: { post?: typeof postGraphQL } = {},
+  options: { post?: typeof postGraphQL; signal?: AbortSignal } = {},
 ): Promise<DatabaseSchemaProbe> {
   const post = options.post ?? postGraphQL;
-  const answer = await post<{ __typename?: string }>({ endpoint: dataEndpoint, query: '{ __typename }' });
+  const answer = await post<{ __typename?: string }>({
+    endpoint: dataEndpoint,
+    query: '{ __typename }',
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
   if (answer.errors.length === 0) {
     return answer.data?.__typename
       ? { status: 'present' }
@@ -207,8 +211,16 @@ export async function awaitDataPlane(
   const pollMs = options.pollMs ?? DEFAULT_DATA_PLANE_POLL_MS;
   const deadline = Date.now() + Math.max(0, deadlineMs);
   for (;;) {
-    if (signal?.aborted) return { status: 'unknown', detail: 'the run was stopped' };
-    const probe = await probeDatabaseDataPlane(dataEndpoint, post ? { post } : undefined);
+    if (isRunStopped(signal)) return { status: 'unknown', detail: 'the run was stopped' };
+    let probe: DatabaseSchemaProbe;
+    try {
+      probe = await probeDatabaseDataPlane(dataEndpoint, { ...(post ? { post } : {}), ...(signal ? { signal } : {}) });
+    } catch (err) {
+      if (err instanceof NoAnswerError && err.reason === 'stopped') {
+        return { status: 'unknown', detail: 'the run was stopped' };
+      }
+      throw err;
+    }
     if (probe.status === 'present') return { status: 'present' };
     if (probe.status === 'unknown') return probe;
     const remaining = deadline - Date.now();

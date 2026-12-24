@@ -41,7 +41,7 @@ jest.mock('../src/graphql-http', () => ({
 
 import type { RunCommand } from '../src/app-workspace';
 import { resolveProjectContext } from '../src/context';
-import { type HttpGraphQLResponse, postGraphQL } from '../src/graphql-http';
+import { type HttpGraphQLResponse, NoAnswerError, postGraphQL, withRequestSignal } from '../src/graphql-http';
 import { configureHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { provisionFromTool } from '../src/provision-database/provision';
@@ -195,5 +195,36 @@ describe('provisionFromTool data-plane readiness', () => {
     expect(resolved.context).not.toBeNull();
     expect(resolved.context?.schemaId).toBe('schema-1');
     expect(graceCalls).toBe(3);
+  });
+
+  it('saves the pending ticket when cancelled during the data-plane probe so re-run binds instead of hitting name-taken', async () => {
+    const controller = new AbortController();
+    mockRequestDatabase.mockResolvedValue({ requestDatabase: { result: completedTicket } });
+    mockFindTicket.mockResolvedValue({ databaseProvisionModule: completedTicket });
+    mockPost.mockImplementation(async ({ endpoint }) => {
+      if (endpoint === API) return controlPlaneFound();
+      controller.abort();
+      throw new NoAnswerError('stopped', 'the request was stopped', true, false);
+    });
+
+    const cancelled = await withRequestSignal(controller.signal, () =>
+      provisionFromTool({ databaseName: 'myapp' }, { cwd }, refuse),
+    );
+
+    expect(cancelled.details.success).toBe(false);
+    expect(cancelled.details.pending).toBe(true);
+    expect(cancelled.failure).toMatchObject({ code: 'provision-pending', retryable: true });
+    expect(binding().pending?.ticketId).toBe(TICKET_ID);
+
+    mockPost.mockImplementation(async ({ endpoint }) => {
+      if (endpoint === API) return controlPlaneFound();
+      return dataPlane200();
+    });
+
+    const resumed = await provisionFromTool({ databaseName: 'myapp' }, { cwd }, refuse);
+    expect(resumed.failure).toBeUndefined();
+    expect(resumed.details.success).toBe(true);
+    expect(resumed.details.databaseId).toBe(DB_ID);
+    expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
   });
 });

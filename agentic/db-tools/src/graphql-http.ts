@@ -32,6 +32,11 @@ export function withRequestSignal<T>(signal: AbortSignal, work: () => T): T {
   return runSignal.run(signal, work);
 }
 
+/** True when either the run's signal (`withRequestSignal`) or `signal` has aborted. */
+export function isRunStopped(signal?: AbortSignal): boolean {
+  return Boolean(signal?.aborted || runSignal.getStore()?.aborted);
+}
+
 /** Waits `ms`, or less when the run's signal (`withRequestSignal`) or `signal` aborts; true when stopped. */
 export function pauseInRun(ms: number, signal?: AbortSignal): Promise<boolean> {
   const run = runSignal.getStore();
@@ -174,6 +179,8 @@ export type PostGraphQLArgs = {
   /** The operation to run, when the document holds more than one. */
   operationName?: string;
   fetchFn?: typeof fetch;
+  /** Optional caller abort signal, combined with the run's signal. */
+  signal?: AbortSignal;
   /**
    * The document is the caller's input, and its answer is shown as the server gave it: only the rule that holds for
    * every document is checked (an answer without errors has data), not the fields it asked for.
@@ -237,6 +244,7 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
         ...args.headers,
       },
       body: request,
+      ...(args.signal ? { signal: args.signal } : {}),
     });
   } catch (err) {
     if (err instanceof NoAnswerError && err.reason === 'stopped') throw err;
