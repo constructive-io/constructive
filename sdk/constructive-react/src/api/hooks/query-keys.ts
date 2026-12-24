@@ -852,6 +852,8 @@ export const customQueryKeys = {
   /** Query key for applyRegistryDefaults */ applyRegistryDefaults: (variables?: object) =>
     ['applyRegistryDefaults', variables] as const,
   /** Query key for emailSharedAccount */ emailSharedAccount: () => ['emailSharedAccount'] as const,
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
   /** Query key for getSitePreviewCommit */ getSitePreviewCommit: (variables?: object) =>
     ['getSitePreviewCommit', variables] as const,
   /** Query key for getSiteReleaseManifest */ getSiteReleaseManifest: (variables?: object) =>
@@ -873,6 +875,7 @@ export const customQueryKeys = {
   /** Query key for platformVerifySitePreviewToken */ platformVerifySitePreviewToken: (
     variables?: object
   ) => ['platformVerifySitePreviewToken', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
   /** Query key for sitesDeepLinkUrl */ sitesDeepLinkUrl: (variables?: object) =>
     ['sitesDeepLinkUrl', variables] as const,
   /** Query key for sitesSiteOrigin */ sitesSiteOrigin: (variables?: object) =>

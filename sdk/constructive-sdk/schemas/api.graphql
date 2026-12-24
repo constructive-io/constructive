@@ -107,6 +107,35 @@ type Api {
 
   """Authenticated role the API executes as"""
   roleName: String
+
+  """Reads and enables pagination through a set of `Route`."""
+  routesByTargetApiId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Route`."""
+    orderBy: [RouteOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: RouteFilter
+  ): RouteConnection!
   serviceHostname: String
   updatedAt: Datetime
 }
@@ -239,6 +268,12 @@ input ApiFilter {
 
   """Filter by the object’s `roleName` field."""
   roleName: StringFilter
+
+  """Filter by the object’s `routesByTargetApiId` relation."""
+  routesByTargetApiId: ApiToManyRouteFilter
+
+  """`routesByTargetApiId` exist."""
+  routesByTargetApiIdExist: Boolean
 
   """Filter by the object’s `updatedAt` field."""
   updatedAt: DatetimeFilter
@@ -1077,6 +1112,20 @@ input ApiToManyCorsSettingFilter {
 
   """Filters to entities where at least one related entity matches."""
   some: CorsSettingFilter
+}
+
+"""
+A filter to be used against many `Route` object types. All fields are combined with a logical ‘and.’
+"""
+input ApiToManyRouteFilter {
+  """Filters to entities where every related entity matches."""
+  every: RouteFilter
+
+  """Filters to entities where no related entity matches."""
+  none: RouteFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: RouteFilter
 }
 
 """All input for the `applyRls` mutation."""
@@ -11647,6 +11696,35 @@ type DomainVerification {
   """Reads a single `Domain` that is related to this `DomainVerification`."""
   domain: Domain
 
+  """Reads and enables pagination through a set of `DomainEvent`."""
+  domainEvents(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `DomainEvent`."""
+    orderBy: [DomainEventOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: DomainEventFilter
+  ): DomainEventConnection!
+
   """Scoped domain this verification challenge belongs to"""
   domainId: UUID
 
@@ -11734,6 +11812,12 @@ input DomainVerificationFilter {
 
   """Filter by the object’s `domain` relation."""
   domain: DomainFilter
+
+  """Filter by the object’s `domainEvents` relation."""
+  domainEvents: DomainVerificationToManyDomainEventFilter
+
+  """`domainEvents` exist."""
+  domainEventsExist: Boolean
 
   """A related `domain` exists."""
   domainExists: Boolean
@@ -11919,6 +12003,20 @@ input DomainVerificationPatch {
 
   """When this challenge succeeded"""
   verifiedAt: Datetime
+}
+
+"""
+A filter to be used against many `DomainEvent` object types. All fields are combined with a logical ‘and.’
+"""
+input DomainVerificationToManyDomainEventFilter {
+  """Filters to entities where every related entity matches."""
+  every: DomainEventFilter
+
+  """Filters to entities where no related entity matches."""
+  none: DomainEventFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: DomainEventFilter
 }
 
 """All input for the `domainsAssignSubdomain` mutation."""
@@ -12757,6 +12855,15 @@ input EmailSiteIdentityPatch {
   """Site whose mail is sent as the bound identity"""
   siteId: UUID
   updatedAt: Datetime
+}
+
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
 }
 
 type EmbeddingChunk {
@@ -18247,6 +18354,12 @@ type Mutation {
     """
     input: PlatformSiteMetadataInstallRobotsInput!
   ): PlatformSiteMetadataInstallRobotsPayload
+  platformSitesEnsureAuthRoutes(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: PlatformSitesEnsureAuthRoutesInput!
+  ): PlatformSitesEnsureAuthRoutesPayload
   platformSitesInstallContentPreset(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -18327,6 +18440,12 @@ type Mutation {
     """
     input: SiteMetadataInstallRobotsInput!
   ): SiteMetadataInstallRobotsPayload
+  sitesEnsureAuthRoutes(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SitesEnsureAuthRoutesInput!
+  ): SitesEnsureAuthRoutesPayload
   sitesInstallContentPreset(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -23452,6 +23571,11 @@ type PlatformSite {
   """
   installationMemberSlug: String
 
+  """
+  Whether this record is locked against accidental deletion or modification
+  """
+  isLocked: Boolean!
+
   """Whether other scopes may see and route to this site surface"""
   isPublished: Boolean!
 
@@ -24247,6 +24371,9 @@ input PlatformSiteFilter {
   """Filter by the object’s `installationMemberSlug` field."""
   installationMemberSlug: StringFilter
 
+  """Filter by the object’s `isLocked` field."""
+  isLocked: BooleanFilter
+
   """Filter by the object’s `isPublished` field."""
   isPublished: BooleanFilter
 
@@ -24359,6 +24486,11 @@ input PlatformSiteInput {
   Slug of the release member (a Service resource) that serves this site; set iff installation_id is set
   """
   installationMemberSlug: String
+
+  """
+  Whether this record is locked against accidental deletion or modification
+  """
+  isLocked: Boolean
 
   """Whether other scopes may see and route to this site surface"""
   isPublished: Boolean
@@ -24924,6 +25056,8 @@ enum PlatformSiteOrderBy {
   INSTALLATION_ID_DESC
   INSTALLATION_MEMBER_SLUG_ASC
   INSTALLATION_MEMBER_SLUG_DESC
+  IS_LOCKED_ASC
+  IS_LOCKED_DESC
   IS_PUBLISHED_ASC
   IS_PUBLISHED_DESC
   NAME_ASC
@@ -24970,6 +25104,11 @@ input PlatformSitePatch {
   Slug of the release member (a Service resource) that serves this site; set iff installation_id is set
   """
   installationMemberSlug: String
+
+  """
+  Whether this record is locked against accidental deletion or modification
+  """
+  isLocked: Boolean
 
   """Whether other scopes may see and route to this site surface"""
   isPublished: Boolean
@@ -25608,6 +25747,39 @@ input PlatformSiteWebConfigPatch {
   """
   spaFallback: Boolean
   updatedAt: Datetime
+}
+
+"""All input for the `platformSitesEnsureAuthRoutes` mutation."""
+input PlatformSitesEnsureAuthRoutesInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  entityId: UUID
+  routePreset: String
+  siteId: UUID
+}
+
+"""The output of our `platformSitesEnsureAuthRoutes` mutation."""
+type PlatformSitesEnsureAuthRoutesPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """An edge for our `PlatformSite`. May be used by Relay 1."""
+  platformSiteEdge(
+    """The method to use when ordering `PlatformSite`."""
+    orderBy: [PlatformSiteOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformSiteEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: PlatformSite
 }
 
 """All input for the `platformSitesInstallContentPreset` mutation."""
@@ -27020,6 +27192,15 @@ type Query {
     where: EmailSiteIdentityFilter
   ): EmailSiteIdentityConnection
 
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
+
   """Reads and enables pagination through a set of `EmbeddingChunk`."""
   embeddingChunks(
     """Read all values in the set after (below) this cursor."""
@@ -28254,6 +28435,26 @@ type Query {
     where: PubkeySettingFilter
   ): PubkeySettingConnection
 
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+
   """Reads and enables pagination through a set of `Redirect`."""
   redirects(
     """Read all values in the set after (below) this cursor."""
@@ -29099,6 +29300,33 @@ type Query {
     """
     where: WebauthnSettingFilter
   ): WebauthnSettingConnection
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 """
@@ -31227,6 +31455,11 @@ type Site {
   """
   installationMemberSlug: String
 
+  """
+  Whether this record is locked against accidental deletion or modification
+  """
+  isLocked: Boolean!
+
   """Whether other scopes may see and route to this site surface"""
   isPublished: Boolean!
 
@@ -31269,6 +31502,35 @@ type Site {
 
   """Reads and enables pagination through a set of `Route`."""
   routesByServingSiteId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Route`."""
+    orderBy: [RouteOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: RouteFilter
+  ): RouteConnection!
+
+  """Reads and enables pagination through a set of `Route`."""
+  routesByTargetSiteId(
     """Read all values in the set after (below) this cursor."""
     after: Cursor
 
@@ -32079,6 +32341,9 @@ input SiteFilter {
   """Filter by the object’s `installationMemberSlug` field."""
   installationMemberSlug: StringFilter
 
+  """Filter by the object’s `isLocked` field."""
+  isLocked: BooleanFilter
+
   """Filter by the object’s `isPublished` field."""
   isPublished: BooleanFilter
 
@@ -32105,6 +32370,12 @@ input SiteFilter {
 
   """`routesByServingSiteId` exist."""
   routesByServingSiteIdExist: Boolean
+
+  """Filter by the object’s `routesByTargetSiteId` relation."""
+  routesByTargetSiteId: SiteToManyRouteFilter
+
+  """`routesByTargetSiteId` exist."""
+  routesByTargetSiteIdExist: Boolean
 
   """Filter by the object’s `siteAppLinks` relation."""
   siteAppLinks: SiteToManySiteAppLinkFilter
@@ -32194,6 +32465,11 @@ input SiteInput {
   Slug of the release member (a Service resource) that serves this site; set iff installation_id is set
   """
   installationMemberSlug: String
+
+  """
+  Whether this record is locked against accidental deletion or modification
+  """
+  isLocked: Boolean
 
   """Whether other scopes may see and route to this site surface"""
   isPublished: Boolean
@@ -32781,6 +33057,8 @@ enum SiteOrderBy {
   INSTALLATION_ID_DESC
   INSTALLATION_MEMBER_SLUG_ASC
   INSTALLATION_MEMBER_SLUG_DESC
+  IS_LOCKED_ASC
+  IS_LOCKED_DESC
   IS_PUBLISHED_ASC
   IS_PUBLISHED_DESC
   NAME_ASC
@@ -32828,6 +33106,11 @@ input SitePatch {
   Slug of the release member (a Service resource) that serves this site; set iff installation_id is set
   """
   installationMemberSlug: String
+
+  """
+  Whether this record is locked against accidental deletion or modification
+  """
+  isLocked: Boolean
 
   """Whether other scopes may see and route to this site surface"""
   isPublished: Boolean
@@ -33510,6 +33793,39 @@ input SiteWebConfigPatch {
   """
   spaFallback: Boolean
   updatedAt: Datetime
+}
+
+"""All input for the `sitesEnsureAuthRoutes` mutation."""
+input SitesEnsureAuthRoutesInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  entityId: UUID
+  routePreset: String
+  siteId: UUID
+}
+
+"""The output of our `sitesEnsureAuthRoutes` mutation."""
+type SitesEnsureAuthRoutesPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: Site
+
+  """An edge for our `Site`. May be used by Relay 1."""
+  siteEdge(
+    """The method to use when ordering `Site`."""
+    orderBy: [SiteOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): SiteEdge
 }
 
 """All input for the `sitesInstallContentPreset` mutation."""

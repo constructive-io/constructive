@@ -320,6 +320,60 @@ describe('headless fast-app CLI commands', () => {
     expect(warnings).toBeUndefined();
   });
 
+  it.each([
+    ['provisions an app site when the database only has its locked account site', false, 'provisioned-1'],
+    ['reuses the app site beside the locked account site', true, 'app-1']
+  ])('app deploy %s', async (_label, hasAppSite, deployedSiteId) => {
+    const accountSite = { id: 'account-1', name: 'demoapp', isLocked: true, bucketId: null as string | null };
+    const appSite = { id: 'app-1', name: 'demoapp-ab12', isLocked: false, bucketId: 'bucket-1' };
+    const provisioned: unknown[] = [];
+    const uploadedTo: unknown[] = [];
+    const fake = await startFakeControlPlane((query, variables) => {
+      const input = variables?.input as { siteId?: string; files?: unknown[] } | undefined;
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
+      if (query.includes('__type')) return { data: { __type: { fields: [] } } };
+      if (query.includes('uploadSiteFiles')) {
+        uploadedTo.push(input?.siteId);
+        return { data: { uploadSiteFiles: { files: input?.files?.map(() => ({ uploadUrl: null as string | null, deduplicated: true, pending: false })) } } };
+      }
+      if (query.includes('sitesProvisionStaticSite')) {
+        provisioned.push(input);
+        return {
+          data: {
+            sitesProvisionStaticSite: {
+              result: { id: 'route-1', targetSiteId: 'provisioned-1', domain: { hostname: 'app.example.test' } }
+            }
+          }
+        };
+      }
+      if (query.includes('sitesSiteOrigin')) return { data: { sitesSiteOrigin: 'https://app.example.test' } };
+      if (/\bsites\b/.test(query)) return { data: { sites: { nodes: hasAppSite ? [accountSite, appSite] : [accountSite] } } };
+      return { data: {} };
+    });
+    const endpoint = jest.mocked(appEndpoint);
+    const originalEndpoint = endpoint.getMockImplementation();
+    endpoint.mockReturnValue(fake.ep as ReturnType<typeof appEndpoint>);
+    try {
+      const dbId = 'd0000000-0000-4000-8000-000000000010';
+      bindDatabase(dbId, 'demoapp');
+      saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
+      const outDir = path.join(project, 'site');
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, 'index.html'), '<h1>demo</h1>');
+
+      const res = await run(['app', 'deploy', '--yes', '--skip-build', '--skip-live-check', '--out-dir', outDir]);
+      expect(res.json).toMatchObject({ data: { site: { siteId: deployedSiteId, extraSites: [] } } });
+      expect(res.code).toBe(0);
+      expect(uploadedTo).toEqual([deployedSiteId]);
+      expect(provisioned).toHaveLength(hasAppSite ? 0 : 1);
+      expect(readBuildRecord(project)).toMatchObject({ siteId: deployedSiteId });
+    } finally {
+      endpoint.mockImplementation(originalEndpoint);
+      await fake.close();
+    }
+  });
+
   it('fails fast in app deploy --dry-run with app-signed-out (exit 4) when missing or expired app owner login', async () => {
     const fake = await startFakeControlPlane((query) => {
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };

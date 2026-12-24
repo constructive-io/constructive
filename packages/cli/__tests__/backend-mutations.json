@@ -29,6 +29,7 @@
       "setFieldOrder",
       "setSitePreview",
       "siteMetadataInstallRobots",
+      "sitesEnsureAuthRoutes",
       "sitesInstallContentPreset",
       "sitesInstallMantra",
       "sitesProvisionStaticSite",
