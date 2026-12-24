@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { infraObjectKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useDeleteInfraObjectMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InfraObjectSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useDeleteInfraObjectMutation(
   return useMutation({
     mutationKey: infraObjectMutationKeys.all,
     mutationFn: ({ id, databaseId }: { id: string; databaseId: string }) =>
-      getClient()
-        .infraObject.delete({
+      client.infraObject
+        .delete({
           where: {
             id,
             databaseId,

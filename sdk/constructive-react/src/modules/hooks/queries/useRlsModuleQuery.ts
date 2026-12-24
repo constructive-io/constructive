@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { rlsModuleKeys } from '../query-keys';
@@ -54,14 +54,15 @@ export function useRlsModuleQuery(
     selection: SelectionConfig<RlsModuleSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RlsModuleSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: rlsModuleKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .rlsModule.findOne({
+      client.rlsModule
+        .findOne({
           id: params.id,
           select: args.select,
         })

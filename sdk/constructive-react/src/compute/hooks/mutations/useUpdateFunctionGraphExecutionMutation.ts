@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionGraphExecutionKeys } from '../query-keys';
@@ -84,6 +84,7 @@ export function useUpdateFunctionGraphExecutionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionGraphExecutionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -99,8 +100,8 @@ export function useUpdateFunctionGraphExecutionMutation(
       startedAt: string;
       functionGraphExecutionPatch: FunctionGraphExecutionPatch;
     }) =>
-      getClient()
-        .functionGraphExecution.update({
+      client.functionGraphExecution
+        .update({
           where: {
             id,
             startedAt,

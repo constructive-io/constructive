@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformStorageUsageSummaryKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useDeletePlatformStorageUsageSummaryMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformStorageUsageSummarySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useDeletePlatformStorageUsageSummaryMutation(
   return useMutation({
     mutationKey: platformStorageUsageSummaryMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .platformStorageUsageSummary.delete({
+      client.platformStorageUsageSummary
+        .delete({
           where: {
             id,
           },

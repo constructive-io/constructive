@@ -276,6 +276,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'mintAccessToken', identifier] as const)
       : (['mutation', 'mintAccessToken'] as const),
+  /** Mutation key for mintTenantOwnerHandoff */ mintTenantOwnerHandoff: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'mintTenantOwnerHandoff', identifier] as const)
+      : (['mutation', 'mintTenantOwnerHandoff'] as const),
   /** Mutation key for provisionBucket */ provisionBucket: (identifier?: string) =>
     identifier
       ? (['mutation', 'provisionBucket', identifier] as const)

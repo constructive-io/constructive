@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { deriveKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateDeriveMutation(
     selection: SelectionConfig<DeriveSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateDeriveInput['derive']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DeriveSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateDeriveMutation(
   return useMutation({
     mutationKey: deriveMutationKeys.create(),
     mutationFn: (data: CreateDeriveInput['derive']) =>
-      getClient()
-        .derive.create({
+      client.derive
+        .create({
           data,
           select: args.select,
         })

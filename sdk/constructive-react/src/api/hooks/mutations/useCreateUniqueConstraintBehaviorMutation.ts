@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { uniqueConstraintBehaviorKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateUniqueConstraintBehaviorMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UniqueConstraintBehaviorSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateUniqueConstraintBehaviorMutation(
   return useMutation({
     mutationKey: uniqueConstraintBehaviorMutationKeys.create(),
     mutationFn: (data: CreateUniqueConstraintBehaviorInput['uniqueConstraintBehavior']) =>
-      getClient()
-        .uniqueConstraintBehavior.create({
+      client.uniqueConstraintBehavior
+        .create({
           data,
           select: args.select,
         })

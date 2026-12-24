@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { computeLogModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useComputeLogModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ComputeLogModuleSelect,
     ComputeLogModuleFilter,
@@ -85,7 +86,7 @@ export function useComputeLogModulesQuery(
   void _selection;
   return useQuery({
     queryKey: computeLogModuleKeys.list(args),
-    queryFn: () => getClient().computeLogModule.findMany(args).unwrap(),
+    queryFn: () => client.computeLogModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

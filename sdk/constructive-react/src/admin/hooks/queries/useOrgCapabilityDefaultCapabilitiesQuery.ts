@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { orgCapabilityDefaultCapabilityKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function useOrgCapabilityDefaultCapabilitiesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     OrgCapabilityDefaultCapabilitySelect,
     OrgCapabilityDefaultCapabilityFilter,
@@ -96,7 +97,7 @@ export function useOrgCapabilityDefaultCapabilitiesQuery(
   void _selection;
   return useQuery({
     queryKey: orgCapabilityDefaultCapabilityKeys.list(args),
-    queryFn: () => getClient().orgCapabilityDefaultCapability.findMany(args).unwrap(),
+    queryFn: () => client.orgCapabilityDefaultCapability.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

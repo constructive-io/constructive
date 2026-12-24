@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { viewRuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateViewRuleMutation(
     selection: SelectionConfig<ViewRuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateViewRuleInput['viewRule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ViewRuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateViewRuleMutation(
   return useMutation({
     mutationKey: viewRuleMutationKeys.create(),
     mutationFn: (data: CreateViewRuleInput['viewRule']) =>
-      getClient()
-        .viewRule.create({
+      client.viewRule
+        .create({
           data,
           select: args.select,
         })

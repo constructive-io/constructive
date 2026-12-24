@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { transferUsageLogKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useTransferUsageLogsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     TransferUsageLogSelect,
     TransferUsageLogFilter,
@@ -85,7 +86,7 @@ export function useTransferUsageLogsQuery(
   void _selection;
   return useQuery({
     queryKey: transferUsageLogKeys.list(args),
-    queryFn: () => getClient().transferUsageLog.findMany(args).unwrap(),
+    queryFn: () => client.transferUsageLog.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

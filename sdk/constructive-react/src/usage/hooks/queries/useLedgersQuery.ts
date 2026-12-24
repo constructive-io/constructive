@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { ledgerKeys } from '../query-keys';
@@ -72,12 +72,13 @@ export function useLedgersQuery(
     selection: ListSelectionConfig<LedgerSelect, LedgerFilter, LedgerOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<LedgerSelect, LedgerFilter, LedgerOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: ledgerKeys.list(args),
-    queryFn: () => getClient().ledger.findMany(args).unwrap(),
+    queryFn: () => client.ledger.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

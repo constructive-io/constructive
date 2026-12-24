@@ -604,10 +604,11 @@ export function getClientCall(
   modelName: string,
   method: string,
   args: t.Expression,
+  clientExpr: t.Expression = callExpr('getClient', []),
 ): t.CallExpression {
   return t.callExpression(
     t.memberExpression(
-      t.memberExpression(callExpr('getClient', []), t.identifier(modelName)),
+      t.memberExpression(clientExpr, t.identifier(modelName)),
       t.identifier(method),
     ),
     [args],
@@ -618,10 +619,11 @@ export function getClientCallUnwrap(
   modelName: string,
   method: string,
   args: t.Expression,
+  clientExpr?: t.Expression,
 ): t.CallExpression {
   return t.callExpression(
     t.memberExpression(
-      getClientCall(modelName, method, args),
+      getClientCall(modelName, method, args, clientExpr),
       t.identifier('unwrap'),
     ),
     [],
@@ -633,14 +635,12 @@ export function getClientCustomCall(
   operationName: string,
   args: t.Expression[],
   optionsArg?: t.Expression,
+  clientExpr: t.Expression = callExpr('getClient', []),
 ): t.CallExpression {
   const callArgs = optionsArg ? [...args, optionsArg] : args;
   return t.callExpression(
     t.memberExpression(
-      t.memberExpression(
-        callExpr('getClient', []),
-        t.identifier(operationType),
-      ),
+      t.memberExpression(clientExpr, t.identifier(operationType)),
       t.identifier(operationName),
     ),
     callArgs,
@@ -652,10 +652,17 @@ export function getClientCustomCallUnwrap(
   operationName: string,
   args: t.Expression[],
   optionsArg?: t.Expression,
+  clientExpr?: t.Expression,
 ): t.CallExpression {
   return t.callExpression(
     t.memberExpression(
-      getClientCustomCall(operationType, operationName, args, optionsArg),
+      getClientCustomCall(
+        operationType,
+        operationName,
+        args,
+        optionsArg,
+        clientExpr,
+      ),
       t.identifier('unwrap'),
     ),
     [],
@@ -669,8 +676,14 @@ export function getClientCustomCallUnwrap(
 export function buildFindManyCallExpr(
   singularName: string,
   argsIdent: string,
+  clientExpr?: t.Expression,
 ): t.CallExpression {
-  return getClientCallUnwrap(singularName, 'findMany', t.identifier(argsIdent));
+  return getClientCallUnwrap(
+    singularName,
+    'findMany',
+    t.identifier(argsIdent),
+    clientExpr,
+  );
 }
 
 export function buildFindOneCallExpr(
@@ -678,6 +691,7 @@ export function buildFindOneCallExpr(
   pkFieldName: string,
   argsIdent: string,
   paramsIdent: string = 'params',
+  clientExpr?: t.Expression,
 ): t.CallExpression {
   return getClientCallUnwrap(
     singularName,
@@ -695,6 +709,7 @@ export function buildFindOneCallExpr(
         t.memberExpression(t.identifier(argsIdent), t.identifier('select')),
       ),
     ]),
+    clientExpr,
   );
 }
 

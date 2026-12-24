@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformRefusalUsageSummaryKeys } from '../query-keys';
@@ -89,6 +89,7 @@ export function useUpdatePlatformRefusalUsageSummaryMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformRefusalUsageSummarySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -104,8 +105,8 @@ export function useUpdatePlatformRefusalUsageSummaryMutation(
       date: string;
       platformRefusalUsageSummaryPatch: PlatformRefusalUsageSummaryPatch;
     }) =>
-      getClient()
-        .platformRefusalUsageSummary.update({
+      client.platformRefusalUsageSummary
+        .update({
           where: {
             id,
             date,

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { functionGraphExecutionNodeStateKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function useFunctionGraphExecutionNodeStatesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     FunctionGraphExecutionNodeStateSelect,
     FunctionGraphExecutionNodeStateFilter,
@@ -96,7 +97,7 @@ export function useFunctionGraphExecutionNodeStatesQuery(
   void _selection;
   return useQuery({
     queryKey: functionGraphExecutionNodeStateKeys.list(args),
-    queryFn: () => getClient().functionGraphExecutionNodeState.findMany(args).unwrap(),
+    queryFn: () => client.functionGraphExecutionNodeState.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

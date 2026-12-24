@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { pubkeySettingKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function usePubkeySettingsQuery(
     selection: ListSelectionConfig<PubkeySettingSelect, PubkeySettingFilter, PubkeySettingOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PubkeySettingSelect,
     PubkeySettingFilter,
@@ -81,7 +82,7 @@ export function usePubkeySettingsQuery(
   void _selection;
   return useQuery({
     queryKey: pubkeySettingKeys.list(args),
-    queryFn: () => getClient().pubkeySetting.findMany(args).unwrap(),
+    queryFn: () => client.pubkeySetting.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

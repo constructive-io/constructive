@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -40,14 +40,15 @@ export function useSubmitAppInviteCodeMutation<S extends SubmitAppInviteCodePayl
   Error,
   SubmitAppInviteCodeVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.submitAppInviteCode(),
     mutationFn: (variables: SubmitAppInviteCodeVariables) =>
-      getClient()
-        .mutation.submitAppInviteCode(variables, {
+      client.mutation
+        .submitAppInviteCode(variables, {
           select: args.select,
         } as {
           select: S;

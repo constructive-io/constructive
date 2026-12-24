@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { corsSettingKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteCorsSettingMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<CorsSettingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteCorsSettingMutation(
   return useMutation({
     mutationKey: corsSettingMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .corsSetting.delete({
+      client.corsSetting
+        .delete({
           where: {
             id,
           },

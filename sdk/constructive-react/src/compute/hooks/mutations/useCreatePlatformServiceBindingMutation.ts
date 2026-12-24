@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformServiceBindingKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformServiceBindingMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformServiceBindingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformServiceBindingMutation(
   return useMutation({
     mutationKey: platformServiceBindingMutationKeys.create(),
     mutationFn: (data: CreatePlatformServiceBindingInput['platformServiceBinding']) =>
-      getClient()
-        .platformServiceBinding.create({
+      client.platformServiceBinding
+        .create({
           data,
           select: args.select,
         })

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { getAllTreeNodesRecordKeys } from '../query-keys';
@@ -79,6 +79,7 @@ export function useGetAllTreeNodesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     GetAllTreeNodesRecordSelect,
     GetAllTreeNodesRecordFilter,
@@ -88,7 +89,7 @@ export function useGetAllTreeNodesQuery(
   void _selection;
   return useQuery({
     queryKey: getAllTreeNodesRecordKeys.list(args),
-    queryFn: () => getClient().getAllTreeNodesRecord.findMany(args).unwrap(),
+    queryFn: () => client.getAllTreeNodesRecord.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

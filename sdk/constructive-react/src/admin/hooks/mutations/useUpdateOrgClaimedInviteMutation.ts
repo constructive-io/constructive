@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgClaimedInviteKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateOrgClaimedInviteMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgClaimedInviteSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdateOrgClaimedInviteMutation(
       id: string;
       orgClaimedInvitePatch: OrgClaimedInvitePatch;
     }) =>
-      getClient()
-        .orgClaimedInvite.update({
+      client.orgClaimedInvite
+        .update({
           where: {
             id,
           },

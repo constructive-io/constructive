@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformImageKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function usePlatformImagesQuery(
     selection: ListSelectionConfig<PlatformImageSelect, PlatformImageFilter, PlatformImageOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformImageSelect,
     PlatformImageFilter,
@@ -81,7 +82,7 @@ export function usePlatformImagesQuery(
   void _selection;
   return useQuery({
     queryKey: platformImageKeys.list(args),
-    queryFn: () => getClient().platformImage.findMany(args).unwrap(),
+    queryFn: () => client.platformImage.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

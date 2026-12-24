@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appAdminGrantKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateAppAdminGrantMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppAdminGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdateAppAdminGrantMutation(
       id: string;
       appAdminGrantPatch: AppAdminGrantPatch;
     }) =>
-      getClient()
-        .appAdminGrant.update({
+      client.appAdminGrant
+        .update({
           where: {
             id,
           },

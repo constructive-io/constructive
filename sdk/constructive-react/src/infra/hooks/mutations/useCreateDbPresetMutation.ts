@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { dbPresetKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateDbPresetMutation(
     selection: SelectionConfig<DbPresetSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateDbPresetInput['dbPreset']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DbPresetSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateDbPresetMutation(
   return useMutation({
     mutationKey: dbPresetMutationKeys.create(),
     mutationFn: (data: CreateDbPresetInput['dbPreset']) =>
-      getClient()
-        .dbPreset.create({
+      client.dbPreset
+        .create({
           data,
           select: args.select,
         })

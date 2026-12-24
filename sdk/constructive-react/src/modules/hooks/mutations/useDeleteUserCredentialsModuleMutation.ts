@@ -8,7 +8,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { userCredentialsModuleKeys } from '../query-keys';
@@ -80,6 +80,7 @@ export function useDeleteUserCredentialsModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserCredentialsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -87,8 +88,8 @@ export function useDeleteUserCredentialsModuleMutation(
   return useMutation({
     mutationKey: userCredentialsModuleMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .userCredentialsModule.delete({
+      client.userCredentialsModule
+        .delete({
           where: {
             id,
           },

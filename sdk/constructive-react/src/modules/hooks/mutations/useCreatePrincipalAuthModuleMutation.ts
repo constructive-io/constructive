@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { principalAuthModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePrincipalAuthModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PrincipalAuthModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePrincipalAuthModuleMutation(
   return useMutation({
     mutationKey: principalAuthModuleMutationKeys.create(),
     mutationFn: (data: CreatePrincipalAuthModuleInput['principalAuthModule']) =>
-      getClient()
-        .principalAuthModule.create({
+      client.principalAuthModule
+        .create({
           data,
           select: args.select,
         })

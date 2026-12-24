@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformEmailSiteIdentityKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformEmailSiteIdentitiesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformEmailSiteIdentitySelect,
     PlatformEmailSiteIdentityFilter,
@@ -92,7 +93,7 @@ export function usePlatformEmailSiteIdentitiesQuery(
   void _selection;
   return useQuery({
     queryKey: platformEmailSiteIdentityKeys.list(args),
-    queryFn: () => getClient().platformEmailSiteIdentity.findMany(args).unwrap(),
+    queryFn: () => client.platformEmailSiteIdentity.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

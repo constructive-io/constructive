@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { proposalReactionKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateProposalReactionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ProposalReactionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateProposalReactionMutation(
   return useMutation({
     mutationKey: proposalReactionMutationKeys.create(),
     mutationFn: (data: CreateProposalReactionInput['proposalReaction']) =>
-      getClient()
-        .proposalReaction.create({
+      client.proposalReaction
+        .create({
           data,
           select: args.select,
         })

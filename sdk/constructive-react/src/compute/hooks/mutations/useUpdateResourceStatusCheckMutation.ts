@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { resourceStatusCheckKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateResourceStatusCheckMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ResourceStatusCheckSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdateResourceStatusCheckMutation(
       id: string;
       resourceStatusCheckPatch: ResourceStatusCheckPatch;
     }) =>
-      getClient()
-        .resourceStatusCheck.update({
+      client.resourceStatusCheck
+        .update({
           where: {
             id,
           },

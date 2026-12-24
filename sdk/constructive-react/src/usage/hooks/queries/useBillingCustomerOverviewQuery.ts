@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { billingCustomerOverviewRecordKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function useBillingCustomerOverviewQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     BillingCustomerOverviewRecordSelect,
     BillingCustomerOverviewRecordFilter,
@@ -96,7 +97,7 @@ export function useBillingCustomerOverviewQuery(
   void _selection;
   return useQuery({
     queryKey: billingCustomerOverviewRecordKeys.list(args),
-    queryFn: () => getClient().billingCustomerOverviewRecord.findMany(args).unwrap(),
+    queryFn: () => client.billingCustomerOverviewRecord.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

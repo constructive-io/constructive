@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { defaultPrivilegeKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDefaultPrivilegesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     DefaultPrivilegeSelect,
     DefaultPrivilegeFilter,
@@ -85,7 +86,7 @@ export function useDefaultPrivilegesQuery(
   void _selection;
   return useQuery({
     queryKey: defaultPrivilegeKeys.list(args),
-    queryFn: () => getClient().defaultPrivilege.findMany(args).unwrap(),
+    queryFn: () => client.defaultPrivilege.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -14,7 +14,12 @@
 // ============================================================================
 
 import type { QueryClient } from '@tanstack/react-query';
-import { machineKeys, machineMessageKeys, machineSessionKeys } from './query-keys';
+import {
+  machineKeys,
+  machineMessageKeys,
+  machineProjectLocationKeys,
+  machineSessionKeys,
+} from './query-keys';
 /**
 // ============================================================================
 // Invalidation Helpers
@@ -66,6 +71,23 @@ export const invalidate = {
         queryKey: machineMessageKeys.detail(id),
       }),
   },
+  /** Invalidate machineProjectLocation queries */ machineProjectLocation: {
+    /** Invalidate all machineProjectLocation queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: machineProjectLocationKeys.all,
+      }),
+    /** Invalidate machineProjectLocation list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: machineProjectLocationKeys.lists(),
+      }),
+    /** Invalidate a specific machineProjectLocation */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: machineProjectLocationKeys.detail(id),
+      }),
+  },
   /** Invalidate machineSession queries */ machineSession: {
     /** Invalidate all machineSession queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -107,6 +129,14 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: machineMessageKeys.detail(id),
+    });
+  },
+  /** Remove machineProjectLocation from cache */ machineProjectLocation: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: machineProjectLocationKeys.detail(id),
     });
   },
   /** Remove machineSession from cache */ machineSession: (

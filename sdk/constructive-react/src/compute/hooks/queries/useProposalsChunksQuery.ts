@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { proposalsChunkKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useProposalsChunksQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ProposalsChunkSelect,
     ProposalsChunkFilter,
@@ -85,7 +86,7 @@ export function useProposalsChunksQuery(
   void _selection;
   return useQuery({
     queryKey: proposalsChunkKeys.list(args),
-    queryFn: () => getClient().proposalsChunk.findMany(args).unwrap(),
+    queryFn: () => client.proposalsChunk.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

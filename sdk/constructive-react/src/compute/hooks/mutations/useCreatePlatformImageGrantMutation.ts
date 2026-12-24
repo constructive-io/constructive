@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformImageGrantKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformImageGrantMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformImageGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformImageGrantMutation(
   return useMutation({
     mutationKey: platformImageGrantMutationKeys.create(),
     mutationFn: (data: CreatePlatformImageGrantInput['platformImageGrant']) =>
-      getClient()
-        .platformImageGrant.create({
+      client.platformImageGrant
+        .create({
           data,
           select: args.select,
         })

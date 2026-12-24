@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { domainVerificationKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateDomainVerificationMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DomainVerificationSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateDomainVerificationMutation(
   return useMutation({
     mutationKey: domainVerificationMutationKeys.create(),
     mutationFn: (data: CreateDomainVerificationInput['domainVerification']) =>
-      getClient()
-        .domainVerification.create({
+      client.domainVerification
+        .create({
           data,
           select: args.select,
         })

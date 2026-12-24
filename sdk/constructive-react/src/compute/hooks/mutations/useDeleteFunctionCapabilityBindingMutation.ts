@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionCapabilityBindingKeys } from '../query-keys';
@@ -78,6 +78,7 @@ export function useDeleteFunctionCapabilityBindingMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionCapabilityBindingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -85,8 +86,8 @@ export function useDeleteFunctionCapabilityBindingMutation(
   return useMutation({
     mutationKey: functionCapabilityBindingMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .functionCapabilityBinding.delete({
+      client.functionCapabilityBinding
+        .delete({
           where: {
             id,
           },

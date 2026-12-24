@@ -19,6 +19,7 @@ export interface Agent {
 }
 export interface AgentEvent {
   actorId: string | null;
+  appendKey: string | null;
   createdAt: string | null;
   databaseId: string | null;
   entry: unknown | null;
@@ -213,6 +214,236 @@ export interface AgentThread {
   id: string | null;
   isArchived: boolean | null;
   machineId: string | null;
+  maxHandoffs: number | null;
+  mode: string | null;
+  model: string | null;
+  ownerId: string | null;
+  parentThreadId: string | null;
+  promptTemplateId: string | null;
+  status: string | null;
+  systemPrompt: string | null;
+  tags: string[] | null;
+  title: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface AgentThreadParticipant {
+  agentId: string | null;
+  createdAt: string | null;
+  databaseId: string | null;
+  id: string | null;
+  ownerId: string | null;
+  threadId: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgent {
+  config: unknown | null;
+  createdAt: string | null;
+  entityId: string | null;
+  id: string | null;
+  isEphemeral: boolean | null;
+  name: string | null;
+  ownerId: string | null;
+  parentId: string | null;
+  personaId: string | null;
+  status: string | null;
+  systemPrompt: string | null;
+  updatedAt: string | null;
+}
+export interface OrgAgentEvent {
+  actorId: string | null;
+  appendKey: string | null;
+  createdAt: string | null;
+  entityId: string | null;
+  entry: unknown | null;
+  id: string | null;
+  recordedAt: string | null;
+  runId: string | null;
+  seq: number | null;
+  transcriptFormat: string | null;
+  transcriptVersion: number | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgentMessage {
+  actorId: string | null;
+  agentId: string | null;
+  authorRole: string | null;
+  createdAt: string | null;
+  deliveredRunId: string | null;
+  entityId: string | null;
+  id: string | null;
+  kind: string | null;
+  model: string | null;
+  parts: unknown | null;
+  threadId: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgentPersona {
+  config: unknown | null;
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  description: string | null;
+  entityId: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  name: string | null;
+  resources: string[] | null;
+  slug: string | null;
+  systemPrompt: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface OrgAgentPlan {
+  createdAt: string | null;
+  description: string | null;
+  entityId: string | null;
+  id: string | null;
+  ownerId: string | null;
+  status: string | null;
+  threadId: string | null;
+  title: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgentPrompt {
+  content: string | null;
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  description: string | null;
+  entityId: string | null;
+  id: string | null;
+  isDefault: boolean | null;
+  metadata: unknown | null;
+  name: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface OrgAgentResourceChunk {
+  body: string | null;
+  chunkIndex: number | null;
+  createdAt: string | null;
+  embedding: number[] | null;
+  embeddingVectorDistance: number | null;
+  entityId: string | null;
+  id: string | null;
+  metadata: unknown | null;
+  orgAgentResourceId: string | null;
+  searchScore: number | null;
+  updatedAt: string | null;
+}
+export interface OrgAgentResource {
+  archivedAt: string | null;
+  body: string | null;
+  bodyTrgmSimilarity: number | null;
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  description: string | null;
+  descriptionTrgmSimilarity: number | null;
+  embedding: number[] | null;
+  embeddingModel: string | null;
+  embeddingModelTrgmSimilarity: number | null;
+  embeddingUpdatedAt: string | null;
+  embeddingVectorDistance: number | null;
+  entityId: string | null;
+  id: string | null;
+  isActive: boolean | null;
+  isArchived: boolean | null;
+  keywords: string[] | null;
+  kind: string | null;
+  kindTrgmSimilarity: number | null;
+  metadata: unknown | null;
+  search: string | null;
+  searchScore: number | null;
+  searchTsvRank: number | null;
+  slug: string | null;
+  title: string | null;
+  titleTrgmSimilarity: number | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface OrgAgentRun {
+  actorId: string | null;
+  artifacts: unknown | null;
+  attempt: number | null;
+  baseCommit: string | null;
+  branch: string | null;
+  createdAt: string | null;
+  deadlineAt: string | null;
+  entityId: string | null;
+  error: string | null;
+  executionId: string | null;
+  finishedAt: string | null;
+  headCommit: string | null;
+  id: string | null;
+  lastEventSeq: number | null;
+  parentRunId: string | null;
+  placement: string | null;
+  principalId: string | null;
+  repoUrl: string | null;
+  startedAt: string | null;
+  status: string | null;
+  threadId: string | null;
+  tokenUsage: unknown | null;
+  totalCost: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgentRunWorkspace {
+  actorId: string | null;
+  artifacts: unknown | null;
+  baseBranch: string | null;
+  baseCommit: string | null;
+  branch: string | null;
+  clonedAt: string | null;
+  createdAt: string | null;
+  entityId: string | null;
+  headCommit: string | null;
+  id: string | null;
+  lastUsedAt: string | null;
+  ordinal: number | null;
+  provider: string | null;
+  publication: string | null;
+  repo: string | null;
+  runId: string | null;
+  state: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgentTask {
+  actorId: string | null;
+  approvalFeedback: string | null;
+  approvalStatus: string | null;
+  approvedAt: string | null;
+  approvedBy: string | null;
+  createdAt: string | null;
+  description: string | null;
+  entityId: string | null;
+  error: string | null;
+  id: string | null;
+  orderIndex: number | null;
+  planId: string | null;
+  requiresApproval: boolean | null;
+  source: string | null;
+  status: string | null;
+  updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgentThread {
+  agentId: string | null;
+  archivedAt: string | null;
+  createdAt: string | null;
+  entityId: string | null;
+  id: string | null;
+  isArchived: boolean | null;
   mode: string | null;
   model: string | null;
   ownerId: string | null;
@@ -240,6 +471,7 @@ export interface PlatformAgent {
 }
 export interface PlatformAgentEvent {
   actorId: string | null;
+  appendKey: string | null;
   createdAt: string | null;
   entry: unknown | null;
   id: string | null;

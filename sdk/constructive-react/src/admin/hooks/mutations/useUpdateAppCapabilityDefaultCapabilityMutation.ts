@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appCapabilityDefaultCapabilityKeys } from '../query-keys';
@@ -89,6 +89,7 @@ export function useUpdateAppCapabilityDefaultCapabilityMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppCapabilityDefaultCapabilitySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -102,8 +103,8 @@ export function useUpdateAppCapabilityDefaultCapabilityMutation(
       id: string;
       appCapabilityDefaultCapabilityPatch: AppCapabilityDefaultCapabilityPatch;
     }) =>
-      getClient()
-        .appCapabilityDefaultCapability.update({
+      client.appCapabilityDefaultCapability
+        .update({
           where: {
             id,
           },

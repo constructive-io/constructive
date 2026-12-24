@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appLimitCreditRedemptionKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateAppLimitCreditRedemptionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppLimitCreditRedemptionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateAppLimitCreditRedemptionMutation(
   return useMutation({
     mutationKey: appLimitCreditRedemptionMutationKeys.create(),
     mutationFn: (data: CreateAppLimitCreditRedemptionInput['appLimitCreditRedemption']) =>
-      getClient()
-        .appLimitCreditRedemption.create({
+      client.appLimitCreditRedemption
+        .create({
           data,
           select: args.select,
         })

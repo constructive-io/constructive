@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { dbPresetModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDbPresetModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     DbPresetModuleSelect,
     DbPresetModuleFilter,
@@ -85,7 +86,7 @@ export function useDbPresetModulesQuery(
   void _selection;
   return useQuery({
     queryKey: dbPresetModuleKeys.list(args),
-    queryFn: () => getClient().dbPresetModule.findMany(args).unwrap(),
+    queryFn: () => client.dbPresetModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

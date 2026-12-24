@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformNamespaceEventKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformNamespaceEventsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformNamespaceEventSelect,
     PlatformNamespaceEventFilter,
@@ -92,7 +93,7 @@ export function usePlatformNamespaceEventsQuery(
   void _selection;
   return useQuery({
     queryKey: platformNamespaceEventKeys.list(args),
-    queryFn: () => getClient().platformNamespaceEvent.findMany(args).unwrap(),
+    queryFn: () => client.platformNamespaceEvent.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

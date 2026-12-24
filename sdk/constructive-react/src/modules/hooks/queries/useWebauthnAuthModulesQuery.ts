@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { webauthnAuthModuleKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useWebauthnAuthModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     WebauthnAuthModuleSelect,
     WebauthnAuthModuleFilter,
@@ -90,7 +91,7 @@ export function useWebauthnAuthModulesQuery(
   void _selection;
   return useQuery({
     queryKey: webauthnAuthModuleKeys.list(args),
-    queryFn: () => getClient().webauthnAuthModule.findMany(args).unwrap(),
+    queryFn: () => client.webauthnAuthModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

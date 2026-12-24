@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -37,14 +37,15 @@ export function use_secretsRotateMutation<S extends _SecretsRotatePayloadSelect>
   Error,
   _secretsRotateVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys._secretsRotate(),
     mutationFn: (variables: _secretsRotateVariables) =>
-      getClient()
-        .mutation._secretsRotate(variables, {
+      client.mutation
+        ._secretsRotate(variables, {
           select: args.select,
         } as {
           select: S;

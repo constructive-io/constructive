@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformAgentMessageKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformAgentMessageMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformAgentMessageSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformAgentMessageMutation(
   return useMutation({
     mutationKey: platformAgentMessageMutationKeys.create(),
     mutationFn: (data: CreatePlatformAgentMessageInput['platformAgentMessage']) =>
-      getClient()
-        .platformAgentMessage.create({
+      client.platformAgentMessage
+        .create({
           data,
           select: args.select,
         })

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { orgClaimedInviteKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useOrgClaimedInvitesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     OrgClaimedInviteSelect,
     OrgClaimedInviteFilter,
@@ -85,7 +86,7 @@ export function useOrgClaimedInvitesQuery(
   void _selection;
   return useQuery({
     queryKey: orgClaimedInviteKeys.list(args),
-    queryFn: () => getClient().orgClaimedInvite.findMany(args).unwrap(),
+    queryFn: () => client.orgClaimedInvite.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

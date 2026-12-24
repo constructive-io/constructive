@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { uniqueConstraintBehaviorKeys } from '../query-keys';
@@ -63,14 +63,15 @@ export function useUniqueConstraintBehaviorQuery(
     selection: SelectionConfig<UniqueConstraintBehaviorSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UniqueConstraintBehaviorSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: uniqueConstraintBehaviorKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .uniqueConstraintBehavior.findOne({
+      client.uniqueConstraintBehavior
+        .findOne({
           id: params.id,
           select: args.select,
         })

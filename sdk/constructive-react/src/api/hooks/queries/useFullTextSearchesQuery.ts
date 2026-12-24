@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { fullTextSearchKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useFullTextSearchesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     FullTextSearchSelect,
     FullTextSearchFilter,
@@ -85,7 +86,7 @@ export function useFullTextSearchesQuery(
   void _selection;
   return useQuery({
     queryKey: fullTextSearchKeys.list(args),
-    queryFn: () => getClient().fullTextSearch.findMany(args).unwrap(),
+    queryFn: () => client.fullTextSearch.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { pagesModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreatePagesModuleMutation(
     selection: SelectionConfig<PagesModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreatePagesModuleInput['pagesModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PagesModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreatePagesModuleMutation(
   return useMutation({
     mutationKey: pagesModuleMutationKeys.create(),
     mutationFn: (data: CreatePagesModuleInput['pagesModule']) =>
-      getClient()
-        .pagesModule.create({
+      client.pagesModule
+        .create({
           data,
           select: args.select,
         })

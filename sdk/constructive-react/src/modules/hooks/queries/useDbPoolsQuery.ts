@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { dbPoolKeys } from '../query-keys';
@@ -72,12 +72,13 @@ export function useDbPoolsQuery(
     selection: ListSelectionConfig<DbPoolSelect, DbPoolFilter, DbPoolOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<DbPoolSelect, DbPoolFilter, DbPoolOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: dbPoolKeys.list(args),
-    queryFn: () => getClient().dbPool.findMany(args).unwrap(),
+    queryFn: () => client.dbPool.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

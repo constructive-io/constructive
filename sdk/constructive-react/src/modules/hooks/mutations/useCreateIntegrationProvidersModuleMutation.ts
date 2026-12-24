@@ -10,7 +10,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { integrationProvidersModuleKeys } from '../query-keys';
@@ -82,6 +82,7 @@ export function useCreateIntegrationProvidersModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<IntegrationProvidersModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -89,8 +90,8 @@ export function useCreateIntegrationProvidersModuleMutation(
   return useMutation({
     mutationKey: integrationProvidersModuleMutationKeys.create(),
     mutationFn: (data: CreateIntegrationProvidersModuleInput['integrationProvidersModule']) =>
-      getClient()
-        .integrationProvidersModule.create({
+      client.integrationProvidersModule
+        .create({
           data,
           select: args.select,
         })

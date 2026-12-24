@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformProposalCommentKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformProposalCommentsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformProposalCommentSelect,
     PlatformProposalCommentFilter,
@@ -92,7 +93,7 @@ export function usePlatformProposalCommentsQuery(
   void _selection;
   return useQuery({
     queryKey: platformProposalCommentKeys.list(args),
-    queryFn: () => getClient().platformProposalComment.findMany(args).unwrap(),
+    queryFn: () => client.platformProposalComment.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

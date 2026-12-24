@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { storageModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useStorageModulesQuery(
     selection: ListSelectionConfig<StorageModuleSelect, StorageModuleFilter, StorageModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     StorageModuleSelect,
     StorageModuleFilter,
@@ -81,7 +82,7 @@ export function useStorageModulesQuery(
   void _selection;
   return useQuery({
     queryKey: storageModuleKeys.list(args),
-    queryFn: () => getClient().storageModule.findMany(args).unwrap(),
+    queryFn: () => client.storageModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

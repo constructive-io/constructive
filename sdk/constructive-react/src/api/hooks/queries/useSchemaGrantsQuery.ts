@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { schemaGrantKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useSchemaGrantsQuery(
     selection: ListSelectionConfig<SchemaGrantSelect, SchemaGrantFilter, SchemaGrantOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<SchemaGrantSelect, SchemaGrantFilter, SchemaGrantOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useSchemaGrantsQuery(
   void _selection;
   return useQuery({
     queryKey: schemaGrantKeys.list(args),
-    queryFn: () => getClient().schemaGrant.findMany(args).unwrap(),
+    queryFn: () => client.schemaGrant.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

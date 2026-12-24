@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { storageModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateStorageModuleMutation(
     selection: SelectionConfig<StorageModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateStorageModuleInput['storageModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<StorageModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateStorageModuleMutation(
   return useMutation({
     mutationKey: storageModuleMutationKeys.create(),
     mutationFn: (data: CreateStorageModuleInput['storageModule']) =>
-      getClient()
-        .storageModule.create({
+      client.storageModule
+        .create({
           data,
           select: args.select,
         })

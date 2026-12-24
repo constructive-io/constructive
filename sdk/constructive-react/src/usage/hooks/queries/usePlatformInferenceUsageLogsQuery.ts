@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformInferenceUsageLogKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformInferenceUsageLogsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformInferenceUsageLogSelect,
     PlatformInferenceUsageLogFilter,
@@ -92,7 +93,7 @@ export function usePlatformInferenceUsageLogsQuery(
   void _selection;
   return useQuery({
     queryKey: platformInferenceUsageLogKeys.list(args),
-    queryFn: () => getClient().platformInferenceUsageLog.findMany(args).unwrap(),
+    queryFn: () => client.platformInferenceUsageLog.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

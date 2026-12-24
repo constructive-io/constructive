@@ -1049,6 +1049,15 @@ export interface MintAccessTokenInput {
   intent?: string;
   principalId?: string;
 }
+export interface MintTenantOwnerHandoffInput {
+  clientMutationId?: string;
+  /** S256 PKCE challenge the desktop will present at the exchange. */
+  codeChallenge: string;
+  /** The tenant database the caller owns. */
+  databaseId: string;
+  /** Device token from a pending-approval result, so the retry finds the approved device. */
+  deviceToken?: string;
+}
 /** A filter to be used against `OrgApiKeyList` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgApiKeyListFilter {
   /** Filter by the object’s `accessLevel` field. */
@@ -2379,6 +2388,22 @@ export interface LinkIdentityPayload {
 export interface MintAccessTokenPayload {
   clientMutationId?: string | null;
   result?: MintAccessTokenRecord | null;
+}
+export interface MintTenantOwnerHandoffPayload {
+  /** One-time code to exchange for the tenant session; null when a challenge is pending. */
+  code?: string | null;
+  /** A new device must be approved by email before a session exists. */
+  deviceApprovalRequired: boolean;
+  /** Device token for the tenant's device-approval path. */
+  deviceToken?: string | null;
+  /** Token for the tenant's completeMfaChallenge path. */
+  mfaChallengeToken?: string | null;
+  /** An enrolled factor must be completed before a session exists. */
+  mfaRequired: boolean;
+  /** The tenant requires MFA but the owner has no factor enrolled yet. */
+  mfaSetupRequired: boolean;
+  /** The tenant user the session belongs to (the platform user's UUID). */
+  userId?: string | null;
 }
 export interface ProvisionBucketPayload {
   /** The logical bucket row whose reconciliation was requested. */

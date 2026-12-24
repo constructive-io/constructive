@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { proposalKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useProposalsQuery(
     selection: ListSelectionConfig<ProposalSelect, ProposalFilter, ProposalOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<ProposalSelect, ProposalFilter, ProposalOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useProposalsQuery(
   void _selection;
   return useQuery({
     queryKey: proposalKeys.list(args),
-    queryFn: () => getClient().proposal.findMany(args).unwrap(),
+    queryFn: () => client.proposal.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { refKeys } from '../query-keys';
@@ -62,12 +62,13 @@ export function useRefsQuery(
     selection: ListSelectionConfig<RefSelect, RefFilter, RefOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<RefSelect, RefFilter, RefOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: refKeys.list(args),
-    queryFn: () => getClient().ref.findMany(args).unwrap(),
+    queryFn: () => client.ref.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

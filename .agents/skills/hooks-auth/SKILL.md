@@ -1,13 +1,13 @@
 ---
 name: hooks-auth
-description: React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 70 custom operations
+description: React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 71 custom operations
 ---
 
 # hooks-auth
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 70 custom operations
+React Query hooks for the auth API — provides typed query and mutation hooks for 15 tables and 71 custom operations
 
 ## Usage
 
@@ -90,6 +90,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [generate-backup-codes](references/generate-backup-codes.md)
 - [link-identity](references/link-identity.md)
 - [mint-access-token](references/mint-access-token.md)
+- [mint-tenant-owner-handoff](references/mint-tenant-owner-handoff.md)
 - [provision-bucket](references/provision-bucket.md)
 - [refresh-access-token](references/refresh-access-token.md)
 - [request-cross-origin-token](references/request-cross-origin-token.md)

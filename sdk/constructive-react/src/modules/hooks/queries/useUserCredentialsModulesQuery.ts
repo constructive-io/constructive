@@ -8,7 +8,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { userCredentialsModuleKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function useUserCredentialsModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     UserCredentialsModuleSelect,
     UserCredentialsModuleFilter,
@@ -96,7 +97,7 @@ export function useUserCredentialsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: userCredentialsModuleKeys.list(args),
-    queryFn: () => getClient().userCredentialsModule.findMany(args).unwrap(),
+    queryFn: () => client.userCredentialsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

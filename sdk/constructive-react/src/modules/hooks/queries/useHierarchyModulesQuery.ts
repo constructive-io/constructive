@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { hierarchyModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useHierarchyModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     HierarchyModuleSelect,
     HierarchyModuleFilter,
@@ -85,7 +86,7 @@ export function useHierarchyModulesQuery(
   void _selection;
   return useQuery({
     queryKey: hierarchyModuleKeys.list(args),
-    queryFn: () => getClient().hierarchyModule.findMany(args).unwrap(),
+    queryFn: () => client.hierarchyModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

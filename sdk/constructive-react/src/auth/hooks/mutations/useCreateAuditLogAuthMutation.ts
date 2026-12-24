@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { auditLogAuthKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateAuditLogAuthMutation(
     selection: SelectionConfig<AuditLogAuthSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateAuditLogAuthInput['auditLogAuth']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AuditLogAuthSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateAuditLogAuthMutation(
   return useMutation({
     mutationKey: auditLogAuthMutationKeys.create(),
     mutationFn: (data: CreateAuditLogAuthInput['auditLogAuth']) =>
-      getClient()
-        .auditLogAuth.create({
+      client.auditLogAuth
+        .create({
           data,
           select: args.select,
         })

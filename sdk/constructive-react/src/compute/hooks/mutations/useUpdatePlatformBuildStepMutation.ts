@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformBuildStepKeys } from '../query-keys';
@@ -84,6 +84,7 @@ export function useUpdatePlatformBuildStepMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformBuildStepSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -99,8 +100,8 @@ export function useUpdatePlatformBuildStepMutation(
       recordedAt: string;
       platformBuildStepPatch: PlatformBuildStepPatch;
     }) =>
-      getClient()
-        .platformBuildStep.update({
+      client.platformBuildStep
+        .update({
           where: {
             id,
             recordedAt,

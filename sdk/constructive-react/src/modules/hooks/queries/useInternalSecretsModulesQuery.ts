@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { internalSecretsModuleKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useInternalSecretsModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     InternalSecretsModuleSelect,
     InternalSecretsModuleFilter,
@@ -92,7 +93,7 @@ export function useInternalSecretsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: internalSecretsModuleKeys.list(args),
-    queryFn: () => getClient().internalSecretsModule.findMany(args).unwrap(),
+    queryFn: () => client.internalSecretsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

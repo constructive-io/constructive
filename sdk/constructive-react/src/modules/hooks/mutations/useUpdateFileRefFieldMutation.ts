@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { fileRefFieldKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateFileRefFieldMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FileRefFieldSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdateFileRefFieldMutation(
   return useMutation({
     mutationKey: fileRefFieldMutationKeys.all,
     mutationFn: ({ id, fileRefFieldPatch }: { id: string; fileRefFieldPatch: FileRefFieldPatch }) =>
-      getClient()
-        .fileRefField.update({
+      client.fileRefField
+        .update({
           where: {
             id,
           },

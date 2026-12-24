@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { indexKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useUpdateIndexMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<IndexSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useUpdateIndexMutation(
   return useMutation({
     mutationKey: indexMutationKeys.all,
     mutationFn: ({ id, indexPatch }: { id: string; indexPatch: IndexPatch }) =>
-      getClient()
-        .index.update({
+      client.index
+        .update({
           where: {
             id,
           },

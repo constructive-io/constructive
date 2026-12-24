@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformAgentMessageKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeletePlatformAgentMessageMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformAgentMessageSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeletePlatformAgentMessageMutation(
   return useMutation({
     mutationKey: platformAgentMessageMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .platformAgentMessage.delete({
+      client.platformAgentMessage
+        .delete({
           where: {
             id,
           },

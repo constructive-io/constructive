@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appLimitWarningKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateAppLimitWarningMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppLimitWarningSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateAppLimitWarningMutation(
   return useMutation({
     mutationKey: appLimitWarningMutationKeys.create(),
     mutationFn: (data: CreateAppLimitWarningInput['appLimitWarning']) =>
-      getClient()
-        .appLimitWarning.create({
+      client.appLimitWarning
+        .create({
           data,
           select: args.select,
         })

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { spatialRelationKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateSpatialRelationMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SpatialRelationSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateSpatialRelationMutation(
   return useMutation({
     mutationKey: spatialRelationMutationKeys.create(),
     mutationFn: (data: CreateSpatialRelationInput['spatialRelation']) =>
-      getClient()
-        .spatialRelation.create({
+      client.spatialRelation
+        .create({
           data,
           select: args.select,
         })

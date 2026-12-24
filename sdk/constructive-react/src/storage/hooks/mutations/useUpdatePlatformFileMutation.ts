@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformFileKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdatePlatformFileMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformFileSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdatePlatformFileMutation(
   return useMutation({
     mutationKey: platformFileMutationKeys.all,
     mutationFn: ({ id, platformFilePatch }: { id: string; platformFilePatch: PlatformFilePatch }) =>
-      getClient()
-        .platformFile.update({
+      client.platformFile
+        .update({
           where: {
             id,
           },

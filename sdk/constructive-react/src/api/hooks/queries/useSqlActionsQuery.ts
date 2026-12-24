@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { sqlActionKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useSqlActionsQuery(
     selection: ListSelectionConfig<SqlActionSelect, SqlActionFilter, SqlActionOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<SqlActionSelect, SqlActionFilter, SqlActionOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useSqlActionsQuery(
   void _selection;
   return useQuery({
     queryKey: sqlActionKeys.list(args),
-    queryFn: () => getClient().sqlAction.findMany(args).unwrap(),
+    queryFn: () => client.sqlAction.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

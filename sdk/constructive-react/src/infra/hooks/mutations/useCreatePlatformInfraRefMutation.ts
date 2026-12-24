@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformInfraRefKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformInfraRefMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformInfraRefSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformInfraRefMutation(
   return useMutation({
     mutationKey: platformInfraRefMutationKeys.create(),
     mutationFn: (data: CreatePlatformInfraRefInput['platformInfraRef']) =>
-      getClient()
-        .platformInfraRef.create({
+      client.platformInfraRef
+        .create({
           data,
           select: args.select,
         })

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { appMembershipKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useAppMembershipsQuery(
     selection: ListSelectionConfig<AppMembershipSelect, AppMembershipFilter, AppMembershipOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AppMembershipSelect,
     AppMembershipFilter,
@@ -81,7 +82,7 @@ export function useAppMembershipsQuery(
   void _selection;
   return useQuery({
     queryKey: appMembershipKeys.list(args),
-    queryFn: () => getClient().appMembership.findMany(args).unwrap(),
+    queryFn: () => client.appMembership.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

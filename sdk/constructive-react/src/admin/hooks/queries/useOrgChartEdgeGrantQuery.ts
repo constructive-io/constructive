@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgChartEdgeGrantKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function useOrgChartEdgeGrantQuery(
     selection: SelectionConfig<OrgChartEdgeGrantSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgChartEdgeGrantSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: orgChartEdgeGrantKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .orgChartEdgeGrant.findOne({
+      client.orgChartEdgeGrant
+        .findOne({
           id: params.id,
           select: args.select,
         })

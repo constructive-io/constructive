@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { siteModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useSiteModulesQuery(
     selection: ListSelectionConfig<SiteModuleSelect, SiteModuleFilter, SiteModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<SiteModuleSelect, SiteModuleFilter, SiteModuleOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useSiteModulesQuery(
   void _selection;
   return useQuery({
     queryKey: siteModuleKeys.list(args),
-    queryFn: () => getClient().siteModule.findMany(args).unwrap(),
+    queryFn: () => client.siteModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

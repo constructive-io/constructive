@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { myPendingAppInvitesRecordKeys } from '../query-keys';
@@ -63,14 +63,15 @@ export function useMyPendingAppInvitesRecordQuery(
     selection: SelectionConfig<MyPendingAppInvitesRecordSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<MyPendingAppInvitesRecordSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: myPendingAppInvitesRecordKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .myPendingAppInvitesRecord.findOne({
+      client.myPendingAppInvitesRecord
+        .findOne({
           id: params.id,
           select: args.select,
         })

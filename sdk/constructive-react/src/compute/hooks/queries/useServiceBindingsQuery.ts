@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { serviceBindingKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useServiceBindingsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ServiceBindingSelect,
     ServiceBindingFilter,
@@ -85,7 +86,7 @@ export function useServiceBindingsQuery(
   void _selection;
   return useQuery({
     queryKey: serviceBindingKeys.list(args),
-    queryFn: () => getClient().serviceBinding.findMany(args).unwrap(),
+    queryFn: () => client.serviceBinding.findMany(args).unwrap(),
     ...queryOptions,
   });
 }
