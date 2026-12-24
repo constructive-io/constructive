@@ -12,7 +12,7 @@ High-dimensional vector columns for semantic similarity search. Query via the Un
 ```typescript
 db.orgAgentResourceChunk.findMany({ select: { id: true } }).execute()
 db.orgAgentResourceChunk.findOne({ id: '<UUID>', select: { id: true } }).execute()
-db.orgAgentResourceChunk.create({ data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' }, select: { id: true } }).execute()
+db.orgAgentResourceChunk.create({ data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', langCode: '<String>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' }, select: { id: true } }).execute()
 db.orgAgentResourceChunk.update({ where: { id: '<UUID>' }, data: { body: '<String>' }, select: { id: true } }).execute()
 db.orgAgentResourceChunk.delete({ where: { id: '<UUID>' } }).execute()
 ```
@@ -31,7 +31,7 @@ const items = await db.orgAgentResourceChunk.findMany({
 
 ```typescript
 const item = await db.orgAgentResourceChunk.create({
-  data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' },
+  data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', langCode: '<String>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' },
   select: { id: true }
 }).execute();
 ```

@@ -1108,6 +1108,22 @@ mintAccessToken
 const result = await db.mutation.mintAccessToken({ input: { accessTtl: '<IntervalInput>', intent: '<String>', principalId: '<UUID>' } }).execute();
 ```
 
+### `db.mutation.mintTenantOwnerHandoff`
+
+Sign the owner of `databaseId` into that database's tenant without a
+password, using the platform sign-in this session already proved.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | MintTenantOwnerHandoffInput (required) |
+
+```typescript
+const result = await db.mutation.mintTenantOwnerHandoff({ input: { codeChallenge: '<String>', databaseId: '<UUID>', deviceToken: '<String>' } }).execute();
+```
+
 ### `db.mutation.provisionBucket`
 
 Reconcile an S3 bucket for a logical bucket in the database.

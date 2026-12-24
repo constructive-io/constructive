@@ -78,6 +78,8 @@ csdk auth set-token <your-token>
 | `generate-backup-codes` | generateBackupCodes |
 | `link-identity` | linkIdentity |
 | `mint-access-token` | mintAccessToken |
+| `mint-tenant-owner-handoff` | Sign the owner of `databaseId` into that database's tenant without a
+password, using the platform sign-in this session already proved. |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
 Records the request on the bucket row via RLS; the bucket's job
 trigger then enqueues the same storage:provision_bucket job used on
@@ -1061,6 +1063,21 @@ mintAccessToken
   | `--input.clientMutationId` | String |
   | `--input.intent` | String |
   | `--input.principalId` | UUID |
+
+### `mint-tenant-owner-handoff`
+
+Sign the owner of `databaseId` into that database's tenant without a
+password, using the platform sign-in this session already proved.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.codeChallenge` | String (required) |
+  | `--input.databaseId` | UUID (required) |
+  | `--input.deviceToken` | String |
 
 ### `provision-bucket`
 

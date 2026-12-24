@@ -17,6 +17,19 @@ import { AgentRunModel } from './models/agentRun';
 import { AgentRunWorkspaceModel } from './models/agentRunWorkspace';
 import { AgentTaskModel } from './models/agentTask';
 import { AgentThreadModel } from './models/agentThread';
+import { AgentThreadParticipantModel } from './models/agentThreadParticipant';
+import { OrgAgentModel } from './models/orgAgent';
+import { OrgAgentEventModel } from './models/orgAgentEvent';
+import { OrgAgentMessageModel } from './models/orgAgentMessage';
+import { OrgAgentPersonaModel } from './models/orgAgentPersona';
+import { OrgAgentPlanModel } from './models/orgAgentPlan';
+import { OrgAgentPromptModel } from './models/orgAgentPrompt';
+import { OrgAgentResourceChunkModel } from './models/orgAgentResourceChunk';
+import { OrgAgentResourceModel } from './models/orgAgentResource';
+import { OrgAgentRunModel } from './models/orgAgentRun';
+import { OrgAgentRunWorkspaceModel } from './models/orgAgentRunWorkspace';
+import { OrgAgentTaskModel } from './models/orgAgentTask';
+import { OrgAgentThreadModel } from './models/orgAgentThread';
 import { PlatformAgentModel } from './models/platformAgent';
 import { PlatformAgentEventModel } from './models/platformAgentEvent';
 import { PlatformAgentMessageModel } from './models/platformAgentMessage';
@@ -29,12 +42,14 @@ import { PlatformAgentRunModel } from './models/platformAgentRun';
 import { PlatformAgentRunWorkspaceModel } from './models/platformAgentRunWorkspace';
 import { PlatformAgentTaskModel } from './models/platformAgentTask';
 import { PlatformAgentThreadModel } from './models/platformAgentThread';
+import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
 export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from './client';
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
 export * from './models';
+export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
 /**
  * Create an ORM client instance
@@ -74,6 +89,19 @@ export function createClient(config: OrmClientConfig) {
     agentRunWorkspace: new AgentRunWorkspaceModel(client),
     agentTask: new AgentTaskModel(client),
     agentThread: new AgentThreadModel(client),
+    agentThreadParticipant: new AgentThreadParticipantModel(client),
+    orgAgent: new OrgAgentModel(client),
+    orgAgentEvent: new OrgAgentEventModel(client),
+    orgAgentMessage: new OrgAgentMessageModel(client),
+    orgAgentPersona: new OrgAgentPersonaModel(client),
+    orgAgentPlan: new OrgAgentPlanModel(client),
+    orgAgentPrompt: new OrgAgentPromptModel(client),
+    orgAgentResourceChunk: new OrgAgentResourceChunkModel(client),
+    orgAgentResource: new OrgAgentResourceModel(client),
+    orgAgentRun: new OrgAgentRunModel(client),
+    orgAgentRunWorkspace: new OrgAgentRunWorkspaceModel(client),
+    orgAgentTask: new OrgAgentTaskModel(client),
+    orgAgentThread: new OrgAgentThreadModel(client),
     platformAgent: new PlatformAgentModel(client),
     platformAgentEvent: new PlatformAgentEventModel(client),
     platformAgentMessage: new PlatformAgentMessageModel(client),
@@ -86,6 +114,7 @@ export function createClient(config: OrmClientConfig) {
     platformAgentRunWorkspace: new PlatformAgentRunWorkspaceModel(client),
     platformAgentTask: new PlatformAgentTaskModel(client),
     platformAgentThread: new PlatformAgentThreadModel(client),
+    query: createQueryOperations(client),
     mutation: createMutationOperations(client),
   };
 }

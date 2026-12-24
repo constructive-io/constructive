@@ -1,13 +1,13 @@
 ---
 name: cli-admin
-description: CLI tool (csdk) for the admin API — provides CRUD commands for 28 tables and 11 custom operations
+description: CLI tool (csdk) for the admin API — provides CRUD commands for 32 tables and 19 custom operations
 ---
 
 # cli-admin
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the admin API — provides CRUD commands for 28 tables and 11 custom operations
+CLI tool (csdk) for the admin API — provides CRUD commands for 32 tables and 19 custom operations
 
 ## Usage
 
@@ -57,7 +57,9 @@ See the `references/` directory for detailed per-entity API documentation:
 - [auth](references/auth.md)
 - [config](references/config.md)
 - [app-admin-grant](references/app-admin-grant.md)
+- [app-capability](references/app-capability.md)
 - [app-capability-default-capability](references/app-capability-default-capability.md)
+- [app-capability-default](references/app-capability-default.md)
 - [app-capability-default-grant](references/app-capability-default-grant.md)
 - [app-claimed-invite](references/app-claimed-invite.md)
 - [app-grant](references/app-grant.md)
@@ -69,7 +71,9 @@ See the `references/` directory for detailed per-entity API documentation:
 - [my-pending-app-invites-record](references/my-pending-app-invites-record.md)
 - [my-pending-org-invites-record](references/my-pending-org-invites-record.md)
 - [org-admin-grant](references/org-admin-grant.md)
+- [org-capability](references/org-capability.md)
 - [org-capability-default-capability](references/org-capability-default-capability.md)
+- [org-capability-default](references/org-capability-default.md)
 - [org-capability-default-grant](references/org-capability-default-grant.md)
 - [org-chart-edge](references/org-chart-edge.md)
 - [org-chart-edge-grant](references/org-chart-edge-grant.md)
@@ -84,7 +88,15 @@ See the `references/` directory for detailed per-entity API documentation:
 - [org-membership-default](references/org-membership-default.md)
 - [org-membership-setting](references/org-membership-setting.md)
 - [org-owner-grant](references/org-owner-grant.md)
+- [app-capabilities-get-by-mask](references/app-capabilities-get-by-mask.md)
+- [app-capabilities-get-mask](references/app-capabilities-get-mask.md)
+- [app-capabilities-get-mask-by-names](references/app-capabilities-get-mask-by-names.md)
+- [app-capabilities-get-padded-mask](references/app-capabilities-get-padded-mask.md)
 - [get-organization-id](references/get-organization-id.md)
+- [org-capabilities-get-by-mask](references/org-capabilities-get-by-mask.md)
+- [org-capabilities-get-mask](references/org-capabilities-get-mask.md)
+- [org-capabilities-get-mask-by-names](references/org-capabilities-get-mask-by-names.md)
+- [org-capabilities-get-padded-mask](references/org-capabilities-get-padded-mask.md)
 - [org-is-manager-of](references/org-is-manager-of.md)
 - [accept-app-invite](references/accept-app-invite.md)
 - [accept-org-invite](references/accept-org-invite.md)

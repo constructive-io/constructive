@@ -1,13 +1,13 @@
 ---
 name: hooks-agent
-description: React Query hooks for the agent API — provides typed query and mutation hooks for 37 tables and 4 custom operations
+description: React Query hooks for the agent API — provides typed query and mutation hooks for 37 tables and 6 custom operations
 ---
 
 # hooks-agent
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the agent API — provides typed query and mutation hooks for 37 tables and 4 custom operations
+React Query hooks for the agent API — provides typed query and mutation hooks for 37 tables and 6 custom operations
 
 ## Usage
 
@@ -75,6 +75,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-agent-run-workspace](references/platform-agent-run-workspace.md)
 - [platform-agent-task](references/platform-agent-task.md)
 - [platform-agent-thread](references/platform-agent-thread.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [agent-event-append](references/agent-event-append.md)
 - [org-agent-event-append](references/org-agent-event-append.md)
 - [platform-agent-event-append](references/platform-agent-event-append.md)
