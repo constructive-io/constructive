@@ -171,10 +171,35 @@ export async function runSeedStep(input: RunSeedStepInput): Promise<SeedStepResu
     execute: input.execute
   });
 
+  // Tables skipped because their row count could not be read (and dependents
+  // that point at them) are skipped for this run only — never recorded as
+  // permanently seeded `null` placeholders — so a later retry once counts
+  // succeed can still insert their rows.
+  const transientTables = new Set<string>();
+  for (const entry of skipped) {
+    if (entry.why === 'uncounted') transientTables.add(entry.table);
+  }
+  let grewTransient = true;
+  while (grewTransient) {
+    grewTransient = false;
+    for (const entry of skipped) {
+      if (
+        entry.why === 'points-at' &&
+        entry.at &&
+        transientTables.has(entry.at) &&
+        !transientTables.has(entry.table)
+      ) {
+        transientTables.add(entry.table);
+        grewTransient = true;
+      }
+    }
+  }
+
   const effectiveFrom = { ...from };
   for (const { table } of skipped) {
     const specRows = rowsOf(spec, table);
     effectiveFrom[table] = specRows.length;
+    if (transientTables.has(table)) continue;
     const key = normalizeKey(table);
     const before = ids[key] ?? [];
     ids[key] = specRows.map((_, i) => before[i] ?? null);

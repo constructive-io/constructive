@@ -206,6 +206,50 @@ describe('runSeedStep', () => {
     );
   });
 
+  it('does not permanently suppress seeding when a table count fails transiently', async () => {
+    let countsFail = true;
+    let seq = 0;
+    const execute: GraphqlExecute = jest.fn(async (query, variables = {}) => {
+      if (query.startsWith('query SeedCounts')) {
+        if (countsFail) return { errors: [{ message: 'temporary timeout' }] };
+        return { data: { c0: { totalCount: 0 }, c1: { totalCount: 0 } } };
+      }
+      const data: Record<string, unknown> = {};
+      for (const [alias, input] of Object.entries(variables)) {
+        const model = Object.keys(input as Record<string, unknown>)[0];
+        data[alias] = { [model]: { id: `${model}-${++seq}` } };
+      }
+      return { data };
+    });
+
+    const first = await runSeedStep({
+      spec: SPEC,
+      tables: META,
+      session: SESSION,
+      execute
+    });
+    expect(first.inserted).toBe(0);
+    expect(first.skipped).toEqual([
+      { table: 'projects', rows: 2, why: 'uncounted' },
+      { table: 'tasks', rows: 2, why: 'uncounted' }
+    ]);
+    expect(first.ids.projects).toBeUndefined();
+    expect(first.ids.tasks).toBeUndefined();
+    expect(pendingSeedRowCount(SPEC, first.ids)).toBe(4);
+
+    countsFail = false;
+    const retry = await runSeedStep({
+      spec: SPEC,
+      tables: META,
+      session: SESSION,
+      seeded: first.ids,
+      execute
+    });
+    expect(retry.inserted).toBe(4);
+    expect(retry.ids.projects).toHaveLength(2);
+    expect(retry.ids.tasks).toHaveLength(2);
+  });
+
   it('is idempotent on re-run once landed ids are recorded and inserts only appended rows', async () => {
     let seq = 0;
     const execute: GraphqlExecute = jest.fn(async (query, variables = {}) => {
