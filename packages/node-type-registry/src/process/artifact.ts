@@ -93,14 +93,6 @@ export const ProcessArtifact: NodeTypeDefinition = {
       },
       trigger_conditions: triggerConditionsProperty,
 
-      // ── Table naming ──────────────────────────────────────────────
-      artifacts_table_name: {
-        type: 'string',
-        description:
-          'Override the artifacts table name. Defaults to {files_table}_artifacts. ' +
-          'Every ProcessArtifact node on one files table must name the same table.'
-      },
-
       // ── Search indexes ────────────────────────────────────────────
       entity_field: {
         type: 'string',
