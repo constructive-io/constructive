@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.24.0](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.23.22...@constructive-io/react@1.24.0) (2026-12-24)
+
+### Features
+
+- **codegen:** add ConstructiveClientProvider React Context for generated hooks ([#2244](https://github.com/constructive-io/constructive/issues/2244)) ([4155b49](https://github.com/constructive-io/constructive/commit/4155b4957942b52cea2d5002855e99a42ff71830))
+
 ## [1.23.22](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.23.21...@constructive-io/react@1.23.22) (2026-12-23)
 
 **Note:** Version bump only for package @constructive-io/react
