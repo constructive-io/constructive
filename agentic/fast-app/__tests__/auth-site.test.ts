@@ -48,6 +48,12 @@ describe('ensureAuthSite', () => {
     expect(site.siteId).toBe('new-1');
   });
 
+  it("provisions instead of taking over another app's site when the bound site is gone", async () => {
+    const api = fakeApi([account, app]);
+    const site = await ensureAuthSite(api, { ...input, bound: { siteName: 'demo-deleted' } });
+    expect(site).toMatchObject({ siteId: 'new-1', extraSites: [app.name] });
+  });
+
   it('reuses the app site beside the locked account site', async () => {
     const api = fakeApi([account, app]);
     const site = await ensureAuthSite(api, input);
