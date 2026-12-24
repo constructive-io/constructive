@@ -1451,10 +1451,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       dataEndpoint: endpoints.appEndpoint,
       ownerBearer: app.signIn.accessToken,
       projectName: existingBuild?.specName ?? app.database.name,
-      boundSite:
-        existingBuild?.siteName && existingBuild?.siteUrl
-          ? { siteName: existingBuild.siteName, siteUrl: existingBuild.siteUrl }
-          : null,
+      boundSite: existingBuild?.siteId ? { siteId: existingBuild.siteId } : null,
       originsBackend,
       origins: { preview: originOf(input.preview_origin ?? null) },
       publish: !input.no_publish,

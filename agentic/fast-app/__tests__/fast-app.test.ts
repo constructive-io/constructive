@@ -279,7 +279,7 @@ describe('@agentic-kit/fast-app', () => {
       };
 
       const res = await ensureAuthSite(api, {
-        bound: { siteName: 'tracker-1234' },
+        bound: { siteId: 'site-existing' },
         newSiteName: () => 'tracker-new'
       });
 

@@ -30,7 +30,7 @@ export type DeployStaticAppOptions = {
   /** Project name used for initial site slug if no site is bound yet. */
   projectName?: string;
   /** Existing bound site, if any. */
-  boundSite?: { siteName: string; siteUrl: string } | null;
+  boundSite?: { siteId: string } | null;
   /** Optional origins backend for keeping CORS & storage origins synced with the deployed site. */
   originsBackend?: OriginsBackend;
   /** Additional origins (preview / dashboard) to keep listed alongside the deployed site. */

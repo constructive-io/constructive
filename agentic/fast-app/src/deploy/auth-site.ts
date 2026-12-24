@@ -14,7 +14,7 @@ export type AuthSiteApi = {
 };
 
 export type AuthSiteInput = {
-  bound: { siteName: string } | null;
+  bound: { siteId: string } | null;
   newSiteName: () => string;
 };
 
@@ -36,7 +36,7 @@ export async function ensureAuthSite(api: AuthSiteApi, input: AuthSiteInput): Pr
   const sites = (await api.listSites()).filter((site) => !site.isLocked && site.bucketId);
   // A bound site that is gone gets a new site: a remaining one may serve another app.
   const existing = input.bound
-    ? sites.find((site) => site.name === input.bound.siteName)
+    ? sites.find((site) => site.id === input.bound.siteId)
     : sites.length === 1
       ? sites[0]
       : undefined;

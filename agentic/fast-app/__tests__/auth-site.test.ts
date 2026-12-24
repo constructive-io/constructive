@@ -23,7 +23,7 @@ function fakeApi(sites: SiteRow[]) {
   return { listSites: async () => sites, provisionSite };
 }
 
-const input = { bound: null as { siteName: string } | null, newSiteName: () => 'demo-new' };
+const input = { bound: null as { siteId: string } | null, newSiteName: () => 'demo-new' };
 
 describe('ensureAuthSite', () => {
   it.each([
@@ -44,13 +44,13 @@ describe('ensureAuthSite', () => {
 
   it('ignores a binding that names the locked account site', async () => {
     const api = fakeApi([account]);
-    const site = await ensureAuthSite(api, { ...input, bound: { siteName: account.name } });
+    const site = await ensureAuthSite(api, { ...input, bound: { siteId: account.id } });
     expect(site.siteId).toBe('new-1');
   });
 
   it("provisions instead of taking over another app's site when the bound site is gone", async () => {
     const api = fakeApi([account, app]);
-    const site = await ensureAuthSite(api, { ...input, bound: { siteName: 'demo-deleted' } });
+    const site = await ensureAuthSite(api, { ...input, bound: { siteId: 'app-deleted' } });
     expect(site).toMatchObject({ siteId: 'new-1', extraSites: [app.name] });
   });
 
@@ -61,10 +61,17 @@ describe('ensureAuthSite', () => {
     expect(api.provisionSite).not.toHaveBeenCalled();
   });
 
+  it('keeps deploying to the bound site after it is renamed', async () => {
+    const api = fakeApi([account, { ...app, name: 'renamed' }]);
+    const site = await ensureAuthSite(api, { ...input, bound: { siteId: app.id } });
+    expect(site).toMatchObject({ siteId: app.id, siteName: 'renamed' });
+    expect(api.provisionSite).not.toHaveBeenCalled();
+  });
+
   it('deploys to the bound app site among several and refuses to guess without a binding', async () => {
     const other = { ...app, id: 'app-2', name: 'demo-cd34' };
     const api = fakeApi([account, app, other]);
-    const site = await ensureAuthSite(api, { ...input, bound: { siteName: other.name } });
+    const site = await ensureAuthSite(api, { ...input, bound: { siteId: other.id } });
     expect(site).toMatchObject({ siteId: other.id, extraSites: [app.name] });
     await expect(ensureAuthSite(api, input)).rejects.toThrow('several app sites (demo-ab12, demo-cd34)');
     expect(api.provisionSite).not.toHaveBeenCalled();
