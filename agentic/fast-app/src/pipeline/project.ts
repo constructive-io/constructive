@@ -158,6 +158,10 @@ function mergeBuildRecord(
   const recordSteps: FastAppBuildRecord['steps'] = isPlainObject(record.steps)
     ? (record.steps as FastAppBuildRecord['steps'])
     : {};
+  const databaseChanged =
+    Boolean(record.databaseId) &&
+    Boolean(existing.databaseId) &&
+    record.databaseId !== existing.databaseId;
   const generated = recordSteps.generate === 'done';
   const revision = (existing.revision ?? 0) + (generated ? 1 : 0);
   const { deploy, ...otherSteps } = recordSteps;
@@ -165,6 +169,7 @@ function mergeBuildRecord(
   const next: FastAppBuildRecord = {
     ...existing,
     ...record,
+    ...(databaseChanged && record.seeded === undefined ? { seeded: undefined } : {}),
     version: 1,
     updatedAt: record.updatedAt ?? new Date().toISOString(),
     revision: generated || recordSteps.verify ? revision : existing.revision,
@@ -172,10 +177,13 @@ function mergeBuildRecord(
     deployRevision: currentDeploy ? record.deployRevision : existing.deployRevision,
     steps: {
       ...existingSteps,
+      ...(databaseChanged && recordSteps.seed === undefined ? { seed: undefined } : {}),
       ...otherSteps,
       ...(currentDeploy ? { deploy } : {})
     }
   };
+  if (next.seeded === undefined) delete next.seeded;
+  if (next.steps.seed === undefined) delete next.steps.seed;
   if (generated) {
     delete next.steps.verify;
     delete next.steps.deploy;

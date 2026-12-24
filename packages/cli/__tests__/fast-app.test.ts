@@ -993,6 +993,14 @@ describe('headless fast-app CLI commands', () => {
     it('returns seed: pending with app login then app seed in next when no app sign-in exists', async () => {
       const fake = await startFakeSeedEnvironment();
       try {
+        // Pre-populate stale seed receipts from a different database to verify rebinding clears them.
+        writeBuildRecord(project, {
+          databaseId: 'd0000000-0000-4000-8000-000000000088',
+          databaseName: 'old-db',
+          seeded: { projects: ['old-p-1'], tasks: ['old-t-1'] },
+          steps: { seed: 'done' }
+        });
+
         const res = await run(['app', 'apply', '--spec', SEED_SPEC, '--skip-init', '--skip-generate', '--yes']);
         expect(res.json.error).toBeUndefined();
         expect(res.code).toBe(0);

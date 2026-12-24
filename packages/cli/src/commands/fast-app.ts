@@ -798,11 +798,13 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       });
     }
     const existingBuild = readBuildRecord(ctx.cwd);
-    const priorSeeded = existingBuild?.databaseId === databaseId ? (existingBuild?.seeded ?? {}) : {};
+    const sameDatabase = existingBuild?.databaseId === databaseId;
+    const priorSeeded = sameDatabase ? (existingBuild?.seeded ?? {}) : {};
     writeBuildRecord(ctx.cwd, {
       databaseId,
       databaseName,
       specName: planned.specName,
+      ...(sameDatabase ? {} : { seeded: {} }),
       steps: { schema: 'done' }
     });
 
