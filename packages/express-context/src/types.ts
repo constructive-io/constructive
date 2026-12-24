@@ -76,6 +76,8 @@ export interface AuthSettings {
   rememberMeDuration?: string | null;
   enableCaptcha?: boolean;
   captchaSiteKey?: string | null;
+  /** Schema holding the tenant's server-only auth procedures. */
+  privateSchema?: string;
 }
 
 /**

@@ -42,6 +42,7 @@ import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { GraphqlRequestSummaryPlugin } from '../plugins/graphql-request-summary-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
+import { createStepUpProofPlugin } from '../plugins/step-up-proof-plugin';
 import { WebauthnPlugin } from '../plugins/webauthn-plugin';
 import { recordRefusal } from '../refusals/recorder';
 import type { ApiOptions, DatabaseSettings } from '../types';
@@ -242,6 +243,7 @@ const buildPreset = (
       AuthCookiePlugin,
       RequestProtectionPlugin,
       createCaptchaPlugin(serverOptions.captcha),
+      createStepUpProofPlugin(serverOptions.captcha),
       DatabaseConnectionLossPlugin,
       createErrorEventsPlugin(pool),
       {
