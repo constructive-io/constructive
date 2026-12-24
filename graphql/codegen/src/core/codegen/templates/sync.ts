@@ -228,7 +228,7 @@ export type PendingWritesOptions<Change> = {
 export class PendingWrites<Change> {
   private items = new Map<string, Change[]>();
   private draining = new Map<string, Promise<void>>();
-  private inFlight = new Set<string>();
+  private inFlight = new Map<string, Change>();
   private coalesce?: (pending: readonly Change[], next: Change) => Change[];
 
   constructor(options: PendingWritesOptions<Change> = {}) {
@@ -239,7 +239,11 @@ export class PendingWrites<Change> {
     const current = this.items.get(key) ?? [];
     let next: Change[];
     if (this.coalesce) {
-      if (this.inFlight.has(key) && current.length > 0) {
+      if (
+        current.length > 0 &&
+        this.inFlight.has(key) &&
+        this.inFlight.get(key) === current[0]
+      ) {
         // Never coalesce into the head item that is currently in flight.
         next = [current[0], ...this.coalesce(current.slice(1), change)];
       } else {
@@ -303,11 +307,13 @@ export class PendingWrites<Change> {
         return;
       }
       const head = list[0];
-      this.inFlight.add(key);
+      this.inFlight.set(key, head);
       try {
         await apply(head);
       } finally {
-        this.inFlight.delete(key);
+        if (this.inFlight.get(key) === head) {
+          this.inFlight.delete(key);
+        }
       }
       const latest = this.items.get(key);
       if (!latest || latest.length === 0) {
