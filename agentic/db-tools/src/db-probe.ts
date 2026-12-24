@@ -201,8 +201,8 @@ export async function probeDatabaseDataPlane(
 
 /**
  * Poll `probeDatabaseDataPlane` until an HTTP 404 clears or `deadlineMs` expires.
- * Returns `present` once the data plane answers, `unknown` on a non-404 probe failure or abort,
- * and `unrouted` when 404 persists through the deadline.
+ * Returns `present` once the data plane answers, `unknown` on a non-404 probe failure,
+ * and `unrouted` when 404 persists through the deadline. Throws `NoAnswerError('stopped')` when cancelled.
  */
 export async function awaitDataPlane(
   dataEndpoint: string,
@@ -211,34 +211,29 @@ export async function awaitDataPlane(
   const { deadlineMs, signal, post } = options;
   const pollMs = options.pollMs ?? DEFAULT_DATA_PLANE_POLL_MS;
   const deadline = Date.now() + Math.max(0, deadlineMs);
-  let saw404 = false;
+  let finalProbe = false;
   for (;;) {
-    if (isRunStopped(signal)) return { status: 'unknown', detail: 'the run was stopped' };
+    if (isRunStopped(signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
+    }
     const budget = deadline - Date.now();
-    if (saw404 && budget <= 0) return { status: 'unrouted' };
-    let probe: DatabaseSchemaProbe;
-    try {
-      probe = await probeDatabaseDataPlane(dataEndpoint, {
-        ...(post ? { post } : {}),
-        ...(signal ? { signal } : {}),
-        ...(deadlineMs > 0 ? { timeoutMs: Math.max(1, budget) } : {}),
-      });
-    } catch (err) {
-      if (err instanceof NoAnswerError && err.reason === 'stopped') {
-        return { status: 'unknown', detail: 'the run was stopped' };
-      }
-      throw err;
-    }
+    const probe = await probeDatabaseDataPlane(dataEndpoint, {
+      ...(post ? { post } : {}),
+      ...(signal ? { signal } : {}),
+      ...(deadlineMs > 0 ? { timeoutMs: Math.max(1, budget) } : {}),
+    });
     if (probe.status === 'present') return { status: 'present' };
-    if (probe.status === 'unknown') {
-      if (saw404 && Date.now() >= deadline) return { status: 'unrouted' };
-      return probe;
-    }
-    saw404 = true;
+    if (probe.status === 'unknown') return probe;
     const remaining = deadline - Date.now();
-    if (remaining <= pollMs) return { status: 'unrouted' };
-    if (await pauseInRun(pollMs, signal)) {
-      return { status: 'unknown', detail: 'the run was stopped' };
+    if (remaining <= 0 || finalProbe) return { status: 'unrouted' };
+    let delay = pollMs;
+    if (remaining <= pollMs) {
+      delay = Math.floor(remaining / 2);
+      if (delay <= 0) return { status: 'unrouted' };
+      finalProbe = true;
+    }
+    if (await pauseInRun(delay, signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
     }
   }
 }

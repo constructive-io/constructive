@@ -17,7 +17,7 @@ import type { PlanAgent, PlanDatabase, PlanTarget, ToolFailure } from '@agentic-
 import { prewarmAppWorkspaceForHost, run, type RunCommand } from '../app-workspace';
 import { awaitDataPlane, DATA_PLANE_PROVISION_DEADLINE_MS, type DatabaseProbe, probeDatabase } from '../db-probe';
 import { failureText, noBackendFailure, type Result, signedOutFailure, suggest } from '../failure';
-import { answersSignedOut, answerWords, type GraphQLError, isRunStopped, lostChange, NoAnswerError, thrownText, transportFailure, unansweredError } from '../graphql-http';
+import { answersSignedOut, answerWords, type GraphQLError, lostChange, NoAnswerError, thrownText, transportFailure, unansweredError } from '../graphql-http';
 import { getHost, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
 import { projectBindingFromFile } from '../project-binding';
 import {
@@ -1123,12 +1123,19 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
       // saveBinding reports the derivation error with the binding-not-saved code.
     }
     if (dataEndpoint) {
-      const readiness = await awaitDataPlane(dataEndpoint, {
-        deadlineMs: pollDeadline(r.host.dataPlaneDeadlineMs) ?? DATA_PLANE_PROVISION_DEADLINE_MS,
-        signal: r.signal,
-      });
-      if (readiness.status === 'unrouted' || isRunStopped(r.signal)) {
-        return dataPlanePendingResult(r, databaseId, ticket, bind.recovered === true);
+      try {
+        const readiness = await awaitDataPlane(dataEndpoint, {
+          deadlineMs: pollDeadline(r.host.dataPlaneDeadlineMs) ?? DATA_PLANE_PROVISION_DEADLINE_MS,
+          signal: r.signal,
+        });
+        if (readiness.status === 'unrouted') {
+          return dataPlanePendingResult(r, databaseId, ticket, bind.recovered === true);
+        }
+      } catch (err) {
+        if (err instanceof NoAnswerError && err.reason === 'stopped') {
+          return dataPlanePendingResult(r, databaseId, ticket, bind.recovered === true);
+        }
+        throw err;
       }
     }
   }

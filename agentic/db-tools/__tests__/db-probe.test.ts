@@ -5,7 +5,7 @@ jest.mock('../src/graphql-http', () => ({
 }));
 
 import { awaitDataPlane, probeBoundDatabase, probeDatabase, probeDatabaseDataPlane, probeDatabaseSchemas } from '../src/db-probe';
-import { type HttpGraphQLResponse, postGraphQL } from '../src/graphql-http';
+import { type HttpGraphQLResponse, NoAnswerError, postGraphQL } from '../src/graphql-http';
 import { configureHost } from '../src/host';
 
 const mockPost = postGraphQL as jest.MockedFunction<typeof postGraphQL>;
@@ -183,7 +183,7 @@ describe('awaitDataPlane', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it('returns unknown when aborted during the wait', async () => {
+  it('throws NoAnswerError(stopped) when aborted during the wait', async () => {
     const controller = new AbortController();
     const post = jest.fn(async () => {
       controller.abort();
@@ -192,25 +192,42 @@ describe('awaitDataPlane', () => {
 
     await expect(
       awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 5_000, pollMs: 1_000, signal: controller.signal, post }),
-    ).resolves.toEqual({ status: 'unknown', detail: 'the run was stopped' });
+    ).rejects.toThrow(NoAnswerError);
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it('bounds each poll timeout to the remaining deadline and never starts an overrun poll', async () => {
+  it('uses remaining grace time for a bounded final probe and never overruns the deadline', async () => {
     const seenTimeouts: Array<number | undefined> = [];
-    const post = jest.fn(async (args: { timeoutMs?: number }) => {
-      seenTimeouts.push(args.timeoutMs);
-      return notFound();
-    }) as unknown as typeof postGraphQL;
+    const post = jest
+      .fn()
+      .mockImplementationOnce(async (args: { timeoutMs?: number }) => {
+        seenTimeouts.push(args.timeoutMs);
+        return notFound();
+      })
+      .mockImplementationOnce(async (args: { timeoutMs?: number }) => {
+        seenTimeouts.push(args.timeoutMs);
+        return live();
+      }) as unknown as typeof postGraphQL;
 
-    const started = Date.now();
     await expect(
-      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 25, pollMs: 40, post }),
-    ).resolves.toEqual({ status: 'unrouted' });
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 40, pollMs: 100, post }),
+    ).resolves.toEqual({ status: 'present' });
 
-    expect(post).toHaveBeenCalledTimes(1);
-    expect(seenTimeouts[0]).toBeLessThanOrEqual(25);
-    expect(Date.now() - started).toBeLessThan(35);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(seenTimeouts[0]).toBeLessThanOrEqual(40);
+    expect(seenTimeouts[1]).toBeLessThanOrEqual(25);
+  });
+
+  it('returns unknown rather than unrouted when a follow-up probe times out after a 404', async () => {
+    const post = jest
+      .fn()
+      .mockResolvedValueOnce(notFound())
+      .mockResolvedValueOnce(failed('nothing came within 0.02 s', { code: 'NETWORK' }, null)) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 40, pollMs: 100, post }),
+    ).resolves.toMatchObject({ status: 'unknown' });
+    expect(post).toHaveBeenCalledTimes(2);
   });
 });
 
