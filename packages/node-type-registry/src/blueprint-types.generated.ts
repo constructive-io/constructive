@@ -1001,9 +1001,9 @@ export interface JobTriggerParams {
  * ===========================================================================
  */
 ;
-/** Produces one kind of machine-made artifact (description, OCR text, transcript, document text, table schema, summary, or a custom kind) for the files of a storage files table. Creates the derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; policies and grants follow the files table), enqueues the registered task when a file reaches status = 'uploaded', and generates the lane-guarded writers the task calls back. */
+/** Produces one kind of machine-made artifact (card, description, OCR text, transcript, document text, table schema, summary, or a custom kind) for the files of a storage files table. Creates the derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; policies and grants follow the files table), enqueues the registered task when a file reaches status = 'uploaded' (or when its card artifact turns ready with a matching family), and generates the lane-guarded writers the task calls back. */
 export interface ProcessArtifactParams {
-  /* Kind of artifact this lane produces. Platform kinds are description, ocr, transcript, table_schema and summary; any other lowercase identifier is a tenant-defined kind. */
+  /* Kind of artifact this lane produces. Platform kinds are card (what the file is; written for every file), description, ocr, transcript, text, table_schema and summary; any other lowercase identifier is a tenant-defined kind. */
   kind: string;
   /* Task identifier of the function that produces the artifact (namespace:name). Must resolve through the function registry for this database at provisioning time. */
   task_identifier: string;
@@ -1013,6 +1013,8 @@ export interface ProcessArtifactParams {
   provider?: string;
   /* Optional MIME type LIKE patterns to match. Multiple patterns are OR'd together. When omitted every uploaded file is processed. */
   mime_patterns?: string[];
+  /* Content families this lane processes, as the file's card artifact reports them (data.family). When given, the lane fires when the card turns ready with one of these families instead of when the file is uploaded, so it needs a card lane on the same files table. Not combined with mime_patterns. */
+  families?: ('text' | 'code' | 'document' | 'office' | 'image' | 'audio' | 'video' | 'tabular' | 'archive' | 'unknown')[];
   /* Additional compound conditions beyond auto-generated filtering. Merged with the auto-generated conditions via AND. */
   trigger_conditions?: TriggerCondition | TriggerCondition[];
   /* Override the artifacts table name. Defaults to {files_table}_artifacts. Every ProcessArtifact node on one files table must name the same table. */
@@ -2318,6 +2320,8 @@ export interface BlueprintAgentConfig {
   has_participants?: boolean;
   /** How many times the agents in a new thread may hand a turn to each other before one must answer the user. The owner can change it per thread; 0 turns handoffs off. Read only with has_participants. Defaults to 4. */
   max_handoffs?: number;
+  /** Whether agents may work across threads: provisions agent_thread_link, two threads of one owner that may message each other, and source_thread_id on agent_message, the thread a message was sent from. A lead agent delegates by writing into a linked thread and reads the result as a message written back into its own. Requires has_agents. Defaults to false. */
+  has_delegation?: boolean;
   /** Resource configuration array. First element configures the agent_resource table: vector dimensions (default 768), chunk_size (default 1000), chunk_strategy (default "paragraph"), chunk_overlap (default 200), embedding_model, embedding_provider, search_indexes (default ["bm25"]). */
   resources?: {
     dimensions?: number;

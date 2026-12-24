@@ -4,14 +4,17 @@ import type { NodeTypeDefinition } from '../types';
 /**
  * Machine-produced artifacts of a file.
  *
- * One node instance per kind of artifact (description, ocr, transcript, text,
- * table_schema, summary, or a tenant's own). The first instance on a storage
- * module's files table creates the derived companion `<files>_artifacts`
- * (a derived table of kind `artifacts`, like `_chunks` and
- * `_translations`): one row per (file, kind, name, lang_code) carrying
- * status, error, content, data and provenance. Every instance adds its own
- * enqueue trigger on the transition to status = 'uploaded', through the
- * quota-gated function_invocations ledger.
+ * One node instance per kind of artifact (card, description, ocr, transcript,
+ * text, table_schema, summary, or a tenant's own). The first instance on a
+ * storage module's files table creates the derived companion
+ * `<files>_artifacts` (a derived table of kind `artifacts`, like `_chunks`
+ * and `_translations`): one row per (file, kind, name, lang_code) carrying
+ * status, error, content, data and provenance. An instance without `families`
+ * adds an enqueue trigger on the files table's transition to
+ * status = 'uploaded'; an instance with `families` adds an enqueue trigger on
+ * the artifacts companion when the file's `card` artifact turns `ready` with
+ * a matching `data.family`. Both route through the quota-gated
+ * function_invocations ledger.
  *
  * Artifacts are platform output: readable by whoever can read the file (the
  * companion derives the file's SELECT policies), written only by the task
@@ -27,11 +30,12 @@ export const ProcessArtifact: NodeTypeDefinition = {
   category: 'process',
   display_name: 'File Artifact',
   description:
-    'Produces one kind of machine-made artifact (description, OCR text, transcript, document text, ' +
+    'Produces one kind of machine-made artifact (card, description, OCR text, transcript, document text, ' +
     'table schema, summary, or a custom kind) for the files of a storage files table. Creates the ' +
     'derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; ' +
     'policies and grants follow the files table), enqueues the registered task when a file ' +
-    'reaches status = \'uploaded\', and generates the lane-guarded writers the task calls back.',
+    'reaches status = \'uploaded\' (or when its card artifact turns ready with a matching family), ' +
+    'and generates the lane-guarded writers the task calls back.',
   parameter_schema: {
     type: 'object',
     $defs: conditionDefs,
@@ -42,8 +46,8 @@ export const ProcessArtifact: NodeTypeDefinition = {
       kind: {
         type: 'string',
         description:
-          'Kind of artifact this lane produces. Platform kinds are description, ocr, transcript, ' +
-          'table_schema and summary; any other lowercase identifier is a tenant-defined kind.'
+          'Kind of artifact this lane produces. Platform kinds are card (what the file is; written for every file), ' +
+          'description, ocr, transcript, text, table_schema and summary; any other lowercase identifier is a tenant-defined kind.'
       },
 
       // ── Job routing ───────────────────────────────────────────────
@@ -75,6 +79,17 @@ export const ProcessArtifact: NodeTypeDefinition = {
         description:
           'Optional MIME type LIKE patterns to match. Multiple patterns are OR\'d together. ' +
           'When omitted every uploaded file is processed.'
+      },
+      families: {
+        type: 'array',
+        items: {
+          type: 'string',
+          enum: ['text', 'code', 'document', 'office', 'image', 'audio', 'video', 'tabular', 'archive', 'unknown']
+        },
+        description:
+          'Content families this lane processes, as the file\'s card artifact reports them (data.family). ' +
+          'When given, the lane fires when the card turns ready with one of these families instead of when the ' +
+          'file is uploaded, so it needs a card lane on the same files table. Not combined with mime_patterns.'
       },
       trigger_conditions: triggerConditionsProperty,
 
