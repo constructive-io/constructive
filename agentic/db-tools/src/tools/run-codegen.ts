@@ -20,7 +20,7 @@ import {
   settlePrewarm,
 } from '../app-workspace';
 import type { ProjectContext } from '../context';
-import { phantomFailure, probeDatabaseDataPlane } from '../db-probe';
+import { awaitDataPlane, DATA_PLANE_GRACE_MS, phantomFailure } from '../db-probe';
 import { failedResult, failureText, type Result } from '../failure';
 import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { getHost } from '../host';
@@ -339,10 +339,13 @@ export function createRunCodegenTool(
           );
         }
         // A schema dropped after resolution passes fails the app's introspection with a masked internal error or a 404.
-        // Name the phantom instead of the bare server text.
+        // Allow a short grace period so transient routing 404s are not mislabeled as a phantom database.
         if (ready.value.context.dataEndpoint) {
-          const physical = await probeDatabaseDataPlane(ready.value.context.dataEndpoint);
-          if (physical.status === 'phantom') return fail(phantomFailure(ready.value.context.databaseId), stepDetails());
+          const physical = await awaitDataPlane(ready.value.context.dataEndpoint, {
+            deadlineMs: DATA_PLANE_GRACE_MS,
+            signal: ctx.signal,
+          });
+          if (physical.status === 'unrouted') return fail(phantomFailure(ready.value.context.databaseId), stepDetails());
         }
         return fail(failed(`codegen failed:\n${codegen.out}`), stepDetails());
       }

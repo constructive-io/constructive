@@ -161,6 +161,11 @@ export interface ToolsHost {
    */
   provisionPollDeadlineMs?: number;
   /**
+   * How long a fresh provision waits for the tenant data-plane endpoint
+   * (`api-<db>`) to stop returning 404 after provisioning completes. Default 90s.
+   */
+  dataPlaneDeadlineMs?: number;
+  /**
    * Told when provision_database starts to wait for a database, and each time the wait moves to another stage, so
    * the host can show that a slow provision is still going. A CLI prints a line on stderr.
    */

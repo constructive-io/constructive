@@ -2,7 +2,7 @@ import type { ToolFailure } from '@agentic-kit/harness';
 import { api } from '@constructive-io/sdk';
 
 import { failureText, signedOutFailure } from './failure';
-import { answerText, classifyBackendErrors, type GraphQLError, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
+import { answerText, classifyBackendErrors, type GraphQLError, isRunStopped, NoAnswerError, pauseInRun, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
 import { getHost, noBackendReason, readAccount, readBackendConfig, replaceCall, reprovisionAdvice } from './host';
 
 
@@ -145,14 +145,39 @@ export function phantomFailure(databaseId: string): ToolFailure {
   };
 }
 
+export const DATA_PLANE_PROVISION_DEADLINE_MS = 90_000;
+export const DATA_PLANE_GRACE_MS = 10_000;
+const DEFAULT_DATA_PLANE_POLL_MS = 1_000;
+
+export type DataPlaneWait =
+  | { status: 'present' }
+  | { status: 'unrouted' }
+  | { status: 'unknown'; detail: string };
+
+export type AwaitDataPlaneOptions = {
+  deadlineMs: number;
+  pollMs?: number;
+  signal?: AbortSignal;
+  post?: typeof postGraphQL;
+};
+
 /**
  * Whether a database's app endpoint still serves a schema. The platform's `schema` rows are metadata: dropping the
  * physical schemas leaves them behind, so a metadata read calls a phantom live. The app endpoint is the truth: a
  * database with its schemas gone answers 404, or a masked internal error, and cannot build or read anything. A network
  * failure, a rate limit or a refused credential says nothing about the schema, so the answer is unknown.
  */
-export async function probeDatabaseDataPlane(dataEndpoint: string): Promise<DatabaseSchemaProbe> {
-  const answer = await postGraphQL<{ __typename?: string }>({ endpoint: dataEndpoint, query: '{ __typename }' });
+export async function probeDatabaseDataPlane(
+  dataEndpoint: string,
+  options: { post?: typeof postGraphQL; signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<DatabaseSchemaProbe> {
+  const post = options.post ?? postGraphQL;
+  const answer = await post<{ __typename?: string }>({
+    endpoint: dataEndpoint,
+    query: '{ __typename }',
+    ...(options.signal ? { signal: options.signal } : {}),
+    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+  });
   if (answer.errors.length === 0) {
     return answer.data?.__typename
       ? { status: 'present' }
@@ -171,6 +196,45 @@ export async function probeDatabaseDataPlane(dataEndpoint: string): Promise<Data
     return { status: 'unknown', detail: answerText(answer.errors) };
   default:
     return { status: 'unknown', detail: answerText(answer.errors) };
+  }
+}
+
+/**
+ * Poll `probeDatabaseDataPlane` until an HTTP 404 clears or `deadlineMs` expires.
+ * Returns `present` once the data plane answers, `unknown` on a non-404 probe failure,
+ * and `unrouted` when 404 persists through the deadline. Throws `NoAnswerError('stopped')` when cancelled.
+ */
+export async function awaitDataPlane(
+  dataEndpoint: string,
+  options: AwaitDataPlaneOptions,
+): Promise<DataPlaneWait> {
+  const { deadlineMs, signal, post } = options;
+  const pollMs = options.pollMs ?? DEFAULT_DATA_PLANE_POLL_MS;
+  const deadline = Date.now() + Math.max(0, deadlineMs);
+  let finalProbe = false;
+  for (;;) {
+    if (isRunStopped(signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
+    }
+    const budget = deadline - Date.now();
+    const probe = await probeDatabaseDataPlane(dataEndpoint, {
+      ...(post ? { post } : {}),
+      ...(signal ? { signal } : {}),
+      ...(deadlineMs > 0 ? { timeoutMs: Math.max(1, budget) } : {}),
+    });
+    if (probe.status === 'present') return { status: 'present' };
+    if (probe.status === 'unknown') return probe;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0 || finalProbe) return { status: 'unrouted' };
+    let delay = pollMs;
+    if (remaining <= pollMs) {
+      delay = Math.floor(remaining / 2);
+      if (delay <= 0) return { status: 'unrouted' };
+      finalProbe = true;
+    }
+    if (await pauseInRun(delay, signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
+    }
   }
 }
 

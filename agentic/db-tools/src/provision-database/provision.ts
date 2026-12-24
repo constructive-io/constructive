@@ -15,7 +15,7 @@ import path from 'node:path';
 import type { PlanAgent, PlanDatabase, PlanTarget, ToolFailure } from '@agentic-kit/harness';
 
 import { prewarmAppWorkspaceForHost, run, type RunCommand } from '../app-workspace';
-import { type DatabaseProbe, probeDatabase } from '../db-probe';
+import { awaitDataPlane, DATA_PLANE_PROVISION_DEADLINE_MS, type DatabaseProbe, probeDatabase } from '../db-probe';
 import { failureText, noBackendFailure, type Result, signedOutFailure, suggest } from '../failure';
 import { answersSignedOut, answerWords, type GraphQLError, lostChange, NoAnswerError, thrownText, transportFailure, unansweredError } from '../graphql-http';
 import { getHost, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
@@ -338,6 +338,7 @@ type Run = {
   endpointNetwork: string | null | undefined;
   projectStore: HostProjectStore;
   viaTool: boolean;
+  signal?: AbortSignal;
   executor: ProvisionRequestExecutor;
   probe(databaseId: string): Promise<DatabaseProbe>;
 };
@@ -352,7 +353,7 @@ export async function provisionDatabase(
   ctx: { cwd: string; signal?: AbortSignal },
   exec: RunCommand = run,
 ): Promise<Details> {
-  return withoutFailure(await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, false)));
+  return withoutFailure(await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, false, ctx.signal)));
 }
 
 /**
@@ -365,11 +366,17 @@ export async function provisionFromTool(
   ctx: { cwd: string; signal?: AbortSignal },
   exec: RunCommand = run,
 ): Promise<{ details: Details; failure?: ToolFailure }> {
-  const outcome = await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, true));
+  const outcome = await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, true, ctx.signal));
   return { details: withoutFailure(outcome), ...(outcome.failure ? { failure: outcome.failure } : {}) };
 }
 
-async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, viaTool: boolean): Promise<Outcome> {
+async function provision(
+  input: ProvisionInput,
+  cwd: string,
+  exec: RunCommand,
+  viaTool: boolean,
+  signal?: AbortSignal,
+): Promise<Outcome> {
   const name = input.databaseName?.trim();
   if (!name) return refuse('invalid-input', { message: 'The database needs a name.' });
 
@@ -417,6 +424,7 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     endpointNetwork,
     projectStore: storeRead.value,
     viaTool,
+    signal,
     executor: createProvisionExecutor({ apiEndpoint, modulesEndpoint, bearer: credential.bearer }),
     // The probe carries the account bearer, so it only ever targets the
     // app-configured backend.
@@ -1104,6 +1112,33 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
   if (bind.adopted && owner.status === 'suspended') {
     return refuse('db-suspended', { message: suspendedText(databaseId, owner) });
   }
+  // Freshly provisioned databases can take a few seconds before their tenant
+  // data-plane API (api-<name>) begins routing; wait here so immediate schema
+  // and codegen calls do not mistake a transient 404 for a phantom database.
+  if (!bind.adopted) {
+    let dataEndpoint: string | undefined;
+    try {
+      dataEndpoint = derivePlaneEndpoints(r.apiEndpoint, r.name).app.endpoint;
+    } catch {
+      // saveBinding reports the derivation error with the binding-not-saved code.
+    }
+    if (dataEndpoint) {
+      try {
+        const readiness = await awaitDataPlane(dataEndpoint, {
+          deadlineMs: pollDeadline(r.host.dataPlaneDeadlineMs) ?? DATA_PLANE_PROVISION_DEADLINE_MS,
+          signal: r.signal,
+        });
+        if (readiness.status === 'unrouted') {
+          return dataPlanePendingResult(r, databaseId, ticket, bind.recovered === true);
+        }
+      } catch (err) {
+        if (err instanceof NoAnswerError && err.reason === 'stopped') {
+          return dataPlanePendingResult(r, databaseId, ticket, bind.recovered === true);
+        }
+        throw err;
+      }
+    }
+  }
   // The entry replaces this project's database on the network in one write, endpoints included. A rebind leaves the
   // old database alone on the platform: nothing is deleted, and nothing is counted.
   const saved = await saveBinding(r, databaseId, ticket);
@@ -1131,5 +1166,36 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     ...(bind.resumed ? { resumed: true } : {}),
     ...(bind.recovered ? { recovered: true } : {}),
     ...(bind.replaced ? { replaced: bind.replaced } : {}),
+  };
+}
+
+async function dataPlanePendingResult(
+  r: Run,
+  databaseId: string,
+  ticket: PendingTicket | undefined,
+  recovered: boolean,
+): Promise<Outcome> {
+  if (ticket) {
+    await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket)).catch(noop);
+  }
+  const message =
+    `Database "${r.name}" (${databaseId.slice(0, 8)}) is created, but its API is not routing yet. ` +
+    `Re-run the same command to keep waiting on it. Don't change the name: that starts a second database.`;
+  return {
+    success: false,
+    message,
+    pending: true,
+    databaseId,
+    databaseName: r.name,
+    ownerId: r.ownerId,
+    ...(ticket ? { ticketId: ticket.ticketId } : {}),
+    ...(recovered ? { recovered: true } : {}),
+    failure: {
+      code: 'provision-pending',
+      message,
+      hint: 'Re-run the same command once the API finishes routing.',
+      retryable: true,
+      ...(r.mode === 'ensure' ? { calls: [again(r, 'Wait for the database API to finish routing')] } : {}),
+    },
   };
 }

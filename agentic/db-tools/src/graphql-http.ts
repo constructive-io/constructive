@@ -32,18 +32,24 @@ export function withRequestSignal<T>(signal: AbortSignal, work: () => T): T {
   return runSignal.run(signal, work);
 }
 
-/** Waits `ms`, or less when the run's signal (`withRequestSignal`) aborts; true when the run has stopped. */
-export function pauseInRun(ms: number): Promise<boolean> {
-  const signal = runSignal.getStore();
-  if (signal?.aborted) return Promise.resolve(true);
+/** True when either the run's signal (`withRequestSignal`) or `signal` has aborted. */
+export function isRunStopped(signal?: AbortSignal): boolean {
+  return Boolean(signal?.aborted || runSignal.getStore()?.aborted);
+}
+
+/** Waits `ms`, or less when the run's signal (`withRequestSignal`) or `signal` aborts; true when stopped. */
+export function pauseInRun(ms: number, signal?: AbortSignal): Promise<boolean> {
+  const run = runSignal.getStore();
+  const active = run && signal ? AbortSignal.any([run, signal]) : run ?? signal;
+  if (active?.aborted) return Promise.resolve(true);
   return new Promise((resolve) => {
     const done = (): void => {
       clearTimeout(timer);
-      signal?.removeEventListener('abort', done);
-      resolve(signal?.aborted === true);
+      active?.removeEventListener('abort', done);
+      resolve(active?.aborted === true);
     };
     const timer = setTimeout(done, ms);
-    signal?.addEventListener('abort', done, { once: true });
+    active?.addEventListener('abort', done, { once: true });
   });
 }
 
@@ -111,10 +117,12 @@ export function unansweredError(err: unknown): GraphQLError {
  * shorter answer. The limit's timer holds the process open, and the request settles even when `base` ignores the
  * abort: a request that never ends can no longer end a run silently. A failure throws a `NoAnswerError`.
  */
-export function backendFetch(base: typeof fetch = createFetch()): typeof fetch {
+export function backendFetch(base: typeof fetch = createFetch(), timeLimitMs?: number): typeof fetch {
   const send = base.bind(globalThis) as typeof fetch;
   return async (input, init) => {
-    const limit = backendRequest.timeLimitMs;
+    const limit = timeLimitMs === undefined
+      ? backendRequest.timeLimitMs
+      : Math.min(backendRequest.timeLimitMs, Math.max(1, timeLimitMs));
     const deadline = new AbortController();
     const signal = AbortSignal.any([deadline.signal, init?.signal, runSignal.getStore()].filter((one): one is AbortSignal => Boolean(one)));
     // A fetch that adds its abort listener late sends a request whose signal has already aborted, so it never gets one.
@@ -173,6 +181,10 @@ export type PostGraphQLArgs = {
   /** The operation to run, when the document holds more than one. */
   operationName?: string;
   fetchFn?: typeof fetch;
+  /** Optional caller abort signal, combined with the run's signal. */
+  signal?: AbortSignal;
+  /** Optional per-request timeout cap in ms (bounded by backendRequest.timeLimitMs). */
+  timeoutMs?: number;
   /**
    * The document is the caller's input, and its answer is shown as the server gave it: only the rule that holds for
    * every document is checked (an answer without errors has data), not the fields it asked for.
@@ -228,7 +240,7 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
   });
   let response: Response;
   try {
-    response = await backendFetch(args.fetchFn)(args.endpoint, {
+    response = await backendFetch(args.fetchFn, args.timeoutMs)(args.endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -236,6 +248,7 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
         ...args.headers,
       },
       body: request,
+      ...(args.signal ? { signal: args.signal } : {}),
     });
   } catch (err) {
     if (err instanceof NoAnswerError && err.reason === 'stopped') throw err;
