@@ -281,6 +281,28 @@ export {
   writeBuildRecord
 } from './pipeline';
 export type {
+  FindSkippedSeedTablesInput,
+  LandedRows,
+  RunSeedStepInput,
+  SeededIds,
+  SeedOptions,
+  SeedRequestMeta,
+  SeedResult,
+  SeedSession,
+  SeedStepResult,
+  SkippedSeed
+} from './seed';
+export {
+  countDocument,
+  countRows,
+  findSkippedSeedTables,
+  parseCounts,
+  pendingSeedRowCount,
+  runSeed,
+  runSeedStep,
+  skippedSeedText
+} from './seed';
+export type {
   AppFramework,
   AssertToolchainOptions,
   FrameworkDescriptor,

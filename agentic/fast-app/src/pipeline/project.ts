@@ -16,6 +16,7 @@ import path from 'node:path';
 import type { AppSpec } from '../app-spec/types';
 import { generatedMetaTables } from '../blueprints/generated-tables';
 import { fetchLiveMeta, isPlatformTable, type LiveMetaTable } from '../meta/live-meta';
+import type { SeededIds } from '../seed/seed';
 import { type AppFramework, detectAppFramework, frameworkDescriptor } from '../template/frameworks';
 import { APP_SUBDIR } from '../template/init';
 
@@ -56,7 +57,9 @@ export type FastAppBuildRecord = {
   siteUrl?: string;
   lastCommitId?: string;
   specName?: string;
-  steps: Partial<Record<'init' | 'provision' | 'schema' | 'generate' | 'verify' | 'deploy', BuildStepState>>;
+  /** Landed seed row ids per normalized table key, in spec row order (null for skipped rows). */
+  seeded?: SeededIds;
+  steps: Partial<Record<'init' | 'provision' | 'schema' | 'seed' | 'generate' | 'verify' | 'deploy', BuildStepState>>;
 };
 
 export function appDirOf(projectDir: string): string {
@@ -155,6 +158,10 @@ function mergeBuildRecord(
   const recordSteps: FastAppBuildRecord['steps'] = isPlainObject(record.steps)
     ? (record.steps as FastAppBuildRecord['steps'])
     : {};
+  const databaseChanged =
+    Boolean(record.databaseId) &&
+    Boolean(existing.databaseId) &&
+    record.databaseId !== existing.databaseId;
   const generated = recordSteps.generate === 'done';
   const revision = (existing.revision ?? 0) + (generated ? 1 : 0);
   const { deploy, ...otherSteps } = recordSteps;
@@ -162,6 +169,7 @@ function mergeBuildRecord(
   const next: FastAppBuildRecord = {
     ...existing,
     ...record,
+    ...(databaseChanged && record.seeded === undefined ? { seeded: undefined } : {}),
     version: 1,
     updatedAt: record.updatedAt ?? new Date().toISOString(),
     revision: generated || recordSteps.verify ? revision : existing.revision,
@@ -169,10 +177,13 @@ function mergeBuildRecord(
     deployRevision: currentDeploy ? record.deployRevision : existing.deployRevision,
     steps: {
       ...existingSteps,
+      ...(databaseChanged && recordSteps.seed === undefined ? { seed: undefined } : {}),
       ...otherSteps,
       ...(currentDeploy ? { deploy } : {})
     }
   };
+  if (next.seeded === undefined) delete next.seeded;
+  if (next.steps.seed === undefined) delete next.steps.seed;
   if (generated) {
     delete next.steps.verify;
     delete next.steps.deploy;
@@ -278,9 +289,10 @@ export function readAppSpecFile(projectDir: string): AppSpec | null {
 export async function fetchAndSaveLiveMeta(
   projectDir: string,
   options: { dataEndpoint: string; bearer?: string }
-): Promise<{ metaFile: string; tables: LiveMetaTable[] }> {
+): Promise<{ metaFile: string; tables: LiveMetaTable[]; allTables: LiveMetaTable[] }> {
   const allTables = await fetchLiveMeta(options.dataEndpoint, options.bearer);
-  return saveLiveMeta(projectDir, allTables);
+  const saved = saveLiveMeta(projectDir, allTables);
+  return { ...saved, allTables };
 }
 
 export function saveLiveMeta(
