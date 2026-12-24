@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 
+import { formatError } from '../../middleware/format-error';
 import {
   createStepUpProofPlugin,
   type StepUpProofArgs,
@@ -271,6 +272,18 @@ describe('the turnstile verifier', () => {
     verifyTurnstileToken.mockResolvedValue({ outcome: 'accepted' });
     await expect(turnstileVerifier(settings)('a-token', request())).resolves.toBe(true);
   });
+});
+
+it.each([
+  ['a refused proof', { turnstile: refuses }, 'STEP_UP_PROOF_FAILED'],
+  ['an unknown method', {}, 'STEP_UP_METHOD_INVALID']
+])('reports %s to the client as a public refusal, not a server error', async (_label, verifiers, code) => {
+  const error = await verifyStepUpProof(args(database()), verifiers as Record<string, StepUpProofVerifier>).catch(
+    (thrown) => thrown
+  );
+  const formatted = formatError(error);
+  expect(formatted.extensions).toMatchObject({ code, class: 'public' });
+  expect(formatted.message).not.toMatch(/unexpected|internal/i);
 });
 
 it('builds the plugin from the server captcha settings', () => {

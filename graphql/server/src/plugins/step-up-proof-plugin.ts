@@ -1,6 +1,8 @@
 import '../middleware/types'; // for Request type
 
 import { verifyTurnstileToken } from '@constructive-io/captcha';
+import type { ConstructiveError } from '@constructive-io/errors';
+import { errors } from '@constructive-io/errors';
 import type { CaptchaOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import { QuoteUtils } from '@pgsql/quotes';
@@ -8,6 +10,7 @@ import type { Request } from 'express';
 import { context as grafastContext, lambda, object, type Step } from 'grafast';
 import type { GraphileConfig } from 'graphile-config';
 import { extendSchema, gql } from 'graphile-utils';
+import { GraphQLError } from 'graphql';
 
 import { logRefusal, routedHostOf, widgetOf } from '../captcha/providers';
 
@@ -25,10 +28,8 @@ const getExpressRequest = (
   requestContext: Partial<Grafast.RequestContext> | undefined
 ): Request | undefined => (requestContext as { expressv4?: { req?: Request } })?.expressv4?.req;
 
-const fail = (code: string, message: string): never => {
-  const err = new Error(message) as Error & { extensions?: Record<string, unknown> };
-  err.extensions = { code };
-  throw err;
+const refuse = (error: ConstructiveError): never => {
+  throw new GraphQLError(error.message, { extensions: error.toExtensions() });
 };
 
 /**
@@ -139,26 +140,26 @@ export const verifyStepUpProof = async (
   verifiers: Record<string, StepUpProofVerifier>
 ): Promise<{ clientMutationId: string | null; verified: true }> => {
   if (!pgSettings?.['jwt.claims.user_id'] || !pgSettings['jwt.claims.session_id']) {
-    fail('UNAUTHENTICATED', 'A step-up proof requires a signed-in user');
+    refuse(errors.UNAUTHENTICATED());
   }
   const method = input?.method;
   const token = input?.token;
   if (typeof method !== 'string' || !method || method.length > MAX_METHOD_LENGTH) {
-    return fail('BAD_USER_INPUT', 'method is required');
+    return refuse(errors.BAD_USER_INPUT());
   }
   if (typeof token !== 'string' || !token) {
-    return fail('BAD_USER_INPUT', 'token is required');
+    return refuse(errors.BAD_USER_INPUT());
   }
 
   const privateSchema = req?.api?.authSettings?.privateSchema;
   // Own-property lookup: `constructor` or `toString` must not find a verifier.
   const verify = Object.prototype.hasOwnProperty.call(verifiers, method) ? verifiers[method] : undefined;
   if (!req || !privateSchema || !verify) {
-    return fail('STEP_UP_METHOD_INVALID', 'This step-up method cannot be verified here');
+    return refuse(errors.STEP_UP_METHOD_INVALID());
   }
 
   if ((await verify(token, req)) !== true) {
-    return fail('STEP_UP_PROOF_FAILED', 'The step-up proof was not accepted');
+    return refuse(errors.STEP_UP_PROOF_FAILED());
   }
 
   const stamped = await stampSessionProof(withPgClient, pgSettings, privateSchema, method);
