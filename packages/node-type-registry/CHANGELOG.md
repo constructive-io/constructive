@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.3.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.2.0...node-type-registry@2.3.0) (2026-12-24)
+
+### Features
+
+- **node-type-registry:** sync from constructive-db, adding ProcessArtifact families ([#2248](https://github.com/constructive-io/constructive/issues/2248)) ([e077f2d](https://github.com/constructive-io/constructive/commit/e077f2d38f037dd0d282b484f494525c677d6a0d))
+
 # [2.2.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.1.2...node-type-registry@2.2.0) (2026-12-23)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.32.0](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.31.2...graphile-presigned-url-plugin@1.32.0) (2026-12-24)
+
+### Features
+
+- **graphile:** file.artifact(kind) field and artifactId on ragQuery sources ([#2245](https://github.com/constructive-io/constructive/issues/2245)) ([9e91f16](https://github.com/constructive-io/constructive/commit/9e91f16c42a72261368882d5aad2f3862624c408))
+
 ## [1.31.2](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.31.1...graphile-presigned-url-plugin@1.31.2) (2026-12-23)
 
 ### Bug Fixes

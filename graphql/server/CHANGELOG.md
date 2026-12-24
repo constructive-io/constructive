@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.44.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.44.0...@constructive-io/graphql-server@5.44.1) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
 # [5.44.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.43.0...@constructive-io/graphql-server@5.44.0) (2026-12-23)
 
 ### Features

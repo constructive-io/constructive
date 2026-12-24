@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.11.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.10.3...@constructive-io/cli@10.11.0) (2026-12-24)
+
+### Features
+
+- **fast-app,cli:** share seed executor and run spec.seed in app apply ([#2247](https://github.com/constructive-io/constructive/issues/2247)) ([d2a580d](https://github.com/constructive-io/constructive/commit/d2a580dd178d125150ea009b28acc766e21e3233))
+
 ## [10.10.3](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.10.2...@constructive-io/cli@10.10.3) (2026-12-24)
 
 **Note:** Version bump only for package @constructive-io/cli
