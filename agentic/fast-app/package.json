@@ -25,6 +25,7 @@
     "build": "makage build",
     "build:dev": "makage build --dev",
     "lint": "eslint . --fix",
+    "sync:blueprints": "node scripts/sync-blueprints.mjs",
     "test": "jest",
     "test:watch": "jest --watch"
   },
