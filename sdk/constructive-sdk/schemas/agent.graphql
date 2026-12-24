@@ -147,6 +147,24 @@ type Agent {
   """Persona template this agent was created from"""
   personaId: UUID
 
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
+
+  """
+  URL to fetch `profilePicture`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  profilePictureUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none.
+  """
+  profilePictureVersions: [FileVersion!]
+
   """Agent lifecycle status: active, paused, terminated"""
   status: String!
 
@@ -510,6 +528,9 @@ input AgentFilter {
   """Filter by the object’s `personaId` field."""
   personaId: UUIDFilter
 
+  """Filter by the object’s `profilePicture` field."""
+  profilePicture: ConstructiveInternalTypeImageFilter
+
   """Filter by the object’s `status` field."""
   status: StringFilter
 
@@ -545,6 +566,9 @@ input AgentInput {
   """Persona template this agent was created from"""
   personaId: UUID
 
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
+
   """Agent lifecycle status: active, paused, terminated"""
   status: String
 
@@ -563,6 +587,24 @@ type AgentMessage {
 
   """Agent that authored this message (NULL for human messages)"""
   agentId: UUID
+
+  """Files this message carries, in the order they were attached"""
+  attachments: [ConstructiveInternalTypeUpload]
+
+  """
+  URL to fetch `attachments`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  attachmentsUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): [String]
+
+  """
+  The versions rendered beside `attachments`, narrowest first, each with a URL. Empty when there are none.
+  """
+  attachmentsVersions: [[FileVersion!]]
 
   """Who authored this message: user or assistant"""
   authorRole: String!
@@ -645,6 +687,9 @@ input AgentMessageFilter {
   """Checks for all expressions in this list."""
   and: [AgentMessageFilter!]
 
+  """Filter by the object’s `attachments` field."""
+  attachments: ConstructiveInternalTypeUploadListFilter
+
   """Filter by the object’s `authorRole` field."""
   authorRole: StringFilter
 
@@ -702,6 +747,9 @@ input AgentMessageInput {
   """Agent that authored this message (NULL for human messages)"""
   agentId: UUID
 
+  """Files this message carries, in the order they were attached"""
+  attachments: [ConstructiveInternalTypeUpload]
+
   """Who authored this message: user or assistant"""
   authorRole: String!
   createdAt: Datetime
@@ -732,6 +780,8 @@ enum AgentMessageOrderBy {
   ACTOR_ID_DESC
   AGENT_ID_ASC
   AGENT_ID_DESC
+  ATTACHMENTS_ASC
+  ATTACHMENTS_DESC
   AUTHOR_ROLE_ASC
   AUTHOR_ROLE_DESC
   CREATED_AT_ASC
@@ -768,6 +818,9 @@ input AgentMessagePatch {
 
   """Agent that authored this message (NULL for human messages)"""
   agentId: UUID
+
+  """Files this message carries, in the order they were attached"""
+  attachments: [ConstructiveInternalTypeUpload]
 
   """Who authored this message: user or assistant"""
   authorRole: String
@@ -822,6 +875,8 @@ enum AgentOrderBy {
   PERSONA_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROFILE_PICTURE_ASC
+  PROFILE_PICTURE_DESC
   STATUS_ASC
   STATUS_DESC
   SYSTEM_PROMPT_ASC
@@ -856,6 +911,9 @@ input AgentPatch {
 
   """Persona template this agent was created from"""
   personaId: UUID
+
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
 
   """Agent lifecycle status: active, paused, terminated"""
   status: String
@@ -916,6 +974,24 @@ type AgentPersona {
 
   """Display name for this persona"""
   name: String!
+
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
+
+  """
+  URL to fetch `profilePicture`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  profilePictureUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none.
+  """
+  profilePictureVersions: [FileVersion!]
 
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
@@ -1002,6 +1078,9 @@ input AgentPersonaFilter {
   """Checks for any expressions in this list."""
   or: [AgentPersonaFilter!]
 
+  """Filter by the object’s `profilePicture` field."""
+  profilePicture: ConstructiveInternalTypeImageFilter
+
   """Filter by the object’s `resources` field."""
   resources: StringListFilter
 
@@ -1042,6 +1121,9 @@ input AgentPersonaInput {
   """Display name for this persona"""
   name: String!
 
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
+
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
 
@@ -1078,6 +1160,8 @@ enum AgentPersonaOrderBy {
   NATURAL
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROFILE_PICTURE_ASC
+  PROFILE_PICTURE_DESC
   RESOURCES_ASC
   RESOURCES_DESC
   SLUG_ASC
@@ -1114,6 +1198,9 @@ input AgentPersonaPatch {
 
   """Display name for this persona"""
   name: String
+
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
 
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
@@ -1759,6 +1846,11 @@ type AgentResourceChunk {
   """
   embeddingVectorDistance: Float
   id: UUID!
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String!
   metadata: JSON
 
   """
@@ -1827,6 +1919,9 @@ input AgentResourceChunkFilter {
   """Filter by the object’s `id` field."""
   id: UUIDFilter
 
+  """Filter by the object’s `langCode` field."""
+  langCode: StringFilter
+
   """Filter by the object’s `metadata` field."""
   metadata: JSONFilter
 
@@ -1861,6 +1956,11 @@ input AgentResourceChunkInput {
   """
   embeddingText: String
   id: UUID
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String
   metadata: JSON
   updatedAt: Datetime
 }
@@ -1883,6 +1983,8 @@ enum AgentResourceChunkOrderBy {
   EMBEDDING_VECTOR_DISTANCE_DESC
   ID_ASC
   ID_DESC
+  LANG_CODE_ASC
+  LANG_CODE_DESC
   METADATA_ASC
   METADATA_DESC
   NATURAL
@@ -1914,6 +2016,11 @@ input AgentResourceChunkPatch {
   """
   embeddingText: String
   id: UUID
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String
   metadata: JSON
   updatedAt: Datetime
 }
@@ -3665,11 +3772,17 @@ type AgentThread {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Reads a single `AgentPrompt` that is related to this `AgentThread`."""
   promptTemplate: AgentPrompt
 
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON!
 
   """Current status of this thread"""
   status: String!
@@ -3679,6 +3792,11 @@ type AgentThread {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -3810,6 +3928,9 @@ input AgentThreadFilter {
   """Filter by the object’s `parentThreadId` field."""
   parentThreadId: UUIDFilter
 
+  """Filter by the object’s `permissionMode` field."""
+  permissionMode: StringFilter
+
   """Filter by the object’s `promptTemplate` relation."""
   promptTemplate: AgentPromptFilter
 
@@ -3819,6 +3940,9 @@ input AgentThreadFilter {
   """Filter by the object’s `promptTemplateId` field."""
   promptTemplateId: UUIDFilter
 
+  """Filter by the object’s `refs` field."""
+  refs: JSONFilter
+
   """Filter by the object’s `status` field."""
   status: StringFilter
 
@@ -3827,6 +3951,9 @@ input AgentThreadFilter {
 
   """Filter by the object’s `tags` field."""
   tags: StringListFilter
+
+  """Filter by the object’s `thinkingLevel` field."""
+  thinkingLevel: StringFilter
 
   """Filter by the object’s `title` field."""
   title: StringFilter
@@ -3879,8 +4006,14 @@ input AgentThreadInput {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON
 
   """Current status of this thread"""
   status: String
@@ -3890,6 +4023,11 @@ input AgentThreadInput {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -3930,16 +4068,22 @@ enum AgentThreadOrderBy {
   OWNER_ID_DESC
   PARENT_THREAD_ID_ASC
   PARENT_THREAD_ID_DESC
+  PERMISSION_MODE_ASC
+  PERMISSION_MODE_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   PROMPT_TEMPLATE_ID_ASC
   PROMPT_TEMPLATE_ID_DESC
+  REFS_ASC
+  REFS_DESC
   STATUS_ASC
   STATUS_DESC
   SYSTEM_PROMPT_ASC
   SYSTEM_PROMPT_DESC
   TAGS_ASC
   TAGS_DESC
+  THINKING_LEVEL_ASC
+  THINKING_LEVEL_DESC
   TITLE_ASC
   TITLE_DESC
   UPDATED_AT_ASC
@@ -4152,8 +4296,14 @@ input AgentThreadPatch {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON
 
   """Current status of this thread"""
   status: String
@@ -4163,6 +4313,11 @@ input AgentThreadPatch {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -4387,6 +4542,130 @@ input BooleanFilter {
 
   """Not included in the specified list."""
   notIn: [Boolean!]
+}
+
+scalar ConstructiveInternalTypeImage
+
+"""
+A filter to be used against ConstructiveInternalTypeImage fields. All fields are combined with a logical ‘and.’
+"""
+input ConstructiveInternalTypeImageFilter {
+  """Contained by the specified JSON."""
+  containedBy: ConstructiveInternalTypeImage
+
+  """Contains the specified JSON."""
+  contains: ConstructiveInternalTypeImage
+
+  """Contains all of the specified keys."""
+  containsAllKeys: [String!]
+
+  """Contains any of the specified keys."""
+  containsAnyKeys: [String!]
+
+  """Contains the specified key."""
+  containsKey: String
+
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: ConstructiveInternalTypeImage
+
+  """Equal to the specified value."""
+  equalTo: ConstructiveInternalTypeImage
+
+  """Greater than the specified value."""
+  greaterThan: ConstructiveInternalTypeImage
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: ConstructiveInternalTypeImage
+
+  """Included in the specified list."""
+  in: [ConstructiveInternalTypeImage!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: ConstructiveInternalTypeImage
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: ConstructiveInternalTypeImage
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: ConstructiveInternalTypeImage
+
+  """Not equal to the specified value."""
+  notEqualTo: ConstructiveInternalTypeImage
+
+  """Not included in the specified list."""
+  notIn: [ConstructiveInternalTypeImage!]
+}
+
+scalar ConstructiveInternalTypeUpload
+
+"""
+A filter to be used against ConstructiveInternalTypeUpload List fields. All fields are combined with a logical ‘and.’
+"""
+input ConstructiveInternalTypeUploadListFilter {
+  """Any array item is equal to the specified value."""
+  anyEqualTo: ConstructiveInternalTypeUpload
+
+  """Any array item is greater than the specified value."""
+  anyGreaterThan: ConstructiveInternalTypeUpload
+
+  """Any array item is greater than or equal to the specified value."""
+  anyGreaterThanOrEqualTo: ConstructiveInternalTypeUpload
+
+  """Any array item is less than the specified value."""
+  anyLessThan: ConstructiveInternalTypeUpload
+
+  """Any array item is less than or equal to the specified value."""
+  anyLessThanOrEqualTo: ConstructiveInternalTypeUpload
+
+  """Any array item is not equal to the specified value."""
+  anyNotEqualTo: ConstructiveInternalTypeUpload
+
+  """Contained by the specified list of values."""
+  containedBy: [ConstructiveInternalTypeUpload]
+
+  """Contains the specified list of values."""
+  contains: [ConstructiveInternalTypeUpload]
+
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: [ConstructiveInternalTypeUpload]
+
+  """Equal to the specified value."""
+  equalTo: [ConstructiveInternalTypeUpload]
+
+  """Greater than the specified value."""
+  greaterThan: [ConstructiveInternalTypeUpload]
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: [ConstructiveInternalTypeUpload]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: [ConstructiveInternalTypeUpload]
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: [ConstructiveInternalTypeUpload]
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: [ConstructiveInternalTypeUpload]
+
+  """Not equal to the specified value."""
+  notEqualTo: [ConstructiveInternalTypeUpload]
+
+  """Overlaps the specified list of values."""
+  overlaps: [ConstructiveInternalTypeUpload]
 }
 
 """All input for the create `AgentEvent` mutation."""
@@ -6959,6 +7238,26 @@ type DeletePlatformAgentThreadPayload {
   query: Query
 }
 
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
+}
+
+"""One version rendered beside a file, with a URL to fetch it."""
+type FileVersion {
+  format: String
+  height: Int
+  key: String!
+  name: String
+  size: Int
+  url: String!
+  width: Int
+}
+
 """A full-text search tsvector value represented as a string."""
 scalar FullText
 
@@ -8629,6 +8928,24 @@ type OrgAgent {
   """Persona template this agent was created from"""
   personaId: UUID
 
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
+
+  """
+  URL to fetch `profilePicture`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  profilePictureUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none.
+  """
+  profilePictureVersions: [FileVersion!]
+
   """Agent lifecycle status: active, paused, terminated"""
   status: String!
 
@@ -8986,6 +9303,9 @@ input OrgAgentFilter {
   """Filter by the object’s `personaId` field."""
   personaId: UUIDFilter
 
+  """Filter by the object’s `profilePicture` field."""
+  profilePicture: ConstructiveInternalTypeImageFilter
+
   """Filter by the object’s `status` field."""
   status: StringFilter
 
@@ -9020,6 +9340,9 @@ input OrgAgentInput {
 
   """Persona template this agent was created from"""
   personaId: UUID
+
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
 
   """Agent lifecycle status: active, paused, terminated"""
   status: String
@@ -9304,6 +9627,8 @@ enum OrgAgentOrderBy {
   PERSONA_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROFILE_PICTURE_ASC
+  PROFILE_PICTURE_DESC
   STATUS_ASC
   STATUS_DESC
   SYSTEM_PROMPT_ASC
@@ -9338,6 +9663,9 @@ input OrgAgentPatch {
 
   """Persona template this agent was created from"""
   personaId: UUID
+
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
 
   """Agent lifecycle status: active, paused, terminated"""
   status: String
@@ -9398,6 +9726,24 @@ type OrgAgentPersona {
     """
     where: OrgAgentFilter
   ): OrgAgentConnection!
+
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
+
+  """
+  URL to fetch `profilePicture`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  profilePictureUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none.
+  """
+  profilePictureVersions: [FileVersion!]
 
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
@@ -9486,6 +9832,9 @@ input OrgAgentPersonaFilter {
   """`orgAgentsByPersonaId` exist."""
   orgAgentsByPersonaIdExist: Boolean
 
+  """Filter by the object’s `profilePicture` field."""
+  profilePicture: ConstructiveInternalTypeImageFilter
+
   """Filter by the object’s `resources` field."""
   resources: StringListFilter
 
@@ -9526,6 +9875,9 @@ input OrgAgentPersonaInput {
   """Display name for this persona"""
   name: String!
 
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
+
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
 
@@ -9562,6 +9914,8 @@ enum OrgAgentPersonaOrderBy {
   NATURAL
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROFILE_PICTURE_ASC
+  PROFILE_PICTURE_DESC
   RESOURCES_ASC
   RESOURCES_DESC
   SLUG_ASC
@@ -9598,6 +9952,9 @@ input OrgAgentPersonaPatch {
 
   """Display name for this persona"""
   name: String
+
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
 
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
@@ -10241,6 +10598,11 @@ type OrgAgentResourceChunk {
   """
   entityId: UUID
   id: UUID!
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String!
   metadata: JSON
 
   """
@@ -10309,6 +10671,9 @@ input OrgAgentResourceChunkFilter {
   """Filter by the object’s `id` field."""
   id: UUIDFilter
 
+  """Filter by the object’s `langCode` field."""
+  langCode: StringFilter
+
   """Filter by the object’s `metadata` field."""
   metadata: JSONFilter
 
@@ -10348,6 +10713,11 @@ input OrgAgentResourceChunkInput {
   """
   entityId: UUID
   id: UUID
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String
   metadata: JSON
   orgAgentResourceId: UUID!
   updatedAt: Datetime
@@ -10369,6 +10739,8 @@ enum OrgAgentResourceChunkOrderBy {
   ENTITY_ID_DESC
   ID_ASC
   ID_DESC
+  LANG_CODE_ASC
+  LANG_CODE_DESC
   METADATA_ASC
   METADATA_DESC
   NATURAL
@@ -10401,6 +10773,11 @@ input OrgAgentResourceChunkPatch {
   """
   entityId: UUID
   id: UUID
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String
   metadata: JSON
   orgAgentResourceId: UUID
   updatedAt: Datetime
@@ -12075,6 +12452,9 @@ type OrgAgentThread {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """
   Reads a single `OrgAgentPrompt` that is related to this `OrgAgentThread`.
   """
@@ -12082,6 +12462,9 @@ type OrgAgentThread {
 
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON!
 
   """Current status of this thread"""
   status: String!
@@ -12091,6 +12474,11 @@ type OrgAgentThread {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -12207,6 +12595,9 @@ input OrgAgentThreadFilter {
   """Filter by the object’s `parentThreadId` field."""
   parentThreadId: UUIDFilter
 
+  """Filter by the object’s `permissionMode` field."""
+  permissionMode: StringFilter
+
   """Filter by the object’s `promptTemplate` relation."""
   promptTemplate: OrgAgentPromptFilter
 
@@ -12216,6 +12607,9 @@ input OrgAgentThreadFilter {
   """Filter by the object’s `promptTemplateId` field."""
   promptTemplateId: UUIDFilter
 
+  """Filter by the object’s `refs` field."""
+  refs: JSONFilter
+
   """Filter by the object’s `status` field."""
   status: StringFilter
 
@@ -12224,6 +12618,9 @@ input OrgAgentThreadFilter {
 
   """Filter by the object’s `tags` field."""
   tags: StringListFilter
+
+  """Filter by the object’s `thinkingLevel` field."""
+  thinkingLevel: StringFilter
 
   """Filter by the object’s `title` field."""
   title: StringFilter
@@ -12263,8 +12660,14 @@ input OrgAgentThreadInput {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON
 
   """Current status of this thread"""
   status: String
@@ -12274,6 +12677,11 @@ input OrgAgentThreadInput {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -12308,16 +12716,22 @@ enum OrgAgentThreadOrderBy {
   OWNER_ID_DESC
   PARENT_THREAD_ID_ASC
   PARENT_THREAD_ID_DESC
+  PERMISSION_MODE_ASC
+  PERMISSION_MODE_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   PROMPT_TEMPLATE_ID_ASC
   PROMPT_TEMPLATE_ID_DESC
+  REFS_ASC
+  REFS_DESC
   STATUS_ASC
   STATUS_DESC
   SYSTEM_PROMPT_ASC
   SYSTEM_PROMPT_DESC
   TAGS_ASC
   TAGS_DESC
+  THINKING_LEVEL_ASC
+  THINKING_LEVEL_DESC
   TITLE_ASC
   TITLE_DESC
   UPDATED_AT_ASC
@@ -12356,8 +12770,14 @@ input OrgAgentThreadPatch {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON
 
   """Current status of this thread"""
   status: String
@@ -12367,6 +12787,11 @@ input OrgAgentThreadPatch {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -12609,6 +13034,24 @@ type PlatformAgent {
     """
     where: PlatformAgentThreadFilter
   ): PlatformAgentThreadConnection!
+
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
+
+  """
+  URL to fetch `profilePicture`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  profilePictureUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none.
+  """
+  profilePictureVersions: [FileVersion!]
 
   """Agent lifecycle status: active, paused, terminated"""
   status: String!
@@ -12957,6 +13400,9 @@ input PlatformAgentFilter {
   """`platformAgentThreadsByAgentId` exist."""
   platformAgentThreadsByAgentIdExist: Boolean
 
+  """Filter by the object’s `profilePicture` field."""
+  profilePicture: ConstructiveInternalTypeImageFilter
+
   """Filter by the object’s `status` field."""
   status: StringFilter
 
@@ -12989,6 +13435,9 @@ input PlatformAgentInput {
   """Persona template this agent was created from"""
   personaId: UUID
 
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
+
   """Agent lifecycle status: active, paused, terminated"""
   status: String
 
@@ -13009,6 +13458,24 @@ type PlatformAgentMessage {
 
   """Agent that authored this message (NULL for human messages)"""
   agentId: UUID
+
+  """Files this message carries, in the order they were attached"""
+  attachments: [ConstructiveInternalTypeUpload]
+
+  """
+  URL to fetch `attachments`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  attachmentsUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): [String]
+
+  """
+  The versions rendered beside `attachments`, narrowest first, each with a URL. Empty when there are none.
+  """
+  attachmentsVersions: [[FileVersion!]]
 
   """Who authored this message: user or assistant"""
   authorRole: String!
@@ -13094,6 +13561,9 @@ input PlatformAgentMessageFilter {
   """Checks for all expressions in this list."""
   and: [PlatformAgentMessageFilter!]
 
+  """Filter by the object’s `attachments` field."""
+  attachments: ConstructiveInternalTypeUploadListFilter
+
   """Filter by the object’s `authorRole` field."""
   authorRole: StringFilter
 
@@ -13148,6 +13618,9 @@ input PlatformAgentMessageInput {
   """Agent that authored this message (NULL for human messages)"""
   agentId: UUID
 
+  """Files this message carries, in the order they were attached"""
+  attachments: [ConstructiveInternalTypeUpload]
+
   """Who authored this message: user or assistant"""
   authorRole: String!
   createdAt: Datetime
@@ -13178,6 +13651,8 @@ enum PlatformAgentMessageOrderBy {
   ACTOR_ID_DESC
   AGENT_ID_ASC
   AGENT_ID_DESC
+  ATTACHMENTS_ASC
+  ATTACHMENTS_DESC
   AUTHOR_ROLE_ASC
   AUTHOR_ROLE_DESC
   CREATED_AT_ASC
@@ -13212,6 +13687,9 @@ input PlatformAgentMessagePatch {
 
   """Agent that authored this message (NULL for human messages)"""
   agentId: UUID
+
+  """Files this message carries, in the order they were attached"""
+  attachments: [ConstructiveInternalTypeUpload]
 
   """Who authored this message: user or assistant"""
   authorRole: String
@@ -13261,6 +13739,8 @@ enum PlatformAgentOrderBy {
   PERSONA_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROFILE_PICTURE_ASC
+  PROFILE_PICTURE_DESC
   STATUS_ASC
   STATUS_DESC
   SYSTEM_PROMPT_ASC
@@ -13292,6 +13772,9 @@ input PlatformAgentPatch {
 
   """Persona template this agent was created from"""
   personaId: UUID
+
+  """Profile picture override (NULL = inherit from persona)"""
+  profilePicture: ConstructiveInternalTypeImage
 
   """Agent lifecycle status: active, paused, terminated"""
   status: String
@@ -13349,6 +13832,24 @@ type PlatformAgentPersona {
     """
     where: PlatformAgentFilter
   ): PlatformAgentConnection!
+
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
+
+  """
+  URL to fetch `profilePicture`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  profilePictureUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none.
+  """
+  profilePictureVersions: [FileVersion!]
 
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
@@ -13434,6 +13935,9 @@ input PlatformAgentPersonaFilter {
   """`platformAgentsByPersonaId` exist."""
   platformAgentsByPersonaIdExist: Boolean
 
+  """Filter by the object’s `profilePicture` field."""
+  profilePicture: ConstructiveInternalTypeImageFilter
+
   """Filter by the object’s `resources` field."""
   resources: StringListFilter
 
@@ -13471,6 +13975,9 @@ input PlatformAgentPersonaInput {
   """Display name for this persona"""
   name: String!
 
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
+
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
 
@@ -13505,6 +14012,8 @@ enum PlatformAgentPersonaOrderBy {
   NATURAL
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  PROFILE_PICTURE_ASC
+  PROFILE_PICTURE_DESC
   RESOURCES_ASC
   RESOURCES_DESC
   SLUG_ASC
@@ -13538,6 +14047,9 @@ input PlatformAgentPersonaPatch {
 
   """Display name for this persona"""
   name: String
+
+  """Profile picture shown for this persona and the agents created from it"""
+  profilePicture: ConstructiveInternalTypeImage
 
   """Slugs of agent_resource entries to link when spawning"""
   resources: [String]
@@ -14156,6 +14668,11 @@ type PlatformAgentResourceChunk {
   """
   embeddingVectorDistance: Float
   id: UUID!
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String!
   metadata: JSON
 
   """
@@ -14221,6 +14738,9 @@ input PlatformAgentResourceChunkFilter {
   """Filter by the object’s `id` field."""
   id: UUIDFilter
 
+  """Filter by the object’s `langCode` field."""
+  langCode: StringFilter
+
   """Filter by the object’s `metadata` field."""
   metadata: JSONFilter
 
@@ -14255,6 +14775,11 @@ input PlatformAgentResourceChunkInput {
   """
   embeddingText: String
   id: UUID
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String
   metadata: JSON
   platformAgentResourceId: UUID!
   updatedAt: Datetime
@@ -14274,6 +14799,8 @@ enum PlatformAgentResourceChunkOrderBy {
   EMBEDDING_VECTOR_DISTANCE_DESC
   ID_ASC
   ID_DESC
+  LANG_CODE_ASC
+  LANG_CODE_DESC
   METADATA_ASC
   METADATA_DESC
   NATURAL
@@ -14301,6 +14828,11 @@ input PlatformAgentResourceChunkPatch {
   """
   embeddingText: String
   id: UUID
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String
   metadata: JSON
   platformAgentResourceId: UUID
   updatedAt: Datetime
@@ -15888,6 +16420,9 @@ type PlatformAgentThread {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Reads and enables pagination through a set of `PlatformAgentMessage`."""
   platformAgentMessagesByThreadId(
     """Read all values in the set after (below) this cursor."""
@@ -16012,6 +16547,9 @@ type PlatformAgentThread {
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
 
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON!
+
   """Current status of this thread"""
   status: String!
 
@@ -16020,6 +16558,11 @@ type PlatformAgentThread {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -16117,6 +16660,9 @@ input PlatformAgentThreadFilter {
   """Filter by the object’s `parentThreadId` field."""
   parentThreadId: UUIDFilter
 
+  """Filter by the object’s `permissionMode` field."""
+  permissionMode: StringFilter
+
   """Filter by the object’s `platformAgentMessagesByThreadId` relation."""
   platformAgentMessagesByThreadId: PlatformAgentThreadToManyPlatformAgentMessageFilter
 
@@ -16152,6 +16698,9 @@ input PlatformAgentThreadFilter {
   """Filter by the object’s `promptTemplateId` field."""
   promptTemplateId: UUIDFilter
 
+  """Filter by the object’s `refs` field."""
+  refs: JSONFilter
+
   """Filter by the object’s `status` field."""
   status: StringFilter
 
@@ -16160,6 +16709,9 @@ input PlatformAgentThreadFilter {
 
   """Filter by the object’s `tags` field."""
   tags: StringListFilter
+
+  """Filter by the object’s `thinkingLevel` field."""
+  thinkingLevel: StringFilter
 
   """Filter by the object’s `title` field."""
   title: StringFilter
@@ -16204,8 +16756,14 @@ input PlatformAgentThreadInput {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON
 
   """Current status of this thread"""
   status: String
@@ -16215,6 +16773,11 @@ input PlatformAgentThreadInput {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -16251,16 +16814,22 @@ enum PlatformAgentThreadOrderBy {
   OWNER_ID_DESC
   PARENT_THREAD_ID_ASC
   PARENT_THREAD_ID_DESC
+  PERMISSION_MODE_ASC
+  PERMISSION_MODE_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   PROMPT_TEMPLATE_ID_ASC
   PROMPT_TEMPLATE_ID_DESC
+  REFS_ASC
+  REFS_DESC
   STATUS_ASC
   STATUS_DESC
   SYSTEM_PROMPT_ASC
   SYSTEM_PROMPT_DESC
   TAGS_ASC
   TAGS_DESC
+  THINKING_LEVEL_ASC
+  THINKING_LEVEL_DESC
   TITLE_ASC
   TITLE_DESC
   UPDATED_AT_ASC
@@ -16304,8 +16873,14 @@ input PlatformAgentThreadPatch {
   """Parent thread that spawned this sub-conversation"""
   parentThreadId: UUID
 
+  """Per-thread tool permission mode: ask, workspace, or full"""
+  permissionMode: String
+
   """Optional FK to a shared prompt template"""
   promptTemplateId: UUID
+
+  """Read-only app mentions referenced by this thread"""
+  refs: JSON
 
   """Current status of this thread"""
   status: String
@@ -16315,6 +16890,11 @@ input PlatformAgentThreadPatch {
 
   """User-defined labels for organizing and filtering threads"""
   tags: [String]
+
+  """
+  Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max
+  """
+  thinkingLevel: String
 
   """Human-readable conversation title"""
   title: String
@@ -16834,6 +17414,15 @@ type Query {
     """
     where: AgentFilter
   ): AgentConnection
+
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
 
   """Reads and enables pagination through a set of `OrgAgentEvent`."""
   orgAgentEvents(
@@ -17534,6 +18123,53 @@ type Query {
     """
     where: PlatformAgentFilter
   ): PlatformAgentConnection
+
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 """

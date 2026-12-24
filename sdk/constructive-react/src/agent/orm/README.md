@@ -78,6 +78,9 @@ CRUD operations for Agent records.
 | `ownerId` | UUID | Yes |
 | `parentId` | UUID | Yes |
 | `personaId` | UUID | Yes |
+| `profilePicture` | ConstructiveInternalTypeImage | Yes |
+| `profilePictureUrl` | String | No |
+| `profilePictureVersions` | FileVersion | No |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
 | `updatedAt` | Datetime | No |
@@ -86,13 +89,13 @@ CRUD operations for Agent records.
 
 ```typescript
 // List all agent records
-const items = await db.agent.findMany({ select: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
+const items = await db.agent.findMany({ select: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.agent.findOne({ id: '<UUID>', select: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
+const item = await db.agent.findOne({ id: '<UUID>', select: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.agent.create({ data: { config: '<JSON>', databaseId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute();
+const created = await db.agent.create({ data: { config: '<JSON>', databaseId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agent.update({ where: { id: '<UUID>' }, data: { config: '<JSON>' }, select: { id: true } }).execute();
@@ -152,6 +155,9 @@ CRUD operations for AgentMessage records.
 |-------|------|----------|
 | `actorId` | UUID | Yes |
 | `agentId` | UUID | Yes |
+| `attachments` | ConstructiveInternalTypeUpload | Yes |
+| `attachmentsUrl` | String | No |
+| `attachmentsVersions` | FileVersion | No |
 | `authorRole` | String | Yes |
 | `createdAt` | Datetime | No |
 | `databaseId` | UUID | Yes |
@@ -168,13 +174,13 @@ CRUD operations for AgentMessage records.
 
 ```typescript
 // List all agentMessage records
-const items = await db.agentMessage.findMany({ select: { actorId: true, agentId: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.agentMessage.findMany({ select: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.agentMessage.findOne({ id: '<UUID>', select: { actorId: true, agentId: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.agentMessage.findOne({ id: '<UUID>', select: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.agentMessage.create({ data: { actorId: '<UUID>', agentId: '<UUID>', authorRole: '<String>', databaseId: '<UUID>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.agentMessage.create({ data: { actorId: '<UUID>', agentId: '<UUID>', attachments: '<Upload>', authorRole: '<String>', databaseId: '<UUID>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agentMessage.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -200,6 +206,9 @@ CRUD operations for AgentPersona records.
 | `id` | UUID | No |
 | `isActive` | Boolean | Yes |
 | `name` | String | Yes |
+| `profilePicture` | ConstructiveInternalTypeImage | Yes |
+| `profilePictureUrl` | String | No |
+| `profilePictureVersions` | FileVersion | No |
 | `resources` | String | Yes |
 | `slug` | String | Yes |
 | `systemPrompt` | String | Yes |
@@ -211,13 +220,13 @@ CRUD operations for AgentPersona records.
 
 ```typescript
 // List all agentPersona records
-const items = await db.agentPersona.findMany({ select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+const items = await db.agentPersona.findMany({ select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
 
 // Get one by id
-const item = await db.agentPersona.findOne({ id: '<UUID>', select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+const item = await db.agentPersona.findOne({ id: '<UUID>', select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
 
 // Create
-const created = await db.agentPersona.create({ data: { config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.agentPersona.create({ data: { config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', profilePicture: '<Image>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agentPersona.update({ where: { id: '<UUID>' }, data: { config: '<JSON>' }, select: { id: true } }).execute();
@@ -321,6 +330,7 @@ CRUD operations for AgentResourceChunk records.
 | `embedding` | Vector | Yes |
 | `embeddingVectorDistance` | Float | No |
 | `id` | UUID | No |
+| `langCode` | String | Yes |
 | `metadata` | JSON | Yes |
 | `searchScore` | Float | No |
 | `updatedAt` | Datetime | No |
@@ -329,13 +339,13 @@ CRUD operations for AgentResourceChunk records.
 
 ```typescript
 // List all agentResourceChunk records
-const items = await db.agentResourceChunk.findMany({ select: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, searchScore: true, updatedAt: true } }).execute();
+const items = await db.agentResourceChunk.findMany({ select: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, searchScore: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.agentResourceChunk.findOne({ id: '<UUID>', select: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, searchScore: true, updatedAt: true } }).execute();
+const item = await db.agentResourceChunk.findOne({ id: '<UUID>', select: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, searchScore: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.agentResourceChunk.create({ data: { agentResourceId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', metadata: '<JSON>' }, select: { id: true } }).execute();
+const created = await db.agentResourceChunk.create({ data: { agentResourceId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agentResourceChunk.update({ where: { id: '<UUID>' }, data: { agentResourceId: '<UUID>' }, select: { id: true } }).execute();
@@ -579,10 +589,13 @@ CRUD operations for AgentThread records.
 | `model` | String | Yes |
 | `ownerId` | UUID | Yes |
 | `parentThreadId` | UUID | Yes |
+| `permissionMode` | String | Yes |
 | `promptTemplateId` | UUID | Yes |
+| `refs` | JSON | Yes |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
 | `tags` | String | Yes |
+| `thinkingLevel` | String | Yes |
 | `title` | String | Yes |
 | `updatedAt` | Datetime | No |
 | `visibility` | String | Yes |
@@ -591,13 +604,13 @@ CRUD operations for AgentThread records.
 
 ```typescript
 // List all agentThread records
-const items = await db.agentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.agentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.agentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.agentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.agentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', maxHandoffs: '<Int>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.agentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', maxHandoffs: '<Int>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', permissionMode: '<String>', promptTemplateId: '<UUID>', refs: '<JSON>', status: '<String>', systemPrompt: '<String>', tags: '<String>', thinkingLevel: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agentThread.update({ where: { id: '<UUID>' }, data: { agentId: '<UUID>' }, select: { id: true } }).execute();
@@ -659,6 +672,9 @@ CRUD operations for OrgAgent records.
 | `ownerId` | UUID | Yes |
 | `parentId` | UUID | Yes |
 | `personaId` | UUID | Yes |
+| `profilePicture` | ConstructiveInternalTypeImage | Yes |
+| `profilePictureUrl` | String | No |
+| `profilePictureVersions` | FileVersion | No |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
 | `updatedAt` | Datetime | No |
@@ -667,13 +683,13 @@ CRUD operations for OrgAgent records.
 
 ```typescript
 // List all orgAgent records
-const items = await db.orgAgent.findMany({ select: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
+const items = await db.orgAgent.findMany({ select: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.orgAgent.findOne({ id: '<UUID>', select: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
+const item = await db.orgAgent.findOne({ id: '<UUID>', select: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.orgAgent.create({ data: { config: '<JSON>', entityId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute();
+const created = await db.orgAgent.create({ data: { config: '<JSON>', entityId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.orgAgent.update({ where: { id: '<UUID>' }, data: { config: '<JSON>' }, select: { id: true } }).execute();
@@ -781,6 +797,9 @@ CRUD operations for OrgAgentPersona records.
 | `id` | UUID | No |
 | `isActive` | Boolean | Yes |
 | `name` | String | Yes |
+| `profilePicture` | ConstructiveInternalTypeImage | Yes |
+| `profilePictureUrl` | String | No |
+| `profilePictureVersions` | FileVersion | No |
 | `resources` | String | Yes |
 | `slug` | String | Yes |
 | `systemPrompt` | String | Yes |
@@ -792,13 +811,13 @@ CRUD operations for OrgAgentPersona records.
 
 ```typescript
 // List all orgAgentPersona records
-const items = await db.orgAgentPersona.findMany({ select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+const items = await db.orgAgentPersona.findMany({ select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
 
 // Get one by id
-const item = await db.orgAgentPersona.findOne({ id: '<UUID>', select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+const item = await db.orgAgentPersona.findOne({ id: '<UUID>', select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
 
 // Create
-const created = await db.orgAgentPersona.create({ data: { config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', entityId: '<UUID>', isActive: '<Boolean>', name: '<String>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.orgAgentPersona.create({ data: { config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', entityId: '<UUID>', isActive: '<Boolean>', name: '<String>', profilePicture: '<Image>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.orgAgentPersona.update({ where: { id: '<UUID>' }, data: { config: '<JSON>' }, select: { id: true } }).execute();
@@ -901,6 +920,7 @@ CRUD operations for OrgAgentResourceChunk records.
 | `embeddingVectorDistance` | Float | No |
 | `entityId` | UUID | Yes |
 | `id` | UUID | No |
+| `langCode` | String | Yes |
 | `metadata` | JSON | Yes |
 | `orgAgentResourceId` | UUID | Yes |
 | `searchScore` | Float | No |
@@ -910,13 +930,13 @@ CRUD operations for OrgAgentResourceChunk records.
 
 ```typescript
 // List all orgAgentResourceChunk records
-const items = await db.orgAgentResourceChunk.findMany({ select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
+const items = await db.orgAgentResourceChunk.findMany({ select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, langCode: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.orgAgentResourceChunk.findOne({ id: '<UUID>', select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
+const item = await db.orgAgentResourceChunk.findOne({ id: '<UUID>', select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, langCode: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.orgAgentResourceChunk.create({ data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.orgAgentResourceChunk.create({ data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', langCode: '<String>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.orgAgentResourceChunk.update({ where: { id: '<UUID>' }, data: { body: '<String>' }, select: { id: true } }).execute();
@@ -1155,10 +1175,13 @@ CRUD operations for OrgAgentThread records.
 | `model` | String | Yes |
 | `ownerId` | UUID | Yes |
 | `parentThreadId` | UUID | Yes |
+| `permissionMode` | String | Yes |
 | `promptTemplateId` | UUID | Yes |
+| `refs` | JSON | Yes |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
 | `tags` | String | Yes |
+| `thinkingLevel` | String | Yes |
 | `title` | String | Yes |
 | `updatedAt` | Datetime | No |
 | `visibility` | String | Yes |
@@ -1167,13 +1190,13 @@ CRUD operations for OrgAgentThread records.
 
 ```typescript
 // List all orgAgentThread records
-const items = await db.orgAgentThread.findMany({ select: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.orgAgentThread.findMany({ select: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.orgAgentThread.findOne({ id: '<UUID>', select: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.orgAgentThread.findOne({ id: '<UUID>', select: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.orgAgentThread.create({ data: { agentId: '<UUID>', archivedAt: '<Datetime>', entityId: '<UUID>', isArchived: '<Boolean>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.orgAgentThread.create({ data: { agentId: '<UUID>', archivedAt: '<Datetime>', entityId: '<UUID>', isArchived: '<Boolean>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', permissionMode: '<String>', promptTemplateId: '<UUID>', refs: '<JSON>', status: '<String>', systemPrompt: '<String>', tags: '<String>', thinkingLevel: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.orgAgentThread.update({ where: { id: '<UUID>' }, data: { agentId: '<UUID>' }, select: { id: true } }).execute();
@@ -1198,6 +1221,9 @@ CRUD operations for PlatformAgent records.
 | `ownerId` | UUID | Yes |
 | `parentId` | UUID | Yes |
 | `personaId` | UUID | Yes |
+| `profilePicture` | ConstructiveInternalTypeImage | Yes |
+| `profilePictureUrl` | String | No |
+| `profilePictureVersions` | FileVersion | No |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
 | `updatedAt` | Datetime | No |
@@ -1206,13 +1232,13 @@ CRUD operations for PlatformAgent records.
 
 ```typescript
 // List all platformAgent records
-const items = await db.platformAgent.findMany({ select: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
+const items = await db.platformAgent.findMany({ select: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.platformAgent.findOne({ id: '<UUID>', select: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
+const item = await db.platformAgent.findOne({ id: '<UUID>', select: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.platformAgent.create({ data: { config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute();
+const created = await db.platformAgent.create({ data: { config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformAgent.update({ where: { id: '<UUID>' }, data: { config: '<JSON>' }, select: { id: true } }).execute();
@@ -1271,6 +1297,9 @@ CRUD operations for PlatformAgentMessage records.
 |-------|------|----------|
 | `actorId` | UUID | Yes |
 | `agentId` | UUID | Yes |
+| `attachments` | ConstructiveInternalTypeUpload | Yes |
+| `attachmentsUrl` | String | No |
+| `attachmentsVersions` | FileVersion | No |
 | `authorRole` | String | Yes |
 | `createdAt` | Datetime | No |
 | `deliveredRunId` | UUID | Yes |
@@ -1286,13 +1315,13 @@ CRUD operations for PlatformAgentMessage records.
 
 ```typescript
 // List all platformAgentMessage records
-const items = await db.platformAgentMessage.findMany({ select: { actorId: true, agentId: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.platformAgentMessage.findMany({ select: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.platformAgentMessage.findOne({ id: '<UUID>', select: { actorId: true, agentId: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.platformAgentMessage.findOne({ id: '<UUID>', select: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.platformAgentMessage.create({ data: { actorId: '<UUID>', agentId: '<UUID>', authorRole: '<String>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.platformAgentMessage.create({ data: { actorId: '<UUID>', agentId: '<UUID>', attachments: '<Upload>', authorRole: '<String>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformAgentMessage.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -1317,6 +1346,9 @@ CRUD operations for PlatformAgentPersona records.
 | `id` | UUID | No |
 | `isActive` | Boolean | Yes |
 | `name` | String | Yes |
+| `profilePicture` | ConstructiveInternalTypeImage | Yes |
+| `profilePictureUrl` | String | No |
+| `profilePictureVersions` | FileVersion | No |
 | `resources` | String | Yes |
 | `slug` | String | Yes |
 | `systemPrompt` | String | Yes |
@@ -1328,13 +1360,13 @@ CRUD operations for PlatformAgentPersona records.
 
 ```typescript
 // List all platformAgentPersona records
-const items = await db.platformAgentPersona.findMany({ select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+const items = await db.platformAgentPersona.findMany({ select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
 
 // Get one by id
-const item = await db.platformAgentPersona.findOne({ id: '<UUID>', select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+const item = await db.platformAgentPersona.findOne({ id: '<UUID>', select: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
 
 // Create
-const created = await db.platformAgentPersona.create({ data: { config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.platformAgentPersona.create({ data: { config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', profilePicture: '<Image>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformAgentPersona.update({ where: { id: '<UUID>' }, data: { config: '<JSON>' }, select: { id: true } }).execute();
@@ -1434,6 +1466,7 @@ CRUD operations for PlatformAgentResourceChunk records.
 | `embedding` | Vector | Yes |
 | `embeddingVectorDistance` | Float | No |
 | `id` | UUID | No |
+| `langCode` | String | Yes |
 | `metadata` | JSON | Yes |
 | `platformAgentResourceId` | UUID | Yes |
 | `searchScore` | Float | No |
@@ -1443,13 +1476,13 @@ CRUD operations for PlatformAgentResourceChunk records.
 
 ```typescript
 // List all platformAgentResourceChunk records
-const items = await db.platformAgentResourceChunk.findMany({ select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
+const items = await db.platformAgentResourceChunk.findMany({ select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.platformAgentResourceChunk.findOne({ id: '<UUID>', select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
+const item = await db.platformAgentResourceChunk.findOne({ id: '<UUID>', select: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.platformAgentResourceChunk.create({ data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformAgentResourceId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.platformAgentResourceChunk.create({ data: { body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformAgentResourceId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformAgentResourceChunk.update({ where: { id: '<UUID>' }, data: { body: '<String>' }, select: { id: true } }).execute();
@@ -1688,10 +1721,13 @@ CRUD operations for PlatformAgentThread records.
 | `model` | String | Yes |
 | `ownerId` | UUID | Yes |
 | `parentThreadId` | UUID | Yes |
+| `permissionMode` | String | Yes |
 | `promptTemplateId` | UUID | Yes |
+| `refs` | JSON | Yes |
 | `status` | String | Yes |
 | `systemPrompt` | String | Yes |
 | `tags` | String | Yes |
+| `thinkingLevel` | String | Yes |
 | `title` | String | Yes |
 | `updatedAt` | Datetime | No |
 | `visibility` | String | Yes |
@@ -1700,13 +1736,13 @@ CRUD operations for PlatformAgentThread records.
 
 ```typescript
 // List all platformAgentThread records
-const items = await db.platformAgentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const items = await db.platformAgentThread.findMany({ select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Get one by id
-const item = await db.platformAgentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } }).execute();
+const item = await db.platformAgentThread.findOne({ id: '<UUID>', select: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } }).execute();
 
 // Create
-const created = await db.platformAgentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
+const created = await db.platformAgentThread.create({ data: { agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', permissionMode: '<String>', promptTemplateId: '<UUID>', refs: '<JSON>', status: '<String>', systemPrompt: '<String>', tags: '<String>', thinkingLevel: '<String>', title: '<String>', visibility: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformAgentThread.update({ where: { id: '<UUID>' }, data: { agentId: '<UUID>' }, select: { id: true } }).execute();
@@ -1716,6 +1752,43 @@ const deleted = await db.platformAgentThread.delete({ where: { id: '<UUID>' } })
 ```
 
 ## Custom Operations
+
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
+```
 
 ### `db.mutation.agentEventAppend`
 
