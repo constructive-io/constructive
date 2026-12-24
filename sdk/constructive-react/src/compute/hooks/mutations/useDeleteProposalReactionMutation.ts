@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { proposalReactionKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteProposalReactionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ProposalReactionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteProposalReactionMutation(
   return useMutation({
     mutationKey: proposalReactionMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .proposalReaction.delete({
+      client.proposalReaction
+        .delete({
           where: {
             id,
           },

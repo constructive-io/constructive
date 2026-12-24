@@ -127,6 +127,123 @@ export const agentThreadKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...agentThreadKeys.details(), id] as const,
 } as const;
+export const agentThreadParticipantKeys = {
+  /** All agentThreadParticipant queries */ all: ['agentthreadparticipant'] as const,
+  /** List query keys */ lists: () => [...agentThreadParticipantKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...agentThreadParticipantKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...agentThreadParticipantKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...agentThreadParticipantKeys.details(), id] as const,
+} as const;
+export const orgAgentKeys = {
+  /** All orgAgent queries */ all: ['orgagent'] as const,
+  /** List query keys */ lists: () => [...orgAgentKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentKeys.details(), id] as const,
+} as const;
+export const orgAgentEventKeys = {
+  /** All orgAgentEvent queries */ all: ['orgagentevent'] as const,
+  /** List query keys */ lists: () => [...orgAgentEventKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentEventKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentEventKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentEventKeys.details(), id] as const,
+} as const;
+export const orgAgentMessageKeys = {
+  /** All orgAgentMessage queries */ all: ['orgagentmessage'] as const,
+  /** List query keys */ lists: () => [...orgAgentMessageKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentMessageKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentMessageKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentMessageKeys.details(), id] as const,
+} as const;
+export const orgAgentPersonaKeys = {
+  /** All orgAgentPersona queries */ all: ['orgagentpersona'] as const,
+  /** List query keys */ lists: () => [...orgAgentPersonaKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentPersonaKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentPersonaKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentPersonaKeys.details(), id] as const,
+} as const;
+export const orgAgentPlanKeys = {
+  /** All orgAgentPlan queries */ all: ['orgagentplan'] as const,
+  /** List query keys */ lists: () => [...orgAgentPlanKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentPlanKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentPlanKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentPlanKeys.details(), id] as const,
+} as const;
+export const orgAgentPromptKeys = {
+  /** All orgAgentPrompt queries */ all: ['orgagentprompt'] as const,
+  /** List query keys */ lists: () => [...orgAgentPromptKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentPromptKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentPromptKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentPromptKeys.details(), id] as const,
+} as const;
+export const orgAgentResourceChunkKeys = {
+  /** All orgAgentResourceChunk queries */ all: ['orgagentresourcechunk'] as const,
+  /** List query keys */ lists: () => [...orgAgentResourceChunkKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentResourceChunkKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentResourceChunkKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentResourceChunkKeys.details(), id] as const,
+} as const;
+export const orgAgentResourceKeys = {
+  /** All orgAgentResource queries */ all: ['orgagentresource'] as const,
+  /** List query keys */ lists: () => [...orgAgentResourceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentResourceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentResourceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentResourceKeys.details(), id] as const,
+} as const;
+export const orgAgentRunKeys = {
+  /** All orgAgentRun queries */ all: ['orgagentrun'] as const,
+  /** List query keys */ lists: () => [...orgAgentRunKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentRunKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentRunKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentRunKeys.details(), id] as const,
+} as const;
+export const orgAgentRunWorkspaceKeys = {
+  /** All orgAgentRunWorkspace queries */ all: ['orgagentrunworkspace'] as const,
+  /** List query keys */ lists: () => [...orgAgentRunWorkspaceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentRunWorkspaceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentRunWorkspaceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentRunWorkspaceKeys.details(), id] as const,
+} as const;
+export const orgAgentTaskKeys = {
+  /** All orgAgentTask queries */ all: ['orgagenttask'] as const,
+  /** List query keys */ lists: () => [...orgAgentTaskKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentTaskKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentTaskKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentTaskKeys.details(), id] as const,
+} as const;
+export const orgAgentThreadKeys = {
+  /** All orgAgentThread queries */ all: ['orgagentthread'] as const,
+  /** List query keys */ lists: () => [...orgAgentThreadKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentThreadKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentThreadKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentThreadKeys.details(), id] as const,
+} as const;
 export const platformAgentKeys = {
   /** All platformAgent queries */ all: ['platformagent'] as const,
   /** List query keys */ lists: () => [...platformAgentKeys.all, 'list'] as const,
@@ -271,6 +388,19 @@ export const queryKeys = {
   agentRunWorkspace: agentRunWorkspaceKeys,
   agentTask: agentTaskKeys,
   agentThread: agentThreadKeys,
+  agentThreadParticipant: agentThreadParticipantKeys,
+  orgAgent: orgAgentKeys,
+  orgAgentEvent: orgAgentEventKeys,
+  orgAgentMessage: orgAgentMessageKeys,
+  orgAgentPersona: orgAgentPersonaKeys,
+  orgAgentPlan: orgAgentPlanKeys,
+  orgAgentPrompt: orgAgentPromptKeys,
+  orgAgentResourceChunk: orgAgentResourceChunkKeys,
+  orgAgentResource: orgAgentResourceKeys,
+  orgAgentRun: orgAgentRunKeys,
+  orgAgentRunWorkspace: orgAgentRunWorkspaceKeys,
+  orgAgentTask: orgAgentTaskKeys,
+  orgAgentThread: orgAgentThreadKeys,
   platformAgent: platformAgentKeys,
   platformAgentEvent: platformAgentEventKeys,
   platformAgentMessage: platformAgentMessageKeys,

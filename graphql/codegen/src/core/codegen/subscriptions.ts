@@ -67,7 +67,9 @@ export function generateSubscriptionHook(
   statements.push(
     createImportDeclaration('@tanstack/react-query', ['QueryClient'], true),
   );
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration('../client', ['useConstructiveClient']),
+  );
   statements.push(
     createImportDeclaration(
       '../../orm/client',
@@ -189,6 +191,11 @@ export function generateSubscriptionHook(
   // Hook implementation
   const hookBody: t.Statement[] = [];
 
+  // const client = useConstructiveClient();
+  hookBody.push(
+    constDecl('client', callExpr('useConstructiveClient', [])),
+  );
+
   // const queryClient = useQueryClient();
   hookBody.push(
     constDecl('queryClient', callExpr('useQueryClient', [])),
@@ -229,11 +236,6 @@ export function generateSubscriptionHook(
       ),
       t.returnStatement(null),
     ),
-  );
-
-  // const client = getClient();
-  effectBody.push(
-    constDecl('client', callExpr('getClient', [])),
   );
 
   // if (!client.isRealtimeEnabled) return;
@@ -368,6 +370,7 @@ export function generateSubscriptionHook(
             t.identifier('enabled'),
           ),
           t.identifier('queryClient'),
+          t.identifier('client'),
         ]),
       ]),
     ),
@@ -425,7 +428,9 @@ export function generateConnectionStateHook(): GeneratedSubscriptionFile {
   statements.push(
     createImportDeclaration('react', ['useState', 'useEffect']),
   );
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration('../client', ['useConstructiveClient']),
+  );
   statements.push(
     createImportDeclaration(
       '../../orm/client',
@@ -442,12 +447,17 @@ export function generateConnectionStateHook(): GeneratedSubscriptionFile {
   // Hook body
   const hookBody: t.Statement[] = [];
 
-  // const [state, setState] = useState<ConnectionState>(() => getClient().getConnectionState());
+  // const client = useConstructiveClient();
+  hookBody.push(
+    constDecl('client', callExpr('useConstructiveClient', [])),
+  );
+
+  // const [state, setState] = useState<ConnectionState>(() => client.getConnectionState());
   const initFn = t.arrowFunctionExpression(
     [],
     callExpr(
       t.memberExpression(
-        callExpr('getClient', []),
+        t.identifier('client'),
         t.identifier('getConnectionState'),
       ),
       [],
@@ -470,7 +480,17 @@ export function generateConnectionStateHook(): GeneratedSubscriptionFile {
   // useEffect
   const effectBody: t.Statement[] = [];
   effectBody.push(
-    constDecl('client', callExpr('getClient', [])),
+    t.expressionStatement(
+      callExpr('setState', [
+        callExpr(
+          t.memberExpression(
+            t.identifier('client'),
+            t.identifier('getConnectionState'),
+          ),
+          [],
+        ),
+      ]),
+    ),
   );
 
   // if (!client.isRealtimeEnabled) return;
@@ -515,7 +535,7 @@ export function generateConnectionStateHook(): GeneratedSubscriptionFile {
     t.expressionStatement(
       callExpr('useEffect', [
         t.arrowFunctionExpression([], t.blockStatement(effectBody)),
-        t.arrayExpression([]),
+        t.arrayExpression([t.identifier('client')]),
       ]),
     ),
   );

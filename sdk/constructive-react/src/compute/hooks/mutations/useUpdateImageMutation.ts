@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { imageKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useUpdateImageMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ImageSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useUpdateImageMutation(
   return useMutation({
     mutationKey: imageMutationKeys.all,
     mutationFn: ({ id, imagePatch }: { id: string; imagePatch: ImagePatch }) =>
-      getClient()
-        .image.update({
+      client.image
+        .update({
           where: {
             id,
           },

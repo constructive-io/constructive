@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformResourceUsageLogKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformResourceUsageLogsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformResourceUsageLogSelect,
     PlatformResourceUsageLogFilter,
@@ -92,7 +93,7 @@ export function usePlatformResourceUsageLogsQuery(
   void _selection;
   return useQuery({
     queryKey: platformResourceUsageLogKeys.list(args),
-    queryFn: () => getClient().platformResourceUsageLog.findMany(args).unwrap(),
+    queryFn: () => client.platformResourceUsageLog.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { catalogModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateCatalogModuleMutation(
     selection: SelectionConfig<CatalogModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateCatalogModuleInput['catalogModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<CatalogModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateCatalogModuleMutation(
   return useMutation({
     mutationKey: catalogModuleMutationKeys.create(),
     mutationFn: (data: CreateCatalogModuleInput['catalogModule']) =>
-      getClient()
-        .catalogModule.create({
+      client.catalogModule
+        .create({
           data,
           select: args.select,
         })

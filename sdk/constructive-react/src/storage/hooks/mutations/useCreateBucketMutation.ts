@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { bucketKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateBucketMutation(
     selection: SelectionConfig<BucketSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateBucketInput['bucket']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<BucketSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateBucketMutation(
   return useMutation({
     mutationKey: bucketMutationKeys.create(),
     mutationFn: (data: CreateBucketInput['bucket']) =>
-      getClient()
-        .bucket.create({
+      client.bucket
+        .create({
           data,
           select: args.select,
         })

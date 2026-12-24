@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionInvocationKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateFunctionInvocationMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionInvocationSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateFunctionInvocationMutation(
   return useMutation({
     mutationKey: functionInvocationMutationKeys.create(),
     mutationFn: (data: CreateFunctionInvocationInput['functionInvocation']) =>
-      getClient()
-        .functionInvocation.create({
+      client.functionInvocation
+        .create({
           data,
           select: args.select,
         })

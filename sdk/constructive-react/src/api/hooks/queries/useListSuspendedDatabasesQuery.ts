@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { listSuspendedDatabasesRecordKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function useListSuspendedDatabasesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ListSuspendedDatabasesRecordSelect,
     ListSuspendedDatabasesRecordFilter,
@@ -96,7 +97,7 @@ export function useListSuspendedDatabasesQuery(
   void _selection;
   return useQuery({
     queryKey: listSuspendedDatabasesRecordKeys.list(args),
-    queryFn: () => getClient().listSuspendedDatabasesRecord.findMany(args).unwrap(),
+    queryFn: () => client.listSuspendedDatabasesRecord.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

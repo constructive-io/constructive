@@ -14,7 +14,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { identityProvidersModuleKeys } from '../query-keys';
@@ -76,14 +76,15 @@ export function useIdentityProvidersModuleQuery(
     selection: SelectionConfig<IdentityProvidersModuleSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<IdentityProvidersModuleSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: identityProvidersModuleKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .identityProvidersModule.findOne({
+      client.identityProvidersModule
+        .findOne({
           id: params.id,
           select: args.select,
         })

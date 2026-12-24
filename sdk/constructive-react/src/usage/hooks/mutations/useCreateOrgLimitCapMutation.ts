@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgLimitCapKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateOrgLimitCapMutation(
     selection: SelectionConfig<OrgLimitCapSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateOrgLimitCapInput['orgLimitCap']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgLimitCapSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateOrgLimitCapMutation(
   return useMutation({
     mutationKey: orgLimitCapMutationKeys.create(),
     mutationFn: (data: CreateOrgLimitCapInput['orgLimitCap']) =>
-      getClient()
-        .orgLimitCap.create({
+      client.orgLimitCap
+        .create({
           data,
           select: args.select,
         })

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { agentPromptKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateAgentPromptMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AgentPromptSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdateAgentPromptMutation(
   return useMutation({
     mutationKey: agentPromptMutationKeys.all,
     mutationFn: ({ id, agentPromptPatch }: { id: string; agentPromptPatch: AgentPromptPatch }) =>
-      getClient()
-        .agentPrompt.update({
+      client.agentPrompt
+        .update({
           where: {
             id,
           },

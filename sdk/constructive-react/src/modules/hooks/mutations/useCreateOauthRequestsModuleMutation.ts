@@ -11,7 +11,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { oauthRequestsModuleKeys } from '../query-keys';
@@ -78,6 +78,7 @@ export function useCreateOauthRequestsModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OauthRequestsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -85,8 +86,8 @@ export function useCreateOauthRequestsModuleMutation(
   return useMutation({
     mutationKey: oauthRequestsModuleMutationKeys.create(),
     mutationFn: (data: CreateOauthRequestsModuleInput['oauthRequestsModule']) =>
-      getClient()
-        .oauthRequestsModule.create({
+      client.oauthRequestsModule
+        .create({
           data,
           select: args.select,
         })

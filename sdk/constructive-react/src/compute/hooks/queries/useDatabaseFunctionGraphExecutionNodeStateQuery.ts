@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { databaseFunctionGraphExecutionNodeStateKeys } from '../query-keys';
@@ -67,14 +67,15 @@ export function useDatabaseFunctionGraphExecutionNodeStateQuery(
     selection: SelectionConfig<DatabaseFunctionGraphExecutionNodeStateSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DatabaseFunctionGraphExecutionNodeStateSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: databaseFunctionGraphExecutionNodeStateKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .databaseFunctionGraphExecutionNodeState.findOne({
+      client.databaseFunctionGraphExecutionNodeState
+        .findOne({
           id: params.id,
           select: args.select,
         })

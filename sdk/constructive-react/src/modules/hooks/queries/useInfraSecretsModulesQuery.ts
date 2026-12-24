@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { infraSecretsModuleKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useInfraSecretsModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     InfraSecretsModuleSelect,
     InfraSecretsModuleFilter,
@@ -90,7 +91,7 @@ export function useInfraSecretsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: infraSecretsModuleKeys.list(args),
-    queryFn: () => getClient().infraSecretsModule.findMany(args).unwrap(),
+    queryFn: () => client.infraSecretsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

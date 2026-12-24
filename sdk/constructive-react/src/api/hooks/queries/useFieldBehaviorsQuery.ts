@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { fieldBehaviorKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useFieldBehaviorsQuery(
     selection: ListSelectionConfig<FieldBehaviorSelect, FieldBehaviorFilter, FieldBehaviorOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     FieldBehaviorSelect,
     FieldBehaviorFilter,
@@ -81,7 +82,7 @@ export function useFieldBehaviorsQuery(
   void _selection;
   return useQuery({
     queryKey: fieldBehaviorKeys.list(args),
-    queryFn: () => getClient().fieldBehavior.findMany(args).unwrap(),
+    queryFn: () => client.fieldBehavior.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

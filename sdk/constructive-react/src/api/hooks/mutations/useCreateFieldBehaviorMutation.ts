@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { fieldBehaviorKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateFieldBehaviorMutation(
     selection: SelectionConfig<FieldBehaviorSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateFieldBehaviorInput['fieldBehavior']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FieldBehaviorSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateFieldBehaviorMutation(
   return useMutation({
     mutationKey: fieldBehaviorMutationKeys.create(),
     mutationFn: (data: CreateFieldBehaviorInput['fieldBehavior']) =>
-      getClient()
-        .fieldBehavior.create({
+      client.fieldBehavior
+        .create({
           data,
           select: args.select,
         })

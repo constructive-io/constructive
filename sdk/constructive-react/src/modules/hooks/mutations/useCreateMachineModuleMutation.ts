@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { machineModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateMachineModuleMutation(
     selection: SelectionConfig<MachineModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateMachineModuleInput['machineModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<MachineModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateMachineModuleMutation(
   return useMutation({
     mutationKey: machineModuleMutationKeys.create(),
     mutationFn: (data: CreateMachineModuleInput['machineModule']) =>
-      getClient()
-        .machineModule.create({
+      client.machineModule
+        .create({
           data,
           select: args.select,
         })

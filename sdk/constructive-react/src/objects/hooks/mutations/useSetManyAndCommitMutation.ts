@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -37,14 +37,15 @@ export function useSetManyAndCommitMutation<S extends SetManyAndCommitPayloadSel
   Error,
   SetManyAndCommitVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.setManyAndCommit(),
     mutationFn: (variables: SetManyAndCommitVariables) =>
-      getClient()
-        .mutation.setManyAndCommit(variables, {
+      client.mutation
+        .setManyAndCommit(variables, {
           select: args.select,
         } as {
           select: S;

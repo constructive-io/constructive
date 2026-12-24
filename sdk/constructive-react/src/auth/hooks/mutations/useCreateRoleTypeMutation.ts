@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { roleTypeKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateRoleTypeMutation(
     selection: SelectionConfig<RoleTypeSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateRoleTypeInput['roleType']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RoleTypeSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateRoleTypeMutation(
   return useMutation({
     mutationKey: roleTypeMutationKeys.create(),
     mutationFn: (data: CreateRoleTypeInput['roleType']) =>
-      getClient()
-        .roleType.create({
+      client.roleType
+        .create({
           data,
           select: args.select,
         })

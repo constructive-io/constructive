@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { infraRefKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateInfraRefMutation(
     selection: SelectionConfig<InfraRefSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateInfraRefInput['infraRef']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InfraRefSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateInfraRefMutation(
   return useMutation({
     mutationKey: infraRefMutationKeys.create(),
     mutationFn: (data: CreateInfraRefInput['infraRef']) =>
-      getClient()
-        .infraRef.create({
+      client.infraRef
+        .create({
           data,
           select: args.select,
         })

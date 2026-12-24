@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformManagedDomainKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeletePlatformManagedDomainMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformManagedDomainSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeletePlatformManagedDomainMutation(
   return useMutation({
     mutationKey: platformManagedDomainMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .platformManagedDomain.delete({
+      client.platformManagedDomain
+        .delete({
           where: {
             id,
           },

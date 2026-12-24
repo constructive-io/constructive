@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { cryptoAddressKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useCryptoAddressesQuery(
     selection: ListSelectionConfig<CryptoAddressSelect, CryptoAddressFilter, CryptoAddressOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     CryptoAddressSelect,
     CryptoAddressFilter,
@@ -81,7 +82,7 @@ export function useCryptoAddressesQuery(
   void _selection;
   return useQuery({
     queryKey: cryptoAddressKeys.list(args),
-    queryFn: () => getClient().cryptoAddress.findMany(args).unwrap(),
+    queryFn: () => client.cryptoAddress.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

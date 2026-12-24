@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformRegistryBindingKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformRegistryBindingMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformRegistryBindingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformRegistryBindingMutation(
   return useMutation({
     mutationKey: platformRegistryBindingMutationKeys.create(),
     mutationFn: (data: CreatePlatformRegistryBindingInput['platformRegistryBinding']) =>
-      getClient()
-        .platformRegistryBinding.create({
+      client.platformRegistryBinding
+        .create({
           data,
           select: args.select,
         })

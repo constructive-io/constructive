@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -37,14 +37,15 @@ export function useCopyGraphMutation<S extends CopyGraphPayloadSelect>(
   Error,
   CopyGraphVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.copyGraph(),
     mutationFn: (variables: CopyGraphVariables) =>
-      getClient()
-        .mutation.copyGraph(variables, {
+      client.mutation
+        .copyGraph(variables, {
           select: args.select,
         } as {
           select: S;

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformTransferUsageSummaryKeys } from '../query-keys';
@@ -77,6 +77,7 @@ export function useCreatePlatformTransferUsageSummaryMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformTransferUsageSummarySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -84,8 +85,8 @@ export function useCreatePlatformTransferUsageSummaryMutation(
   return useMutation({
     mutationKey: platformTransferUsageSummaryMutationKeys.create(),
     mutationFn: (data: CreatePlatformTransferUsageSummaryInput['platformTransferUsageSummary']) =>
-      getClient()
-        .platformTransferUsageSummary.create({
+      client.platformTransferUsageSummary
+        .create({
           data,
           select: args.select,
         })

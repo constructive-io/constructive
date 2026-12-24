@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { phoneNumberKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdatePhoneNumberMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PhoneNumberSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdatePhoneNumberMutation(
   return useMutation({
     mutationKey: phoneNumberMutationKeys.all,
     mutationFn: ({ id, phoneNumberPatch }: { id: string; phoneNumberPatch: PhoneNumberPatch }) =>
-      getClient()
-        .phoneNumber.update({
+      client.phoneNumber
+        .update({
           where: {
             id,
           },

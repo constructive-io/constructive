@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionGraphStoreKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateFunctionGraphStoreMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionGraphStoreSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateFunctionGraphStoreMutation(
   return useMutation({
     mutationKey: functionGraphStoreMutationKeys.create(),
     mutationFn: (data: CreateFunctionGraphStoreInput['functionGraphStore']) =>
-      getClient()
-        .functionGraphStore.create({
+      client.functionGraphStore
+        .create({
           data,
           select: args.select,
         })

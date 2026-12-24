@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { foreignKeyConstraintKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useForeignKeyConstraintsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ForeignKeyConstraintSelect,
     ForeignKeyConstraintFilter,
@@ -92,7 +93,7 @@ export function useForeignKeyConstraintsQuery(
   void _selection;
   return useQuery({
     queryKey: foreignKeyConstraintKeys.list(args),
-    queryFn: () => getClient().foreignKeyConstraint.findMany(args).unwrap(),
+    queryFn: () => client.foreignKeyConstraint.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { connectedAccountsModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeleteConnectedAccountsModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ConnectedAccountsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeleteConnectedAccountsModuleMutation(
   return useMutation({
     mutationKey: connectedAccountsModuleMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .connectedAccountsModule.delete({
+      client.connectedAccountsModule
+        .delete({
           where: {
             id,
           },

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { agentResourceKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteAgentResourceMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AgentResourceSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteAgentResourceMutation(
   return useMutation({
     mutationKey: agentResourceMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .agentResource.delete({
+      client.agentResource
+        .delete({
           where: {
             id,
           },

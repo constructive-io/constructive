@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { blueprintKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateBlueprintMutation(
     selection: SelectionConfig<BlueprintSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateBlueprintInput['blueprint']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<BlueprintSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateBlueprintMutation(
   return useMutation({
     mutationKey: blueprintMutationKeys.create(),
     mutationFn: (data: CreateBlueprintInput['blueprint']) =>
-      getClient()
-        .blueprint.create({
+      client.blueprint
+        .create({
           data,
           select: args.select,
         })

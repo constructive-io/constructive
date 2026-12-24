@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { dbPoolConfigKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateDbPoolConfigMutation(
     selection: SelectionConfig<DbPoolConfigSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateDbPoolConfigInput['dbPoolConfig']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DbPoolConfigSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateDbPoolConfigMutation(
   return useMutation({
     mutationKey: dbPoolConfigMutationKeys.create(),
     mutationFn: (data: CreateDbPoolConfigInput['dbPoolConfig']) =>
-      getClient()
-        .dbPoolConfig.create({
+      client.dbPoolConfig
+        .create({
           data,
           select: args.select,
         })

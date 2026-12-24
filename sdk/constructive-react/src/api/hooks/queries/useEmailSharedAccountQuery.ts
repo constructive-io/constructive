@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customQueryKeys } from '../query-keys';
@@ -56,10 +56,11 @@ export function useEmailSharedAccountQuery<
     'queryKey' | 'queryFn'
   >
 ): UseQueryResult<TData> {
+  const client = useConstructiveClient();
   const queryOptions = params ?? {};
   return useQuery({
     queryKey: emailSharedAccountQueryKey(),
-    queryFn: () => getClient().query.emailSharedAccount().unwrap(),
+    queryFn: () => client.query.emailSharedAccount().unwrap(),
     ...queryOptions,
   });
 }

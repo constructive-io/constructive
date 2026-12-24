@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { repositoryRequiredCheckKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useRepositoryRequiredChecksQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     RepositoryRequiredCheckSelect,
     RepositoryRequiredCheckFilter,
@@ -92,7 +93,7 @@ export function useRepositoryRequiredChecksQuery(
   void _selection;
   return useQuery({
     queryKey: repositoryRequiredCheckKeys.list(args),
-    queryFn: () => getClient().repositoryRequiredCheck.findMany(args).unwrap(),
+    queryFn: () => client.repositoryRequiredCheck.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

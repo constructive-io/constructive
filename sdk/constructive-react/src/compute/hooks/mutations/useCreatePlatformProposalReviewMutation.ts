@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformProposalReviewKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformProposalReviewMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformProposalReviewSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformProposalReviewMutation(
   return useMutation({
     mutationKey: platformProposalReviewMutationKeys.create(),
     mutationFn: (data: CreatePlatformProposalReviewInput['platformProposalReview']) =>
-      getClient()
-        .platformProposalReview.create({
+      client.platformProposalReview
+        .create({
           data,
           select: args.select,
         })

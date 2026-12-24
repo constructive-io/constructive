@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformK8sResourceKindKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformK8sResourceKindsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformK8sResourceKindSelect,
     PlatformK8sResourceKindFilter,
@@ -92,7 +93,7 @@ export function usePlatformK8sResourceKindsQuery(
   void _selection;
   return useQuery({
     queryKey: platformK8sResourceKindKeys.list(args),
-    queryFn: () => getClient().platformK8sResourceKind.findMany(args).unwrap(),
+    queryFn: () => client.platformK8sResourceKind.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

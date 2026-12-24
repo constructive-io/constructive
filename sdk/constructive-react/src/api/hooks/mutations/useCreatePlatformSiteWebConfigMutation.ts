@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformSiteWebConfigKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformSiteWebConfigMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformSiteWebConfigSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformSiteWebConfigMutation(
   return useMutation({
     mutationKey: platformSiteWebConfigMutationKeys.create(),
     mutationFn: (data: CreatePlatformSiteWebConfigInput['platformSiteWebConfig']) =>
-      getClient()
-        .platformSiteWebConfig.create({
+      client.platformSiteWebConfig
+        .create({
           data,
           select: args.select,
         })

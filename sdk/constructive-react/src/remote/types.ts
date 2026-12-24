@@ -35,6 +35,19 @@ export interface MachineMessage {
   seq: string | null;
   sessionId: string | null;
 }
+export interface MachineProjectLocation {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  cwd: string | null;
+  entityId: string | null;
+  id: string | null;
+  machineId: string | null;
+  projectKey: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
 export interface MachineSession {
   agentMode: string | null;
   agentSessionRef: string | null;

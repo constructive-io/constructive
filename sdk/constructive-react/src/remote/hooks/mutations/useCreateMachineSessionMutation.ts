@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { machineSessionKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateMachineSessionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<MachineSessionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateMachineSessionMutation(
   return useMutation({
     mutationKey: machineSessionMutationKeys.create(),
     mutationFn: (data: CreateMachineSessionInput['machineSession']) =>
-      getClient()
-        .machineSession.create({
+      client.machineSession
+        .create({
           data,
           select: args.select,
         })

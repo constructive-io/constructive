@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { agentPromptKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useAgentPromptsQuery(
     selection: ListSelectionConfig<AgentPromptSelect, AgentPromptFilter, AgentPromptOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<AgentPromptSelect, AgentPromptFilter, AgentPromptOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useAgentPromptsQuery(
   void _selection;
   return useQuery({
     queryKey: agentPromptKeys.list(args),
-    queryFn: () => getClient().agentPrompt.findMany(args).unwrap(),
+    queryFn: () => client.agentPrompt.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

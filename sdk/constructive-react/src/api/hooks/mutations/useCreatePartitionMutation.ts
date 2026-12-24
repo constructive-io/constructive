@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { partitionKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreatePartitionMutation(
     selection: SelectionConfig<PartitionSelect>;
   } & Omit<UseMutationOptions<any, Error, CreatePartitionInput['partition']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PartitionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreatePartitionMutation(
   return useMutation({
     mutationKey: partitionMutationKeys.create(),
     mutationFn: (data: CreatePartitionInput['partition']) =>
-      getClient()
-        .partition.create({
+      client.partition
+        .create({
           data,
           select: args.select,
         })

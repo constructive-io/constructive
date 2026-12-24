@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appLimitCreditCodeKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateAppLimitCreditCodeMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppLimitCreditCodeSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateAppLimitCreditCodeMutation(
   return useMutation({
     mutationKey: appLimitCreditCodeMutationKeys.create(),
     mutationFn: (data: CreateAppLimitCreditCodeInput['appLimitCreditCode']) =>
-      getClient()
-        .appLimitCreditCode.create({
+      client.appLimitCreditCode
+        .create({
           data,
           select: args.select,
         })

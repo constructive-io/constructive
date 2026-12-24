@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { sessionSecretsModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateSessionSecretsModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SessionSecretsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateSessionSecretsModuleMutation(
   return useMutation({
     mutationKey: sessionSecretsModuleMutationKeys.create(),
     mutationFn: (data: CreateSessionSecretsModuleInput['sessionSecretsModule']) =>
-      getClient()
-        .sessionSecretsModule.create({
+      client.sessionSecretsModule
+        .create({
           data,
           select: args.select,
         })

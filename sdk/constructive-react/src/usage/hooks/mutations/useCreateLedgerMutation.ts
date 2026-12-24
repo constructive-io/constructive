@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { ledgerKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateLedgerMutation(
     selection: SelectionConfig<LedgerSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateLedgerInput['ledger']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<LedgerSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateLedgerMutation(
   return useMutation({
     mutationKey: ledgerMutationKeys.create(),
     mutationFn: (data: CreateLedgerInput['ledger']) =>
-      getClient()
-        .ledger.create({
+      client.ledger
+        .create({
           data,
           select: args.select,
         })

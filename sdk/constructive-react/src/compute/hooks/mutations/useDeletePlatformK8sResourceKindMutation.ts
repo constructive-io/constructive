@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformK8sResourceKindKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeletePlatformK8sResourceKindMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformK8sResourceKindSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeletePlatformK8sResourceKindMutation(
   return useMutation({
     mutationKey: platformK8sResourceKindMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .platformK8sResourceKind.delete({
+      client.platformK8sResourceKind
+        .delete({
           where: {
             id,
           },

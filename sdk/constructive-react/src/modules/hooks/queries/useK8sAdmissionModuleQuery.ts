@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { k8sAdmissionModuleKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function useK8sAdmissionModuleQuery(
     selection: SelectionConfig<K8sAdmissionModuleSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<K8sAdmissionModuleSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: k8sAdmissionModuleKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .k8sAdmissionModule.findOne({
+      client.k8sAdmissionModule
+        .findOne({
           id: params.id,
           select: args.select,
         })

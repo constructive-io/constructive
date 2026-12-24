@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformSiteAppLinkKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformSiteAppLinkMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformSiteAppLinkSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformSiteAppLinkMutation(
   return useMutation({
     mutationKey: platformSiteAppLinkMutationKeys.create(),
     mutationFn: (data: CreatePlatformSiteAppLinkInput['platformSiteAppLink']) =>
-      getClient()
-        .platformSiteAppLink.create({
+      client.platformSiteAppLink
+        .create({
           data,
           select: args.select,
         })

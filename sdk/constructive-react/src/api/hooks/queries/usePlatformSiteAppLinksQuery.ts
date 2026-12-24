@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformSiteAppLinkKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function usePlatformSiteAppLinksQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformSiteAppLinkSelect,
     PlatformSiteAppLinkFilter,
@@ -90,7 +91,7 @@ export function usePlatformSiteAppLinksQuery(
   void _selection;
   return useQuery({
     queryKey: platformSiteAppLinkKeys.list(args),
-    queryFn: () => getClient().platformSiteAppLink.findMany(args).unwrap(),
+    queryFn: () => client.platformSiteAppLink.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

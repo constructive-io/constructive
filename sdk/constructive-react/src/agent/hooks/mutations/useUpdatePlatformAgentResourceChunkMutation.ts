@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformAgentResourceChunkKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useUpdatePlatformAgentResourceChunkMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformAgentResourceChunkSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -96,8 +97,8 @@ export function useUpdatePlatformAgentResourceChunkMutation(
       id: string;
       platformAgentResourceChunkPatch: PlatformAgentResourceChunkPatch;
     }) =>
-      getClient()
-        .platformAgentResourceChunk.update({
+      client.platformAgentResourceChunk
+        .update({
           where: {
             id,
           },

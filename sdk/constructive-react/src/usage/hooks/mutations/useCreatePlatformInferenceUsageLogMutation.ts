@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformInferenceUsageLogKeys } from '../query-keys';
@@ -74,6 +74,7 @@ export function useCreatePlatformInferenceUsageLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformInferenceUsageLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -81,8 +82,8 @@ export function useCreatePlatformInferenceUsageLogMutation(
   return useMutation({
     mutationKey: platformInferenceUsageLogMutationKeys.create(),
     mutationFn: (data: CreatePlatformInferenceUsageLogInput['platformInferenceUsageLog']) =>
-      getClient()
-        .platformInferenceUsageLog.create({
+      client.platformInferenceUsageLog
+        .create({
           data,
           select: args.select,
         })

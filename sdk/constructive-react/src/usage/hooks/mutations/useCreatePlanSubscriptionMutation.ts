@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { planSubscriptionKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlanSubscriptionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlanSubscriptionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlanSubscriptionMutation(
   return useMutation({
     mutationKey: planSubscriptionMutationKeys.create(),
     mutationFn: (data: CreatePlanSubscriptionInput['planSubscription']) =>
-      getClient()
-        .planSubscription.create({
+      client.planSubscription
+        .create({
           data,
           select: args.select,
         })

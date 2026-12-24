@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { siteThemeKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateSiteThemeMutation(
     selection: SelectionConfig<SiteThemeSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateSiteThemeInput['siteTheme']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SiteThemeSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateSiteThemeMutation(
   return useMutation({
     mutationKey: siteThemeMutationKeys.create(),
     mutationFn: (data: CreateSiteThemeInput['siteTheme']) =>
-      getClient()
-        .siteTheme.create({
+      client.siteTheme
+        .create({
           data,
           select: args.select,
         })

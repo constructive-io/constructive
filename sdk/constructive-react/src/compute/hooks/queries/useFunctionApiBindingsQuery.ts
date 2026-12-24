@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { functionApiBindingKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useFunctionApiBindingsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     FunctionApiBindingSelect,
     FunctionApiBindingFilter,
@@ -90,7 +91,7 @@ export function useFunctionApiBindingsQuery(
   void _selection;
   return useQuery({
     queryKey: functionApiBindingKeys.list(args),
-    queryFn: () => getClient().functionApiBinding.findMany(args).unwrap(),
+    queryFn: () => client.functionApiBinding.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

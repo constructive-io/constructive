@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformSiteReleaseKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function usePlatformSiteReleasesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformSiteReleaseSelect,
     PlatformSiteReleaseFilter,
@@ -90,7 +91,7 @@ export function usePlatformSiteReleasesQuery(
   void _selection;
   return useQuery({
     queryKey: platformSiteReleaseKeys.list(args),
-    queryFn: () => getClient().platformSiteRelease.findMany(args).unwrap(),
+    queryFn: () => client.platformSiteRelease.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

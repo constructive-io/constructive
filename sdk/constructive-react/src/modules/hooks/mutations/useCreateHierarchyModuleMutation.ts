@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { hierarchyModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateHierarchyModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<HierarchyModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateHierarchyModuleMutation(
   return useMutation({
     mutationKey: hierarchyModuleMutationKeys.create(),
     mutationFn: (data: CreateHierarchyModuleInput['hierarchyModule']) =>
-      getClient()
-        .hierarchyModule.create({
+      client.hierarchyModule
+        .create({
           data,
           select: args.select,
         })

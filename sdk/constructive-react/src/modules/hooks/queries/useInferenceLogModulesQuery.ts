@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { inferenceLogModuleKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useInferenceLogModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     InferenceLogModuleSelect,
     InferenceLogModuleFilter,
@@ -90,7 +91,7 @@ export function useInferenceLogModulesQuery(
   void _selection;
   return useQuery({
     queryKey: inferenceLogModuleKeys.list(args),
-    queryFn: () => getClient().inferenceLogModule.findMany(args).unwrap(),
+    queryFn: () => client.inferenceLogModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

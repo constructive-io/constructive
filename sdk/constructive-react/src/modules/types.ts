@@ -17,13 +17,17 @@ export interface AgentModule {
   hasAgents: boolean | null;
   hasAttachments: boolean | null;
   hasMachinePlacement: boolean | null;
+  hasParticipants: boolean | null;
   hasPlans: boolean | null;
   hasRepositoryResources: boolean | null;
   hasResources: boolean | null;
   hasRuns: boolean | null;
   id: string | null;
+  maxHandoffs: number | null;
   messageTableId: string | null;
   messageTableName: string | null;
+  participantTableId: string | null;
+  participantTableName: string | null;
   personaTableId: string | null;
   personaTableName: string | null;
   planTableId: string | null;
@@ -1158,6 +1162,8 @@ export interface MachineModule {
   id: string | null;
   machineMessagesTableId: string | null;
   machineMessagesTableName: string | null;
+  machineProjectLocationsTableId: string | null;
+  machineProjectLocationsTableName: string | null;
   machineSessionsTableId: string | null;
   machineSessionsTableName: string | null;
   machinesTableId: string | null;

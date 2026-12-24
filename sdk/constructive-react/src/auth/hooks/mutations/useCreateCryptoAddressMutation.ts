@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { cryptoAddressKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateCryptoAddressMutation(
     selection: SelectionConfig<CryptoAddressSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateCryptoAddressInput['cryptoAddress']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<CryptoAddressSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateCryptoAddressMutation(
   return useMutation({
     mutationKey: cryptoAddressMutationKeys.create(),
     mutationFn: (data: CreateCryptoAddressInput['cryptoAddress']) =>
-      getClient()
-        .cryptoAddress.create({
+      client.cryptoAddress
+        .create({
           data,
           select: args.select,
         })

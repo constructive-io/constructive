@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { namespaceKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useNamespacesQuery(
     selection: ListSelectionConfig<NamespaceSelect, NamespaceFilter, NamespaceOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<NamespaceSelect, NamespaceFilter, NamespaceOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useNamespacesQuery(
   void _selection;
   return useQuery({
     queryKey: namespaceKeys.list(args),
-    queryFn: () => getClient().namespace.findMany(args).unwrap(),
+    queryFn: () => client.namespace.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

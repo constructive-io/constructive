@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { resourceUsageSummaryKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useResourceUsageSummariesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ResourceUsageSummarySelect,
     ResourceUsageSummaryFilter,
@@ -92,7 +93,7 @@ export function useResourceUsageSummariesQuery(
   void _selection;
   return useQuery({
     queryKey: resourceUsageSummaryKeys.list(args),
-    queryFn: () => getClient().resourceUsageSummary.findMany(args).unwrap(),
+    queryFn: () => client.resourceUsageSummary.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

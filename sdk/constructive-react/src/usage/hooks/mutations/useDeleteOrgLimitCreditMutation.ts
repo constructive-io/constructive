@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgLimitCreditKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteOrgLimitCreditMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgLimitCreditSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteOrgLimitCreditMutation(
   return useMutation({
     mutationKey: orgLimitCreditMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .orgLimitCredit.delete({
+      client.orgLimitCredit
+        .delete({
           where: {
             id,
           },

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformResourceStatusCheckKeys } from '../query-keys';
@@ -77,6 +77,7 @@ export function useCreatePlatformResourceStatusCheckMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformResourceStatusCheckSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -84,8 +85,8 @@ export function useCreatePlatformResourceStatusCheckMutation(
   return useMutation({
     mutationKey: platformResourceStatusCheckMutationKeys.create(),
     mutationFn: (data: CreatePlatformResourceStatusCheckInput['platformResourceStatusCheck']) =>
-      getClient()
-        .platformResourceStatusCheck.create({
+      client.platformResourceStatusCheck
+        .create({
           data,
           select: args.select,
         })

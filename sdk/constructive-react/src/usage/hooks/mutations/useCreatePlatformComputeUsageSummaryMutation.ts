@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformComputeUsageSummaryKeys } from '../query-keys';
@@ -77,6 +77,7 @@ export function useCreatePlatformComputeUsageSummaryMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformComputeUsageSummarySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -84,8 +85,8 @@ export function useCreatePlatformComputeUsageSummaryMutation(
   return useMutation({
     mutationKey: platformComputeUsageSummaryMutationKeys.create(),
     mutationFn: (data: CreatePlatformComputeUsageSummaryInput['platformComputeUsageSummary']) =>
-      getClient()
-        .platformComputeUsageSummary.create({
+      client.platformComputeUsageSummary
+        .create({
           data,
           select: args.select,
         })

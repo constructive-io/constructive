@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgAdminGrantKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateOrgAdminGrantMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgAdminGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdateOrgAdminGrantMutation(
       id: string;
       orgAdminGrantPatch: OrgAdminGrantPatch;
     }) =>
-      getClient()
-        .orgAdminGrant.update({
+      client.orgAdminGrant
+        .update({
           where: {
             id,
           },

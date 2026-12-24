@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { userSettingKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateUserSettingMutation(
     selection: SelectionConfig<UserSettingSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateUserSettingInput['userSetting']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSettingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateUserSettingMutation(
   return useMutation({
     mutationKey: userSettingMutationKeys.create(),
     mutationFn: (data: CreateUserSettingInput['userSetting']) =>
-      getClient()
-        .userSetting.create({
+      client.userSetting
+        .create({
           data,
           select: args.select,
         })

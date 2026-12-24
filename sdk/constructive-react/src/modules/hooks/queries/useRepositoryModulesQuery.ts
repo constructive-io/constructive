@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { repositoryModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useRepositoryModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     RepositoryModuleSelect,
     RepositoryModuleFilter,
@@ -85,7 +86,7 @@ export function useRepositoryModulesQuery(
   void _selection;
   return useQuery({
     queryKey: repositoryModuleKeys.list(args),
-    queryFn: () => getClient().repositoryModule.findMany(args).unwrap(),
+    queryFn: () => client.repositoryModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

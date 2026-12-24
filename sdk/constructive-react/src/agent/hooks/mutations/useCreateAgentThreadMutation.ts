@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { agentThreadKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateAgentThreadMutation(
     selection: SelectionConfig<AgentThreadSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateAgentThreadInput['agentThread']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AgentThreadSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateAgentThreadMutation(
   return useMutation({
     mutationKey: agentThreadMutationKeys.create(),
     mutationFn: (data: CreateAgentThreadInput['agentThread']) =>
-      getClient()
-        .agentThread.create({
+      client.agentThread
+        .create({
           data,
           select: args.select,
         })

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformInferenceUsageLogKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useDeletePlatformInferenceUsageLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformInferenceUsageLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useDeletePlatformInferenceUsageLogMutation(
   return useMutation({
     mutationKey: platformInferenceUsageLogMutationKeys.all,
     mutationFn: ({ id, createdAt }: { id: string; createdAt: string }) =>
-      getClient()
-        .platformInferenceUsageLog.delete({
+      client.platformInferenceUsageLog
+        .delete({
           where: {
             id,
             createdAt,

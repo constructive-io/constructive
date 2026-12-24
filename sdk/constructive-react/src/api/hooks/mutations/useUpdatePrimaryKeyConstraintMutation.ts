@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { primaryKeyConstraintKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdatePrimaryKeyConstraintMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PrimaryKeyConstraintSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdatePrimaryKeyConstraintMutation(
       id: string;
       primaryKeyConstraintPatch: PrimaryKeyConstraintPatch;
     }) =>
-      getClient()
-        .primaryKeyConstraint.update({
+      client.primaryKeyConstraint
+        .update({
           where: {
             id,
           },

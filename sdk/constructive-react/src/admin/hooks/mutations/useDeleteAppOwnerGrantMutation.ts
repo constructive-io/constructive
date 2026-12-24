@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appOwnerGrantKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteAppOwnerGrantMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppOwnerGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteAppOwnerGrantMutation(
   return useMutation({
     mutationKey: appOwnerGrantMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .appOwnerGrant.delete({
+      client.appOwnerGrant
+        .delete({
           where: {
             id,
           },

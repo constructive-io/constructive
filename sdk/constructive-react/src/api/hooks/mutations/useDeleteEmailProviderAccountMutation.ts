@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { emailProviderAccountKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeleteEmailProviderAccountMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<EmailProviderAccountSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeleteEmailProviderAccountMutation(
   return useMutation({
     mutationKey: emailProviderAccountMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .emailProviderAccount.delete({
+      client.emailProviderAccount
+        .delete({
           where: {
             id,
           },

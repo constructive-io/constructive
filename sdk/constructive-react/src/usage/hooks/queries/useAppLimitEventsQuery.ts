@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { appLimitEventKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useAppLimitEventsQuery(
     selection: ListSelectionConfig<AppLimitEventSelect, AppLimitEventFilter, AppLimitEventOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AppLimitEventSelect,
     AppLimitEventFilter,
@@ -81,7 +82,7 @@ export function useAppLimitEventsQuery(
   void _selection;
   return useQuery({
     queryKey: appLimitEventKeys.list(args),
-    queryFn: () => getClient().appLimitEvent.findMany(args).unwrap(),
+    queryFn: () => client.appLimitEvent.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

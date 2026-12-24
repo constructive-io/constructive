@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { deriveKeys } from '../query-keys';
@@ -72,12 +72,13 @@ export function useDerivesQuery(
     selection: ListSelectionConfig<DeriveSelect, DeriveFilter, DeriveOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<DeriveSelect, DeriveFilter, DeriveOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: deriveKeys.list(args),
-    queryFn: () => getClient().derive.findMany(args).unwrap(),
+    queryFn: () => client.derive.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

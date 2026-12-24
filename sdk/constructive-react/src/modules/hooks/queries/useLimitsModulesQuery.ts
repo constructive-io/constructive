@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { limitsModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useLimitsModulesQuery(
     selection: ListSelectionConfig<LimitsModuleSelect, LimitsModuleFilter, LimitsModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<LimitsModuleSelect, LimitsModuleFilter, LimitsModuleOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useLimitsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: limitsModuleKeys.list(args),
-    queryFn: () => getClient().limitsModule.findMany(args).unwrap(),
+    queryFn: () => client.limitsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

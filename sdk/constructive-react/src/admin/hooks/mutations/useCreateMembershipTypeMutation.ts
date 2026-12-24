@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { membershipTypeKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateMembershipTypeMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<MembershipTypeSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateMembershipTypeMutation(
   return useMutation({
     mutationKey: membershipTypeMutationKeys.create(),
     mutationFn: (data: CreateMembershipTypeInput['membershipType']) =>
-      getClient()
-        .membershipType.create({
+      client.membershipType
+        .create({
           data,
           select: args.select,
         })

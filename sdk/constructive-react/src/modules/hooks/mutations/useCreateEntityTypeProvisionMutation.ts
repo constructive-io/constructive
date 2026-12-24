@@ -13,7 +13,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { entityTypeProvisionKeys } from '../query-keys';
@@ -82,6 +82,7 @@ export function useCreateEntityTypeProvisionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<EntityTypeProvisionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -89,8 +90,8 @@ export function useCreateEntityTypeProvisionMutation(
   return useMutation({
     mutationKey: entityTypeProvisionMutationKeys.create(),
     mutationFn: (data: CreateEntityTypeProvisionInput['entityTypeProvision']) =>
-      getClient()
-        .entityTypeProvision.create({
+      client.entityTypeProvision
+        .create({
           data,
           select: args.select,
         })

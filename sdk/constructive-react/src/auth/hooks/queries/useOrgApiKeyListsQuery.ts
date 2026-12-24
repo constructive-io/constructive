@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { orgApiKeyListKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useOrgApiKeyListsQuery(
     selection: ListSelectionConfig<OrgApiKeyListSelect, OrgApiKeyListFilter, OrgApiKeyListOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     OrgApiKeyListSelect,
     OrgApiKeyListFilter,
@@ -81,7 +82,7 @@ export function useOrgApiKeyListsQuery(
   void _selection;
   return useQuery({
     queryKey: orgApiKeyListKeys.list(args),
-    queryFn: () => getClient().orgApiKeyList.findMany(args).unwrap(),
+    queryFn: () => client.orgApiKeyList.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

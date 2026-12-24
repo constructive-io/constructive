@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { tableKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useUpdateTableMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<TableSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useUpdateTableMutation(
   return useMutation({
     mutationKey: tableMutationKeys.all,
     mutationFn: ({ id, tablePatch }: { id: string; tablePatch: TablePatch }) =>
-      getClient()
-        .table.update({
+      client.table
+        .update({
           where: {
             id,
           },

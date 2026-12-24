@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { domainKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateDomainMutation(
     selection: SelectionConfig<DomainSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateDomainInput['domain']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DomainSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateDomainMutation(
   return useMutation({
     mutationKey: domainMutationKeys.create(),
     mutationFn: (data: CreateDomainInput['domain']) =>
-      getClient()
-        .domain.create({
+      client.domain
+        .create({
           data,
           select: args.select,
         })

@@ -7,11 +7,29 @@ import { OrmClient } from '../client';
 import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
 import type {
+  AgentEventAppendInput,
+  OrgAgentEventAppendInput,
+  PlatformAgentEventAppendInput,
   ProvisionBucketInput,
+  AgentEventAppendPayload,
+  OrgAgentEventAppendPayload,
+  PlatformAgentEventAppendPayload,
   ProvisionBucketPayload,
+  AgentEventAppendPayloadSelect,
+  OrgAgentEventAppendPayloadSelect,
+  PlatformAgentEventAppendPayloadSelect,
   ProvisionBucketPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
+export interface AgentEventAppendVariables {
+  input: AgentEventAppendInput;
+}
+export interface OrgAgentEventAppendVariables {
+  input: OrgAgentEventAppendInput;
+}
+export interface PlatformAgentEventAppendVariables {
+  input: PlatformAgentEventAppendInput;
+}
 /**
  * Variables for provisionBucket
  * Reconcile an S3 bucket for a logical bucket in the database.
@@ -26,6 +44,93 @@ export interface ProvisionBucketVariables {
 }
 export function createMutationOperations(client: OrmClient) {
   return {
+    agentEventAppend: <S extends AgentEventAppendPayloadSelect>(
+      args: AgentEventAppendVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, AgentEventAppendPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        agentEventAppend: InferSelectResult<AgentEventAppendPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'AgentEventAppend',
+        fieldName: 'agentEventAppend',
+        ...buildCustomDocument(
+          'mutation',
+          'AgentEventAppend',
+          'agentEventAppend',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'AgentEventAppendInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'AgentEventAppendPayload'
+        ),
+      }),
+    orgAgentEventAppend: <S extends OrgAgentEventAppendPayloadSelect>(
+      args: OrgAgentEventAppendVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, OrgAgentEventAppendPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        orgAgentEventAppend: InferSelectResult<OrgAgentEventAppendPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'OrgAgentEventAppend',
+        fieldName: 'orgAgentEventAppend',
+        ...buildCustomDocument(
+          'mutation',
+          'OrgAgentEventAppend',
+          'orgAgentEventAppend',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'OrgAgentEventAppendInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'OrgAgentEventAppendPayload'
+        ),
+      }),
+    platformAgentEventAppend: <S extends PlatformAgentEventAppendPayloadSelect>(
+      args: PlatformAgentEventAppendVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, PlatformAgentEventAppendPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        platformAgentEventAppend: InferSelectResult<PlatformAgentEventAppendPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'PlatformAgentEventAppend',
+        fieldName: 'platformAgentEventAppend',
+        ...buildCustomDocument(
+          'mutation',
+          'PlatformAgentEventAppend',
+          'platformAgentEventAppend',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'PlatformAgentEventAppendInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'PlatformAgentEventAppendPayload'
+        ),
+      }),
     provisionBucket: <S extends ProvisionBucketPayloadSelect>(
       args: ProvisionBucketVariables,
       options: {

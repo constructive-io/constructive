@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appLimitKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useUpdateAppLimitMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppLimitSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useUpdateAppLimitMutation(
   return useMutation({
     mutationKey: appLimitMutationKeys.all,
     mutationFn: ({ id, appLimitPatch }: { id: string; appLimitPatch: AppLimitPatch }) =>
-      getClient()
-        .appLimit.update({
+      client.appLimit
+        .update({
           where: {
             id,
           },

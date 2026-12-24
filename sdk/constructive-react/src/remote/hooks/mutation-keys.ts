@@ -35,6 +35,18 @@ export const machineMessageMutationKeys = {
   /** Delete machineMessage mutation key */ delete: (id: string | number) =>
     ['mutation', 'machinemessage', 'delete', id] as const,
 } as const;
+export const machineProjectLocationMutationKeys = {
+  /** All machineProjectLocation mutation keys */ all: [
+    'mutation',
+    'machineprojectlocation',
+  ] as const,
+  /** Create machineProjectLocation mutation key */ create: () =>
+    ['mutation', 'machineprojectlocation', 'create'] as const,
+  /** Update machineProjectLocation mutation key */ update: (id: string | number) =>
+    ['mutation', 'machineprojectlocation', 'update', id] as const,
+  /** Delete machineProjectLocation mutation key */ delete: (id: string | number) =>
+    ['mutation', 'machineprojectlocation', 'delete', id] as const,
+} as const;
 export const machineSessionMutationKeys = {
   /** All machineSession mutation keys */ all: ['mutation', 'machinesession'] as const,
   /** Create machineSession mutation key */ create: () =>
@@ -84,6 +96,7 @@ export const customMutationKeys = {
 export const mutationKeys = {
   machine: machineMutationKeys,
   machineMessage: machineMessageMutationKeys,
+  machineProjectLocation: machineProjectLocationMutationKeys,
   machineSession: machineSessionMutationKeys,
   custom: customMutationKeys,
 } as const;

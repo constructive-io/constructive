@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { limitsModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateLimitsModuleMutation(
     selection: SelectionConfig<LimitsModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateLimitsModuleInput['limitsModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<LimitsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateLimitsModuleMutation(
   return useMutation({
     mutationKey: limitsModuleMutationKeys.create(),
     mutationFn: (data: CreateLimitsModuleInput['limitsModule']) =>
-      getClient()
-        .limitsModule.create({
+      client.limitsModule
+        .create({
           data,
           select: args.select,
         })

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { fieldKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteFieldMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FieldSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteFieldMutation(
   return useMutation({
     mutationKey: fieldMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .field.delete({
+      client.field
+        .delete({
           where: {
             id,
           },

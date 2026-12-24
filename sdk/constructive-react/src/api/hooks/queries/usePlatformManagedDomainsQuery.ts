@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformManagedDomainKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformManagedDomainsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformManagedDomainSelect,
     PlatformManagedDomainFilter,
@@ -92,7 +93,7 @@ export function usePlatformManagedDomainsQuery(
   void _selection;
   return useQuery({
     queryKey: platformManagedDomainKeys.list(args),
-    queryFn: () => getClient().platformManagedDomain.findMany(args).unwrap(),
+    queryFn: () => client.platformManagedDomain.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformK8sResourceKindKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function usePlatformK8sResourceKindQuery(
     selection: SelectionConfig<PlatformK8sResourceKindSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformK8sResourceKindSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: platformK8sResourceKindKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .platformK8sResourceKind.findOne({
+      client.platformK8sResourceKind
+        .findOne({
           id: params.id,
           select: args.select,
         })

@@ -59,6 +59,7 @@ export * from './useForgotPasswordMutation';
 export * from './useGenerateBackupCodesMutation';
 export * from './useLinkIdentityMutation';
 export * from './useMintAccessTokenMutation';
+export * from './useMintTenantOwnerHandoffMutation';
 export * from './useProvisionBucketMutation';
 export * from './useRefreshAccessTokenMutation';
 export * from './useRequestCrossOriginTokenMutation';

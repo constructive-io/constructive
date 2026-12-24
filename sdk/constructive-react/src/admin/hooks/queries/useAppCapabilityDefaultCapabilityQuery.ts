@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appCapabilityDefaultCapabilityKeys } from '../query-keys';
@@ -66,14 +66,15 @@ export function useAppCapabilityDefaultCapabilityQuery(
     selection: SelectionConfig<AppCapabilityDefaultCapabilitySelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppCapabilityDefaultCapabilitySelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: appCapabilityDefaultCapabilityKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .appCapabilityDefaultCapability.findOne({
+      client.appCapabilityDefaultCapability
+        .findOne({
           id: params.id,
           select: args.select,
         })

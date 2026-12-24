@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { cryptoAddressKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateCryptoAddressMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<CryptoAddressSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdateCryptoAddressMutation(
       id: string;
       cryptoAddressPatch: CryptoAddressPatch;
     }) =>
-      getClient()
-        .cryptoAddress.update({
+      client.cryptoAddress
+        .update({
           where: {
             id,
           },
