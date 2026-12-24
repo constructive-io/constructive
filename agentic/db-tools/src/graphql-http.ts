@@ -117,10 +117,12 @@ export function unansweredError(err: unknown): GraphQLError {
  * shorter answer. The limit's timer holds the process open, and the request settles even when `base` ignores the
  * abort: a request that never ends can no longer end a run silently. A failure throws a `NoAnswerError`.
  */
-export function backendFetch(base: typeof fetch = createFetch()): typeof fetch {
+export function backendFetch(base: typeof fetch = createFetch(), timeLimitMs?: number): typeof fetch {
   const send = base.bind(globalThis) as typeof fetch;
   return async (input, init) => {
-    const limit = backendRequest.timeLimitMs;
+    const limit = timeLimitMs === undefined
+      ? backendRequest.timeLimitMs
+      : Math.min(backendRequest.timeLimitMs, Math.max(1, timeLimitMs));
     const deadline = new AbortController();
     const signal = AbortSignal.any([deadline.signal, init?.signal, runSignal.getStore()].filter((one): one is AbortSignal => Boolean(one)));
     // A fetch that adds its abort listener late sends a request whose signal has already aborted, so it never gets one.
@@ -181,6 +183,8 @@ export type PostGraphQLArgs = {
   fetchFn?: typeof fetch;
   /** Optional caller abort signal, combined with the run's signal. */
   signal?: AbortSignal;
+  /** Optional per-request timeout cap in ms (bounded by backendRequest.timeLimitMs). */
+  timeoutMs?: number;
   /**
    * The document is the caller's input, and its answer is shown as the server gave it: only the rule that holds for
    * every document is checked (an answer without errors has data), not the fields it asked for.
@@ -236,7 +240,7 @@ export async function postGraphQL<T>(args: PostGraphQLArgs): Promise<HttpGraphQL
   });
   let response: Response;
   try {
-    response = await backendFetch(args.fetchFn)(args.endpoint, {
+    response = await backendFetch(args.fetchFn, args.timeoutMs)(args.endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

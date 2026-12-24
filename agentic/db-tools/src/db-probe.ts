@@ -169,13 +169,14 @@ export type AwaitDataPlaneOptions = {
  */
 export async function probeDatabaseDataPlane(
   dataEndpoint: string,
-  options: { post?: typeof postGraphQL; signal?: AbortSignal } = {},
+  options: { post?: typeof postGraphQL; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<DatabaseSchemaProbe> {
   const post = options.post ?? postGraphQL;
   const answer = await post<{ __typename?: string }>({
     endpoint: dataEndpoint,
     query: '{ __typename }',
     ...(options.signal ? { signal: options.signal } : {}),
+    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
   });
   if (answer.errors.length === 0) {
     return answer.data?.__typename
@@ -210,11 +211,18 @@ export async function awaitDataPlane(
   const { deadlineMs, signal, post } = options;
   const pollMs = options.pollMs ?? DEFAULT_DATA_PLANE_POLL_MS;
   const deadline = Date.now() + Math.max(0, deadlineMs);
+  let saw404 = false;
   for (;;) {
     if (isRunStopped(signal)) return { status: 'unknown', detail: 'the run was stopped' };
+    const budget = deadline - Date.now();
+    if (saw404 && budget <= 0) return { status: 'unrouted' };
     let probe: DatabaseSchemaProbe;
     try {
-      probe = await probeDatabaseDataPlane(dataEndpoint, { ...(post ? { post } : {}), ...(signal ? { signal } : {}) });
+      probe = await probeDatabaseDataPlane(dataEndpoint, {
+        ...(post ? { post } : {}),
+        ...(signal ? { signal } : {}),
+        ...(deadlineMs > 0 ? { timeoutMs: Math.max(1, budget) } : {}),
+      });
     } catch (err) {
       if (err instanceof NoAnswerError && err.reason === 'stopped') {
         return { status: 'unknown', detail: 'the run was stopped' };
@@ -222,10 +230,14 @@ export async function awaitDataPlane(
       throw err;
     }
     if (probe.status === 'present') return { status: 'present' };
-    if (probe.status === 'unknown') return probe;
+    if (probe.status === 'unknown') {
+      if (saw404 && Date.now() >= deadline) return { status: 'unrouted' };
+      return probe;
+    }
+    saw404 = true;
     const remaining = deadline - Date.now();
-    if (remaining <= 0) return { status: 'unrouted' };
-    if (await pauseInRun(Math.min(pollMs, remaining), signal)) {
+    if (remaining <= pollMs) return { status: 'unrouted' };
+    if (await pauseInRun(pollMs, signal)) {
       return { status: 'unknown', detail: 'the run was stopped' };
     }
   }

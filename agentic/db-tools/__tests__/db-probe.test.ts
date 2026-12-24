@@ -195,6 +195,23 @@ describe('awaitDataPlane', () => {
     ).resolves.toEqual({ status: 'unknown', detail: 'the run was stopped' });
     expect(post).toHaveBeenCalledTimes(1);
   });
+
+  it('bounds each poll timeout to the remaining deadline and never starts an overrun poll', async () => {
+    const seenTimeouts: Array<number | undefined> = [];
+    const post = jest.fn(async (args: { timeoutMs?: number }) => {
+      seenTimeouts.push(args.timeoutMs);
+      return notFound();
+    }) as unknown as typeof postGraphQL;
+
+    const started = Date.now();
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 25, pollMs: 40, post }),
+    ).resolves.toEqual({ status: 'unrouted' });
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(seenTimeouts[0]).toBeLessThanOrEqual(25);
+    expect(Date.now() - started).toBeLessThan(35);
+  });
 });
 
 describe('probeDatabaseSchemas', () => {
