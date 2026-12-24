@@ -9,7 +9,7 @@ Agent instance registry (human-managed or ephemeral sub-agents)
 ```typescript
 db.platformAgent.findMany({ select: { id: true } }).execute()
 db.platformAgent.findOne({ id: '<UUID>', select: { id: true } }).execute()
-db.platformAgent.create({ data: { config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute()
+db.platformAgent.create({ data: { config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' }, select: { id: true } }).execute()
 db.platformAgent.update({ where: { id: '<UUID>' }, data: { config: '<JSON>' }, select: { id: true } }).execute()
 db.platformAgent.delete({ where: { id: '<UUID>' } }).execute()
 ```
@@ -28,7 +28,7 @@ const items = await db.platformAgent.findMany({
 
 ```typescript
 const item = await db.platformAgent.create({
-  data: { config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' },
+  data: { config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' },
   select: { id: true }
 }).execute();
 ```

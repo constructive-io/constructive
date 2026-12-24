@@ -19,8 +19,8 @@ csdk platform-agent-resource-chunk list --limit 10 --after <cursor>
 csdk platform-agent-resource-chunk find-first --where.<field>.<op> <value>
 csdk platform-agent-resource-chunk search <query>
 csdk platform-agent-resource-chunk get --id <UUID>
-csdk platform-agent-resource-chunk create --body <String> --platformAgentResourceId <UUID> [--chunkIndex <Int>] [--embedding <Vector>] [--metadata <JSON>]
-csdk platform-agent-resource-chunk update --id <UUID> [--body <String>] [--chunkIndex <Int>] [--embedding <Vector>] [--metadata <JSON>] [--platformAgentResourceId <UUID>]
+csdk platform-agent-resource-chunk create --body <String> --platformAgentResourceId <UUID> [--chunkIndex <Int>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>]
+csdk platform-agent-resource-chunk update --id <UUID> [--body <String>] [--chunkIndex <Int>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>] [--platformAgentResourceId <UUID>]
 csdk platform-agent-resource-chunk delete --id <UUID>
 ```
 
@@ -95,7 +95,7 @@ csdk platform-agent-resource-chunk search "query" --limit 10 --select id,body,se
 ### Create a platformAgentResourceChunk
 
 ```bash
-csdk platform-agent-resource-chunk create --body <String> --platformAgentResourceId <UUID> [--chunkIndex <Int>] [--embedding <Vector>] [--metadata <JSON>]
+csdk platform-agent-resource-chunk create --body <String> --platformAgentResourceId <UUID> [--chunkIndex <Int>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>]
 ```
 
 ### Get a platformAgentResourceChunk by id
