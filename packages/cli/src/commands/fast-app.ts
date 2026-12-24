@@ -17,10 +17,12 @@ import {
   appDirOf,
   type AppEndpointsConfig,
   type AppFramework,
+  type AppSpec,
   assertToolchain,
   createOriginsBackend,
   deployStaticApp,
   detectAppOutDir,
+  fetchLiveMeta,
   frameworkDescriptor,
   generateApp,
   initAppProject,
@@ -29,11 +31,15 @@ import {
   loadAppSpecSchemaWithSource,
   originOf,
   parseAppFramework,
+  pendingSeedRowCount,
   planAppSpec,
   readAppSpecFile,
   readBuildRecord,
   runAppDoctor,
+  runSeedStep,
   runSubcommand,
+  type SeedStepResult,
+  skippedSeedText,
   ToolchainError,
   verifyApp,
   writeBuildRecord
@@ -549,11 +555,37 @@ function appSignedOutForDeploy(
   });
 }
 
+function appSignedOutForSeed(
+  ctx: CommandContext,
+  databaseName: string,
+  email: string | undefined,
+  expired: boolean
+): CliError {
+  return new CliError<CliCode>({
+    code: 'app-signed-out',
+    message: expired
+      ? `The app owner sign-in for "${databaseName}" has expired. Seeding sample rows requires a fresh app owner sign-in on auth-${databaseName}.`
+      : `Seeding sample rows for "${databaseName}" requires an app owner sign-in on auth-${databaseName}.`,
+    hint: `Sign in to the app as its owner first ("${CLI_NAME} app login --email <email>" for password accounts, or "${CLI_NAME} app login --browser" for Google/SSO accounts), then re-run "${CLI_NAME} app seed".`,
+    exitCode: ExitCode.signInRequired,
+    userActionRequired: true,
+    next: [
+      ...appSignInSteps(
+        ctx,
+        email,
+        `Sign in to app ${databaseName} as its owner with email and password`,
+        `Or sign in to app ${databaseName} as its owner through your browser (for Google/SSO accounts)`
+      ),
+      ctx.next(['app', 'seed'], 'Insert AppSpec sample rows into the database', { drop: ['--as'] })
+    ]
+  });
+}
+
 const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknown>, AppApplyPlan> = {
   name: 'app apply',
   summary: 'Build a full Constructive fast-app end-to-end from an AppSpec',
   description:
-    'Validates an AppSpec, scaffolds packages/app/ if needed, provisions a database with static site hosting enabled (or reuses the bound database), applies the schema blueprint, writes packages/app/.env.local, and runs codegen + resource UI generation.',
+    'Validates an AppSpec, scaffolds packages/app/ if needed, provisions a database with static site hosting enabled (or reuses the bound database), applies the schema blueprint, inserts spec.seed sample rows when an app owner sign-in is stored, writes packages/app/.env.local, and runs codegen + resource UI generation.',
   effect: 'write',
   input: AppApplyInput,
   examples: changeExamples('app apply --spec @app-spec.json', { plan: 'Preview database, schema, and UI generation steps' }),
@@ -629,6 +661,11 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     lines.push(`+ schema  apply ${plan.summary.tables.length} tables and ${plan.summary.relationsCount} relations`);
     if (!input.skip_generate) {
       lines.push('~ codegen & UI  write .env.local, fetch _meta, run codegen + gen:resources');
+    }
+    const seedTables = Object.entries(plan.spec.seed ?? {}).filter(([, rows]) => Array.isArray(rows) && rows.length > 0);
+    if (seedTables.length > 0) {
+      const seedRowTotal = seedTables.reduce((sum, [, rows]) => sum + rows.length, 0);
+      lines.push(`+ seed  insert up to ${seedRowTotal} sample rows across ${seedTables.length} tables (requires app login)`);
     }
 
     return {
@@ -759,6 +796,8 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         exitCode: ExitCode.failure
       });
     }
+    const existingBuild = readBuildRecord(ctx.cwd);
+    const priorSeeded = existingBuild?.databaseId === databaseId ? (existingBuild?.seeded ?? {}) : {};
     writeBuildRecord(ctx.cwd, {
       databaseId,
       databaseName,
@@ -766,10 +805,16 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       steps: { schema: 'done' }
     });
 
+    const endpoints = databaseName ? appEndpointsOf(backend, databaseName, databaseId) : undefined;
+    const rawAppSignIn = !session.agent && session.context && databaseId
+      ? loadAppSession(session.store, session.context, databaseId)
+      : null;
+    const appSignIn = rawAppSignIn && appTokenExpiry(rawAppSignIn.accessTokenExpiresAt).usable
+      ? rawAppSignIn
+      : null;
+
     let generated: Awaited<ReturnType<typeof generateApp>> | undefined;
-    if (!input.skip_generate && databaseName && fs.existsSync(path.join(appDirOf(ctx.cwd), 'package.json'))) {
-      const endpoints = appEndpointsOf(backend, databaseName, databaseId);
-      const appSignIn = !session.agent && session.context && databaseId ? loadAppSession(session.store, session.context, databaseId) : null;
+    if (!input.skip_generate && endpoints && fs.existsSync(path.join(appDirOf(ctx.cwd), 'package.json'))) {
       generated = await generateApp(ctx.cwd, {
         endpoints,
         spec: planned.spec as never,
@@ -779,24 +824,271 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       });
     }
 
+    const appSpec = planned.spec as unknown as AppSpec;
+    const hasSeedRows = Object.values(appSpec.seed ?? {}).some((rows) => Array.isArray(rows) && rows.length > 0);
+    const remainingSeedRows = pendingSeedRowCount(appSpec, priorSeeded);
+    let seedData: 'pending' | { status: 'done'; inserted: number; tables: string[]; skipped: SeedStepResult['skipped'] } | undefined;
+    let seedText = '';
+    const warnings: string[] = [];
+
+    if (hasSeedRows && remainingSeedRows === 0) {
+      writeBuildRecord(ctx.cwd, { steps: { seed: 'done' } });
+      seedData = { status: 'done', inserted: 0, tables: [], skipped: [] };
+    } else if (remainingSeedRows > 0) {
+      if (!appSignIn || !endpoints) {
+        writeBuildRecord(ctx.cwd, { steps: { seed: 'pending' } });
+        seedData = 'pending';
+        seedText = ` Seed: pending (run "${CLI_NAME} app login" then "${CLI_NAME} app seed").`;
+      } else {
+        try {
+          const metaTables = generated?.metaTables
+            ?? await fetchLiveMeta(endpoints.appEndpoint, appSignIn.accessToken);
+          const seedResult = await runSeedStep({
+            spec: appSpec,
+            tables: metaTables,
+            session: {
+              endpoint: endpoints.appEndpoint,
+              token: appSignIn.accessToken,
+              userId: appSignIn.userId
+            },
+            seeded: priorSeeded,
+            signal: ctx.signal,
+            onSkipped: (_skipped, ids) => {
+              writeBuildRecord(ctx.cwd, { seeded: ids });
+            },
+            onLevel: (_landed, ids) => {
+              writeBuildRecord(ctx.cwd, { seeded: ids });
+            }
+          });
+          writeBuildRecord(ctx.cwd, {
+            seeded: seedResult.ids,
+            steps: { seed: 'done' }
+          });
+          seedData = {
+            status: 'done',
+            inserted: seedResult.inserted,
+            tables: seedResult.seeded,
+            skipped: seedResult.skipped
+          };
+          if (seedResult.inserted > 0) {
+            seedText = ` Seeded ${seedResult.inserted} rows across ${seedResult.seeded.length} tables.`;
+          }
+          if (seedResult.skipped.length > 0) {
+            warnings.push(skippedSeedText(seedResult.skipped));
+          }
+        } catch (err) {
+          writeBuildRecord(ctx.cwd, { steps: { seed: 'failed' } });
+          throw new CliError<CliCode>({
+            code: 'backend-error',
+            message: err instanceof Error ? err.message : String(err),
+            hint: `Fix the seed data or re-run "${CLI_NAME} app seed" to resume from already-landed rows.`,
+            exitCode: ExitCode.failure
+          });
+        }
+      }
+    }
+
+    const postSignInSteps = seedData === 'pending'
+      ? [
+        ctx.next(['app', 'seed'], 'Insert AppSpec sample rows into the database', { drop: ['--as'] }),
+        ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting', { drop: ['--as'] })
+      ]
+      : [
+        ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
+      ];
+    const signInAndAfter = seedData === 'pending' && session.agent
+      ? [
+        ...appSignInSteps(
+          ctx,
+          activeAccount(session)?.email,
+          `Sign in to app ${databaseName} as its owner with email and password`,
+          `Or sign in to app ${databaseName} as its owner through your browser (for Google/SSO accounts)`
+        ),
+        ...postSignInSteps
+      ]
+      : await afterAppSignIn(ctx, postSignInSteps);
+
     return {
       data: {
         specName: planned.specName,
         database: { id: databaseId, name: databaseName, siteHosting: planned.willProvision ? true : undefined },
         tables: planned.tables,
         ...(initResult ? { init: { mode: initResult.mode, framework: initResult.framework, outDir: initResult.outDir, appDir: initResult.appDir } } : {}),
-        ...(generated ? { generated: { tablesDiscovered: generated.tablesDiscovered, codegenRan: generated.codegenRan, resourcesRan: generated.resourcesRan } } : {})
+        ...(generated ? { generated: { tablesDiscovered: generated.tablesDiscovered, codegenRan: generated.codegenRan, resourcesRan: generated.resourcesRan } } : {}),
+        ...(seedData !== undefined ? { seed: seedData } : {})
       },
       text:
         `Built fast-app "${planned.specName}" on database ${databaseName} (${planned.tables.length} tables).` +
-        (generated ? ` Codegen and resource screens generated in ${generated.appDir}.` : ''),
+        (generated ? ` Codegen and resource screens generated in ${generated.appDir}.` : '') +
+        seedText,
+      ...(warnings.length > 0 ? { warnings } : {}),
       next: [
+        ...(seedData === 'pending' ? signInAndAfter : []),
         ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally'),
-        ...(await afterAppSignIn(ctx, [
-          ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
-        ]))
+        ...(seedData === 'pending' ? [] : signInAndAfter)
       ]
     };
+  }
+};
+
+const AppSeedInput = z.object({
+  spec: z.string().optional().describe('AppSpec JSON string or @path/to/app-spec.json (defaults to packages/app/.constructive/app-spec.json)')
+});
+
+type AppSeedPlan = Planned & {
+  specName: string;
+  databaseId: string;
+  databaseName: string;
+  pendingRows: number;
+  spec: AppSpec;
+};
+
+const appSeedCommand: ChangeCommand<typeof AppSeedInput, Record<string, unknown>, AppSeedPlan> = {
+  name: 'app seed',
+  summary: 'Insert AppSpec sample rows into the bound database',
+  description:
+    'Runs only the seed phase of an AppSpec against the bound database using your app owner sign-in ("constructive app login"). Skips tables that already hold rows and records landed row IDs in .constructive/build.json so re-runs never double-insert.',
+  effect: 'write',
+  input: AppSeedInput,
+  examples: changeExamples('app seed', { plan: 'Preview sample rows to insert into the bound database' }),
+  async plan(input, ctx) {
+    personOnly(ctx, 'app seed', 'inserts sample rows using your app owner sign-in, which an agent cannot use');
+    const session = await refuseRejectedCredential(ctx);
+    const app = await boundApp(session, ctx);
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForSeed(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
+    }
+
+    const raw = loadSpecInput(input.spec, ctx.cwd);
+    const plan = await planAppSpec(ctx.cwd, raw, { schema: { env: ctx.env } });
+    if ('errors' in plan) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `AppSpec validation failed:\n${plan.formattedErrors}`,
+        hint: `Inspect the contract with "${CLI_NAME} app spec-schema" and fix the reported paths.`,
+        exitCode: ExitCode.usage,
+        details: { errors: plan.errors }
+      });
+    }
+
+    const existingBuild = readBuildRecord(ctx.cwd);
+    const priorSeeded = existingBuild?.databaseId === app.database.id ? (existingBuild?.seeded ?? {}) : {};
+    const pendingRows = pendingSeedRowCount(plan.spec, priorSeeded);
+    const seedTableCount = Object.entries(plan.spec.seed ?? {}).filter(
+      ([, rows]) => Array.isArray(rows) && rows.length > 0
+    ).length;
+
+    const message = pendingRows > 0
+      ? `+ seed  insert up to ${pendingRows} sample rows across ${seedTableCount} tables on ${app.database.name}`
+      : `= seed  no unseeded sample rows remaining for "${plan.summary.name}" on ${app.database.name}`;
+
+    return {
+      plan: {
+        title: `Seed sample rows for "${plan.summary.name}"`,
+        message,
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      specName: plan.summary.name,
+      databaseId: app.database.id,
+      databaseName: app.database.name,
+      pendingRows,
+      spec: plan.spec
+    };
+  },
+  async apply(_input, planned, ctx) {
+    personOnly(ctx, 'app seed', 'inserts sample rows using your app owner sign-in, which an agent cannot use');
+    const session = await openSession(ctx);
+    const app = await boundApp(session, ctx);
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForSeed(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
+    }
+
+    const existingBuild = readBuildRecord(ctx.cwd);
+    const priorSeeded = existingBuild?.databaseId === app.database.id ? (existingBuild?.seeded ?? {}) : {};
+    if (pendingSeedRowCount(planned.spec, priorSeeded) === 0) {
+      writeBuildRecord(ctx.cwd, {
+        databaseId: app.database.id,
+        databaseName: app.database.name,
+        specName: planned.specName,
+        steps: { seed: 'done' }
+      });
+      return {
+        data: {
+          specName: planned.specName,
+          database: { id: app.database.id, name: app.database.name },
+          status: 'done',
+          inserted: 0,
+          requests: 0,
+          tables: [],
+          skipped: []
+        },
+        text: `No unseeded sample rows remaining for "${planned.specName}" on ${app.database.name}.`,
+        next: [ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally')]
+      };
+    }
+
+    const endpoints = appEndpointsOf(app.backend, app.database.name, app.database.id);
+    try {
+      const metaTables = await fetchLiveMeta(endpoints.appEndpoint, app.signIn.accessToken);
+      const seedResult = await runSeedStep({
+        spec: planned.spec,
+        tables: metaTables,
+        session: {
+          endpoint: endpoints.appEndpoint,
+          token: app.signIn.accessToken,
+          userId: app.signIn.userId
+        },
+        seeded: priorSeeded,
+        signal: ctx.signal,
+        onSkipped: (_skipped, ids) => {
+          writeBuildRecord(ctx.cwd, {
+            databaseId: app.database.id,
+            databaseName: app.database.name,
+            seeded: ids
+          });
+        },
+        onLevel: (_landed, ids) => {
+          writeBuildRecord(ctx.cwd, {
+            databaseId: app.database.id,
+            databaseName: app.database.name,
+            seeded: ids
+          });
+        }
+      });
+      writeBuildRecord(ctx.cwd, {
+        databaseId: app.database.id,
+        databaseName: app.database.name,
+        specName: planned.specName,
+        seeded: seedResult.ids,
+        steps: { seed: 'done' }
+      });
+
+      const warnings = seedResult.skipped.length > 0 ? [skippedSeedText(seedResult.skipped)] : undefined;
+      return {
+        data: {
+          specName: planned.specName,
+          database: { id: app.database.id, name: app.database.name },
+          status: 'done',
+          inserted: seedResult.inserted,
+          requests: seedResult.requests,
+          tables: seedResult.seeded,
+          skipped: seedResult.skipped
+        },
+        text: seedResult.inserted > 0
+          ? `Seeded ${seedResult.inserted} rows across ${seedResult.seeded.length} tables on ${app.database.name}.`
+          : `No sample rows inserted on ${app.database.name}.`,
+        ...(warnings ? { warnings } : {}),
+        next: [ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally')]
+      };
+    } catch (err) {
+      writeBuildRecord(ctx.cwd, { steps: { seed: 'failed' } });
+      throw new CliError<CliCode>({
+        code: 'backend-error',
+        message: err instanceof Error ? err.message : String(err),
+        hint: `Fix the seed data or re-run "${CLI_NAME} app seed" to resume from already-landed rows.`,
+        exitCode: ExitCode.failure
+      });
+    }
   }
 };
 
@@ -1222,6 +1514,7 @@ export const fastAppCommands: CommandDefinition[] = [
   appInitCommand,
   appPlanCommand,
   appApplyCommand,
+  appSeedCommand,
   appGenerateCommand,
   appVerifyCommand,
   appDoctorCommand,

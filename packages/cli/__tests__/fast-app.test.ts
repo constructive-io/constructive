@@ -195,14 +195,14 @@ describe('headless fast-app CLI commands', () => {
     expect(buildJson.outDir).toBe('dist');
   });
 
-  async function startFakeControlPlane(handler: (query: string) => unknown) {
+  async function startFakeControlPlane(handler: (query: string, variables?: Record<string, unknown>) => unknown) {
     const server = http.createServer((req, res) => {
       let body = '';
       req.on('data', (chunk) => (body += chunk));
       req.on('end', () => {
-        const { query = '' } = JSON.parse(body || '{}');
+        const { query = '', variables = {} } = JSON.parse(body || '{}');
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify(handler(query)));
+        res.end(JSON.stringify(handler(query, variables)));
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -816,5 +816,274 @@ describe('headless fast-app CLI commands', () => {
     const withoutOwner = signInFailed(err, undefined, undefined, { browser: true });
     expect(withoutOwner.hint).toContain('same account that owns this database');
     expect(withoutOwner.hint).toContain('constructive app login --email <email>');
+  });
+
+  describe('spec.seed execution in app apply and app seed', () => {
+    const SEED_DB_ID = 'd0000000-0000-4000-8000-000000000099';
+    const SEED_DB_NAME = 'seeded-tracker';
+
+    const SEED_SPEC = JSON.stringify({
+      version: 1,
+      name: 'Seeded Tracker',
+      backend: {
+        kind: 'custom',
+        entities: [
+          { name: 'projects', fields: [{ name: 'title', type: 'text', required: true }] },
+          {
+            name: 'tasks',
+            fields: [{ name: 'name', type: 'text', required: true }],
+            belongsTo: [{ field: 'project_id', to: 'projects' }]
+          }
+        ]
+      },
+      seed: {
+        projects: [{ title: 'Alpha' }],
+        tasks: [{ project_id: '@projects[0]', name: 'First task' }]
+      }
+    });
+
+    const LIVE_META_RESPONSE: Record<string, unknown> = {
+      data: {
+        _meta: {
+          tables: [
+            {
+              name: 'projects',
+              fields: [
+                { name: 'id' },
+                { name: 'ownerId', isNotNull: true, hasDefault: false },
+                { name: 'title' }
+              ],
+              constraints: { primaryKey: { name: 'projects_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
+              inflection: { tableType: 'Project', createInputType: 'CreateProjectInput' },
+              query: { all: 'projects', create: 'createProject' }
+            },
+            {
+              name: 'tasks',
+              fields: [
+                { name: 'id' },
+                { name: 'projectId' },
+                { name: 'ownerId', isNotNull: true, hasDefault: false },
+                { name: 'name' }
+              ],
+              constraints: { primaryKey: { name: 'tasks_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
+              inflection: { tableType: 'Task', createInputType: 'CreateTaskInput' },
+              query: { all: 'tasks', create: 'createTask' }
+            }
+          ]
+        }
+      }
+    };
+
+    async function startFakeSeedEnvironment() {
+      const queries: Array<{ query: string; variables: Record<string, unknown> }> = [];
+      let idSeq = 0;
+      const insertedRows: Array<Record<string, unknown>> = [];
+
+      const fake = await startFakeControlPlane((query, variables = {}) => {
+        queries.push({ query, variables });
+        if (query.includes('currentUser')) {
+          return { data: { currentUser: { id: 'u1' } } };
+        }
+        if (query.includes('siteSurfaceModules')) {
+          return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1', databaseId: SEED_DB_ID }] } } };
+        }
+        if (query.includes('__type')) {
+          return {
+            data: {
+              table: {
+                fields: [
+                  { name: 'name' },
+                  { name: 'fields' },
+                  { name: 'constraints' },
+                  { name: 'inflection' },
+                  { name: 'query' }
+                ]
+              },
+              field: {
+                fields: [{ name: 'name' }, { name: 'isNotNull' }, { name: 'hasDefault' }]
+              }
+            }
+          };
+        }
+        if (query.includes('_meta')) {
+          return LIVE_META_RESPONSE;
+        }
+        if (query.includes('tables(') || query.includes('tables {')) {
+          return { data: { tables: { nodes: [] } } };
+        }
+        if (query.includes('schemas(') || query.includes('schemas {')) {
+          return {
+            data: {
+              schemas: {
+                nodes: [{ id: 'sch-1', name: 'app_public', schemaName: 'app_public', isPublicSchema: true }]
+              }
+            }
+          };
+        }
+        if (query.includes('database(') || query.includes('databases(')) {
+          return {
+            data: {
+              database: { id: SEED_DB_ID, name: SEED_DB_NAME, ownerId: 'u1' },
+              databases: { nodes: [{ id: SEED_DB_ID, name: SEED_DB_NAME, ownerId: 'u1' }] }
+            }
+          };
+        }
+        if (query.includes('createBlueprint(')) {
+          return {
+            data: {
+              createBlueprint: { blueprint: { id: 'bp-1', name: 'seeded_tracker' } }
+            }
+          };
+        }
+        if (query.includes('constructBlueprint(')) {
+          return {
+            data: {
+              constructBlueprint: { result: 'bpc-1' }
+            }
+          };
+        }
+        if (query.includes('blueprintConstruction')) {
+          const node = {
+            id: 'bpc-1',
+            status: 'constructed',
+            tableMap: { projects: 't-1', tasks: 't-2' }
+          };
+          return {
+            data: {
+              blueprintConstruction: node,
+              blueprintConstructions: { nodes: [node] }
+            }
+          };
+        }
+        if (query.includes('query SeedCounts')) {
+          return { data: { c0: { totalCount: 0 }, c1: { totalCount: 0 } } };
+        }
+        if (query.includes('mutation Seed')) {
+          const data: Record<string, unknown> = {};
+          for (const [alias, input] of Object.entries(variables)) {
+            const entry = input as Record<string, Record<string, unknown>>;
+            const model = Object.keys(entry)[0];
+            const id = `${model}-${++idSeq}`;
+            insertedRows.push({ model, id, ...entry[model] });
+            data[alias] = { [model]: { id } };
+          }
+          return { data };
+        }
+        return { data: {} };
+      });
+
+      bindDatabase(SEED_DB_ID, SEED_DB_NAME);
+
+      const appEndpointMock = appEndpoint as jest.MockedFunction<typeof appEndpoint>;
+      const prevImpl = appEndpointMock.getMockImplementation();
+      appEndpointMock.mockImplementation(() => fake.ep as never);
+
+      return {
+        ...fake,
+        queries,
+        insertedRows,
+        close: async () => {
+          if (prevImpl) appEndpointMock.mockImplementation(prevImpl);
+          else appEndpointMock.mockReset();
+          await fake.close();
+        }
+      };
+    }
+
+    it('returns seed: pending with app login then app seed in next when no app sign-in exists', async () => {
+      const fake = await startFakeSeedEnvironment();
+      try {
+        const res = await run(['app', 'apply', '--spec', SEED_SPEC, '--skip-init', '--skip-generate', '--yes']);
+        expect(res.json.error).toBeUndefined();
+        expect(res.code).toBe(0);
+        expect(res.json.data.seed).toBe('pending');
+        expect(fake.insertedRows).toHaveLength(0);
+
+        const nextCommands = (res.json.meta.next as Array<{ command: string }>).map((step) => step.command);
+        const loginIdx = nextCommands.findIndex((cmd) => cmd.includes('app login'));
+        const seedIdx = nextCommands.findIndex((cmd) => cmd.includes('app seed'));
+        expect(loginIdx).toBeGreaterThanOrEqual(0);
+        expect(seedIdx).toBeGreaterThan(loginIdx);
+
+        const build = readBuildRecord(project);
+        expect(build?.steps.seed).toBe('pending');
+      } finally {
+        await fake.close();
+      }
+    });
+
+    it('runs spec.seed with a stored app session, records landed IDs, and does not duplicate rows on re-run', async () => {
+      const fake = await startFakeSeedEnvironment();
+      try {
+        saveAppOwnerSession(fake.store, SEED_DB_ID, SEED_DB_NAME, '2099-01-01T00:00:00Z');
+
+        const first = await run(['app', 'apply', '--spec', SEED_SPEC, '--skip-init', '--skip-generate', '--yes']);
+        expect(first.code).toBe(0);
+        expect(first.json.data.seed).toEqual({
+          status: 'done',
+          inserted: 2,
+          tables: ['projects', 'tasks'],
+          skipped: []
+        });
+        expect(fake.insertedRows).toEqual([
+          { model: 'project', id: 'project-1', title: 'Alpha', ownerId: expect.any(String) },
+          { model: 'task', id: 'task-2', projectId: 'project-1', name: 'First task', ownerId: expect.any(String) }
+        ]);
+
+        const build = readBuildRecord(project);
+        expect(build?.steps.seed).toBe('done');
+        expect(build?.seeded).toEqual({
+          projects: ['project-1'],
+          tasks: ['task-2']
+        });
+
+        // Re-running app apply must not double-insert any rows.
+        const second = await run(['app', 'apply', '--spec', SEED_SPEC, '--skip-init', '--skip-generate', '--yes']);
+        expect(second.code).toBe(0);
+        expect(second.json.data.seed).toEqual({
+          status: 'done',
+          inserted: 0,
+          tables: [],
+          skipped: []
+        });
+        expect(fake.insertedRows).toHaveLength(2);
+      } finally {
+        await fake.close();
+      }
+    });
+
+    it('runs only the seed step via app seed and refuses cleanly without an app sign-in', async () => {
+      const fake = await startFakeSeedEnvironment();
+      try {
+        const specPath = path.join(project, 'app-spec.json');
+        fs.writeFileSync(specPath, SEED_SPEC);
+
+        // Without app sign-in: exits with signInRequired and lists app login then app seed.
+        const signedOut = await run(['app', 'seed', '--spec', '@app-spec.json', '--yes']);
+        expect(signedOut.code).toBe(4);
+        expect(signedOut.json.error.code).toBe('app-signed-out');
+        const outNext = (signedOut.json.meta.next as Array<{ command: string }>).map((step) => step.command);
+        expect(outNext.some((cmd) => cmd.includes('app login'))).toBe(true);
+        expect(outNext.some((cmd) => cmd.includes('app seed'))).toBe(true);
+
+        // With app sign-in: runs only seed (no blueprint creation).
+        saveAppOwnerSession(fake.store, SEED_DB_ID, SEED_DB_NAME, '2099-01-01T00:00:00Z');
+
+        const seeded = await run(['app', 'seed', '--spec', '@app-spec.json', '--yes']);
+        expect(seeded.json.error).toBeUndefined();
+        expect(seeded.code).toBe(0);
+        expect(seeded.json.data.inserted).toBe(2);
+        expect(seeded.json.data.tables).toEqual(['projects', 'tasks']);
+        expect(fake.queries.some((q) => q.query.includes('constructBlueprint'))).toBe(false);
+
+        // Re-running app seed is idempotent.
+        const again = await run(['app', 'seed', '--spec', '@app-spec.json', '--yes']);
+        expect(again.code).toBe(0);
+        expect(again.json.data.inserted).toBe(0);
+        expect(fake.insertedRows).toHaveLength(2);
+      } finally {
+        await fake.close();
+      }
+    });
   });
 });

@@ -9,7 +9,7 @@
 // Self-contained on purpose (no constructive imports): the pi package may later
 // absorb this module, and the pnpm test runner resolves it directly.
 
-export type GraphqlErrorLike = { message?: string; extensions?: Record<string, unknown> };
+export type GraphqlErrorLike = { message?: string; extensions?: Record<string, unknown>; path?: unknown };
 export type GraphqlResult<T> = { data?: T; errors?: GraphqlErrorLike[] };
 export type GraphqlExecute = (
   query: string,
