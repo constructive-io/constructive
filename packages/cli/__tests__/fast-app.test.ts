@@ -1007,6 +1007,13 @@ describe('headless fast-app CLI commands', () => {
 
         const build = readBuildRecord(project);
         expect(build?.steps.seed).toBe('pending');
+
+        // Follow the recommended next steps (sign in, then run `app seed` without --spec).
+        saveAppOwnerSession(fake.store, SEED_DB_ID, SEED_DB_NAME, '2099-01-01T00:00:00Z');
+        const followUp = await run(['app', 'seed', '--yes']);
+        expect(followUp.json.error).toBeUndefined();
+        expect(followUp.code).toBe(0);
+        expect(followUp.json.data.inserted).toBe(2);
       } finally {
         await fake.close();
       }

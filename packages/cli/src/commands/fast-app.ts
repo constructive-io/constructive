@@ -34,6 +34,7 @@ import {
   pendingSeedRowCount,
   planAppSpec,
   readAppSpecFile,
+  writeAppSpecFile,
   readBuildRecord,
   runAppDoctor,
   runSeedStep,
@@ -822,6 +823,8 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         env: ctx.env,
         signal: ctx.signal
       });
+    } else {
+      writeAppSpecFile(ctx.cwd, planned.spec as unknown as AppSpec);
     }
 
     const appSpec = planned.spec as unknown as AppSpec;
