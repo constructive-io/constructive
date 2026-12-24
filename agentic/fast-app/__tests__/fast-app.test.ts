@@ -267,6 +267,8 @@ describe('@agentic-kit/fast-app', () => {
       const existing: SiteRow = {
         id: 'site-existing',
         name: 'tracker-1234',
+        isLocked: false,
+        bucketId: 'bucket-1',
         origin: 'https://tracker-1234.sites.example.com'
       };
       const api: AuthSiteApi = {
@@ -288,7 +290,7 @@ describe('@agentic-kit/fast-app', () => {
 
     it('throws when an existing site has no backend-resolved origin', async () => {
       const api: AuthSiteApi = {
-        listSites: async () => [{ id: 'site-1', name: 'unrouted', origin: null }],
+        listSites: async () => [{ id: 'site-1', name: 'unrouted', isLocked: false, bucketId: 'bucket-1', origin: null }],
         provisionSite: async () => {
           throw new Error('should not provision');
         }

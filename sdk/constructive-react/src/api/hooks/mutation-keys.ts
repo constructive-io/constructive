@@ -933,6 +933,12 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'platformSiteMetadataInstallRobots', identifier] as const)
       : (['mutation', 'platformSiteMetadataInstallRobots'] as const),
+  /** Mutation key for platformSitesEnsureAuthRoutes */ platformSitesEnsureAuthRoutes: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'platformSitesEnsureAuthRoutes', identifier] as const)
+      : (['mutation', 'platformSitesEnsureAuthRoutes'] as const),
   /** Mutation key for platformSitesInstallContentPreset */ platformSitesInstallContentPreset: (
     identifier?: string
   ) =>
@@ -981,6 +987,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'siteMetadataInstallRobots', identifier] as const)
       : (['mutation', 'siteMetadataInstallRobots'] as const),
+  /** Mutation key for sitesEnsureAuthRoutes */ sitesEnsureAuthRoutes: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'sitesEnsureAuthRoutes', identifier] as const)
+      : (['mutation', 'sitesEnsureAuthRoutes'] as const),
   /** Mutation key for sitesInstallContentPreset */ sitesInstallContentPreset: (
     identifier?: string
   ) =>

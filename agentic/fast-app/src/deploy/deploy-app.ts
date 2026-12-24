@@ -163,7 +163,7 @@ export async function probeLiveSite(
 
 /**
  * Publishes a static build directory (`packages/app/out`) to Constructive static site hosting:
- *   1. Ensures a single auth-ready site via `ensureAuthSite` (removing any placeholder site).
+ *   1. Ensures a bucket-backed app site via `ensureAuthSite`, never the locked account site.
  *   2. Uploads deduplicated content-addressed assets & publishes an immutable release via `@constructive-io/site-deploy`.
  *   3. Syncs CORS + storage `allowed_origins` for the deployed site origin if `originsBackend` is supplied.
  *   4. Probes the live site URL to verify HTTP 200 delivery.

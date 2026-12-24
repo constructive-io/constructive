@@ -10,7 +10,9 @@ export function authSiteApi(endpoint: string, bearer: string): AuthSiteApi {
       db.site.findMany({
         select: {
           id: true,
-          name: true
+          name: true,
+          isLocked: true,
+          bucketId: true
         }
       })
     );
@@ -21,6 +23,8 @@ export function authSiteApi(endpoint: string, bearer: string): AuthSiteApi {
     return nodes.map((site, i) => ({
       id: site.id,
       name: site.name,
+      isLocked: site.isLocked,
+      bucketId: site.bucketId ?? null,
       origin: origins[i]
     }));
   };

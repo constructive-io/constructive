@@ -1364,7 +1364,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
   name: 'app deploy',
   summary: 'Build and publish the static fast-app to Constructive site hosting',
   description:
-    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL. ' +
+    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a bucket-backed app site of its own (never the locked account site that serves its auth pages), publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL. ' +
     `Requires a bound database with static site hosting enabled and an app owner sign-in ("${CLI_NAME} app login --email <email>" or "${CLI_NAME} app login --browser").`,
   effect: 'write',
   input: AppDeployInput,
@@ -1390,7 +1390,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     }
     const lines = [
       ...(input.skip_build ? [] : [`~ static build  pnpm run build -> packages/app/${detectedOut}`]),
-      `~ site release  ensureAuthSite + publish immutable CAS release on ${app.database.name}`,
+      `~ site release  ensure the app site (not the locked account site) + publish immutable CAS release on ${app.database.name}`,
       '~ CORS origins  add deployed site origin to cors_settings and storage_module'
     ];
     return {
