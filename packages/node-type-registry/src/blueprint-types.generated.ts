@@ -1017,8 +1017,6 @@ export interface ProcessArtifactParams {
   families?: ('text' | 'code' | 'document' | 'office' | 'image' | 'audio' | 'video' | 'tabular' | 'archive' | 'unknown')[];
   /* Additional compound conditions beyond auto-generated filtering. Merged with the auto-generated conditions via AND. */
   trigger_conditions?: TriggerCondition | TriggerCondition[];
-  /* Override the artifacts table name. Defaults to {files_table}_artifacts. Every ProcessArtifact node on one files table must name the same table. */
-  artifacts_table_name?: string;
   /* Column on the files table that holds (or references) the entity_id for billing scope. Forwarded to the composed JobTrigger. */
   entity_field?: string;
   /* FK lookup configuration for resolving entity_id through a related table. Forwarded to the composed JobTrigger. */
