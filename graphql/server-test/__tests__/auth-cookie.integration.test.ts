@@ -25,6 +25,13 @@ const metaSchemas = [
 ];
 
 const HOST = 'app.test.constructive.io';
+const PLATFORM_ORIGIN = 'https://platform.example.com';
+const API_ORIGIN = 'https://tenant-app.example.com';
+const CSRF_TOKEN = 'a'.repeat(64);
+const COOKIE_AUTH = {
+  Cookie: `constructive_session=session-token; csrf_token=${CSRF_TOKEN}`,
+  'X-CSRF-Token': CSRF_TOKEN
+};
 const OPT_OUT_HEADER = 'X-Constructive-Session-Cookie';
 const SIGN_IN = `
   mutation SignIn {
@@ -45,6 +52,7 @@ const cookieNamed = (res: supertest.Response, name: string): string | undefined 
 describe('session cookie lifecycle', () => {
   let request: supertest.Agent;
   let teardown: () => Promise<void>;
+  const previousOrigin = process.env.SERVER_ORIGIN;
 
   const post = (query: string, headers: Record<string, string> = {}, operationName?: string) => {
     let req = request.post('/graphql').set('Host', HOST);
@@ -55,7 +63,8 @@ describe('session cookie lifecycle', () => {
   };
 
   beforeAll(async () => {
-    ({ request, teardown } = await getConnections(
+    process.env.SERVER_ORIGIN = PLATFORM_ORIGIN;
+    const { request: agent, teardown: stop, pg } = await getConnections(
       {
         schemas,
         authRole: 'anonymous',
@@ -69,10 +78,19 @@ describe('session cookie lifecycle', () => {
           localSeed
         ])
       ]
-    ));
+    );
+    request = agent;
+    teardown = stop;
+    await pg.query(
+      `INSERT INTO routing_public.cors_settings (database_id, api_id, allowed_origins)
+       VALUES ('80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '6c9997a4-591b-4cb3-9313-4ef45d6f134e', ARRAY[$1])`,
+      [API_ORIGIN]
+    );
   });
 
   afterAll(async () => {
+    if (previousOrigin === undefined) delete process.env.SERVER_ORIGIN;
+    else process.env.SERVER_ORIGIN = previousOrigin;
     await teardown();
   });
 
@@ -97,6 +115,36 @@ describe('session cookie lifecycle', () => {
 
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('CSRF_TOKEN_MISSING');
+  });
+
+  it.each([undefined, 'null', 'https://other.example.com'])(
+    'refuses a cookie-authenticated request with a matching token but Origin %s',
+    async (origin) => {
+      const headers = origin === undefined ? COOKIE_AUTH : { ...COOKIE_AUTH, Origin: origin };
+      const res = await post(SIGN_IN, headers);
+
+      expect(res.status).toBe(403);
+      expect(res.headers['content-type']).toMatch(/application\/json/);
+      expect(res.body.error.code).toBe('CSRF_ORIGIN_INVALID');
+    }
+  );
+
+  it.each([`http://${HOST}`, PLATFORM_ORIGIN, API_ORIGIN])('accepts cookie authentication from %s', async (Origin) => {
+    const res = await post(SIGN_IN, { ...COOKIE_AUTH, Origin });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.signIn.result.accessToken).toBe('session-token');
+  });
+
+  it('does not apply the cookie Origin check when a Bearer token takes precedence', async () => {
+    const res = await post(SIGN_IN, {
+      ...COOKIE_AUTH,
+      Authorization: 'Bearer session-token',
+      Origin: 'https://other.example.com'
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.signIn.result.accessToken).toBe('session-token');
   });
 
   it('does not let the opt-out header bypass CSRF for a cookie-carrying request', async () => {
