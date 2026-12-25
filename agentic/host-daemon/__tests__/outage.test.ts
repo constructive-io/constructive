@@ -203,4 +203,51 @@ describe('sync mirror retry', () => {
 
     expect(server).toBe('idle');
   });
+
+  it('does not let a retry overtake snapshots queued behind it', async () => {
+    const statuses: string[] = [];
+    const events: string[] = [];
+    let calls = 0;
+    let release: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const mirror = createRunLogSyncMirror({
+      gql: {
+        listRuns: async () => [],
+        createRun: async () => ({ id: 'run-1' }),
+        appendEvent: async (event: unknown) => {
+          events.push(JSON.stringify(event));
+        },
+        listEvents: async () => [],
+        updateRun: async (_id: string, patch: { status?: string }) => {
+          if (!patch.status) return;
+          calls += 1;
+          if (calls === 1) throw new Error('ECONNRESET');
+          if (calls === 2) await held;
+          statuses.push(patch.status);
+        },
+      } as never,
+      retryInitialMs: 2,
+      retryMaxMs: 2,
+    });
+    const approval = {
+      ...running,
+      pendingApprovals: [{ id: 'p1', toolName: 'bash', input: {}, createdAt: 2 }],
+    } as unknown as HostChatSnapshot;
+
+    await mirror.onSnapshotChanged(running, workspace);
+    void mirror.onSnapshotChanged(running, workspace);
+    // The timer fires while that write is held, so the retry queues ahead of these.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    void mirror.onSnapshotChanged(approval, workspace);
+    const done = mirror.onSnapshotChanged(finished, workspace);
+    release();
+    await done;
+    await mirror.flush();
+
+    expect(statuses).toEqual(['running', 'idle']);
+    const asked = events.findIndex((event) => event.includes('p1'));
+    const answered = events.findIndex((event) => event.includes('"done"'));
+    expect(asked).toBeGreaterThanOrEqual(0);
+    expect(answered).toBeGreaterThan(asked);
+  });
 });

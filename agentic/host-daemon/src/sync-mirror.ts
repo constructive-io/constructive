@@ -502,8 +502,8 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
     state.retryAttempts += 1;
     state.retryTimer = setTimeout(() => {
       state.retryTimer = undefined;
-      // Read the snapshot when the task runs, not now: a newer one may be queued,
-      // and an older one written after it would mark a finished chat running.
+      // `latest` is read when the task runs: the last snapshot written before this
+      // turn in the queue, so the retry neither overtakes nor undoes one.
       void enqueueForChat(chatId, (queued) =>
         write(chatId, queued, queued.latest.snapshot, queued.latest.workspace),
       );
@@ -517,6 +517,7 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
     snapshot: HostChatSnapshot,
     workspace: HostWorkspace,
   ): Promise<void> => {
+    state.latest = { snapshot, workspace };
     const fresh = projectDeltaEntries(state, snapshot, workspace);
     if (fresh.length > 0) {
       state.pendingEntries.push(...fresh);
@@ -560,8 +561,8 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
             state.lastRunStatus = desiredStatus;
           } catch (err) {
             state.statusBehind = true;
-          // A lost response may still have been applied, so the server's status is unknown.
-          state.lastRunStatus = undefined;
+            // A lost response may still have been applied, so the server's status is unknown.
+            state.lastRunStatus = undefined;
             opts.onError?.(err, { chatId, phase: 'append' });
           }
         }
@@ -587,7 +588,6 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
 
   const sync = (snapshot: HostChatSnapshot, workspace: HostWorkspace): Promise<void> => {
     const chatId = snapshot.chat.id;
-    getOrCreateState(chatId).latest = { snapshot, workspace };
     return enqueueForChat(chatId, (state) => write(chatId, state, snapshot, workspace));
   };
 
