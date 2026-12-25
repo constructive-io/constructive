@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { HostApprovalGate } from './approval-gate.js';
+import { backoffDelay } from './backoff.js';
 import type {
   ChatImageInput,
   ExternalSessionRef,
@@ -50,8 +51,10 @@ import {
   type PreflightBinaryChecker,
 } from './headless-mcp.js';
 import { assertPermissionMode } from './permission-mode.js';
+import { classifyFailure, errorMessageOf, sleep } from './resilience.js';
 import { settledToolStatus } from './tool-status.js';
 import type {
+  HostApprovalDecideResult,
   HostApprovalDecision,
   HostApprovalRequest,
   HostChatSnapshot,
@@ -126,6 +129,34 @@ export interface HostEngineOptions {
   handoffMaxChars?: number;
   onFactsChanged?: (facts: HostFacts) => void;
   onActiveTurnsChanged?: (activeTurns: number) => void;
+  /** Delay between attempts of a turn that failed on the network. Defaults to 1s doubling to 60s. */
+  turnRetry?: { initialMs?: number; maxMs?: number };
+  /** Called with the cause while any turn is waiting to retry, and with `undefined` once none is. */
+  onTurnDegraded?: (detail: string | undefined) => void;
+}
+
+/** The first run and two resumes. */
+const MAX_TURN_RUNS = 3;
+
+const CONTINUE_PROMPT =
+  'The connection dropped while you were working. Continue from where you left off. Check what is already done first and do not repeat it.';
+
+/** Restates the request: not every harness can restore the session it was made in. */
+const continuePrompt = (prompt: string) => `${CONTINUE_PROMPT}\n\nThe request was:\n${prompt}`;
+
+interface PendingTurn {
+  turnId: string;
+  prompt: string;
+  clientMessageId?: string;
+  images?: PromptInput['images'];
+  /** Instructions added while it ran, repeated if the turn has to be sent again. */
+  steers?: string[];
+  /** Set once the prompt is in the transcript. */
+  recorded?: boolean;
+  /** Set once the turn ran a tool or streamed text, so it must be continued rather than replayed. */
+  started?: boolean;
+  /** How many host processes began it: one that takes the host down must not do so forever. */
+  runs?: number;
 }
 
 type LocalChatSummary = Omit<HostChatSummary, 'harness' | 'externalSession'> & {
@@ -133,17 +164,44 @@ type LocalChatSummary = Omit<HostChatSummary, 'harness' | 'externalSession'> & {
   externalSession?: ExternalSessionRef;
 };
 
+interface LiveHarnessSession {
+  readonly harness: HarnessId | undefined;
+  readonly session: HarnessSession;
+}
+
+/**
+ * The one source for a chat's harness. `summary.harness` and
+ * `summary.externalSession` are copied from here by `syncChatHarnessSummary()`.
+ */
+interface ChatHarnessState {
+  /** Desired harness for future turns (mirrored to `summary.harness`). */
+  desired?: HarnessId;
+  /** Last harness that actually executed a turn (detects cross-harness handoff). */
+  lastExecuted?: HarnessId;
+  /** Native external session resume handle (always cleared on cross-harness switch). */
+  externalSession?: ExternalSessionRef;
+  /** Currently live in-memory session atomically paired with the harness that spawned it. */
+  live?: LiveHarnessSession;
+}
+
+type ChatTitleSource = 'default' | 'user' | 'generated';
+
 interface ChatRecord {
   summary: LocalChatSummary;
+  titleSource: ChatTitleSource;
+  harnessState: ChatHarnessState;
   messages: HostMessage[];
   tools: HostToolCall[];
   activeTurnId: string | null;
   abortController: AbortController | null;
   contextUsage: { tokens: number; contextWindow: number; percent: number } | null;
-  session?: HarnessSession;
-  sessionHarness?: HarnessId;
-  lastActiveHarness?: HarnessId;
   queue: Promise<void>;
+  /** The running turn and those queued behind it, until each one ends. */
+  pendingTurns: PendingTurn[];
+}
+
+function isChatTitleSource(value: unknown): value is ChatTitleSource {
+  return value === 'default' || value === 'user' || value === 'generated';
 }
 
 function resolveHarnessId(harness: HostHarness): HarnessId | undefined {
@@ -226,7 +284,10 @@ export function buildHostTranscriptHandoff(
         toolName: item.tool.name,
         output: item.tool.output,
         isError: Boolean(
-          item.tool.isError || item.tool.status === 'error' || item.tool.status === 'denied',
+          item.tool.isError ||
+            item.tool.status === 'error' ||
+            item.tool.status === 'denied' ||
+            item.tool.status === 'aborted',
         ),
         timestamp: item.tool.endedAt ?? item.tool.startedAt,
       });
@@ -277,6 +338,10 @@ export class HostEngine implements HostController {
   private defaultPermissionMode: PermissionMode = DEFAULT_PERMISSION_MODE;
   private activeTurns = 0;
   private disposed = false;
+  private readonly turnRetry?: HostEngineOptions['turnRetry'];
+  private readonly onTurnDegraded?: (detail: string | undefined) => void;
+  /** Chats whose turn is between attempts, with no harness turn to steer. */
+  private readonly backingOff = new Set<string>();
 
   constructor(options: HostEngineOptions) {
     this.hostId = options.hostId ?? `host-${crypto.randomUUID()}`;
@@ -293,6 +358,8 @@ export class HostEngine implements HostController {
     this.handoffMaxChars = options.handoffMaxChars;
     this.onFactsChanged = options.onFactsChanged;
     this.onActiveTurnsChanged = options.onActiveTurnsChanged;
+    this.turnRetry = options.turnRetry;
+    this.onTurnDegraded = options.onTurnDegraded;
 
     if (options.initialDefaultPermissionMode !== undefined) {
       assertPermissionMode(options.initialDefaultPermissionMode);
@@ -357,6 +424,36 @@ export class HostEngine implements HostController {
     if (stateDirty) {
       this.saveState();
     }
+    // Queued before the constructor returns, so owed turns run ahead of any new prompt.
+    this.resumeFromCheckpoint();
+  }
+
+  private resumeFromCheckpoint(): void {
+    for (const [chatId, record] of this.chats) {
+      // Writes the mirror still owed when the process stopped; it skips what already landed.
+      this.scheduleMirror(chatId);
+      if (!this.workspaces.has(record.summary.workspaceId)) continue;
+      for (const pending of record.pendingTurns) {
+        void this.prompt(
+          chatId,
+          {
+            text: pending.prompt,
+            clientMessageId: pending.clientMessageId,
+            images: pending.images,
+          },
+          pending,
+        ).catch(() => {});
+      }
+    }
+  }
+
+  private setTurnRetrying(record: ChatRecord, detail: string | undefined): void {
+    if (record.summary.retrying === detail) return;
+    record.summary.retrying = detail;
+    this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+    this.onTurnDegraded?.(
+      detail ?? [...this.chats.values()].find((c) => c.summary.retrying)?.summary.retrying,
+    );
   }
 
   /** Inspect the lazily-started loopback MCP server (undefined until an external chat starts). */
@@ -381,14 +478,37 @@ export class HostEngine implements HostController {
     return undefined;
   }
 
+  private syncChatHarnessSummary(record: ChatRecord): void {
+    const { desired, externalSession } = record.harnessState;
+    if (desired !== undefined) {
+      record.summary.harness = desired;
+    } else {
+      delete record.summary.harness;
+    }
+    if (externalSession !== undefined) {
+      record.summary.externalSession = externalSession;
+    } else {
+      delete record.summary.externalSession;
+    }
+  }
+
+  private async disposeLiveSession(chatId: string, record: ChatRecord): Promise<void> {
+    const live = record.harnessState.live;
+    if (!live) return;
+    record.harnessState.live = undefined;
+    await live.session.dispose().catch(() => {});
+    this.mcpRegistry?.unregisterChat(chatId);
+  }
+
   private resolveChatHarness(record: ChatRecord): {
     harness: HostHarness;
     harnessId: HarnessId | undefined;
   } {
-    if (record.summary.harness) {
-      const matched = this.resolveHarnessById(record.summary.harness);
+    const desired = record.harnessState.desired;
+    if (desired) {
+      const matched = this.resolveHarnessById(desired);
       if (matched) {
-        return { harness: matched, harnessId: resolveHarnessId(matched) ?? record.summary.harness };
+        return { harness: matched, harnessId: resolveHarnessId(matched) ?? desired };
       }
     }
     return { harness: this.harness, harnessId: resolveHarnessId(this.harness) };
@@ -407,8 +527,11 @@ export class HostEngine implements HostController {
         workspaces?: HostWorkspace[];
         chats?: Array<{
           summary: LocalChatSummary;
+          titleSource?: unknown;
+          lastExecutedHarness?: unknown;
           messages: HostMessage[];
           tools: HostToolCall[];
+          pendingTurns?: PendingTurn[];
         }>;
       };
       if (isPermissionMode(raw.defaultPermissionMode)) {
@@ -419,21 +542,53 @@ export class HostEngine implements HostController {
       }
       for (const c of raw.chats ?? []) {
         const { permissionMode, ...restSummary } = c.summary;
-        const lastActiveHarness = c.summary.externalSession?.harness ?? c.summary.harness;
-        this.chats.set(c.summary.id, {
+        delete restSummary.retrying;
+        const rawExternalSession = c.summary.externalSession;
+        const desired = c.summary.harness ?? rawExternalSession?.harness;
+        const messages = c.messages ?? [];
+        const tools = (c.tools ?? []).map((t) =>
+          t.endedAt === undefined
+            ? { ...t, status: 'aborted' as const, endedAt: t.startedAt }
+            : t,
+        );
+        const persistedLastExecuted = isHarnessId(c.lastExecutedHarness)
+          ? c.lastExecutedHarness
+          : undefined;
+        const lastExecuted =
+          persistedLastExecuted ??
+          rawExternalSession?.harness ??
+          (messages.length > 0 || tools.length > 0 ? c.summary.harness : undefined);
+        const externalSession =
+          rawExternalSession && (!desired || rawExternalSession.harness === desired)
+            ? rawExternalSession
+            : undefined;
+        const titleSource: ChatTitleSource = isChatTitleSource(c.titleSource)
+          ? c.titleSource
+          : c.summary.title === 'New chat' && messages.length === 0
+            ? 'default'
+            : 'user';
+        const record: ChatRecord = {
           summary: {
             ...restSummary,
             status: 'idle',
             ...(isPermissionMode(permissionMode) ? { permissionMode } : {}),
           },
-          messages: c.messages ?? [],
-          tools: c.tools ?? [],
+          titleSource,
+          harnessState: {
+            ...(desired ? { desired } : {}),
+            ...(lastExecuted ? { lastExecuted } : {}),
+            ...(externalSession ? { externalSession } : {}),
+          },
+          messages,
+          tools,
           activeTurnId: null,
           abortController: null,
           contextUsage: null,
-          ...(lastActiveHarness ? { lastActiveHarness } : {}),
           queue: Promise.resolve(),
-        });
+          pendingTurns: c.pendingTurns ?? [],
+        };
+        this.syncChatHarnessSummary(record);
+        this.chats.set(c.summary.id, record);
       }
     } catch (err) {
       // Boot without it, but keep the bytes: the next save would overwrite them.
@@ -456,8 +611,13 @@ export class HostEngine implements HostController {
       workspaces: [...this.workspaces.values()],
       chats: [...this.chats.values()].map((c) => ({
         summary: c.summary,
+        titleSource: c.titleSource,
+        ...(c.harnessState.lastExecuted
+          ? { lastExecutedHarness: c.harnessState.lastExecuted }
+          : {}),
         messages: c.messages,
         tools: c.tools,
+        ...(c.pendingTurns.length > 0 ? { pendingTurns: c.pendingTurns } : {}),
       })),
     };
     const tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
@@ -602,10 +762,12 @@ export class HostEngine implements HostController {
     }
     const now = Date.now();
     const initialHarness = input.harness ?? resolveHarnessId(this.harness);
+    const explicitTitle = input.title?.trim();
+    const titleSource: ChatTitleSource = explicitTitle ? 'user' : 'default';
     const summary: LocalChatSummary = {
       id: `chat-${crypto.randomUUID()}`,
       workspaceId: input.workspaceId,
-      title: input.title?.trim() || 'New chat',
+      title: explicitTitle || 'New chat',
       status: 'idle',
       createdAt: now,
       updatedAt: now,
@@ -614,13 +776,19 @@ export class HostEngine implements HostController {
     };
     const record: ChatRecord = {
       summary,
+      titleSource,
+      harnessState: {
+        ...(initialHarness ? { desired: initialHarness } : {}),
+      },
       messages: [],
       tools: [],
       activeTurnId: null,
       abortController: null,
       contextUsage: null,
       queue: Promise.resolve(),
+      pendingTurns: [],
     };
+    this.syncChatHarnessSummary(record);
     this.chats.set(summary.id, record);
     this.saveState();
     this.events.append({ kind: 'chat_updated', chat: { ...summary } });
@@ -631,7 +799,11 @@ export class HostEngine implements HostController {
   async renameChat(chatId: string, title: string): Promise<HostChatSummary | null> {
     const record = this.chats.get(chatId);
     if (!record) return null;
-    record.summary.title = title.trim() || record.summary.title;
+    const trimmed = title.trim();
+    if (trimmed) {
+      record.summary.title = trimmed;
+      record.titleSource = 'user';
+    }
     record.summary.updatedAt = Date.now();
     this.saveState();
     this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
@@ -644,7 +816,7 @@ export class HostEngine implements HostController {
     if (!record) return false;
     record.abortController?.abort();
     this.approvals.denyForChat(chatId, 'deleted');
-    await record.session?.dispose().catch(() => {});
+    await this.disposeLiveSession(chatId, record);
     this.mcpRegistry?.unregisterChat(chatId);
     this.chats.delete(chatId);
     this.saveState();
@@ -663,21 +835,23 @@ export class HostEngine implements HostController {
   /** Switch the harness assigned to a chat mid-thread (triggers bounded handoff on next turn). */
   async setHarness(chatId: string, harness: HarnessId): Promise<HostChatSummary> {
     const record = this.requireChat(chatId);
-    const prevHarness = record.summary.harness;
-    record.summary.harness = harness;
+    const prevHarness = record.harnessState.desired;
+    const prevExternalSession = record.harnessState.externalSession;
+    record.harnessState.desired = harness;
+    if (record.harnessState.externalSession?.harness !== harness) {
+      record.harnessState.externalSession = undefined;
+    }
+    this.syncChatHarnessSummary(record);
     record.summary.updatedAt = Date.now();
     if (
-      record.session &&
-      record.sessionHarness &&
-      record.sessionHarness !== harness &&
+      record.harnessState.live &&
+      record.harnessState.live.harness &&
+      record.harnessState.live.harness !== harness &&
       !record.activeTurnId
     ) {
-      await record.session.dispose().catch(() => {});
-      record.session = undefined;
-      record.sessionHarness = undefined;
-      this.mcpRegistry?.unregisterChat(chatId);
+      await this.disposeLiveSession(chatId, record);
     }
-    if (prevHarness !== harness) {
+    if (prevHarness !== harness || prevExternalSession !== record.harnessState.externalSession) {
       this.saveState();
       this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
       this.scheduleMirror(chatId);
@@ -685,10 +859,15 @@ export class HostEngine implements HostController {
     return { ...record.summary };
   }
 
-  async prompt(chatId: string, input: PromptInput): Promise<{ turnId: string; steered: boolean }> {
+  async prompt(
+    chatId: string,
+    input: PromptInput,
+    resumed?: PendingTurn,
+  ): Promise<{ turnId: string; steered: boolean }> {
     const record = this.requireChat(chatId);
     const ws = this.requireWorkspace(record.summary.workspaceId);
     const text = input.text ?? '';
+    const clientMessageId = input.clientMessageId?.trim() || undefined;
     if (!text.trim() && !(input.images && input.images.length > 0)) {
       throw Object.assign(new Error('prompt text or attachment is required'), { status: 400 });
     }
@@ -699,9 +878,15 @@ export class HostEngine implements HostController {
     }
 
     // If a turn is running and caller asks to steer, inject directly into live session!
-    if (record.activeTurnId && input.whenBusy === 'steer' && record.session) {
+    const backingOff = this.backingOff.has(chatId);
+    if (
+      record.activeTurnId &&
+      input.whenBusy === 'steer' &&
+      (record.harnessState.live || backingOff)
+    ) {
       const steeredMsg: HostMessage = {
         id: `msg-${crypto.randomUUID()}`,
+        ...(clientMessageId ? { clientMessageId } : {}),
         role: 'user',
         text,
         steered: true,
@@ -710,7 +895,9 @@ export class HostEngine implements HostController {
       record.messages.push(steeredMsg);
       record.summary.updatedAt = steeredMsg.at;
       record.summary.lastMessagePreview = text.slice(0, 120);
-      record.session.steer(text);
+      const running = record.pendingTurns.find((p) => p.turnId === record.activeTurnId);
+      if (running) (running.steers ??= []).push(text);
+      if (!backingOff) record.harnessState.live!.session.steer(text);
       this.events.append({
         kind: 'steered',
         chatId,
@@ -722,12 +909,13 @@ export class HostEngine implements HostController {
       return { turnId: record.activeTurnId, steered: true };
     }
 
-    const turnId = `turn-${crypto.randomUUID()}`;
+    const turnId = resumed?.turnId ?? `turn-${crypto.randomUUID()}`;
     const turnImages: ChatImageInput[] | undefined = input.images?.length
       ? input.images.map((i) => ({ data: i.base64, mimeType: i.mimeType }))
       : undefined;
     const userMsg: HostMessage = {
       id: `msg-${crypto.randomUUID()}`,
+      ...(clientMessageId ? { clientMessageId } : {}),
       role: 'user',
       text,
       at: Date.now(),
@@ -742,23 +930,45 @@ export class HostEngine implements HostController {
         : {}),
     };
 
+    // Saved as soon as it is accepted, so a queued prompt survives a restart.
+    const pending: PendingTurn = resumed ?? {
+      turnId,
+      prompt: text,
+      ...(clientMessageId ? { clientMessageId } : {}),
+      ...(input.images?.length ? { images: input.images } : {}),
+    };
+    if (!resumed) {
+      record.pendingTurns.push(pending);
+      this.saveState();
+    }
+
     const run = async (): Promise<void> => {
-      if (!this.chats.has(chatId)) return;
+      // After a shutdown the checkpoint belongs to the next process.
+      if (this.disposed || !this.chats.has(chatId)) return;
       const priorMessages = record.messages.slice();
       const abort = new AbortController();
+      const turnStartedAt = Date.now();
       record.activeTurnId = turnId;
       record.abortController = abort;
       record.summary.status = 'running';
-      record.summary.updatedAt = Date.now();
+      record.summary.updatedAt = turnStartedAt;
       record.summary.lastMessagePreview = text.slice(0, 120);
-      if (record.summary.title === 'New chat' && text.trim()) {
+      if (record.titleSource === 'default' && text.trim()) {
         record.summary.title = text.trim().split('\n')[0].slice(0, 60);
+        record.titleSource = 'generated';
       }
-      record.messages.push(userMsg);
+      // A resumed turn's prompt is already in the transcript.
+      const isNew = !pending.recorded;
+      if (isNew) record.messages.push(userMsg);
+      pending.recorded = true;
+      pending.runs = (pending.runs ?? 0) + 1;
+      this.saveState();
       this.setActiveTurnDelta(1);
 
       this.events.append({ kind: 'turn_start', chatId, turnId });
-      this.events.append({ kind: 'user_message', chatId, turnId, message: userMsg });
+      if (isNew) {
+        this.events.append({ kind: 'user_message', chatId, turnId, message: userMsg });
+      }
       this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
 
       const assistantMsgId = `msg-${crypto.randomUUID()}`;
@@ -766,22 +976,28 @@ export class HostEngine implements HostController {
       let accumulatedThinking = '';
       let ok = true;
       let errorMsg: string | undefined;
+      let stopReason: string | undefined;
 
       const handleExternalSessionRef = (ref: ExternalSessionRef) => {
-        const prev = record.summary.externalSession;
+        const prev = record.harnessState.externalSession;
         const normalized: ExternalSessionRef = {
           ...ref,
           hostMachineId: ref.hostMachineId ?? this.hostId,
           updatedAt: ref.updatedAt ?? Date.now(),
         };
+        record.harnessState.lastExecuted = normalized.harness;
+        if (record.harnessState.desired && record.harnessState.desired !== normalized.harness) {
+          this.saveState();
+          return;
+        }
         const changed =
           !prev ||
           prev.harness !== normalized.harness ||
           prev.sessionId !== normalized.sessionId ||
           prev.hostMachineId !== normalized.hostMachineId;
-        record.summary.externalSession = normalized;
-        record.summary.harness = normalized.harness;
-        record.lastActiveHarness = normalized.harness;
+        record.harnessState.externalSession = normalized;
+        record.harnessState.desired = normalized.harness;
+        this.syncChatHarnessSummary(record);
         if (changed) {
           record.summary.updatedAt = Date.now();
           this.saveState();
@@ -790,29 +1006,39 @@ export class HostEngine implements HostController {
         }
       };
 
-      try {
+      const promptFor = () =>
+        [
+          pending.started ? continuePrompt(pending.prompt) : pending.prompt,
+          ...(pending.steers ?? []),
+        ].join('\n\n');
+      let turnPrompt = promptFor();
+      let cannotStart = false;
+      const markStarted = () => {
+        this.setTurnRetrying(record, undefined);
+        if (pending.started) return;
+        pending.started = true;
+        this.saveState();
+      };
+      const attemptTurn = async () => {
         const { harness: targetHarness, harnessId: targetHarnessId } =
           this.resolveChatHarness(record);
 
-        // If chat.harness switched mid-thread while a live session existed, dispose it first.
+        // Dispose the live session first if its agent is gone or chat.harness switched mid-thread.
+        const { live } = record.harnessState;
         if (
-          record.session &&
-          targetHarnessId &&
-          record.sessionHarness &&
-          record.sessionHarness !== targetHarnessId
+          live &&
+          (live.session.isClosed?.() ||
+            (targetHarnessId && live.harness && live.harness !== targetHarnessId))
         ) {
-          await record.session.dispose().catch(() => {});
-          record.session = undefined;
-          record.sessionHarness = undefined;
-          this.mcpRegistry?.unregisterChat(chatId);
+          await this.disposeLiveSession(chatId, record);
         }
 
-        if (!record.session) {
+        if (!record.harnessState.live) {
           const previousHarness =
-            record.lastActiveHarness ??
-            record.summary.externalSession?.harness ??
+            record.harnessState.lastExecuted ??
+            record.harnessState.externalSession?.harness ??
             (priorMessages.length > 0 || record.tools.length > 0
-              ? record.summary.harness
+              ? record.harnessState.desired
               : undefined);
 
           let resumeRef: ExternalSessionRef | undefined;
@@ -824,12 +1050,13 @@ export class HostEngine implements HostController {
             previousHarness !== targetHarnessId;
 
           if (harnessChanged) {
-            record.summary.externalSession = undefined;
+            record.harnessState.externalSession = undefined;
+            this.syncChatHarnessSummary(record);
             handoff = buildHostTranscriptHandoff(priorMessages, record.tools, previousHarness, {
               ...(this.handoffMaxChars !== undefined ? { maxChars: this.handoffMaxChars } : {}),
             });
-          } else if (record.summary.externalSession) {
-            const saved = record.summary.externalSession;
+          } else if (record.harnessState.externalSession) {
+            const saved = record.harnessState.externalSession;
             const sameHarness = !targetHarnessId || saved.harness === targetHarnessId;
             const sameHost = !saved.hostMachineId || saved.hostMachineId === this.hostId;
             if (sameHarness && sameHost) {
@@ -840,7 +1067,8 @@ export class HostEngine implements HostController {
                 });
               }
             } else {
-              record.summary.externalSession = undefined;
+              record.harnessState.externalSession = undefined;
+              this.syncChatHarnessSummary(record);
               handoff = buildHostTranscriptHandoff(priorMessages, record.tools, saved.harness, {
                 ...(this.handoffMaxChars !== undefined ? { maxChars: this.handoffMaxChars } : {}),
               });
@@ -883,42 +1111,48 @@ export class HostEngine implements HostController {
               if (registeredMcp) this.mcpRegistry?.unregisterChat(chatId);
               throw new Error('Chat was deleted or host shut down during session startup');
             }
-            record.session = createdSession;
+            record.harnessState.live = {
+              harness: targetHarnessId,
+              session: createdSession,
+            };
             const latestPermissionMode =
               record.summary.permissionMode ?? this.defaultPermissionMode;
             if (latestPermissionMode !== initialPermissionMode) {
               await createdSession.setPermissionMode?.(latestPermissionMode).catch(() => {});
             }
           } catch (err) {
+            cannotStart = true;
             if (registeredMcp) {
               this.mcpRegistry?.unregisterChat(chatId);
             }
             throw err;
           }
 
-          record.sessionHarness = targetHarnessId;
           if (targetHarnessId) {
-            record.lastActiveHarness = targetHarnessId;
-            if (record.summary.harness !== targetHarnessId) {
-              record.summary.harness = targetHarnessId;
+            record.harnessState.lastExecuted = targetHarnessId;
+            if (record.harnessState.desired !== targetHarnessId) {
+              record.harnessState.desired = targetHarnessId;
+              this.syncChatHarnessSummary(record);
               this.saveState();
               this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+              this.scheduleMirror(chatId);
             }
           }
-          const initialRef = record.session.getExternalSessionRef?.();
+          const initialRef = record.harnessState.live.session.getExternalSessionRef?.();
           if (initialRef) {
             handleExternalSessionRef(initialRef);
           }
         }
 
-        const result = await record.session.runTurn({
+        return record.harnessState.live.session.runTurn({
           turnId,
-          prompt: text,
+          prompt: turnPrompt,
           ...(turnImages ? { images: turnImages } : {}),
           signal: abort.signal,
           callbacks: {
             onThinkingDelta: (delta) => {
               if (abort.signal.aborted) return;
+              this.setTurnRetrying(record, undefined);
               accumulatedThinking += delta;
               this.events.emitLive({
                 kind: 'thinking_delta',
@@ -930,6 +1164,7 @@ export class HostEngine implements HostController {
             },
             onTextDelta: (delta) => {
               if (abort.signal.aborted) return;
+              markStarted();
               accumulatedText += delta;
               this.events.emitLive({
                 kind: 'text_delta',
@@ -950,6 +1185,8 @@ export class HostEngine implements HostController {
                 startedAt: Date.now(),
               };
               record.tools.push(entry);
+              markStarted();
+              this.saveState();
               this.events.append({ kind: 'tool_call', chatId, turnId, tool: { ...entry } });
             },
             onToolEnd: (res) => {
@@ -961,6 +1198,7 @@ export class HostEngine implements HostController {
                 found.endedAt = endedAt;
                 found.status = settledToolStatus(found.status, abort.signal.aborted, res.isError);
               }
+              this.saveState();
               this.events.append({
                 kind: 'tool_result',
                 chatId,
@@ -1013,7 +1251,31 @@ export class HostEngine implements HostController {
             onExternalSessionRef: handleExternalSessionRef,
           },
         });
+      };
 
+      try {
+        if (pending.runs > MAX_TURN_RUNS) {
+          throw new Error(
+            `The host stopped ${MAX_TURN_RUNS} times while it worked on this request, so it does not start it again. Send it again to go on.`,
+          );
+        }
+        let result: Awaited<ReturnType<typeof attemptTurn>>;
+        for (let attempt = 0; ; attempt++) {
+          try {
+            result = await attemptTurn();
+            break;
+          } catch (err) {
+            if (abort.signal.aborted || cannotStart || classifyFailure(err) !== 'transient') throw err;
+            this.setTurnRetrying(record, errorMessageOf(err));
+            this.backingOff.add(chatId);
+            await sleep(backoffDelay(attempt, this.turnRetry?.initialMs, this.turnRetry?.maxMs), abort.signal);
+            this.backingOff.delete(chatId);
+            if (abort.signal.aborted) throw err;
+            turnPrompt = promptFor();
+          }
+        }
+
+        stopReason = result.stopReason ?? (abort.signal.aborted ? 'aborted' : 'stop');
         const finalText = result.finalText || accumulatedText;
         const finalThinking = result.finalThinking ?? (accumulatedThinking || undefined);
         if (finalText || finalThinking) {
@@ -1035,6 +1297,7 @@ export class HostEngine implements HostController {
           });
         }
       } catch (err) {
+        stopReason = abort.signal.aborted ? 'aborted' : 'error';
         if (!abort.signal.aborted) {
           ok = false;
           errorMsg = err instanceof Error ? err.message : String(err);
@@ -1056,23 +1319,34 @@ export class HostEngine implements HostController {
           });
         }
       } finally {
+        this.setTurnRetrying(record, undefined);
+        // A shutdown keeps the checkpoint so the next process picks the turn up.
+        if (!this.disposed) {
+          record.pendingTurns = record.pendingTurns.filter((p) => p.turnId !== turnId);
+        }
         const interrupted = abort.signal.aborted;
+        const endedAt = Date.now();
+        const workedMs = Math.max(0, endedAt - turnStartedAt);
+        const resolvedStopReason = stopReason ?? (interrupted ? 'aborted' : ok ? 'stop' : 'error');
         for (const tool of record.tools) {
           if (tool.turnId !== turnId || tool.endedAt !== undefined) continue;
           if (interrupted) tool.status = 'aborted';
           else if (tool.status !== 'denied') tool.status = 'error';
-          tool.endedAt = Date.now();
+          tool.endedAt = endedAt;
         }
         record.activeTurnId = null;
         record.abortController = null;
         record.summary.status = ok ? 'idle' : 'error';
-        record.summary.updatedAt = Date.now();
+        record.summary.updatedAt = endedAt;
         this.setActiveTurnDelta(-1);
         this.events.append({
           kind: 'turn_end',
           chatId,
           turnId,
           ok,
+          startedAt: turnStartedAt,
+          workedMs,
+          stopReason: resolvedStopReason,
           ...(interrupted ? { interrupted: true } : {}),
           ...(errorMsg ? { error: errorMsg } : {}),
           ...(record.contextUsage ? { contextUsage: record.contextUsage } : {}),
@@ -1089,7 +1363,7 @@ export class HostEngine implements HostController {
 
   async steer(chatId: string, text: string): Promise<{ steered: boolean }> {
     const record = this.requireChat(chatId);
-    if (!record.activeTurnId || !record.session) {
+    if (!record.activeTurnId || (!record.harnessState.live && !this.backingOff.has(chatId))) {
       return { steered: false };
     }
     const res = await this.prompt(chatId, { text, whenBusy: 'steer' });
@@ -1103,6 +1377,9 @@ export class HostEngine implements HostController {
     }
     record.abortController.abort();
     this.approvals.denyForChat(chatId, 'interrupted');
+    // Before the agent has wound down, or a restart meanwhile would run the turn again.
+    record.pendingTurns = record.pendingTurns.filter((p) => p.turnId !== record.activeTurnId);
+    this.saveState();
     return { stopped: true };
   }
 
@@ -1114,7 +1391,7 @@ export class HostEngine implements HostController {
     approvalId: string,
     decision: HostApprovalDecision,
     opts?: { resolvedBy?: string; isRemote?: boolean },
-  ): Promise<{ resolved: boolean; reason?: string }> {
+  ): Promise<HostApprovalDecideResult> {
     return this.approvals.decide(approvalId, decision, opts);
   }
 
@@ -1137,29 +1414,35 @@ export class HostEngine implements HostController {
     return all;
   }
 
-  async setModel(chatId: string, provider: string, id: string): Promise<{ ok: boolean }> {
+  async setModel(
+    chatId: string,
+    provider: string,
+    id: string,
+    explicitHarness?: HarnessId,
+  ): Promise<{ ok: boolean }> {
     const record = this.requireChat(chatId);
     record.summary.model = { provider, id };
     record.summary.updatedAt = Date.now();
-    const nextHarness = harnessFromProvider(provider);
-    if (this.resolveHarnessById(nextHarness) && record.summary.harness !== nextHarness) {
-      record.summary.harness = nextHarness;
-      if (!isExternalHarness(nextHarness)) {
-        record.summary.externalSession = undefined;
+    const nextHarness = explicitHarness ?? harnessFromProvider(provider);
+    if (this.resolveHarnessById(nextHarness) && record.harnessState.desired !== nextHarness) {
+      record.harnessState.desired = nextHarness;
+      if (record.harnessState.externalSession?.harness !== nextHarness) {
+        record.harnessState.externalSession = undefined;
       }
+      this.syncChatHarnessSummary(record);
       if (
-        record.session &&
-        record.sessionHarness &&
-        record.sessionHarness !== nextHarness &&
+        record.harnessState.live &&
+        record.harnessState.live.harness &&
+        record.harnessState.live.harness !== nextHarness &&
         !record.activeTurnId
       ) {
-        await record.session.dispose().catch(() => {});
-        record.session = undefined;
-        record.sessionHarness = undefined;
-        this.mcpRegistry?.unregisterChat(chatId);
+        await this.disposeLiveSession(chatId, record);
       }
     }
-    await record.session?.setModel?.(provider, id);
+    const live = record.harnessState.live;
+    if (live && (!live.harness || live.harness === nextHarness)) {
+      await live.session.setModel?.(provider, id);
+    }
     this.saveState();
     this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
     return { ok: true };
@@ -1169,7 +1452,7 @@ export class HostEngine implements HostController {
     const record = this.requireChat(chatId);
     record.summary.thinkingLevel = level;
     record.summary.updatedAt = Date.now();
-    await record.session?.setThinkingLevel?.(level);
+    await record.harnessState.live?.session.setThinkingLevel?.(level);
     this.saveState();
     this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
     return { ok: true };
@@ -1204,7 +1487,7 @@ export class HostEngine implements HostController {
     }
     record.summary.permissionMode = mode;
     record.summary.updatedAt = Date.now();
-    await record.session?.setPermissionMode?.(mode).catch(() => {});
+    await record.harnessState.live?.session.setPermissionMode?.(mode).catch(() => {});
     this.saveState();
     this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
     this.events.append({ kind: 'permission_mode_changed', chatId, permissionMode: mode });
@@ -1275,7 +1558,7 @@ export class HostEngine implements HostController {
     for (const [chatId, record] of this.chats) {
       record.abortController?.abort();
       this.approvals.denyForChat(chatId, 'shutdown');
-      await record.session?.dispose().catch(() => {});
+      await this.disposeLiveSession(chatId, record);
     }
     this.approvals.bumpEpoch('shutdown');
     await this.mcpRegistry?.close();

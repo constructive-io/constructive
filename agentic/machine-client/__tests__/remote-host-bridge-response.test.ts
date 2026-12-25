@@ -34,3 +34,24 @@ test.each(['healthy', null])('allows a local health response without JSON facts 
     headers: { authorization: 'Bearer tok' }
   }));
 });
+
+test('resolveApproval passes on why the host refused', async () => {
+  const refusal = {
+    resolved: false,
+    code: 'already_resolved',
+    priorDecision: 'allow',
+    reason: 'already_resolved:allow'
+  };
+  const bridge = bridgeFor(async () => Response.json(refusal, { status: 409 }));
+  await expect(bridge.resolveApproval('apr-1', 'deny')).resolves.toEqual(refusal);
+});
+
+test('resolveApproval does not take a relay error code for a refusal code', async () => {
+  const bridge = bridgeFor(async () =>
+    Response.json({ error: 'machine is offline', code: 'MACHINE_OFFLINE' }, { status: 503 })
+  );
+  await expect(bridge.resolveApproval('apr-1', 'allow')).resolves.toEqual({
+    resolved: false,
+    reason: 'machine is offline'
+  });
+});

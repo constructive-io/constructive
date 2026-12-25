@@ -9,6 +9,8 @@ import type {
   GitStatusEntry,
   GitStatusResult,
   HostApprovalDecision,
+  HostApprovalDecisionResult,
+  HostApprovalRefusalCode,
   HostApprovalRequest,
   HostChatSnapshot,
   HostChatSummary,
@@ -19,13 +21,15 @@ import type {
   HostMessage,
   HostModelInfo,
   HostOverview,
+  HostPromptInput,
   HostToolCall,
   HostWorkspace,
 } from '@constructive-db/machine-client';
 
-import type { PermissionMode } from './contracts.js';
+import type { HarnessId, PermissionMode } from './contracts.js';
 
 export type {
+  HostApprovalRefusalCode as ApprovalRefusalCode,
   FsDirEntry,
   FsReadResult,
   GitStatusEntry,
@@ -45,10 +49,19 @@ export type {
   HostWorkspace,
 };
 
-export interface PromptInput {
-  text: string;
-  whenBusy?: 'queue' | 'steer';
-  images?: Array<{ name: string; mimeType: string; base64: string }>;
+export type HostApprovalDecideResult =
+  | { resolved: true }
+  | {
+      resolved: false;
+      code: HostApprovalRefusalCode;
+      priorDecision?: HostApprovalDecision;
+      reason: string;
+    };
+
+/** What a controller answers. `HostEngine` always names the `code`; other controllers may only give a reason. */
+export type HostApprovalResolveResult = HostApprovalDecisionResult;
+
+export interface PromptInput extends HostPromptInput {
   clientId?: string;
 }
 
@@ -84,10 +97,15 @@ export interface HostController {
     approvalId: string,
     decision: HostApprovalDecision,
     opts?: { resolvedBy?: string; isRemote?: boolean },
-  ): Promise<{ resolved: boolean; reason?: string }>;
+  ): Promise<HostApprovalResolveResult>;
 
   listModels(): Promise<HostModelInfo[]>;
-  setModel(chatId: string, provider: string, id: string): Promise<{ ok: boolean }>;
+  setModel(
+    chatId: string,
+    provider: string,
+    id: string,
+    harness?: HarnessId,
+  ): Promise<{ ok: boolean }>;
   setThinkingLevel(chatId: string, level: string): Promise<{ ok: boolean }>;
   getDefaultPermissionMode(): Promise<PermissionMode>;
   setDefaultPermissionMode(mode: PermissionMode): Promise<{ permissionMode: PermissionMode }>;

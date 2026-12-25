@@ -31,6 +31,7 @@ import {
 import { createDriverHostHarness, createScriptedHarness, type HostHarness } from './harness.js';
 import { HostEngine } from './host-engine.js';
 import { startHostHttpServer } from './http-server.js';
+import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
 import { createPiHostHarness } from './pi-harness.js';
 import { createRunLogSyncMirror, type RunLogSyncMirror } from './sync-mirror.js';
 import { ConstructiveTunnelTransport } from './tunnel-transport.js';
@@ -573,6 +574,10 @@ export async function runCli(argv: string[]): Promise<number> {
       },
       ...(mcpServer ? { mcpServer } : {}),
       ...(mirror ? { mirror } : {}),
+      onTurnDegraded: (detail) => {
+        if (detail) console.warn(`[constructive-host] a turn failed and waits to try again: ${detail}`);
+        else console.log('[constructive-host] no turn is waiting to try again');
+      },
     });
     const httpServer = await startHostHttpServer({ controller: engine });
     const tunnel = new ConstructiveTunnelTransport({
@@ -584,6 +589,8 @@ export async function runCli(argv: string[]): Promise<number> {
       daemonToken: httpServer.token,
       getFacts: () => engine.getFacts(),
       logger: console,
+      lookup: createFallbackLookup(path.join(dir, 'state', 'dns-cache.json')),
+      diagnose: async (relayUrl) => (await diagnoseNetwork(relayUrl)).detail,
     });
     transport = tunnel;
     tunnel.onStatus((status, detail) => {

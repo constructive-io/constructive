@@ -14,6 +14,7 @@ import type {
   ThinkingLevel,
 } from '../../contracts.js';
 import { harnessDisplayName, harnessProviderId } from '../../contracts.js';
+import { DEFAULT_CODEX_CONTEXT_WINDOW, DEFAULT_CODEX_MODELS } from '../fallback-models.js';
 import { scrubHarnessEnv } from '../guard/hard-deny.js';
 import type {
   AgentDriver,
@@ -37,7 +38,6 @@ const CODEX_DISPLAY_NAME = harnessDisplayName('codex');
 const CODEX_PROVIDER = harnessProviderId('codex');
 const CODEX_MIN_VERSION = '0.170.0';
 const DEFAULT_ABORT_GRACE_MS = 3_000;
-const DEFAULT_CODEX_CONTEXT_WINDOW = 400_000;
 const MODEL_PROBE_CACHE_TTL_MS = 5 * 60 * 1_000;
 const CODEX_MODEL_PROBE_TIMEOUT_MS = 3_000;
 const CODEX_MODEL_PROBE_KILL_GRACE_MS = 500;
@@ -67,36 +67,6 @@ export const CODEX_CAPABILITIES: AgentDriverCapabilities = {
   resumableFromRunLog: true,
   supportsPermissionModes: true,
 };
-
-const DEFAULT_CODEX_MODELS: readonly ModelInfo[] = [
-  {
-    provider: CODEX_PROVIDER,
-    id: 'gpt-6-luna',
-    name: 'GPT-6-Luna',
-    harness: 'codex',
-    harnessName: CODEX_DISPLAY_NAME,
-    supportsImages: true,
-    contextWindow: DEFAULT_CODEX_CONTEXT_WINDOW,
-  },
-  {
-    provider: CODEX_PROVIDER,
-    id: 'gpt-5.6-luna',
-    name: 'GPT-5.6-Luna',
-    harness: 'codex',
-    harnessName: CODEX_DISPLAY_NAME,
-    supportsImages: true,
-    contextWindow: DEFAULT_CODEX_CONTEXT_WINDOW,
-  },
-  {
-    provider: CODEX_PROVIDER,
-    id: 'gpt-5.4',
-    name: 'GPT-5.4',
-    harness: 'codex',
-    harnessName: CODEX_DISPLAY_NAME,
-    supportsImages: true,
-    contextWindow: DEFAULT_CODEX_CONTEXT_WINDOW,
-  },
-];
 
 export type CodexGuardPayload = {
   tool_name: string;
@@ -158,7 +128,7 @@ export type CodexDriverConfig = {
 // Wire shapes matching `codex app-server generate-ts` (v0.177.x)
 // ---------------------------------------------------------------------------
 
-type CodexApprovalPolicy = 'on-request' | 'never';
+type CodexApprovalPolicy = 'untrusted' | 'on-request' | 'never';
 type CodexSandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access';
 type CodexSandboxPolicy =
   | { type: 'dangerFullAccess' }
@@ -309,10 +279,11 @@ function mapCodexPermissionMode(
       sandboxPolicy: { type: 'dangerFullAccess' },
     };
   }
-  // Both 'ask' and 'workspace' map to on-request + workspace-write.
+  // 'ask' maps to 'untrusted' so Codex prompts before non-read-only commands and edits;
+  // 'workspace' maps to 'on-request' so routine workspace actions run inside the sandbox.
   const writableRoots = [cwd, ...(additionalDirs ?? [])];
   return {
-    approvalPolicy: 'on-request',
+    approvalPolicy: mode === 'ask' ? 'untrusted' : 'on-request',
     sandbox: 'workspace-write',
     sandboxPolicy: {
       type: 'workspaceWrite',
@@ -391,6 +362,8 @@ type ActiveCodexTurn = {
   finalText: string;
   finalThinking: string;
   sawTextDelta: boolean;
+  activeAgentMessageId?: string;
+  sawDeltaForCurrentAgentMessage: boolean;
   sawThinkingDelta: boolean;
   lastUsage?: DriverUsage;
   turnError?: string;
@@ -611,6 +584,10 @@ class CodexDriverSession implements AgentDriverSession {
     return this.lastContextUsage;
   }
 
+  isClosed(): boolean {
+    return this.rpc.isClosed;
+  }
+
   async setModel(_provider: string, id: string): Promise<void> {
     this.modelId = id;
   }
@@ -675,6 +652,7 @@ class CodexDriverSession implements AgentDriverSession {
         finalText: '',
         finalThinking: '',
         sawTextDelta: false,
+        sawDeltaForCurrentAgentMessage: false,
         sawThinkingDelta: false,
         aborted: false,
         settled: false,
@@ -1097,8 +1075,10 @@ class CodexDriverSession implements AgentDriverSession {
           ...(typeof o.description === 'string' ? { description: o.description } : {}),
         };
       });
+      const header = stringOrUndefined(q.header);
       return {
         id,
+        ...(header ? { header } : {}),
         question,
         ...(options.length > 0 ? { options } : {}),
         ...(typeof q.isOther === 'boolean' ? { allowFreeform: q.isOther } : {}),
@@ -1201,6 +1181,21 @@ class CodexDriverSession implements AgentDriverSession {
     if (method === 'item/agentMessage/delta') {
       const delta = stringOrUndefined(params.delta);
       if (delta) {
+        const itemId = stringOrUndefined(params.itemId);
+        if (itemId && turn.activeAgentMessageId && itemId !== turn.activeAgentMessageId) {
+          turn.activeAgentMessageId = itemId;
+          turn.sawDeltaForCurrentAgentMessage = false;
+        }
+        if (!turn.sawDeltaForCurrentAgentMessage) {
+          if (turn.finalText.length > 0 && !turn.finalText.endsWith('\n')) {
+            turn.finalText += '\n\n';
+            turn.callbacks.onTextDelta('\n\n');
+          }
+          turn.sawDeltaForCurrentAgentMessage = true;
+          if (itemId && !turn.activeAgentMessageId) {
+            turn.activeAgentMessageId = itemId;
+          }
+        }
         turn.sawTextDelta = true;
         turn.finalText += delta;
         turn.callbacks.onTextDelta(delta);
@@ -1290,6 +1285,12 @@ class CodexDriverSession implements AgentDriverSession {
   private handleItemStarted(item: Record<string, unknown>, turn: ActiveCodexTurn): void {
     const type = stringOrUndefined(item.type);
     const id = stringOrUndefined(item.id) ?? randomUUID();
+
+    if (type === 'agentMessage') {
+      turn.activeAgentMessageId = id;
+      turn.sawDeltaForCurrentAgentMessage = false;
+      return;
+    }
 
     if (type === 'commandExecution') {
       const command = stringOrUndefined(item.command) ?? '';
@@ -1400,10 +1401,16 @@ class CodexDriverSession implements AgentDriverSession {
 
     if (type === 'agentMessage') {
       const text = stringOrUndefined(item.text);
-      if (text && !turn.sawTextDelta) {
+      if (text && !turn.sawDeltaForCurrentAgentMessage) {
+        if (turn.finalText.length > 0 && !turn.finalText.endsWith('\n')) {
+          turn.finalText += '\n\n';
+          turn.callbacks.onTextDelta('\n\n');
+        }
         turn.finalText += text;
         turn.callbacks.onTextDelta(text);
       }
+      turn.activeAgentMessageId = undefined;
+      turn.sawDeltaForCurrentAgentMessage = false;
       return;
     }
 

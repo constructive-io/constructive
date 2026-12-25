@@ -420,7 +420,7 @@ test('Full End-to-End RC E2E Test: HostDaemon + /v2/ Tunnel + 2 Simultaneous Cli
   const engine = new HostEngine({
     hostId: MACHINE_ID,
     kind: 'desktop',
-    hostname: 'phat-macbook-pro',
+    hostname: 'dev-laptop',
     stateDir: path.join(tmpDir, 'daemon-state'),
     harness,
     initialWorkspaces: [{ id: 'ws-demo', name: 'demo-repo', cwd: repoDir }],
@@ -453,7 +453,7 @@ test('Full End-to-End RC E2E Test: HostDaemon + /v2/ Tunnel + 2 Simultaneous Cli
     relayUrl: relayHttp,
     databaseId: DB_ID,
     machineId: MACHINE_ID,
-    label: "Phat's MacBook",
+    label: 'Dev laptop',
     getBearer: () => 'api-key-long-lived',
     createWebSocket: wsAdapter,
     reconnectInitialMs: 40,
@@ -464,7 +464,7 @@ test('Full End-to-End RC E2E Test: HostDaemon + /v2/ Tunnel + 2 Simultaneous Cli
     relayUrl: relayHttp,
     databaseId: DB_ID,
     machineId: MACHINE_ID,
-    label: "Phat's MacBook",
+    label: 'Dev laptop',
     getBearer: () => 'api-key-long-lived',
     createWebSocket: wsAdapter,
     reconnectInitialMs: 40,
@@ -508,7 +508,7 @@ test('Full End-to-End RC E2E Test: HostDaemon + /v2/ Tunnel + 2 Simultaneous Cli
     const status = await clientPhone.getStatus();
     assert.equal(status.online, true);
     assert.equal(status.viewerCount, 2);
-    assert.equal(status.facts?.hostname, 'phat-macbook-pro');
+    assert.equal(status.facts?.hostname, 'dev-laptop');
     assert.equal(status.facts?.workspaces[0]?.name, 'demo-repo');
 
     // 2. Start a chat locally on MacBook Host Daemon (World A == World B!)

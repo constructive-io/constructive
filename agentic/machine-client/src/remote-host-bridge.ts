@@ -23,6 +23,7 @@ import type {
   FsReadResult,
   GitStatusResult,
   HostApprovalDecision,
+  HostApprovalDecisionResult,
   HostApprovalRequest,
   HostBridge,
   HostChatSnapshot,
@@ -32,6 +33,7 @@ import type {
   HostMachineStatus,
   HostModelInfo,
   HostOverview,
+  HostPromptInput,
   HostWorkspace,
   PermissionMode
 } from './host-types';
@@ -443,11 +445,7 @@ export class RemoteHostBridge implements HostBridge {
 
   async prompt(
     chatId: string,
-    input: {
-      text: string;
-      whenBusy?: 'queue' | 'steer';
-      images?: Array<{ name: string; mimeType: string; base64: string }>;
-    }
+    input: HostPromptInput
   ): Promise<{ turnId: string; steered: boolean }> {
     return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/prompt`, input);
   }
@@ -469,7 +467,7 @@ export class RemoteHostBridge implements HostBridge {
   async resolveApproval(
     approvalId: string,
     decision: HostApprovalDecision
-  ): Promise<{ resolved: boolean; reason?: string }> {
+  ): Promise<HostApprovalDecisionResult> {
     const bearer = await this.bearerOrThrow();
     const res = await this.fetchFn(
       this.rpcUrl(`/approvals/${encodeURIComponent(approvalId)}`),
@@ -488,15 +486,12 @@ export class RemoteHostBridge implements HostBridge {
       this.opts.onAuthRefused?.(msg);
       throw new RemoteBridgeError(401, msg);
     }
-    const data = (await res.json().catch(() => ({}))) as {
-      resolved?: boolean;
-      reason?: string;
+    const data = (await res.json().catch(() => ({}))) as Partial<HostApprovalDecisionResult> & {
       error?: string;
     };
-    return {
-      resolved: data.resolved === true,
-      reason: data.reason ?? data.error
-    };
+    // An answer without `resolved` is not the host's, and its `code` is from another list.
+    if (typeof data.resolved !== 'boolean') return { resolved: false, reason: data.error };
+    return data as HostApprovalDecisionResult;
   }
 
   async listModels(): Promise<HostModelInfo[]> {

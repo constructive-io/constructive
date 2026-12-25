@@ -16,6 +16,34 @@
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./esm/index.js",
+      "require": "./index.js"
+    },
+    "./core": {
+      "types": "./core.d.ts",
+      "import": "./esm/core.js",
+      "require": "./core.js"
+    },
+    "./drivers": {
+      "types": "./drivers/index.d.ts",
+      "import": "./esm/drivers/index.js",
+      "require": "./drivers/index.js"
+    },
+    "./drivers/fallback-models": {
+      "types": "./drivers/fallback-models.d.ts",
+      "import": "./esm/drivers/fallback-models.js",
+      "require": "./drivers/fallback-models.js"
+    },
+    "./drivers/code-rules": {
+      "types": "./drivers/guard/code-rules.d.ts",
+      "import": "./esm/drivers/guard/code-rules.js",
+      "require": "./drivers/guard/code-rules.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "constructive-host": "run.js"
   },
@@ -32,7 +60,7 @@
     "build:dev": "makage build --dev && cp LICENSE dist/LICENSE && node prepare-dist.cjs",
     "clean": "makage clean",
     "lint": "eslint . --fix",
-    "test": "jest"
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest"
   },
   "dependencies": {
     "@agentic-kit/conversation-sync": "workspace:^",

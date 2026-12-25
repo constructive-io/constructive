@@ -1,6 +1,8 @@
 export {
+  type ApprovalRefusalCode,
   type GateHoldAnswer,
   type HostApprovalDecideOptions,
+  type HostApprovalDecideResult,
   HostApprovalGate,
   type HostApprovalGateOptions,
   type HostApprovalRequestOptions,
@@ -60,6 +62,12 @@ export {
   MAX_SSE_BUFFER,
   startHostHttpServer,
 } from './http-server.js';
+export {
+  createFallbackLookup,
+  diagnoseNetwork,
+  type Diagnosis,
+  type NetworkLayer,
+} from './network-diagnosis.js';
 export { assertPermissionMode } from './permission-mode.js';
 export { createPiHostHarness, type PiHarnessOptions } from './pi-harness.js';
 export {
@@ -82,6 +90,7 @@ export type {
   GitStatusResult,
   HostApprovalDecision,
   HostApprovalRequest,
+  HostApprovalResolveResult,
   HostChatSnapshot,
   HostChatSummary,
   HostController,

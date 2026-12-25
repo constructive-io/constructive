@@ -493,6 +493,10 @@ export class RunLogProjector {
     return this.header !== undefined;
   }
 
+  getHeader(): ProjectedSessionHeader | undefined {
+    return this.header ? { ...this.header } : undefined;
+  }
+
   getLastEntryId(): string | null {
     return this.lastEntryId;
   }
@@ -508,6 +512,9 @@ export class RunLogProjector {
       sessionId: this.latestHarnessSession.nativeSessionId,
       ...(this.latestHarnessSession.hostMachineId !== undefined
         ? { hostMachineId: this.latestHarnessSession.hostMachineId }
+        : {}),
+      ...(this.latestHarnessSession.cwd !== undefined
+        ? { cwd: this.latestHarnessSession.cwd }
         : {}),
       updatedAt: this.latestHarnessSession.updatedAt,
     };
@@ -847,6 +854,7 @@ export type TurnProjectorOptions = {
   model?: string;
   api?: string;
   hostMachineId?: string;
+  cwd?: string;
   handoffFrom?: HarnessId;
   actorId?: string;
   now?: () => number;
@@ -910,15 +918,16 @@ export function createTurnProjectorCallbacks(
   };
 
   const recordSessionRefOnce = (ref: ExternalSessionRef) => {
-    const key = `${ref.harness}:${ref.sessionId}:${ref.hostMachineId ?? opts.hostMachineId ?? ''}`;
+    const hostMachineId = ref.hostMachineId ?? opts.hostMachineId;
+    const cwd = ref.cwd ?? opts.cwd;
+    const key = `${ref.harness}:${ref.sessionId}:${hostMachineId ?? ''}:${cwd ?? ''}`;
     if (key === lastRecordedRefKey) return;
     lastRecordedRefKey = key;
     projector.recordHarnessSession({
       harness: ref.harness,
       nativeSessionId: ref.sessionId,
-      ...((ref.hostMachineId ?? opts.hostMachineId)
-        ? { hostMachineId: ref.hostMachineId ?? opts.hostMachineId }
-        : {}),
+      ...(hostMachineId ? { hostMachineId } : {}),
+      ...(cwd ? { cwd } : {}),
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
       ...(opts.model !== undefined ? { model: opts.model } : {}),
       ...(opts.handoffFrom !== undefined ? { handoffFrom: opts.handoffFrom } : {}),

@@ -1,12 +1,11 @@
-// Pure Node-only port of Constructive Desktop's code-rules guardrail
-// (`apps/desktop/src/main/harness/extensions/code-rules.ts`).
+// Code rules for what an agent writes, the same for every harness.
 //
-// Enforces TS-001, CODEGEN-001, UI-001, and SCHEMA-001 uniformly across
-// Pi, Claude Agent, Codex, and Antigravity file/edit/patch/shell tool calls.
+// Enforces TS-001, CODEGEN-001, UI-001, AI-001, and SCHEMA-001 on file write,
+// edit, multi-edit, apply_patch, and shell heredoc tool calls.
 
 import type { GuardViolation } from '../types.js';
 
-export type CodeRuleId = 'TS-001' | 'CODEGEN-001' | 'UI-001' | 'SCHEMA-001';
+export type CodeRuleId = 'TS-001' | 'CODEGEN-001' | 'UI-001' | 'AI-001' | 'SCHEMA-001';
 
 export type CodeRuleViolation = {
   id: CodeRuleId;
@@ -38,6 +37,7 @@ const RULE_DOC: Record<CodeRuleId, string> = {
   'TS-001': 'constructive-gotchas',
   'CODEGEN-001': 'constructive-gotchas',
   'UI-001': 'custom-tools',
+  'AI-001': 'custom-tools',
   'SCHEMA-001': 'custom-tools',
 };
 
@@ -100,6 +100,29 @@ function checkBrowserDialog(content: string, filePath: string): RawViolation | n
   return null;
 }
 
+const DIRECT_LLM_PROVIDER_RE =
+  /\b(?:api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com)\b/i;
+const DIRECT_LLM_BYPASS_RE =
+  /\b(?:anthropic-dangerous-direct-browser-access|dangerouslyAllowBrowser)\b/;
+const DIRECT_LLM_SDK_IMPORT_RE =
+  /\b(?:from\s+['"](?:@anthropic-ai\/sdk|openai)['"]|require\(\s*['"](?:@anthropic-ai\/sdk|openai)['"]\s*\))/;
+
+function checkDirectLlmProvider(content: string, filePath: string): RawViolation | null {
+  if (!RENDERER_PATH_RE.test(filePath)) return null;
+  if (
+    DIRECT_LLM_PROVIDER_RE.test(content) ||
+    DIRECT_LLM_BYPASS_RE.test(content) ||
+    DIRECT_LLM_SDK_IMPORT_RE.test(content)
+  ) {
+    return {
+      id: 'AI-001',
+      message:
+        'Direct browser LLM provider call or API-key bypass — route AI chat through the Constructive agentic server (`/v1/threads` or `/v1/orgs/:entity_id/threads`) with the signed-in session token',
+    };
+  }
+  return null;
+}
+
 function checkRawSchema(content: string, filePath: string): RawViolation | null {
   if (DEPLOY_SQL_RE.test(filePath)) return null;
   const isSqlFile = SQL_EXT_RE.test(filePath);
@@ -114,7 +137,13 @@ function checkRawSchema(content: string, filePath: string): RawViolation | null 
   return null;
 }
 
-const CHECKS = [checkTsAny, checkGraphqlLiteral, checkBrowserDialog, checkRawSchema] as const;
+const CHECKS = [
+  checkTsAny,
+  checkGraphqlLiteral,
+  checkBrowserDialog,
+  checkDirectLlmProvider,
+  checkRawSchema,
+] as const;
 
 export function shouldSkipCodeRulePath(filePath: string): boolean {
   const normalized = normalizePathSlashes(filePath);
@@ -183,7 +212,9 @@ export function extractHeredocWrites(command: string): HeredocWrite[] {
   return found.map((entry) => entry.write);
 }
 
-function extractApplyPatchWrites(patchText: string): Array<{ path: string; content: string }> {
+export function extractApplyPatchWrites(
+  patchText: string,
+): Array<{ path: string; content: string }> {
   const writes: Array<{ path: string; content: string }> = [];
   const lines = patchText.split(/\r?\n/);
   let currentPath: string | null = null;

@@ -41,6 +41,8 @@ export interface HostChatSummary {
   workspaceId: string;
   title: string;
   status: 'idle' | 'running' | 'waiting_approval' | 'error';
+  /** What the running turn failed on, while it waits to try again. */
+  retrying?: string;
   createdAt: number;
   updatedAt: number;
   lastMessagePreview?: string;
@@ -51,10 +53,14 @@ export interface HostChatSummary {
   externalSession?: ExternalSessionRef;
   thinkingLevel?: string;
   permissionMode?: PermissionMode;
+  /** Thread the chat is synced to on the platform. */
+  remoteId?: string;
 }
 
 export interface HostMessage {
   id: string;
+  /** Id the sending client made up, so it can match the echo to what it already shows. */
+  clientMessageId?: string;
   role: 'user' | 'assistant' | 'system';
   text: string;
   thinking?: string;
@@ -91,6 +97,28 @@ export interface HostApprovalRequest {
 }
 
 export type HostApprovalDecision = 'allow' | 'allow_always' | 'deny';
+
+export type HostApprovalRefusalCode =
+  | 'already_resolved'
+  | 'not_found'
+  | 'desktop_only'
+  | 'cancelled'
+  | 'epoch_mismatch'
+  | 'input_mismatch';
+
+export interface HostApprovalDecisionResult {
+  resolved: boolean;
+  code?: HostApprovalRefusalCode;
+  priorDecision?: HostApprovalDecision;
+  reason?: string;
+}
+
+export interface HostPromptInput {
+  text: string;
+  whenBusy?: 'queue' | 'steer';
+  images?: Array<{ name: string; mimeType: string; base64: string }>;
+  clientMessageId?: string;
+}
 
 export interface HostChatSnapshot {
   chat: HostChatSummary;
@@ -152,6 +180,9 @@ export type HostEventPayload =
       ok: boolean;
       interrupted?: boolean;
       error?: string;
+      startedAt?: number;
+      workedMs?: number;
+      stopReason?: string;
       contextUsage?: { tokens: number; contextWindow: number; percent: number };
     }
   | { kind: 'workspaces_changed' }
@@ -248,11 +279,7 @@ export interface HostBridge {
 
   prompt(
     chatId: string,
-    input: {
-      text: string;
-      whenBusy?: 'queue' | 'steer';
-      images?: Array<{ name: string; mimeType: string; base64: string }>;
-    }
+    input: HostPromptInput
   ): Promise<{ turnId: string; steered: boolean }>;
   steer(chatId: string, text: string): Promise<{ steered: boolean }>;
   interrupt(chatId: string): Promise<{ stopped: boolean }>;
@@ -261,7 +288,7 @@ export interface HostBridge {
   resolveApproval(
     approvalId: string,
     decision: HostApprovalDecision
-  ): Promise<{ resolved: boolean; reason?: string }>;
+  ): Promise<HostApprovalDecisionResult>;
 
   listModels(): Promise<HostModelInfo[]>;
   setModel(chatId: string, provider: string, id: string): Promise<{ ok: boolean }>;

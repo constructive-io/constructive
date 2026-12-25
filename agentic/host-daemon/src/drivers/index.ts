@@ -1,6 +1,7 @@
 export { type AcpDriverConfig,createAcpDriver } from './drivers/acp-driver.js';
 export { type CodexDriverConfig,createCodexDriver } from './drivers/codex-driver.js';
 export { evaluatePreToolUse } from './guard/evaluator.js';
+export { scrubHarnessEnv } from './guard/hard-deny.js';
 export * from './handoff.js';
 export * from './hold-ledger.js';
 export * from './mcp/index.js';

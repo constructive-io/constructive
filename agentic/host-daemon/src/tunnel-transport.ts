@@ -16,6 +16,7 @@
 
 import http from 'node:http';
 import https from 'node:https';
+import type { LookupFunction } from 'node:net';
 
 import {
   decodeTunnelFrame,
@@ -57,6 +58,10 @@ export interface ConstructiveTunnelConfig {
   livenessTimeoutMs?: number;
   /** Max time `wake()` waits for a ping/pong before terminating a half-open socket. Default 2.5s. */
   wakeProbeMs?: number;
+  /** Resolver for the relay socket, e.g. one that falls back to the last address that worked. */
+  lookup?: LookupFunction;
+  /** Explains a failed connection; its text becomes the `unreachable` detail. */
+  diagnose?: (relayUrl: string) => Promise<string>;
   logger?: { info?(msg: string): void; warn?(msg: string): void; error?(msg: string): void };
 }
 
@@ -291,6 +296,17 @@ export class ConstructiveTunnelTransport implements HostTransport {
     }, delay);
   }
 
+  private explainFailure(cause: string | undefined): void {
+    if (!this.cfg.diagnose) return;
+    void this.cfg
+      .diagnose(this.cfg.relayUrl)
+      .then((detail) => {
+        if (this.stopped || this._status === 'online') return;
+        this.setStatus('unreachable', cause ? `${detail} [${cause}]` : detail);
+      })
+      .catch(() => {});
+  }
+
   private connect(): void {
     if (this.stopped) return;
     this.setStatus('connecting');
@@ -309,6 +325,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
     const secret = this.presentedSecret();
     const ws = new WebSocket(url, {
       handshakeTimeout,
+      ...(this.cfg.lookup ? { lookup: this.cfg.lookup } : {}),
       headers: {
         authorization: `Bearer ${secret}`,
         [HEADER_MACHINE_ID]: this.cfg.machineId,
@@ -317,6 +334,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
     });
     this.ws = ws;
     let refused = false;
+    let failure: string | undefined;
 
     ws.on('unexpected-response', (_req, res) => {
       if (this.ws !== ws) return;
@@ -334,7 +352,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
           return;
         }
       }
-      this.setStatus('unreachable', `relay HTTP ${status}`);
+      failure = `relay HTTP ${status}`;
       ws.terminate();
     });
 
@@ -365,8 +383,8 @@ export class ConstructiveTunnelTransport implements HostTransport {
       this.handleFrame(frame);
     });
 
-    ws.on('error', () => {
-      // Handled via close / unexpected-response
+    ws.on('error', (err) => {
+      failure ??= err.message;
     });
 
     ws.on('close', (code, reasonBuf) => {
@@ -389,8 +407,9 @@ export class ConstructiveTunnelTransport implements HostTransport {
         this.setStatus('revoked', reason ?? 'machine enrollment revoked');
         return;
       }
-      this.setStatus('unreachable', reason);
+      this.setStatus('unreachable', reason ?? failure);
       this.scheduleReconnect();
+      this.explainFailure(reason ?? failure);
     });
   }
 

@@ -31,6 +31,8 @@ interface PiAgentEventLike {
   message?: {
     role?: string;
     content?: unknown;
+    stopReason?: string;
+    errorMessage?: string;
   };
 }
 
@@ -51,13 +53,12 @@ interface PiSdkLike {
   createAgentSession(opts: Record<string, unknown>): Promise<{ session: PiSessionLike }>;
   SessionManager: {
     create(cwd: string, sessionDir?: string): unknown;
+    continueRecent(cwd: string, sessionDir?: string): unknown;
   };
   ModelRuntime: {
     create(opts: { authPath: string; modelsPath: string }): Promise<{
-      registry: {
-        getAll(): Array<{ provider: string; id: string; name?: string; reasoning?: boolean }>;
-        find?(provider: string, id: string): unknown;
-      };
+      getModels(): ReadonlyArray<{ provider: string; id: string; name?: string; reasoning?: boolean }>;
+      getModel(provider: string, id: string): unknown;
     }>;
   };
 }
@@ -99,26 +100,33 @@ export async function createPiHostHarness(opts: PiHarnessOptions): Promise<HostH
   return {
     name: 'pi',
     async listModels(): Promise<HostModelInfo[]> {
-      return modelRuntime.registry.getAll().map((m) => ({
+      return modelRuntime.getModels().map((m) => ({
         provider: m.provider,
         id: m.id,
         name: m.name ?? m.id,
         reasoning: Boolean(m.reasoning),
       }));
     },
-    async createSession({ chatId, cwd }): Promise<HarnessSession> {
+    async createSession({ chatId, cwd, model, thinkingLevel }): Promise<HarnessSession> {
       const sessionDir = opts.sessionsDir ? path.join(opts.sessionsDir, chatId) : undefined;
-      const sessionManager = sdk.SessionManager.create(cwd, sessionDir);
+      // Without a per-chat directory the most recent session could be another chat's.
+      const sessionManager = sessionDir
+        ? sdk.SessionManager.continueRecent(cwd, sessionDir)
+        : sdk.SessionManager.create(cwd);
       const { session } = await sdk.createAgentSession({
         cwd,
         agentDir: opts.agentDir,
         modelRuntime,
         sessionManager,
+        // A reopened session would otherwise restore what it last ran with.
+        ...(model ? { model: modelRuntime.getModel(model.provider, model.id) } : {}),
+        ...(thinkingLevel ? { thinkingLevel } : {}),
       });
 
       let activeCallbacks: HarnessTurnCallbacks | null = null;
       let accText = '';
       let accThinking = '';
+      let turnError: string | undefined;
 
       if (typeof session.bindExtensions === 'function') {
         await session.bindExtensions({
@@ -173,6 +181,9 @@ export async function createPiHostHarness(opts: PiHarnessOptions): Promise<HostH
         }
 
         if (event.type === 'message_end' && event.message?.role === 'assistant') {
+          // Pi reports a provider failure on the message rather than rejecting the prompt.
+          const { stopReason, errorMessage } = event.message;
+          turnError = stopReason === 'error' ? errorMessage || 'Agent turn failed' : undefined;
           const parsed = extractAssistantText(event.message.content);
           if (!accText && parsed.text) accText = parsed.text;
           if (!accThinking && parsed.thinking) accThinking = parsed.thinking;
@@ -193,6 +204,7 @@ export async function createPiHostHarness(opts: PiHarnessOptions): Promise<HostH
           activeCallbacks = callbacks;
           accText = '';
           accThinking = '';
+          turnError = undefined;
           const onAbort = () => {
             session.clearQueue?.();
             void session.abort();
@@ -200,6 +212,7 @@ export async function createPiHostHarness(opts: PiHarnessOptions): Promise<HostH
           signal.addEventListener('abort', onAbort, { once: true });
           try {
             await session.prompt(prompt);
+            if (turnError && !signal.aborted) throw new Error(turnError);
             return {
               finalText: accText,
               ...(accThinking ? { finalThinking: accThinking } : {}),
@@ -213,7 +226,7 @@ export async function createPiHostHarness(opts: PiHarnessOptions): Promise<HostH
           void session.steer(text);
         },
         async setModel(provider: string, id: string) {
-          const found = modelRuntime.registry.find?.(provider, id);
+          const found = modelRuntime.getModel(provider, id);
           if (found && session.setModel) {
             await session.setModel(found);
           }

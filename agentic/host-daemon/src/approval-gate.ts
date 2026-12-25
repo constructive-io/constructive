@@ -22,7 +22,14 @@ import {
   type ToolEffectClass,
 } from './drivers/index.js';
 import type { HostEventLog } from './event-log.js';
-import type { HostApprovalDecision, HostApprovalRequest } from './types.js';
+import type {
+  ApprovalRefusalCode,
+  HostApprovalDecideResult,
+  HostApprovalDecision,
+  HostApprovalRequest,
+} from './types.js';
+
+export type { ApprovalRefusalCode, HostApprovalDecideResult };
 
 export interface GateHoldAnswer extends HoldAnswer {
   decision: HostApprovalDecision;
@@ -158,29 +165,39 @@ export class HostApprovalGate {
     approvalId: string,
     decision: HostApprovalDecision,
     opts?: HostApprovalDecideOptions,
-  ): { resolved: boolean; reason?: string } {
+  ): HostApprovalDecideResult {
     const hold = this.ledger.getHold(approvalId);
     if (!hold) {
-      return { resolved: false, reason: 'not_found' };
+      return { resolved: false, code: 'not_found', reason: 'not_found' };
     }
     if (hold.status === 'resolved' || hold.status === 'claimed') {
       const prior = hold.answer?.decision ?? (hold.answer?.approved ? 'allow' : 'deny');
-      return { resolved: false, reason: `already_resolved:${prior}` };
+      return {
+        resolved: false,
+        code: 'already_resolved',
+        priorDecision: prior,
+        reason: `already_resolved:${prior}`,
+      };
     }
     if (hold.status === 'cancelled') {
-      return { resolved: false, reason: `cancelled:${hold.cancelReason ?? 'cancelled'}` };
+      return {
+        resolved: false,
+        code: 'cancelled',
+        reason: `cancelled:${hold.cancelReason ?? 'cancelled'}`,
+      };
     }
     if (hold.epoch !== this.ledger.getEpoch()) {
-      return { resolved: false, reason: 'epoch_mismatch' };
+      return { resolved: false, code: 'epoch_mismatch', reason: 'epoch_mismatch' };
     }
 
     const entry = this.pending.get(approvalId);
     if (!entry) {
-      return { resolved: false, reason: 'not_found' };
+      return { resolved: false, code: 'not_found', reason: 'not_found' };
     }
     if (entry.request.desktopOnly && opts?.isRemote) {
       return {
         resolved: false,
+        code: 'desktop_only',
         reason: 'desktop_only: this approval must be answered on the host desktop',
       };
     }
@@ -190,7 +207,7 @@ export class HostApprovalGate {
       opts.expectedInput !== undefined &&
       !sameInput(hold.input, opts.expectedInput)
     ) {
-      return { resolved: false, reason: 'input_mismatch' };
+      return { resolved: false, code: 'input_mismatch', reason: 'input_mismatch' };
     }
 
     const answer: GateHoldAnswer = {
@@ -202,15 +219,25 @@ export class HostApprovalGate {
     if (!resolvedInLedger) {
       const latest = this.ledger.getHold(approvalId);
       if (latest && latest.epoch !== this.ledger.getEpoch()) {
-        return { resolved: false, reason: 'epoch_mismatch' };
+        return { resolved: false, code: 'epoch_mismatch', reason: 'epoch_mismatch' };
       }
       if (latest?.answer) {
-        return { resolved: false, reason: `already_resolved:${latest.answer.decision}` };
+        const prior = latest.answer.decision;
+        return {
+          resolved: false,
+          code: 'already_resolved',
+          priorDecision: prior,
+          reason: `already_resolved:${prior}`,
+        };
       }
       if (latest?.status === 'cancelled') {
-        return { resolved: false, reason: `cancelled:${latest.cancelReason ?? 'cancelled'}` };
+        return {
+          resolved: false,
+          code: 'cancelled',
+          reason: `cancelled:${latest.cancelReason ?? 'cancelled'}`,
+        };
       }
-      return { resolved: false, reason: 'not_found' };
+      return { resolved: false, code: 'not_found', reason: 'not_found' };
     }
 
     this.settlePending(approvalId, decision, opts?.resolvedBy);

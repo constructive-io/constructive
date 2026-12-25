@@ -7,11 +7,14 @@ import path from 'node:path';
 import { createScriptedHarness } from '../src/harness';
 import { HostEngine } from '../src/host-engine';
 import { createRunLogSyncMirror } from '../src/sync-mirror';
-import { ConstructiveTunnelTransport } from '../src/tunnel-transport';
+import { type ConstructiveTunnelConfig, ConstructiveTunnelTransport } from '../src/tunnel-transport';
 import type { HostChatSnapshot, HostWorkspace } from '../src/types';
 import { until } from './test-helpers';
 
-const startRefusingRelay = async (answer?: (attempt: number) => number) => {
+const startRefusingRelay = async (
+  answer?: (attempt: number) => number,
+  options: Partial<ConstructiveTunnelConfig> = {},
+) => {
   const relay = { status: 401, attempts: 0 };
   const server = http.createServer();
   server.on('upgrade', (_req, socket) => {
@@ -30,6 +33,7 @@ const startRefusingRelay = async (answer?: (attempt: number) => number) => {
     getFacts: () => ({}) as never,
     reconnectInitialMs: 10,
     reconnectMaxMs: 20,
+    ...options,
   });
   const close = async () => {
     await transport.stop();
@@ -61,6 +65,23 @@ describe('tunnel reconnect', () => {
     transport.start();
     await until(async () => relay.attempts >= 5);
     expect(transport.status).not.toBe('revoked');
+    await close();
+  });
+
+  it('says what the relay answered and what the diagnosis found', async () => {
+    const { transport, close } = await startRefusingRelay(() => 503, {
+      diagnose: async () => 'network path is OK',
+    });
+    const details: Array<string | undefined> = [];
+    transport.onStatus((status, detail) => {
+      if (status === 'unreachable') details.push(detail);
+    });
+    transport.start();
+    await until(async () => details.length >= 2);
+    expect(details.slice(0, 2)).toEqual([
+      'relay HTTP 503',
+      'network path is OK [relay HTTP 503]',
+    ]);
     await close();
   });
 });

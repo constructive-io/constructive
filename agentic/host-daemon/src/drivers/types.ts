@@ -49,6 +49,7 @@ export type DriverApprovalRequest = {
   kind?: 'tool' | 'command' | 'file_change' | 'permission' | 'question' | 'elicitation';
   questions?: Array<{
     id: string;
+    header?: string;
     question: string;
     options?: Array<{ label: string; description?: string }>;
     multiSelect?: boolean;
@@ -169,6 +170,8 @@ export interface AgentDriverSession {
   setPermissionMode?(mode: PermissionMode): Promise<void>;
   compact?(): Promise<void>;
   getContextUsage?(): DriverContextUsage | undefined;
+  /** True once the agent process is gone, so no turn can work here again. */
+  isClosed?(): boolean;
   dispose(): Promise<void>;
 }
 

@@ -447,7 +447,10 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
           toolName: item.tool.name,
           output: item.tool.output,
           isError: Boolean(
-            item.tool.isError || item.tool.status === 'error' || item.tool.status === 'denied',
+            item.tool.isError ||
+              item.tool.status === 'error' ||
+              item.tool.status === 'denied' ||
+              item.tool.status === 'aborted',
           ),
           timestamp: item.tool.endedAt ?? item.tool.startedAt,
         });

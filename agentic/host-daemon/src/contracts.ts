@@ -1,6 +1,8 @@
-import { PERMISSION_MODES, type PermissionMode } from '@agentic-kit/permissions';
+import type { PermissionMode } from '@agentic-kit/permissions';
 
-export { DEFAULT_PERMISSION_MODE, PERMISSION_MODES, type PermissionMode } from '@agentic-kit/permissions';
+export type { PermissionMode } from '@agentic-kit/permissions';
+export const PERMISSION_MODES: readonly PermissionMode[] = ['ask', 'workspace', 'full'];
+export const DEFAULT_PERMISSION_MODE: PermissionMode = 'workspace';
 
 export function isPermissionMode(value: unknown): value is PermissionMode {
   return typeof value === 'string' && (PERMISSION_MODES as readonly string[]).includes(value);
@@ -49,6 +51,7 @@ export type HarnessSessionEntryData = {
   provider?: string;
   model?: string;
   handoffFrom?: HarnessId;
+  cwd?: string;
   updatedAt: number;
 };
 
@@ -56,6 +59,7 @@ export type ExternalSessionRef = {
   harness: HarnessId;
   sessionId: string;
   hostMachineId?: string;
+  cwd?: string;
   updatedAt?: number;
 };
 

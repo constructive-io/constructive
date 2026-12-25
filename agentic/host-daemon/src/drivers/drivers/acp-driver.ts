@@ -18,11 +18,8 @@ import type {
   PermissionMode,
   ThinkingLevel,
 } from '../../contracts.js';
-import {
-  harnessDisplayName,
-  type HarnessId,
-  harnessProviderId,
-} from '../../contracts.js';
+import { harnessDisplayName, type HarnessId, harnessProviderId } from '../../contracts.js';
+import { type AcpFallbackModel, ANTIGRAVITY_FALLBACK_MODELS } from '../fallback-models.js';
 import { scrubHarnessEnv } from '../guard/hard-deny.js';
 import type {
   AgentDriver,
@@ -59,36 +56,6 @@ const ANTIGRAVITY_MODEL_PROBE_TIMEOUT_MS = 3_000;
 const ANTIGRAVITY_MODEL_PROBE_KILL_GRACE_MS = 500;
 const ANTIGRAVITY_MODEL_PROBE_MAX_BUFFER = 2 * 1024 * 1024;
 const ANTIGRAVITY_AUTH_ENV_KEYS = new Set(['GEMINI_API_KEY', 'AGY_ADC_AUTH']);
-
-export type AcpFallbackModel = {
-  id: string;
-  name: string;
-  contextWindow?: number;
-  supportsImages?: boolean;
-};
-
-const ANTIGRAVITY_FALLBACK_MODELS: readonly AcpFallbackModel[] = [
-  { id: 'gemini-4-neon', name: 'Gemini 4 Neon', contextWindow: 1_000_000, supportsImages: true },
-  {
-    id: 'gemini-4-carbon',
-    name: 'Gemini 4 Carbon',
-    contextWindow: 1_000_000,
-    supportsImages: true,
-  },
-  {
-    id: 'gemini-4-hydrogen',
-    name: 'Gemini 4 Hydrogen',
-    contextWindow: 1_000_000,
-    supportsImages: true,
-  },
-  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', contextWindow: 200_000, supportsImages: true },
-  {
-    id: 'claude-sonnet-5-5',
-    name: 'Claude Sonnet 5.5',
-    contextWindow: 200_000,
-    supportsImages: true,
-  },
-];
 
 export type AcpAuthMethod = {
   id: string;
@@ -192,7 +159,9 @@ export type AcpDriverConfig = {
   /**
    * Process lifecycle mode:
    * - `'shared'` (default): one persistent ACP server per driver, reused across sessions.
+   *   Disposing a session leaves it running, with any command the agent does not stop itself.
    * - `'per-session'`: spawn a dedicated ACP server process for each `createSession()`.
+   *   Disposing the session kills it and its commands.
    */
   processMode?: 'shared' | 'per-session';
   /** Client metadata sent during `initialize`. */
@@ -1342,6 +1311,10 @@ class AcpSessionImpl implements AgentDriverSession {
 
   getContextUsage(): DriverContextUsage | undefined {
     return this.contextUsage;
+  }
+
+  isClosed(): boolean {
+    return this.connection.rpc.isClosed;
   }
 
   async setModel(_provider: string, id: string): Promise<void> {

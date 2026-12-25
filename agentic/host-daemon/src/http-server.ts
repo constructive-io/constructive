@@ -14,7 +14,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 
-import type { PermissionMode } from './contracts.js';
+import { isHarnessId, type PermissionMode } from './contracts.js';
 import { assertPermissionMode } from './permission-mode.js';
 import type { HostApprovalDecision, HostController, HostEvent, PromptInput } from './types.js';
 import { WorkspacePathError } from './workspace-ops.js';
@@ -440,11 +440,16 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
         const chatId = parts[1];
         const action = parts[2];
         if (action === 'prompt') {
+          const clientMessageId =
+            typeof body.clientMessageId === 'string' && body.clientMessageId.trim().length > 0
+              ? body.clientMessageId.trim()
+              : undefined;
           const input: PromptInput = {
             text: typeof body.text === 'string' ? body.text : '',
             whenBusy: body.whenBusy === 'steer' ? 'steer' : 'queue',
             images: Array.isArray(body.images) ? (body.images as PromptInput['images']) : undefined,
             clientId,
+            ...(clientMessageId !== undefined ? { clientMessageId } : {}),
           };
           sendJson(res, 202, await controller.prompt(chatId, input));
           return;
@@ -471,7 +476,15 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
           if (typeof body.provider !== 'string' || typeof body.id !== 'string') {
             throw new HttpError(400, 'provider and id are required');
           }
-          sendJson(res, 200, await controller.setModel(chatId, body.provider, body.id));
+          const explicitHarness =
+            typeof body.harness === 'string' && isHarnessId(body.harness)
+              ? body.harness
+              : undefined;
+          sendJson(
+            res,
+            200,
+            await controller.setModel(chatId, body.provider, body.id, explicitHarness),
+          );
           return;
         }
         if (action === 'thinking') {
@@ -495,12 +508,24 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
           resolvedBy: clientId,
           isRemote,
         });
-        const statusCode = result.resolved
-          ? 200
-          : result.reason?.toLowerCase().includes('desktop')
-            ? 403
-            : 409;
-        sendJson(res, statusCode, result);
+        const isDesktopOnly =
+          result.code === 'desktop_only' ||
+          (result.code === undefined && Boolean(result.reason?.toLowerCase().includes('desktop')));
+        const statusCode = result.resolved ? 200 : isDesktopOnly ? 403 : 409;
+        sendJson(
+          res,
+          statusCode,
+          result.resolved
+            ? { resolved: true }
+            : {
+              resolved: false,
+              ...(result.code !== undefined ? { code: result.code } : {}),
+              ...(result.priorDecision !== undefined
+                ? { priorDecision: result.priorDecision }
+                : {}),
+              ...(result.reason !== undefined ? { reason: result.reason } : {}),
+            },
+        );
         return;
       }
 

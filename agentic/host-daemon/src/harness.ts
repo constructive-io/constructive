@@ -52,12 +52,16 @@ export interface HarnessTurnInput {
 
 export interface HarnessSession {
   readonly id: string;
-  runTurn(input: HarnessTurnInput): Promise<{ finalText: string; finalThinking?: string }>;
+  runTurn(
+    input: HarnessTurnInput,
+  ): Promise<{ finalText: string; finalThinking?: string; stopReason?: string }>;
   steer(text: string): void;
   setModel?(provider: string, id: string): Promise<void>;
   setThinkingLevel?(level: string): Promise<void>;
   setPermissionMode?(mode: PermissionMode): Promise<void>;
   getExternalSessionRef?(): ExternalSessionRef | undefined;
+  /** True once the agent is gone; the next turn then needs a new session. */
+  isClosed?(): boolean;
   dispose(): Promise<void>;
 }
 
@@ -92,7 +96,7 @@ export type ScriptedTurnHandler = (ctx: {
   steered: string[];
   signal: AbortSignal;
   callbacks: HarnessTurnCallbacks;
-}) => Promise<{ finalText: string; finalThinking?: string }>;
+}) => Promise<{ finalText: string; finalThinking?: string; stopReason?: string }>;
 
 export interface DriverHostHarnessOptions {
   /** Host machine identifier stamped on emitted `ExternalSessionRef`. */
@@ -372,6 +376,7 @@ export function createDriverHostHarness(
           return {
             finalText: result.finalText,
             ...(result.finalThinking !== undefined ? { finalThinking: result.finalThinking } : {}),
+            ...(result.stopReason !== undefined ? { stopReason: result.stopReason } : {}),
           };
         },
 
@@ -396,6 +401,10 @@ export function createDriverHostHarness(
 
         getExternalSessionRef() {
           return driverSession.getExternalSessionRef();
+        },
+
+        isClosed() {
+          return driverSession.isClosed?.() ?? false;
         },
 
         async dispose() {
