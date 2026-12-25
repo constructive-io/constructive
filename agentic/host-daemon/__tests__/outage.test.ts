@@ -124,4 +124,69 @@ describe('sync mirror retry', () => {
     await until(async () => statuses.length > 0);
     expect(statuses).toEqual(['idle']);
   });
+
+  const gqlMirror = (updateStatus: (status: string) => Promise<void>) =>
+    createRunLogSyncMirror({
+      gql: {
+        listRuns: async () => [],
+        createRun: async () => ({ id: 'run-1' }),
+        appendEvent: async () => {},
+        listEvents: async () => [],
+        updateRun: async (_id: string, patch: { status?: string }) => {
+          if (patch.status) await updateStatus(patch.status);
+        },
+      } as never,
+      retryInitialMs: 2,
+      retryMaxMs: 2,
+    });
+  const running = { ...snapshot, activeTurnId: 't1' } as HostChatSnapshot;
+  const finished = {
+    ...snapshot,
+    messages: [...snapshot.messages, { id: 'a1', role: 'assistant', text: 'done', at: 3 }],
+  } as HostChatSnapshot;
+
+  it('does not let a retry of a running snapshot overwrite the queued completion', async () => {
+    const statuses: string[] = [];
+    let calls = 0;
+    const mirror = gqlMirror(async (status) => {
+      calls += 1;
+      if (calls === 1) throw new Error('ECONNRESET');
+      // Hold the chat's queue long enough for the retry timer to fire behind it.
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      statuses.push(status);
+    });
+
+    await mirror.onSnapshotChanged(running, workspace);
+    const second = mirror.onSnapshotChanged(running, workspace);
+    const done = mirror.onSnapshotChanged(finished, workspace);
+    await Promise.all([second, done]);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await mirror.flush();
+
+    expect(statuses[statuses.length - 1]).toBe('idle');
+  });
+
+  it('writes the completion when a running write was applied but its response lost', async () => {
+    let server = '';
+    let lose = false;
+    const mirror = gqlMirror(async (status) => {
+      server = status;
+      if (lose) {
+        lose = false;
+        throw new Error('ECONNRESET');
+      }
+    });
+
+    await mirror.onSnapshotChanged(snapshot, workspace);
+    lose = true;
+    const more = {
+      ...running,
+      messages: [...snapshot.messages, { id: 'u2', role: 'user', text: 'again', at: 4 }],
+    } as HostChatSnapshot;
+    void mirror.onSnapshotChanged(more, workspace);
+    await mirror.onSnapshotChanged({ ...more, activeTurnId: undefined }, workspace);
+    await mirror.flush();
+
+    expect(server).toBe('idle');
+  });
 });

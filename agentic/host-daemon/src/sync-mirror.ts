@@ -502,80 +502,93 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
     state.retryAttempts += 1;
     state.retryTimer = setTimeout(() => {
       state.retryTimer = undefined;
-      void sync(state.latest.snapshot, state.latest.workspace);
+      // Read the snapshot when the task runs, not now: a newer one may be queued,
+      // and an older one written after it would mark a finished chat running.
+      void enqueueForChat(chatId, (queued) =>
+        write(chatId, queued, queued.latest.snapshot, queued.latest.workspace),
+      );
     }, delay);
     state.retryTimer.unref?.();
   };
 
-  const sync = (snapshot: HostChatSnapshot, workspace: HostWorkspace): Promise<void> => {
-    const chatId = snapshot.chat.id;
-    return enqueueForChat(chatId, async (state) => {
-      state.latest = { snapshot, workspace };
-      const fresh = projectDeltaEntries(state, snapshot, workspace);
-      if (fresh.length > 0) {
-        state.pendingEntries.push(...fresh);
-      }
-      if (state.pendingEntries.length === 0 && !state.statusBehind) return;
+  const write = async (
+    chatId: string,
+    state: ChatSyncState,
+    snapshot: HostChatSnapshot,
+    workspace: HostWorkspace,
+  ): Promise<void> => {
+    const fresh = projectDeltaEntries(state, snapshot, workspace);
+    if (fresh.length > 0) {
+      state.pendingEntries.push(...fresh);
+    }
+    if (state.pendingEntries.length === 0 && !state.statusBehind) return;
 
-      let target: ResolvedRunLogTarget | null;
-      try {
-        target = await resolveTarget(chatId, state, snapshot, workspace);
-      } catch (err) {
-        opts.onError?.(err, { chatId, phase: 'resolve' });
-        scheduleRetry(chatId, state);
-        return;
-      }
-      if (!target) return;
+    let target: ResolvedRunLogTarget | null;
+    try {
+      target = await resolveTarget(chatId, state, snapshot, workspace);
+    } catch (err) {
+      opts.onError?.(err, { chatId, phase: 'resolve' });
+      scheduleRetry(chatId, state);
+      return;
+    }
+    if (!target) return;
 
-      let fitted: SyncTranscriptEntry[];
-      try {
-        fitted = applyFit
-          ? state.pendingEntries.flatMap((entry) => fitRunLogEntry(entry))
-          : state.pendingEntries.slice();
-      } catch (err) {
-        opts.onError?.(err, { chatId, phase: 'append' });
-        return;
-      }
+    let fitted: SyncTranscriptEntry[];
+    try {
+      fitted = applyFit
+        ? state.pendingEntries.flatMap((entry) => fitRunLogEntry(entry))
+        : state.pendingEntries.slice();
+    } catch (err) {
+      opts.onError?.(err, { chatId, phase: 'append' });
+      return;
+    }
 
-      try {
-        const records = fitted.length
-          ? await target.store.append(target.runId, fitted, {
-              transcriptFormat: PI_TRANSCRIPT_FORMAT,
-              transcriptVersion: PI_TRANSCRIPT_VERSION,
-            })
-          : [];
-        state.pendingEntries = [];
-        state.statusBehind = false;
-        if (gqlClient && state.cachedGqlTarget) {
-          const desiredStatus: RunStatus = snapshot.activeTurnId ? 'running' : 'idle';
-          if (state.lastRunStatus !== desiredStatus) {
-            try {
-              await gqlClient.updateRun(state.cachedGqlTarget.runId, { status: desiredStatus });
-              state.lastRunStatus = desiredStatus;
-            } catch (err) {
-              state.statusBehind = true;
-              opts.onError?.(err, { chatId, phase: 'append' });
-            }
+    try {
+      const records = fitted.length
+        ? await target.store.append(target.runId, fitted, {
+            transcriptFormat: PI_TRANSCRIPT_FORMAT,
+            transcriptVersion: PI_TRANSCRIPT_VERSION,
+          })
+        : [];
+      state.pendingEntries = [];
+      state.statusBehind = false;
+      if (gqlClient && state.cachedGqlTarget) {
+        const desiredStatus: RunStatus = snapshot.activeTurnId ? 'running' : 'idle';
+        if (state.lastRunStatus !== desiredStatus) {
+          try {
+            await gqlClient.updateRun(state.cachedGqlTarget.runId, { status: desiredStatus });
+            state.lastRunStatus = desiredStatus;
+          } catch (err) {
+            state.statusBehind = true;
+          // A lost response may still have been applied, so the server's status is unknown.
+          state.lastRunStatus = undefined;
+            opts.onError?.(err, { chatId, phase: 'append' });
           }
         }
-        if (state.statusBehind) {
-          scheduleRetry(chatId, state);
-        } else {
-          state.retryAttempts = 0;
-          clearRetry(state);
-        }
-        if (fitted.length === 0) return;
-        opts.onSynced?.({
-          chatId,
-          runId: target.runId,
-          writtenCount: records.length,
-          records,
-        });
-      } catch (err) {
-        opts.onError?.(err, { chatId, phase: 'append' });
-        scheduleRetry(chatId, state);
       }
-    });
+      if (state.statusBehind) {
+        scheduleRetry(chatId, state);
+      } else {
+        state.retryAttempts = 0;
+        clearRetry(state);
+      }
+      if (fitted.length === 0) return;
+      opts.onSynced?.({
+        chatId,
+        runId: target.runId,
+        writtenCount: records.length,
+        records,
+      });
+    } catch (err) {
+      opts.onError?.(err, { chatId, phase: 'append' });
+      scheduleRetry(chatId, state);
+    }
+  };
+
+  const sync = (snapshot: HostChatSnapshot, workspace: HostWorkspace): Promise<void> => {
+    const chatId = snapshot.chat.id;
+    getOrCreateState(chatId).latest = { snapshot, workspace };
+    return enqueueForChat(chatId, (state) => write(chatId, state, snapshot, workspace));
   };
 
   return {
