@@ -1,4 +1,5 @@
 import type { ToolFailure } from '@agentic-kit/harness';
+import type { GraphQLAdapter, QueryResult } from '@constructive-io/graphql-query/runtime';
 import { api } from '@constructive-io/sdk';
 
 import { failureText, signedOutFailure } from './failure';
@@ -7,6 +8,15 @@ import { getHost, noBackendReason, readAccount, readBackendConfig, replaceCall, 
 
 
 export type UnreachableCause = 'network' | 'server' | 'rate-limited' | 'auth' | 'error';
+
+type ProbeNode = {
+  id?: string;
+  name?: string | null;
+  ownerId?: string | null;
+  hash?: string | null;
+  suspendedAt?: string | null;
+  suspendedReason?: string | null;
+};
 
 export type DatabaseProbe =
   | { status: 'found'; databaseId: string; name?: string; ownerId?: string; hash?: string }
@@ -22,28 +32,10 @@ export type DatabaseProbe =
   | { status: 'missing'; databaseId: string }
   | { status: 'unreachable'; databaseId: string; cause: UnreachableCause; detail: string };
 
-type ProbeNode = {
-  id: string;
-  name?: string | null;
-  ownerId?: string | null;
-  hash?: string | null;
-  suspendedAt?: string | null;
-  suspendedReason?: string | null;
-};
-
-type ProbePayload = { databases: { nodes: ProbeNode[] } | null };
-
-const FIELDS = 'id name ownerId hash suspendedAt suspendedReason';
 // A backend from before `hash` and the suspension columns.
-const BASIC_FIELDS = 'id name ownerId';
+const BASIC_SELECT = { id: true, name: true, ownerId: true } as const;
+const SELECT = { ...BASIC_SELECT, hash: true, suspendedAt: true, suspendedReason: true } as const;
 const NEWER_FIELD_RE = /\b(hash|suspended_?at|suspended_?reason)\b/i;
-
-const document = (databaseId: string, fields: string) => `
-    query ProbeDatabase {
-      databases(where: { id: { equalTo: ${JSON.stringify(databaseId)} } }, first: 1) {
-        nodes { ${fields} }
-      }
-    }`;
 
 // Liveness probe for a bound database, on the platform api. Only 'missing'
 // means the binding is dead: the backend answered and the account can't see
@@ -66,20 +58,24 @@ export async function probeDatabase(args: {
 }): Promise<DatabaseProbe> {
   const post = args.post ?? postGraphQL;
   const { databaseId } = args;
-  const ask = (fields: string) =>
-    post<ProbePayload>({
-      endpoint: args.endpoint,
-      headers: { Authorization: `Bearer ${args.bearer}` },
-      query: document(databaseId, fields),
-    });
+  const headers = { Authorization: `Bearer ${args.bearer}` };
+  const adapter: GraphQLAdapter = {
+    async execute<T>(query: string, variables?: Record<string, unknown>): Promise<QueryResult<T>> {
+      const { data, errors } = await post<T>({ endpoint: args.endpoint, headers, query, variables });
+      return errors.length > 0 ? { ok: false, data: null, errors } : { ok: true, data: data as T, errors: undefined };
+    },
+  };
+  const { database } = api.createClient({ adapter });
+  const ask = (select: typeof BASIC_SELECT | typeof SELECT) =>
+    database.findMany({ select, where: { id: { equalTo: databaseId } }, first: 1 }).execute();
 
-  let result = await ask(FIELDS);
-  if (result.errors.length > 0 && result.errors.some((e) => NEWER_FIELD_RE.test(e?.message ?? ''))) {
-    result = await ask(BASIC_FIELDS);
+  let result = await ask(SELECT);
+  if (result.ok === false && result.errors.some((e) => NEWER_FIELD_RE.test(e?.message ?? ''))) {
+    result = await ask(BASIC_SELECT);
   }
-  if (result.errors.length > 0) return unreachable(databaseId, result.errors, args.signInHint);
+  if (result.ok === false) return unreachable(databaseId, result.errors, args.signInHint);
 
-  const nodes = result.data?.databases?.nodes;
+  const nodes: ProbeNode[] | undefined = result.data?.databases?.nodes;
   if (!Array.isArray(nodes)) {
     return { status: 'unreachable', databaseId, cause: 'error', detail: 'the backend answered without a databases list' };
   }

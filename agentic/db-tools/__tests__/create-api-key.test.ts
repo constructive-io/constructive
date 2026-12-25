@@ -10,7 +10,7 @@ jest.mock('@constructive-io/sdk', () => ({ auth: { createClient: jest.fn() } }))
 
 import { auth } from '@constructive-io/sdk';
 
-import { resolveDataToken, resolveProjectContext } from '../src/context';
+import { deriveSubdomainEndpoint, resolveDataToken, resolveProjectContext } from '../src/context';
 import { getHost } from '../src/host';
 import {
   createApiKeyTool,
@@ -61,7 +61,12 @@ function makeClient(
         unwrap: async (): Promise<unknown> => ({ principalEntity: existingScopeRow }),
       }),
     },
-    mutation: { createApiKey },
+    mutation: {
+      createApiKey,
+      createPrincipal: jest.fn().mockReturnValue({
+        execute: async (): Promise<unknown> => ({ ok: true, data: { createPrincipal: { result: 'prin-1' } } }),
+      }),
+    },
   };
 }
 
@@ -73,25 +78,6 @@ function makeHost(overrides: Record<string, unknown> = {}) {
     requestStepUp: jest.fn(async (): Promise<boolean> => true),
     ...overrides,
   };
-}
-
-function mockFetchWith(entityIdsSupported: boolean) {
-  return jest.fn(async (_url: unknown, init: { body?: string } | undefined) => {
-    const body = String(init?.body ?? '');
-    const json = body.includes('__type')
-      ? {
-        data: {
-          __type: {
-            inputFields: [
-              { name: 'name' },
-              ...(entityIdsSupported ? [{ name: 'entityIds' }, { name: 'isReadOnly' }] : []),
-            ],
-          },
-        },
-      }
-      : { data: { createPrincipal: { result: 'prin-1' } } };
-    return new Response(JSON.stringify(json), { status: 200 });
-  });
 }
 
 const ctx: HarnessToolContext = { cwd: '/tmp/project' };
@@ -154,28 +140,111 @@ describe('create_api_key execute', () => {
     expect(mockCreateClient).not.toHaveBeenCalled();
   });
 
-  it('fails explicit when scoping is requested but the surface is absent', async () => {
+  const refusedCreate = (...messages: string[]) => ({
+    ok: false,
+    data: undefined as unknown,
+    errors: messages.map((message) => ({ message, extensions: { code: 'BAD_USER_INPUT' } })),
+  });
+
+  const clientRefusingCreate = (refusal: unknown) => {
+    const client = makeClient([MINTED]);
+    client.mutation.createPrincipal.mockReturnValue({ execute: async (): Promise<unknown> => refusal });
+    mockCreateClient.mockReturnValue(client);
+    return client;
+  };
+
+  const unknownField = (field: string) =>
+    `Variable "$input" got invalid value; Field "${field}" is not defined by type "CreatePrincipalInput".`;
+
+  it.each<[string, Record<string, unknown>, string[], string]>([
+    ['entity ids', { entity_ids: ['e-1'] }, ['entityIds'], 'no entityIds on createPrincipal'],
+    ['read-only', { read_only: true }, ['isReadOnly'], 'no isReadOnly on createPrincipal'],
+    ['both', { entity_ids: ['e-1'], read_only: true }, ['entityIds', 'isReadOnly'], 'no entityIds, isReadOnly on createPrincipal'],
+  ])('fails explicit, and never retries wider, when the backend cannot scope by %s', async (_what, scope, fields, named) => {
     useContext();
     mockGetHost.mockReturnValue(makeHost() as never);
-    mockToken.mockResolvedValue({ token: 'tok', userId: 'u1' });
-    const fetchMock = mockFetchWith(false);
-    global.fetch = fetchMock as never;
+    mockToken.mockResolvedValue({ token: 'tok' });
+    const client = clientRefusingCreate(refusedCreate(...fields.map(unknownField)));
+
+    const result = await run({ key_name: 'scoped key', ...scope });
+    expect(result.failure).toMatchObject({ code: 'unsupported', message: expect.stringContaining(named) });
+    expect(result.failure?.message).toMatch(/No key was minted/);
+    expect(client.mutation.createPrincipal).toHaveBeenCalledTimes(1);
+    expect(client.mutation.createApiKey).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['another refusal of a scoped create', { entity_ids: ['e-1'] }, 'Variable "$input" got invalid value; Expected type "UUID".'],
+    ['an unknown field of an unscoped create', {}, unknownField('entityIds')],
+  ])('keeps %s as the backend failure', async (_what, scope, message) => {
+    useContext();
+    mockGetHost.mockReturnValue(makeHost() as never);
+    mockToken.mockResolvedValue({ token: 'tok' });
+    const client = clientRefusingCreate(refusedCreate(message));
+
+    const result = await run({ key_name: 'k', ...scope });
+    expect(result.failure?.code).not.toBe('unsupported');
+    expect(result.failure?.message).toMatch(/^createPrincipal failed: /);
+    expect(client.mutation.createApiKey).not.toHaveBeenCalled();
+  });
+
+  it('mints nothing when the create names no principal', async () => {
+    useContext();
+    mockGetHost.mockReturnValue(makeHost() as never);
+    mockToken.mockResolvedValue({ token: 'tok' });
+    const client = clientRefusingCreate({ ok: true, data: { createPrincipal: { result: null } } });
+
+    const result = await run({ key_name: 'k' });
+    expect(result.failure?.code).toBe('no-rows-changed');
+    expect(client.mutation.createApiKey).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+    ['an unscoped key', {}, { name: 'k' }],
+    ['a scoped, read-only key', { entity_ids: ['e-1'], read_only: true }, { name: 'k', entityIds: ['e-1'], isReadOnly: true }],
+  ])('creates the principal of %s with the flat input', async (_what, scope, input) => {
+    useContext();
+    mockGetHost.mockReturnValue(makeHost() as never);
+    mockToken.mockResolvedValue({ token: 'tok' });
     const client = makeClient([MINTED]);
     mockCreateClient.mockReturnValue(client);
 
-    const result = await run({ key_name: 'scoped key', entity_ids: ['e-1'] });
-    expect(result.details.success).toBe(false);
-    expect(result.details.message).toMatch(/does not support scoping/);
-    expect(result.details.message).toMatch(/No key was minted/);
-    expect(client.mutation.createApiKey).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await run({ key_name: 'k', ...scope });
+    expect(client.mutation.createPrincipal).toHaveBeenCalledWith({ input }, { select: { result: true } });
+  });
+
+  it('reads the refusal of an older server through the generated client, in one request', async () => {
+    useContext();
+    mockGetHost.mockReturnValue(makeHost() as never);
+    mockToken.mockResolvedValue({ token: 'tok' });
+    const { auth: generated } = jest.requireActual('@constructive-io/sdk');
+    mockCreateClient.mockImplementationOnce(generated.createClient);
+    // The injected fetch stands for the backend, so the endpoint must not be a local one.
+    (deriveSubdomainEndpoint as jest.Mock).mockReturnValueOnce('http://auth-demo.example.test/graphql');
+    const sent: { query: string; variables: unknown }[] = [];
+    global.fetch = jest.fn(async (_url: unknown, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      sent.push(body);
+      const reply = /createPrincipal\(/.test(body.query)
+        ? { errors: [{ message: unknownField('entityIds') }] }
+        : /principalEntity/i.test(body.query)
+          ? { data: { principalEntities: { nodes: [] as unknown[] } } }
+          : { data: { principals: { nodes: [] as unknown[] } } };
+      return new Response(JSON.stringify(reply), { status: 200 });
+    }) as never;
+
+    const result = await run({ key_name: 'k', entity_ids: ['e-1'] });
+    expect(result.failure?.code).toBe('unsupported');
+    const creates = sent.filter((request) => /createPrincipal\(/.test(request.query));
+    expect(creates).toHaveLength(1);
+    expect(creates[0].variables).toEqual({ input: { name: 'k', entityIds: ['e-1'] } });
+    expect(sent.some((request) => request.query.includes('__type('))).toBe(false);
   });
 
   it('refuses to reuse an existing principal for a scoped key', async () => {
     useContext();
     mockGetHost.mockReturnValue(makeHost() as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([MINTED], { id: 'prin-row', name: 'bot', userId: 'prin-user' });
     mockCreateClient.mockReturnValue(client);
 
@@ -185,27 +254,10 @@ describe('create_api_key execute', () => {
     expect(client.mutation.createApiKey).not.toHaveBeenCalled();
   });
 
-  it('fails explicit for a read-only request when isReadOnly is absent', async () => {
-    useContext();
-    mockGetHost.mockReturnValue(makeHost() as never);
-    mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = jest.fn(async () =>
-      new Response(JSON.stringify({ data: { __type: { inputFields: [{ name: 'name' }, { name: 'entityIds' }] } } }), { status: 200 }),
-    ) as never;
-    const client = makeClient([MINTED]);
-    mockCreateClient.mockReturnValue(client);
-
-    const result = await run({ key_name: 'ro key', read_only: true });
-    expect(result.details.success).toBe(false);
-    expect(result.details.message).toMatch(/isReadOnly/);
-    expect(client.mutation.createApiKey).not.toHaveBeenCalled();
-  });
-
   it('reuses an existing principal only after verifying it is unscoped', async () => {
     useContext();
     mockGetHost.mockReturnValue(makeHost() as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([MINTED], {
       id: 'prin-row',
       name: 'bot',
@@ -227,7 +279,6 @@ describe('create_api_key execute', () => {
     useContext();
     mockGetHost.mockReturnValue(makeHost() as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient(
       [MINTED],
       { id: 'prin-row', name: 'bot', userId: 'prin-user', isReadOnly: false },
@@ -245,7 +296,6 @@ describe('create_api_key execute', () => {
     useContext();
     mockGetHost.mockReturnValue(makeHost() as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([MINTED], { id: 'prin-row', name: 'bot', userId: 'prin-user', isReadOnly: true });
     mockCreateClient.mockReturnValue(client);
 
@@ -260,8 +310,6 @@ describe('create_api_key execute', () => {
     const host = makeHost();
     mockGetHost.mockReturnValue(host as never);
     mockToken.mockResolvedValue({ token: 'tok', userId: 'u1' });
-    const fetchMock = mockFetchWith(true);
-    global.fetch = fetchMock as never;
     const client = makeClient([MINTED]);
     mockCreateClient.mockReturnValue(client);
 
@@ -293,7 +341,6 @@ describe('create_api_key execute', () => {
     const host = makeHost();
     mockGetHost.mockReturnValue(host as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([STEP_UP, MINTED]);
     mockCreateClient.mockReturnValue(client);
 
@@ -313,7 +360,6 @@ describe('create_api_key execute', () => {
     useContext();
     mockGetHost.mockReturnValue(makeHost({ requestStepUp: undefined }) as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([STEP_UP]);
     mockCreateClient.mockReturnValue(client);
 
@@ -331,7 +377,6 @@ describe('create_api_key execute', () => {
     const host = makeHost(hostWithout);
     mockGetHost.mockReturnValue(host as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([refusedMint({ attribute: 'mfa', methods: ['totp'] }), MINTED]);
     mockCreateClient.mockReturnValue(client);
 
@@ -351,7 +396,6 @@ describe('create_api_key execute', () => {
     const host = makeHost();
     mockGetHost.mockReturnValue(host as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([refusedMint(), MINTED]);
     mockCreateClient.mockReturnValue(client);
 
@@ -369,7 +413,6 @@ describe('create_api_key execute', () => {
     const host = makeHost({ requestStepUp: undefined });
     mockGetHost.mockReturnValue(host as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([mint]);
     mockCreateClient.mockReturnValue(client);
 
@@ -387,7 +430,6 @@ describe('create_api_key execute', () => {
     const host = makeHost({ requestStepUp: jest.fn(async () => false) });
     mockGetHost.mockReturnValue(host as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     const client = makeClient([STEP_UP, MINTED]);
     mockCreateClient.mockReturnValue(client);
 
@@ -408,7 +450,6 @@ describe('create_api_key execute', () => {
     });
     mockGetHost.mockReturnValue(host as never);
     mockToken.mockResolvedValue({ token: 'tok' });
-    global.fetch = mockFetchWith(true) as never;
     mockCreateClient.mockReturnValue(makeClient([MINTED]));
 
     const result = await run({ key_name: 'deploy bot' });

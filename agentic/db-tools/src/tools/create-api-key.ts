@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { deriveSubdomainEndpoint, type ProjectContext } from '../context';
 import { failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, passwordMeetsStepUp, type Result, stepUpWords, suggest } from '../failure';
-import { classifyBackendErrors, type GraphQLError, postGraphQL, statusAdapter } from '../graphql-http';
+import { classifyBackendErrors, type GraphQLError, statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
 
@@ -79,24 +79,6 @@ export function describeScope(entityIds: string[] | undefined, readOnly: boolean
   return parts.join(', ');
 }
 
-// The plain fetch, read at call time. postGraphQL keeps a 403's body, so a
-// deleted or suspended database's ACCESS_SUSPENDED reaches the caller.
-async function rawGraphql(
-  endpoint: string,
-  token: string | undefined,
-  query: string,
-  variables?: Record<string, unknown>,
-): Promise<{ data?: Record<string, unknown>; errors?: GraphQLError[] }> {
-  const result = await postGraphQL<Record<string, unknown>>({
-    endpoint,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    query,
-    variables,
-    fetchFn: (input, init) => fetch(input, init),
-  });
-  return { data: result.data ?? undefined, errors: result.errors.length > 0 ? result.errors : undefined };
-}
-
 const UNAVAILABLE_MESSAGE =
   'The app database is unavailable: the backend answered ACCESS_SUSPENDED, so it was deleted or is suspended. No key was minted.';
 
@@ -106,16 +88,12 @@ const isSuspended = (errors: readonly GraphQLError[] | undefined) =>
 const unavailable = (): ToolResult =>
   fail({ code: 'database-unavailable', message: UNAVAILABLE_MESSAGE }, { code: 'database-unavailable' });
 
-async function createPrincipalInputFields(endpoint: string): Promise<Set<string> | 'unavailable'> {
-  const probe = await rawGraphql(
-    endpoint,
-    undefined,
-    '{ __type(name: "CreatePrincipalInput") { inputFields { name } } }',
-  );
-  if (isSuspended(probe.errors)) return 'unavailable';
-  const type = probe.data?.__type as { inputFields?: { name: string }[] } | null | undefined;
-  return new Set((type?.inputFields ?? []).map((f) => f.name));
-}
+// An older CreatePrincipalInput lacks the scope fields. graphql-js rejects the variable before the mutation runs,
+// so the refusal is a safe answer to whether this deployment can scope a principal.
+const UNKNOWN_SCOPE_FIELD_RE = /Field "(entityIds|isReadOnly)" is not defined by type "CreatePrincipalInput"/;
+
+const unsupportedScopeFields = (errors: readonly GraphQLError[]): string[] =>
+  errors.map((error) => UNKNOWN_SCOPE_FIELD_RE.exec(error?.message ?? '')?.[1]).filter(Boolean);
 
 type Params = z.infer<typeof CreateApiKeyZod>;
 
@@ -191,23 +169,6 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
     const unscoped = suggest('create_api_key', without(['entity_ids', 'read_only']), 'Mint an unscoped key that acts as the signed-in app user');
     const newPrincipal = suggest('create_api_key', without(['principal_name']), 'Mint the key under a principal name that is free', ['principal_name']);
     try {
-      if (scoped) {
-        const fields = await createPrincipalInputFields(authEndpoint);
-        if (fields === 'unavailable') return unavailable();
-        const missing = [
-          ...(params.entity_ids?.length && !fields.has('entityIds') ? ['entityIds'] : []),
-          ...(params.read_only === true && !fields.has('isReadOnly') ? ['isReadOnly'] : []),
-        ];
-        if (missing.length) {
-          return fail({
-            code: 'unsupported',
-            message: `This deployment does not support scoping a principal at create time (no ${missing.join(', ')} on createPrincipal). No key was minted.`,
-            hint: 'If an unscoped key that acts as the signed-in user is acceptable, try again without the scope and without read-only.',
-            calls: [unscoped],
-          });
-        }
-      }
-
       const dbAuth = auth.createClient({
         adapter: statusAdapter(authEndpoint, { Authorization: `Bearer ${token}` }),
       });
@@ -248,25 +209,32 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
         }
       }
       if (!principalId) {
-        // The SDK's PrincipalModel.create sends a nested {principal} input, but
-        // the live CreatePrincipalInput is flat and its payload only exposes
-        // `result: UUID` — raw GraphQL is the only working surface.
-        const created = await rawGraphql(
-          authEndpoint,
-          token,
-          'mutation ($input: CreatePrincipalInput!) { createPrincipal(input: $input) { result } }',
-          {
-            input: {
-              name: principalName,
-              ...(params.entity_ids?.length && { entityIds: params.entity_ids }),
-              ...(params.read_only !== undefined && { isReadOnly: params.read_only }),
+        const created = await dbAuth.mutation
+          .createPrincipal(
+            {
+              input: {
+                name: principalName,
+                ...(params.entity_ids?.length && { entityIds: params.entity_ids }),
+                ...(params.read_only !== undefined && { isReadOnly: params.read_only }),
+              },
             },
-          },
-        );
-        if (isSuspended(created.errors)) return unavailable();
-        if (created.errors?.length) return fail(failureFromErrors(created.errors, 'createPrincipal failed'));
-        const payload = created.data?.createPrincipal as { result?: string } | undefined;
-        principalId = payload?.result;
+            { select: { result: true } },
+          )
+          .execute();
+        if (created.ok === false) {
+          if (isSuspended(created.errors)) return unavailable();
+          const missing = scoped ? unsupportedScopeFields(created.errors) : [];
+          if (missing.length) {
+            return fail({
+              code: 'unsupported',
+              message: `This deployment does not support scoping a principal at create time (no ${missing.join(', ')} on createPrincipal). No key was minted.`,
+              hint: 'If an unscoped key that acts as the signed-in user is acceptable, try again without the scope and without read-only.',
+              calls: [unscoped],
+            });
+          }
+          return fail(failureFromErrors(created.errors, 'createPrincipal failed'));
+        }
+        principalId = created.data?.createPrincipal?.result ?? undefined;
         if (!principalId) return fail(noRowCreated(`Failed to create the principal "${principalName}"`));
       }
 

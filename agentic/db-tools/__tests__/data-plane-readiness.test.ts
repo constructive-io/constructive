@@ -9,7 +9,8 @@ const mockListOwn = jest.fn();
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
-    createClient: () => ({
+    createClient: (config: unknown) => ({
+      database: jest.requireActual('@constructive-io/sdk').api.createClient(config).database,
       mutation: {
         requestDatabase: (...args: unknown[]) => ({ unwrap: () => mockRequestDatabase(...args) }),
       },

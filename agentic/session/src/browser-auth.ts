@@ -67,11 +67,39 @@ type SignInOptionsRecord = {
   nativeSignUpHandoff?: boolean | null;
 };
 
-const SIGN_IN_OPTIONS_BASE_FIELDS = ['allowPasswordSignIn', 'allowIdentitySignIn', 'identityProviders'];
+const SIGN_IN_OPTIONS_BASE_SELECT = { allowPasswordSignIn: true, allowIdentitySignIn: true, identityProviders: true } as const;
+const SIGN_IN_OPTIONS_SELECT = { ...SIGN_IN_OPTIONS_BASE_SELECT, nativeSignUpHandoff: true } as const;
 
-function signInOptionsQuery(withHandoff: boolean): string {
-  const fields = withHandoff ? [...SIGN_IN_OPTIONS_BASE_FIELDS, 'nativeSignUpHandoff'] : SIGN_IN_OPTIONS_BASE_FIELDS;
-  return `query SignInOptions { signInOptions { ${fields.join(' ')} } }`;
+type AuthAdapter = NonNullable<Parameters<typeof auth.createClient>[0]['adapter']>;
+type AuthErrors = Extract<Awaited<ReturnType<AuthAdapter['execute']>>, { ok: false }>['errors'];
+
+/**
+ * The generated auth client of one realm: `bearer` must belong to the realm of `endpoint`. Unlike the SDK's own
+ * FetchAdapter it keeps the errors of a non-2xx answer, which is how an older server names a field it lacks.
+ */
+function realmClient(endpoint: Endpoint, bearer?: string) {
+  const httpClient = trackedFetch(endpoint);
+  const adapter: AuthAdapter = {
+    async execute<T>(document: string, variables?: Record<string, unknown>) {
+      const response = await httpClient.fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {})
+        },
+        body: JSON.stringify({ query: document, variables })
+      });
+      const text = await response.text();
+      const body = (text ? JSON.parse(text) : null) as { data?: T; errors?: AuthErrors } | null;
+      const errors = Array.isArray(body?.errors) && body.errors.length > 0
+        ? body.errors
+        : response.ok ? undefined : [{ message: `HTTP ${response.status}` }];
+      return errors
+        ? { ok: false as const, data: null, errors }
+        : { ok: true as const, data: (body?.data ?? null) as T, errors: undefined };
+    }
+  };
+  return { client: auth.createClient({ adapter }), status: httpClient.status };
 }
 
 function browserSignInError(kind: SignInErrorKind, message: string, code?: string): SignInError {
@@ -167,29 +195,18 @@ function isUnknownField(err: unknown, field: string): boolean {
 }
 
 async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean): Promise<SignInOptions> {
-  const httpClient = trackedFetch(authEndpoint);
-  let response: Response;
-  let body: unknown;
+  const { client, status } = realmClient(authEndpoint);
+  let result;
   try {
-    response = await httpClient.fetch(authEndpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query: signInOptionsQuery(withHandoff) })
-    });
-    const text = await response.text();
-    body = text ? (JSON.parse(text) as unknown) : null;
+    result = await client.query
+      .signInOptions({ select: withHandoff ? SIGN_IN_OPTIONS_SELECT : SIGN_IN_OPTIONS_BASE_SELECT })
+      .execute();
   } catch (err) {
-    throw browserSignInFailure(err, authEndpoint, httpClient.status(), 'sign-in options check');
+    throw browserSignInFailure(err, authEndpoint, status(), 'sign-in options check');
   }
 
-  const parsed = body && typeof body === 'object' && !Array.isArray(body)
-    ? (body as { data?: { signInOptions?: SignInOptionsRecord | null }; errors?: unknown[] })
-    : null;
-
-  if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
-    const messages = parsed.errors
-      .map((entry) => (entry && typeof entry === 'object' && typeof (entry as { message?: unknown }).message === 'string' ? (entry as { message: string }).message : ''))
-      .filter(Boolean);
+  if (!result.ok) {
+    const messages = result.errors.map((error) => error?.message ?? '');
     for (const message of messages) {
       if (isUnknownField(message, 'signInOptions')) {
         throw new UnknownGraphQLFieldError('signInOptions', message);
@@ -202,18 +219,14 @@ async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean):
         }
       }
     }
-    throw browserSignInFailure({ errors: parsed.errors }, authEndpoint, httpClient.status(), 'sign-in options check');
+    throw browserSignInFailure({ errors: result.errors }, authEndpoint, status(), 'sign-in options check');
   }
 
-  if (!response.ok) {
-    throw browserSignInFailure(new Error(`HTTP ${response.status}`), authEndpoint, response.status, 'sign-in options check');
-  }
-
-  if (!parsed || !parsed.data || typeof parsed.data !== 'object' || !('signInOptions' in parsed.data)) {
+  if (!result.data || !('signInOptions' in result.data)) {
     throw browserSignInError('server-error', `The server at ${authEndpoint} returned no sign-in options.`);
   }
 
-  return parsed.data.signInOptions ? parseSignInOptions(parsed.data.signInOptions) : parseSignInOptions({});
+  return parseSignInOptions(result.data.signInOptions ?? {});
 }
 
 /**
@@ -675,55 +688,16 @@ export async function browserSignIn({
   }
 }
 
-const MINT_TENANT_OWNER_HANDOFF = `
-  mutation MintTenantOwnerHandoff($input: MintTenantOwnerHandoffInput!) {
-    mintTenantOwnerHandoff(input: $input) {
-      code
-      userId
-      mfaRequired
-      mfaSetupRequired
-      deviceApprovalRequired
-      mfaChallengeToken
-      deviceToken
-    }
-  }
-`;
-
-interface MintTenantOwnerHandoffRecord {
-  code?: string | null;
-  userId?: string | null;
-  mfaRequired?: boolean | null;
-  mfaSetupRequired?: boolean | null;
-  deviceApprovalRequired?: boolean | null;
-  deviceToken?: string | null;
-}
-
-const REQUEST_DEVICE_APPROVAL = `
-  mutation RequestDeviceApproval($input: RequestDeviceApprovalInput!) {
-    requestDeviceApproval(input: $input) {
-      result
-    }
-  }
-`;
-
 async function requestTenantDeviceApproval(
   tenantAuthEndpoint: Endpoint,
   userId: string,
   deviceToken: string
 ): Promise<boolean> {
   try {
-    const httpClient = trackedFetch(tenantAuthEndpoint);
-    const response = await httpClient.fetch(tenantAuthEndpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        query: REQUEST_DEVICE_APPROVAL,
-        variables: { input: { userId, deviceToken } }
-      })
-    });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { data?: { requestDeviceApproval?: { result?: unknown } | null } } | null;
-    return body?.data?.requestDeviceApproval?.result === true;
+    const result = await realmClient(tenantAuthEndpoint)
+      .client.mutation.requestDeviceApproval({ input: { userId, deviceToken } }, { select: { result: true } })
+      .execute();
+    return result.ok === true && result.data.requestDeviceApproval?.result === true;
   } catch {
     return false;
   }
@@ -739,44 +713,31 @@ async function mintTenantOwnerHandoff(
   codeChallenge: string,
   deviceToken?: string
 ): Promise<string> {
-  const httpClient = trackedFetch(authEndpoint);
-  let response: Response;
-  let body: unknown;
+  const { client, status } = realmClient(authEndpoint, platformBearer);
+  let result;
   try {
-    response = await httpClient.fetch(authEndpoint, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${platformBearer}`
-      },
-      body: JSON.stringify({
-        query: MINT_TENANT_OWNER_HANDOFF,
-        variables: {
-          input: {
-            databaseId,
-            codeChallenge,
-            ...(deviceToken ? { deviceToken } : {})
+    result = await client.mutation
+      .mintTenantOwnerHandoff(
+        { input: { databaseId, codeChallenge, ...(deviceToken ? { deviceToken } : {}) } },
+        {
+          select: {
+            code: true,
+            userId: true,
+            mfaRequired: true,
+            mfaSetupRequired: true,
+            deviceApprovalRequired: true,
+            deviceToken: true
           }
         }
-      })
-    });
-    body = (await response.json()) as unknown;
+      )
+      .execute();
   } catch (err) {
-    throw browserSignInFailure(err, authEndpoint, httpClient.status(), 'app owner handoff');
+    throw browserSignInFailure(err, authEndpoint, status(), 'app owner handoff');
   }
-  const parsed = body && typeof body === 'object' && !Array.isArray(body)
-    ? (body as { data?: { mintTenantOwnerHandoff?: MintTenantOwnerHandoffRecord | null }; errors?: unknown[] })
-    : null;
-  if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
-    throw browserSignInFailure({ errors: parsed.errors }, authEndpoint, httpClient.status(), 'app owner handoff');
+  if (!result.ok) {
+    throw browserSignInFailure({ errors: result.errors }, authEndpoint, status(), 'app owner handoff');
   }
-  if (!response.ok) {
-    throw browserSignInFailure(new Error(`HTTP ${response.status}`), authEndpoint, response.status, 'app owner handoff');
-  }
-  if (!parsed) {
-    throw browserSignInError('server-error', `The server at ${authEndpoint} returned no app owner handoff result.`);
-  }
-  const record = parsed.data?.mintTenantOwnerHandoff;
+  const record = result.data?.mintTenantOwnerHandoff;
   if (!record) {
     throw browserSignInError('server-error', `The server at ${authEndpoint} returned no app owner handoff result.`);
   }

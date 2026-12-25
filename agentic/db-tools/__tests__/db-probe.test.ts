@@ -104,6 +104,47 @@ describe('probeDatabase', () => {
     expect(mockPost).toHaveBeenCalledTimes(2);
     expect(mockPost.mock.calls[1][0].query).not.toMatch(/hash|suspended/);
   });
+
+  it('asks the generated database model, as the account, with the id as a variable', async () => {
+    mockPost.mockResolvedValue(answer([]));
+
+    await probe();
+
+    const [sent] = mockPost.mock.calls[0];
+    expect(sent.endpoint).toBe('http://api.localhost:3000/graphql');
+    expect(sent.headers).toEqual({ Authorization: 'Bearer account-token' });
+    expect(sent.query).toContain('query DatabaseQuery($where: DatabaseFilter, $first: Int)');
+    expect(sent.query).toMatch(/hash\s+suspendedAt\s+suspendedReason/);
+    expect(sent.query).not.toContain('db-1');
+    expect(sent.variables).toEqual({ where: { id: { equalTo: 'db-1' } }, first: 1 });
+  });
+
+  it.each(['suspendedAt', 'suspendedReason', 'suspended_at'])('selects only the older fields when the backend lacks %s', async (field) => {
+    mockPost
+      .mockResolvedValueOnce(failed(`Cannot query field "${field}" on type "Database".`))
+      .mockResolvedValueOnce(answer([]));
+
+    await expect(probe()).resolves.toEqual({ status: 'missing', databaseId: 'db-1' });
+
+    const [retry] = mockPost.mock.calls[1];
+    expect(retry.query).toMatch(/nodes\s*\{\s*id\s+name\s+ownerId\s*\}/);
+    expect(retry.variables).toEqual(mockPost.mock.calls[0][0].variables);
+  });
+
+  it('reports the refusal of the older selection, without a third request', async () => {
+    mockPost
+      .mockResolvedValueOnce(failed('Cannot query field "hash" on type "Database".'))
+      .mockResolvedValueOnce(failed('HTTP 502: Bad Gateway', { httpStatus: 502 }, 502));
+
+    await expect(probe()).resolves.toMatchObject({ status: 'unreachable', cause: 'server' });
+    expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read an answer without a databases list as missing', async () => {
+    mockPost.mockResolvedValue({ httpStatus: 200, data: { databases: null }, errors: [] });
+
+    await expect(probe()).resolves.toMatchObject({ status: 'unreachable', cause: 'error' });
+  });
 });
 
 describe('probeDatabaseDataPlane', () => {
