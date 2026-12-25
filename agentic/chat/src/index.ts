@@ -10,12 +10,8 @@ import {
   type AssistantMessageEventStream,
   type Context,
   createAssistantMessageEventStream,
-  createEmptyUsage,
   EventStream,
   getMessageText,
-  type LegacyChatMessage,
-  type LegacyGenerateInput,
-  type LegacyStreamingOptions,
   type ModelDescriptor,
   normalizeContext,
   type ProviderAdapter,
@@ -45,9 +41,6 @@ export * from '@agentic-kit/protocol';
 export { createAssistantMessageEventStream, EventStream, OllamaClient };
 export { AnthropicAdapter, OllamaAdapter, OpenAIAdapter };
 export type { AnthropicOptions, OpenAIOptions };
-
-export type ChatMessage = LegacyChatMessage;
-export type GenerateInput = LegacyGenerateInput;
 
 type NamedProviderAdapter = ProviderAdapter & { name?: string };
 
@@ -116,56 +109,6 @@ export class AgentKit {
     return Array.from(this.providers.keys());
   }
 
-  async generate(
-    input: LegacyGenerateInput,
-    options?: LegacyStreamingOptions
-  ): Promise<string | void> {
-    if (!this.current) {
-      throw new Error('No provider set. Call addProvider() first.');
-    }
-
-    const provider = this.current;
-    const model = createLegacyModel(provider, input.model, input.maxTokens);
-    const context = legacyInputToContext(input);
-    const streamOptions: StreamOptions = {
-      maxTokens: input.maxTokens,
-      temperature: input.temperature,
-    };
-
-    if (options?.onChunk || input.stream) {
-      options?.onStateChange?.('streaming');
-
-      try {
-        const response = streamWithProvider(provider, model, context, streamOptions);
-        for await (const event of response) {
-          if (event.type === 'text_delta') {
-            options?.onChunk?.(event.delta);
-          }
-        }
-        assertLegacyGenerateSucceeded(await response.result());
-        options?.onComplete?.();
-      } catch (error) {
-        options?.onError?.(error as Error);
-        throw error;
-      }
-
-      return;
-    }
-
-    try {
-      const message = assertLegacyGenerateSucceeded(
-        await completeWithProvider(provider, model, context, streamOptions)
-      );
-      options?.onStateChange?.('complete');
-      const text = getMessageText(message);
-      options?.onComplete?.();
-      return text;
-    } catch (error) {
-      options?.onError?.(error as Error);
-      throw error;
-    }
-  }
-
   async listModels(): Promise<string[]> {
     if (!this.current?.listModels) {
       return [];
@@ -206,63 +149,6 @@ export {
   unregisterProviders,
 };
 
-function legacyInputToContext(input: LegacyGenerateInput): Context {
-  const messages: Context['messages'] = input.messages
-    ? input.messages
-      .filter((message) => message.role !== 'system')
-      .map((message) =>
-        message.role === 'assistant'
-          ? {
-            role: 'assistant' as const,
-            api: 'legacy',
-            provider: 'legacy',
-            model: input.model,
-            content: [{ type: 'text' as const, text: message.content }],
-            usage: createEmptyUsage(),
-            stopReason: 'stop' as const,
-            timestamp: Date.now(),
-          }
-          : {
-            role: 'user' as const,
-            content: message.content,
-            timestamp: Date.now(),
-          }
-      )
-    : [{ role: 'user' as const, content: input.prompt ?? '', timestamp: Date.now() }];
-
-  const systemPrompt =
-    input.system ?? input.messages?.find((message) => message.role === 'system')?.content;
-
-  return {
-    systemPrompt,
-    messages,
-  };
-}
-
-function createLegacyModel(
-  provider: NamedProviderAdapter,
-  modelId: string,
-  maxTokens?: number
-): ModelDescriptor {
-  if (provider.createModel) {
-    return provider.createModel(modelId, {
-      maxOutputTokens: maxTokens,
-    });
-  }
-
-  return {
-    id: modelId,
-    name: modelId,
-    api: provider.api,
-    provider: getProviderName(provider),
-    baseUrl: '',
-    input: ['text'],
-    reasoning: false,
-    tools: true,
-    maxOutputTokens: maxTokens,
-  };
-}
-
 function streamWithProvider(
   provider: ProviderAdapter,
   model: ModelDescriptor,
@@ -277,28 +163,6 @@ function streamWithProvider(
   return provider.stream(model, transformedContext, options);
 }
 
-async function completeWithProvider(
-  provider: ProviderAdapter,
-  model: ModelDescriptor,
-  context: Context,
-  options?: StreamOptions
-): Promise<AssistantMessage> {
-  const response = streamWithProvider(provider, model, context, options);
-  return response.result();
-}
-
 function getProviderName(provider: NamedProviderAdapter): string {
   return provider.name ?? provider.provider;
-}
-
-function assertLegacyGenerateSucceeded(message: AssistantMessage): AssistantMessage {
-  if (message.stopReason === 'error' || message.stopReason === 'aborted') {
-    throw new Error(
-      message.errorMessage ??
-        (message.stopReason === 'aborted' ? 'Generation aborted.' : 'Generation failed.'),
-      { cause: message }
-    );
-  }
-
-  return message;
 }

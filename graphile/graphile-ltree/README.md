@@ -80,5 +80,4 @@ For a table with an ltree column `path`:
 |--------|---------|
 | `LtreeExtensionDetectionPlugin` | Scans pgRegistry for ltree/lquery codecs |
 | `LtreeCodecPlugin` | Registers `Ltree` scalar, maps ltree/lquery types |
-| `LtreeFolderFieldPlugin` | Adds virtual `{column}Folder` fields |
-| `createLtreeOperatorFactory()` | Connection filter operators for containment/glob |
+| `createFolderOperatorFactory()` | Connection filter operators for containment/glob |

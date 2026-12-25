@@ -237,7 +237,6 @@ export type { RoleAttributes, SchemaAclGrant, SchemaAclInfo, SchemaAclOptions } 
 export { introspectRoleGraph, introspectSchemaAcls } from './pg/acl';
 export type { ResolvedExposure, ResolvedPlane } from './pg/exposure';
 export {
-  resolveConstructiveExposure,
   resolveExposure,
   resolvePlanes,
   resolveReach,
