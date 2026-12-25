@@ -1778,8 +1778,6 @@ CRUD operations for HierarchyModule records.
 | `entityTableId` | UUID |
 | `getManagersFunction` | String |
 | `getSubordinatesFunction` | String |
-| `hierarchySprtTableId` | UUID |
-| `hierarchySprtTableName` | String |
 | `id` | UUID |
 | `isManagerOfFunction` | String |
 | `prefix` | String |
@@ -1788,11 +1786,10 @@ CRUD operations for HierarchyModule records.
 | `rebuildHierarchyFunction` | String |
 | `schemaId` | UUID |
 | `scope` | String |
-| `sprtTableName` | String |
 | `usersTableId` | UUID |
 
 **Required create fields:** `databaseId`, `entityTableId`, `scope`, `usersTableId`
-**Optional create fields (backend defaults):** `chartEdgeGrantsTableId`, `chartEdgeGrantsTableName`, `chartEdgesTableId`, `chartEdgesTableName`, `defaultCapabilities`, `entityField`, `getManagersFunction`, `getSubordinatesFunction`, `hierarchySprtTableId`, `hierarchySprtTableName`, `isManagerOfFunction`, `prefix`, `privateSchemaId`, `privateSchemaName`, `rebuildHierarchyFunction`, `schemaId`, `sprtTableName`
+**Optional create fields (backend defaults):** `chartEdgeGrantsTableId`, `chartEdgeGrantsTableName`, `chartEdgesTableId`, `chartEdgesTableName`, `defaultCapabilities`, `entityField`, `getManagersFunction`, `getSubordinatesFunction`, `isManagerOfFunction`, `prefix`, `privateSchemaId`, `privateSchemaName`, `rebuildHierarchyFunction`, `schemaId`
 
 ### `i-18-n-module`
 
@@ -2397,10 +2394,9 @@ CRUD operations for MembershipsModule records.
 | `publicSchemaName` | String |
 | `schemaId` | UUID |
 | `scope` | String |
-| `sprtTableId` | UUID |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `activeAppMembershipFunction`, `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `appMembershipAutoApprovesFunction`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`, `sprtTableId`
+**Optional create fields (backend defaults):** `activeAppMembershipFunction`, `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `appMembershipAutoApprovesFunction`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`
 
 ### `merkle-store-module`
 

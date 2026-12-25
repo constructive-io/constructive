@@ -7,10 +7,10 @@ beforeAll(async () => {
 });
 
 // A small module: two schemas, tables, a policy + grant + RLS (security),
-// a seed insert (fixtures), and a trigger function (functionality).
+// and a seed insert.
 const CHANGES: ClosureInputChange[] = [
   { name: 'schemas/app_public/schema', sql: 'CREATE SCHEMA app_public;' },
-  { name: 'schemas/app_private/schema', sql: 'CREATE SCHEMA app_private;' },
+  { name: 'schemas/reference_data/schema', sql: 'CREATE SCHEMA reference_data;' },
   {
     name: 'schemas/app_public/tables/orgs',
     sql: 'CREATE TABLE app_public.orgs (id uuid PRIMARY KEY);',
@@ -22,14 +22,14 @@ const CHANGES: ClosureInputChange[] = [
     dependencies: ['schemas/app_public/schema']
   },
   {
-    name: 'schemas/app_private/tables/sprt_org_members',
-    sql: 'CREATE TABLE app_private.sprt_org_members (user_id uuid, org_id uuid REFERENCES app_public.orgs (id));',
-    dependencies: ['schemas/app_private/schema']
+    name: 'schemas/reference_data/tables/visible_orgs',
+    sql: 'CREATE TABLE reference_data.visible_orgs (org_id uuid REFERENCES app_public.orgs (id));',
+    dependencies: ['schemas/reference_data/schema']
   },
   {
     name: 'schemas/app_public/policies/users_select',
     sql: `CREATE POLICY users_select ON app_public.users FOR SELECT TO authenticated
-            USING (org_id IN (SELECT org_id FROM app_private.sprt_org_members));`
+            USING (org_id IN (SELECT org_id FROM reference_data.visible_orgs));`
   },
   {
     name: 'schemas/app_public/grants/users_grant',
@@ -74,9 +74,9 @@ describe('resolveFixtureClosure', () => {
       ])
     );
 
-    // the policy references the SPRT table -> its prerequisite is pulled too
-    expect(closure.order).toContain('schemas/app_private/tables/sprt_org_members');
-    expect(closure.order).toContain('schemas/app_private/schema');
+    // the referenced lookup table and its schema are also prerequisites
+    expect(closure.order).toContain('schemas/reference_data/tables/visible_orgs');
+    expect(closure.order).toContain('schemas/reference_data/schema');
 
     // unrelated table and its grant stay out despite sharing the schema
     expect(closure.order).not.toContain('schemas/other/tables/widgets');

@@ -87,20 +87,20 @@ it('requires dropping every removed table that still references a selected table
 });
 
 it('recognizes org-scoped tables that also carry restrictive AuthzNotReadOnly policies', () => {
-  const sprtTables = { org_memberships_sprt: 'org' };
+  const sprtTables = { workspace_members: 'org' };
   const basePolicies = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({
     type: 'AuthzEntityMembership',
     privilege,
     permissive: true,
     disabled: false,
-    data: { entity_field: 'entity_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+    data: { entity_field: 'entity_id', sprt_table: 'workspace_members', membership_type: 2 }
   }));
   const readOnlyPolicies = ['INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({
     type: 'AuthzNotReadOnly',
     privilege,
     permissive: false,
     disabled: false,
-    data: { entity_field: 'entity_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+    data: { entity_field: 'entity_id', sprt_table: 'workspace_members', membership_type: 2 }
   }));
 
   const model = mergeLiveModel({
@@ -133,7 +133,7 @@ it('recognizes org-scoped tables that also carry restrictive AuthzNotReadOnly po
               privilege: 'INSERT',
               permissive: false,
               disabled: false,
-              data: { entity_field: 'other_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+              data: { entity_field: 'other_id', sprt_table: 'workspace_members', membership_type: 2 }
             }
           ]
         },
@@ -150,7 +150,7 @@ it('recognizes org-scoped tables that also carry restrictive AuthzNotReadOnly po
               privilege: 'SELECT',
               permissive: false,
               disabled: false,
-              data: { entity_field: 'entity_id', sprt_table: 'org_memberships_sprt', membership_type: 2 }
+              data: { entity_field: 'entity_id', sprt_table: 'workspace_members', membership_type: 2 }
             }
           ]
         }

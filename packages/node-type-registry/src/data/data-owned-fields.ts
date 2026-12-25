@@ -5,7 +5,7 @@ export const DataOwnedFields: NodeTypeDefinition = {
   slug: 'data_owned_fields',
   category: 'data',
   display_name: 'Owned Fields',
-  description: 'Restricts which user can modify specific columns in shared objects. Creates an AFTER UPDATE trigger that throws OWNED_PROPS when a non-owner tries to change protected fields. References fields by name in data jsonb.',
+  description: 'Lets only the owner modify the selected fields of a shared row. An attempt by another user to change those fields fails with OWNED_PROPS.',
   parameter_schema: {
     type: 'object',
     properties: {

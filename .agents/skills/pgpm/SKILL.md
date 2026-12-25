@@ -386,7 +386,7 @@ Consult these reference files for detailed documentation on specific topics:
 | [references/template-authoring.md](references/template-authoring.md) | Custom boilerplate authoring | Creating `.boilerplate.json`, placeholder system, question config |
 | [references/nextjs-app.md](references/nextjs-app.md) | Constructive Next.js app boilerplate | Setting up frontend app, project structure, auth flows, SDK generation |
 
-### Database Operations (from constructive-db)
+### Database Operations
 
 | Reference | Topic | Consult When |
 |-----------|-------|--------------|

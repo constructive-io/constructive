@@ -5,7 +5,7 @@ export const SearchVector: NodeTypeDefinition = {
   slug: 'search_vector',
   category: 'search',
   display_name: 'Vector Search',
-  description: 'Adds a vector embedding column with HNSW or IVFFlat index for similarity search. Supports configurable dimensions, distance metrics (cosine, l2, ip), per-field {field_name}_updated_at timestamp tracking (read-only in GraphQL), and automatic job enqueue triggers for embedding generation.',
+  description: 'Adds an indexed vector embedding column for similarity search. Supports configurable dimensions and distance metrics, optional automatic embedding jobs, and per-field {field_name}_updated_at timestamps that are read-only in GraphQL.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -50,7 +50,7 @@ export const SearchVector: NodeTypeDefinition = {
           type: 'string',
           format: 'column-ref'
         },
-        description: 'Column names that feed the embedding. Used by stale trigger to detect content changes.'
+        description: 'Source columns whose changes make the embedding stale.'
       },
 
       // ── Model config (optional — flows into job payload) ──────────
@@ -69,7 +69,7 @@ export const SearchVector: NodeTypeDefinition = {
       },
       enqueue_job: {
         type: 'boolean',
-        description: 'Auto-create trigger that enqueues embedding generation jobs',
+        description: 'Automatically queue embedding generation jobs',
         default: true
       },
       job_task_name: {
@@ -80,7 +80,7 @@ export const SearchVector: NodeTypeDefinition = {
       },
       chunks: {
         type: 'object',
-        description: 'Chunking configuration for long-text embedding. Creates an embedding_chunks record that drives automatic text splitting and per-chunk embedding. Omit to skip chunking.',
+        description: 'Settings for splitting long text and embedding each chunk separately. Omit to skip chunking.',
         properties: {
           content_field_name: {
             type: 'string',

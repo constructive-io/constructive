@@ -28,17 +28,9 @@ const log = new Logger('refusals');
  *
  * ## Flush identity
  *
- * A flush runs outside any tenant request, so it establishes its own identity
- * at the top of its transaction: the `platform-bootstrap` service principal
- * (`jwt.claims.user_id` / `principal_id`) attributed to the platform database
- * (`jwt.claims.database_id`, `entity_id`, `entity_type`) as the platform
- * `system` role type (`jwt.claims.role_type`), which the generated writer's
- * guard and RESTRICTIVE insert policy require. Those are the claims every
- * other unattended platform write carries; resolving them is the
- * claim-establishment step at the entry point, not a lookup inside the
- * function being called — `record_refusals` raises if the claims are missing.
- * Resolution is cached after the first success; a failure is reported by the
- * recorder as a failed flush (loud, every interval) and retried next time.
+ * Flushes run outside tenant requests and use an authorized platform identity.
+ * The recorder caches the first successful identity lookup. If the lookup
+ * fails, the recorder reports the failed flush and retries the lookup next time.
  *
  * @module refusals/recorder
  */
@@ -151,9 +143,8 @@ export interface PlatformRefusalRecorderOptions {
 }
 
 /**
- * The recorder the server runs: counts in memory, flushes into
- * `constructive_usage_private.record_refusals` on the platform pool under the
- * platform flush identity. Not started; the caller owns start/stop.
+ * Counts refusals in memory and persists batches under the platform identity.
+ * The caller starts and stops the recorder.
  */
 export const createPlatformRefusalRecorder = (
   opts: ConstructiveOptions,

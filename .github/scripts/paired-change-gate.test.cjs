@@ -117,11 +117,11 @@ test('parsePairedDb parses PR refs, URLs, SHAs, branches, none, and rejects inva
 test('parseKitchenSinkRun parses run URLs and numeric IDs', () => {
   assert.deepEqual(
     parseKitchenSinkRun(
-      'Kitchen-sink-run: https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/45459984762',
+      'Kitchen-sink-run: https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/1234',
     ),
     {
-      runId: '45459984762',
-      raw: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/45459984762',
+      runId: '1234',
+      raw: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/1234',
     },
   );
   assert.deepEqual(parseKitchenSinkRun('Kitchen-sink-run: 12345'), {
