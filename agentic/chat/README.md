@@ -19,7 +19,6 @@ provides:
 - structured streaming events for text, reasoning, and tool calls
 - model and provider registries
 - cross-provider message normalization for replay and handoff
-- a one-release compatibility wrapper for the legacy `AgentKit.generate()` API
 
 ## Installation
 
@@ -102,19 +101,3 @@ activate it.
 - `OpenAIAdapter`, `AnthropicAdapter`, `OllamaAdapter`
 - Types: `OpenAIOptions`, `AnthropicOptions`
 - `OllamaClient` for direct Ollama HTTP access.
-
-### Legacy Compatibility API
-
-`AgentKit` is still available for one transition release:
-
-```ts
-interface GenerateInput {
-  model: string;
-  prompt?: string;
-  messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
-  stream?: boolean;
-}
-```
-
-Use `createOpenAIKit`, `createAnthropicKit`, `createOllamaKit`, or
-`createMultiProviderKit()` if you still need the old prompt-only entrypoint.

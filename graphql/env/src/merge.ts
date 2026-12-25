@@ -82,8 +82,3 @@ export const getEnvOptions = (
   }
   return options;
 };
-
-/**
- * Alias - same as getEnvOptions
- */
-export const getConstructiveEnvOptions = getEnvOptions;
