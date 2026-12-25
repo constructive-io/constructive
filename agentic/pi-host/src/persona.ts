@@ -8,7 +8,8 @@
 // rather than a silent narrowing — an operator who wrote `apply_migration` into
 // a persona should hear that the coding lane does not offer it.
 
-import type { GraphQLClient } from '@agentic-kit/agent-conversation';
+import { createGraphQLRequestAdapter, type GraphQLClient } from '@agentic-kit/agent-conversation';
+import { agent } from '@constructive-io/sdk';
 
 export interface PersonaRow {
   id: string;
@@ -37,24 +38,15 @@ export interface SkillResource {
   body: string;
 }
 
-const PERSONA_FIELDS = 'id slug name systemPrompt resources config';
-
-const PERSONA_BY_SLUG = `query CodeTaskPersonaBySlug($databaseId: UUID!, $slug: String!) {
-  agentPersonas(
-    where: { databaseId: { equalTo: $databaseId }, slug: { equalTo: $slug } }
-    first: 1
-  ) { nodes { ${PERSONA_FIELDS} } }
-}`;
-
-const PERSONA_BY_ID = `query CodeTaskPersonaById($id: UUID!) {
-  agentPersona(id: $id) { ${PERSONA_FIELDS} }
-}`;
-
-const RESOURCES_BY_SLUG = `query CodeTaskPersonaResources($databaseId: UUID!, $slugs: [String!]) {
-  agentResources(
-    where: { databaseId: { equalTo: $databaseId }, slug: { in: $slugs }, isActive: { equalTo: true } }
-  ) { nodes { slug title kind body } }
-}`;
+const PERSONA_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  systemPrompt: true,
+  resources: true,
+  config: true
+} as const;
+const RESOURCE_SELECT = { slug: true, title: true, kind: true, body: true } as const;
 
 export class PersonaNotFoundError extends Error {
   constructor(readonly ref: string) {
@@ -100,26 +92,17 @@ export interface LoadPersonaInput {
 /** The persona row, or null when the run was given neither an id nor a slug. */
 export async function loadPersona(input: LoadPersonaInput): Promise<PersonaRow | null> {
   const { client, databaseId, personaId, personaSlug } = input;
+  if (!personaId && !personaSlug) return null;
 
-  if (personaId) {
-    const data = await client.request<{ agentPersona: PersonaRow | null }>(PERSONA_BY_ID, {
-      id: personaId
-    });
-    if (!data.agentPersona) throw new PersonaNotFoundError(`id ${personaId}`);
-    return data.agentPersona;
-  }
-
-  if (personaSlug) {
-    const data = await client.request<{ agentPersonas: { nodes: PersonaRow[] } }>(
-      PERSONA_BY_SLUG,
-      { databaseId, slug: personaSlug }
-    );
-    const persona = data.agentPersonas?.nodes?.[0];
-    if (!persona) throw new PersonaNotFoundError(`slug ${personaSlug}`);
-    return persona;
-  }
-
-  return null;
+  const { agentPersona } = agent.createClient({ adapter: createGraphQLRequestAdapter(client) });
+  const { agentPersona: persona } = await (personaId
+    ? agentPersona.findOne({ id: personaId, select: PERSONA_SELECT })
+    : agentPersona.findFirst({
+      where: { databaseId: { equalTo: databaseId }, slug: { equalTo: personaSlug } },
+      select: PERSONA_SELECT
+    })).unwrap();
+  if (!persona) throw new PersonaNotFoundError(personaId ? `id ${personaId}` : `slug ${personaSlug}`);
+  return persona;
 }
 
 /** The `agent_resource` rows a persona names, in the order it named them. */
@@ -131,10 +114,15 @@ export async function loadPersonaSkills(input: {
   const slugs = (input.persona.resources ?? []).filter((slug): slug is string => Boolean(slug));
   if (slugs.length === 0) return [];
 
-  const data = await input.client.request<{ agentResources: { nodes: SkillResource[] } }>(
-    RESOURCES_BY_SLUG,
-    { databaseId: input.databaseId, slugs }
-  );
+  const { agentResource } = agent.createClient({ adapter: createGraphQLRequestAdapter(input.client) });
+  const data = await agentResource.findMany({
+    where: {
+      databaseId: { equalTo: input.databaseId },
+      slug: { in: slugs },
+      isActive: { equalTo: true }
+    },
+    select: RESOURCE_SELECT
+  }).unwrap();
   const found = new Map((data.agentResources?.nodes ?? []).map((row) => [row.slug, row]));
   const missing = slugs.filter((slug) => !found.has(slug));
   if (missing.length > 0) {

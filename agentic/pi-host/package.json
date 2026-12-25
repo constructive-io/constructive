@@ -37,7 +37,8 @@
   ],
   "dependencies": {
     "@agentic-kit/agent-conversation": "workspace:^",
-    "@constructive-io/coerce": "workspace:^"
+    "@constructive-io/coerce": "workspace:^",
+    "@constructive-io/sdk": "workspace:^"
   },
   "peerDependencies": {
     "@agentic-kit/agent": "workspace:^",

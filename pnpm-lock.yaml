@@ -120,6 +120,10 @@ importers:
     publishDirectory: dist
 
   agentic/agent-conversation:
+    dependencies:
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
     publishDirectory: dist
 
   agentic/agentic-kit:
@@ -488,6 +492,9 @@ importers:
       '@constructive-io/coerce':
         specifier: workspace:^
         version: link:../../packages/coerce/dist
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
     publishDirectory: dist
 
   agentic/protocol:

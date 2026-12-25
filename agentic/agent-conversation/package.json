@@ -28,6 +28,9 @@
     "test": "jest",
     "test:watch": "jest --watch"
   },
+  "dependencies": {
+    "@constructive-io/sdk": "workspace:^"
+  },
   "keywords": [
     "agentic-kit",
     "pi",
