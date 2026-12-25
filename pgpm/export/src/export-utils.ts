@@ -259,7 +259,7 @@ export const META_TABLE_ORDER: string[] = (metaExportTables as { tables: MetaExp
  *
  * Fields are discovered dynamically at runtime via introspection:
  * - SQL flow: uses information_schema.columns + mapPgTypeToFieldType()
- * - GraphQL flow: uses __type introspection + mapGraphQLTypeToFieldType()
+ * - GraphQL flow: uses the table model of `_meta` + mapGraphQLTypeToFieldType()
  *
  * Only `typeOverrides` are hardcoded for special types (image, upload, url)
  * that cannot be inferred from database/GraphQL types alone.

@@ -24,6 +24,7 @@ import { awaitDataPlane, DATA_PLANE_GRACE_MS, phantomFailure } from '../db-probe
 import { failedResult, failureText, type Result } from '../failure';
 import { classifyBackendErrors, postGraphQL } from '../graphql-http';
 import { getHost } from '../host';
+import { probeReadiness } from '../readiness';
 import { projectReady } from '../ready';
 import { normalizeSdkBarrels } from '../run-codegen/barrels';
 
@@ -176,7 +177,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Ask the app API itself; a 403 from codegen alone could be anything.
 async function isDatabaseUnavailable(appEndpoint: string): Promise<boolean> {
-  const answer = await postGraphQL({ endpoint: appEndpoint, query: '{ __typename }' });
+  const answer = await probeReadiness(appEndpoint, postGraphQL);
   return classifyBackendErrors(answer.errors) === 'suspended';
 }
 

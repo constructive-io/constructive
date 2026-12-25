@@ -20,6 +20,9 @@ import type { CliCode } from '../../errors';
 import { CLI_NAME, failureNext, openSession } from '../../session';
 import { type Plane, PLANES, reachableTargets, resolveTarget, send, type Target, TARGET_PROPERTIES, type TargetInput, targetWarnings } from './target';
 
+// `api search` and `api describe` display whatever schema a plane serves, so they read it with standard GraphQL
+// introspection. `ORGANIZATION_PATH` is text the CLI prints for the user to run, not a request it sends.
+
 type RootKind = 'query' | 'mutation' | 'subscription';
 type MatchKind = RootKind | 'type' | 'field';
 

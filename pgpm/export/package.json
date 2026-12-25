@@ -40,10 +40,12 @@
   "devDependencies": {
     "@pgsql/types": "^18.0.0",
     "@types/pg": "^8.20.4",
+    "graphql": "16.13.0",
     "makage": "^0.8.0",
     "pgsql-test": "workspace:^"
   },
   "dependencies": {
+    "@constructive-io/data": "^0.11.1",
     "@constructive-io/query-builder": "workspace:^",
     "@pgpmjs/core": "workspace:^",
     "@pgpmjs/migrate-client": "workspace:^",

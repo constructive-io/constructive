@@ -147,6 +147,10 @@ beforeEach(async () => {
       if (host === 'api-shop.localhost' && query.includes('__schema')) {
         return res.end(JSON.stringify({ data: { __schema: { queryType: { fields: [{ name: 'notes' }, { name: 'currentUser' }] }, mutationType: { fields: [{ name: 'createNote' }] } } } }));
       }
+      if (host === 'api-shop.localhost' && query.includes('ConstructiveMetaContract')) {
+        const asked = Object.fromEntries([...query.matchAll(/(\w+): __type\(/g)].map((match) => [match[1], null as unknown]));
+        return res.end(JSON.stringify({ data: { ...asked, metaTable: { name: 'MetaTable', fields: [{ name: 'tableName' }] } } }));
+      }
       if (host === 'api-shop.localhost' && query.includes('_meta')) {
         const field = (name: string, extra = {}) => ({ name, columnName: name, type: { gqlType: name === 'id' ? 'UUID' : 'String', isArray: false }, ...extra });
         const notes = {
@@ -606,6 +610,8 @@ describe('a document the row rules of the app refuse', () => {
     const { json } = await run(argv);
     expect(json.error.code).toBe('permission-denied');
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['access', 'explain', 'notes']]);
+    // `tableName` is an optional part of `_meta`, so the CLI asks for it only after the server said it has it.
+    expect(seen.find((call) => call.query.includes('query ConstructiveMeta {'))?.query).toContain('tableName');
   });
 });
 

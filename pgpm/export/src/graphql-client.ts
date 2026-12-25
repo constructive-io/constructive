@@ -3,7 +3,17 @@
  * Used by the GraphQL export flow to fetch data from the Constructive GraphQL API.
  */
 
-import { GraphQLTypeInfo, unwrapGraphQLType } from './graphql-naming';
+import {
+  assertMetaQuery,
+  buildListDocument,
+  buildMetaDocument,
+  createTableModelResolver,
+  type GraphQLExecutor,
+  type MetaQuery,
+  type TableModel,
+  TableModelError,
+  type TableModelResolver
+} from '@constructive-io/data';
 
 interface GraphQLClientOptions {
   endpoint: string;
@@ -16,20 +26,10 @@ interface GraphQLResponse<T = any> {
   errors?: Array<{ message: string; locations?: Array<{ line: number; column: number }> }>;
 }
 
-interface PageInfo {
-  hasNextPage: boolean;
-  endCursor: string | null;
-}
-
-interface ConnectionResult<T = Record<string, unknown>> {
-  nodes: T[];
-  pageInfo: PageInfo;
-  totalCount?: number;
-}
-
 export class GraphQLClient {
   private endpoint: string;
   private defaultHeaders: Record<string, string>;
+  private tables?: Promise<TableModelResolver>;
 
   constructor({ endpoint, token, headers }: GraphQLClientOptions) {
     this.endpoint = endpoint;
@@ -115,146 +115,57 @@ export class GraphQLClient {
     throw lastError;
   }
 
+  private execute: GraphQLExecutor = (document, variables) => this.query(String(document), variables);
+
   /**
-   * Fetch all rows from a paginated GraphQL connection, handling cursor-based pagination.
-   * Returns all nodes across all pages.
+   * Model one table of a Constructive API from its `_meta`, which is read once per client.
+   * Throws `TableModelError` when the API has no such table.
+   */
+  async describeTable(schemaName: string, typeName: string): Promise<TableModel> {
+    this.tables ??= this.execute<MetaQuery>(String(buildMetaDocument())).then((meta) => {
+      assertMetaQuery(meta);
+      return createTableModelResolver(meta);
+    });
+    return (await this.tables).resolve(this.execute, `${schemaName}.${typeName}`);
+  }
+
+  /**
+   * Fetch all rows of a table, following its cursor across pages.
+   * `condition` matches each column against a value, or against any of a list of values.
    */
   async fetchAllNodes<T = Record<string, unknown>>(
-    queryFieldName: string,
-    fieldsFragment: string,
-    condition?: Record<string, unknown>,
-    pageSize = 100,
-    orderBy = 'ID_ASC'
+    table: TableModel,
+    { columns, condition = {}, pageSize = 100 }: {
+      columns?: readonly string[];
+      condition?: Record<string, string | string[]>;
+      pageSize?: number;
+    } = {}
   ): Promise<T[]> {
-    const allNodes: T[] = [];
-    let hasNextPage = true;
-    let afterCursor: string | null = null;
-
-    while (hasNextPage) {
-      const args = this.buildConnectionArgs(condition, pageSize, afterCursor, orderBy);
-      const queryString = `{
-  ${queryFieldName}${args} {
-    nodes {
-      ${fieldsFragment}
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-  }
-}`;
-
-      const data = await this.query<Record<string, ConnectionResult<T>>>(queryString);
-      const connection = data[queryFieldName];
-
-      if (!connection?.nodes) {
-        break;
+    const where = Object.fromEntries(Object.entries(condition).map(([name, value]) => {
+      const filter = table.columns.find((column) => column.name === name)?.filter;
+      if (!filter) {
+        throw new TableModelError('FILTER_UNAVAILABLE', `${table.name} cannot be filtered by "${name}".`, { tableKey: table.key });
       }
+      return [filter.field, Array.isArray(value) ? { in: value } : { equalTo: value }];
+    }));
+    const sortable = table.columns.some((column) => column.name === 'id' && column.sort);
 
-      allNodes.push(...connection.nodes);
-      hasNextPage = connection.pageInfo?.hasNextPage ?? false;
-      afterCursor = connection.pageInfo?.endCursor ?? null;
-    }
+    const allNodes: T[] = [];
+    let after: string | null = null;
+    do {
+      const list = buildListDocument(table, {
+        columns,
+        where,
+        first: pageSize,
+        after,
+        orderBy: sortable ? [{ field: 'id', direction: 'asc' }] : [],
+        totalCount: false
+      });
+      const { rows, pageInfo } = list.read(await this.execute(list.source, list.variables));
+      allNodes.push(...(rows as T[]));
+      after = pageInfo?.hasNextPage ? pageInfo.endCursor : null;
+    } while (after);
 
     return allNodes;
-  }
-
-  private buildConnectionArgs(
-    condition?: Record<string, unknown>,
-    first?: number,
-    after?: string | null,
-    orderBy?: string
-  ): string {
-    const parts: string[] = [];
-
-    if (first) {
-      parts.push(`first: ${first}`);
-    }
-    if (after) {
-      parts.push(`after: "${after}"`);
-    }
-    if (condition && Object.keys(condition).length > 0) {
-      const filterParts = Object.entries(condition)
-        .map(([k, v]) => {
-          if (Array.isArray(v)) return `${k}: { in: [${v.map((item) => `"${item}"`).join(', ')}] }`;
-          if (typeof v === 'string') return `${k}: { equalTo: "${v}" }`;
-          if (typeof v === 'boolean') return `${k}: { equalTo: ${v} }`;
-          if (typeof v === 'number') return `${k}: { equalTo: ${v} }`;
-          return `${k}: { equalTo: "${v}" }`;
-        })
-        .join(', ');
-      parts.push(`where: { ${filterParts} }`);
-    }
-    if (orderBy) {
-      parts.push(`orderBy: ${orderBy}`);
-    }
-
-    return parts.length > 0 ? `(${parts.join(', ')})` : '';
-  }
-
-  /**
-   * Introspect a GraphQL type to discover its fields and their types.
-   * Used by the dynamic export flow to discover what fields are available
-   * instead of hardcoding them in META_TABLE_CONFIG.
-   *
-   * Returns a Map of camelCase field name → { typeName, list, nonNull }.
-   */
-  async introspectType(typeName: string): Promise<Map<string, GraphQLTypeInfo>> {
-    const result = await this.query<{
-      __type: {
-        fields: Array<{
-          name: string;
-          type: {
-            name: string | null;
-            kind: string | null;
-            ofType: {
-              name: string | null;
-              kind: string | null;
-              ofType: {
-                name: string | null;
-                kind: string | null;
-                ofType: {
-                  name: string | null;
-                  kind: string | null;
-                } | null;
-              } | null;
-            } | null;
-          };
-        }>;
-      };
-    }>(`
-      query IntrospectType($typeName: String!) {
-        __type(name: $typeName) {
-          fields {
-            name
-            type {
-              name
-              kind
-              ofType {
-                name
-                kind
-                ofType {
-                  name
-                  kind
-                  ofType {
-                    name
-                    kind
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    `, { typeName });
-
-    const fields = new Map<string, GraphQLTypeInfo>();
-    if (result.__type?.fields) {
-      for (const field of result.__type.fields) {
-        const typeInfo = unwrapGraphQLType(field.type);
-        fields.set(field.name, typeInfo);
-      }
-    }
-    return fields;
   }
 }
