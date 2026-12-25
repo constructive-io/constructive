@@ -7,7 +7,7 @@ import { expandBlueprintDefaults } from '../src/blueprint/blueprint-defaults';
 import { blueprintProblems } from '../src/blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault, toFieldType } from '../src/blueprint/field-type';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, isDatabaseProbe, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 
 describe('field-type conversions', () => {
   it('round-trips array types', () => {
@@ -177,7 +177,7 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
   // blueprint.
   const USERS_ID = 'b0000000-0000-4000-8000-0000000000a1';
   function answer({ query }: SeenRequest): GraphQLAnswer {
-    if (/ProbeDatabase/.test(query)) return projectAnswer(query, 'ME');
+    if (isDatabaseProbe(query)) return projectAnswer(query, 'ME');
     if (/\bschemas\b/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public', schemaName: 'db-app-public' }, { id: 'schema-2', name: 'sales', schemaName: 'db-sales' }] } } };
     if (/createBlueprint/.test(query)) return { data: null, errors: [{ message: 'the test backend refuses every change' }] };
     if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: USERS_ID, name: 'users', schemaId: 'schema-1', category: 'APP' }] } } };

@@ -45,13 +45,12 @@ beforeEach(async () => {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = /(ProbeDatabase|databases|getMfaStatus|verifyPassword|sendStepUpCode|verifyStepUpCode|verifyTotp|deleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
+      const op = /(databases|getMfaStatus|verifyPassword|sendStepUpCode|verifyStepUpCode|verifyTotp|deleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
       ops.push(op);
       const answer = (data: unknown) => res.end(JSON.stringify(data));
       res.setHeader('content-type', 'application/json');
       switch (op) {
       case 'databases':
-      case 'ProbeDatabase':
         return answer({ data: { databases: { nodes: deleted ? [] : [{ ...DATABASE, createdAt: '2026-12-01T00:00:00Z' }] } } });
       case 'getMfaStatus':
         return answer({ data: { getMfaStatus: { emailMfaEnabled: codesOn, totpEnabled: totpOn } } });

@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, isDatabaseProbe, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -310,13 +310,13 @@ describe('a refused sign-in is signed-out, whatever request it answers', () => {
     const result = await describe.execute({}, { cwd });
     const ready = await constructiveGateDeps().precondition('describe_schema', {}, cwd);
 
-    expect(backend.requests.map((request) => (/ProbeDatabase/.test(request.query) ? 'probe' : /schemas/.test(request.query) ? 'schema' : 'other')).slice(0, 2)).toEqual(['probe', 'schema']);
+    expect(backend.requests.map((request) => (isDatabaseProbe(request.query) ? 'probe' : /schemas/.test(request.query) ? 'schema' : 'other')).slice(0, 2)).toEqual(['probe', 'schema']);
     expect(result.failure).toMatchObject({ code: 'signed-out' });
     expect(ready).toMatchObject({ kind: 'blocked', failure: { code: 'signed-out' } });
   });
 
   it.each(SIGNED_OUT_ANSWERS.filter(([name]) => name.endsWith('NOT_AUTHENTICATED')))('the database check itself answers %s', async (_case, refused) => {
-    backend = await startFakeBackend((request) => (/ProbeDatabase/.test(request.query) ? refused : (projectAnswer(request.query, 'ME') ?? namedAnswer(request))));
+    backend = await startFakeBackend((request) => (isDatabaseProbe(request.query) ? refused : (projectAnswer(request.query, 'ME') ?? namedAnswer(request))));
     writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
     signedInHost();
     bind();

@@ -164,7 +164,7 @@ beforeEach(async () => {
         const found = NOTES.filter((note) => body === undefined || note.body === body);
         return res.end(JSON.stringify({ data: { notes: { totalCount: noteCount ?? found.length, nodes: found.slice(0, variables?.first) } } }));
       }
-      if (host === 'api.localhost' && query.includes('ProbeDatabase')) {
+      if (host === 'api.localhost' && query.includes('query DatabaseQuery')) {
         return res.end(JSON.stringify({ data: { databases: { nodes: [{ id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: 'u1', hash: 'h', suspendedAt: null, suspendedReason: null }] } } }));
       }
       if (host === 'api.localhost' && query.includes('schemas')) return res.end(JSON.stringify({ data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }] } } }));

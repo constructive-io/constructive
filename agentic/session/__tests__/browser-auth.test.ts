@@ -1031,4 +1031,74 @@ describe('browser-auth', () => {
       await tenant.stop();
     }
   });
+
+  describe('generated owner handoff operations', () => {
+    const dbId = 'd0000000-0000-4000-8000-000000000055';
+    let tenant: FakeBrowserAuth;
+
+    beforeEach(async () => {
+      tenant = new FakeBrowserAuth();
+      await tenant.start();
+    });
+
+    afterEach(() => tenant.stop());
+
+    const approvalRequired = () => ({
+      data: {
+        mintTenantOwnerHandoff: {
+          code: null as string | null,
+          userId: 'u-sso-1',
+          mfaRequired: false,
+          mfaSetupRequired: false,
+          deviceApprovalRequired: true,
+          deviceToken: 'dev-tok-55'
+        }
+      }
+    });
+
+    const signIn = () =>
+      appBrowserSignIn({
+        store,
+        context: 'sso.test',
+        backend: fake.backend(),
+        database: { id: dbId, name: 'myapp' },
+        siteOrigin: 'https://app.example.com',
+        tenantAuthEndpoint: tenant.endpoint as Endpoint,
+        openBrowser: async (startUrl) => {
+          const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+          await getUrl(`${redirectUri}?code=platform-code-55`);
+          return true;
+        }
+      });
+
+    it('mints with the platform bearer and requests approval on the tenant realm without one', async () => {
+      fake.replies.mintTenantOwnerHandoff = approvalRequired;
+      tenant.replies.requestDeviceApproval = () => ({ data: { requestDeviceApproval: { result: true } } });
+
+      await expect(signIn()).rejects.toMatchObject({ message: expect.stringContaining('approval email was sent') });
+
+      const mint = fake.calls.find((c) => c.op === 'mintTenantOwnerHandoff')!;
+      expect(mint.bearer).toBe('handoff-token-1');
+      expect(mint.variables).toEqual({ input: { databaseId: dbId, codeChallenge: expect.any(String) } });
+      expect(mint.query).not.toContain('mfaChallengeToken');
+      expect(fake.calls.find((c) => c.op === 'signInOptions')!.bearer).toBeUndefined();
+      expect(tenant.calls.map((c) => [c.op, c.bearer])).toEqual([['requestDeviceApproval', undefined]]);
+      expect(fake.calls.map((c) => c.op)).not.toContain('requestDeviceApproval');
+    });
+
+    it.each<[string, Reply]>([
+      ['answers false', { data: { requestDeviceApproval: { result: false } } }],
+      ['refuses', { errors: [{ message: 'RATE_LIMITED' }] }],
+      ['fails', { _status: 500, _rawBody: 'oops' }],
+      ['answers no JSON', { _rawBody: '<html>' }]
+    ])('does not claim an approval email was sent when the tenant %s', async (_what, reply) => {
+      fake.replies.mintTenantOwnerHandoff = approvalRequired;
+      tenant.replies.requestDeviceApproval = () => reply;
+
+      await expect(signIn()).rejects.toMatchObject({
+        kind: 'refused',
+        message: 'The app database requires device approval by email before issuing an owner session. Approve this device and retry.'
+      });
+    });
+  });
 });
