@@ -12,8 +12,12 @@ metadata:
 A single PostGraphile v5 plugin that adds a `_meta` root query exposing the
 database's structural metadata (tables, fields, indexes, constraints, relations)
 plus Constructive-specific feature metadata derived from smart tags (storage,
-search, i18n, realtime). Built for code-generation tools that need to understand
-the schema without a live database connection at generation time.
+search, i18n, realtime). It is how clients work with schemas they do not know at
+build time.
+
+> Client code does not query `_meta` by hand. Use `@constructive-io/data`, or the
+> generated SDK for known schemas: see
+> [`constructive-api-access`](../constructive-api-access/SKILL.md).
 
 **Package:** `graphile-meta` — plugin lives in
 `graphile/graphile-meta/src/`
@@ -29,7 +33,7 @@ Use this skill when:
 - Enabling or querying the `_meta` introspection query
 - Understanding what schema metadata is available to codegen / clients
 - Adding a new piece of table metadata to `_meta` (new smart-tag builder + type)
-- Driving code generation, docs, or scaffolding from `_meta`
+- Working out what `_meta` provides to clients and codegen
 - Debugging why a table's `storage` / `search` / `i18n` / `realtime` (or a new
   `scope`) block is `null`
 
@@ -153,24 +157,20 @@ Worked pattern (this is exactly how the `scope` block was added — mirror the
 - Keep detection logic pure and synchronous — it runs over already-introspected
   resources during schema finalization and first `_meta` execution.
 
-## Why `_meta` matters for codegen
+## What `_meta` adds over introspection
 
-`_meta` is the machine-readable contract codegen consumes (endpoint URL, `.graphql`
-file, or direct introspection). Beyond raw structure it gives codegen the
-*semantics* it can't infer from SDL alone:
+`graphql-codegen` infers tables from standard introspection and uses `_meta` only
+to enrich many-to-many junction keys (database sources, and endpoint sources that
+provide it). Runtime clients such as `@constructive-io/data` combine both.
+Beyond raw structure `_meta` carries *semantics* SDL alone does not:
 
 - **Root operation names** (`query { all one create update delete }`) and
-  **inflection names** (`connection`, `edge`, input/payload types) — generate
-  ORM/hooks/CLI without re-deriving inflection.
-- **Storage** — generate upload/download/presigned-URL helpers only for
-  files/buckets tables.
-- **Search** — generate the right search filters/score fields per active
-  algorithm and know when `unifiedSearch` exists.
-- **i18n / realtime** — generate translation helpers and subscription hooks only
-  where applicable.
-- **Scope** — auto-inject `databaseId`/`orgId` scope keys from context,
-  mark them non-required in create inputs, group/emit CLI & docs by tier, and
-  choose the correct RLS/JWT context for generated test seeds.
+  **inflection names** (`connection`, `edge`, input/payload types), so clients do
+  not re-derive inflection.
+- **Storage**: which tables are files or buckets tables.
+- **Search**: active algorithms, columns, and whether unified search exists.
+- **i18n / realtime**: translatable fields and subscription names.
+- **Scope**: the table's tier and `databaseId`/`orgId` key column.
 
 ## Presets & Plugins
 
@@ -192,4 +192,5 @@ file, or direct introspection). Beyond raw structure it gives codegen the
 ## Related Skills
 
 - `graphile-search` — the search plugin whose activation `_meta.search` reflects
-- `constructive-cli` / `constructive-graphql-codegen` — consumers of `_meta`
+- `constructive-api-access` — when to use `_meta` and when to use a generated SDK
+- `constructive-cli` — generated CLI

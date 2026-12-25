@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## API Access Standard
+
+Generated typed SDK for schemas known at build time; `_meta` through `@constructive-io/data` for dynamic or user-defined schemas; nothing in between (no hand-written GraphQL). See `.agents/skills/constructive-api-access/SKILL.md`, and `.agents/skills/tabular-import/SKILL.md` for imports.
+
 ## Build & Development Commands
 
 ```bash

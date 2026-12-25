@@ -22,7 +22,9 @@ Bulk mutations are disabled unless **both** are set:
 
 ## Generated mutations (call via generated SDK / CLI)
 
-Always call bulk mutations through the generated Graphile codegen SDK/React hooks or generated CLI — never hand-written GraphQL.
+Call bulk mutations through the generated SDK, React hooks or CLI, never hand-written GraphQL. For dynamic schemas see [`constructive-api-access`](../constructive-api-access/SKILL.md); for file imports see [`tabular-import`](../tabular-import/SKILL.md).
+
+The constraint enum values are derived from table and column names (`<TABLE>_PKEY`, `<TABLE>_<COLUMNS>_KEY`), not from the PostgreSQL constraint names.
 
 | Behavior tag | Generated mutation | Purpose |
 |---|---|---|
