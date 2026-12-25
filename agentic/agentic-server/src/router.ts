@@ -170,7 +170,9 @@ export const createRouter = (options: AgenticServerOptions): Router => {
       const upstreamUrl = resolveUpstreamUrl(provider, '/v1/chat/completions');
       const transformed = transformChatRequest(provider, req.body || {});
       const body = streaming ? withUsageStreamOptions(transformed) : transformed;
-      const headers = buildProviderHeaders(provider);
+      const headers = buildProviderHeaders(provider, {
+        opencodeSession: req.get('x-opencode-session')
+      });
 
       const upstream = await fetch(upstreamUrl, {
         method: 'POST',
@@ -315,7 +317,9 @@ export const createRouter = (options: AgenticServerOptions): Router => {
     try {
       const upstreamUrl = resolveUpstreamUrl(provider, '/v1/embeddings');
       const body = transformEmbedRequest(provider, req.body || {});
-      const headers = buildProviderHeaders(provider);
+      const headers = buildProviderHeaders(provider, {
+        opencodeSession: req.get('x-opencode-session')
+      });
 
       const upstream = await fetch(upstreamUrl, {
         method: 'POST',

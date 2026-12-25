@@ -25,7 +25,7 @@ let agenticServer: Server;
 let agenticPort: number;
 
 // Track requests the mock LLM receives
-let llmRequests: Array<{ path: string; method: string; body: any }>;
+let llmRequests: Array<{ path: string; method: string; headers: Record<string, string | string[] | undefined>; body: any }>;
 // Track entries routed to the injected sink
 let sinkEntries: InferenceEntry[];
 // Upstream requests whose caller (the gateway) hung up before they answered
@@ -37,7 +37,7 @@ beforeAll(async () => {
   llmApp.use(express.json());
 
   llmApp.post('/api/chat', (req: any, res: any) => {
-    llmRequests.push({ path: req.path, method: req.method, body: req.body });
+    llmRequests.push({ path: req.path, method: req.method, headers: req.headers, body: req.body });
     if (req.body?.model === 'refuses') {
       res.status(400).json({
         error: 'json: cannot unmarshal array into Go struct field ChatRequest.messages.content of type string'
@@ -66,7 +66,7 @@ beforeAll(async () => {
   });
 
   llmApp.post('/api/embed', (req: any, res: any) => {
-    llmRequests.push({ path: req.path, method: req.method, body: req.body });
+    llmRequests.push({ path: req.path, method: req.method, headers: req.headers, body: req.body });
     if (req.body?.model === 'never-answers') {
       res.on('close', () => upstreamHangUps.push(req.path));
       return;
@@ -142,6 +142,26 @@ describe('POST /v1/chat/completions', () => {
     expect(llmRequests[0].body.model).toBe('llama3');
     expect(llmRequests[0].body.stream).toBe(false);
     expect(llmRequests[0].body.options).toEqual({ temperature: 0.2, num_predict: 64 });
+    expect(llmRequests[0].headers['x-opencode-session']).toBeUndefined();
+  });
+
+  it('forwards x-opencode-session to the upstream provider when present', async () => {
+    const res = await fetch(`http://localhost:${agenticPort}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Database-Id': 'db-opencode-1',
+        'x-opencode-session': 'conv-session-99'
+      },
+      body: JSON.stringify({
+        model: 'llama3',
+        messages: [{ role: 'user', content: 'Hello OpenCode Go' }]
+      })
+    });
+
+    expect(res.status).toBe(200);
+    expect(llmRequests).toHaveLength(1);
+    expect(llmRequests[0].headers['x-opencode-session']).toBe('conv-session-99');
   });
 
   it('routes a successful chat completion to the injected sink', async () => {
