@@ -5,7 +5,6 @@ import type { GraphileConfig } from 'graphile-config';
 import type { GraphQLInputType, GraphQLOutputType } from 'graphql';
 
 import { selectReturningRecords } from '../utils/returning';
-
 import type { ColumnSpec } from '../utils/sql-builder';
 import { buildBulkInsertSQL } from '../utils/sql-builder';
 
@@ -69,10 +68,26 @@ export const BulkUpsertPlugin: GraphileConfig.Plugin = {
 
           const columnSpecs: ColumnSpec[] = [];
           const fieldToAttr: Record<string, string> = {};
+          const updatableAttrs = new Set<string>();
           for (const [attrName, attr] of Object.entries(
             resource.codec.attributes
           ) as [string, any][]) {
-            if (attr.extensions?.isInsertable === false) continue;
+            if (
+              build.behavior.pgCodecAttributeMatches(
+                [resource.codec, attrName],
+                'attribute:update'
+              )
+            ) {
+              updatableAttrs.add(attrName);
+            }
+            if (
+              !build.behavior.pgCodecAttributeMatches(
+                [resource.codec, attrName],
+                'attribute:insert'
+              )
+            ) {
+              continue;
+            }
             const gqlFieldName = inflection.attribute({
               attributeName: attrName,
               codec: resource.codec
@@ -150,17 +165,40 @@ export const BulkUpsertPlugin: GraphileConfig.Plugin = {
                         });
 
                         // Determine which columns to update
-                        let updateColumns: string[] | undefined;
+                        let updateColumns: string[];
                         if (
                           input.onConflict.updateColumns &&
                           input.onConflict.updateColumns.length > 0
                         ) {
                           updateColumns = input.onConflict.updateColumns;
                         } else {
-                          // Default: all non-key columns
+                          const providedAttrs = new Set<string>();
+                          for (const row of rows) {
+                            for (const [k, v] of Object.entries(row)) {
+                              if (v !== undefined) providedAttrs.add(k);
+                            }
+                          }
+                          // Respect column-level UPDATE grants when choosing default SET columns
+                          const grantedUpdate = await pgClient.query(
+                            sql.compile(sql`
+                              SELECT attname FROM pg_catalog.pg_attribute
+                              WHERE attrelid = ${sql.value(compiledFrom)}::regclass
+                                AND attnum > 0 AND NOT attisdropped
+                                AND pg_catalog.has_column_privilege(attrelid, attnum, 'UPDATE')
+                            `)
+                          );
+                          const roleUpdatable = new Set<string>(
+                            grantedUpdate.rows.map((r: { attname: string }) => r.attname)
+                          );
                           updateColumns = columnSpecs
                             .map((c) => c.name)
-                            .filter((n) => !uniqueAttrs.has(n));
+                            .filter(
+                              (n) =>
+                                providedAttrs.has(n) &&
+                                updatableAttrs.has(n) &&
+                                roleUpdatable.has(n) &&
+                                !uniqueAttrs.has(n)
+                            );
                         }
 
                         const batches = buildBulkInsertSQL(
