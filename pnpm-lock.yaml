@@ -253,6 +253,9 @@ importers:
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../harness/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/errors':
         specifier: workspace:^
         version: link:../../packages/errors/dist
@@ -307,6 +310,9 @@ importers:
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../harness/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/sdk':
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist
@@ -316,6 +322,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       zod:
         specifier: 4.4.3
         version: 4.4.3
@@ -4936,6 +4945,13 @@ packages:
   '@bcoe/v8-coverage@0.2.3':
     resolution: {integrity: sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw==}
 
+  '@constructive-io/data@0.11.1':
+    resolution: {integrity: sha512-uhjkD0wKml2W2R1IqjnsOfso5r7HVNdAse99BFzs2pfnW5R0M8eTR4YUV3k/pL47K+6Wc8drEmInmeqz4su+qw==}
+    engines: {node: '>=24.0.0'}
+
+  '@constructive-io/errors@0.3.0':
+    resolution: {integrity: sha512-pgSKu03a5zbSSVg0dfik25m+1wJd1CmKGKhjgZYGCHfz5VpKrXDaMS/3Kt4b7tEXAIDvNaHEPvzG0mIxHrK5qQ==}
+
   '@constructive-io/eslint-config@0.2.0':
     resolution: {integrity: sha512-BaIBn/3Oi+DcyzNqMyUQmelSD7z7MMnFQtlKr4vVrgAv8PXVkYXaY2IlfZH4MeqYactf3mDunS11+7ndOf9oVw==}
     peerDependencies:
@@ -8993,6 +9009,9 @@ packages:
     resolution: {integrity: sha512-+Bg3+kg+J6JUWn8J6bzFmOWkTQ6L/NHfDRSYU+EVvuKHDxUDHAXgqixHfVlzuBQaPOTac8hn43aPhMNk6rMe3g==}
     engines: {node: '>=18.0.0'}
 
+  inflekt@0.5.1:
+    resolution: {integrity: sha512-dEKA3BN8FcXAIhr6LZUe+9CoyaumShaFnDXbMTGB7Lo3srsTdixHR7E+onY0EIfan3wwhf2jQEyHdCnjm4sHAw==}
+
   inflekt@0.8.1:
     resolution: {integrity: sha512-HC0tqBX/gyiudcpmhxFirVIITGcqqPJDLGQIr9XktqS77EC+EK0JVabZpI8swtxC5ZjV1/PVdAXdhZG+CnrM4A==}
 
@@ -12557,6 +12576,15 @@ snapshots:
       '@babel/helper-validator-identifier': 7.28.5
 
   '@bcoe/v8-coverage@0.2.3': {}
+
+  '@constructive-io/data@0.11.1':
+    dependencies:
+      '@constructive-io/errors': 0.3.0
+      ajv: 8.20.0
+      graphql: 16.13.0
+      inflekt: 0.5.1
+
+  '@constructive-io/errors@0.3.0': {}
 
   '@constructive-io/eslint-config@0.2.0(eslint@9.39.2(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
@@ -17509,6 +17537,10 @@ snapshots:
   indent-string@4.0.0: {}
 
   inflection@3.0.2: {}
+
+  inflekt@0.5.1:
+    dependencies:
+      inflection: 3.0.2
 
   inflekt@0.8.1:
     dependencies:

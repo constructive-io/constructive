@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools, constructiveGateDeps } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
 
 // The project has one table, "tasks", with the field "title", and a template
@@ -49,7 +49,7 @@ const CHANGES = /createBlueprint|constructBlueprint|copyTemplateToBlueprint/;
 const metaTable = (name: string, all: string) => ({ name, query: { all }, inflection: { tableType: name }, fields: [] as unknown[] });
 
 function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
-  if (host.startsWith('api-mydb.')) return { data: { _meta: { tables: [metaTable('Task', 'tasks')] } } };
+  if (host.startsWith('api-mydb.')) return tenantMetaAnswer(query, [metaTable('Task', 'tasks')]) ?? emptyAnswer(query);
   if (CHANGES.test(query)) return { data: null, errors: [{ message: 'the test backend refuses every change' }] };
   if (/blueprintTemplates/.test(query)) {
     const name = (variables.where as { displayName?: { equalTo?: string } } | undefined)?.displayName?.equalTo;

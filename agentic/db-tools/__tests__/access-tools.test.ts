@@ -3,11 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { AnyHarnessTool } from '@agentic-kit/harness';
+import { buildSchema, graphqlSync } from 'graphql';
 import { allNodeTypes, type FieldDefault, policyNodeTypes } from 'node-type-registry';
 
 import { accessFindings, COLUMN_LIMIT_NODE, constructiveDbTools, constructiveGateDeps, explainPolicy, fieldsAddedByNodes, TABLE_NEEDS, type TableAccessInput } from '../src';
 import { configureHost, getHost } from '../src/host';
-import { APP_PUBLIC_PHYSICAL, DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
+import { APP_PUBLIC_PHYSICAL, DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 type SentPolicy = { $type: string; privileges?: string[]; permissive?: boolean; policy_role?: string; policy_name?: string; data?: Record<string, unknown> };
@@ -148,12 +149,24 @@ function provisioned(sent: Sent): string | undefined {
   }
 }
 
+const appSchema = buildSchema(`
+  type Query { visiblePosts(first: Int): PostConnection }
+  type PostConnection { nodes: [Post!]!, totalCount: Int! }
+  type Post { id: ID!, title: String }
+`);
+
 function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
   // The rows of "posts" on the database's own API.
   if (host.startsWith('api-mydb.')) {
-    if (/DbToolsMeta/.test(query)) return { data: { _meta: { tables: [metaTable('Post', 'posts', ['id', 'title'])] } } };
-    if (/\bposts\(/.test(query)) return { data: { posts: { nodes: Array.from({ length: rowsSeen }, () => ({ __typename: 'Post' })) } } };
-    return { data: {} };
+    const meta = tenantMetaAnswer(query, [{ ...metaTable('Post', 'visiblePosts', ['id', 'title']), tableName: 'posts' }]);
+    if (meta) return meta;
+    const { data, errors } = graphqlSync({
+      schema: appSchema,
+      source: query,
+      variableValues: variables,
+      rootValue: { visiblePosts: { nodes: Array.from({ length: rowsSeen }, () => ({})) } },
+    });
+    return { data, errors: errors && [...errors] };
   }
   if (/\bcreateSecureTableProvision\b/.test(query)) {
     if (provisionErrors) return { data: { createSecureTableProvision: null }, errors: provisionErrors };
@@ -703,6 +716,11 @@ describe('what an access change does to the table', () => {
     });
     expectTextNamesNoTool(result.failure);
     expect(provisions()).toEqual([]);
+    const reads = backend.requests.filter(({ query, variables }) =>
+      /\bvisiblePosts\(first: \$first\)/.test(query) && variables.first === 1,
+    );
+    expect(reads).not.toHaveLength(0);
+    expect(reads.every(({ authorization }) => authorization === 'Bearer app-user-token')).toBe(true);
   });
 
   it('reads the backend refusal of the new required column as that conflict, not as a missing input', async () => {

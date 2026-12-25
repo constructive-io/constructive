@@ -6,7 +6,7 @@ import { configureHost, type ToolsHost } from '../src/host';
 import { recordAsFields } from '../src/records/rows';
 import { addRecordsTool } from '../src/tools/add-records';
 import { updateRecordsTool } from '../src/tools/update-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 import { suggests } from './follow-up';
 
 const DEAL = '019a1d47-0000-7000-8000-000000000001';
@@ -18,6 +18,7 @@ const UNANSWERED_ROOM = 'Unanswered room';
 const REFUSED_DEAL = '019a1d47-0000-7000-8000-000000000004';
 const REFUSED_ROOM = 'Refused room';
 const FORBIDDEN = { message: 'You do not have permission to do that.', extensions: { code: 'FORBIDDEN', class: 'public' } };
+let metadataError: RegExp | undefined;
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -63,7 +64,12 @@ const TABLES = [
 const UPDATE_INPUT: Record<string, string> = { updateDeal: 'UpdateDealInput', updateParcelByCode: 'UpdateParcelByCodeInput' };
 
 function appBackend(query: string, variables: Record<string, unknown>): GraphQLAnswer {
-  if (/DbToolsMeta/.test(query)) return { data: { _meta: { tables: TABLES } } };
+  if (metadataError?.test(query)) return {
+    status: 403,
+    errors: [{ message: 'Access suspended', extensions: { code: 'ACCESS_SUSPENDED' } }],
+  };
+  const meta = tenantMetaAnswer(query, TABLES);
+  if (meta) return meta;
   const update = query.match(/\$input: (\w+)!.*?(update\w+)\(input/s);
   if (update && UPDATE_INPUT[update[2]] !== update[1]) {
     return { data: null, errors: [{ message: `Variable "$input" of type "${update[1]}!" used in position expecting type "${UPDATE_INPUT[update[2]]}!".` }] };
@@ -91,6 +97,7 @@ const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
 });
 
 beforeEach(async () => {
+  metadataError = undefined;
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-records-'));
   writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host: to, query, variables }) =>
@@ -191,6 +198,15 @@ describe('update_records', () => {
 describe('add_records', () => {
   const add = (records: Record<string, unknown>[]) => addRecordsTool.execute({ table_name: 'data_rooms', records }, { cwd });
 
+  it.each([/query ConstructiveMetaContract\b/, /query ConstructiveMeta\b/])(
+    'reports a suspended database from metadata request %s without writing',
+    async (request) => {
+      metadataError = request;
+      const result = await add([{ name: 'New room' }]);
+      expect(result.details).toMatchObject({ code: 'database-unavailable' });
+      expect(backend.requests.some(({ query }) => /createDataRoom\(/.test(query))).toBe(false);
+    },
+  );
   it('keeps a row whose answer was lost apart from a refused one, says it may have been inserted, and reads the table before any retry', async () => {
     const result = await add([{ name: 'Arcadia room' }, { name: REFUSED_ROOM }, { name: UNANSWERED_ROOM }]);
 
