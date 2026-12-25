@@ -304,11 +304,13 @@ export class ConstructiveTunnelTransport implements HostTransport {
       },
     });
     this.ws = ws;
+    let refused = false;
 
     ws.on('unexpected-response', (_req, res) => {
       if (this.ws !== ws) return;
       const status = res.statusCode ?? 0;
       if (status === 401 || status === 403) {
+        refused = true;
         // A refused lane credential says nothing about the enrollment token, so
         // drop it; revoke only when the token itself is refused twice in a row.
         if (secret !== this.cfg.enrollmentToken) {
@@ -357,6 +359,8 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
     ws.on('close', (code, reasonBuf) => {
       if (this.ws !== ws) return;
+      // Only consecutive refusals revoke: any other ending starts the count over.
+      if (!refused) this.enrollmentRejections = 0;
       this.clearWatchdogs();
       this.ws = null;
       this.abortAllStreams();

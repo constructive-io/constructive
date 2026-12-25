@@ -11,12 +11,13 @@ import { ConstructiveTunnelTransport } from '../src/tunnel-transport';
 import type { HostChatSnapshot, HostWorkspace } from '../src/types';
 import { until } from './test-helpers';
 
-const startRefusingRelay = async () => {
+const startRefusingRelay = async (answer?: (attempt: number) => number) => {
   const relay = { status: 401, attempts: 0 };
   const server = http.createServer();
   server.on('upgrade', (_req, socket) => {
     relay.attempts += 1;
-    socket.end(`HTTP/1.1 ${relay.status} Nope\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
+    const status = answer ? answer(relay.attempts) : relay.status;
+    socket.end(`HTTP/1.1 ${status} Nope\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const transport = new ConstructiveTunnelTransport({
@@ -43,6 +44,14 @@ describe('tunnel reconnect', () => {
     transport.start();
     await until(async () => transport.status === 'revoked');
     expect(relay.attempts).toBe(2);
+    await close();
+  });
+
+  it('counts only consecutive refusals toward revocation', async () => {
+    const { relay, transport, close } = await startRefusingRelay((attempt) => (attempt % 2 ? 401 : 503));
+    transport.start();
+    await until(async () => relay.attempts >= 6);
+    expect(transport.status).not.toBe('revoked');
     await close();
   });
 
