@@ -27,7 +27,7 @@ Standard GraphQL introspection tells you about the GraphQL schema — `_meta` ad
 - **Feature metadata from smart tags** — `storage` (`@storageFiles` / `@storageBuckets`), `search` (tsvector/BM25/pg_trgm/pgvector columns), `i18n` (translation tables and translatable fields), and `realtime` (subscription field names)
 - **Companion tables** — `derivedFrom` and `companions` link a history, translation, chunks or realtime subscriber table to the table it belongs to (`@derivedFrom` tag)
 
-The first `_meta` execution reconciles metadata against that request's final schema; subsequent requests for the same schema return the cached result. Schema construction also seeds the legacy metadata cache for existing codegen consumers.
+The first `_meta` execution reconciles metadata against that request's final schema; subsequent requests for the same schema return the cached result.
 
 ## Why it exists: dynamic queries
 

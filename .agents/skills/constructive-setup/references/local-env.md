@@ -29,7 +29,7 @@ npm install -g pgpm
 pgpm docker start --image docker.io/constructiveio/postgres-plus:18 --recreate
 ```
 
-Uses the `postgres-plus:18` container (includes PostGIS, pgvector, and other required extensions). PostgreSQL 17+ is required due to `security_invoker` views.
+Uses the `postgres-plus:18` container (includes PostGIS, pgvector, and other required extensions). PostgreSQL 18+ is required.
 
 ### 3. Set environment variables
 
@@ -100,6 +100,6 @@ The server starts with subdomain-based routing:
 
 | Issue | Fix |
 |-------|-----|
-| "security_invoker" error | Need PostgreSQL 17+. Use `pgpm docker start --image docker.io/constructiveio/postgres-plus:18` |
+| "security_invoker" error | Need PostgreSQL 18+. Use `pgpm docker start --image docker.io/constructiveio/postgres-plus:18` |
 | "permission denied for schema" | Token not set or expired. Re-authenticate |
 | Server not responding | Verify with `curl -s http://api.localhost:3000/graphql -H 'Content-Type: application/json' -d '{"query":"{ __typename }"}'` |
